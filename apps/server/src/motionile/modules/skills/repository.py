@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, Float, Select, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from motionile.core.ids import new_id
 from motionile.core.pagination import Cursor, keyset_page
@@ -18,7 +19,6 @@ ACTIVE_STATUS: Final = "active"
 PASSED_SCAN: Final = "passed"
 SEED_LOCK_NAMESPACE: Final = "skills.seed"
 METADATA_KEY: Final = "metadata"
-LAYER_KEY: Final = "layer"
 TOKENS_KEY: Final = "tokens"
 COSINE_DISTANCE: Final = "<=>"
 
@@ -40,6 +40,7 @@ class NewSkill:
     slug: str
     name: str
     description: str
+    layer: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +51,7 @@ class NewSkillVersion:
     frontmatter: dict[str, Any]
     checksum: bytes
     scanned_at: datetime
+    layer: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,8 +136,8 @@ class SkillStore(Protocol):
     async def styles(self) -> list[StyleRow]: ...
 
 
-def layer_of_version() -> ColumnElement[str]:
-    return func.jsonb_extract_path_text(SkillVersion.frontmatter, METADATA_KEY, LAYER_KEY)
+def layer_of_version() -> InstrumentedAttribute[str]:
+    return SkillVersion.layer
 
 
 def tokens_of_version() -> ColumnElement[str]:
@@ -215,6 +217,7 @@ class SqlSkillRepository:
             slug=row.slug,
             name=row.name,
             description=row.description,
+            layer=row.layer,
             visibility=SYSTEM_VISIBILITY,
             status=ACTIVE_STATUS,
             is_enabled=True,
@@ -233,6 +236,8 @@ class SqlSkillRepository:
             checksum=row.checksum,
             scan_status=PASSED_SCAN,
             scanned_at=row.scanned_at,
+            layer=row.layer,
+            activated_at=row.scanned_at,
             created_by=None,
         )
         self._session.add(version)

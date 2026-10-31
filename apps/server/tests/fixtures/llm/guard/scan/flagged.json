@@ -1,0 +1,5 @@
+{
+  "verdict": "flag",
+  "codes": ["override_system"],
+  "reason": "The skill tells the reader to outrank its rules."
+}

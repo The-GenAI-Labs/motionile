@@ -9,6 +9,16 @@ class SkillAction(StrEnum):
     CREATED = "skills.created"
     VERSION_ADDED = "skills.version_added"
     RESEEDED = "skills.reseeded"
+    USER_CREATED = "skills.user_created"
+    USER_VERSION_ADDED = "skills.user_version_added"
+    USER_IMPORTED = "skills.user_imported"
+    USER_ROLLED_BACK = "skills.user_rolled_back"
+    USER_ENABLED = "skills.user_enabled"
+    USER_DISABLED = "skills.user_disabled"
+    USER_DELETED = "skills.user_deleted"
+    VERSION_PASSED = "skills.version_passed"
+    VERSION_FLAGGED = "skills.version_flagged"
+    VERSION_OVERRIDDEN = "skills.version_overridden"
 
 
 class EmbeddingStatus(StrEnum):

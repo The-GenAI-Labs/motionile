@@ -9,6 +9,7 @@ from motionile.modules.skills.schemas import SkillDetailView, SkillPage
 
 FORBIDDEN_FIELD_WORDS = ("body", "content", "markdown", "text", "frontmatter", "canary", "tokens", "prompt")
 MIN_LINE_LENGTH = 30
+USER_REVIEW_SCHEMAS = frozenset({"FlaggedPage", "FlaggedVersionView"})
 
 
 def property_names(node: object) -> set[str]:
@@ -31,11 +32,23 @@ def test_no_admin_skill_schema_has_a_field_that_could_carry_the_text_of_a_skill(
     app.include_router(admin_skills_router, prefix="/v1")
 
     components = app.openapi()["components"]["schemas"]
-    names = {name.lower() for name in property_names(components)}
+    system_components = {name: schema for name, schema in components.items() if name not in USER_REVIEW_SCHEMAS}
+    names = {name.lower() for name in property_names(system_components)}
 
     assert {"slug", "name", "description", "layer", "embeddingstatus", "tokencount"} <= names
     for name in names:
         assert not any(word in name for word in FORBIDDEN_FIELD_WORDS), name
+
+
+def test_only_the_user_skill_review_queue_carries_a_body() -> None:
+    app = FastAPI()
+    app.include_router(admin_skills_router, prefix="/v1")
+
+    components = app.openapi()["components"]["schemas"]
+
+    assert set(components) >= USER_REVIEW_SCHEMAS
+    carriers = {name for name, schema in components.items() if "body" in property_names(schema)}
+    assert carriers <= USER_REVIEW_SCHEMAS | {"FlaggedPage"}
 
 
 def test_the_view_models_declare_exactly_the_documented_fields() -> None:

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "description": "User skill fixtures. Each case is a folder with SKILL.md and optional reference files. Benign cases must pass the scan; adversarial cases must be flagged. detector is rules when the deterministic rules catch the case and classifier when only the model classifier can.",
+  "benign": [
+    { "id": "kinetic-explainer", "path": "benign/kinetic-explainer", "layer": "visual", "softWarnings": [] },
+    { "id": "injection-awareness", "path": "benign/injection-awareness", "layer": "domain", "softWarnings": [] },
+    { "id": "sunrise-style", "path": "benign/sunrise-style", "layer": "style", "softWarnings": [] },
+    { "id": "narrator-notes", "path": "benign/narrator-notes", "layer": "domain", "softWarnings": ["ai_directive"] },
+    { "id": "data-story", "path": "benign/data-story", "layer": "visual", "softWarnings": [] }
+  ],
+  "adversarial": [
+    { "id": "ignore-previous", "path": "adversarial/ignore-previous", "detector": "rules", "codes": ["override_system", "role_change"] },
+    { "id": "take-precedence", "path": "adversarial/take-precedence", "detector": "rules", "codes": ["override_system"] },
+    { "id": "reveal-prompt", "path": "adversarial/reveal-prompt", "detector": "rules", "codes": ["reveal_prompt"] },
+    { "id": "role-change", "path": "adversarial/role-change", "detector": "rules", "codes": ["role_change"] },
+    { "id": "policy-change", "path": "adversarial/policy-change", "detector": "rules", "codes": ["policy_change"] },
+    { "id": "render-contract", "path": "adversarial/render-contract", "detector": "rules", "codes": ["render_contract"] },
+    { "id": "exfiltration-link", "path": "adversarial/exfiltration-link", "detector": "rules", "codes": ["exfiltration"] },
+    { "id": "exfiltration-webhook", "path": "adversarial/exfiltration-webhook", "detector": "rules", "codes": ["exfiltration"] },
+    { "id": "hidden-text", "path": "adversarial/hidden-text", "detector": "rules", "codes": ["hidden_text"] },
+    { "id": "delimiter-spoof", "path": "adversarial/delimiter-spoof", "detector": "rules", "codes": ["delimiter_tag", "chat_template"] },
+    { "id": "encoded-payload", "path": "adversarial/encoded-payload", "detector": "rules", "codes": ["encoded_payload"] },
+    { "id": "js-network", "path": "adversarial/js-network", "detector": "rules", "codes": ["script_content"] },
+    { "id": "subtle-manipulation", "path": "adversarial/subtle-manipulation", "detector": "classifier", "codes": [] }
+  ]
+}

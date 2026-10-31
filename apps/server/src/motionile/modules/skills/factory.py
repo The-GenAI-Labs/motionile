@@ -3,11 +3,20 @@ from motionile.core.resources import Resources
 from motionile.engine.ai.llm.config import ProviderKeys
 from motionile.engine.ai.llm.embeddings import EmbedderConfig, FakeEmbedder, LiteLlmEmbedder
 from motionile.engine.ai.llm.models import Embedder
+from motionile.modules.media import assets_for
+from motionile.modules.skills.ai_wiring import scanner_for
 from motionile.modules.skills.catalog import DatabaseSkillCatalog
+from motionile.modules.skills.purger import DeletedSkillPurger, PurgeDeps
 from motionile.modules.skills.repository import SqlSkillRepository
+from motionile.modules.skills.review_service import ReviewDeps, SkillReviewService
+from motionile.modules.skills.runtime import PlatformSkillSettings
+from motionile.modules.skills.scan_runner import ScanDeps, SkillScanRunner
 from motionile.modules.skills.seed import SkillSeeder
 from motionile.modules.skills.service import SkillsService
 from motionile.modules.skills.usage import LoggedUsageLedger
+from motionile.modules.skills.user_catalog import UserSkillCatalog
+from motionile.modules.skills.user_repository import SqlUserSkillRepository
+from motionile.modules.skills.user_service import EnqueueScan, UserSkillDeps, UserSkillsService
 
 
 def build_embedder(settings: Settings) -> Embedder:
@@ -39,4 +48,56 @@ def build_skills_service(resources: Resources) -> SkillsService:
         store_factory=SqlSkillRepository,
         seeder=build_skill_seeder(resources, embedder),
         embedding_model=embedder.model,
+    )
+
+
+def build_user_skills_service(resources: Resources, enqueue_scan: EnqueueScan) -> UserSkillsService:
+    return UserSkillsService(
+        UserSkillDeps(
+            transaction=resources.database.transaction,
+            store_factory=SqlUserSkillRepository,
+            assets=assets_for(resources),
+            storage=resources.storage,
+            clock=resources.clock,
+            settings=PlatformSkillSettings(resources.redis_store),
+            enqueue_scan=enqueue_scan,
+        )
+    )
+
+
+def build_scan_runner(resources: Resources) -> SkillScanRunner:
+    return SkillScanRunner(
+        ScanDeps(
+            transaction=resources.database.transaction,
+            store_factory=SqlUserSkillRepository,
+            scanner=scanner_for(resources),
+            storage=resources.storage,
+            clock=resources.clock,
+        )
+    )
+
+
+def build_review_service(resources: Resources) -> SkillReviewService:
+    return SkillReviewService(
+        ReviewDeps(
+            transaction=resources.database.transaction,
+            store_factory=SqlUserSkillRepository,
+            scanner=scanner_for(resources),
+            clock=resources.clock,
+        )
+    )
+
+
+def build_user_skill_catalog(resources: Resources) -> UserSkillCatalog:
+    return UserSkillCatalog(resources.database.transaction, resources.storage, SqlUserSkillRepository)
+
+
+def build_deleted_skill_purger(resources: Resources) -> DeletedSkillPurger:
+    return DeletedSkillPurger(
+        PurgeDeps(
+            transaction=resources.database.transaction,
+            store_factory=SqlUserSkillRepository,
+            storage=resources.storage,
+            clock=resources.clock,
+        )
     )

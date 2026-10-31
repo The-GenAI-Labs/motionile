@@ -92,6 +92,11 @@ AI_LANGFUSE_PROJECT_ID,owner,no,Langfuse project ID used to build trace links in
 EMBEDDING_MODEL,owner,no,Embedding model for skill routing; defaults to text-embedding-3-small
 EMBEDDING_DIMENSIONS,owner,no,Embedding vector size read by the migration; defaults to 1536
 AI_FIXTURES_DIRECTORY,owner,no,Directory of the scripted LLM fixtures used when PROVIDERS_MODE is fake; defaults to the repository fixtures
+SEARCH_PROVIDER,owner,yes,Web search provider: tavily or exa; fake is accepted only with PROVIDERS_MODE=fake
+SEARCH_TAVILY_API_KEY,owner,no,Tavily API key; required while SEARCH_PROVIDER is tavily
+SEARCH_EXA_API_KEY,owner,no,Exa API key; required while SEARCH_PROVIDER is exa
+SEARCH_USER_AGENT,owner,no,User-Agent sent by web search fetches; must name a contact URL as (+https://...); defaults to MotionileBot/1.0 (+https://motionile.com/bot)
+KNOWLEDGE_USER_AGENT,owner,no,User-Agent sent when fetching user-supplied URLs; must name a contact URL as (+https://...); defaults to MotionileBot/1.0 (+https://motionile.com/bot)
 RENDER_FPS,owner,no,Render frame rate from 24 to 60; defaults to 30
 RENDER_X264_CRF,owner,no,x264 constant rate factor from 0 to 51; defaults to 20
 RENDER_X264_PRESET,owner,no,x264 speed preset; defaults to veryfast

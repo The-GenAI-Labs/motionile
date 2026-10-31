@@ -136,6 +136,18 @@ sequenceDiagram
 | `/srv/motionile/data`        | EBS data volume: `redis/`, `caddy/data`, `caddy/config`         |
 | `/etc/motionile/environment` | `MOTIONILE_ENVIRONMENT` and `AWS_REGION`, written by cloud-init |
 
+## Search and knowledge parameters
+
+Web search and URL ingestion (Phase 10) add owner parameters to `deploy/parameters.csv`, uploaded with `infra/scripts/put-parameters.sh` like every other secret:
+
+- `SEARCH_PROVIDER` (required): `tavily` or `exa`. `fake` is accepted only when `PROVIDERS_MODE=fake`, so a deployed environment cannot start with it.
+- `SEARCH_TAVILY_API_KEY` or `SEARCH_EXA_API_KEY`: the key of the selected provider; the service refuses to start without it.
+- `SEARCH_USER_AGENT` and `KNOWLEDGE_USER_AGENT` (optional): the identifying `User-Agent` of search fetches and of user-supplied URL fetches. Each must name a contact URL as `(+https://...)`; the default is `MotionileBot/1.0 (+https://motionile.com/bot)`.
+
+`KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS` exists only for the local and CI stacks, where URL ingestion must reach a fixture server; the settings reject it in `staging` and `production` and it is not in the catalog. The instance needs no new network path: both fetch kinds leave through `SafeHttpClient` over HTTPS, and the allow and block lists for search domains are runtime settings (`search.domain_allowlist`, `search.domain_blocklist`), not parameters.
+
+The Phase 10 migration needs pgvector 0.8.0 or newer on the database (Neon ships 0.8.x; the local and CI image is `pgvector/pgvector:0.8.7-pg17-trixie`) and stops with a clear error otherwise.
+
 ## Security boundaries
 
 - No secret is stored in code, OpenTofu state, logs or workflow output. Secrets are SecureString parameters uploaded by the owner, and GitHub holds only the SSH deploy key.

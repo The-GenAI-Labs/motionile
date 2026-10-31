@@ -35,9 +35,13 @@ MAX_RENDER_PAGES = 8
 HOST_LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
 HOST_NAME_PATTERN = re.compile(rf"^(?=.{{1,253}}$){HOST_LABEL}(\.{HOST_LABEL})*$")
 PEM_MARKER = "-----BEGIN"
+DEFAULT_BOT_USER_AGENT = "MotionileBot/1.0 (+https://motionile.com/bot)"
+BOT_USER_AGENT_PATTERN = re.compile(r"^[\x21-\x7E][\x20-\x7E]{0,199}$")
+BOT_CONTACT_PATTERN = re.compile(r"\(\+https?://[^\s)]+\)")
 
 type X264Preset = Literal["veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow"]
 type AudioProviderName = Literal["elevenlabs", "openai"]
+type SearchProviderName = Literal["tavily", "exa", "fake"]
 
 
 class AppEnv(StrEnum):
@@ -113,6 +117,12 @@ def require_https_origin(value: str) -> str:
     ):
         raise ValueError("must be an HTTPS origin without credentials, path, query or fragment")
     return value.rstrip("/")
+
+
+def require_bot_user_agent(value: str) -> str:
+    if BOT_USER_AGENT_PATTERN.fullmatch(value) is None or BOT_CONTACT_PATTERN.search(value) is None:
+        raise ValueError("must be printable ASCII of at most 200 characters and name a contact URL as (+https://...)")
+    return value
 
 
 def parse_private_key_pem(value: str) -> bytes:
@@ -643,6 +653,40 @@ class AiSettings(GroupSettings):
         return self.langfuse_public_key is not None and self.langfuse_secret_key is not None
 
 
+class SearchSettings(GroupSettings):
+    model_config = SettingsConfigDict(env_prefix="SEARCH_", env_ignore_empty=True, hide_input_in_errors=True)
+
+    provider: SearchProviderName = "fake"
+    tavily_api_key: OptionalSecret = None
+    exa_api_key: OptionalSecret = None
+    user_agent: str = DEFAULT_BOT_USER_AGENT
+
+    @field_validator("user_agent")
+    @classmethod
+    def validate_user_agent(cls, value: str) -> str:
+        return require_bot_user_agent(value)
+
+    @property
+    def api_key(self) -> SecretStr | None:
+        if self.provider == "tavily":
+            return self.tavily_api_key
+        if self.provider == "exa":
+            return self.exa_api_key
+        return None
+
+
+class KnowledgeSettings(GroupSettings):
+    model_config = SettingsConfigDict(env_prefix="KNOWLEDGE_", env_ignore_empty=True)
+
+    user_agent: str = DEFAULT_BOT_USER_AGENT
+    allow_private_fetch_for_tests: bool = False
+
+    @field_validator("user_agent")
+    @classmethod
+    def validate_user_agent(cls, value: str) -> str:
+        return require_bot_user_agent(value)
+
+
 class NotificationSettings(GroupSettings):
     model_config = SettingsConfigDict(env_prefix="NOTIFICATIONS_")
 
@@ -700,6 +744,8 @@ class Settings(BaseModel):
     media: MediaSettings = Field(default_factory=MediaSettings)
     voices: VoicesSettings = Field(default_factory=VoicesSettings)
     ai: AiSettings = Field(default_factory=AiSettings)
+    search: SearchSettings = Field(default_factory=SearchSettings)
+    knowledge: KnowledgeSettings = Field(default_factory=KnowledgeSettings)
     process_environment: ProcessEnvironment = Field(default_factory=ProcessEnvironment)
 
     @model_validator(mode="after")
@@ -708,6 +754,14 @@ class Settings(BaseModel):
             self.app.env not in TEST_ROUTE_ENVIRONMENTS or self.app.providers_mode is not ProvidersMode.FAKE
         ):
             raise ValueError("AUTH_TEST_ACCESS_SECONDS requires local or CI with fake providers")
+        if self.knowledge.allow_private_fetch_for_tests and self.app.env not in TEST_ROUTE_ENVIRONMENTS:
+            raise ValueError("KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS requires the local or ci environment")
+        if (
+            "provider" in self.search.model_fields_set
+            and self.search.provider == "fake"
+            and self.app.providers_mode is not ProvidersMode.FAKE
+        ):
+            raise ValueError("SEARCH_PROVIDER=fake requires PROVIDERS_MODE=fake")
         if self.app.env not in DEPLOYED_ENVIRONMENTS:
             return self
         problems = list(self.deployment_problems())
@@ -734,7 +788,15 @@ class Settings(BaseModel):
         problems.extend(self.media_deployment_problems())
         if self.app.role is AppRole.SERVICE:
             problems.extend(self.ai_deployment_problems())
+            problems.extend(self.search_deployment_problems())
         return problems
+
+    def search_deployment_problems(self) -> list[str]:
+        if "provider" not in self.search.model_fields_set or self.search.provider == "fake":
+            return ["SEARCH_PROVIDER must be tavily or exa"]
+        if self.search.api_key is None:
+            return [f"SEARCH_{self.search.provider.upper()}_API_KEY must be set"]
+        return []
 
     def ai_deployment_problems(self) -> list[str]:
         required = {

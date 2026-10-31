@@ -416,7 +416,11 @@ Password login uses argon2id and a dummy verification for unknown accounts. Ten 
 | `share.count` | 60/min per IP (browser view counter) |
 | `share.manage` | 30/hour per user (create and revoke share links) |
 | `billing.order.create` | 10/min per user |
-| `skills.write` | 20/hour per user |
+| `skills.write` | 20/hour per user (custom skill create, update, import, rollback, enable, disable and delete) |
+| `skills.try` | 10/hour per user (preview video of a custom skill) |
+| `memory.write` | 60/hour per user (memory create, edit, approve, reject and clear) |
+| `knowledge.write` | 30/hour per user (knowledge URL, upload and refresh) |
+| `feedback.write` | 30/hour per user (job feedback) |
 | `prompts.write` | 20/hour per user (prompt drafts, activations, rollbacks and evaluation starts) |
 | `media.session` | 60/min per user |
 | `media.upload` | 30/hour per user |

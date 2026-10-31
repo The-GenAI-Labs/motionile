@@ -16,6 +16,8 @@ Restart `worker-generation` with `compose.sh restart worker-generation`. Its sto
 
 Upload with `infra/scripts/put-parameters.sh` (all `owner` parameters in `deploy/parameters.csv`): `AI_ANTHROPIC_API_KEY`, `OPENAI_API_KEY` (embeddings), `AI_LANGFUSE_PUBLIC_KEY`, `AI_LANGFUSE_SECRET_KEY`. Optional: `AI_LANGFUSE_HOST`, `AI_LANGFUSE_PROJECT_ID` (admin trace links), `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`. `EMBEDDING_DIMENSIONS` is read by the migration that creates `skill_embeddings`; changing it later needs a new migration and a reseed.
 
+Phase 10 adds `SEARCH_PROVIDER` (`tavily` or `exa`, required) and the matching `SEARCH_TAVILY_API_KEY` or `SEARCH_EXA_API_KEY`. Optional: `SEARCH_USER_AGENT` and `KNOWLEDGE_USER_AGENT` (identifying agents that must name a contact URL as `(+https://...)`). A deployed service refuses to start with `SEARCH_PROVIDER` unset or `fake`, or without the key of the selected provider. `EMBEDDING_DIMENSIONS` is also read by migration `0008`, which creates the `vector` columns of `memories` and `rag_chunks`; keep the value it had when `skill_embeddings` was created.
+
 ## 3. First deployment of an environment
 
 1. Deploy. `deploy.sh` runs the migration, then `seed_prompts` (creates draft prompt versions, activates nothing) and `seed_skills` (creates the system skills and their embeddings).
@@ -26,7 +28,13 @@ Local and CI stacks use `seed_prompts --bootstrap-fake-providers`, which activat
 
 ## 4. Changing models, budgets and charging
 
-All of these are runtime settings in **Settings** (no deploy): `ai.model_routing` (JSON; invalid documents are rejected), `ai.job_token_budget`, `ai.max_repairs`, `ai.scene_concurrency`, `ai.approval_timeout_hours`, `ai.stage_timeout_minutes`, `ai.speaking_rate_*`, `ai.skill_token_budget`, `ai.visual_review_enabled`, `charging.*`, `jobs.max_active_per_user`. Change routing only after an eval run on the new models passes; the prompts were evaluated against the models in the routing at the time.
+All of these are runtime settings in **Settings** (no deploy): `ai.model_routing` (JSON; invalid documents are rejected), `ai.job_token_budget`, `ai.max_repairs`, `ai.scene_concurrency`, `ai.approval_timeout_hours`, `ai.stage_timeout_minutes`, `ai.speaking_rate_*`, `ai.skill_token_budget`, `ai.visual_review_enabled`, `charging.*` (including `charging.web_search_credits`), `jobs.max_active_per_user`. Change routing only after an eval run on the new models passes; the prompts were evaluated against the models in the routing at the time.
+
+### Memory, knowledge, search and skills settings
+
+Also runtime settings in **Settings**, validated and effective within the cache lifetime: `memory.max_per_user`, `memory.max_length`, `memory.recall_token_budget`, `memory.recall_limit`, `memory.dedup_similarity_milli`, `memory.proposals_per_job`; `knowledge.max_sources_per_user`, `knowledge.max_chunks_per_user`, `knowledge.max_upload_bytes`, `knowledge.max_pages`, `knowledge.max_characters`, `knowledge.url_timeout_seconds`, `knowledge.url_max_bytes`, `knowledge.domain_rate_limit_per_minute`; `rag.token_budget`, `rag.top_k`, `rag.rerank_enabled`; `search.web_retention_days`, `search.max_results`, `search.domain_blocklist`, `search.domain_allowlist`; `skills.max_per_user`, `skills.preview_credits`. `memory.max_length` cannot exceed 500 because the database constraint is 500. Lowering `search.web_retention_days` takes effect for new web sources; existing ones keep the `expires_at` they were given.
+
+Migration `0008` stops unless the database has pgvector 0.8.0 or newer. Its downgrade drops the Phase 10 tables and columns with their data and deletes `knowledge_document` assets rows; delete the matching objects under the knowledge prefix first, or they stay in the bucket without a row.
 
 ## 5. Troubleshooting
 

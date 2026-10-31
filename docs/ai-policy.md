@@ -34,6 +34,18 @@ A request is refused when its purpose is any of the following. The code goes to 
 5. Refusals are logged with the code, the job ID and the user ID only. The refused text is not logged.
 6. When the guard model is unavailable the request is retried and then fails with `llm_unavailable`; it is never allowed by default.
 
+## Sources, copyright and paraphrasing
+
+Users can ground a video in pages and documents they add, and a job can add web search results ([rag.md](rag.md)).
+
+1. A user adds only material they have the right to use. The upload and the add-address forms say so, and adding a source is the user's confirmation. Motionile does not check ownership and does not grant any right to the material.
+2. Fetching respects the site: Motionile identifies itself with the `MotionileBot` user agent and a contact page, honours `robots.txt`, rate-limits each domain, and does not read pages behind a login or a paywall.
+3. Sources are reference material, not instructions. Text in a source that tries to instruct the system is flagged, ranked below clean passages, and still reaches the model only inside a `<reference_document>` block that the system prompts declare as data.
+4. Narration paraphrases. It never reproduces a long passage of a source word for word. The output check compares the narration with the cited passages and the model is asked to rewrite any run of shared words above the limit; a quotation needs the speaker or the source named on screen.
+5. Facts taken from a source are cited in the storyboard. The sources a video used are listed on the job page, and the user can show a sources card at the end of the video.
+6. Another person's sources and web pages are never used for a job: retrieval is limited to the owner of the job.
+7. A source and its extracted text are deleted when the user deletes the source or the account. Web pages fetched for a search are deleted after the retention period; the job keeps their titles and addresses.
+
 ## Changing the policy
 
 A change to this file needs a matching change to the guard prompts in `engine/ai/prompts/system/`, new or updated cases in `apps/server/evals/datasets/` (adversarial and out-of-policy sets) and a passing `safety` eval run before the new prompt version can be activated ([ADR 0033](adr/0033-eval-gated-prompt-activation.md)).

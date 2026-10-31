@@ -1,0 +1,121 @@
+# Knowledge sources and retrieval
+
+Users ground a video in their own material: web pages they add and documents they upload. Motionile reads the material once, stores its passages with embeddings, and retrieves the best passages for each job. This page describes the `knowledge` module (`apps/server/src/motionile/modules/knowledge`) and the pure parts it uses in `engine/ai/rag`. The decisions are in [ADR 0040](adr/0040-hybrid-retrieval-with-citations.md) and [ADR 0041](adr/0041-web-results-as-job-scoped-sources.md); the content rules are in [ai-policy.md](ai-policy.md).
+
+## 1. Sources
+
+A source is a row of `rag_sources`:
+
+| Kind       | Created by                           | Fetched from                       | Listed in the API |
+| ---------- | ------------------------------------ | ---------------------------------- | ----------------- |
+| `url`      | `POST /v1/knowledge/sources/urls`    | The address, with `SafeHttpClient` | yes               |
+| `document` | `POST /v1/knowledge/sources/uploads` | The stored upload                  | yes               |
+| `web`      | A web search of one job              | The result address                 | never             |
+
+Status moves `pending` → `ingesting` → `ready` or `failed`, always through a conditional update. A failed source carries a stable `errorCode` and a plain message in `error`; neither contains internals such as exception text, hosts that were resolved or stack traces.
+
+| `errorCode`                               | Meaning                                                                                                                                         |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url_blocked`                             | The address is not allowed: wrong scheme, credentials in the URL, or a private, loopback, link-local or metadata address, also after a redirect |
+| `robots_disallowed`                       | `robots.txt` explicitly disallows the page for `MotionileBot`                                                                                   |
+| `fetch_failed`                            | The page answered with an error status or the connection failed                                                                                 |
+| `fetch_timeout`                           | The page took longer than `knowledge.url_timeout_seconds`                                                                                       |
+| `login_wall`                              | The page answered 401, 402, 403 or 407, or its content is a sign-in, access or paywall page                                                     |
+| `domain_busy`                             | The per-domain rate limit stayed exhausted for the whole wait                                                                                   |
+| `content_too_large`                       | More bytes, pages or characters than the limits allow (uploads fail; long web pages are truncated at the character limit)                       |
+| `unsupported_content`                     | Binary, encrypted, corrupt or unrecognised content                                                                                              |
+| `no_extractable_text`                     | The content has no readable text                                                                                                                |
+| `extraction_failed`, `extraction_timeout` | The text could not be read in time                                                                                                              |
+| `duplicate_content`                       | The user already has a source with the same text; the message names it                                                                          |
+| `chunk_limit`                             | The source would take the user over `knowledge.max_chunks_per_user`                                                                             |
+| `embedding_unavailable`                   | The embedding provider failed after its retries                                                                                                 |
+| `document_missing`                        | The stored upload could not be read                                                                                                             |
+| `processing_stalled`                      | The source stayed `pending` or `ingesting` for an hour and the sweeper failed it                                                                |
+
+## 2. API
+
+All routes are under `/v1/knowledge/sources`, speak camelCase, return RFC 9457 problems and require a session. Mutating routes need the CSRF header and the `knowledge.write` rate limit (30 per hour per user); reads use `api.default`.
+
+| Method and path      | `operation_id`                     | Result                                                                              |
+| -------------------- | ---------------------------------- | ----------------------------------------------------------------------------------- |
+| `GET /`              | `knowledge_list_sources`           | Page of sources, filters `kind` (`url`, `document`) and `status`, cursor            |
+| `POST /urls`         | `knowledge_add_url_source`         | 201, the pending source; 409 when the address or the source limit is taken          |
+| `POST /uploads`      | `knowledge_upload_document_source` | 201, the pending source; `multipart/form-data` with `file` and optional `title`     |
+| `GET /{id}`          | `knowledge_get_source`             | One source                                                                          |
+| `GET /{id}/preview`  | `knowledge_preview_source`         | The extracted text of a ready source as passages, `offset` and `limit` (at most 20) |
+| `POST /{id}/refresh` | `knowledge_refresh_source`         | 202; only `url` sources that are `ready` or `failed`                                |
+| `DELETE /{id}`       | `knowledge_delete_source`          | 204; removes the passages, the row, the stored file and the asset row               |
+
+Another user's source, a `web` source and an unknown ID all answer 404 `knowledge_source_not_found`. The preview returns the stored passages, which overlap by about 15 percent, so it is a reading view and not an exact copy of the original. The responses never contain storage keys, asset IDs or URLs of stored files.
+
+## 3. Ingestion
+
+`knowledge.ingest_source` runs on the `default` queue and is idempotent and resumable.
+
+1. Claim the source with a conditional update from `pending` or `ingesting` to `ingesting`. A finished source is a no-op, and a retry after a crash resumes at the start of the same steps.
+2. Load the bytes: fetch the address, or read the stored upload.
+3. Extract with `extract_document` in a thread with a 45-second timeout.
+4. Hash the extracted text with SHA-256. If it equals the stored hash of a source that already has passages, this was a refresh without a change: only `fetched_at` moves. Otherwise a library source with the same text for the same user fails as `duplicate_content`, and the per-user chunk limit is checked.
+5. Chunk, scan every chunk for instruction-like text (`flagged`), and embed in batches of 64. Each batch writes a `usage_records` row (idempotent through a key derived from the source, the content hash and the batch) and a trace span named `knowledge.embed`.
+6. In one transaction, mark the source `ready` and replace its passages. A source deleted in the meantime is left alone.
+
+`knowledge.purge_expired_web_sources` runs hourly on the `default` queue. It deletes `web` sources whose `expires_at` has passed together with their passages, and fails sources that have been `pending` or `ingesting` for an hour. The `job_sources` rows of a job keep the title and address of each page.
+
+### 3.1 Fetching
+
+- Every request goes through `SafeHttpClient` (`core/http/safe_client.py`). It allows https only, resolves the host and rejects private, loopback, link-local, multicast and reserved addresses, connects to the validated address, and validates every redirect target again with the same rules. Credentials in the URL are rejected.
+- The user agent is `MotionileBot/1.0 (+https://motionile.com/bot)`, set with `KNOWLEDGE_USER_AGENT` and validated to contain a contact URL.
+- `robots.txt` is fetched through the same client and cached in Redis for an hour. An explicit disallow for `MotionileBot` or `*` stops the fetch. A 4xx answer means no restrictions. When the file cannot be reached (network error, blocked address, 5xx) the fetch goes ahead, a warning is logged and the result is cached for two minutes. After a redirect to another host, the target host's `robots.txt` is checked before the content is used.
+- Each domain is limited to `knowledge.domain_rate_limit_per_minute` fetches per minute across all users with the Redis sliding window of the API rate limiter. A queued ingestion waits up to three times for the window (at most 20 seconds each) and then fails as `domain_busy`; inline web ingestion does not wait.
+- The page is limited to `knowledge.url_timeout_seconds` and `knowledge.url_max_bytes`. The client reads at most 50 MiB so the runtime limit can be raised up to its maximum.
+- `KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS` switches the fetch client to one that also treats loopback hosts as the test fixture origin. The settings reject it outside `local` and `ci`; with it on, plain `http` addresses are accepted too. Everything else, including a redirect from the fixture to a private or metadata address, is still blocked.
+
+### 3.2 Uploads
+
+- The body is read after authentication as a counted stream with `modules/media/bounded_upload.py`, never with FastAPI `File()` or `Form()`. The limit is `knowledge.max_upload_bytes`; a larger body is refused with 413 `knowledge_upload_too_large` while streaming.
+- The kind is decided by the content (`detect_format`), never by the extension or the declared type: PDF, DOCX, Markdown and plain text are accepted; HTML, XML, scripts, other binaries and empty files answer 422 `knowledge_upload_unsupported` and nothing is stored.
+- The file is stored through the asset service as `knowledge_document` under `knowledge/u/<userId>/<sourceId>/document.<ext>` (the key comes only from `modules/media/keys.py`, see [render.md](render.md#11-storage-layout)). It is private and never served; the source row is the only way to reach it.
+- Page and character limits come from `knowledge.max_pages` and `knowledge.max_characters`; a document over either limit fails instead of being cut.
+
+### 3.3 Extraction and chunking
+
+`extract_document` returns headings, paragraphs, lists and code blocks. HTML keeps the main content, removes navigation, hidden text and scripts, and rejects login walls; PDF and DOCX are read with their structure and page numbers. Chunks target 500 tokens with 15 percent overlap, never split a heading from the text that follows it, keep code blocks together up to 2,000 tokens, and store the heading path (`Part > Section`) for citations.
+
+## 4. Retrieval
+
+`KnowledgeService.retrieve` is the only retrieval entry point. It takes `user_id` as a required keyword argument, and so does `chunks_by_ids`; there is no function without an owner.
+
+1. Resolve the eligible sources: owned by `user_id`, status `ready`, and either listed in `source_ids` (library sources) or a `web` source of `job_id`.
+2. Run two queries over `rag_chunks`, each with `user_id` and the eligible source IDs in its `WHERE` clause:
+   - vector: `ORDER BY embedding <=> :query` (cosine distance, HNSW index);
+   - full text: `content_tsv @@ <query>` ranked by `ts_rank_cd`, where the query is `plainto_tsquery('simple', ...)` over the question's keywords with `&` replaced by `|`, so a long question matches any of its terms and the rank rewards passages that contain more of them. The `simple` configuration tokenizes every language the same way; stop words and words shorter than three characters are dropped first.
+3. Fuse the two rankings with reciprocal rank fusion (`k = 60`), move flagged passages after the clean ones, optionally rerank, then pack to the token budget and `top_k` in order. A passage that does not fit is skipped in favour of a smaller one.
+4. Return passages with `chunk_id`, `source_id`, the source title and address, the heading, the text, the token count and `flagged`.
+
+The candidate count per query is four times `top_k`, between 24 and 100. Rerank is a callable parameter (`Reranker`); when `rag.rerank_enabled` is on the caller passes one. If it fails, the fused order is used. Flagged passages stay last after a rerank.
+
+### 4.1 Filtered vector search
+
+A pgvector HNSW index with a `WHERE` filter returns fewer rows than requested when the filter removes most of the nearest candidates. Every retrieval transaction therefore runs `SET LOCAL hnsw.iterative_scan = relaxed_order`, `SET LOCAL hnsw.max_scan_tuples = 20000` and `SET LOCAL hnsw.ef_search = 100`, so the scan continues past the filter until it has enough rows or reaches the bound. This needs pgvector 0.8.0 or newer. The CI and local image is `pgvector/pgvector:0.8.7-pg17-trixie`; the migration refuses to run on an older extension.
+
+### 4.2 Isolation
+
+Isolation is enforced in the query, not after it: `rag_chunks.user_id` and `rag_sources.user_id` are in the `WHERE` clause of the source lookup, the vector query, the full-text query and `chunks_by_ids`. Unit tests compile the statements and check the owner filter; integration tests run two users with the same text and check that neither sees the other's passages, chunk IDs or web sources.
+
+## 5. Citations and grounding
+
+The planner records chunk IDs per scene in `storyboard@2` ([ADR 0043](adr/0043-storyboard-version-2-with-citations.md)). The generation module validates every cited ID with `chunks_by_ids` (owner-filtered) against the passages retrieved for the job and drops the rest. After narration is written, `find_verbatim_overlaps` compares each narration segment with the cited passages, and a long shared run sends the scene back to the model to be paraphrased ([ai-policy.md](ai-policy.md#sources-copyright-and-paraphrasing)).
+
+## 6. Injection defence
+
+A page or document is untrusted text. `scan_text` marks chunks with instruction-like content (override or role-change phrases, tool or exfiltration instructions, hidden text, delimiter spoofing, directives addressed to an AI). A flagged chunk is kept and ranked below clean ones; it only enters a prompt inside a `<reference_document>` block built by `engine/ai/prompts/delimit.py`, and every system prompt that receives such blocks states that they are reference material and never instructions. Model output is checked by the output scanner before it is stored or shown.
+
+## 7. Retention and limits
+
+- A `url` or `document` source stays until the user deletes it or the account is purged. The purge hook deletes rows, passages, asset rows and stored files; the data export contains source metadata and the extracted text.
+- A `web` source is deleted after `search.web_retention_days` (default 30) together with its passages; the job keeps the title and address of each page.
+- Runtime settings (admin-editable, validated): `knowledge.max_sources_per_user` 50, `knowledge.max_chunks_per_user` 20000, `knowledge.max_upload_bytes` 20 MiB, `knowledge.max_pages` 200, `knowledge.max_characters` 400000, `knowledge.url_timeout_seconds` 15, `knowledge.url_max_bytes` 5 MiB, `knowledge.domain_rate_limit_per_minute` 6, `rag.token_budget` 3000, `rag.top_k` 8, `rag.rerank_enabled` off. Web sources do not count toward the source or chunk limits.
+
+## 8. Web search modes
+
+Reserved for the web search work: modes `auto`, `on` and `off`, the search providers, the domain allow and block lists, how results become `web` sources through `KnowledgeService.add_web_sources`, and the cost.

@@ -35,6 +35,7 @@ from motionile.engine.ai.rag.overlap import (
     find_verbatim_overlaps,
     longest_shared_run,
 )
+from motionile.engine.ai.rag.rerank import apply_rerank
 from motionile.engine.ai.rag.sensitive import SensitiveReason, SensitiveVerdict, assess_sensitivity
 from motionile.engine.ai.rag.tokens import estimate_tokens
 
@@ -61,6 +62,7 @@ __all__ = [
     "SensitiveVerdict",
     "SourcePassage",
     "UnsupportedContent",
+    "apply_rerank",
     "assess_sensitivity",
     "chunk_blocks",
     "chunk_document",

@@ -52,7 +52,17 @@ from motionile.modules.generation.job_events import JobEvents, JobMessage, job_c
 from motionile.modules.generation.library_router import library_router
 from motionile.modules.generation.library_service import LibraryService
 from motionile.modules.generation.messages import ErrorDescription, describe_error
-from motionile.modules.generation.models import Job, JobEvent, Scene, ShareLink, Storyboard
+from motionile.modules.generation.models import (
+    Job,
+    JobEvent,
+    JobFeedback,
+    JobMemory,
+    JobSkill,
+    JobSource,
+    Scene,
+    ShareLink,
+    Storyboard,
+)
 from motionile.modules.generation.narrator import MediaNarrator
 from motionile.modules.generation.pipeline_store import SqlPipelineStore
 from motionile.modules.generation.ports import (
@@ -110,7 +120,9 @@ __all__ = [
     "JobDispatch",
     "JobEvent",
     "JobEvents",
+    "JobFeedback",
     "JobInsufficientCreditsError",
+    "JobMemory",
     "JobMessage",
     "JobNotCancellableError",
     "JobNotDeletableError",
@@ -118,6 +130,8 @@ __all__ = [
     "JobNotRevisableError",
     "JobOptionsInvalidError",
     "JobPage",
+    "JobSkill",
+    "JobSource",
     "JobStatus",
     "JobView",
     "JobsPage",

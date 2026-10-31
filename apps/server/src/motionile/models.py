@@ -15,8 +15,20 @@ from motionile.modules.billing import (
 )
 from motionile.modules.catalog import CatalogSlugHistory, Category, Topic
 from motionile.modules.credits import CreditLedgerEntry, CreditLot, CreditReservation, CreditWallet, UsageRecord
-from motionile.modules.generation import Job, JobEvent, Scene, ShareLink, Storyboard
+from motionile.modules.generation import (
+    Job,
+    JobEvent,
+    JobFeedback,
+    JobMemory,
+    JobSkill,
+    JobSource,
+    Scene,
+    ShareLink,
+    Storyboard,
+)
+from motionile.modules.knowledge import RagChunk, RagSource
 from motionile.modules.media import Asset, MusicTrack, Render, Rendition, TtsCacheEntry
+from motionile.modules.memory import Memory
 from motionile.modules.platform import FeatureFlag, SystemSetting
 from motionile.modules.prompts import EvalRun, PromptTemplate, PromptVersion
 from motionile.modules.skills import Skill, SkillEmbedding, SkillFile, SkillVersion
@@ -41,6 +53,11 @@ __all__ = [
     "IdempotencyRecord",
     "Job",
     "JobEvent",
+    "JobFeedback",
+    "JobMemory",
+    "JobSkill",
+    "JobSource",
+    "Memory",
     "MusicTrack",
     "OAuthIdentity",
     "Order",
@@ -49,6 +66,8 @@ __all__ = [
     "Product",
     "PromptTemplate",
     "PromptVersion",
+    "RagChunk",
+    "RagSource",
     "ReconciliationRun",
     "Refund",
     "Render",

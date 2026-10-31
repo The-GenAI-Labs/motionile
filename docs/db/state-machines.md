@@ -339,3 +339,41 @@ stateDiagram-v2
 
 - Only a `passed` version can become a skill's `current_version_id` or be used in a generation.
 - `flagged` versions stay unusable until an admin review; the override is audited.
+- A user skill goes through the same scan on every save ([ADR 0042](../adr/0042-user-skills-as-delimited-data.md)). A version that is `flagged` never replaces the previous `passed` version as `current_version_id`; the author sees the reasons and the previous version stays in use.
+- An override (Phase 10) is the only `flagged --> passed` transition. It requires a user with `skills.manage`, sets `override_reason` (1 to 1000 characters) and `overridden_by` in the same conditional update (`WHERE scan_status = 'flagged'`), keeps the original findings in `scan_report`, and writes an `audit_log` entry. `ck_skill_versions_override_only_when_passed` forbids an override reason on a version that is not `passed`, so a version that carries one was released by hand; `overridden_by` alone may become null when that admin is deleted.
+- `activated_at` is set when a `passed` version becomes the skill's `current_version_id`, including a rollback to an earlier version.
+
+## `rag_sources.status`
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: URL added, document uploaded or web page chosen
+    pending --> ingesting: ingestion task claims the source
+    ingesting --> ready: chunks embedded and stored
+    ingesting --> failed: fetch, extraction or embedding error
+    ingesting --> pending: sweeper after a stalled task
+    ready --> ingesting: refresh task claims the source
+    failed --> pending: user retries or refreshes
+```
+
+- Every transition is a conditional update. The task that wins `pending --> ingesting` owns the source; a duplicate delivery finds another status and stops.
+- `failed` sets `error_code` (a stable code, never fetched text) and `error`; reaching `ready` clears both. Chunks are replaced in the transaction that returns the source to `ready`, so a reader never sees a mix of old and new chunks.
+- A refresh whose content hash equals `content_sha256` only updates `fetched_at` and returns the source to `ready` without touching its chunks.
+- Only `ready` sources are retrieved, so a source being refreshed or retried is skipped. `web` sources follow the same machine and are deleted by `expires_at` or with their job; they have no user-facing retry.
+- `ready` and `failed` are not terminal: deleting the row is the only exit.
+
+## `memories.status`
+
+```mermaid
+stateDiagram-v2
+    [*] --> active: the user writes a memory
+    [*] --> proposed: extracted from the user's own words
+    proposed --> active: user approves, with or without an edit
+    proposed --> rejected: user rejects
+    rejected --> [*]
+```
+
+- Only `active` memories are recalled or used for duplicate checks that merge; `rejected` rows are kept for suppression so a similar candidate is skipped (`memory.dedup_similarity_milli`), and are removed by "clear all" or the user purge.
+- Approving writes the final `content`, clears `embedding` and `model` when the content changed, and queues the embedding task; recall ignores a memory whose `embedding` is null until the task finishes.
+- Editing an `active` memory changes `content` only and never its status. Deleting a memory removes the row and its `job_memories` records.
+- A user with `memory_enabled = false` gets no new proposals and no recall; existing rows keep their status.

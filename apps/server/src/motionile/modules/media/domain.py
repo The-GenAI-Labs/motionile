@@ -12,6 +12,7 @@ class AssetKind(StrEnum):
     SKILL_FILE = "skill_file"
     AVATAR = "avatar"
     HTML = "html"
+    KNOWLEDGE_DOCUMENT = "knowledge_document"
 
 
 class AssetStatus(StrEnum):

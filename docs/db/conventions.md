@@ -23,7 +23,7 @@ These conventions apply to every table, migration and query. The full design of 
 - One-to-one tables (`credentials`, `credit_wallets`, `user_preferences`, `billing_customers`, `account_credentials`, `skill_embeddings`) use the owner's ID as their primary key.
 - Every mutable table has `created_at` and `updated_at`, both `timestamptz NOT NULL DEFAULT now()`. `updated_at` is maintained by the ORM through `TimestampMixin`.
 - Append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`) have `created_at` only. Application code never updates or deletes their rows; the `forbid_append_only_mutation()` trigger enforces it, allowing only referential actions and the retention job.
-- Association tables (`user_roles`, `role_permissions`, `job_skills`) are insert and delete only and have only a creation timestamp.
+- Association tables (`user_roles`, `role_permissions`, `job_skills`, `job_memories`) are insert and delete only and have only a creation timestamp.
 
 ## Soft delete
 
@@ -58,6 +58,8 @@ These conventions apply to every table, migration and query. The full design of 
 - Every embedding column sits beside a `model` column naming the model that produced it.
 - Indexes are HNSW with `vector_cosine_ops`, `m = 16`, `ef_construction = 64`. Queries use cosine distance (`<=>`).
 - Changing the embedding model means re-embedding every row; rows are found by `model`. Changing the dimension needs a migration.
+- Filtered vector search (`WHERE user_id = ...`) needs pgvector 0.8.0 or newer for iterative index scans. The Phase 10 migration reads the installed version from `pg_extension` and refuses to run on an older one.
+- Full-text search uses a generated `tsvector` column with the `simple` configuration and a GIN index (`rag_chunks.content_tsv`); the column is never written by the application.
 
 ## Constraints and indexes
 

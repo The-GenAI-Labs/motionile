@@ -223,15 +223,16 @@ async def install_generation_data(api: MediaApi) -> UUID:
     async with api.database.transaction() as session:
         await session.execute(
             text(
-                "INSERT INTO skills (id, owner_user_id, slug, name, description, visibility, status) "
-                "VALUES (:id, NULL, :slug, 'Minimal dark', 'The default look', 'system', 'active')"
+                "INSERT INTO skills (id, owner_user_id, slug, name, description, layer, visibility, status) "
+                "VALUES (:id, NULL, :slug, 'Minimal dark', 'The default look', 'style', 'system', 'active')"
             ),
             {"id": style_id, "slug": STYLE},
         )
         await session.execute(
             text(
                 "INSERT INTO skill_versions (id, skill_id, version, body_md, frontmatter, checksum, scan_status, "
-                "scanned_at) VALUES (:id, :skill, 1, 'body', CAST(:frontmatter AS jsonb), :checksum, 'passed', now())"
+                "scanned_at, layer) VALUES (:id, :skill, 1, 'body', CAST(:frontmatter AS jsonb), :checksum, "
+                "'passed', now(), 'style')"
             ),
             {
                 "id": version_id,

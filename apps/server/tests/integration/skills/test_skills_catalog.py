@@ -181,8 +181,8 @@ async def test_only_system_skills_are_served(skills_api: SkillsApi) -> None:
     await seeder_for(skills_api.database).sync(LIBRARY)
     catalog = DatabaseSkillCatalog(skills_api.database.transaction)
     await skills_api.execute(
-        "INSERT INTO skills (id, owner_user_id, slug, name, description, visibility, status) "
-        "VALUES (:id, :owner, 'my-private-skill', 'Private', 'Mine.', 'private', 'active')",
+        "INSERT INTO skills (id, owner_user_id, slug, name, description, layer, visibility, status) "
+        "VALUES (:id, :owner, 'my-private-skill', 'Private', 'Mine.', 'style', 'private', 'active')",
         id=uuid4(),
         owner=skills_api.media.primary_id,
     )

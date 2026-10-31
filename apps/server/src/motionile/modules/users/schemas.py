@@ -6,6 +6,8 @@ from pydantic import Field, model_validator
 
 from motionile.core.schemas import CursorPage, PageQuery, ResponseModel, StrictModel
 
+type WebSearchDefault = Literal["auto", "on", "off"]
+
 
 class UserContactResponse(ResponseModel):
     id: UUID
@@ -65,6 +67,8 @@ class UserPreferencesResponse(ResponseModel):
     default_voice_id: UUID | None
     default_aspect: str
     captions_enabled: bool
+    memory_enabled: bool
+    web_search_default: WebSearchDefault
 
 
 class UserPreferencesUpdateRequest(StrictModel):
@@ -75,6 +79,8 @@ class UserPreferencesUpdateRequest(StrictModel):
     default_voice_id: UUID | None = None
     default_aspect: str = Field(max_length=10)
     captions_enabled: bool
+    memory_enabled: bool | None = None
+    web_search_default: WebSearchDefault | None = None
 
 
 class ExportResponse(ResponseModel):

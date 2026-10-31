@@ -24,6 +24,7 @@ from motionile.engine.ai.llm.models import (
     ModelOutputInvalidError,
 )
 from motionile.engine.ai.llm.outputs import SkillSelection, StoryboardCritique, VisionReview
+from motionile.engine.ai.memory import EXTRACT_FIXTURE, MemoryExtraction
 from motionile.engine.ai.scenes.models import SceneModule
 from motionile.engine.ai.storyboard import Storyboard, StoryboardExpectation, StoryboardLimits, validate_storyboard
 
@@ -174,12 +175,21 @@ async def test_every_shipped_fixture_validates_against_its_output_model() -> Non
     checked = 0
     for directory, model in expectations.items():
         for path in sorted((FIXTURES_ROOT / directory).glob("*.json")):
-            model.model_validate_json(path.read_text(encoding="utf-8"))
+            target = MemoryExtraction if path.name == f"{EXTRACT_FIXTURE}.json" else model
+            target.model_validate_json(path.read_text(encoding="utf-8"))
             checked += 1
     for path in sorted((FIXTURES_ROOT / "plan").glob("*.json")):
         Storyboard.model_validate_json(path.read_text(encoding="utf-8"))
         checked += 1
     assert checked >= 15
+
+
+async def test_the_memory_extraction_fixture_is_served_for_the_extraction_call() -> None:
+    call = make_call(LlmTask.ROUTE, metadata={CallMetadataKey.FIXTURE.value: EXTRACT_FIXTURE})
+
+    result = await fake_llm().generate(call, MemoryExtraction)
+
+    assert [candidate.kind for candidate in result.output.candidates] == ["preference"]
 
 
 async def test_guard_fixtures_are_selected_by_key_or_script() -> None:

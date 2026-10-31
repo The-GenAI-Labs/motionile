@@ -43,9 +43,9 @@ from motionile.modules.skills.user_schemas import (
     SkillDraft,
     SystemSkillView,
     UserSkillDetailView,
+    UserSkillVersionDetailView,
+    UserSkillVersionView,
     ValidationReportView,
-    VersionDetailView,
-    VersionView,
 )
 from motionile.modules.skills.user_views import finding_view, skill_detail, version_detail, version_view
 from motionile.modules.skills.validator import (
@@ -159,7 +159,7 @@ class UserSkillsService:
             versions = await store.versions_of(user_id, skill_id)
         return skill_detail(record, versions)
 
-    async def versions(self, user_id: UUID, skill_id: UUID) -> list[VersionView]:
+    async def versions(self, user_id: UUID, skill_id: UUID) -> list[UserSkillVersionView]:
         async with self._deps.transaction() as session:
             store = self._deps.store_factory(session)
             record = await store.record_of(user_id, skill_id)
@@ -168,7 +168,7 @@ class UserSkillsService:
             rows = await store.versions_of(user_id, skill_id)
         return [version_view(row, record.current_version_id) for row in rows]
 
-    async def version(self, user_id: UUID, skill_id: UUID, number: int) -> VersionDetailView:
+    async def version(self, user_id: UUID, skill_id: UUID, number: int) -> UserSkillVersionDetailView:
         async with self._deps.transaction() as session:
             store = self._deps.store_factory(session)
             record = await store.record_of(user_id, skill_id)

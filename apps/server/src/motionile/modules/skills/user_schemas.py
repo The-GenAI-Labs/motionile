@@ -88,7 +88,7 @@ class FileView(ResponseModel):
     sha256: str
 
 
-class VersionView(ResponseModel):
+class UserSkillVersionView(ResponseModel):
     version: int
     scan_status: ScanStatus
     layer: SkillLayer
@@ -103,7 +103,7 @@ class VersionView(ResponseModel):
     warnings: list[FindingView]
 
 
-class VersionDetailView(VersionView):
+class UserSkillVersionDetailView(UserSkillVersionView):
     name: str
     description: str
     license: str | None
@@ -129,7 +129,7 @@ class UserSkillView(ResponseModel):
 
 
 class UserSkillDetailView(UserSkillView):
-    versions: list[VersionView]
+    versions: list[UserSkillVersionView]
 
 
 class SystemSkillView(ResponseModel):
@@ -149,8 +149,8 @@ class ImportResultView(ResponseModel):
     warnings: list[FindingView]
 
 
-class VersionPage(ResponseModel):
-    items: list[VersionView]
+class UserSkillVersionPage(ResponseModel):
+    items: list[UserSkillVersionView]
 
 
 class FlaggedVersionView(ResponseModel):

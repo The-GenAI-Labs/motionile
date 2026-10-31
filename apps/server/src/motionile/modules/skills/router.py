@@ -30,9 +30,9 @@ from motionile.modules.skills.user_schemas import (
     SkillListQuery,
     SkillListView,
     UserSkillDetailView,
+    UserSkillVersionDetailView,
+    UserSkillVersionPage,
     ValidationReportView,
-    VersionDetailView,
-    VersionPage,
 )
 from motionile.modules.skills.user_views import skill_view
 
@@ -175,23 +175,25 @@ async def update_skill(
 
 @skills_router.get(
     "/{skill_id}/versions",
-    response_model=VersionPage,
+    response_model=UserSkillVersionPage,
     status_code=status.HTTP_200_OK,
     summary="List the versions of a skill with their scan status and reasons",
 )
-async def list_skill_versions(skill_id: UUID, user_id: CurrentUserIdDep, service: UserSkillsServiceDep) -> VersionPage:
-    return VersionPage(items=await service.versions(user_id, skill_id))
+async def list_skill_versions(
+    skill_id: UUID, user_id: CurrentUserIdDep, service: UserSkillsServiceDep
+) -> UserSkillVersionPage:
+    return UserSkillVersionPage(items=await service.versions(user_id, skill_id))
 
 
 @skills_router.get(
     "/{skill_id}/versions/{number}",
-    response_model=VersionDetailView,
+    response_model=UserSkillVersionDetailView,
     status_code=status.HTTP_200_OK,
     summary="Get one version of a skill with its text, files, scan status and reasons",
 )
 async def get_skill_version(
     skill_id: UUID, number: int, user_id: CurrentUserIdDep, service: UserSkillsServiceDep
-) -> VersionDetailView:
+) -> UserSkillVersionDetailView:
     return await service.version(user_id, skill_id, number)
 
 

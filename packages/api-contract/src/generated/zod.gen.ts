@@ -226,6 +226,28 @@ export const zBedMusicTrackList = z.object({
 });
 
 /**
+ * Body_knowledge_upload_document
+ */
+export const zBodyKnowledgeUploadDocument = z.object({
+    file: z.string(),
+    title: z.string().min(1).max(200).nullish()
+});
+
+/**
+ * Body_skills_import_skill
+ */
+export const zBodySkillsImportSkill = z.object({
+    file: z.string()
+});
+
+/**
+ * Body_skills_validate_skill_archive
+ */
+export const zBodySkillsValidateSkillArchive = z.object({
+    file: z.string()
+});
+
+/**
  * Body_users_upload_avatar
  */
 export const zBodyUsersUploadAvatar = z.object({
@@ -449,6 +471,17 @@ export const zCheckoutResponse = z.object({
     orderId: z.uuid(),
     prefill: zCheckoutPrefillResponse,
     razorpayOrderId: z.string()
+});
+
+/**
+ * ChunkPreview
+ */
+export const zChunkPreview = z.object({
+    flagged: z.boolean(),
+    heading: z.string().nullable(),
+    position: z.int(),
+    text: z.string(),
+    tokenCount: z.int()
 });
 
 /**
@@ -761,6 +794,37 @@ export const zFieldError = z.object({
     field: z.string(),
     message: z.string(),
     type: z.string()
+});
+
+export const zFilePath = z.string().min(1).max(255);
+
+export const zFileText = z.string().max(1048576);
+
+/**
+ * DraftFile
+ */
+export const zDraftFile = z.object({
+    content: zFileText,
+    path: zFilePath
+});
+
+/**
+ * FileView
+ */
+export const zFileView = z.object({
+    contentType: z.string(),
+    path: z.string(),
+    sha256: z.string(),
+    sizeBytes: z.int()
+});
+
+/**
+ * FindingView
+ */
+export const zFindingView = z.object({
+    code: z.string(),
+    message: z.string(),
+    path: z.string().nullish()
 });
 
 export const zFlagReasonName = z.enum([
@@ -1104,6 +1168,108 @@ export const zMediaSessionView = z.object({
     mode: zMediaDeliveryMode
 });
 
+/**
+ * MemoryClearedView
+ */
+export const zMemoryClearedView = z.object({
+    deleted: z.int()
+});
+
+export const zMemoryContent = z.string().min(1).max(500);
+
+/**
+ * MemoryApproveRequest
+ */
+export const zMemoryApproveRequest = z.object({
+    content: zMemoryContent.nullish()
+});
+
+/**
+ * MemoryCountsView
+ */
+export const zMemoryCountsView = z.object({
+    active: z.int(),
+    proposed: z.int(),
+    rejected: z.int()
+});
+
+/**
+ * MemoryKind
+ */
+export const zMemoryKind = z.enum([
+    'preference',
+    'fact',
+    'episodic'
+]);
+
+/**
+ * MemoryCreateRequest
+ */
+export const zMemoryCreateRequest = z.object({
+    content: zMemoryContent,
+    kind: zMemoryKind.optional().default('preference')
+});
+
+/**
+ * MemorySource
+ */
+export const zMemorySource = z.enum([
+    'user',
+    'job',
+    'feedback',
+    'import'
+]);
+
+/**
+ * MemoryStatus
+ */
+export const zMemoryStatus = z.enum([
+    'proposed',
+    'active',
+    'rejected'
+]);
+
+/**
+ * MemorySummaryView
+ */
+export const zMemorySummaryView = z.object({
+    counts: zMemoryCountsView,
+    maxLength: z.int(),
+    maxPerUser: z.int(),
+    memoryEnabled: z.boolean()
+});
+
+/**
+ * MemoryUpdateRequest
+ */
+export const zMemoryUpdateRequest = z.object({
+    content: zMemoryContent.nullish(),
+    kind: zMemoryKind.nullish()
+});
+
+/**
+ * MemoryView
+ */
+export const zMemoryView = z.object({
+    content: z.string(),
+    createdAt: z.iso.datetime(),
+    id: z.uuid(),
+    kind: zMemoryKind,
+    lastUsedAt: z.iso.datetime().nullish(),
+    source: zMemorySource,
+    sourceRef: z.string().nullish(),
+    status: zMemoryStatus,
+    updatedAt: z.iso.datetime()
+});
+
+/**
+ * MemoryPage
+ */
+export const zMemoryPage = z.object({
+    items: z.array(zMemoryView),
+    nextCursor: z.string().nullish()
+});
+
 export const zMood = z.string().regex(/^[a-z][a-z0-9-]{1,39}$/);
 
 /**
@@ -1232,6 +1398,23 @@ export const zOrderResponse = z.object({
     productCode: z.string(),
     productName: z.string(),
     status: zOrderStatusName
+});
+
+/**
+ * OverrideRequest
+ */
+export const zOverrideRequest = z.object({
+    reason: z.string().min(1).max(1000)
+});
+
+/**
+ * OverrideView
+ */
+export const zOverrideView = z.object({
+    activated: z.boolean(),
+    skillId: z.uuid(),
+    version: z.int(),
+    versionId: z.uuid()
 });
 
 export const zPaymentStatusName = z.enum([
@@ -1467,6 +1650,15 @@ export const zReadinessChecks = z.object({
 export const zReadinessResponse = z.object({
     checks: zReadinessChecks,
     status: z.enum(['ok', 'unavailable'])
+});
+
+/**
+ * ReasonView
+ */
+export const zReasonView = z.object({
+    code: z.string(),
+    path: z.string().nullish(),
+    source: z.string()
 });
 
 export const zRefundStatusName = z.enum([
@@ -1844,6 +2036,13 @@ export const zRoleUpdateRequest = z.object({
 });
 
 /**
+ * RollbackRequest
+ */
+export const zRollbackRequest = z.object({
+    version: z.int().gte(1).lte(100000)
+});
+
+/**
  * RunStatus
  */
 export const zRunStatus = z.enum([
@@ -1927,6 +2126,15 @@ export const zAdminRunPageResponse = z.object({
     items: z.array(zAdminRunResponse),
     nextCursor: z.string().nullish()
 });
+
+/**
+ * ScanStatus
+ */
+export const zScanStatus = z.enum([
+    'pending',
+    'passed',
+    'flagged'
+]);
 
 export const zSceneIdentifier = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
 
@@ -2042,6 +2250,8 @@ export const zSharedVideoView = z.object({
     width: z.int()
 });
 
+export const zSkillBody = z.string().min(1).max(40000);
+
 /**
  * SkillLayer
  */
@@ -2049,6 +2259,53 @@ export const zSkillLayer = z.enum([
     'style',
     'visual',
     'domain'
+]);
+
+/**
+ * FlaggedVersionView
+ */
+export const zFlaggedVersionView = z.object({
+    body: z.string(),
+    createdAt: z.iso.datetime(),
+    layer: zSkillLayer,
+    ownerUserId: z.uuid(),
+    reasons: z.array(zReasonView),
+    scannedAt: z.iso.datetime().nullable(),
+    skillId: z.uuid(),
+    slug: z.string(),
+    version: z.int(),
+    versionId: z.uuid()
+});
+
+/**
+ * FlaggedPage
+ */
+export const zFlaggedPage = z.object({
+    items: z.array(zFlaggedVersionView),
+    nextCursor: z.string().nullish()
+});
+
+/**
+ * SkillDraft
+ */
+export const zSkillDraft = z.object({
+    body: zSkillBody,
+    description: z.string().min(1).max(1024),
+    files: z.array(zDraftFile).max(20).optional(),
+    keepFiles: z.array(zFilePath).max(20).optional(),
+    layer: zSkillLayer,
+    license: z.string().min(1).max(200).nullish(),
+    name: z.string().min(1).max(64),
+    tokens: z.string().min(1).max(2000).nullish()
+});
+
+/**
+ * SkillStatus
+ */
+export const zSkillStatus = z.enum([
+    'draft',
+    'active',
+    'archived'
 ]);
 
 /**
@@ -2145,6 +2402,64 @@ export const zReviseRequest = z.object({
     instructions: zInstructions,
     options: zJobOptionsOverrides.nullish(),
     sceneIds: z.array(zSceneIdentifier).max(12).optional()
+});
+
+/**
+ * SourcePreview
+ */
+export const zSourcePreview = z.object({
+    items: z.array(zChunkPreview),
+    nextOffset: z.int().nullable(),
+    offset: z.int(),
+    sourceId: z.uuid(),
+    totalChunks: z.int()
+});
+
+/**
+ * SourceStatus
+ */
+export const zSourceStatus = z.enum([
+    'pending',
+    'ingesting',
+    'ready',
+    'failed'
+]);
+
+export const zSourceUrl = z.string().min(8).max(2048);
+
+/**
+ * AddUrlRequest
+ */
+export const zAddUrlRequest = z.object({
+    url: zSourceUrl
+});
+
+/**
+ * SourceView
+ */
+export const zSourceView = z.object({
+    byteSize: z.int().nullable(),
+    chunkCount: z.int(),
+    contentType: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+    error: z.string().nullable(),
+    errorCode: z.string().nullable(),
+    fetchedAt: z.iso.datetime().nullable(),
+    id: z.uuid(),
+    kind: z.enum(['url', 'document']),
+    status: zSourceStatus,
+    title: z.string().nullable(),
+    tokenCount: z.int(),
+    updatedAt: z.iso.datetime(),
+    uri: z.string().nullable()
+});
+
+/**
+ * SourcePage
+ */
+export const zSourcePage = z.object({
+    items: z.array(zSourceView),
+    nextCursor: z.string().nullish()
 });
 
 export const zStage = z.string().regex(/^[a-z][a-z_]{0,39}$/);
@@ -2443,6 +2758,17 @@ export const zEvalRunRequest = z.object({
 });
 
 /**
+ * SystemSkillView
+ */
+export const zSystemSkillView = z.object({
+    description: z.string(),
+    id: z.uuid(),
+    layer: zSkillLayer,
+    name: z.string(),
+    slug: z.string()
+});
+
+/**
  * TemplateView
  */
 export const zTemplateView = z.object({
@@ -2640,32 +2966,6 @@ export const zAdminUserDetailResponse = z.object({
 });
 
 /**
- * UserPreferencesResponse
- */
-export const zUserPreferencesResponse = z.object({
-    captionsEnabled: z.boolean(),
-    defaultAspect: z.string(),
-    defaultStyle: z.string().nullable(),
-    defaultVoiceId: z.uuid().nullable(),
-    depth: z.string(),
-    language: z.string(),
-    pace: z.string()
-});
-
-/**
- * UserPreferencesUpdateRequest
- */
-export const zUserPreferencesUpdateRequest = z.object({
-    captionsEnabled: z.boolean(),
-    defaultAspect: z.string().max(10),
-    defaultStyle: z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).nullish(),
-    defaultVoiceId: z.uuid().nullish(),
-    depth: z.string().max(32),
-    language: z.string().max(20),
-    pace: z.string().max(32)
-});
-
-/**
  * UserProfileResponse
  */
 export const zUserProfileResponse = z.object({
@@ -2705,6 +3005,110 @@ export const zUserRoleMutationRequest = z.object({
 });
 
 /**
+ * UserSkillVersionDetailView
+ */
+export const zUserSkillVersionDetailView = z.object({
+    activatedAt: z.iso.datetime().nullable(),
+    body: z.string(),
+    checksum: z.string(),
+    createdAt: z.iso.datetime(),
+    description: z.string(),
+    files: z.array(zFileView),
+    isCurrent: z.boolean(),
+    layer: zSkillLayer,
+    license: z.string().nullable(),
+    name: z.string(),
+    overridden: z.boolean(),
+    overrideReason: z.string().nullable(),
+    reasons: z.array(zReasonView),
+    scanStatus: zScanStatus,
+    scanWarnings: z.array(zReasonView),
+    scannedAt: z.iso.datetime().nullable(),
+    tokens: z.string().nullable(),
+    version: z.int(),
+    warnings: z.array(zFindingView)
+});
+
+/**
+ * UserSkillVersionView
+ */
+export const zUserSkillVersionView = z.object({
+    activatedAt: z.iso.datetime().nullable(),
+    checksum: z.string(),
+    createdAt: z.iso.datetime(),
+    isCurrent: z.boolean(),
+    layer: zSkillLayer,
+    overridden: z.boolean(),
+    reasons: z.array(zReasonView),
+    scanStatus: zScanStatus,
+    scanWarnings: z.array(zReasonView),
+    scannedAt: z.iso.datetime().nullable(),
+    version: z.int(),
+    warnings: z.array(zFindingView)
+});
+
+/**
+ * UserSkillDetailView
+ */
+export const zUserSkillDetailView = z.object({
+    createdAt: z.iso.datetime(),
+    currentVersion: z.int().nullable(),
+    description: z.string(),
+    enabled: z.boolean(),
+    id: z.uuid(),
+    latestScanStatus: zScanStatus,
+    latestVersion: z.int(),
+    layer: zSkillLayer,
+    name: z.string(),
+    slug: z.string(),
+    status: zSkillStatus,
+    updatedAt: z.iso.datetime(),
+    versions: z.array(zUserSkillVersionView)
+});
+
+/**
+ * ImportResultView
+ */
+export const zImportResultView = z.object({
+    skill: zUserSkillDetailView,
+    warnings: z.array(zFindingView)
+});
+
+/**
+ * UserSkillVersionPage
+ */
+export const zUserSkillVersionPage = z.object({
+    items: z.array(zUserSkillVersionView)
+});
+
+/**
+ * UserSkillView
+ */
+export const zUserSkillView = z.object({
+    createdAt: z.iso.datetime(),
+    currentVersion: z.int().nullable(),
+    description: z.string(),
+    enabled: z.boolean(),
+    id: z.uuid(),
+    latestScanStatus: zScanStatus,
+    latestVersion: z.int(),
+    layer: zSkillLayer,
+    name: z.string(),
+    slug: z.string(),
+    status: zSkillStatus,
+    updatedAt: z.iso.datetime()
+});
+
+/**
+ * SkillListView
+ */
+export const zSkillListView = z.object({
+    items: z.array(zUserSkillView),
+    nextCursor: z.string().nullish(),
+    system: z.array(zSystemSkillView)
+});
+
+/**
  * ValidationError
  */
 export const zValidationError = z.object({
@@ -2720,6 +3124,18 @@ export const zValidationError = z.object({
  */
 export const zHttpValidationError = z.object({
     detail: z.array(zValidationError).optional()
+});
+
+/**
+ * ValidationReportView
+ */
+export const zValidationReportView = z.object({
+    errors: z.array(zFindingView),
+    fileCount: z.int().optional().default(0),
+    layer: zSkillLayer.nullish(),
+    name: z.string().nullish(),
+    valid: z.boolean(),
+    warnings: z.array(zFindingView)
 });
 
 export const zVariableName = z.string().max(64).regex(/^[a-z][a-z0-9_]*$/);
@@ -2982,6 +3398,42 @@ export const zWalletResponse = z.object({
     balance: z.int(),
     expiringSoon: z.array(zExpiringLotResponse),
     reserved: z.int()
+});
+
+export const zWebSearchDefault = z.enum([
+    'auto',
+    'on',
+    'off'
+]);
+
+/**
+ * UserPreferencesResponse
+ */
+export const zUserPreferencesResponse = z.object({
+    captionsEnabled: z.boolean(),
+    defaultAspect: z.string(),
+    defaultStyle: z.string().nullable(),
+    defaultVoiceId: z.uuid().nullable(),
+    depth: z.string(),
+    language: z.string(),
+    memoryEnabled: z.boolean(),
+    pace: z.string(),
+    webSearchDefault: zWebSearchDefault
+});
+
+/**
+ * UserPreferencesUpdateRequest
+ */
+export const zUserPreferencesUpdateRequest = z.object({
+    captionsEnabled: z.boolean(),
+    defaultAspect: z.string().max(10),
+    defaultStyle: z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).nullish(),
+    defaultVoiceId: z.uuid().nullish(),
+    depth: z.string().max(32),
+    language: z.string().max(20),
+    memoryEnabled: z.boolean().nullish(),
+    pace: z.string().max(32),
+    webSearchDefault: zWebSearchDefault.nullish()
 });
 
 export const zWebhookReceiptStatus = z.enum(['received', 'duplicate']);
@@ -3868,10 +4320,31 @@ export const zAdminSkillsListSystemSkillsQuery = z.object({
  */
 export const zAdminSkillsListSystemSkillsResponse = zSkillPage;
 
+export const zAdminSkillsListFlaggedSkillVersionsQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20)
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSkillsListFlaggedSkillVersionsResponse = zFlaggedPage;
+
 /**
  * Successful Response
  */
 export const zAdminSkillsReseedSystemSkillsResponse = zReseedView;
+
+export const zAdminSkillsOverrideSkillVersionBody = zOverrideRequest;
+
+export const zAdminSkillsOverrideSkillVersionPath = z.object({
+    version_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSkillsOverrideSkillVersionResponse = zOverrideView;
 
 export const zAdminSkillsGetSystemSkillPath = z.object({
     slug: z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
@@ -4496,6 +4969,73 @@ export const zJobsRegenerateStoryboardPath = z.object({
  */
 export const zJobsRegenerateStoryboardResponse = zJobView;
 
+export const zKnowledgeListSourcesQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    kind: z.enum(['url', 'document']).nullish(),
+    status: zSourceStatus.nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zKnowledgeListSourcesResponse = zSourcePage;
+
+export const zKnowledgeUploadDocumentSourceBody = zBodyKnowledgeUploadDocument;
+
+/**
+ * Successful Response
+ */
+export const zKnowledgeUploadDocumentSourceResponse = zSourceView;
+
+export const zKnowledgeAddUrlSourceBody = zAddUrlRequest;
+
+/**
+ * Successful Response
+ */
+export const zKnowledgeAddUrlSourceResponse = zSourceView;
+
+export const zKnowledgeDeleteSourcePath = z.object({
+    source_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zKnowledgeDeleteSourceResponse = z.void();
+
+export const zKnowledgeGetSourcePath = z.object({
+    source_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zKnowledgeGetSourceResponse = zSourceView;
+
+export const zKnowledgePreviewSourcePath = z.object({
+    source_id: z.uuid()
+});
+
+export const zKnowledgePreviewSourceQuery = z.object({
+    offset: z.int().gte(0).lte(100000).optional().default(0),
+    limit: z.int().gte(1).lte(20).optional().default(5)
+});
+
+/**
+ * Successful Response
+ */
+export const zKnowledgePreviewSourceResponse = zSourcePreview;
+
+export const zKnowledgeRefreshSourcePath = z.object({
+    source_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zKnowledgeRefreshSourceResponse = zSourceView;
+
 export const zLibraryListLibraryQuery = z.object({
     cursor: z.string().max(512).nullish(),
     limit: z.int().gte(1).lte(100).optional().default(20),
@@ -4512,6 +5052,91 @@ export const zLibraryListLibraryResponse = zLibraryPage;
  * Successful Response
  */
 export const zMediaGetSessionResponse = zMediaSessionView;
+
+export const zMemoryClearMemoriesQuery = z.object({
+    status: zMemoryStatus.nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zMemoryClearMemoriesResponse = zMemoryClearedView;
+
+export const zMemoryListMemoriesQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    kind: zMemoryKind.nullish(),
+    status: zMemoryStatus.nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zMemoryListMemoriesResponse = zMemoryPage;
+
+export const zMemoryCreateMemoryBody = zMemoryCreateRequest;
+
+/**
+ * Successful Response
+ */
+export const zMemoryCreateMemoryResponse = zMemoryView;
+
+/**
+ * Successful Response
+ */
+export const zMemoryGetMemorySummaryResponse = zMemorySummaryView;
+
+export const zMemoryDeleteMemoryPath = z.object({
+    memory_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zMemoryDeleteMemoryResponse = z.void();
+
+export const zMemoryGetMemoryPath = z.object({
+    memory_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zMemoryGetMemoryResponse = zMemoryView;
+
+export const zMemoryUpdateMemoryBody = zMemoryUpdateRequest;
+
+export const zMemoryUpdateMemoryPath = z.object({
+    memory_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zMemoryUpdateMemoryResponse = zMemoryView;
+
+/**
+ * Body
+ */
+export const zMemoryApproveMemoryBody = zMemoryApproveRequest.nullable();
+
+export const zMemoryApproveMemoryPath = z.object({
+    memory_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zMemoryApproveMemoryResponse = zMemoryView;
+
+export const zMemoryRejectMemoryPath = z.object({
+    memory_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zMemoryRejectMemoryResponse = zMemoryView;
 
 export const zRendersGetRenderPath = z.object({
     render_id: z.uuid()
@@ -4553,6 +5178,135 @@ export const zShareRecordShareViewPath = z.object({
  * Successful Response
  */
 export const zShareRecordShareViewResponse = z.void();
+
+export const zSkillsListSkillsQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    layer: zSkillLayer.nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zSkillsListSkillsResponse = zSkillListView;
+
+export const zSkillsCreateSkillBody = zSkillDraft;
+
+/**
+ * Successful Response
+ */
+export const zSkillsCreateSkillResponse = zUserSkillDetailView;
+
+export const zSkillsImportSkillBody = zBodySkillsImportSkill;
+
+/**
+ * Successful Response
+ */
+export const zSkillsImportSkillResponse = zImportResultView;
+
+export const zSkillsValidateSkillArchiveBody = zBodySkillsValidateSkillArchive;
+
+/**
+ * Successful Response
+ */
+export const zSkillsValidateSkillArchiveResponse = zValidationReportView;
+
+export const zSkillsValidateSkillDraftBody = zSkillDraft;
+
+/**
+ * Successful Response
+ */
+export const zSkillsValidateSkillDraftResponse = zValidationReportView;
+
+export const zSkillsDeleteSkillPath = z.object({
+    skill_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSkillsDeleteSkillResponse = z.void();
+
+export const zSkillsGetSkillPath = z.object({
+    skill_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSkillsGetSkillResponse = zUserSkillDetailView;
+
+export const zSkillsUpdateSkillBody = zSkillDraft;
+
+export const zSkillsUpdateSkillPath = z.object({
+    skill_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSkillsUpdateSkillResponse = zUserSkillDetailView;
+
+export const zSkillsDisableSkillPath = z.object({
+    skill_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSkillsDisableSkillResponse = zUserSkillDetailView;
+
+export const zSkillsEnableSkillPath = z.object({
+    skill_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSkillsEnableSkillResponse = zUserSkillDetailView;
+
+export const zSkillsExportSkillPath = z.object({
+    skill_id: z.uuid()
+});
+
+export const zSkillsExportSkillQuery = z.object({
+    version: z.int().gte(1).lte(100000).nullish()
+});
+
+/**
+ * The skill as a .zip archive in Claude's layout
+ */
+export const zSkillsExportSkillResponse = z.string();
+
+export const zSkillsRollbackSkillBody = zRollbackRequest;
+
+export const zSkillsRollbackSkillPath = z.object({
+    skill_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSkillsRollbackSkillResponse = zUserSkillDetailView;
+
+export const zSkillsListSkillVersionsPath = z.object({
+    skill_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSkillsListSkillVersionsResponse = zUserSkillVersionPage;
+
+export const zSkillsGetSkillVersionPath = z.object({
+    skill_id: z.uuid(),
+    number: z.int()
+});
+
+/**
+ * Successful Response
+ */
+export const zSkillsGetSkillVersionResponse = zUserSkillVersionDetailView;
 
 /**
  * Successful Response

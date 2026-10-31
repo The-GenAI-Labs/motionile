@@ -11,9 +11,9 @@ from motionile.modules.skills.user_schemas import (
     FlaggedVersionView,
     ReasonView,
     UserSkillDetailView,
+    UserSkillVersionDetailView,
+    UserSkillVersionView,
     UserSkillView,
-    VersionDetailView,
-    VersionView,
 )
 from motionile.modules.skills.validator import Finding
 
@@ -33,8 +33,8 @@ def stored_findings(items: Sequence[Mapping[str, Any]]) -> list[FindingView]:
     return [FindingView(code=str(item["code"]), message=str(item["message"]), path=item.get("path")) for item in items]
 
 
-def version_view(row: VersionRow, current_version_id: object) -> VersionView:
-    return VersionView(
+def version_view(row: VersionRow, current_version_id: object) -> UserSkillVersionView:
+    return UserSkillVersionView(
         version=row.version,
         scan_status=ScanStatus(row.scan_status),
         layer=SkillLayer(row.layer),
@@ -56,9 +56,11 @@ def file_view(item: StoredFile) -> FileView:
     )
 
 
-def version_detail(row: VersionRow, current_version_id: object, files: Sequence[StoredFile]) -> VersionDetailView:
+def version_detail(
+    row: VersionRow, current_version_id: object, files: Sequence[StoredFile]
+) -> UserSkillVersionDetailView:
     metadata = row.frontmatter.get("metadata", {})
-    return VersionDetailView(
+    return UserSkillVersionDetailView(
         **version_view(row, current_version_id).model_dump(),
         name=str(row.frontmatter["name"]),
         description=str(row.frontmatter["description"]),

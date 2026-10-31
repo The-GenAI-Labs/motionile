@@ -167,6 +167,7 @@ The media bucket holds several kinds of object under separate prefixes. Only `me
 | `share/`                               | Objects published through signed share URLs            | yes | Kept                                                                              |
 | `work/renders/<renderId>/`             | Render checkpoints and intermediate files              | no  | Expire after 7 days; old versions and delete markers removed within a day         |
 | `voice/u/<userId>/<voiceId>/`          | Voice samples and the consent recording                | no  | Noncurrent versions removed after 1 day, so a deleted sample is gone within a day |
+| `knowledge/u/<userId>/<sourceId>/`     | Uploaded knowledge documents ([rag.md](rag.md))        | no  | Kept until the user deletes the source or the account is purged                   |
 | `tts/`, `music/`, `voice-preview/`     | Cached narration, licensed tracks, voice preview clips | no  | Kept; the application prunes `tts/` ([audio.md](audio.md))                        |
 | `tmp/`                                 | Temporary uploads                                      | no  | Expire after 1 day                                                                |
 

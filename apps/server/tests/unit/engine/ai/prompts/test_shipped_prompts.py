@@ -64,6 +64,8 @@ TAGS_BY_KEY: Mapping[str, tuple[str, ...]] = {
     "scene.module": ("narration", "context"),
     "repair.scene": ("narration", "context", "previous_attempt", "issues"),
     "review.vision": ("narration", "context"),
+    "skills.scan": ("user_skill",),
+    "memory.extract": ("user_query", "storyboard_edit", "revision_instructions", "feedback_comment", "context"),
 }
 MODEL_BY_KEY: Mapping[str, str] = {
     "guard.input": "GuardDecision",
@@ -74,6 +76,8 @@ MODEL_BY_KEY: Mapping[str, str] = {
     "scene.module": "SceneModule",
     "repair.scene": "SceneModule",
     "review.vision": "VisionReview",
+    "skills.scan": "SkillScanDecision",
+    "memory.extract": "MemoryExtraction",
 }
 SOURCES = {source.key: source for source in load_prompt_sources()}
 

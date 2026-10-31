@@ -10,6 +10,8 @@ VOICE_ROOT = "voice"
 TTS_ROOT = "tts"
 MUSIC_ROOT = "music"
 VOICE_PREVIEW_ROOT = "voice-preview"
+KNOWLEDGE_ROOT = "knowledge"
+SKILL_ROOT = "skills"
 EXTENSION_PATTERN = re.compile(r"^[a-z0-9]{1,8}$")
 SEGMENT_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 CONTENT_HASH_PATTERN = re.compile(r"^[0-9a-f]{64}$")
@@ -117,5 +119,27 @@ def music_key(track_id: UUID, ext: str) -> str:
     return validate_key(f"{MUSIC_ROOT}/{track_id}.{extension(ext)}")
 
 
+def user_skill_prefix(user_id: UUID) -> str:
+    return validate_key(f"{SKILL_ROOT}/u/{user_id}") + "/"
+
+
+def skill_version_prefix(user_id: UUID, version_id: UUID) -> str:
+    return validate_key(f"{SKILL_ROOT}/u/{user_id}/{version_id}") + "/"
+
+
+def skill_file_key(user_id: UUID, version_id: UUID, index: int, ext: str) -> str:
+    if index < 0:
+        raise ValueError("file index must not be negative")
+    return validate_key(f"{skill_version_prefix(user_id, version_id)}{index}.{extension(ext)}")
+
+
 def voice_preview_key(voice_id: UUID, ext: str = "mp3") -> str:
     return validate_key(f"{VOICE_PREVIEW_ROOT}/{voice_id}.{extension(ext)}")
+
+
+def user_knowledge_prefix(user_id: UUID) -> str:
+    return validate_key(f"{KNOWLEDGE_ROOT}/u/{user_id}") + "/"
+
+
+def knowledge_document_key(user_id: UUID, source_id: UUID, ext: str) -> str:
+    return validate_key(f"{user_knowledge_prefix(user_id)}{source_id}/document.{extension(ext)}")

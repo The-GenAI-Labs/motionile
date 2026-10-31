@@ -33,10 +33,12 @@ from motionile.modules.generation import (
     public_share_router,
     share_router,
 )
+from motionile.modules.knowledge import knowledge_router
 from motionile.modules.media import media_router, music_router, render_testbed_router, renders_router
+from motionile.modules.memory import memory_router
 from motionile.modules.platform.router import platform_router
 from motionile.modules.prompts import admin_prompts_router
-from motionile.modules.skills import admin_skills_router, styles_router
+from motionile.modules.skills import admin_skills_router, skills_router, styles_router
 from motionile.modules.users.router import users_admin_router, users_router
 from motionile.modules.voices import VoiceLookupImpl, voices_admin_router, voices_router
 
@@ -73,6 +75,8 @@ def build_v1_router(*, include_test_routes: bool) -> APIRouter:
     router.include_router(render_testbed_router)
     router.include_router(voices_router)
     router.include_router(voices_admin_router)
+    router.include_router(memory_router)
+    router.include_router(knowledge_router)
     router.include_router(access_admin_router)
     router.include_router(admin_insights_router)
     router.include_router(users_admin_router)
@@ -80,6 +84,7 @@ def build_v1_router(*, include_test_routes: bool) -> APIRouter:
     router.include_router(catalog_admin_router)
     router.include_router(admin_prompts_router)
     router.include_router(admin_skills_router)
+    router.include_router(skills_router)
     router.include_router(styles_router)
     if include_test_routes:
         router.include_router(test_support_router)

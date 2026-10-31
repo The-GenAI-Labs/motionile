@@ -54,6 +54,7 @@ EVAL_QUEUE_BY_SUITE: Final[Mapping[str, EvalQueue]] = {
     "planner": EvalQueue.GENERATION,
     "safety": EvalQueue.GENERATION,
     "cost": EvalQueue.GENERATION,
+    "memory": EvalQueue.GENERATION,
     "scenes": EvalQueue.BROWSER,
     "sync": EvalQueue.BROWSER,
 }

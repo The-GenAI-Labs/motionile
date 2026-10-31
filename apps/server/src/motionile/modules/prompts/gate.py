@@ -17,6 +17,8 @@ REQUIRED_SUITES: Final[Mapping[str, tuple[str, ...]]] = {
     "scene.module": ("scenes", "sync", "safety", "cost"),
     "repair.scene": ("scenes", "sync", "safety", "cost"),
     "review.vision": ("scenes",),
+    "memory.extract": ("memory",),
+    "skills.scan": ("safety",),
 }
 KNOWN_SUITES: Final[frozenset[str]] = frozenset(suite for suites in REQUIRED_SUITES.values() for suite in suites)
 

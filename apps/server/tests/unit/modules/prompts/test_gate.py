@@ -33,8 +33,10 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
         "scene.module": ("scenes", "sync", "safety", "cost"),
         "repair.scene": ("scenes", "sync", "safety", "cost"),
         "review.vision": ("scenes",),
+        "skills.scan": ("safety",),
+        "memory.extract": ("memory",),
     }
-    assert {"planner", "safety", "cost", "scenes", "sync"} == KNOWN_SUITES
+    assert {"planner", "safety", "cost", "scenes", "sync", "memory"} == KNOWN_SUITES
 
 
 def test_an_unmapped_template_has_no_required_suites_to_fall_back_on() -> None:

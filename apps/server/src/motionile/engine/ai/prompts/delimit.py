@@ -6,6 +6,7 @@ DATA_TAGS: tuple[str, ...] = (
     "user_query",
     "storyboard_edit",
     "revision_instructions",
+    "feedback_comment",
     "narration",
     "previous_attempt",
     "issues",

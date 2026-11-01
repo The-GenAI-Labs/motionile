@@ -3,6 +3,8 @@ import type {
   zAdminJobDetail,
   zAdminJobSummary,
   zAdminSceneView,
+  zContextUsageView,
+  zFeedbackOverviewView,
   zJobAnalyticsView,
   zJobSource,
   zJobStatus,
@@ -14,6 +16,8 @@ export type AdminJobDetail = z.output<typeof zAdminJobDetail>;
 export type AdminJobEvent = z.output<typeof zAdminEventView>;
 export type AdminJobScene = z.output<typeof zAdminSceneView>;
 export type JobAnalytics = z.output<typeof zJobAnalyticsView>;
+export type ContextUsage = z.output<typeof zContextUsageView>;
+export type FeedbackOverview = z.output<typeof zFeedbackOverviewView>;
 export type JobStatus = z.output<typeof zJobStatus>;
 export type JobSource = z.output<typeof zJobSource>;
 

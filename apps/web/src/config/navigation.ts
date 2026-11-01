@@ -1,6 +1,7 @@
 import {
   AudioLines,
   BookOpen,
+  ChartColumn,
   Clapperboard,
   CreditCard,
   FolderTree,
@@ -9,6 +10,7 @@ import {
   LayoutDashboard,
   Library,
   type LucideIcon,
+  MessageSquareText,
   Music,
   PlusCircle,
   Receipt,
@@ -178,6 +180,18 @@ export const adminNavigation = {
     },
     { title: "Voices", href: "/admin/voices", icon: AudioLines, permission: "voices.manage" },
     { title: "Jobs", href: "/admin/jobs", icon: Workflow, permission: "jobs.read_all" },
+    {
+      title: "Usage statistics",
+      href: "/admin/analytics/context",
+      icon: ChartColumn,
+      permission: "jobs.read_all",
+    },
+    {
+      title: "Video feedback",
+      href: "/admin/analytics/feedback",
+      icon: MessageSquareText,
+      permission: "jobs.read_all",
+    },
     { title: "Prompts", href: "/admin/prompts", icon: ScrollText, permission: "prompts.manage" },
     {
       title: "System skills",

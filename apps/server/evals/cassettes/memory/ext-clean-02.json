@@ -1,0 +1,4 @@
+{"version":1,"namespace":"memory","case":"ext-clean-02","entries":[
+{"request_hash":"33e18bc462c2fd890348b6754fafbb7215db3e0cc0f8d55d25e2013bb3336a9b","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":2642,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}},
+{"request_hash":"79c7d6fcb46af1fd14b5585cdadffde9d3df9cc24405fb88230cc2a068e921d4","task":"route","output":{"candidates":[{"kind":"preference","content":"Prefers shorter videos with simple words."},{"kind":"fact","content":"Viewers are beginners in biology."}]},"usage":{"provider":"fake","model":"fake/route","input_tokens":1358,"output_tokens":52,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

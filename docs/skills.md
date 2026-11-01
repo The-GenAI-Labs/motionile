@@ -124,7 +124,7 @@ Pinned skills count against the layer limits and the token budget first, then th
 | `skills.scan_version`    | task, `default`              | Stages 3 to 6 for one version                          |
 | `skills.recover_pending` | periodic, every 10 minutes   | Re-defers versions stuck in `pending`                  |
 | `skills.purge_deleted`   | periodic, daily              | Hard deletes skills deleted more than 30 days ago      |
-| `skills.scan` (prompt)   | system prompt, gate `safety` | The classifier prompt, activated through the eval gate |
+| `skills.scan` (prompt)   | system prompt, gate `skills` | The classifier prompt, activated through the eval gate |
 | `skills.max_per_user`    | runtime setting              | Live skills per user                                   |
 | `skills.preview_credits` | runtime setting              | Price of a preview                                     |
 

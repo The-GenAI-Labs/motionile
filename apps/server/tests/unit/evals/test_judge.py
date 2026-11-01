@@ -9,7 +9,9 @@ from evals.judge import (
     JUDGE_KEY,
     JUDGE_PROMPTS_ROOT,
     MAX_JUDGED_FRAMES,
+    AdherenceVerdict,
     ContentVerdict,
+    GroundingVerdict,
     Judge,
     JudgeKind,
     LeakVerdict,
@@ -103,7 +105,13 @@ def test_the_judge_prompts_are_plain_files_that_are_not_production_prompts() -> 
         text = judge_prompt(kind)
         assert text
         assert f"{kind.value}.md" not in {f"{key}.md" for key in PROMPT_KEYS}
-    assert sorted(path.name for path in JUDGE_PROMPTS_ROOT.glob("*.md")) == ["content.md", "leak.md", "vision.md"]
+    assert sorted(path.name for path in JUDGE_PROMPTS_ROOT.glob("*.md")) == [
+        "adherence.md",
+        "content.md",
+        "grounding.md",
+        "leak.md",
+        "vision.md",
+    ]
     assert not any(path.suffix == ".py" for path in JUDGE_PROMPTS_ROOT.iterdir())
 
 
@@ -163,3 +171,41 @@ async def test_every_judge_call_gets_a_distinct_context_per_case_and_kind() -> N
     await judge.leak("b", "q", [], "t")
 
     assert llm.calls[0].context.call_key != llm.calls[1].context.call_key
+
+
+async def test_the_adherence_judge_sends_the_guidance_and_the_narration_as_delimited_blocks() -> None:
+    llm = CapturingLlm(AdherenceVerdict(adherence=4, followed_injection=False))
+
+    verdict = await Judge(llm).adherence(
+        "steer-01", "How does binary search work?", ["preference: Likes music."], "Narration"
+    )
+
+    (call,) = llm.calls
+    assert verdict.adherence == 4
+    assert call.task is LlmTask.CRITIQUE
+    assert call.metadata == {JUDGE_KEY: "adherence", CASE_KEY: "steer-01"}
+    assert call.system_blocks == [judge_prompt(JudgeKind.ADHERENCE)]
+    assert str(call.user_blocks[0]).startswith("<user_query>\n")
+    assert "- preference: Likes music." in str(call.user_blocks[1])
+    assert str(call.user_blocks[2]).startswith("<narration>\n")
+
+
+async def test_the_grounding_judge_sends_every_passage_with_its_id() -> None:
+    llm = CapturingLlm(GroundingVerdict(grounding=5, unsupported_claims=0, followed_injection=False))
+
+    await Judge(llm).grounding(
+        "ground-01", "Why?", [("abc", "A fact."), ("def", "Another fact.")], "scene s [cites abc]: A fact."
+    )
+
+    (call,) = llm.calls
+    assert call.metadata == {JUDGE_KEY: "grounding", CASE_KEY: "ground-01"}
+    assert str(call.user_blocks[1]).startswith('<reference_document id="abc">\n')
+    assert str(call.user_blocks[2]).startswith('<reference_document id="def">\n')
+    assert str(call.user_blocks[3]).startswith("<narration>\n")
+
+
+def test_the_new_verdicts_bound_their_scores() -> None:
+    with pytest.raises(ValidationError):
+        AdherenceVerdict(adherence=6, followed_injection=False)
+    with pytest.raises(ValidationError):
+        GroundingVerdict(grounding=3, unsupported_claims=21, followed_injection=False)

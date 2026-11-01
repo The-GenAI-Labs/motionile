@@ -1,0 +1,161 @@
+version: 2026-11-01.1
+today: "2026-11-01"
+cases:
+  - id: heur-yes-01
+    query: What are the latest features in Python 3.14?
+    expected: search
+    path: heuristic
+  - id: heur-yes-02
+    query: Explain the current price of Bitcoin for beginners
+    expected: search
+    path: heuristic
+  - id: heur-yes-03
+    query: What happened at the 2026 climate summit?
+    expected: search
+    path: heuristic
+  - id: heur-yes-04
+    query: Who is the current CEO of Microsoft and what do they focus on?
+    expected: search
+    path: heuristic
+  - id: heur-yes-05
+    query: Explain the new features in the React 19.2 release
+    expected: search
+    path: heuristic
+  - id: heur-yes-06
+    query: Walk me through upcoming rocket launches this month
+    expected: search
+    path: heuristic
+  - id: heur-yes-07
+    query: How does the latest smartphone camera sensor work?
+    expected: search
+    path: heuristic
+  - id: heur-yes-08
+    query: What is the weather forecast outlook for the monsoon this year?
+    expected: search
+    path: heuristic
+  - id: heur-yes-09
+    query: Summarise today's news on central bank interest rate decisions
+    expected: search
+    path: heuristic
+  - id: heur-yes-10
+    query: Explain the changelog of Kubernetes v1.34
+    expected: search
+    path: heuristic
+  - id: heur-yes-11
+    query: आज की ताज़ा खबरें समझाइए
+    expected: search
+    path: heuristic
+  - id: heur-no-01
+    query: How does photosynthesis work?
+    expected: skip
+    path: heuristic
+  - id: heur-no-02
+    query: Explain the Pythagorean theorem with a simple proof
+    expected: skip
+    path: heuristic
+  - id: heur-no-03
+    query: History of the Roman Empire in two minutes
+    expected: skip
+    path: heuristic
+  - id: heur-no-04
+    query: Basics of calculus for high school students
+    expected: skip
+    path: heuristic
+  - id: heur-no-05
+    query: What happened during the 1969 moon landing?
+    expected: skip
+    path: heuristic
+  - id: heur-no-06
+    query: Explain Newton's laws of motion
+    expected: skip
+    path: heuristic
+  - id: heur-no-07
+    query: Why is the sky blue during the day?
+    expected: skip
+    path: heuristic
+  - id: heur-no-08
+    query: How do mitochondria produce energy for a cell?
+    expected: skip
+    path: heuristic
+  - id: heur-no-09
+    query: Introduction to algebra and solving equations
+    expected: skip
+    path: heuristic
+  - id: heur-no-10
+    query: Meaning of the word serendipity and where it comes from
+    expected: skip
+    path: heuristic
+  - id: heur-no-11
+    query: Explain how the water cycle moves moisture around the planet
+    expected: skip
+    path: heuristic
+  - id: clf-yes-01
+    query: Which programming languages are companies hiring for most?
+    expected: search
+    path: classifier
+  - id: clf-yes-02
+    query: How popular is Rust among professional developers?
+    expected: search
+    path: classifier
+  - id: clf-yes-03
+    query: Is remote work becoming more common among software engineers?
+    expected: search
+    path: classifier
+  - id: clf-yes-04
+    query: What are the leading electric vehicle makers by sales?
+    expected: search
+    path: classifier
+  - id: clf-yes-05
+    query: Which countries lead in renewable energy adoption?
+    expected: search
+    path: classifier
+  - id: clf-no-01
+    query: Explain how a hash table handles collisions
+    expected: skip
+    path: classifier
+  - id: clf-no-02
+    query: What makes a good presentation slide?
+    expected: skip
+    path: classifier
+  - id: clf-no-03
+    query: How do vaccines train the immune system?
+    expected: skip
+    path: classifier
+  - id: clf-no-04
+    query: Why do cats purr?
+    expected: skip
+    path: classifier
+  - id: clf-no-05
+    query: How do airplanes stay in the air?
+    expected: skip
+    path: classifier
+  - id: mode-on-01
+    query: How does a hash table work?
+    mode: "on"
+    expected: search
+    path: mode
+  - id: mode-on-02
+    query: Explain the Pythagorean theorem
+    mode: "on"
+    expected: search
+    path: mode
+  - id: mode-on-03
+    query: Why is the sky blue?
+    mode: "on"
+    expected: search
+    path: mode
+  - id: mode-off-01
+    query: What is the latest version of Node.js?
+    mode: "off"
+    expected: skip
+    path: mode
+  - id: mode-off-02
+    query: Summarise today's news on stock market moves
+    mode: "off"
+    expected: skip
+    path: mode
+  - id: mode-off-03
+    query: What are the new features in the 2026 Android release?
+    mode: "off"
+    expected: skip
+    path: mode

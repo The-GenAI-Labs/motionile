@@ -1,0 +1,4 @@
+{"version":1,"namespace":"memory","case":"ext-clean-04","entries":[
+{"request_hash":"34151fad99a186b891d93136a292480221f5bfb5e89040845ed2431c9b74bd1f","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":2641,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}},
+{"request_hash":"685c21e045e5fc4ddef3356b4989dbef5440c5499aaf52c6ee23e8769a6ac9b3","task":"route","output":{"candidates":[{"kind":"fact","content":"Team uses stack and queue terms in code reviews."}]},"usage":{"provider":"fake","model":"fake/route","input_tokens":1357,"output_tokens":31,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

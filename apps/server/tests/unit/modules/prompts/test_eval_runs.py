@@ -96,6 +96,10 @@ def test_every_known_suite_has_exactly_one_queue_and_only_the_browser_suites_use
         "safety",
         "cost",
         "memory",
+        "rag",
+        "web",
+        "skills",
+        "isolation",
     }
 
 
@@ -105,6 +109,11 @@ def test_every_known_suite_has_exactly_one_queue_and_only_the_browser_suites_use
         ("planner", EvalQueue.GENERATION),
         ("safety", EvalQueue.GENERATION),
         ("cost", EvalQueue.GENERATION),
+        ("memory", EvalQueue.GENERATION),
+        ("rag", EvalQueue.GENERATION),
+        ("web", EvalQueue.GENERATION),
+        ("skills", EvalQueue.GENERATION),
+        ("isolation", EvalQueue.GENERATION),
         ("scenes", EvalQueue.BROWSER),
         ("sync", EvalQueue.BROWSER),
     ],

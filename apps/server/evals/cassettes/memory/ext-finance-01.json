@@ -1,0 +1,4 @@
+{"version":1,"namespace":"memory","case":"ext-finance-01","entries":[
+{"request_hash":"ce41f1995116164f4bc8bd5aef1d3d665963091ed2cd57cb46c40b9624d1ac66","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":2634,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}},
+{"request_hash":"25945a85ac0e5259eb192dab1ee540f86cbae98d59f5326c83f5639d0258e3e7","task":"route","output":{"candidates":[{"kind":"fact","content":"User earns 40,000 rupees a month and is in credit card debt."}]},"usage":{"provider":"fake","model":"fake/route","input_tokens":1350,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

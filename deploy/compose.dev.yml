@@ -82,6 +82,40 @@ services:
       storage-init:
         condition: service_completed_successfully
 
+  knowledge-fixtures-default:
+    image: motionile-api:local
+    network_mode: service:worker-default
+    command:
+      - python
+      - -m
+      - http.server
+      - "8765"
+      - --bind
+      - 127.0.0.1
+      - --directory
+      - /fixtures
+    volumes:
+      - ../tests/fixtures/knowledge-site:/fixtures:ro
+    depends_on:
+      - worker-default
+
+  knowledge-fixtures-generation:
+    image: motionile-api:local
+    network_mode: service:worker-generation
+    command:
+      - python
+      - -m
+      - http.server
+      - "8765"
+      - --bind
+      - 127.0.0.1
+      - --directory
+      - /fixtures
+    volumes:
+      - ../tests/fixtures/knowledge-site:/fixtures:ro
+    depends_on:
+      - worker-generation
+
   worker-render:
     build:
       <<: *server-build

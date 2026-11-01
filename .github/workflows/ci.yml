@@ -20,6 +20,7 @@ env:
   TURBO_TELEMETRY_DISABLED: "1"
   DO_NOT_TRACK: "1"
   FORCE_COLOR: "1"
+  KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS: "true"
 
 jobs:
   changes:
@@ -390,7 +391,7 @@ jobs:
           python: "false"
       - uses: ./.github/actions/start-stack
         with:
-          services: api mcp worker-default worker-generation worker-render
+          services: api mcp worker-default worker-generation worker-render knowledge-fixtures-default knowledge-fixtures-generation
           browser-auth: "true"
       - name: Confirm the workers keep running
         run: |
@@ -442,7 +443,7 @@ jobs:
           python: "false"
       - uses: ./.github/actions/start-stack
         with:
-          services: api mcp worker-default worker-generation
+          services: api mcp worker-default worker-generation knowledge-fixtures-default knowledge-fixtures-generation
       - name: Playwright security suite
         env:
           CI: "true"

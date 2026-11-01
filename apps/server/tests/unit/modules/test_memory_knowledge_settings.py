@@ -26,6 +26,8 @@ EXPECTED_DEFAULTS: dict[str, int | bool | list[str]] = {
     "search.domain_blocklist": [],
     "search.domain_allowlist": [],
     "skills.max_per_user": 30,
+    "skills.max_versions_per_skill": 50,
+    "skills.max_bytes_per_user": 52428800,
     "skills.preview_credits": 15,
     "charging.web_search_credits": 5,
 }

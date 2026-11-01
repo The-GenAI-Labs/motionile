@@ -74,6 +74,7 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
     RateLimitPolicy("share.manage", (RateLimitRule(30, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("billing.order.create", (RateLimitRule(10, MINUTE, RateLimitScope.USER),)),
     RateLimitPolicy("skills.write", (RateLimitRule(20, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("skills.validate", (RateLimitRule(30, MINUTE, RateLimitScope.USER),)),
     RateLimitPolicy("skills.try", (RateLimitRule(10, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("memory.write", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("knowledge.write", (RateLimitRule(30, HOUR, RateLimitScope.USER),)),

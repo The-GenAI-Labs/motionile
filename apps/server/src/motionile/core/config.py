@@ -754,8 +754,10 @@ class Settings(BaseModel):
             self.app.env not in TEST_ROUTE_ENVIRONMENTS or self.app.providers_mode is not ProvidersMode.FAKE
         ):
             raise ValueError("AUTH_TEST_ACCESS_SECONDS requires local or CI with fake providers")
-        if self.knowledge.allow_private_fetch_for_tests and self.app.env not in TEST_ROUTE_ENVIRONMENTS:
-            raise ValueError("KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS requires the local or ci environment")
+        if self.knowledge.allow_private_fetch_for_tests and (
+            self.app.env not in TEST_ROUTE_ENVIRONMENTS or self.app.providers_mode is not ProvidersMode.FAKE
+        ):
+            raise ValueError("KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS requires local or CI with fake providers")
         if (
             "provider" in self.search.model_fields_set
             and self.search.provider == "fake"

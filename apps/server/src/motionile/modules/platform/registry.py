@@ -412,6 +412,20 @@ SETTING_DEFINITIONS = (
         True,
     ),
     SettingDefinition(
+        "skills.max_versions_per_skill",
+        {"type": "integer", "minimum": 2, "maximum": 500},
+        50,
+        "Versions one custom skill keeps; saving another prunes the oldest ones that are not in use",
+        False,
+    ),
+    SettingDefinition(
+        "skills.max_bytes_per_user",
+        {"type": "integer", "minimum": 5242880, "maximum": 1073741824},
+        52428800,
+        "Bytes of skill text and files one user may store across all versions of all skills",
+        False,
+    ),
+    SettingDefinition(
         "skills.preview_credits",
         {"type": "integer", "minimum": 0, "maximum": 100000},
         15,

@@ -72,6 +72,8 @@ The result is `RecalledMemories(items: tuple[RecalledMemory(id, kind, content, t
 - Every query takes the user ID; another user's ID behaves as not found (`404 memory_not_found`, the same problem as a missing ID).
 - Memories are exported with the account data (section `memories`, all statuses, never the vector) and deleted on purge (both registered with the `users` registries when the package loads). Deleting a memory removes it from `job_memories` by cascade.
 - Memory text is never written to logs, events or error bodies. Codes carry the reason only.
+- Memory text does not reach Langfuse. A `<user_memory>` block is traced as its tag and length only, and the calls `memory.extract` and `memory.guard` (user texts and candidates) trace lengths only, input and output (`engine/ai/llm/trace_policy.py`).
+- The pipeline state of a job (its LangGraph checkpoint) holds the rendered `<user_memory>` block until the job is deleted or the account is purged; deleting or clearing a memory stops it from reaching new jobs but does not rewrite the checkpoint of a job that already ran ([db/retention.md](db/retention.md)).
 - The vector is derived data and is never returned by the API.
 
 ## 7. API

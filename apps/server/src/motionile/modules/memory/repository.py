@@ -80,6 +80,8 @@ class MemoryStore(Protocol):
 
     async def recent_active(self, user_id: UUID, limit: int) -> list[Memory]: ...
 
+    async def active_by_ids(self, user_id: UUID, memory_ids: Sequence[UUID]) -> list[Memory]: ...
+
     async def touch(self, user_id: UUID, memory_ids: Sequence[UUID], at: datetime) -> None: ...
 
     async def set_embedding(
@@ -221,6 +223,16 @@ class SqlMemoryRepository:
             .where(Memory.user_id == user_id, Memory.status == "active")
             .order_by(Memory.updated_at.desc(), Memory.id.desc())
             .limit(limit)
+            .execution_options(**FRESH_ROWS)
+        )
+        return list(await self.session.scalars(statement))
+
+    async def active_by_ids(self, user_id: UUID, memory_ids: Sequence[UUID]) -> list[Memory]:
+        if not memory_ids:
+            return []
+        statement = (
+            select(Memory)
+            .where(Memory.user_id == user_id, Memory.status == "active", Memory.id.in_(list(memory_ids)))
             .execution_options(**FRESH_ROWS)
         )
         return list(await self.session.scalars(statement))

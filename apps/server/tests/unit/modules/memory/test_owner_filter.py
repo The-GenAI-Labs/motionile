@@ -66,6 +66,7 @@ async def test_every_read_and_write_names_the_owner_in_its_where_clause() -> Non
     await sql.find_by_text(user_id, "text", ("active",))
     await sql.nearest(user_id, vector, "fake-embedding", ("active",), 5)
     await sql.recent_active(user_id, 5)
+    await sql.active_by_ids(user_id, [memory_id])
     await sql.touch(user_id, [memory_id], NOW)
     await sql.set_embedding(user_id, memory_id, "text", vector, "fake-embedding")
     await sql.has_origin(user_id, "job", "ref")
@@ -74,9 +75,28 @@ async def test_every_read_and_write_names_the_owner_in_its_where_clause() -> Non
     queries = [
         statement for statement in session.statements if "memories" in statement or "user_preferences" in statement
     ]
-    assert len(queries) >= 15
+    assert len(queries) >= 16
     for statement in queries:
         assert USER_FILTER in statement or "user_preferences.user_id =" in statement, statement
+
+
+async def test_a_lookup_by_ids_is_limited_to_the_owner_and_to_active_memories() -> None:
+    sql, session = repository()
+
+    await sql.active_by_ids(uuid4(), [uuid4(), uuid4()])
+
+    (statement,) = session.statements
+    assert "memories.user_id =" in statement
+    assert "memories.status =" in statement
+    assert "memories.id IN" in statement
+    assert "UPDATE" not in statement
+
+
+async def test_an_empty_lookup_by_ids_issues_no_statement() -> None:
+    sql, session = repository()
+
+    assert await sql.active_by_ids(uuid4(), []) == []
+    assert session.statements == []
 
 
 async def test_similarity_search_is_limited_to_the_owner_status_and_model() -> None:

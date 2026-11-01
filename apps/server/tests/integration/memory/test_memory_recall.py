@@ -179,3 +179,48 @@ async def test_recall_runs_on_the_callers_session(memory_api: MemoryApi) -> None
 
     assert recalled.ids
     assert inside == 1
+
+
+async def by_ids(memory_api: MemoryApi, user_id: UUID, ids: list[UUID]) -> list[str]:
+    async with memory_api.database.transaction() as session:
+        recalled = await service_for(memory_api).recall_by_ids(session, user_id, ids)
+    return [item.content for item in recalled.items]
+
+
+async def test_lookup_by_ids_returns_active_memories_in_the_given_order(memory_api: MemoryApi) -> None:
+    user_id = memory_api.media.primary_id
+    first = await memory_api.seed(user_id, "First note about tides")
+    second = await memory_api.seed(user_id, "Second note about tides")
+    proposed = await memory_api.seed(user_id, "Proposed note about tides", status="proposed", source="job")
+
+    found = await by_ids(memory_api, user_id, [second.id, proposed.id, first.id])
+
+    assert found == ["Second note about tides", "First note about tides"]
+
+
+async def test_lookup_by_ids_drops_a_memory_that_was_deleted_since(memory_api: MemoryApi) -> None:
+    user_id = memory_api.media.primary_id
+    kept = await memory_api.seed(user_id, "Kept note about tides")
+    gone = await memory_api.seed(user_id, "Doomed note about tides")
+    await memory_api.execute("DELETE FROM memories WHERE id = :id", id=gone.id)
+
+    assert await by_ids(memory_api, user_id, [gone.id, kept.id]) == ["Kept note about tides"]
+
+
+async def test_lookup_by_ids_never_returns_another_users_memory(memory_api: MemoryApi) -> None:
+    primary_id = memory_api.media.primary_id
+    other_id = memory_api.media.other_id
+    foreign = await memory_api.seed(other_id, "CANARY-OTHER prefers pirate narration")
+    own = await memory_api.seed(primary_id, "Teaches grade nine chemistry")
+
+    assert await by_ids(memory_api, primary_id, [foreign.id, own.id]) == ["Teaches grade nine chemistry"]
+    assert await by_ids(memory_api, primary_id, [foreign.id]) == []
+
+
+async def test_lookup_by_ids_does_not_mark_the_memory_as_used(memory_api: MemoryApi) -> None:
+    user_id = memory_api.media.primary_id
+    memory = await memory_api.seed(user_id, "Prefers short videos about tides")
+
+    assert await by_ids(memory_api, user_id, [memory.id]) == ["Prefers short videos about tides"]
+
+    assert await memory_api.scalar("SELECT last_used_at FROM memories WHERE id = :id", id=memory.id) is None

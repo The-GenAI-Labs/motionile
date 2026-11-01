@@ -152,6 +152,7 @@ async def build_dependencies(resources: Resources, job_id: UUID) -> PipelineDepe
         user_skills=user_catalog,
         pinned_skills=pins,
         retriever=KnowledgeRetrieverAdapter(transaction, knowledge_service_for(resources)),
+        memory=MemoryRecallAdapter(transaction, memory_service_for(resources)),
         recorder=SqlJobContextRecorder(transaction),
         config=config,
     )

@@ -31,7 +31,7 @@ from motionile.engine.ai.llm.fake import FakeLlm, FakeScript
 from motionile.engine.ai.llm.models import LlmCall, LlmResult, LlmTask
 from motionile.engine.ai.ports import ContextProvider, JobSnapshot
 from motionile.engine.ai.prompts.canary import OutputScanner
-from motionile.engine.ai.references.ports import JobContextRecorder, KnowledgeRetriever
+from motionile.engine.ai.references.ports import JobContextRecorder, KnowledgeRetriever, MemoryRecall
 from motionile.engine.ai.skills.ports import PinnedSkills, UserSkillCatalog
 
 SCENE_TASKS = frozenset({LlmTask.SCENE, LlmTask.REPAIR})
@@ -127,6 +127,7 @@ class Harness:
     user_skills: UserSkillCatalog | None = None
     pinned_skills: PinnedSkills | None = None
     retriever: KnowledgeRetriever | None = None
+    memory: MemoryRecall | None = None
     recorder: JobContextRecorder | None = None
     ledger: InMemoryUsageLedger = field(default_factory=InMemoryUsageLedger)
     llm: SpyLlm = field(init=False)
@@ -153,6 +154,7 @@ class Harness:
             user_skills=self.user_skills,
             pinned_skills=self.pinned_skills,
             retriever=self.retriever,
+            memory=self.memory,
             recorder=self.recorder,
             config=self.config,
             clock=FakeClock(),
@@ -200,6 +202,7 @@ def build_harness(  # noqa: PLR0913
     providers: Sequence[ContextProvider] = (),
     user_skills: UserSkillCatalog | None = None,
     retriever: KnowledgeRetriever | None = None,
+    memory: MemoryRecall | None = None,
     recorder: JobContextRecorder | None = None,
 ) -> Harness:
     resolved = job or make_job(duration_seconds=30)
@@ -222,5 +225,6 @@ def build_harness(  # noqa: PLR0913
         providers=providers,
         user_skills=user_skills,
         retriever=retriever,
+        memory=memory,
         recorder=recorder,
     )

@@ -35,7 +35,7 @@ from motionile.engine.ai.ports import (
     StoryboardOrigin,
 )
 from motionile.engine.ai.prompts.canary import OutputScanner
-from motionile.engine.ai.references.ports import JobContextRecorder, KnowledgeRetriever
+from motionile.engine.ai.references.ports import JobContextRecorder, KnowledgeRetriever, MemoryRecall
 from motionile.engine.ai.scenes.models import SceneModule
 from motionile.engine.ai.skills import LibrarySkillRouter
 from motionile.engine.ai.skills.ports import PinnedSkills, UserSkillCatalog
@@ -328,6 +328,7 @@ class RigParts:
     user_skills: UserSkillCatalog | None = None
     pinned_skills: PinnedSkills | None = None
     retriever: KnowledgeRetriever | None = None
+    memory: MemoryRecall | None = None
     recorder: JobContextRecorder | None = None
 
 
@@ -376,6 +377,7 @@ async def build_rig(job: JobSnapshot, parts: RigParts, catalog: LibrarySkillCata
         user_skills=parts.user_skills,
         pinned_skills=parts.pinned_skills,
         retriever=parts.retriever,
+        memory=parts.memory,
         recorder=parts.recorder,
         config=PipelineConfig(
             limits=parts.limits, visual_review_enabled=parts.visual_review, render_poll_seconds=0.001

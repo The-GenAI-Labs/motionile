@@ -63,7 +63,9 @@ A `proposed` memory waits in the inbox. `POST /v1/memory/{id}/approve` makes it 
 5. Items are taken in score order while they fit `min(token_budget, memory.recall_token_budget)` (content tokens plus 4 per line) and `min(limit, memory.recall_limit)`; an item that does not fit is skipped and the next is tried.
 6. `last_used_at` of the chosen memories is set to now; `updated_at` is not touched.
 
-The result is `RecalledMemories(items: tuple[RecalledMemory(id, kind, content, token_count), ...])` with `ids` and `total_tokens`. The generation context provider renders it in a `<user_memory>` block and records the IDs in `job_memories`.
+The result is `RecalledMemories(items: tuple[RecalledMemory(id, kind, content, token_count), ...])` with `ids` and `total_tokens`. The generation context provider renders it in a `<user_memory>` block for the skill router and records the IDs in `job_memories`.
+
+`MemoryService.recall_by_ids(session, user_id, memory_ids, *, token_budget=None) -> RecalledMemories` re-reads memories chosen earlier. It returns only `active` memories of that user, in the given order, within `min(token_budget, memory.recall_token_budget)` and `memory.recall_limit`; a deleted, rejected, proposed or foreign memory is simply absent, nothing is returned when `memory_enabled` is false, and `last_used_at` is not touched. The pipeline uses it through the `MemoryRecall.by_ids(job, ids)` port at the start of every planner and critic call, so the prompt always shows the current content and never a memory that is gone.
 
 ## 6. Transparency and privacy
 
@@ -73,7 +75,7 @@ The result is `RecalledMemories(items: tuple[RecalledMemory(id, kind, content, t
 - Memories are exported with the account data (section `memories`, all statuses, never the vector) and deleted on purge (both registered with the `users` registries when the package loads). Deleting a memory removes it from `job_memories` by cascade.
 - Memory text is never written to logs, events or error bodies. Codes carry the reason only.
 - Memory text does not reach Langfuse. A `<user_memory>` block is traced as its tag and length only, and the calls `memory.extract` and `memory.guard` (user texts and candidates) trace lengths only, input and output (`engine/ai/llm/trace_policy.py`).
-- The pipeline state of a job (its LangGraph checkpoint) holds the rendered `<user_memory>` block until the job is deleted or the account is purged; deleting or clearing a memory stops it from reaching new jobs but does not rewrite the checkpoint of a job that already ran ([db/retention.md](db/retention.md)).
+- The pipeline state of a job (its LangGraph checkpoint) holds memory IDs only (`memory_ids`), never memory text. The `<user_memory>` block is rendered again from the database whenever the planner or the critic needs it, so deleting, clearing or rejecting a memory removes it from every later prompt of a job that already ran and no copy of it remains in `langgraph.*` ([db/retention.md](db/retention.md)).
 - The vector is derived data and is never returned by the API.
 
 ## 7. API

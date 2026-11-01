@@ -21,7 +21,7 @@ class PipelineState(TypedDict, total=False):
     pinned_skills: list[str]
     style_tokens: dict[str, str]
     context_text: str
-    memory_block: str
+    memory_ids: list[str]
     chunk_ids: list[str]
     base_version: int
     planned_version: int

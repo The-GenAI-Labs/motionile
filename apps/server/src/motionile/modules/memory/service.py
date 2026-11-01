@@ -14,8 +14,10 @@ from motionile.engine.ai.memory import (
     MemoryKindName,
     RecallCandidate,
     RecalledMemories,
+    RecalledMemory,
     normalized_text,
     rank_and_pack,
+    token_cost,
 )
 from motionile.modules.memory.content import checked_content
 from motionile.modules.memory.domain import (
@@ -244,6 +246,29 @@ class MemoryService:
         recalled = rank_and_pack(candidates, now=self._clock.now(), token_budget=budget, limit=count)
         await store.touch(user_id, recalled.ids, self._clock.now())
         return recalled
+
+    async def recall_by_ids(
+        self, session: AsyncSession, user_id: UUID, memory_ids: Sequence[UUID], *, token_budget: int | None = None
+    ) -> RecalledMemories:
+        store = self._store_factory(session)
+        if not memory_ids or not await store.memory_enabled(user_id):
+            return RecalledMemories()
+        limits = await self._runtime.limits(session)
+        remaining = (
+            limits.recall_token_budget if token_budget is None else min(token_budget, limits.recall_token_budget)
+        )
+        rows = {row.id: row for row in await store.active_by_ids(user_id, memory_ids)}
+        chosen: list[RecalledMemory] = []
+        for memory_id in dict.fromkeys(memory_ids):
+            row = rows.get(memory_id)
+            if row is None or len(chosen) >= limits.recall_limit:
+                continue
+            cost = token_cost(row.content)
+            if cost > remaining:
+                continue
+            remaining -= cost
+            chosen.append(RecalledMemory(row.id, KIND_NAMES[row.kind], row.content, cost))
+        return RecalledMemories.of(chosen)
 
     async def _query_vector(
         self, user_id: UUID, query: str | Sequence[float], topic: str | None, job_id: UUID | None

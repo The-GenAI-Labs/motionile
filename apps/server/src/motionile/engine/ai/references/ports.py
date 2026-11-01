@@ -56,6 +56,8 @@ class MemoryRecall(Protocol):
         self, job: JobSnapshot, *, query: str, topic: str | None, token_budget: int, limit: int
     ) -> RecalledMemories: ...
 
+    async def by_ids(self, job: JobSnapshot, ids: Sequence[UUID]) -> RecalledMemories: ...
+
 
 class KnowledgeRetriever(Protocol):
     async def retrieve(  # noqa: PLR0913

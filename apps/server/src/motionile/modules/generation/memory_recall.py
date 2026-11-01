@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 from uuid import UUID
@@ -24,6 +24,10 @@ class Recaller(Protocol):
         job_id: UUID | None = None,
     ) -> RecalledMemories: ...
 
+    async def recall_by_ids(
+        self, session: AsyncSession, user_id: UUID, memory_ids: Sequence[UUID], *, token_budget: int | None = None
+    ) -> RecalledMemories: ...
+
 
 class MemoryRecallAdapter:
     def __init__(self, transaction: Transaction, recaller: Recaller) -> None:
@@ -37,3 +41,9 @@ class MemoryRecallAdapter:
             return await self._recaller.recall(
                 session, job.user_id, query, topic=topic, token_budget=token_budget, limit=limit, job_id=job.id
             )
+
+    async def by_ids(self, job: JobSnapshot, ids: Sequence[UUID]) -> RecalledMemories:
+        if not ids:
+            return RecalledMemories()
+        async with self._transaction() as session:
+            return await self._recaller.recall_by_ids(session, job.user_id, ids)

@@ -436,6 +436,7 @@ class RecordingRecaller:
     def __init__(self, memories: RecalledMemories) -> None:
         self.memories = memories
         self.calls: list[dict[str, Any]] = []
+        self.lookups: list[dict[str, Any]] = []
 
     async def recall(  # noqa: PLR0913
         self,
@@ -454,6 +455,13 @@ class RecordingRecaller:
         )
         return self.memories
 
+    async def recall_by_ids(
+        self, session: AsyncSession, user_id: UUID, memory_ids: Sequence[UUID], *, token_budget: int | None = None
+    ) -> RecalledMemories:
+        del session
+        self.lookups.append({"user": user_id, "ids": list(memory_ids), "budget": token_budget})
+        return self.memories
+
 
 async def test_memory_recall_runs_for_the_jobs_owner_inside_its_own_transaction() -> None:
     recalled = RecalledMemories.of([memory_item("Prefers short videos")])
@@ -468,6 +476,28 @@ async def test_memory_recall_runs_for_the_jobs_owner_inside_its_own_transaction(
     assert recaller.calls == [
         {"user": job.user_id, "query": "dns", "topic": "Networking", "budget": 300, "limit": 4, "job": job.id}
     ]
+
+
+async def test_a_lookup_by_ids_runs_for_the_jobs_owner_and_passes_the_ids_in_order() -> None:
+    recalled = RecalledMemories.of([memory_item("Prefers short videos")])
+    recaller = RecordingRecaller(recalled)
+    job = make_job()
+    wanted = [new_id(), new_id()]
+
+    found = await MemoryRecallAdapter(transaction, recaller).by_ids(job, wanted)
+
+    assert found is recalled
+    assert recaller.lookups == [{"user": job.user_id, "ids": wanted, "budget": None}]
+    assert recaller.calls == []
+
+
+async def test_a_lookup_of_no_ids_does_not_open_a_transaction() -> None:
+    recaller = RecordingRecaller(RecalledMemories.of([memory_item("Prefers short videos")]))
+
+    found = await MemoryRecallAdapter(transaction, recaller).by_ids(make_job(), [])
+
+    assert found.items == ()
+    assert recaller.lookups == []
 
 
 def library_passage(source_id: UUID, text: str = "Resolvers cache answers.") -> LibraryPassage:

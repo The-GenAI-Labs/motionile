@@ -1,6 +1,8 @@
-from dataclasses import replace
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from datetime import date
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from tests.fakes.pipeline import (
     StaticSkillCatalog,
@@ -26,7 +28,8 @@ from motionile.engine.ai.graphs.run import RunOutcome
 from motionile.engine.ai.job_options import JobOptions
 from motionile.engine.ai.llm.embeddings import FakeEmbedder
 from motionile.engine.ai.llm.models import LlmCall, LlmTask, ModelOutputInvalidError
-from motionile.engine.ai.ports import LoadedSkill, SelectedSkills, SkillLayer
+from motionile.engine.ai.nodes.context import run_context
+from motionile.engine.ai.ports import LoadedSkill, SelectedSkills, SkillLayer, SkillUse, SourceUse
 from motionile.engine.ai.references import (
     KnowledgeContextProvider,
     MemoryContextProvider,
@@ -75,6 +78,7 @@ class Scenario:
         self.retriever = FakeKnowledgeRetriever(self.library, self.web)
         self.gateway = FakeWebSearchGateway(self.page)
         self.memory = memory_item("Teaches nurses. marker-mem1")
+        self.recall = FakeMemoryRecall(self.memory)
         self.recorder = FakeRecorder()
         self.users = StaticUserSkills.of(
             user_summary("calm-pacing", SkillLayer.VISUAL, tokens=40),
@@ -101,7 +105,7 @@ class Scenario:
 
     def providers(self) -> list[object]:
         return [
-            MemoryContextProvider(FakeMemoryRecall(self.memory)),
+            MemoryContextProvider(self.recall),
             WebSearchContextProvider(self.gateway, today=lambda: TODAY),
             KnowledgeContextProvider(self.retriever, FakeEmbedder(dimensions=16)),
         ]
@@ -118,7 +122,7 @@ class Scenario:
             user_skills=self.users,
             retriever=self.retriever,
             recorder=self.recorder,
-            **extra,  # type: ignore[arg-type]
+            **{"memory": self.recall, **extra},  # type: ignore[arg-type]
         )
 
 
@@ -198,6 +202,88 @@ async def test_the_router_receives_the_memory_block_as_reference() -> None:
     (blocks,) = scenario.router.reference_blocks
     assert len(blocks) == 1
     assert blocks[0].startswith("<user_memory>")
+
+
+@dataclass
+class DeletingRecorder(FakeRecorder):
+    recall: FakeMemoryRecall | None = None
+
+    async def record(
+        self, job_id: UUID, *, memories: Sequence[UUID], sources: Sequence[SourceUse], skills: Sequence[SkillUse]
+    ) -> None:
+        await super().record(job_id, memories=memories, sources=sources, skills=skills)
+        if self.recall is not None:
+            for memory_id in memories:
+                self.recall.forget(memory_id)
+
+
+async def test_the_context_node_keeps_memory_ids_and_no_memory_text_in_the_state() -> None:
+    scenario = Scenario()
+    harness = scenario.harness()
+
+    state = await run_context(harness.deps, {"job_id": str(harness.job_id)})
+
+    assert state.get("memory_ids") == [str(scenario.memory.id)]
+    assert "memory_block" not in state
+    serialized = json.dumps(state)
+    assert "marker-mem1" not in serialized
+    assert "Teaches nurses" not in serialized
+    assert "<user_memory>" not in serialized
+
+
+async def test_no_checkpoint_of_the_run_holds_memory_text() -> None:
+    scenario = Scenario()
+    harness = scenario.harness()
+
+    outcome = await harness.run()
+
+    assert outcome is RunOutcome.FINISHED
+    blobs = [harness.saver.serde.dumps_typed(item.checkpoint)[1] async for item in harness.saver.alist(None)]
+    assert blobs
+    assert all(b"marker-mem1" not in blob and b"Teaches nurses" not in blob for blob in blobs)
+    assert any(str(scenario.memory.id).encode() in blob for blob in blobs)
+
+
+async def test_a_memory_deleted_after_the_context_stage_vanishes_from_the_planner_and_critic_prompts() -> None:
+    scenario = Scenario()
+    scenario.recorder = DeletingRecorder(recall=scenario.recall)
+    harness = scenario.harness()
+
+    outcome = await harness.run()
+
+    assert outcome is RunOutcome.FINISHED
+    assert scenario.recall.items == ()
+    for task in (LlmTask.PLAN, LlmTask.CRITIQUE):
+        calls = harness.llm.calls_of(task)
+        assert calls
+        for call in calls:
+            assert "marker-mem1" not in text_of(call)
+            assert "<user_memory>" not in text_of(call)
+    (record,) = scenario.recorder.records
+    assert record.memories == (scenario.memory.id,)
+    assert scenario.recall.lookups
+    assert all(ids == [scenario.memory.id] for _, ids in scenario.recall.lookups)
+
+
+async def test_the_planner_and_critic_look_memories_up_by_id_for_the_jobs_owner() -> None:
+    scenario = Scenario()
+    harness = scenario.harness()
+
+    await harness.run()
+
+    assert scenario.recall.lookups
+    assert {user_id for user_id, _ in scenario.recall.lookups} == {harness.job.user_id}
+    assert len(scenario.recall.calls) == 1
+
+
+async def test_without_a_memory_port_the_planner_receives_no_memory_block() -> None:
+    scenario = Scenario()
+    harness = scenario.harness(memory=None)
+
+    await harness.run()
+
+    (planner_call,) = harness.llm.calls_of(LlmTask.PLAN)
+    assert "<user_memory>" not in text_of(planner_call)
 
 
 async def test_user_skills_reach_the_critic_and_the_scene_calls_as_data_below_the_system_rules() -> None:

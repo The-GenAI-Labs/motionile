@@ -16,7 +16,7 @@ from motionile.engine.ai.nodes.blocks import (
 from motionile.engine.ai.nodes.calls import PLANNER_KEY, load_selected, plan_metadata, system_blocks, user_skill_blocks
 from motionile.engine.ai.nodes.common import call_context
 from motionile.engine.ai.ports import JobSnapshot, SelectedSkills
-from motionile.engine.ai.references.blocks import document_blocks
+from motionile.engine.ai.references.blocks import document_blocks, memory_block
 from motionile.engine.ai.storyboard import (
     Storyboard,
     StoryboardExpectation,
@@ -119,9 +119,16 @@ class PlanContext:
         return (await self.deps.llm.generate(call, Storyboard)).output
 
 
+async def memory_blocks_of(deps: PipelineDependencies, state: PipelineState, job: JobSnapshot) -> list[str]:
+    memory_ids = [UUID(memory_id) for memory_id in state.get("memory_ids", [])]
+    if not memory_ids or deps.memory is None:
+        return []
+    recalled = await deps.memory.by_ids(job, memory_ids)
+    return [memory_block(recalled)] if recalled.items else []
+
+
 async def reference_blocks_of(deps: PipelineDependencies, state: PipelineState, job: JobSnapshot) -> list[str]:
-    memory = state.get("memory_block", "")
-    blocks = [memory] if memory else []
+    blocks = await memory_blocks_of(deps, state, job)
     chunk_ids = [UUID(chunk_id) for chunk_id in state.get("chunk_ids", [])]
     if chunk_ids and deps.retriever is not None:
         passages = await deps.retriever.passages_by_ids(job, chunk_ids)

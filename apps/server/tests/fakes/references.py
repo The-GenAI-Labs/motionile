@@ -49,6 +49,15 @@ class FakeMemoryRecall:
         self.items = items
         self.failure = failure
         self.calls: list[dict[str, object]] = []
+        self.lookups: list[tuple[UUID, list[UUID]]] = []
+
+    def forget(self, memory_id: UUID) -> None:
+        self.items = tuple(item for item in self.items if item.id != memory_id)
+
+    async def by_ids(self, job: JobSnapshot, ids: Sequence[UUID]) -> RecalledMemories:
+        self.lookups.append((job.user_id, list(ids)))
+        by_id = {item.id: item for item in self.items}
+        return RecalledMemories.of([by_id[memory_id] for memory_id in ids if memory_id in by_id])
 
     async def recall(
         self, job: JobSnapshot, *, query: str, topic: str | None, token_budget: int, limit: int

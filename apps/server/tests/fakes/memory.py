@@ -212,6 +212,10 @@ class InMemoryMemoryStore:
         active.sort(key=lambda memory: (memory.updated_at, memory.id), reverse=True)
         return active[:limit]
 
+    async def active_by_ids(self, user_id: UUID, memory_ids: Sequence[UUID]) -> list[Memory]:
+        wanted = set(memory_ids)
+        return [memory for memory in self._world.of(user_id) if memory.id in wanted and memory.status == "active"]
+
     async def touch(self, user_id: UUID, memory_ids: Sequence[UUID], at: datetime) -> None:
         for memory_id in memory_ids:
             memory = self._world.memories.get(memory_id)

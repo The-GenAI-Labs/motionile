@@ -30,6 +30,7 @@ class Ports:
     user_skills: UserSkillCatalog
     pinned_skills: PinnedSkills
     retriever: ScopedRetriever
+    memory: ScopedMemoryRecall | None = None
 
 
 def build_ports(
@@ -42,11 +43,12 @@ def build_ports(
 ) -> Ports:
     retriever = ScopedRetriever(world, embedder, scope)
     providers: list[ContextProvider] = []
-    if memory:
-        providers.append(MemoryContextProvider(ScopedMemoryRecall(world, embedder, scope), MemoryContextConfig()))
+    recall = ScopedMemoryRecall(world, embedder, scope) if memory else None
+    if recall is not None:
+        providers.append(MemoryContextProvider(recall, MemoryContextConfig()))
     if knowledge:
         providers.append(KnowledgeContextProvider(retriever, embedder))
-    return Ports(providers, ScopedUserSkills(world, embedder, scope), ScopedPins(world, scope), retriever)
+    return Ports(providers, ScopedUserSkills(world, embedder, scope), ScopedPins(world, scope), retriever, recall)
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +100,7 @@ async def run_reference(
         user_skills=ports.user_skills,
         pinned_skills=ports.pinned_skills,
         retriever=ports.retriever,
+        memory=ports.memory,
         recorder=recorder,
     )
     rig = await build_rig(job, parts, LibrarySkillCatalog(embedder))

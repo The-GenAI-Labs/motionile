@@ -123,6 +123,6 @@ async def run_context(deps: PipelineDependencies, state: PipelineState) -> Pipel
             "pinned_skills": [skill.summary.slug for skill in selected.all if selected.is_pinned(skill)],
             "style_tokens": dict(tokens.properties),
             "context_text": render_sections(sections),
-            "memory_block": reference.memory_block,
+            "memory_ids": [str(memory_id) for memory_id in reference.memory_ids],
             "chunk_ids": [str(chunk_id) for chunk_id in reference.chunk_ids],
         }

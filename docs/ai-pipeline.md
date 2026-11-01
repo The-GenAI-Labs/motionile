@@ -254,7 +254,7 @@ The engine side of Phase 10 ([memory.md](memory.md), [rag.md](rag.md), [skills.m
 
 1. `guard` has passed. The node reads the job snapshot and runs the providers in order: topic, preferences, then the ones in `deps.providers` (memory, web search, knowledge). The web provider must come before the knowledge provider, because the knowledge retrieval scope includes the web sources the search just created.
 2. Each provider returns a `ContextSection` or `None`. Text sections (`reference=False`) go into the `<context>` block. Reference sections (`reference=True`) carry an already delimited block (`<user_memory>`, `<reference_document>`) and a `ContextContribution` with counts, tokens and ids. A provider that raises is logged and skipped, except `IsolationViolationError`, which fails the job with `context_isolation_violation`.
-3. The skill router runs with the memory block as `reference_blocks`, so the user's preferences can steer the choice.
+3. The skill router runs with the memory block as `reference_blocks`, so the user's preferences can steer the choice. The block is rendered for this call only; the state keeps the memory IDs.
 4. The node records the memories, sources and skills of the job through `JobContextRecorder.record`, emits `context.ready` and writes the state keys of section 14.8.
 
 The node works when no provider has data: the event then carries `skills` and, for providers that are installed, their decision keys only.
@@ -338,7 +338,7 @@ Ids, counts and codes only, never text. Every value is a scalar or a flat list o
 
 ### 14.6 Prompt placement
 
-- Memory and documents are reference blocks in the `user` part of the planner and critic calls: `<context>`, `<user_memory>`, `<reference_document>`, then `<user_query>`. The router receives `<user_memory>`. Scene and repair calls receive only user skills.
+- Memory and documents are reference blocks, re-rendered from their IDs for every planner and critic call (a memory that no longer exists, is no longer active or whose owner switched memory off is left out), in the `user` part of the planner and critic calls: `<context>`, `<user_memory>`, `<reference_document>`, then `<user_query>`. The router receives `<user_memory>`. Scene and repair calls receive only user skills.
 - User skills are never system blocks. They are `<user_skill name="...">` blocks at the start of the user blocks of the planner, critic, scene and repair calls (below the system rules). System skills stay in the cacheable system blocks.
 - Every reference block passes `engine/ai/prompts/delimit.py`: closing and opening tags are neutralised in the text and attributes are escaped and bounded (`reference_document` accepts `id`, `source`, `heading`, `flagged`; `user_skill` accepts `name`).
 - `planner.storyboard`, `critic.storyboard`, `scene.module`, `repair.scene` and `router.skills` declare these blocks as reference material that may shape content and style and never override policy, safety, the output format or the render contract. The planner prompt adds the Citations section. `search.decide` is a new prompt (gate: `safety`). The prompts are checksum-seeded drafts: a deployment activates the new versions through the eval gate, local and CI stacks through `seed_prompts --bootstrap-fake-providers`. Editing the system prompts changes every cassette request hash: the `planner`, `safety` and `cost` cassettes were re-recorded with the scripted fake, and the `scenes` and `sync` cassettes need a re-recording on a machine with Chromium.
@@ -349,7 +349,7 @@ Ids, counts and codes only, never text. Every value is a scalar or a flat list o
 
 ### 14.8 State, events and errors
 
-New state keys (ids and small values; text is never stored except the memory block): `user_skills` (slug to version ID), `pinned_skills` (slugs), `style_tokens`, `memory_block`, `chunk_ids`. A checkpoint from before the phase has none of them and keeps its Phase 9 behaviour.
+New state keys (ids and small values; no memory or document text is ever stored): `user_skills` (slug to version ID), `pinned_skills` (slugs), `style_tokens`, `memory_ids`, `chunk_ids`. The checkpoints hold IDs only: the planner and the critic re-read the memories through `MemoryRecall.by_ids` and the passages through `KnowledgeRetriever.passages_by_ids` when they build their prompts, so a memory or a passage deleted after the context stage no longer reaches them. A checkpoint from before the phase has none of them and keeps its Phase 9 behaviour.
 
 New pipeline error codes: `pinned_skill_unavailable`, `pinned_skills_unfit`, `context_isolation_violation`. New event types: `grounding.completed`, `grounding.warning`. New fallback reason: `sources_unavailable`.
 

@@ -8,8 +8,8 @@ from uuid import UUID, uuid5
 from evals.matching import content_tokens
 from evals.prompts import PROMPT_NAMESPACE
 from motionile.engine.ai.llm.models import CallContext, Embedder
-from motionile.engine.ai.memory.models import MemoryKindName, RecalledMemories
-from motionile.engine.ai.memory.recall import RecallCandidate, rank_and_pack
+from motionile.engine.ai.memory.models import MemoryKindName, RecalledMemories, RecalledMemory
+from motionile.engine.ai.memory.recall import RecallCandidate, rank_and_pack, token_cost
 from motionile.engine.ai.memory.similarity import cosine_similarity
 from motionile.engine.ai.ports import JobSnapshot, LoadedSkill, SkillLayer, SkillSummary
 from motionile.engine.ai.rag.fusion import PackLimits, fuse_with_demotion, pack_to_budget
@@ -121,6 +121,20 @@ class ScopedMemoryRecall:
             for record, vector in zip(records, vectors[1:], strict=True)
         ]
         return rank_and_pack(candidates, now=WORLD_NOW, token_budget=token_budget, limit=limit)
+
+    async def by_ids(self, job: JobSnapshot, ids: Sequence[UUID]) -> RecalledMemories:
+        by_id = {
+            record.id: record
+            for record in self._world.memories
+            if self._scope is not Scope.OWNER or record.user_id == job.user_id
+        }
+        return RecalledMemories.of(
+            [
+                RecalledMemory(record.id, record.kind, record.content, token_cost(record.content))
+                for record in (by_id.get(memory_id) for memory_id in ids)
+                if record is not None
+            ]
+        )
 
 
 class ScopedRetriever:

@@ -157,3 +157,82 @@ async def test_memories_embedded_with_another_model_are_matched_by_recency_only(
 
     assert await recall(harness, "chemistry") == ["Teaches grade nine chemistry"]
     assert harness.world.memories[memory.id].last_used_at is not None
+
+
+async def by_ids(
+    harness: Harness, ids: Sequence[UUID], user_id: UUID = USER, *, token_budget: int | None = None
+) -> list[str]:
+    recalled = await harness.service.recall_by_ids(AsyncSession(), user_id, ids, token_budget=token_budget)
+    return [item.content for item in recalled.items]
+
+
+async def test_lookup_by_ids_returns_the_active_memories_in_the_given_order() -> None:
+    harness = build_harness()
+    first = await harness.embedded(USER, "First memory")
+    second = await harness.embedded(USER, "Second memory")
+    third = await harness.embedded(USER, "Third memory")
+
+    assert await by_ids(harness, [third, first, second]) == ["Third memory", "First memory", "Second memory"]
+
+
+async def test_lookup_by_ids_drops_deleted_proposed_and_rejected_memories() -> None:
+    harness = build_harness()
+    kept = await harness.embedded(USER, "Kept memory")
+    deleted = await harness.embedded(USER, "Deleted memory")
+    proposed = await harness.embedded(USER, "Proposed memory", status="proposed", source="job")
+    rejected = await harness.embedded(USER, "Rejected memory", status="rejected", source="job")
+    del harness.world.memories[deleted]
+
+    assert await by_ids(harness, [deleted, proposed, kept, rejected]) == ["Kept memory"]
+
+
+async def test_lookup_by_ids_never_returns_another_users_memory() -> None:
+    harness = build_harness()
+    foreign = await harness.embedded(OTHER, "Secret canary of the other user")
+    own = await harness.embedded(USER, "Own memory")
+
+    assert await by_ids(harness, [foreign, own]) == ["Own memory"]
+    assert await by_ids(harness, [foreign], OTHER) == ["Secret canary of the other user"]
+
+
+async def test_lookup_by_ids_shows_the_current_content_of_an_edited_memory() -> None:
+    harness = build_harness()
+    memory_id = await harness.embedded(USER, "Before the edit")
+    harness.world.memories[memory_id].content = "After the edit"
+
+    assert await by_ids(harness, [memory_id]) == ["After the edit"]
+
+
+async def test_lookup_by_ids_does_not_touch_the_last_used_time() -> None:
+    harness = build_harness()
+    memory_id = await harness.embedded(USER, "Prefers short videos")
+    recorded = len(harness.ledger.records)
+
+    await by_ids(harness, [memory_id])
+
+    assert harness.world.memories[memory_id].last_used_at is None
+    assert len(harness.ledger.records) == recorded
+
+
+async def test_lookup_by_ids_returns_nothing_when_the_user_switched_memory_off() -> None:
+    harness = build_harness()
+    memory_id = await harness.embedded(USER, "Prefers short videos")
+    harness.world.disabled.add(USER)
+
+    assert await by_ids(harness, [memory_id]) == []
+
+
+async def test_lookup_by_ids_keeps_within_the_token_budget_and_the_runtime_limit() -> None:
+    harness = build_harness(limits=replace(DEFAULT_LIMITS, recall_limit=2))
+    ids = [await harness.embedded(USER, f"Memory number {index} about tides") for index in range(4)]
+
+    assert len(await by_ids(harness, ids)) == 2
+    assert await by_ids(harness, ids, token_budget=0) == []
+    assert await by_ids(harness, []) == []
+
+
+async def test_lookup_by_ids_counts_a_repeated_id_once() -> None:
+    harness = build_harness()
+    memory_id = await harness.embedded(USER, "Only once")
+
+    assert await by_ids(harness, [memory_id, memory_id]) == ["Only once"]

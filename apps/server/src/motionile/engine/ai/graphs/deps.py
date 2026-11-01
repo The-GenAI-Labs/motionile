@@ -21,7 +21,7 @@ from motionile.engine.ai.ports import (
     SkillRouter,
 )
 from motionile.engine.ai.prompts.canary import OutputScanner
-from motionile.engine.ai.references.ports import JobContextRecorder, KnowledgeRetriever
+from motionile.engine.ai.references.ports import JobContextRecorder, KnowledgeRetriever, MemoryRecall
 from motionile.engine.ai.skills.ports import PinnedSkills, UserSkillCatalog
 from motionile.engine.ai.storyboard import StoryboardLimits
 
@@ -79,6 +79,7 @@ class PipelineDependencies:
     user_skills: UserSkillCatalog | None = None
     pinned_skills: PinnedSkills | None = None
     retriever: KnowledgeRetriever | None = None
+    memory: MemoryRecall | None = None
     recorder: JobContextRecorder | None = None
     config: PipelineConfig = field(default_factory=PipelineConfig)
     clock: Clock = field(default_factory=SystemClock)

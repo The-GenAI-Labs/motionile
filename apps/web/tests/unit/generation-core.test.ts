@@ -51,6 +51,10 @@ const validForm = {
   reviewStoryboard: false,
   subtitles: true,
   burnInSubtitles: false,
+  sourceIds: [],
+  webSearch: "auto",
+  pinnedSkills: [],
+  showSourcesCard: false,
 };
 
 describe("generation error mapping", () => {
@@ -152,12 +156,14 @@ describe("create form schema", () => {
       durationSeconds: 45,
       aspects: ["9:16", "16:9"],
       voiceId: null,
+      webSearch: "auto",
     });
-    expect(signature).toBe("45|16:9,9:16|");
+    expect(signature).toBe("45|16:9,9:16||auto");
     expect(decodeEstimateSignature(signature)).toEqual({
       durationSeconds: 45,
       aspects: ["16:9", "9:16"],
       voiceId: null,
+      webSearch: "auto",
     });
   });
 });
@@ -219,6 +225,8 @@ describe("job cache helpers", () => {
     const newer = job({ updatedAt: "2026-10-25T10:05:00Z", status: "voicing" });
     expect(newerJob(newer, older)).toBe(newer);
     expect(newerJob(undefined, older)).toBe(older);
+    const detailed = { ...older, usedMemories: [] } as typeof older;
+    expect(newerJob(detailed, { ...older })).toHaveProperty("usedMemories", []);
     expect(hasTerminalEvent([event("job.cancelled")])).toBe(true);
     expect(hasTerminalEvent([event("stage.started")])).toBe(false);
   });

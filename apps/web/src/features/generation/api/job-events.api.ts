@@ -1,5 +1,5 @@
 import { type EventSourceMessage, fetchEventSource } from "@microsoft/fetch-event-source";
-import { zJobsGetJobResponse } from "@motionile/api-contract";
+import { zJobView } from "@motionile/api-contract";
 import { z } from "zod";
 
 import { env } from "@/config/env";
@@ -64,7 +64,7 @@ const retryDelayMs = (error: unknown, failures: number): number => {
 
 const parseSnapshot = (raw: string): Job | null => {
   try {
-    const parsed = zJobsGetJobResponse.safeParse(JSON.parse(raw));
+    const parsed = zJobView.safeParse(JSON.parse(raw));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;

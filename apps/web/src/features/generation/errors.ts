@@ -26,9 +26,31 @@ export const generationErrorMessages: Readonly<Record<string, string>> = {
   job_not_shareable: "Only a finished video can be shared.",
   share_not_found: "That share link no longer exists.",
   share_rendition_not_found: "That version of the video is not available to share.",
+  knowledge_source_not_found:
+    "One of the chosen sources no longer exists. Remove it from the list and try again.",
+  knowledge_source_not_ready:
+    "One of the chosen sources is still being read. Wait until it is ready or remove it.",
+  pinned_skills_unfit: "The pinned skills cannot be used for this video. Change your selection.",
+  feedback_not_allowed: "You can leave feedback once the video has finished.",
+  feedback_not_found: "There is no feedback for this video yet.",
+  skill_not_ready: "This skill has no version that passed the safety scan yet.",
   idempotency_request_in_progress:
     "Your previous attempt is still being processed. Try again in a moment.",
   idempotency_key_reused: "This request was already used. Start the action again.",
+};
+
+export const pinnedSkillReasonMessages: Readonly<Record<string, string>> = {
+  pin_not_found: "One of the pinned skills no longer exists. Remove it and try again.",
+  pin_disabled: "One of the pinned skills is turned off. Turn it on or unpin it.",
+  pin_not_ready: "One of the pinned skills has no version that passed the safety scan yet.",
+  pin_duplicate: "A skill is pinned more than once.",
+  pin_system_style: "Built-in styles are chosen with the style option, not pinned.",
+  pin_style_limit: "Pin at most one style skill.",
+  pin_visual_limit: "Pin at most three visual skills.",
+  pin_domain_limit: "Pin at most two domain skills.",
+  pin_token_budget: "The pinned skills are too long to be used together. Unpin one.",
+  pin_style_conflict: "The chosen style differs from the pinned style skill.",
+  preview_needs_own_skill: "A preview needs one of your own skills.",
 };
 
 export const policyRefusalCodes = [
@@ -64,6 +86,12 @@ export const failureGuidance: Readonly<Record<string, string>> = {
     "The storyboard waited too long for review and the video was cancelled. Your credits were returned.",
   stalled: "The video stopped making progress and was stopped. Your credits were returned.",
   user_cancelled: "You cancelled this video. Your credits were returned.",
+  pinned_skill_unavailable:
+    "A pinned skill was removed, turned off or changed before the video started. Your credits were returned.",
+  pinned_skills_unfit:
+    "The pinned skills no longer fit together. Your credits were returned. Review your pinned skills and try again.",
+  context_isolation_violation:
+    "The video was stopped because a source did not belong to your account. Your credits were returned.",
 };
 
 export const isPolicyRefusal = (code: string | null | undefined): boolean =>
@@ -72,8 +100,42 @@ export const isPolicyRefusal = (code: string | null | undefined): boolean =>
   code.startsWith("policy_") &&
   code !== "policy_output_blocked";
 
+export interface PinnedSkillsFailure {
+  reason: string;
+  skillId: string | null;
+}
+
+export const pinnedSkillsFailure = (error: unknown): PinnedSkillsFailure | null => {
+  const normalized = ApiError.from(error);
+  if (normalized.code !== "pinned_skills_unfit") {
+    return null;
+  }
+  const reason = normalized.extensions["reason"];
+  const skillId = normalized.extensions["skillId"];
+  return {
+    reason: typeof reason === "string" ? reason : "unknown",
+    skillId: typeof skillId === "string" ? skillId : null,
+  };
+};
+
+export const isSourceFailure = (error: unknown): boolean => {
+  if (error === null || error === undefined) {
+    return false;
+  }
+  const { code } = ApiError.from(error);
+  return code === "knowledge_source_not_found" || code === "knowledge_source_not_ready";
+};
+
 export const generationErrorMessage = (error: unknown): string => {
   const normalized = ApiError.from(error);
+  if (normalized.code === "pinned_skills_unfit") {
+    const failure = pinnedSkillsFailure(error);
+    return (
+      (failure === null ? undefined : pinnedSkillReasonMessages[failure.reason]) ??
+      generationErrorMessages["pinned_skills_unfit"] ??
+      ""
+    );
+  }
   if (normalized.code === "input_refused") {
     return (
       normalized.detail ??

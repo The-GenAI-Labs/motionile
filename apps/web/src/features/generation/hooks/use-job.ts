@@ -5,6 +5,7 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { getJob } from "@/features/generation/api/generation.api";
 import { generationKeys } from "@/features/generation/query-keys";
 import { isTerminalStatus, type JobEvent } from "@/features/generation/schemas/generation.schema";
+import type { CachedJob } from "@/features/generation/types/generation.types";
 
 export const JOB_STALE_MS = 5_000;
 
@@ -15,7 +16,7 @@ interface UseJobOptions {
 }
 
 export const useJob = (jobId: string, { pollMs = false }: UseJobOptions = {}) =>
-  useQuery({
+  useQuery<CachedJob>({
     queryKey: generationKeys.job(jobId),
     queryFn: () => getJob(jobId),
     staleTime: JOB_STALE_MS,

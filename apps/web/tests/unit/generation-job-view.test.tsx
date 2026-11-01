@@ -206,7 +206,7 @@ describe("JobView states", () => {
     open();
     await user.click(await screen.findByRole("button", { name: "Cancel video" }));
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("140 credits held for this video are returned");
+    expect(dialog).toHaveTextContent("145 credits held for this video are returned");
     await user.click(within(dialog).getByRole("button", { name: "Cancel video" }));
     await waitFor(() => {
       expect(api.cancelJob).toHaveBeenCalledWith(JOB_ID);
@@ -271,7 +271,7 @@ describe("completed job", () => {
     expect(
       screen.getByRole("link", { name: "Download 9:16 portrait subtitles as SRT" }),
     ).toHaveAttribute("href", "https://cdn.motionile.test/9x16.srt");
-    expect(screen.getByText("120 credits charged, 20 returned")).toBeInTheDocument();
+    expect(screen.getByText("120 credits charged, 25 returned")).toBeInTheDocument();
   });
 
   it("explains which scenes used a simple layout", async () => {
@@ -364,7 +364,7 @@ describe("failed and cancelled jobs", () => {
       screen.getByText(/cannot make videos that explain how to build or use weapons/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/140 credits were held for this video and have been returned/),
+      screen.getByText(/145 credits were held for this video and have been returned/),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Try again" })).toHaveAttribute(
       "href",

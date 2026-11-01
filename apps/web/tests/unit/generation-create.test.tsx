@@ -282,7 +282,6 @@ describe("CreateVideoForm", () => {
           webSearch: "auto",
           pinnedSkillIds: [],
           showSourcesCard: false,
-          preview: false,
         },
       },
     });

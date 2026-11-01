@@ -61,7 +61,6 @@ describe("create request with context options", () => {
       pinnedSkillIds: [SKILL],
       showSourcesCard: true,
       style: "minimal-dark",
-      preview: false,
     });
   });
 

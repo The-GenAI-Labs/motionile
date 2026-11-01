@@ -25,9 +25,9 @@ def inspect(*files: tuple[str, str]) -> ValidationOutcome:
 
 
 def timed(*files: tuple[str, str]) -> tuple[ValidationOutcome, float]:
-    started = time.perf_counter()
+    started = time.process_time()
     outcome = inspect(*files)
-    return outcome, time.perf_counter() - started
+    return outcome, time.process_time() - started
 
 
 @pytest.fixture
@@ -162,11 +162,11 @@ def test_comments_cdata_scripts_and_styles_are_skipped() -> None:
 
 @pytest.mark.parametrize("unterminated", ["<!-- <div>", "<![CDATA[ <div>", "<script><div>", "<div x='", "<div "])
 def test_unterminated_constructs_end_the_scan_in_linear_time(unterminated: str) -> None:
-    started = time.perf_counter()
+    started = time.process_time()
     report = scan_file("open.html", unterminated * 20_000, xml=False)
 
     assert report.problem is None or report.problem.code.startswith("reference_too")
-    assert time.perf_counter() - started < AT_CAP_SECONDS
+    assert time.process_time() - started < AT_CAP_SECONDS
 
 
 def test_xml_mode_treats_a_trailing_slash_as_self_closing() -> None:

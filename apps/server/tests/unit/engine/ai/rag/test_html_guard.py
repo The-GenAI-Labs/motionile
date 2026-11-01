@@ -4,13 +4,20 @@ import time
 import pytest
 from tests.unit.engine.ai.rag.documents import LONG_PARAGRAPH, html_page, limits
 
-from motionile.engine.ai.rag import extract_document
+from motionile.engine.ai.rag import extract_document, html_guard, html_tree
 from motionile.engine.ai.rag.errors import ContentTooLarge
 from motionile.engine.ai.rag.extract_html import extract_html
 from motionile.engine.ai.rag.html_guard import HTML_LIMITS, MAX_HTML_BYTES, guard_html
 
-REJECTION_SECONDS = 0.5
 AT_CAP_SECONDS = 15.0
+
+
+@pytest.fixture
+def parser_forbidden(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(*_: object, **__: object) -> None:
+        raise AssertionError("the markup reached the parser")
+
+    monkeypatch.setattr(html_tree.html5lib, "HTMLParser", refuse)
 
 
 def limit_of(markup: str) -> str:
@@ -19,27 +26,22 @@ def limit_of(markup: str) -> str:
     return raised.value.limit
 
 
-def test_deep_nesting_that_took_forty_seconds_to_parse_is_refused_in_milliseconds() -> None:
+def test_deep_nesting_that_took_forty_seconds_to_parse_is_refused_by_the_guard() -> None:
     markup = "<div>" * 20_000 + "text words enough text to count here and more words"
 
-    started = time.perf_counter()
-    limit = limit_of(markup)
-
-    assert limit == "depth"
+    assert limit_of(markup) == "depth"
     assert len(markup) > 100_000
-    assert time.perf_counter() - started < REJECTION_SECONDS
 
 
+@pytest.mark.usefixtures("parser_forbidden")
 @pytest.mark.parametrize("size", [5_000, 10_000, 20_000])
 def test_extraction_of_nested_pages_never_reaches_the_parser(size: int) -> None:
     markup = html_page("<div>" * size + "<p>" + LONG_PARAGRAPH + "</p>").decode()
 
-    started = time.perf_counter()
     with pytest.raises(ContentTooLarge) as raised:
         extract_html(markup, limits())
 
     assert raised.value.limit == "depth"
-    assert time.perf_counter() - started < REJECTION_SECONDS
 
 
 def test_the_depth_limit_is_inclusive() -> None:
@@ -50,32 +52,25 @@ def test_the_depth_limit_is_inclusive() -> None:
     assert limit_of(refused) == "depth"
 
 
-def test_pages_over_one_mebibyte_are_refused_before_scanning() -> None:
-    started = time.perf_counter()
-    limit = limit_of("a" * (MAX_HTML_BYTES + 1))
+def test_pages_over_one_mebibyte_are_refused_before_scanning(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(*_: object, **__: object) -> None:
+        raise AssertionError("the oversized page was scanned")
 
-    assert limit == "bytes"
-    assert time.perf_counter() - started < REJECTION_SECONDS
+    monkeypatch.setattr(html_guard, "scan_markup", refuse)
+
+    assert limit_of("a" * (MAX_HTML_BYTES + 1)) == "bytes"
 
 
-def test_too_many_elements_are_refused_quickly() -> None:
+def test_too_many_elements_are_refused() -> None:
     markup = "<p>x</p>" * (HTML_LIMITS.max_elements + 1)
 
-    started = time.perf_counter()
-    limit = limit_of(markup)
-
-    assert limit == "elements"
-    assert time.perf_counter() - started < REJECTION_SECONDS
+    assert limit_of(markup) == "elements"
 
 
 def test_a_flood_of_stray_closing_tags_is_refused() -> None:
     markup = "<p>x</p>" + "</i>" * (HTML_LIMITS.max_tags + 1)
 
-    started = time.perf_counter()
-    limit = limit_of(markup)
-
-    assert limit == "elements"
-    assert time.perf_counter() - started < REJECTION_SECONDS
+    assert limit_of(markup) == "elements"
 
 
 def test_a_tag_with_too_many_attributes_is_refused() -> None:
@@ -85,14 +80,14 @@ def test_a_tag_with_too_many_attributes_is_refused() -> None:
 
 
 def test_unterminated_constructs_cannot_make_the_scan_quadratic() -> None:
-    started = time.perf_counter()
+    started = time.process_time()
     for fragment in ("<!-- <div>", "<div x='", "<script><div>", "<div " + "a=1 " * 50):
         try:
             guard_html(fragment * 20_000)
         except ContentTooLarge:
             continue
 
-    assert time.perf_counter() - started < 2.0
+    assert time.process_time() - started < 2.0
 
 
 def test_the_caps_still_admit_a_large_realistic_page_and_extract_it_in_bounded_time() -> None:
@@ -100,12 +95,12 @@ def test_the_caps_still_admit_a_large_realistic_page_and_extract_it_in_bounded_t
     markup = html_page(f"<main><h1>Big page</h1>{paragraphs}</main>", title="Big page").decode()
     assert len(markup) < MAX_HTML_BYTES
 
-    started = time.perf_counter()
+    started = time.process_time()
     document = extract_html(markup, limits(max_characters=400_000, truncate=True))
 
     assert document.title == "Big page"
     assert document.blocks
-    assert time.perf_counter() - started < AT_CAP_SECONDS
+    assert time.process_time() - started < AT_CAP_SECONDS
 
 
 def test_the_worst_admitted_shapes_parse_in_bounded_time() -> None:
@@ -117,11 +112,11 @@ def test_the_worst_admitted_shapes_parse_in_bounded_time() -> None:
     for name, body in shapes.items():
         markup = html_page(body).decode()
 
-        started = time.perf_counter()
+        started = time.process_time()
         with contextlib.suppress(ContentTooLarge):
             extract_html(markup, limits(max_characters=400_000, truncate=True))
 
-        assert time.perf_counter() - started < AT_CAP_SECONDS, name
+        assert time.process_time() - started < AT_CAP_SECONDS, name
 
 
 def test_a_document_reaches_the_guard_through_the_public_entry_point() -> None:

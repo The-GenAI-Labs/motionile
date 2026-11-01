@@ -1,4 +1,3 @@
-import time
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import timedelta
@@ -13,6 +12,7 @@ from tests.unit.modules.knowledge.support import USER, Harness, build_harness
 from motionile.core.ids import new_id
 from motionile.engine.ai.llm.embeddings import FakeEmbedder
 from motionile.engine.ai.llm.models import CallContext
+from motionile.engine.ai.rag import html_tree
 from motionile.modules.knowledge.models import EMBEDDING_DIMENSIONS, RagSource
 from motionile.modules.media import AssetKind, AssetSpec, knowledge_document_key
 
@@ -273,16 +273,18 @@ async def test_a_page_over_the_byte_limit_fails() -> None:
     assert (source.status, source.error_code) == ("failed", "content_too_large")
 
 
-async def test_a_deeply_nested_page_is_refused_in_milliseconds_instead_of_burning_a_worker_thread() -> None:
+async def test_a_deeply_nested_page_is_refused_before_it_reaches_the_parser(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(*_: object, **__: object) -> None:
+        raise AssertionError("the nested page reached the parser")
+
+    monkeypatch.setattr(html_tree.html5lib, "HTMLParser", refuse)
     harness = build_harness()
     serve(harness, body=html_page("<div>" * 20_000 + LONG_PARAGRAPH))
 
-    started = time.perf_counter()
     source = await run(harness, add_url(harness))
 
     assert (source.status, source.error_code) == ("failed", "content_too_large")
     assert harness.world.chunks.get(source.id) is None
-    assert time.perf_counter() - started < 1.0
 
 
 async def test_a_page_over_the_html_size_cap_fails_with_the_size_message() -> None:

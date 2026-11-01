@@ -11,6 +11,8 @@ export const skillKeys = {
   versionDetails: () => [...skillKeys.all, "version"] as const,
   version: (skillId: string, number: number) =>
     [...skillKeys.versionDetails(), skillId, number] as const,
+  tries: () => [...skillKeys.all, "try"] as const,
+  try: (skillId: string) => [...skillKeys.tries(), skillId] as const,
   draftValidations: () => [...skillKeys.all, "draft-validation"] as const,
   draftValidation: (draft: SkillDraft | null) => [...skillKeys.draftValidations(), draft] as const,
 };

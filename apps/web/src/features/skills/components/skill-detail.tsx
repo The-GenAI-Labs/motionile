@@ -12,6 +12,7 @@ import { ExportSkillButton } from "@/features/skills/components/export-skill-but
 import { FindingList } from "@/features/skills/components/finding-list";
 import { ScanReport } from "@/features/skills/components/scan-report";
 import { SkillEnabledSwitch } from "@/features/skills/components/skill-enabled-switch";
+import { SkillTryPanel } from "@/features/skills/components/skill-try-panel";
 import { skillErrorMessage } from "@/features/skills/errors";
 import { useSkill, useSkillVersion } from "@/features/skills/hooks/use-skills";
 import { skillsPaths } from "@/features/skills/paths";
@@ -137,6 +138,7 @@ export function SkillDetail({ skillId }: { skillId: string }) {
       <PageHeader title={skill.data.name} eyebrow="Skill" />
       <SkillSummary skill={skill.data} />
       <ScanSection skill={skill.data} />
+      <SkillTryPanel skill={skill.data} />
     </div>
   );
 }

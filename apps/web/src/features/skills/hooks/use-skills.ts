@@ -8,7 +8,11 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useRef } from "react";
 
+import { creditsKeys } from "@/features/credits/query-keys";
+import { isRetryableSubmitError } from "@/features/generation/errors";
+import { generationKeys } from "@/features/generation/query-keys";
 import {
   createSkill,
   deleteSkill,
@@ -21,6 +25,7 @@ import {
   listSkills,
   listSkillVersions,
   rollbackSkill,
+  trySkill,
   updateSkill,
   validateSkillArchive,
   validateSkillDraft,
@@ -31,6 +36,7 @@ import type {
   ImportInput,
   SkillDraft,
   SkillFilters,
+  TryRequest,
   UserSkill,
   UserSkillDetail,
 } from "@/features/skills/types/skills.types";
@@ -175,3 +181,41 @@ export const useDraftValidation = (draft: SkillDraft | null) =>
     retry: false,
     placeholderData: keepPreviousData,
   });
+
+interface PendingTry {
+  fingerprint: string;
+  idempotencyKey: string;
+}
+
+export const useTrySkill = (skillId: string) => {
+  const client = useQueryClient();
+  const pendingAttempt = useRef<PendingTry | null>(null);
+  const mutation = useMutation({
+    mutationKey: skillKeys.try(skillId),
+    mutationFn: (input: { request: TryRequest; idempotencyKey: string }) =>
+      trySkill(skillId, input),
+  });
+
+  const submit = async (request: TryRequest) => {
+    const fingerprint = JSON.stringify(request);
+    const previous = pendingAttempt.current;
+    const idempotencyKey =
+      previous?.fingerprint === fingerprint ? previous.idempotencyKey : crypto.randomUUID();
+    pendingAttempt.current = { fingerprint, idempotencyKey };
+    try {
+      const job = await mutation.mutateAsync({ request, idempotencyKey });
+      pendingAttempt.current = null;
+      client.setQueryData(generationKeys.job(job.id), job);
+      void client.invalidateQueries({ queryKey: generationKeys.jobs() });
+      void client.invalidateQueries({ queryKey: creditsKeys.wallet() });
+      return job;
+    } catch (failure) {
+      if (!isRetryableSubmitError(failure)) {
+        pendingAttempt.current = null;
+      }
+      return null;
+    }
+  };
+
+  return { submit, error: mutation.error, isSubmitting: mutation.isPending, reset: mutation.reset };
+};

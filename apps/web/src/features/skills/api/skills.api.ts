@@ -8,6 +8,7 @@ import type {
   ImportInput,
   SkillDraft,
   SkillFilters,
+  TryRequest,
 } from "@/features/skills/types/skills.types";
 import { apiClient } from "@/lib/api/client";
 
@@ -204,3 +205,27 @@ export const exportSkill = async (
     blob: new Blob([response.data], { type: ZIP_MEDIA_TYPE }),
   };
 };
+
+export const IDEMPOTENCY_HEADER = "Idempotency-Key";
+
+export const trySkill = async (
+  skillId: string,
+  input: { request: TryRequest; idempotencyKey: string },
+) =>
+  contract.zSkillsTrySkillResponse.parse(
+    (
+      await apiClient.post<unknown>(
+        `${BASE}/${pathId(skillId)}/try`,
+        contract.zSkillsTrySkillBody.parse(input.request),
+        {
+          authenticated: true,
+          headers: {
+            [IDEMPOTENCY_HEADER]: z
+              .string()
+              .regex(/^[!-~]{1,255}$/)
+              .parse(input.idempotencyKey),
+          },
+        },
+      )
+    ).data,
+  );

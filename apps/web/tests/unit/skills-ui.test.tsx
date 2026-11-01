@@ -51,6 +51,11 @@ vi.mock("@/features/skills/api/skills.api", async (importOriginal) => ({
   ...api,
 }));
 
+vi.mock("@/features/generation/api/generation.api", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  estimateJob: () => new Promise<never>(() => undefined),
+}));
+
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 vi.mock("@/lib/utils/download", () => ({ downloadBlob: download }));

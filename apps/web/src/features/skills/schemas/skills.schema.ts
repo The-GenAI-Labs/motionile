@@ -302,3 +302,17 @@ export const archiveProblem = (file: File): string | null => {
   }
   return null;
 };
+
+export const TRY_QUERY_MIN_CHARS = 3;
+export const TRY_QUERY_MAX_CHARS = 2000;
+export const PREVIEW_SECONDS = 10;
+
+export const tryFormSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(TRY_QUERY_MIN_CHARS, "Describe what the preview should explain.")
+    .max(TRY_QUERY_MAX_CHARS, "Keep the question under 2,000 characters."),
+});
+
+export type TryFormValues = z.output<typeof tryFormSchema>;

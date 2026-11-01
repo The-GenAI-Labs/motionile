@@ -8,6 +8,7 @@ import type {
   zSkillDraft,
   zSkillLayer,
   zSkillListView,
+  zSkillTryRequest,
   zSystemSkillView,
   zUserSkillDetailView,
   zUserSkillVersionDetailView,
@@ -31,6 +32,7 @@ export type ScanReason = z.output<typeof zReasonView>;
 export type ValidationReport = z.output<typeof zValidationReportView>;
 export type ImportResult = z.output<typeof zImportResultView>;
 export type SkillDraft = z.input<typeof zSkillDraft>;
+export type TryRequest = z.input<typeof zSkillTryRequest>;
 export type DraftFile = z.output<typeof zDraftFile>;
 
 export interface SkillFilters {

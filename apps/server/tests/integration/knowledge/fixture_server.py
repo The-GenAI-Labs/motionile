@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+FIXTURE_PORT = 8765
 ROBOTS = b"User-agent: *\nDisallow: /private/\nAllow: /\n"
 
 
@@ -20,7 +21,7 @@ class Route:
 class FixtureSite:
     routes: dict[str, Route] = field(default_factory=dict[str, Route])
     requests: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
-    port: int = 0
+    port: int = FIXTURE_PORT
 
     @property
     def origin(self) -> str:
@@ -67,8 +68,7 @@ def handler_for(site: FixtureSite) -> type[BaseHTTPRequestHandler]:
 @contextmanager
 def running_site() -> Generator[FixtureSite]:
     site = FixtureSite()
-    server = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(site))
-    site.port = server.server_address[1]
+    server = ThreadingHTTPServer(("127.0.0.1", FIXTURE_PORT), handler_for(site))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:

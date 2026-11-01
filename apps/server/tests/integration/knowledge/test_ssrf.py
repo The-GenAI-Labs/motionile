@@ -115,3 +115,16 @@ async def test_the_add_body_is_closed_and_needs_a_session(knowledge_api: Knowled
 
     assert extra.status_code == 422
     assert anonymous.status_code in {401, 403}
+
+
+@pytest.mark.parametrize(
+    "target", ["http://127.0.0.1:9/page", "http://127.0.0.1:8766/page", "http://localhost:8765/page"]
+)
+async def test_the_test_switch_reaches_only_the_single_fixture_origin(
+    knowledge_api: KnowledgeApi, fixture_site: FixtureSite, target: str
+) -> None:
+    del fixture_site
+
+    source = await knowledge_api.ingest_url(target)
+
+    assert (source["status"], source["errorCode"]) == ("failed", "url_blocked")

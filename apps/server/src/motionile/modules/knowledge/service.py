@@ -279,7 +279,7 @@ class KnowledgeService:
         accepted, skipped = self._accepted_pages(pages, blocked, allowed, maximum)
         expires_at = self._clock.now() + timedelta(days=days)
         source_ids = await self._register_web_sources(user_id, job_id, accepted, expires_at)
-        await self._ingest_inline(source_ids)
+        await self._ingest_inline(source_ids, blocked, allowed)
         return await self._collect_web_sources(user_id, job_id, source_ids, skipped)
 
     def _accepted_pages(
@@ -327,13 +327,15 @@ class KnowledgeService:
                 source_ids.append(source.id)
         return source_ids
 
-    async def _ingest_inline(self, source_ids: Sequence[UUID]) -> None:
+    async def _ingest_inline(
+        self, source_ids: Sequence[UUID], blocklist: tuple[str, ...], allowlist: tuple[str, ...]
+    ) -> None:
         slots = asyncio.Semaphore(WEB_CONCURRENCY)
 
         async def ingest(source_id: UUID) -> None:
             async with slots:
                 try:
-                    await self._runner.run(source_id, patience=0)
+                    await self._runner.run(source_id, patience=0, blocklist=blocklist, allowlist=allowlist)
                 except Exception:
                     logger.exception("knowledge.web_ingest_failed", source_id=str(source_id))
 

@@ -72,6 +72,13 @@ class SourceSnapshot:
 
 
 @dataclass(frozen=True, slots=True)
+class Destinations:
+    patience: int
+    blocklist: tuple[str, ...] = ()
+    allowlist: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class RawContent:
     data: bytes
     content_type: str | None
@@ -119,7 +126,14 @@ class IngestionRunner:
         self._runtime = runtime
         self._clock = clock
 
-    async def run(self, source_id: UUID, *, patience: int = DEFAULT_PATIENCE) -> None:
+    async def run(
+        self,
+        source_id: UUID,
+        *,
+        patience: int = DEFAULT_PATIENCE,
+        blocklist: tuple[str, ...] = (),
+        allowlist: tuple[str, ...] = (),
+    ) -> None:
         async with self._transaction() as session:
             claimed = await self._store_factory(session).claim_for_ingest(source_id)
             if claimed is None:
@@ -127,7 +141,7 @@ class IngestionRunner:
             snapshot = SourceSnapshot.of(claimed)
             limits = await self._runtime.limits(session)
         try:
-            await self._ingest(snapshot, limits, patience)
+            await self._ingest(snapshot, limits, Destinations(patience, blocklist, allowlist))
         except IngestFailure as failure:
             await self._fail(snapshot.id, failure)
 
@@ -136,8 +150,8 @@ class IngestionRunner:
         async with self._transaction() as session:
             await self._store_factory(session).mark_failed(source_id, failure.code.value, failure.message)
 
-    async def _ingest(self, snapshot: SourceSnapshot, limits: KnowledgeLimits, patience: int) -> None:
-        raw = await self._load(snapshot, limits, patience)
+    async def _ingest(self, snapshot: SourceSnapshot, limits: KnowledgeLimits, destinations: Destinations) -> None:
+        raw = await self._load(snapshot, limits, destinations)
         document = await self._extract(snapshot, raw.data, limits)
         digest = hashlib.sha256(document.text().encode("utf-8")).digest()
         if snapshot.content_sha256 == digest and snapshot.chunk_count > 0:
@@ -168,13 +182,13 @@ class IngestionRunner:
             token_count=sum(row.token_count for row in rows),
             fetched_at=self._clock.now(),
         )
-        await self._store(snapshot, values, rows)
+        await self._store(snapshot, values, rows, limits)
 
     async def _unchanged(self, snapshot: SourceSnapshot) -> None:
         async with self._transaction() as session:
             await self._store_factory(session).mark_unchanged(snapshot.id, self._clock.now())
 
-    async def _load(self, snapshot: SourceSnapshot, limits: KnowledgeLimits, patience: int) -> RawContent:
+    async def _load(self, snapshot: SourceSnapshot, limits: KnowledgeLimits, destinations: Destinations) -> RawContent:
         if snapshot.kind is SourceKind.DOCUMENT:
             return await self._read_document(snapshot)
         if snapshot.uri is None:
@@ -185,7 +199,9 @@ class IngestionRunner:
                 timeout_seconds=limits.url_timeout_seconds,
                 max_bytes=limits.url_max_bytes,
                 per_minute=limits.domain_rate_limit_per_minute,
-                patience=patience,
+                patience=destinations.patience,
+                blocklist=destinations.blocklist,
+                allowlist=destinations.allowlist,
             ),
         )
         return RawContent(page.content, page.content_type)
@@ -265,9 +281,18 @@ class IngestionRunner:
             vectors.extend(produced)
         return vectors
 
-    async def _store(self, snapshot: SourceSnapshot, values: ReadyValues, rows: list[NewChunk]) -> None:
+    async def _store(
+        self, snapshot: SourceSnapshot, values: ReadyValues, rows: list[NewChunk], limits: KnowledgeLimits
+    ) -> None:
         async with self._transaction() as session:
             store = self._store_factory(session)
+            if snapshot.job_id is None:
+                await store.lock_quota(snapshot.user_id)
+                if (
+                    await store.count_other_chunks(snapshot.user_id, snapshot.id) + len(rows)
+                    > limits.max_chunks_per_user
+                ):
+                    raise IngestFailure(FailureCode.CHUNK_LIMIT)
             try:
                 marked = await store.mark_ready(snapshot.id, values)
             except DuplicateContentError:

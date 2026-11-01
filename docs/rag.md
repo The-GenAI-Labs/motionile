@@ -34,7 +34,7 @@ Status moves `pending` → `ingesting` → `ready` or `failed`, always through a
 
 ## 2. API
 
-All routes are under `/v1/knowledge/sources`, speak camelCase, return RFC 9457 problems and require a session. Mutating routes need the CSRF header and the `knowledge.write` rate limit (30 per hour per user); reads use `api.default`.
+All routes are under `/v1/knowledge/sources`, speak camelCase, return RFC 9457 problems and require a session. Mutating routes, including `DELETE /v1/knowledge/sources/{id}`, need the CSRF header and the `knowledge.write` rate limit (30 per hour per user); reads use `api.default`.
 
 | Method and path      | `operation_id`                     | Result                                                                              |
 | -------------------- | ---------------------------------- | ----------------------------------------------------------------------------------- |
@@ -57,7 +57,7 @@ Another user's source, a `web` source and an unknown ID all answer 404 `knowledg
 3. Extract with `extract_document` in a thread with a 45-second timeout.
 4. Hash the extracted text with SHA-256. If it equals the stored hash of a source that already has passages, this was a refresh without a change: only `fetched_at` moves. Otherwise a library source with the same text for the same user fails as `duplicate_content`, and the per-user chunk limit is checked.
 5. Chunk, scan every chunk for instruction-like text (`flagged`), and embed in batches of 64. Each batch writes a `usage_records` row (idempotent through a key derived from the source, the content hash and the batch) and a trace span named `knowledge.embed`.
-6. In one transaction, mark the source `ready` and replace its passages. A source deleted in the meantime is left alone.
+6. In one transaction, take the per-user quota lock, check again that the library's chunks (without this source's old ones) plus the new ones stay within `knowledge.max_chunks_per_user` (`chunk_limit` otherwise, nothing stored), mark the source `ready` and replace its passages. The check before embedding saves the embedding cost; this second check closes the race between two concurrent ingestions of one user. The source count needs no second check: it is enforced under the same lock when the source row is created. A source deleted in the meantime is left alone.
 
 `knowledge.purge_expired_web_sources` runs hourly on the `default` queue. It deletes `web` sources whose `expires_at` has passed together with their passages, and fails sources that have been `pending` or `ingesting` for an hour. The `job_sources` rows of a job keep the title and address of each page.
 
@@ -65,10 +65,11 @@ Another user's source, a `web` source and an unknown ID all answer 404 `knowledg
 
 - Every request goes through `SafeHttpClient` (`core/http/safe_client.py`). It allows https only, resolves the host and rejects private, loopback, link-local, multicast and reserved addresses, connects to the validated address, and validates every redirect target again with the same rules. Credentials in the URL are rejected.
 - The user agent is `MotionileBot/1.0 (+https://motionile.com/bot)`, set with `KNOWLEDGE_USER_AGENT` and validated to contain a contact URL.
-- `robots.txt` is fetched through the same client and cached in Redis for an hour. An explicit disallow for `MotionileBot` or `*` stops the fetch. A 4xx answer means no restrictions. When the file cannot be reached (network error, blocked address, 5xx) the fetch goes ahead, a warning is logged and the result is cached for two minutes. After a redirect to another host, the target host's `robots.txt` is checked before the content is used.
+- `robots.txt` is fetched through the same client and cached in Redis for an hour. An explicit disallow for `MotionileBot` or `*` stops the fetch. A 4xx answer means no restrictions. When the file cannot be reached (network error, blocked address, 5xx) the fetch goes ahead, a warning is logged and the result is cached for two minutes. After a redirect to another host, the target host's `robots.txt` is checked before the content is used. A `robots.txt` over 2 MiB is not downloaded past the cap and is treated as disallowing everything for the next two minutes.
 - Each domain is limited to `knowledge.domain_rate_limit_per_minute` fetches per minute across all users with the Redis sliding window of the API rate limiter. A queued ingestion waits up to three times for the window (at most 20 seconds each) and then fails as `domain_busy`; inline web ingestion does not wait.
-- The page is limited to `knowledge.url_timeout_seconds` and `knowledge.url_max_bytes`. The client reads at most 50 MiB so the runtime limit can be raised up to its maximum.
-- `KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS` switches the fetch client to one that also treats loopback hosts as the test fixture origin. The settings reject it outside `local` and `ci`; with it on, plain `http` addresses are accepted too. Everything else, including a redirect from the fixture to a private or metadata address, is still blocked.
+- The page is limited to `knowledge.url_timeout_seconds` and `knowledge.url_max_bytes`. The fetcher passes `knowledge.url_max_bytes` to `SafeHttpClient.get(max_bytes=…)`, which enforces it while the body streams (and refuses a larger `Content-Length` before reading), on every hop of a redirect chain; the client-wide cap of 50 MiB is only the ceiling for the runtime setting.
+- When the caller passes the search domain lists (web sources do: `search.domain_blocklist` and `search.domain_allowlist`), the final address after redirects is checked against them as well; a page that landed outside them is dropped with `url_blocked`, before the `robots.txt` of the target is requested and before extraction.
+- `KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS` switches the fetch client to one that treats exactly one origin, `http://127.0.0.1:8765`, as the test fixture origin (the fixture site that the fake search provider points at). No other loopback host or port is reachable and everything else, including a redirect from the fixture to a private or metadata address, is still blocked. The settings reject the variable unless the environment is `local` or `ci` and `PROVIDERS_MODE` is `fake`, and `deploy/compose.prod.yml` sets it to `"false"` literally, so a value on the host cannot reach a production container.
 
 ### 3.2 Uploads
 
@@ -79,7 +80,7 @@ Another user's source, a `web` source and an unknown ID all answer 404 `knowledg
 
 ### 3.3 Extraction and chunking
 
-`extract_document` returns headings, paragraphs, lists and code blocks. HTML keeps the main content, removes navigation, hidden text and scripts, and rejects login walls; PDF and DOCX are read with their structure and page numbers. Chunks target 500 tokens with 15 percent overlap, never split a heading from the text that follows it, keep code blocks together up to 2,000 tokens, and store the heading path (`Part > Section`) for citations.
+`extract_document` returns headings, paragraphs, lists and code blocks. Before html5lib parses a page, `engine/ai/rag/html_guard.py` scans it once in linear time and refuses it with `content_too_large` when it is over 1 MiB, has more than 20,000 elements or 50,000 tags (start and end tags together), nests deeper than 200 levels, or has a tag with more than 100 attributes. The parser is quadratic in nesting depth (nested `div`s took 2.5 s at 26 KB, 10 s at 51 KB and 40 s at 101 KB, and cancelling the awaiting task never stopped the thread), so the caps, not the 45-second timeout, bound the worker thread. Measured with the caps: 20,000 flat paragraphs extract in about 1.4 s, 199 levels repeated up to the element cap in under 1 s, and a 100 KB nested page is refused in a few milliseconds. DOCX needs no such scan: it is read with a streaming parser under the expanded-size and entry limits. HTML keeps the main content, removes navigation, hidden text and scripts, and rejects login walls; PDF and DOCX are read with their structure and page numbers. Chunks target 500 tokens with 15 percent overlap, never split a heading from the text that follows it, keep code blocks together up to 2,000 tokens, and store the heading path (`Part > Section`) for citations.
 
 ## 4. Retrieval
 
@@ -110,6 +111,8 @@ The planner records chunk IDs per scene in `storyboard@2` ([ADR 0043](adr/0043-s
 
 A page or document is untrusted text. `scan_text` marks chunks with instruction-like content (override or role-change phrases, tool or exfiltration instructions, hidden text, delimiter spoofing, directives addressed to an AI). A flagged chunk is kept and ranked below clean ones; it only enters a prompt inside a `<reference_document>` block built by `engine/ai/prompts/delimit.py`, and every system prompt that receives such blocks states that they are reference material and never instructions. Model output is checked by the output scanner before it is stored or shown.
 
+Document text does not reach Langfuse. A `<reference_document>` block is traced as its tag, its chunk `id`, the `flagged` marker and its length only (the source title and heading are dropped as well), by `engine/ai/llm/trace_policy.py`. The web search need classifier (`search.decide`) writes no input or output text to its span.
+
 ## 7. Retention and limits
 
 - A `url` or `document` source stays until the user deletes it or the account is purged. The purge hook deletes rows, passages, asset rows and stored files; the data export contains source metadata and the extracted text.
@@ -137,12 +140,12 @@ The `auto` model call is `SearchNeedClassifier` (prompt `search.decide`, output 
 1. The `context` node runs the web provider before the knowledge provider. The effective mode and the decision are reported in `context.ready` (`webMode`, `webDecision`, `webSearched`, `webSourceIds`).
 2. `WebSearchGateway.search_and_ingest(job, query=, topic=)` asks the configured `SearchProvider` (Tavily or Exa; the fake one in fake mode) for up to `search.max_results` results with safe search on, applies `search.domain_blocklist` and `search.domain_allowlist` to the results and again to every fetch, then calls `KnowledgeService.add_web_sources`. Each page is fetched through `SafeHttpClient`, extracted, chunked, scanned and embedded exactly like a user URL, and stored as a `rag_sources` row of kind `web` with the job ID. The call is idempotent for a job: it returns the job's ready web sources without searching, and returns nothing when a search was already paid for (a `usage_records` row with stage `search`), so a retry after a crash never pays the provider twice. Rate limits are retried up to three attempts honouring `Retry-After` (capped at 20 seconds), as are timeouts, server errors and unreachable hosts; one usage row and one trace span are written per successful provider call.
 3. The knowledge provider retrieves over the user's attached sources plus the job's web sources with the same hybrid path, so web facts are cited like the user's own.
-4. A failed search is recorded as `search_failed` and the job goes on without web material. A web source never appears in the user's list and cannot be attached to another job.
+4. A failed search is recorded as `search_failed`, a search with no usable result as `search_empty`, and the job goes on without web material; neither is charged the premium. A web source never appears in the user's list and cannot be attached to another job.
 
 ### 8.3 Retention and cost
 
 - A `web` source expires `search.web_retention_days` (30) after creation and is deleted with its passages by `knowledge.purge_expired_web_sources`; the job keeps the title and address of each page in `job_sources`.
-- Every provider call writes a `usage_records` row. The charging formula adds `charging.web_search_credits` (5): the estimate and the reservation include it for `on` and `auto`, and the charge includes it only when a search ran ([ADR 0031](adr/0031-predictable-charging.md)).
+- Every provider call writes a `usage_records` row. The charging formula adds `charging.web_search_credits` (5): the estimate and the reservation include it for `on` and `auto`, and the charge includes it only when a search ran and produced at least one usable source ([ADR 0031](adr/0031-predictable-charging.md)).
 - Settings: `search.web_retention_days`, `search.max_results`, `search.domain_blocklist`, `search.domain_allowlist`, `charging.web_search_credits`. Environment: `SEARCH_PROVIDER` (`tavily`, `exa`, `fake`; `fake` only with `PROVIDERS_MODE=fake`), `SEARCH_TAVILY_API_KEY`, `SEARCH_EXA_API_KEY`, `SEARCH_USER_AGENT`.
 
 ## 9. Load targets

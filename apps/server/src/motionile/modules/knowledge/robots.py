@@ -17,6 +17,8 @@ ROBOTS_PATH: Final = "/robots.txt"
 CACHE_TTL: Final = timedelta(hours=1)
 UNREACHABLE_TTL: Final = timedelta(minutes=2)
 MAX_ROBOTS_CHARACTERS: Final = 500_000
+MAX_ROBOTS_BYTES: Final = 2_097_152
+DISALLOW_ALL: Final = "User-agent: *\nDisallow: /\n"
 HTTP_OK: Final = 200
 HTTP_CLIENT_ERROR: Final = 400
 HTTP_SERVER_ERROR: Final = 500
@@ -65,8 +67,13 @@ class RobotsPolicy:
 
     async def _download(self, origin: str) -> tuple[str | None, timedelta]:
         try:
-            response = await self._client.get(origin + ROBOTS_PATH, headers={"User-Agent": self._user_agent})
-        except (OutboundRequestBlockedError, ResponseTooLargeError, httpx.HTTPError, OSError) as error:
+            response = await self._client.get(
+                origin + ROBOTS_PATH, headers={"User-Agent": self._user_agent}, max_bytes=MAX_ROBOTS_BYTES
+            )
+        except ResponseTooLargeError:
+            logger.warning("knowledge.robots_too_large", origin=origin)
+            return DISALLOW_ALL, UNREACHABLE_TTL
+        except (OutboundRequestBlockedError, httpx.HTTPError, OSError) as error:
             logger.warning("knowledge.robots_unreachable", origin=origin, error=type(error).__name__)
             return None, UNREACHABLE_TTL
         if response.status_code == HTTP_OK:

@@ -137,6 +137,15 @@ def test_private_fetching_for_tests_is_rejected_when_deployed(environment: AppEn
         Settings(app=AppSettings(env=environment), knowledge=KnowledgeSettings(allow_private_fetch_for_tests=True))
 
 
+@pytest.mark.parametrize("environment", [AppEnv.LOCAL, AppEnv.CI])
+def test_private_fetching_for_tests_is_rejected_with_live_providers(environment: AppEnv) -> None:
+    with pytest.raises(ValidationError, match="requires local or CI with fake providers"):
+        Settings(
+            app=AppSettings(env=environment, providers_mode=ProvidersMode.LIVE),
+            knowledge=KnowledgeSettings(allow_private_fetch_for_tests=True),
+        )
+
+
 def test_private_fetching_for_tests_is_read_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS", "true")
 
@@ -278,4 +287,5 @@ def test_the_compose_files_pass_the_search_variables_to_the_application() -> Non
     for name in (*DEPLOYED_VARIABLES, "KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS"):
         assert f"{name}: ${{{name}:-}}" in base
     assert "SEARCH_PROVIDER: ${SEARCH_PROVIDER:?set SEARCH_PROVIDER}" in production
-    assert "KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS" not in production
+    assert 'KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS: "false"' in production
+    assert "KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS: ${" not in production

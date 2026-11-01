@@ -118,6 +118,7 @@ async def refresh_source(source_id: UUID, user_id: CurrentUserIdDep, service: Kn
     response_model=None,
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete a knowledge source with its passages and stored file",
+    dependencies=WRITE_LIMIT,
 )
 async def delete_source(source_id: UUID, user_id: CurrentUserIdDep, service: KnowledgeServiceDep) -> None:
     await service.delete_source(user_id, source_id)

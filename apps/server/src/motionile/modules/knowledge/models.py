@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     Computed,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     UniqueConstraint,
@@ -44,6 +45,7 @@ class RagSource(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("token_count >= 0", name="token_count_non_negative"),
         CheckConstraint("error_code IS NULL OR error_code ~ '^[a-z][a-z0-9_]{1,59}$'", name="error_code_format"),
         CheckConstraint("error IS NULL OR char_length(error) <= 2000", name="error_length"),
+        UniqueConstraint("id", "user_id", name="uq_rag_sources_id_user_id"),
         Index("ix_rag_sources_user_id_created_at", "user_id", "created_at"),
         Index("ix_rag_sources_asset_id", "asset_id"),
         Index("ix_rag_sources_job_id", "job_id"),
@@ -90,6 +92,12 @@ class RagChunk(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "rag_chunks"
     __table_args__ = (
         UniqueConstraint("source_id", "position", name="uq_rag_chunks_source_id_position"),
+        ForeignKeyConstraint(
+            ["source_id", "user_id"],
+            ["rag_sources.id", "rag_sources.user_id"],
+            name="fk_rag_chunks_source_id_user_id_rag_sources",
+            ondelete="CASCADE",
+        ),
         CheckConstraint("position >= 0", name="position_non_negative"),
         CheckConstraint("token_count > 0", name="token_count_positive"),
         CheckConstraint("char_length(content) BETWEEN 1 AND 20000", name="content_length"),
@@ -105,7 +113,7 @@ class RagChunk(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ),
     )
 
-    source_id: Mapped[UUID] = mapped_column(ForeignKey("rag_sources.id", ondelete="CASCADE"))
+    source_id: Mapped[UUID]
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     position: Mapped[int] = mapped_column(Integer)
     heading: Mapped[str | None]

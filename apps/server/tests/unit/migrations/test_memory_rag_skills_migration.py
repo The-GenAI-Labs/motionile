@@ -3,6 +3,8 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+import sqlalchemy as sa
+from sqlalchemy.sql.schema import SchemaItem
 
 from motionile.core.config import get_settings
 
@@ -86,3 +88,52 @@ def test_a_missing_extension_stops_the_migration(migration: ModuleType, monkeypa
 
     with pytest.raises(RuntimeError, match="vector extension is not installed"):
         migration.require_pgvector()
+
+
+class RecordingOp:
+    def __init__(self) -> None:
+        self.metadata = sa.MetaData()
+
+    @staticmethod
+    def f(name: str) -> str:
+        return name
+
+    def create_table(self, name: str, *elements: SchemaItem) -> None:
+        sa.Table(name, self.metadata, *elements)
+
+    def create_index(self, *arguments: object, **options: object) -> None:
+        del arguments, options
+
+
+def created_tables(migration: ModuleType, monkeypatch: pytest.MonkeyPatch) -> dict[str, sa.Table]:
+    recorder = RecordingOp()
+    monkeypatch.setattr(migration, "op", recorder)
+    migration.create_rag_sources()
+    migration.create_rag_chunks()
+    return dict(recorder.metadata.tables)
+
+
+def test_a_chunk_is_tied_to_its_source_and_that_sources_owner(
+    migration: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chunks = created_tables(migration, monkeypatch)["rag_chunks"]
+
+    foreign_keys = {item.name: item for item in chunks.constraints if isinstance(item, sa.ForeignKeyConstraint)}
+    composite = foreign_keys["fk_rag_chunks_source_id_user_id_rag_sources"]
+    assert [column.name for column in composite.columns] == ["source_id", "user_id"]
+    assert [element.target_fullname for element in composite.elements] == ["rag_sources.id", "rag_sources.user_id"]
+    assert composite.ondelete == "CASCADE"
+    assert "fk_rag_chunks_source_id_rag_sources" not in foreign_keys
+
+
+def test_the_source_table_exposes_the_composite_key_the_chunks_point_at(
+    migration: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sources = created_tables(migration, monkeypatch)["rag_sources"]
+
+    uniques = {
+        item.name: [column.name for column in item.columns]
+        for item in sources.constraints
+        if isinstance(item, sa.UniqueConstraint)
+    }
+    assert uniques == {"uq_rag_sources_id_user_id": ["id", "user_id"]}

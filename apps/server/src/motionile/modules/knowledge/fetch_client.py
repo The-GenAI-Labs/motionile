@@ -2,22 +2,20 @@ from typing import Final
 
 import httpx
 
-from motionile.core.config import Settings
-from motionile.core.http.safe_client import DEFAULT_PORTS, SafeHttpClient, ValidatedTarget
+from motionile.core.config import OutboundHttpSettings, Settings
+from motionile.core.http.safe_client import SafeHttpClient
 from motionile.core.resources import Resources
 
 CLIENT_KEY: Final = "knowledge"
-LOOPBACK_HOSTS: Final = frozenset({"127.0.0.1", "localhost", "[::1]", "::1"})
+FIXTURE_HOST: Final = "127.0.0.1"
+FIXTURE_PORT: Final = 8765
+FIXTURE_ORIGIN: Final = f"http://{FIXTURE_HOST}:{FIXTURE_PORT}"
 CLIENT_MAX_RESPONSE_BYTES: Final = 52_428_800
 
 
 class LoopbackFixtureHttpClient(SafeHttpClient):
-    async def validate(self, url: httpx.URL) -> ValidatedTarget:
-        host = url.host.lower()
-        if host in LOOPBACK_HOSTS and url.scheme in DEFAULT_PORTS:
-            port = url.port or DEFAULT_PORTS[url.scheme]
-            self.insecure_test_origins = self.insecure_test_origins | {f"{url.scheme}://{host}:{port}"}
-        return await super().validate(url)
+    def __init__(self, settings: OutboundHttpSettings, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
+        super().__init__(settings, insecure_test_origins=[FIXTURE_ORIGIN], transport=transport)
 
 
 def build_fetch_client(settings: Settings) -> SafeHttpClient:

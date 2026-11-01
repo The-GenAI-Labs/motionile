@@ -339,6 +339,38 @@ async def test_web_sources_apply_the_blocklist_and_allowlist_again_and_cap_the_c
     assert outside not in harness.http.urls()
 
 
+async def test_a_page_that_redirects_into_a_blocked_domain_is_dropped_after_the_fetch() -> None:
+    harness = build_harness()
+    start = unique_url("good.example.org")
+    landing = unique_url("tracker.example.net")
+    harness.http.respond("https://good.example.org/robots.txt", b"")
+    harness.http.respond("https://tracker.example.net/robots.txt", b"")
+    harness.http.respond(start, html_page(ARTICLE), final_url=landing)
+    job_id = new_id()
+
+    result = await harness.service.add_web_sources(
+        user_id=USER, job_id=job_id, pages=[WebPage(start)], blocklist=["tracker.example.net"]
+    )
+
+    assert result.sources == []
+    assert result.failed == 1
+    assert harness.world.sources == {}
+    assert "https://tracker.example.net/robots.txt" not in harness.http.urls()
+
+
+async def test_a_page_that_redirects_outside_the_allowlist_is_dropped() -> None:
+    harness = build_harness()
+    start = unique_url("good.example.org")
+    harness.http.respond("https://good.example.org/robots.txt", b"")
+    harness.http.respond(start, html_page(ARTICLE), final_url=unique_url("elsewhere.example.com"))
+
+    result = await harness.service.add_web_sources(
+        user_id=USER, job_id=new_id(), pages=[WebPage(start)], allowlist=["good.example.org"]
+    )
+
+    assert (len(result.sources), result.failed) == (0, 1)
+
+
 async def test_a_failing_page_is_dropped_while_the_others_are_kept() -> None:
     harness = build_harness()
     good, missing, walled = unique_url("a.example.org"), unique_url("b.example.org"), unique_url("c.example.org")

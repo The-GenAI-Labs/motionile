@@ -80,6 +80,8 @@ class KnowledgeStore(Protocol):
 
     async def count_chunks(self, user_id: UUID) -> int: ...
 
+    async def count_other_chunks(self, user_id: UUID, source_id: UUID) -> int: ...
+
     async def insert_source(self, row: NewSource) -> RagSource: ...
 
     async def get_owned(self, user_id: UUID, source_id: UUID) -> RagSource | None: ...
@@ -151,6 +153,14 @@ class SqlKnowledgeRepository:
 
     async def count_chunks(self, user_id: UUID) -> int:
         statement = select(func.coalesce(func.sum(RagSource.chunk_count), 0)).where(*library_of(user_id))
+        return int(await self.session.scalar(statement) or 0)
+
+    async def count_other_chunks(self, user_id: UUID, source_id: UUID) -> int:
+        statement = (
+            select(func.coalesce(func.sum(RagSource.chunk_count), 0))
+            .where(*library_of(user_id), RagSource.id != source_id)
+            .execution_options(**FRESH_ROWS)
+        )
         return int(await self.session.scalar(statement) or 0)
 
     async def insert_source(self, row: NewSource) -> RagSource:
@@ -281,7 +291,7 @@ class SqlKnowledgeRepository:
         return await self.session.scalar(statement) is not None
 
     async def replace_chunks(self, source_id: UUID, user_id: UUID, chunks: Sequence[NewChunk], model: str) -> None:
-        await self.session.execute(delete(RagChunk).where(RagChunk.source_id == source_id))
+        await self.session.execute(delete(RagChunk).where(RagChunk.source_id == source_id, RagChunk.user_id == user_id))
         for start in range(0, len(chunks), INSERT_BATCH):
             rows = [
                 {

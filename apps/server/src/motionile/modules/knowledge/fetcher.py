@@ -9,6 +9,7 @@ import structlog
 from motionile.core.http.safe_client import OutboundRequestBlockedError, ResponseTooLargeError
 from motionile.core.ratelimit.limiter import RateLimitDecision, RateLimitIdentity
 from motionile.core.ratelimit.policies import MINUTE, RateLimitPolicy, RateLimitRule, RateLimitScope
+from motionile.engine.ai.search.domains import is_url_allowed
 from motionile.modules.knowledge.domain import FailureCode, IngestFailure
 from motionile.modules.knowledge.ports import HttpGetter, Sleep
 from motionile.modules.knowledge.robots import RobotsPolicy
@@ -28,6 +29,8 @@ class FetchLimits:
     max_bytes: int
     per_minute: int
     patience: int = 3
+    blocklist: tuple[str, ...] = ()
+    allowlist: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,16 +91,25 @@ class PageFetcher:
             raise IngestFailure(FailureCode.ROBOTS_DISALLOWED)
         await self._limiter.acquire(domain, per_minute=limits.per_minute, patience=limits.patience)
         page = await self._download(url, limits)
+        self._check_destination(page, limits)
         final_domain = domain_of(page.final_url)
         if final_domain != domain and not await self._robots.allows(page.final_url):
             raise IngestFailure(FailureCode.ROBOTS_DISALLOWED)
         return page
 
+    @staticmethod
+    def _check_destination(page: FetchedPage, limits: FetchLimits) -> None:
+        if not (limits.blocklist or limits.allowlist):
+            return
+        if not is_url_allowed(page.final_url, limits.blocklist, limits.allowlist):
+            logger.info("knowledge.fetch_redirect_blocked", domain=domain_of(page.final_url))
+            raise IngestFailure(FailureCode.URL_BLOCKED)
+
     async def _download(self, url: str, limits: FetchLimits) -> FetchedPage:
         headers = {"User-Agent": self._user_agent, "Accept": ACCEPT}
         try:
             async with asyncio.timeout(limits.timeout_seconds):
-                response = await self._client.get(url, headers=headers)
+                response = await self._client.get(url, headers=headers, max_bytes=limits.max_bytes)
         except TimeoutError:
             raise IngestFailure(FailureCode.FETCH_TIMEOUT) from None
         except OutboundRequestBlockedError as error:

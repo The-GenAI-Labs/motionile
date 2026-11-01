@@ -1,3 +1,4 @@
+import time
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import timedelta
@@ -272,6 +273,52 @@ async def test_a_page_over_the_byte_limit_fails() -> None:
     assert (source.status, source.error_code) == ("failed", "content_too_large")
 
 
+async def test_a_deeply_nested_page_is_refused_in_milliseconds_instead_of_burning_a_worker_thread() -> None:
+    harness = build_harness()
+    serve(harness, body=html_page("<div>" * 20_000 + LONG_PARAGRAPH))
+
+    started = time.perf_counter()
+    source = await run(harness, add_url(harness))
+
+    assert (source.status, source.error_code) == ("failed", "content_too_large")
+    assert harness.world.chunks.get(source.id) is None
+    assert time.perf_counter() - started < 1.0
+
+
+async def test_a_page_over_the_html_size_cap_fails_with_the_size_message() -> None:
+    harness = build_harness()
+    serve(harness, body=html_page("<p>" + "word " * 300_000 + "</p>"))
+    harness.runtime.limits_value = replace(harness.runtime.limits_value, url_max_bytes=5_242_880)
+
+    source = await run(harness, add_url(harness))
+
+    assert (source.status, source.error_code) == ("failed", "content_too_large")
+
+
+async def test_the_fetch_is_capped_at_the_configured_url_size_while_it_streams() -> None:
+    harness = build_harness()
+    serve(harness)
+    harness.runtime.limits_value = replace(harness.runtime.limits_value, url_max_bytes=123_456)
+
+    await run(harness, add_url(harness))
+
+    assert harness.http.byte_caps[-1] == 123_456
+
+
+async def test_a_redirect_into_a_domain_the_caller_blocks_fails_the_source_with_a_safe_reason() -> None:
+    harness = build_harness()
+    harness.http.respond("https://example.com/robots.txt", b"")
+    harness.http.respond(ARTICLE, PAGE, final_url="https://ads.blocked.example.org/landing")
+    source = add_url(harness)
+
+    await harness.runner.run(source.id, patience=0, blocklist=("blocked.example.org",))
+
+    stored = harness.world.sources[source.id]
+    assert (stored.status, stored.error_code) == ("failed", "url_blocked")
+    assert stored.error == "This address cannot be fetched."
+    assert harness.world.chunks.get(source.id) is None
+
+
 async def test_embedding_failures_fail_the_source_and_close_the_span() -> None:
     harness = build_harness(UnavailableEmbedder())
     serve(harness)
@@ -293,6 +340,45 @@ async def test_the_chunk_limit_blocks_a_source_that_would_exceed_it() -> None:
     source = await run(harness, add_url(harness))
 
     assert (source.status, source.error_code) == ("failed", "chunk_limit")
+
+
+class GrowingEmbedder:
+    def __init__(self, extra_chunks: int) -> None:
+        self._inner = FakeEmbedder(dimensions=EMBEDDING_DIMENSIONS)
+        self._extra_chunks = extra_chunks
+        self.world: KnowledgeWorld | None = None
+        self.model = self._inner.model
+        self.dimensions = self._inner.dimensions
+
+    async def embed(self, texts: Sequence[str], context: CallContext) -> list[list[float]]:
+        if self.world is not None:
+            self.world.add_source(USER, chunk_count=self._extra_chunks, content_sha256=b"y" * 32)
+        return await self._inner.embed(texts, context)
+
+
+async def test_chunks_that_another_ingestion_made_room_for_meanwhile_are_not_stored_over_the_limit() -> None:
+    embedder = GrowingEmbedder(extra_chunks=19_999)
+    harness = build_harness(embedder)
+    embedder.world = harness.world
+    serve(harness)
+
+    source = await run(harness, add_url(harness))
+
+    assert (source.status, source.error_code) == ("failed", "chunk_limit")
+    assert harness.world.chunks.get(source.id) is None
+    assert source.chunk_count == 0
+
+
+async def test_the_chunk_total_is_rechecked_with_the_other_sources_only() -> None:
+    embedder = GrowingEmbedder(extra_chunks=1_000)
+    harness = build_harness(embedder)
+    embedder.world = harness.world
+    serve(harness)
+
+    source = await run(harness, add_url(harness))
+
+    assert source.status == "ready"
+    assert source.chunk_count == len(harness.world.chunks[source.id])
 
 
 async def test_web_sources_ignore_the_library_limits_and_the_duplicate_check() -> None:

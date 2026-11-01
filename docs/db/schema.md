@@ -1831,6 +1831,7 @@ A source is something a user attached (`url`, `document`) or a page a web search
 - `fk_rag_sources_user_id_users` → `users.id` **ON DELETE CASCADE**.
 - `fk_rag_sources_job_id_jobs` → `jobs.id` **ON DELETE CASCADE**: deleting a job deletes its web sources and their chunks.
 - `fk_rag_sources_asset_id_assets` → `assets.id` **ON DELETE NO ACTION**.
+- `uq_rag_sources_id_user_id` unique (`id`, `user_id`): the target of the composite chunk foreign key, so that a chunk can only carry the owner of its source.
 - `ck_rag_sources_kind`: `kind IN ('url', 'document', 'web')`.
 - `ck_rag_sources_status`: `status IN ('pending', 'ingesting', 'ready', 'failed')`.
 - `ck_rag_sources_shape`: `(kind = 'url' AND uri IS NOT NULL) OR (kind = 'document' AND asset_id IS NOT NULL) OR (kind = 'web' AND uri IS NOT NULL AND job_id IS NOT NULL)`.
@@ -1872,7 +1873,7 @@ Module `knowledge` (moved from `memory`) · Phase 10 · Mutable (replaced when a
 | `updated_at`  | `timestamptz` | no   | `now()`   |                                                                                    |
 
 - `pk_rag_chunks` primary key (`id`).
-- `fk_rag_chunks_source_id_rag_sources` → `rag_sources.id` **ON DELETE CASCADE**.
+- `fk_rag_chunks_source_id_user_id_rag_sources` (`source_id`, `user_id`) → `rag_sources` (`id`, `user_id`) **ON DELETE CASCADE**: the database rejects a chunk whose `user_id` differs from the owner of its source.
 - `fk_rag_chunks_user_id_users` → `users.id` **ON DELETE CASCADE**.
 - `uq_rag_chunks_source_id_position` unique (`source_id`, `position`); supports the source foreign key.
 - `ck_rag_chunks_position_non_negative`: `position >= 0`.

@@ -159,6 +159,7 @@ def create_rag_sources() -> None:
             ["asset_id"], ["assets.id"], name=op.f("fk_rag_sources_asset_id_assets"), ondelete="NO ACTION"
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_rag_sources")),
+        sa.UniqueConstraint("id", "user_id", name=op.f("uq_rag_sources_id_user_id")),
     )
     op.create_index(op.f("ix_rag_sources_user_id_created_at"), "rag_sources", ["user_id", "created_at"])
     op.create_index(op.f("ix_rag_sources_asset_id"), "rag_sources", ["asset_id"])
@@ -212,7 +213,10 @@ def create_rag_chunks() -> None:
             "heading IS NULL OR char_length(heading) BETWEEN 1 AND 500", name=op.f("ck_rag_chunks_heading_length")
         ),
         sa.ForeignKeyConstraint(
-            ["source_id"], ["rag_sources.id"], name=op.f("fk_rag_chunks_source_id_rag_sources"), ondelete="CASCADE"
+            ["source_id", "user_id"],
+            ["rag_sources.id", "rag_sources.user_id"],
+            name=op.f("fk_rag_chunks_source_id_user_id_rag_sources"),
+            ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
             ["user_id"], ["users.id"], name=op.f("fk_rag_chunks_user_id_users"), ondelete="CASCADE"

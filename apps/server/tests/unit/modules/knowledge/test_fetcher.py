@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import httpx
 import pytest
 from tests.fakes.knowledge import RecordingLimiter, ScriptedHttp
@@ -6,7 +8,7 @@ from tests.fakes.voices import FakeKeyValue
 from motionile.core.http.safe_client import OutboundRequestBlockedError, ResponseTooLargeError, SafeResponse
 from motionile.modules.knowledge.domain import FailureCode, IngestFailure
 from motionile.modules.knowledge.fetcher import FetchLimits, PageFetcher
-from motionile.modules.knowledge.robots import RobotsPolicy, agent_token
+from motionile.modules.knowledge.robots import MAX_ROBOTS_BYTES, RobotsPolicy, agent_token
 
 AGENT = "MotionileBot/1.0 (+https://motionile.com/bot)"
 LIMITS = FetchLimits(timeout_seconds=5, max_bytes=1_000, per_minute=6)
@@ -87,7 +89,6 @@ async def test_a_missing_robots_file_allows_fetching(status: int) -> None:
     [
         httpx.ConnectError("down"),
         OutboundRequestBlockedError("blocked"),
-        ResponseTooLargeError(10),
         SafeResponse(503, httpx.Headers(), b"", ROBOTS),
     ],
 )
@@ -101,6 +102,27 @@ async def test_unreachable_robots_fail_open_and_are_remembered_briefly(outcome: 
 
     assert http.urls().count(ROBOTS) == 1
     assert next(iter(values.ttls.values())).total_seconds() <= 120
+
+
+async def test_a_robots_file_over_the_size_cap_is_treated_as_disallowing_everything() -> None:
+    fetcher, http, _, _ = build()
+    http.routes[ROBOTS] = ResponseTooLargeError(MAX_ROBOTS_BYTES)
+    http.respond(PAGE, b"ok")
+
+    assert await failure_of(fetcher) == FailureCode.ROBOTS_DISALLOWED
+    assert PAGE not in http.urls()
+    assert http.byte_caps == [MAX_ROBOTS_BYTES]
+
+
+async def test_the_page_and_the_robots_file_are_downloaded_with_their_own_byte_caps() -> None:
+    fetcher, http, _, _ = build()
+    http.respond(ROBOTS, b"")
+    http.respond(PAGE, b"ok")
+
+    await fetcher.fetch(PAGE, LIMITS)
+
+    assert http.urls() == [ROBOTS, PAGE]
+    assert http.byte_caps == [MAX_ROBOTS_BYTES, LIMITS.max_bytes]
 
 
 async def test_a_busy_domain_fails_the_fetch_without_requesting_the_page() -> None:
@@ -160,6 +182,46 @@ async def test_a_redirect_within_the_same_host_needs_no_second_robots_lookup() -
 
     assert page.final_url == "https://example.com/moved"
     assert http.urls() == [ROBOTS, PAGE]
+
+
+BLOCKING = replace(LIMITS, blocklist=("blocked.example.org",))
+ALLOWING = replace(LIMITS, allowlist=("example.com",))
+
+
+async def test_a_redirect_into_a_blocked_domain_drops_the_page_before_its_robots_are_requested() -> None:
+    fetcher, http, _, _ = build()
+    http.respond(ROBOTS, b"")
+    http.respond(PAGE, b"landed", final_url="https://news.blocked.example.org/page")
+
+    assert await failure_of(fetcher, limits=BLOCKING) == FailureCode.URL_BLOCKED
+    assert http.urls() == [ROBOTS, PAGE]
+
+
+async def test_a_redirect_outside_the_allowlist_drops_the_page() -> None:
+    fetcher, http, _, _ = build()
+    http.respond(ROBOTS, b"")
+    http.respond(PAGE, b"landed", final_url="https://elsewhere.example.net/page")
+
+    assert await failure_of(fetcher, limits=ALLOWING) == FailureCode.URL_BLOCKED
+
+
+async def test_a_redirect_that_stays_inside_the_lists_is_kept() -> None:
+    fetcher, http, _, _ = build()
+    http.respond(ROBOTS, b"")
+    http.respond(PAGE, b"landed", final_url="https://example.com/moved")
+
+    page = await fetcher.fetch(PAGE, replace(LIMITS, blocklist=("blocked.example.org",), allowlist=("example.com",)))
+
+    assert page.final_url == "https://example.com/moved"
+
+
+async def test_the_final_address_is_not_judged_when_no_list_is_given() -> None:
+    fetcher, http, _, _ = build()
+    http.respond(ROBOTS, b"")
+    http.respond(PAGE, b"landed", final_url="https://anywhere.example.net/page")
+    http.respond("https://anywhere.example.net/robots.txt", b"")
+
+    assert (await fetcher.fetch(PAGE, LIMITS)).final_url == "https://anywhere.example.net/page"
 
 
 async def test_a_url_without_a_host_is_blocked() -> None:

@@ -7,10 +7,10 @@ from motionile.core.http.safe_client import OutboundRequestBlockedError, SafeHtt
 from motionile.core.ratelimit.limiter import RateLimitDecision, RateLimitIdentity
 from motionile.core.ratelimit.policies import RateLimitPolicy, RateLimitScope
 from motionile.modules.knowledge.domain import FailureCode, IngestFailure
-from motionile.modules.knowledge.fetch_client import LoopbackFixtureHttpClient, build_fetch_client
+from motionile.modules.knowledge.fetch_client import FIXTURE_ORIGIN, LoopbackFixtureHttpClient, build_fetch_client
 from motionile.modules.knowledge.fetcher import RedisDomainLimiter
 
-FIXTURE = "http://127.0.0.1:8123"
+FIXTURE = FIXTURE_ORIGIN
 METADATA = "http://169.254.169.254/latest/meta-data/"
 
 
@@ -34,6 +34,39 @@ async def test_the_test_client_reaches_the_local_fixture_server_only() -> None:
         assert response.content == b"fixture"
         followed = await client.get(FIXTURE + "/start")
         assert followed.url == FIXTURE + "/final"
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1:8766/page",
+        "http://127.0.0.1:80/page",
+        "http://127.0.0.1/page",
+        "http://localhost:8765/page",
+        "http://[::1]:8765/page",
+        "http://127.0.0.2:8765/page",
+        "https://127.0.0.1:8765/page",
+        "http://127.0.0.1:8123/page",
+    ],
+)
+async def test_the_test_client_refuses_every_loopback_origin_except_the_single_fixture_origin(url: str) -> None:
+    client = fixture_client(redirecting(FIXTURE + "/final"))
+    try:
+        with pytest.raises(OutboundRequestBlockedError):
+            await client.get(url)
+    finally:
+        await client.aclose()
+
+
+async def test_the_fixture_origin_is_fixed_and_is_not_widened_by_earlier_requests() -> None:
+    client = fixture_client(redirecting(FIXTURE + "/final"))
+    try:
+        await client.get(FIXTURE + "/page")
+        with pytest.raises(OutboundRequestBlockedError):
+            await client.get("http://127.0.0.1:9000/page")
+        assert client.insecure_test_origins == frozenset({FIXTURE_ORIGIN})
     finally:
         await client.aclose()
 
@@ -74,7 +107,7 @@ async def test_the_production_client_blocks_loopback_even_when_the_fixture_is_ru
     client = build_fetch_client(settings)
     try:
         assert type(client) is SafeHttpClient
-        for url in (FIXTURE + "/page", "http://localhost:8123/", "https://127.0.0.1/", METADATA):
+        for url in (FIXTURE + "/page", "http://localhost:8765/", "https://127.0.0.1/", METADATA):
             with pytest.raises(OutboundRequestBlockedError):
                 await client.get(url)
     finally:

@@ -24,7 +24,9 @@ class KeyValueStore(Protocol):
 
 
 class HttpGetter(Protocol):
-    async def get(self, url: str, *, headers: dict[str, str] | None = None) -> SafeResponse: ...
+    async def get(
+        self, url: str, *, headers: dict[str, str] | None = None, max_bytes: int | None = None
+    ) -> SafeResponse: ...
 
 
 class RuntimeSettings(Protocol):

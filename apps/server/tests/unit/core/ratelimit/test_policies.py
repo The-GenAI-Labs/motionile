@@ -28,6 +28,7 @@ CONTEXT_POLICIES = {
     "share.manage": [(30, HOUR, RateLimitScope.USER)],
     "billing.order.create": [(10, MINUTE, RateLimitScope.USER)],
     "skills.write": [(20, HOUR, RateLimitScope.USER)],
+    "skills.validate": [(30, MINUTE, RateLimitScope.USER)],
     "skills.try": [(10, HOUR, RateLimitScope.USER)],
     "memory.write": [(60, HOUR, RateLimitScope.USER)],
     "knowledge.write": [(30, HOUR, RateLimitScope.USER)],

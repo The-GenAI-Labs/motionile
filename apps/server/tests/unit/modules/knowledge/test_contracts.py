@@ -25,7 +25,7 @@ EXPECTED = {
     ("GET", "/knowledge/sources/{source_id}"): ("knowledge_get_source", 200, False),
     ("GET", "/knowledge/sources/{source_id}/preview"): ("knowledge_preview_source", 200, False),
     ("POST", "/knowledge/sources/{source_id}/refresh"): ("knowledge_refresh_source", 202, True),
-    ("DELETE", "/knowledge/sources/{source_id}"): ("knowledge_delete_source", 204, False),
+    ("DELETE", "/knowledge/sources/{source_id}"): ("knowledge_delete_source", 204, True),
 }
 
 

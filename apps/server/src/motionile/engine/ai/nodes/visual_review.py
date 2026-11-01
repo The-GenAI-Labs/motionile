@@ -107,7 +107,7 @@ async def run_visual_review(deps: PipelineDependencies, state: PipelineState) ->
         return {}
     job_id = job_id_of(state)
     async with stage_scope(deps, job_id, Stage.VISUAL_REVIEW):
-        composition = await load_composition(deps, job_id)
+        composition = await load_composition(deps, state, job_id)
         done = set(state.get("reviewed", []))
         pending = [
             scene

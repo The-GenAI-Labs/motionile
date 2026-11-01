@@ -61,7 +61,7 @@ async def run_render(deps: PipelineDependencies, state: PipelineState) -> Pipeli
     async with stage_scope(deps, job_id, Stage.RENDER):
         job = await deps.store.snapshot(job_id)
         await require_reservation(deps, job)
-        composition = await load_composition(deps, job_id)
+        composition = await load_composition(deps, state, job_id)
         render_id = await ensure_render(deps, job, composition)
         final = await await_render(deps, job_id, render_id)
         await ensure_active(deps, job_id)

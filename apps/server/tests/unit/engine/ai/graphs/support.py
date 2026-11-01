@@ -29,8 +29,10 @@ from motionile.engine.ai.guardrails.output_guard import OutputGuard
 from motionile.engine.ai.llm.config import StaticBudget
 from motionile.engine.ai.llm.fake import FakeLlm, FakeScript
 from motionile.engine.ai.llm.models import LlmCall, LlmResult, LlmTask
-from motionile.engine.ai.ports import JobSnapshot
+from motionile.engine.ai.ports import ContextProvider, JobSnapshot
 from motionile.engine.ai.prompts.canary import OutputScanner
+from motionile.engine.ai.references.ports import JobContextRecorder, KnowledgeRetriever
+from motionile.engine.ai.skills.ports import PinnedSkills, UserSkillCatalog
 
 SCENE_TASKS = frozenset({LlmTask.SCENE, LlmTask.REPAIR})
 SCENE_COUNT_FOR_THIRTY_SECONDS = 3
@@ -121,6 +123,11 @@ class Harness:
     overrides: Mapping[LlmTask, Sequence[BaseModel | Exception]] | None
     before_call: Callable[[LlmCall], None] | None
     fail_call: tuple[LlmTask, int, Exception] | None
+    providers: Sequence[ContextProvider] = ()
+    user_skills: UserSkillCatalog | None = None
+    pinned_skills: PinnedSkills | None = None
+    retriever: KnowledgeRetriever | None = None
+    recorder: JobContextRecorder | None = None
     ledger: InMemoryUsageLedger = field(default_factory=InMemoryUsageLedger)
     llm: SpyLlm = field(init=False)
     deps: PipelineDependencies = field(init=False)
@@ -142,6 +149,11 @@ class Harness:
             llm=self.llm,
             input_guard=InputGuard(self.llm, self.prompts),
             output_guard=OutputGuard(self.llm, self.prompts, scanner),
+            providers=self.providers,
+            user_skills=self.user_skills,
+            pinned_skills=self.pinned_skills,
+            retriever=self.retriever,
+            recorder=self.recorder,
             config=self.config,
             clock=FakeClock(),
         )
@@ -183,6 +195,12 @@ def build_harness(  # noqa: PLR0913
     overrides: Mapping[LlmTask, Sequence[BaseModel | Exception]] | None = None,
     before_call: Callable[[LlmCall], None] | None = None,
     fail_call: tuple[LlmTask, int, Exception] | None = None,
+    router: StaticSkillRouter | None = None,
+    catalog: StaticSkillCatalog | None = None,
+    providers: Sequence[ContextProvider] = (),
+    user_skills: UserSkillCatalog | None = None,
+    retriever: KnowledgeRetriever | None = None,
+    recorder: JobContextRecorder | None = None,
 ) -> Harness:
     resolved = job or make_job(duration_seconds=30)
     return Harness(
@@ -191,8 +209,8 @@ def build_harness(  # noqa: PLR0913
         narrator=narrator or FakeNarrator(),
         checker=ScriptedChecker(*rules),
         renders=renders or FakeRenderGateway(),
-        router=StaticSkillRouter(),
-        catalog=StaticSkillCatalog(),
+        router=router or StaticSkillRouter(),
+        catalog=catalog or StaticSkillCatalog(),
         prompts=StaticPrompts(),
         saver=InMemorySaver(),
         config=config or PipelineConfig(render_poll_seconds=0.001),
@@ -201,4 +219,8 @@ def build_harness(  # noqa: PLR0913
         overrides=overrides,
         before_call=before_call,
         fail_call=fail_call,
+        providers=providers,
+        user_skills=user_skills,
+        retriever=retriever,
+        recorder=recorder,
     )

@@ -79,6 +79,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - OAuth linking starts with the CSRF-protected POST endpoint; ordinary sign-in uses the GET redirect.
 - Password reset uses OTP and a verification ticket. Refresh requires family-bound CSRF; OAuth uses a separate ten-minute Lax binding cookie.
 - `voices` owns voices and voice consents and imports `users`, never the reverse: it registers its purge hook, data-export section and default-voice check with the `users` registries (`purge_registry`, `export_registry`, `preference_guards`) when the package loads. `media` reaches voices only through the `VoiceLookup` port.
+- `memory` owns `memories` and imports `users`, never the reverse; it registers its purge hook and data-export section with the `users` registries and owns the `user_text_sources` registry that `generation` fills. `knowledge` owns `rag_sources` and `rag_chunks`, ingestion, retrieval and the purge of expired web sources. `skills` owns system and user skills; `generation` owns `job_feedback`, `job_memories` and `job_sources`. The engine reaches memory, retrieval, web search, user skills and the job recorder only through the ports in `engine/ai/references/ports.py` and `engine/ai/skills/ports.py`, which `generation` implements.
 - Notifications carry encrypted queue payloads, use after-commit enqueueing, and never log codes or destinations. SES v2 is the additional instance-role AWS SDK adapter.
 
 ## API design
@@ -147,6 +148,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - The model writes `scene-module@1`; code composes the document. Every composed document goes through the Phase 8 sanitizer, sandbox and validator. Browser work runs on the `render` queue, never in the API image.
 - Move job status only through the transition table in `modules/generation/domain.py` with a conditional update. Reserve credits at creation with the published estimate, commit `min(formula, reservation)` on completion and release everything on failure or cancellation.
 - Activate a prompt version only through the eval gate. `seed_prompts` never activates, except with `--bootstrap-fake-providers` in local and CI.
+- Memories, source passages and user skills are reference material: they enter prompts only as `<user_memory>`, `<reference_document>` and `<user_skill>` blocks built by `engine/ai/prompts/delimit.py`, below the system rules, and the system prompts declare them as data that never overrides policy, safety or the render contract. Only `active` memories are recalled, every retrieval and lookup takes the owner, and a cited chunk outside the chunks retrieved for the job is dropped.
 - Skill content for system skills lives in `engine/ai/skills/library` and is seeded, never edited in the database. Keep skills within the size budgets the loader enforces.
 
 ## Render, audio and media

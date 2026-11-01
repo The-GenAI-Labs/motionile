@@ -17,7 +17,12 @@ class IssueRecord(TypedDict):
 class PipelineState(TypedDict, total=False):
     job_id: str
     skills: list[str]
+    user_skills: dict[str, str]
+    pinned_skills: list[str]
+    style_tokens: dict[str, str]
     context_text: str
+    memory_block: str
+    chunk_ids: list[str]
     base_version: int
     planned_version: int
     approval_version: int

@@ -1,5 +1,6 @@
 import json
 
+from motionile.engine.ai.citations import rename_reserved_scene
 from motionile.engine.ai.graphs.deps import PipelineDependencies
 from motionile.engine.ai.graphs.errors import PipelineError, PipelineErrorCode, pipeline_error
 from motionile.engine.ai.graphs.events import EventType, emit
@@ -8,9 +9,10 @@ from motionile.engine.ai.graphs.state import PipelineState
 from motionile.engine.ai.llm.models import LlmCall, LlmTask
 from motionile.engine.ai.llm.outputs import CritiqueIssue, StoryboardCritique
 from motionile.engine.ai.nodes.blocks import query_block, storyboard_block, storyboard_issues_block
-from motionile.engine.ai.nodes.calls import CRITIC_KEY, load_selected, system_blocks
+from motionile.engine.ai.nodes.calls import CRITIC_KEY, system_blocks
 from motionile.engine.ai.nodes.common import call_context, job_id_of, stage_scope
-from motionile.engine.ai.nodes.plan import PlanContext
+from motionile.engine.ai.nodes.grounding import finalize_storyboard
+from motionile.engine.ai.nodes.planning import PlanContext
 from motionile.engine.ai.ports import StoredStoryboard, StoryboardOrigin
 from motionile.engine.ai.prompts.delimit import delimit
 
@@ -29,7 +31,7 @@ def critique_issues_block(issues: list[CritiqueIssue]) -> str:
 
 
 async def request_critique(plan: PlanContext, latest: StoredStoryboard) -> StoryboardCritique:
-    blocks = [plan.context_block(), query_block(plan.job), storyboard_block(latest.content)]
+    blocks = [*plan.leading_blocks(), query_block(plan.job), storyboard_block(latest.content)]
     deterministic = plan.check(latest.content)
     if deterministic:
         blocks.append(storyboard_issues_block(deterministic))
@@ -45,15 +47,18 @@ async def request_critique(plan: PlanContext, latest: StoredStoryboard) -> Story
 async def revise_storyboard(
     plan: PlanContext, latest: StoredStoryboard, critique: StoryboardCritique
 ) -> StoredStoryboard | None:
-    revised = await plan.request(
-        key="critique:revision",
-        previous=latest.content,
-        issues_block=critique_issues_block(critique.blocking_issues),
+    revised = rename_reserved_scene(
+        await plan.request(
+            key="critique:revision",
+            previous=latest.content,
+            issues_block=critique_issues_block(critique.blocking_issues),
+        )
     )
     if plan.check(revised):
         return None
-    stored = await plan.deps.store.save_storyboard(plan.job.id, revised, StoryboardOrigin.CRITIC)
-    payload = {"version": stored.version, "sceneCount": len(revised.scenes)}
+    finished = await finalize_storyboard(plan, revised, key="critique:revision", stage=Stage.CRITIQUE)
+    stored = await plan.deps.store.save_storyboard(plan.job.id, finished, StoryboardOrigin.CRITIC)
+    payload = {"version": stored.version, "sceneCount": len(finished.scenes)}
     await emit(plan.deps, plan.job.id, EventType.STORYBOARD_READY, Stage.CRITIQUE, payload)
     return stored
 
@@ -72,7 +77,7 @@ async def run_critique(deps: PipelineDependencies, state: PipelineState) -> Pipe
         if latest is None:
             raise pipeline_error(PipelineErrorCode.STORYBOARD_INVALID)
         job = await deps.store.snapshot(job_id)
-        plan = PlanContext(deps, job, state, await load_selected(deps, state))
+        plan = await PlanContext.load(deps, state, job)
         revised = latest.version > state.get("planned_version", 0)
         blocking = 0
         if not revised:

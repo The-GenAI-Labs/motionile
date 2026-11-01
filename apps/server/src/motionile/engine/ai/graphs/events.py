@@ -15,6 +15,8 @@ class EventType(StrEnum):
     GUARD_PASSED = "guard.passed"
     CONTEXT_READY = "context.ready"
     STORYBOARD_READY = "storyboard.ready"
+    GROUNDING_COMPLETED = "grounding.completed"
+    GROUNDING_WARNING = "grounding.warning"
     CRITIQUE_COMPLETED = "critique.completed"
     APPROVAL_REQUESTED = "approval.requested"
     APPROVAL_GRANTED = "approval.granted"
@@ -31,7 +33,26 @@ ALLOWED_PAYLOAD_KEYS: Final[dict[EventType, frozenset[str]]] = {
     EventType.STAGE_STARTED: frozenset({"stage"}),
     EventType.STAGE_COMPLETED: frozenset({"stage", "durationMs"}),
     EventType.GUARD_PASSED: frozenset(),
-    EventType.CONTEXT_READY: frozenset({"skills"}),
+    EventType.CONTEXT_READY: frozenset(
+        {
+            "skills",
+            "pinnedSkills",
+            "userSkills",
+            "memoryIds",
+            "memoryCount",
+            "memoryTokens",
+            "sourceIds",
+            "chunkIds",
+            "chunkCount",
+            "referenceTokens",
+            "webMode",
+            "webDecision",
+            "webSearched",
+            "webSourceIds",
+        }
+    ),
+    EventType.GROUNDING_COMPLETED: frozenset({"citedScenes", "droppedCitations", "paraphrased", "overlappingScenes"}),
+    EventType.GROUNDING_WARNING: frozenset({"sceneIds"}),
     EventType.STORYBOARD_READY: frozenset({"version", "sceneCount"}),
     EventType.CRITIQUE_COMPLETED: frozenset({"revised", "blockingIssues"}),
     EventType.APPROVAL_REQUESTED: frozenset({"version", "expiresAt"}),
@@ -49,6 +70,7 @@ ALLOWED_PAYLOAD_KEYS: Final[dict[EventType, frozenset[str]]] = {
 class FallbackReason(StrEnum):
     REPAIRS_EXHAUSTED = "repairs_exhausted"
     MODEL_OUTPUT_INVALID = "model_output_invalid"
+    SOURCES_UNAVAILABLE = "sources_unavailable"
 
 
 class UnexpectedEventPayloadError(ValueError):

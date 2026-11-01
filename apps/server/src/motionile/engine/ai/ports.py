@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import JsonValue
 
-from motionile.engine.ai.job_options import JobOptions, JobStatus
+from motionile.engine.ai.job_options import JobOptions, JobStatus, WebSearchMode
 from motionile.engine.ai.llm.models import CallContext
 from motionile.engine.ai.scenes.models import SceneModule
 from motionile.engine.ai.storyboard import Storyboard
@@ -14,6 +14,8 @@ from motionile.engine.audio.narration_models import NarrationDocument
 
 type JobSource = Literal["catalog", "query", "mcp"]
 type EventPayload = Mapping[str, JsonValue]
+type SourceKindName = Literal["url", "document", "web"]
+type ContributionKind = Literal["memory", "knowledge", "web"]
 
 
 class StoryboardOrigin(StrEnum):
@@ -51,6 +53,8 @@ class PreferenceContext:
     pace: str | None = None
     language: str | None = None
     depth: str | None = None
+    web_search_default: WebSearchMode = "auto"
+    memory_enabled: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,6 +171,8 @@ class SkillSummary:
     version_id: UUID
     token_count: int = 0
     similarity: float | None = None
+    skill_id: UUID | None = None
+    is_user: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,16 +189,60 @@ class SelectedSkills:
     visual: tuple[LoadedSkill, ...]
     domain: tuple[LoadedSkill, ...]
     reasons: Mapping[str, str]
+    pinned: frozenset[str] = frozenset()
 
     @property
     def all(self) -> tuple[LoadedSkill, ...]:
         return (self.style, *self.visual, *self.domain)
+
+    @property
+    def system(self) -> tuple[LoadedSkill, ...]:
+        return tuple(skill for skill in self.all if not skill.summary.is_user)
+
+    @property
+    def user(self) -> tuple[LoadedSkill, ...]:
+        return tuple(skill for skill in self.all if skill.summary.is_user)
+
+    def is_pinned(self, skill: LoadedSkill) -> bool:
+        return skill.summary.slug in self.pinned
+
+
+@dataclass(frozen=True, slots=True)
+class SourceUse:
+    source_id: UUID | None
+    kind: SourceKindName
+    title: str
+    uri: str | None
+    position: int
+
+
+@dataclass(frozen=True, slots=True)
+class SkillUse:
+    version_id: UUID
+    skill_id: UUID | None
+    slug: str
+    pinned: bool
+    user: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ContextContribution:
+    kind: ContributionKind
+    count: int = 0
+    tokens: int = 0
+    memory_ids: tuple[UUID, ...] = ()
+    chunk_ids: tuple[UUID, ...] = ()
+    sources: tuple[SourceUse, ...] = ()
+    web_searched: bool = False
+    web_decision: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class ContextSection:
     title: str
     text: str
+    reference: bool = False
+    contribution: ContextContribution | None = None
 
 
 class PipelineStore(Protocol):
@@ -274,7 +324,14 @@ class SkillCatalog(Protocol):
 
 
 class SkillRouter(Protocol):
-    async def select(self, job: JobSnapshot, context: CallContext, *, token_budget: int) -> SelectedSkills: ...
+    async def select(
+        self,
+        job: JobSnapshot,
+        context: CallContext,
+        *,
+        token_budget: int,
+        reference_blocks: Sequence[str] = (),
+    ) -> SelectedSkills: ...
 
 
 class ContextProvider(Protocol):

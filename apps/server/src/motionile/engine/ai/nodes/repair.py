@@ -18,7 +18,7 @@ async def repair_scene(
     if record.is_fallback or record.module is None or record.attempts > accounted_attempts:
         return
     await ensure_active(work.deps, work.job.id)
-    if record.attempts >= work.deps.config.max_repairs:
+    if record.attempts >= work.deps.config.max_repairs or work.scene(record.scene_id).is_sources_card:
         await store_fallback(work, record.scene_id, FallbackReason.REPAIRS_EXHAUSTED, Stage.REPAIR)
         return
     attempt = record.attempts + 1

@@ -14,6 +14,9 @@ class PipelineErrorCode(StrEnum):
     DURATION_LIMIT_EXCEEDED = "duration_limit_exceeded"
     NO_STYLE_SKILL = "no_style_skill"
     RESERVATION_LOST = "reservation_lost"
+    PINNED_SKILL_UNAVAILABLE = "pinned_skill_unavailable"
+    PINNED_SKILLS_UNFIT = "pinned_skills_unfit"
+    CONTEXT_ISOLATION_VIOLATION = "context_isolation_violation"
 
 
 class PipelineError(Exception):
@@ -57,6 +60,15 @@ PIPELINE_MESSAGES: Final[dict[PipelineErrorCode, str]] = {
     PipelineErrorCode.DURATION_LIMIT_EXCEEDED: "The narration is longer than the maximum video length.",
     PipelineErrorCode.NO_STYLE_SKILL: "The chosen style is not available.",
     PipelineErrorCode.RESERVATION_LOST: "The credits held for this video are no longer available, so it was stopped.",
+    PipelineErrorCode.PINNED_SKILL_UNAVAILABLE: (
+        "A skill you pinned for this video is no longer available. Check your skills and try again."
+    ),
+    PipelineErrorCode.PINNED_SKILLS_UNFIT: (
+        "The skills you pinned for this video do not fit together. Please try again."
+    ),
+    PipelineErrorCode.CONTEXT_ISOLATION_VIOLATION: (
+        "The video was stopped because its reference material was not valid."
+    ),
 }
 
 

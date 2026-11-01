@@ -26,6 +26,7 @@ PROMPT_KEYS: tuple[str, ...] = (
     "review.vision",
     "memory.extract",
     "skills.scan",
+    "search.decide",
 )
 
 FRONTMATTER = re.compile(r"\A---\n(?P<frontmatter>.*?)\n---\n(?P<body>.*)\Z", re.DOTALL)

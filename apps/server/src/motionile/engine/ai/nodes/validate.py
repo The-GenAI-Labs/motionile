@@ -41,7 +41,7 @@ def validation_report(check: CompositionCheck) -> dict[str, JsonValue]:
 async def run_validate(deps: PipelineDependencies, state: PipelineState) -> PipelineState:
     job_id = job_id_of(state)
     async with stage_scope(deps, job_id, Stage.VALIDATE):
-        composition = await load_composition(deps, job_id)
+        composition = await load_composition(deps, state, job_id)
         check = await deps.checker.check(composition.html, composition.narration, composition.storyboard.aspects)
         scene_ids = [scene.id for scene in composition.storyboard.scenes]
         targets = [scene_id for scene_id in scene_ids if scene_id not in composition.fallback_ids]

@@ -7,13 +7,31 @@ from motionile.engine.ai.graphs.stages import Stage
 from motionile.engine.ai.graphs.state import PipelineState
 from motionile.engine.ai.llm.models import ModelOutputInvalidError
 from motionile.engine.ai.nodes.common import ensure_active, job_id_of, run_bounded, stage_scope
-from motionile.engine.ai.nodes.scene_work import SceneWork, load_scene_work, produce_module, store_fallback
+from motionile.engine.ai.nodes.scene_work import (
+    SceneWork,
+    load_scene_work,
+    produce_module,
+    sources_card_for,
+    store_fallback,
+)
 from motionile.engine.ai.ports import SceneAttemptKind
 from motionile.engine.ai.storyboard import StoryboardScene
 
 
+async def build_card(work: SceneWork, scene: StoryboardScene) -> None:
+    module = await sources_card_for(work)
+    if module is None:
+        await store_fallback(work, scene.id, FallbackReason.SOURCES_UNAVAILABLE, Stage.SCENES)
+        return
+    await work.deps.store.save_scene_module(work.job.id, module, SceneAttemptKind.INITIAL, module_issues(module))
+    await emit(work.deps, work.job.id, EventType.SCENE_GENERATED, Stage.SCENES, {"sceneId": scene.id})
+
+
 async def build_scene(work: SceneWork, scene: StoryboardScene) -> None:
     await ensure_active(work.deps, work.job.id)
+    if scene.is_sources_card:
+        await build_card(work, scene)
+        return
     try:
         module = await produce_module(work, scene)
     except ModelOutputInvalidError:

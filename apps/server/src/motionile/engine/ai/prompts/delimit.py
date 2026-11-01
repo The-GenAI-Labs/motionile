@@ -17,7 +17,7 @@ DATA_TAGS: tuple[str, ...] = (
 )
 
 TAG_ATTRIBUTES: Final[Mapping[str, frozenset[str]]] = {
-    "reference_document": frozenset({"id", "source"}),
+    "reference_document": frozenset({"id", "source", "heading", "flagged"}),
     "user_skill": frozenset({"name"}),
 }
 MAX_ATTRIBUTE_CHARACTERS: Final = 200

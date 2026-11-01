@@ -6,10 +6,10 @@ from motionile.engine.ai.graphs.errors import PipelineErrorCode, pipeline_error
 from motionile.engine.ai.graphs.stages import Stage
 from motionile.engine.ai.graphs.state import PipelineState
 from motionile.engine.ai.nodes.common import job_id_of, stage_scope
+from motionile.engine.ai.nodes.styles import tokens_from_state
 from motionile.engine.ai.ports import SceneRecord
 from motionile.engine.ai.scenes.composer import ComposeError, compose
 from motionile.engine.ai.scenes.models import SceneModule
-from motionile.engine.ai.scenes.style_tokens import style_tokens_for
 from motionile.engine.ai.storyboard import Storyboard
 from motionile.engine.audio.narration_models import NarrationDocument
 
@@ -30,12 +30,12 @@ def modules_of(records: tuple[SceneRecord, ...]) -> list[SceneModule]:
     return [record.module for record in records if record.module is not None]
 
 
-async def load_composition(deps: PipelineDependencies, job_id: UUID) -> Composition:
+async def load_composition(deps: PipelineDependencies, state: PipelineState, job_id: UUID) -> Composition:
     approved = await deps.store.approved_storyboard(job_id)
     narration = await deps.store.narration(job_id)
     if approved is None or narration is None:
         raise pipeline_error(PipelineErrorCode.COMPOSITION_INVALID)
-    tokens = style_tokens_for(approved.content.style_skill)
+    tokens = tokens_from_state(state, approved.content.style_skill)
     if tokens is None:
         raise pipeline_error(PipelineErrorCode.NO_STYLE_SKILL)
     records = tuple(sorted(await deps.store.scenes(job_id), key=lambda record: record.position))
@@ -49,5 +49,5 @@ async def load_composition(deps: PipelineDependencies, job_id: UUID) -> Composit
 async def run_compose(deps: PipelineDependencies, state: PipelineState) -> PipelineState:
     job_id = job_id_of(state)
     async with stage_scope(deps, job_id, Stage.COMPOSE):
-        await load_composition(deps, job_id)
+        await load_composition(deps, state, job_id)
     return {}

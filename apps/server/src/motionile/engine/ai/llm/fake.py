@@ -8,7 +8,7 @@ from pydantic import BaseModel, ValidationError
 
 from motionile.engine.ai.job_options import AspectName
 from motionile.engine.ai.llm.config import BudgetProvider, RoutingProvider, StaticRouting
-from motionile.engine.ai.llm.fake_planner import PlannerRequest, planner_fixture_for, scale_storyboard
+from motionile.engine.ai.llm.fake_planner import PlannerRequest, planner_fixture_for, references_in, scale_storyboard
 from motionile.engine.ai.llm.metadata import CallMetadataKey, split_aspects
 from motionile.engine.ai.llm.models import (
     LlmCall,
@@ -123,6 +123,7 @@ def planner_request(call: LlmCall) -> PlannerRequest:
         aspects=aspects or list(DEFAULT_ASPECTS),
         language=metadata.get(CallMetadataKey.LANGUAGE.value, "en"),
         style=metadata.get(CallMetadataKey.STYLE.value),
+        references=references_in([block for block in call.user_blocks if isinstance(block, str)]),
     )
 
 

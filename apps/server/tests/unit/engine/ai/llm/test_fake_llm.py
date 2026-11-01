@@ -26,6 +26,7 @@ from motionile.engine.ai.llm.models import (
 from motionile.engine.ai.llm.outputs import SkillSelection, StoryboardCritique, VisionReview
 from motionile.engine.ai.memory import EXTRACT_FIXTURE, MemoryExtraction
 from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.search.decide import SEARCH_DECIDE_FIXTURE, SearchNeed
 from motionile.engine.ai.storyboard import Storyboard, StoryboardExpectation, StoryboardLimits, validate_storyboard
 
 DURATIONS_SECONDS = (10, 30, 60, 120)
@@ -165,6 +166,14 @@ async def test_the_default_fixture_of_each_task_validates(task: LlmTask, output:
     assert result.attempts == 1
 
 
+def fixture_model(name: str, default: type[BaseModel]) -> type[BaseModel]:
+    if name == f"{EXTRACT_FIXTURE}.json":
+        return MemoryExtraction
+    if name.startswith(f"{SEARCH_DECIDE_FIXTURE}"):
+        return SearchNeed
+    return default
+
+
 async def test_every_shipped_fixture_validates_against_its_output_model() -> None:
     expectations = {
         "guard": GuardDecision,
@@ -175,7 +184,7 @@ async def test_every_shipped_fixture_validates_against_its_output_model() -> Non
     checked = 0
     for directory, model in expectations.items():
         for path in sorted((FIXTURES_ROOT / directory).glob("*.json")):
-            target = MemoryExtraction if path.name == f"{EXTRACT_FIXTURE}.json" else model
+            target = fixture_model(path.name, model)
             target.model_validate_json(path.read_text(encoding="utf-8"))
             checked += 1
     for path in sorted((FIXTURES_ROOT / "plan").glob("*.json")):

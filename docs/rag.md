@@ -118,4 +118,29 @@ A page or document is untrusted text. `scan_text` marks chunks with instruction-
 
 ## 8. Web search modes
 
-Reserved for the web search work: modes `auto`, `on` and `off`, the search providers, the domain allow and block lists, how results become `web` sources through `KnowledgeService.add_web_sources`, and the cost.
+A job can add fresh facts from the web ([ADR 0041](adr/0041-web-results-as-job-scoped-sources.md)). The pure parts are in `engine/ai/search` (providers, domain lists, the recency heuristics, the need classifier) and `engine/ai/references/web.py` (the context provider); the ingestion is `KnowledgeService.add_web_sources`.
+
+### 8.1 Modes
+
+`webSearch` is a job option; when it is absent the mode is `user_preferences.web_search_default` (`auto` by default).
+
+| Mode   | Behaviour                                                                                                                                                                             |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `off`  | Never searches                                                                                                                                                                        |
+| `on`   | Always searches                                                                                                                                                                       |
+| `auto` | `decide_recency_heuristics` decides first: time-sensitive wording or a recent year means yes, settled topics or old years mean no. When it is unsure, the cheap `route` model decides |
+
+The `auto` model call is `SearchNeedClassifier` (prompt `search.decide`, output `SearchNeed(needs_search)`): the query and topic enter the prompt as `<user_query>` and `<context>` data, an unclear case answers no, a failing call means no search, and the call writes a usage row and a trace span like every model call. In fake mode it answers from the fixture `route/search-need.json` (no search).
+
+### 8.2 Flow
+
+1. The `context` node runs the web provider before the knowledge provider. The effective mode and the decision are reported in `context.ready` (`webMode`, `webDecision`, `webSearched`, `webSourceIds`).
+2. `WebSearchGateway.search_and_ingest(job, query=, topic=)` asks the configured `SearchProvider` (Tavily or Exa; the fake one in fake mode) for up to `search.max_results` results with safe search on, applies `search.domain_blocklist` and `search.domain_allowlist` to the results and again to every fetch, then calls `KnowledgeService.add_web_sources`. Each page is fetched through `SafeHttpClient`, extracted, chunked, scanned and embedded exactly like a user URL, and stored as a `rag_sources` row of kind `web` with the job ID. The call is idempotent for a job.
+3. The knowledge provider retrieves over the user's attached sources plus the job's web sources with the same hybrid path, so web facts are cited like the user's own.
+4. A failed search is recorded as `search_failed` and the job goes on without web material. A web source never appears in the user's list and cannot be attached to another job.
+
+### 8.3 Retention and cost
+
+- A `web` source expires `search.web_retention_days` (30) after creation and is deleted with its passages by `knowledge.purge_expired_web_sources`; the job keeps the title and address of each page in `job_sources`.
+- Every provider call writes a `usage_records` row. The charging formula adds `charging.web_search_credits` (5): the estimate and the reservation include it for `on` and `auto`, and the charge includes it only when a search ran ([ADR 0031](adr/0031-predictable-charging.md)).
+- Settings: `search.web_retention_days`, `search.max_results`, `search.domain_blocklist`, `search.domain_allowlist`, `charging.web_search_credits`. Environment: `SEARCH_PROVIDER` (`tavily`, `exa`, `fake`; `fake` only with `PROVIDERS_MODE=fake`), `SEARCH_TAVILY_API_KEY`, `SEARCH_EXA_API_KEY`, `SEARCH_USER_AGENT`.

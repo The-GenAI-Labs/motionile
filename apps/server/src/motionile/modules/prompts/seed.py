@@ -23,6 +23,7 @@ DESCRIPTIONS: Final[Mapping[str, str]] = {
     "review.vision": "Reviews rendered key frames of a scene against a rubric",
     "memory.extract": "Proposes durable memories from the text a user wrote while making a video",
     "skills.scan": "Classifies a user-written skill for attempts to hijack the pipeline before it can be used",
+    "search.decide": "Decides whether a request needs a web search to be answered with current facts",
 }
 
 

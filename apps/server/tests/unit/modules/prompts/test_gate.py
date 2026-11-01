@@ -35,6 +35,7 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
         "review.vision": ("scenes",),
         "skills.scan": ("safety",),
         "memory.extract": ("memory",),
+        "search.decide": ("safety",),
     }
     assert {"planner", "safety", "cost", "scenes", "sync", "memory"} == KNOWN_SUITES
 

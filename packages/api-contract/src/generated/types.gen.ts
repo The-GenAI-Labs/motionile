@@ -4057,10 +4057,6 @@ export type JobOptionsRequest = {
     musicTrackId?: string | null;
     pinnedSkillIds?: PinnedIdList;
     /**
-     * Preview
-     */
-    preview?: boolean;
-    /**
      * Reviewstoryboard
      */
     reviewStoryboard?: boolean;
@@ -18263,6 +18259,10 @@ export type SkillsUpdateSkillErrors = {
      * Not Found
      */
     404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
     /**
      * Unprocessable Content
      */

@@ -3542,7 +3542,6 @@ export const zJobOptionsRequest = z.object({
     language: zLanguageCode.nullish(),
     musicTrackId: z.uuid().nullish(),
     pinnedSkillIds: zPinnedIdList.optional(),
-    preview: z.boolean().optional().default(false),
     reviewStoryboard: z.boolean().optional().default(false),
     showSourcesCard: z.boolean().optional().default(false),
     sourceIds: zSourceIdList.optional(),

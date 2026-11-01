@@ -7581,11 +7581,6 @@
           "pinnedSkillIds": {
             "$ref": "#/components/schemas/PinnedIdList"
           },
-          "preview": {
-            "default": false,
-            "title": "Preview",
-            "type": "boolean"
-          },
           "reviewStoryboard": {
             "default": false,
             "title": "Reviewstoryboard",
@@ -15071,6 +15066,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
         "summary": "Rating distribution, tags, daily trend and recent comments from video feedback",
         "tags": [
           "admin-jobs"
@@ -36962,6 +36962,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {

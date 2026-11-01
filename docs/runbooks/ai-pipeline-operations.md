@@ -36,6 +36,14 @@ Also runtime settings in **Settings**, validated and effective within the cache 
 
 Migration `0008` stops unless the database has pgvector 0.8.0 or newer. Its downgrade drops the Phase 10 tables and columns with their data and deletes `knowledge_document` assets rows; delete the matching objects under the knowledge prefix first, or they stay in the bucket without a row.
 
+### Web search and knowledge fixtures
+
+- **Provider and keys.** `SEARCH_PROVIDER` is `tavily` or `exa` in a deployed environment, with `SEARCH_TAVILY_API_KEY` or `SEARCH_EXA_API_KEY` as SecureString parameters (source `owner` in `deploy/parameters.csv`). The API and worker send search calls only to `api.tavily.com` and `api.exa.ai` through `SafeHttpClient`. A deployed service refuses to start without the key of the selected provider. `SEARCH_PROVIDER=fake` is accepted only with `PROVIDERS_MODE=fake`.
+- **Cost and abuse.** Every successful provider call is a `usage_records` row with stage `search` and an estimated cost; **Admin → Analytics** (`/v1/admin/analytics/context`) shows calls, cost and the share of jobs that searched. Lower `search.max_results`, set `search.domain_blocklist` or switch a user's default to `off` to cut spend. A job calls the provider at most once.
+- **Retention.** Web pages expire `search.web_retention_days` after creation; the periodic task `knowledge.purge_expired_web_sources` on the `default` queue removes them with their passages. Jobs keep the title and address of each page. If pages stay after their `expires_at`, check that `worker-default` is running.
+- **Fixture site.** In `local` and `ci` the fake search provider returns `http://127.0.0.1:8765/dns-guide.html`, served by the `knowledge-fixtures-default` and `knowledge-fixtures-generation` containers that share the network of the workers, and `KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS` lets the fetcher reach it. Without those containers a fake-mode web search finds nothing and the job continues without web sources.
+- **Premium.** `charging.web_search_credits` is reserved for `on` and `auto` jobs and charged only after a search ran. A user who sees the premium returned has a job that decided not to search or whose search failed (`context.ready` shows `webDecision`).
+
 ## 5. Troubleshooting
 
 | Symptom                                           | Check                                                                                                                                                                  |

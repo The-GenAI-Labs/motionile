@@ -199,7 +199,7 @@ class GenerationApi:
         return topic_id
 
     def body(self, **options: Any) -> dict[str, Any]:
-        return {"query": "How does TCP work?", "options": {"durationSeconds": 60, **options}}
+        return {"query": "How does TCP work?", "options": {"durationSeconds": 60, "webSearch": "off", **options}}
 
     async def create(
         self, client: AsyncClient | None = None, *, key: str | None = None, body: dict[str, Any] | None = None

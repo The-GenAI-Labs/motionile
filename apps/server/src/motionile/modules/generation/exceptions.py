@@ -1,4 +1,5 @@
 from http import HTTPStatus
+from uuid import UUID
 
 from motionile.core.errors import (
     AppError,
@@ -145,3 +146,41 @@ class ShareRenditionNotFoundError(NotFoundError):
 class JobNotShareableError(ConflictError):
     default_code = "job_not_shareable"
     title = "Job cannot be shared"
+
+
+PIN_MESSAGES = {
+    "pin_not_found": "One of the pinned skills does not exist.",
+    "pin_disabled": "One of the pinned skills is disabled.",
+    "pin_not_ready": "One of the pinned skills has no version that passed its checks yet.",
+    "pin_duplicate": "A skill is pinned more than once.",
+    "pin_system_style": "A built-in style is chosen with the style option, not by pinning.",
+    "pin_style_limit": "Pin at most one style skill.",
+    "pin_visual_limit": "Pin at most three visual skills.",
+    "pin_domain_limit": "Pin at most two domain skills.",
+    "pin_token_budget": "The pinned skills are too long to fit together.",
+    "pin_style_conflict": "The chosen style differs from the pinned style skill.",
+    "preview_needs_own_skill": "A preview needs one of your own skills.",
+}
+PIN_FALLBACK_MESSAGE = "The pinned skills cannot be used for this video."
+
+
+class PinnedSkillsUnfitError(ValidationAppError):
+    default_code = "pinned_skills_unfit"
+    title = "Pinned skills do not fit"
+
+    def __init__(self, reason: str, skill_id: UUID | None = None) -> None:
+        extensions: dict[str, str] = {"reason": reason}
+        if skill_id is not None:
+            extensions["skillId"] = str(skill_id)
+        super().__init__(PIN_MESSAGES.get(reason, PIN_FALLBACK_MESSAGE), extensions=extensions)
+        self.reason = reason
+
+
+class FeedbackNotAllowedError(ConflictError):
+    default_code = "feedback_not_allowed"
+    title = "Feedback not allowed"
+
+
+class FeedbackNotFoundError(NotFoundError):
+    default_code = "feedback_not_found"
+    title = "Feedback not found"

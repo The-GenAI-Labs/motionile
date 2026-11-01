@@ -4439,13 +4439,23 @@
           "extraAspectPercent": {
             "title": "Extraaspectpercent",
             "type": "integer"
+          },
+          "previewCredits": {
+            "title": "Previewcredits",
+            "type": "integer"
+          },
+          "webSearchCredits": {
+            "title": "Websearchcredits",
+            "type": "integer"
           }
         },
         "required": [
           "baseCredits",
           "creditsPerSecond",
           "extraAspectPercent",
-          "clonedVoicePremium"
+          "clonedVoicePremium",
+          "webSearchCredits",
+          "previewCredits"
         ],
         "title": "ChargingParametersView",
         "type": "object"
@@ -4585,6 +4595,54 @@
           "flagged"
         ],
         "title": "ChunkPreview",
+        "type": "object"
+      },
+      "CitationView": {
+        "properties": {
+          "chunkId": {
+            "format": "uuid",
+            "title": "Chunkid",
+            "type": "string"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "sourceTitle": {
+            "title": "Sourcetitle",
+            "type": "string"
+          },
+          "sourceUri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sourceuri"
+          }
+        },
+        "required": [
+          "chunkId",
+          "sourceTitle",
+          "sourceUri",
+          "heading",
+          "excerpt"
+        ],
+        "title": "CitationView",
         "type": "object"
       },
       "ClawbackPreviewResponse": {
@@ -4826,6 +4884,10 @@
         "title": "CodeRequest",
         "type": "object"
       },
+      "Comment": {
+        "maxLength": 1000,
+        "type": "string"
+      },
       "ConsentRecordingView": {
         "properties": {
           "durationMs": {
@@ -4945,6 +5007,134 @@
           "code"
         ],
         "title": "ContactVerifyRequest",
+        "type": "object"
+      },
+      "ContextUsageView": {
+        "properties": {
+          "completedJobs": {
+            "title": "Completedjobs",
+            "type": "integer"
+          },
+          "dateFrom": {
+            "format": "date",
+            "title": "Datefrom",
+            "type": "string"
+          },
+          "dateTo": {
+            "format": "date",
+            "title": "Dateto",
+            "type": "string"
+          },
+          "jobsWithLibrarySources": {
+            "title": "Jobswithlibrarysources",
+            "type": "integer"
+          },
+          "jobsWithMemories": {
+            "title": "Jobswithmemories",
+            "type": "integer"
+          },
+          "jobsWithUserSkills": {
+            "title": "Jobswithuserskills",
+            "type": "integer"
+          },
+          "jobsWithWebSearch": {
+            "title": "Jobswithwebsearch",
+            "type": "integer"
+          },
+          "librarySourceRate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Librarysourcerate"
+          },
+          "librarySourcesUsed": {
+            "title": "Librarysourcesused",
+            "type": "integer"
+          },
+          "memoriesUsed": {
+            "title": "Memoriesused",
+            "type": "integer"
+          },
+          "memoryRate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memoryrate"
+          },
+          "pinnedSkillUses": {
+            "title": "Pinnedskilluses",
+            "type": "integer"
+          },
+          "previewJobs": {
+            "title": "Previewjobs",
+            "type": "integer"
+          },
+          "userSkillRate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Userskillrate"
+          },
+          "webPagesUsed": {
+            "title": "Webpagesused",
+            "type": "integer"
+          },
+          "webSearchCalls": {
+            "title": "Websearchcalls",
+            "type": "integer"
+          },
+          "webSearchCostMicrosUsd": {
+            "title": "Websearchcostmicrosusd",
+            "type": "integer"
+          },
+          "webSearchRate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Websearchrate"
+          }
+        },
+        "required": [
+          "dateFrom",
+          "dateTo",
+          "completedJobs",
+          "jobsWithMemories",
+          "memoriesUsed",
+          "jobsWithLibrarySources",
+          "librarySourcesUsed",
+          "jobsWithWebSearch",
+          "webPagesUsed",
+          "webSearchCalls",
+          "webSearchCostMicrosUsd",
+          "jobsWithUserSkills",
+          "pinnedSkillUses",
+          "previewJobs",
+          "memoryRate",
+          "librarySourceRate",
+          "webSearchRate",
+          "userSkillRate"
+        ],
+        "title": "ContextUsageView",
         "type": "object"
       },
       "CreateOrderRequest": {
@@ -5648,8 +5838,23 @@
           "parameters": {
             "$ref": "#/components/schemas/ChargingParametersView"
           },
+          "preview": {
+            "title": "Preview",
+            "type": "boolean"
+          },
+          "previewCredits": {
+            "title": "Previewcredits",
+            "type": "integer"
+          },
           "seconds": {
             "title": "Seconds",
+            "type": "integer"
+          },
+          "webSearch": {
+            "$ref": "#/components/schemas/WebSearchMode"
+          },
+          "webSearchCredits": {
+            "title": "Websearchcredits",
             "type": "integer"
           }
         },
@@ -5660,6 +5865,10 @@
           "seconds",
           "aspectCount",
           "clonedVoice",
+          "webSearch",
+          "webSearchCredits",
+          "preview",
+          "previewCredits",
           "parameters"
         ],
         "title": "EstimateView",
@@ -6049,6 +6258,205 @@
           "key"
         ],
         "title": "FeatureFlagWriteRequest",
+        "type": "object"
+      },
+      "FeedbackDayView": {
+        "properties": {
+          "averageRating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averagerating"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "count",
+          "averageRating"
+        ],
+        "title": "FeedbackDayView",
+        "type": "object"
+      },
+      "FeedbackOverviewView": {
+        "properties": {
+          "averageRating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averagerating"
+          },
+          "dateFrom": {
+            "format": "date",
+            "title": "Datefrom",
+            "type": "string"
+          },
+          "dateTo": {
+            "format": "date",
+            "title": "Dateto",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/FeedbackDayView"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "distribution": {
+            "items": {
+              "$ref": "#/components/schemas/RatingBucketView"
+            },
+            "title": "Distribution",
+            "type": "array"
+          },
+          "recentComments": {
+            "items": {
+              "$ref": "#/components/schemas/RecentCommentView"
+            },
+            "title": "Recentcomments",
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TagCountView"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dateFrom",
+          "dateTo",
+          "total",
+          "averageRating",
+          "distribution",
+          "tags",
+          "days",
+          "recentComments"
+        ],
+        "title": "FeedbackOverviewView",
+        "type": "object"
+      },
+      "FeedbackRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rating": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Rating",
+            "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/FeedbackTag"
+            },
+            "maxItems": 8,
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "title": "FeedbackRequest",
+        "type": "object"
+      },
+      "FeedbackTag": {
+        "enum": [
+          "accurate",
+          "clear",
+          "engaging",
+          "well_paced",
+          "good_visuals",
+          "good_voice",
+          "inaccurate",
+          "confusing",
+          "too_fast",
+          "too_slow",
+          "weak_visuals",
+          "bad_voice",
+          "off_topic",
+          "sync_issues"
+        ],
+        "title": "FeedbackTag",
+        "type": "string"
+      },
+      "FeedbackView": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rating",
+          "tags",
+          "comment",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "FeedbackView",
         "type": "object"
       },
       "FieldError": {
@@ -6736,6 +7144,252 @@
         "title": "JobCreateRequest",
         "type": "object"
       },
+      "JobDetailView": {
+        "properties": {
+          "cancelRequestedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelrequestedat"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/SceneCitationsView"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "creditsCharged": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creditscharged"
+          },
+          "creditsEstimated": {
+            "title": "Creditsestimated",
+            "type": "integer"
+          },
+          "creditsReserved": {
+            "title": "Creditsreserved",
+            "type": "integer"
+          },
+          "currentStage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentstage"
+          },
+          "errorCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errorcode"
+          },
+          "errorMessage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errormessage"
+          },
+          "errorTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errortitle"
+          },
+          "fallbackSceneIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fallbacksceneids",
+            "type": "array"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "options": {
+            "$ref": "#/components/schemas/JobOptionsView"
+          },
+          "parentJobId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parentjobid"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "renderId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renderid"
+          },
+          "source": {
+            "$ref": "#/components/schemas/JobSource"
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startedat"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "topicId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topicid"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "usedMemories": {
+            "items": {
+              "$ref": "#/components/schemas/UsedMemoryView"
+            },
+            "title": "Usedmemories",
+            "type": "array"
+          },
+          "usedSkills": {
+            "items": {
+              "$ref": "#/components/schemas/UsedSkillView"
+            },
+            "title": "Usedskills",
+            "type": "array"
+          },
+          "usedSources": {
+            "items": {
+              "$ref": "#/components/schemas/UsedSourceView"
+            },
+            "title": "Usedsources",
+            "type": "array"
+          },
+          "webSearch": {
+            "$ref": "#/components/schemas/WebSearchSummaryView"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "topicId",
+          "query",
+          "options",
+          "status",
+          "currentStage",
+          "creditsEstimated",
+          "creditsReserved",
+          "creditsCharged",
+          "errorCode",
+          "errorTitle",
+          "errorMessage",
+          "cancelRequestedAt",
+          "startedAt",
+          "completedAt",
+          "renderId",
+          "parentJobId",
+          "fallbackSceneIds",
+          "createdAt",
+          "updatedAt",
+          "usedMemories",
+          "usedSources",
+          "usedSkills",
+          "citations",
+          "webSearch",
+          "feedback"
+        ],
+        "title": "JobDetailView",
+        "type": "object"
+      },
       "JobOptionsOverrides": {
         "additionalProperties": false,
         "properties": {
@@ -6792,6 +7446,16 @@
             ],
             "title": "Musictrackid"
           },
+          "pinnedSkillIds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PinnedIdList"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reviewStoryboard": {
             "anyOf": [
               {
@@ -6802,6 +7466,27 @@
               }
             ],
             "title": "Reviewstoryboard"
+          },
+          "showSourcesCard": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Showsourcescard"
+          },
+          "sourceIds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceIdList"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "style": {
             "anyOf": [
@@ -6835,6 +7520,16 @@
               }
             ],
             "title": "Voiceid"
+          },
+          "webSearch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebSearchMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "JobOptionsOverrides",
@@ -6883,10 +7578,26 @@
             ],
             "title": "Musictrackid"
           },
+          "pinnedSkillIds": {
+            "$ref": "#/components/schemas/PinnedIdList"
+          },
+          "preview": {
+            "default": false,
+            "title": "Preview",
+            "type": "boolean"
+          },
           "reviewStoryboard": {
             "default": false,
             "title": "Reviewstoryboard",
             "type": "boolean"
+          },
+          "showSourcesCard": {
+            "default": false,
+            "title": "Showsourcescard",
+            "type": "boolean"
+          },
+          "sourceIds": {
+            "$ref": "#/components/schemas/SourceIdList"
           },
           "style": {
             "anyOf": [
@@ -6920,6 +7631,16 @@
               }
             ],
             "title": "Voiceid"
+          },
+          "webSearch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebSearchMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6961,6 +7682,18 @@
             ],
             "title": "Musictrackid"
           },
+          "pinnedSkillIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Pinnedskillids",
+            "type": "array"
+          },
+          "preview": {
+            "title": "Preview",
+            "type": "boolean"
+          },
           "reviewStoryboard": {
             "title": "Reviewstoryboard",
             "type": "boolean"
@@ -6974,6 +7707,18 @@
                 "type": "null"
               }
             ]
+          },
+          "showSourcesCard": {
+            "title": "Showsourcescard",
+            "type": "boolean"
+          },
+          "sourceIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Sourceids",
+            "type": "array"
           },
           "style": {
             "title": "Style",
@@ -6991,6 +7736,16 @@
           "voiceIsCloned": {
             "title": "Voiceiscloned",
             "type": "boolean"
+          },
+          "webSearch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebSearchMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7004,7 +7759,12 @@
           "musicTrackId",
           "subtitles",
           "burnInSubtitles",
-          "revision"
+          "revision",
+          "sourceIds",
+          "webSearch",
+          "pinnedSkillIds",
+          "showSourcesCard",
+          "preview"
         ],
         "title": "JobOptionsView",
         "type": "object"
@@ -8422,6 +9182,14 @@
         "title": "PermissionResponse",
         "type": "object"
       },
+      "PinnedIdList": {
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "maxItems": 6,
+        "type": "array"
+      },
       "PlanCountResponse": {
         "properties": {
           "activeCount": {
@@ -8707,6 +9475,24 @@
         "title": "PublicSettingsResponse",
         "type": "object"
       },
+      "RatingBucketView": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rating",
+          "count"
+        ],
+        "title": "RatingBucketView",
+        "type": "object"
+      },
       "ReadinessChecks": {
         "properties": {
           "postgres": {
@@ -8771,6 +9557,44 @@
           "source"
         ],
         "title": "ReasonView",
+        "type": "object"
+      },
+      "RecentCommentView": {
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "jobId": {
+            "format": "uuid",
+            "title": "Jobid",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "jobId",
+          "rating",
+          "tags",
+          "comment",
+          "createdAt"
+        ],
+        "title": "RecentCommentView",
         "type": "object"
       },
       "RefundResponse": {
@@ -9811,6 +10635,27 @@
         "title": "ScanStatus",
         "type": "string"
       },
+      "SceneCitationsView": {
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitationView"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "sceneId": {
+            "title": "Sceneid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sceneId",
+          "citations"
+        ],
+        "title": "SceneCitationsView",
+        "type": "object"
+      },
       "SceneIdentifier": {
         "pattern": "^[a-z][a-z0-9-]{0,31}$",
         "type": "string"
@@ -10463,6 +11308,47 @@
         "title": "SkillStatus",
         "type": "string"
       },
+      "SkillTryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserQuery"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topicId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topicid"
+          },
+          "voiceId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voiceid"
+          }
+        },
+        "title": "SkillTryRequest",
+        "type": "object"
+      },
       "SkillVersionView": {
         "properties": {
           "checksum": {
@@ -10543,6 +11429,14 @@
         "maxLength": 64,
         "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
         "type": "string"
+      },
+      "SourceIdList": {
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "maxItems": 10,
+        "type": "array"
       },
       "SourcePage": {
         "properties": {
@@ -10847,8 +11741,11 @@
             "type": "string"
           },
           "version": {
-            "const": 1,
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "title": "Version",
             "type": "integer"
           }
@@ -10922,7 +11819,9 @@
           "aspects_mismatch",
           "layout_notes_missing",
           "language_mismatch",
-          "style_mismatch"
+          "style_mismatch",
+          "citation_unknown",
+          "source_overlap"
         ],
         "title": "StoryboardIssueCode",
         "type": "string"
@@ -10976,6 +11875,15 @@
       "StoryboardScene": {
         "additionalProperties": false,
         "properties": {
+          "citations": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Citations",
+            "type": "array"
+          },
           "goal": {
             "$ref": "#/components/schemas/Line"
           },
@@ -11481,6 +12389,24 @@
           "layer"
         ],
         "title": "SystemSkillView",
+        "type": "object"
+      },
+      "TagCountView": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag",
+          "count"
+        ],
+        "title": "TagCountView",
         "type": "object"
       },
       "TemplateList": {
@@ -12171,6 +13097,120 @@
           "items"
         ],
         "title": "UsagePageResponse",
+        "type": "object"
+      },
+      "UsedMemoryView": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "content"
+        ],
+        "title": "UsedMemoryView",
+        "type": "object"
+      },
+      "UsedSkillView": {
+        "properties": {
+          "isUser": {
+            "title": "Isuser",
+            "type": "boolean"
+          },
+          "layer": {
+            "title": "Layer",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "selection": {
+            "enum": [
+              "pinned",
+              "routed"
+            ],
+            "title": "Selection",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "version",
+          "layer",
+          "selection",
+          "isUser"
+        ],
+        "title": "UsedSkillView",
+        "type": "object"
+      },
+      "UsedSourceView": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "url",
+              "document",
+              "web"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "sourceId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sourceid"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uri"
+          }
+        },
+        "required": [
+          "title",
+          "uri",
+          "kind",
+          "sourceId"
+        ],
+        "title": "UsedSourceView",
         "type": "object"
       },
       "UserContactResponse": {
@@ -13526,6 +14566,43 @@
         ],
         "type": "string"
       },
+      "WebSearchMode": {
+        "enum": [
+          "auto",
+          "on",
+          "off"
+        ],
+        "type": "string"
+      },
+      "WebSearchSummaryView": {
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebSearchMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "searched": {
+            "title": "Searched",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "searched",
+          "pages"
+        ],
+        "title": "WebSearchSummaryView",
+        "type": "object"
+      },
       "WebhookReceiptResponse": {
         "properties": {
           "status": {
@@ -13763,6 +14840,240 @@
         "summary": "Get platform analytics",
         "tags": [
           "admin-insights"
+        ]
+      }
+    },
+    "/v1/admin/analytics/context": {
+      "get": {
+        "operationId": "admin_jobs_get_context_analytics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dateFrom",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Datefrom"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dateTo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dateto"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextUsageView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "How often finished videos used memories, sources, web search and user skills, with search cost",
+        "tags": [
+          "admin-jobs"
+        ]
+      }
+    },
+    "/v1/admin/analytics/feedback": {
+      "get": {
+        "operationId": "admin_jobs_get_feedback_analytics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dateFrom",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Datefrom"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dateTo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dateto"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOverviewView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Rating distribution, tags, daily trend and recent comments from video feedback",
+        "tags": [
+          "admin-jobs"
         ]
       }
     },
@@ -31154,7 +32465,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobView"
+                  "$ref": "#/components/schemas/JobDetailView"
                 }
               }
             },
@@ -31226,7 +32537,7 @@
             "SessionCookie": []
           }
         ],
-        "summary": "Get one of your jobs",
+        "summary": "Get one of your jobs with the memories, sources and skills it used and the citations of each scene",
         "tags": [
           "jobs"
         ]
@@ -31568,6 +32879,220 @@
           }
         ],
         "summary": "Stream the progress of one of your jobs as server-sent events",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/v1/jobs/{job_id}/feedback": {
+      "get": {
+        "operationId": "jobs_get_feedback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Get the feedback you left on one of your videos",
+        "tags": [
+          "jobs"
+        ]
+      },
+      "post": {
+        "operationId": "jobs_submit_feedback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Rate one of your finished videos; sending it again replaces your earlier feedback",
         "tags": [
           "jobs"
         ]
@@ -35926,6 +37451,144 @@
           }
         ],
         "summary": "Make an earlier version that passed the scan the current version again",
+        "tags": [
+          "skills"
+        ]
+      }
+    },
+    "/v1/skills/{skill_id}/try": {
+      "post": {
+        "operationId": "skills_try_skill",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "skill_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Skill Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillTryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Try one of your skills on a 10 second preview video at the fixed preview price",
         "tags": [
           "skills"
         ]

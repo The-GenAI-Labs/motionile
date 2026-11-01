@@ -19,6 +19,8 @@ from motionile.modules.generation.events_router import events_router
 from motionile.modules.generation.exceptions import (
     AiUnavailableError,
     AspectNotAllowedError,
+    FeedbackNotAllowedError,
+    FeedbackNotFoundError,
     InputRefusedError,
     JobInsufficientCreditsError,
     JobNotCancellableError,
@@ -27,6 +29,7 @@ from motionile.modules.generation.exceptions import (
     JobNotRevisableError,
     JobOptionsInvalidError,
     LanguageNotSupportedError,
+    PinnedSkillsUnfitError,
     PipelineNotWiredError,
     StoryboardInvalidError,
     StoryboardNotEditableError,
@@ -47,7 +50,11 @@ from motionile.modules.generation.factory import (
     tracer_for,
     usage_ledger_for,
 )
+from motionile.modules.generation.feedback_router import feedback_router
+from motionile.modules.generation.feedback_schemas import FeedbackRequest, FeedbackTag
+from motionile.modules.generation.feedback_service import FeedbackService
 from motionile.modules.generation.hooks import register_hooks
+from motionile.modules.generation.insights_service import InsightsService
 from motionile.modules.generation.job_events import JobEvents, JobMessage, job_channel
 from motionile.modules.generation.library_router import library_router
 from motionile.modules.generation.library_service import LibraryService
@@ -82,15 +89,19 @@ from motionile.modules.generation.runtime_settings import RuntimeSettings
 from motionile.modules.generation.schemas import (
     EstimateRequest,
     EstimateView,
+    FeedbackView,
     JobCreateRequest,
+    JobDetailView,
     JobPage,
     JobView,
+    SkillTryRequest,
     StoryboardView,
 )
 from motionile.modules.generation.service import GenerationDeps, GenerationService, JobsPage
 from motionile.modules.generation.share_router import public_share_router, share_router
 from motionile.modules.generation.share_service import ShareService
 from motionile.modules.generation.sweepers import Sweeper
+from motionile.modules.generation.try_router import skills_try_router
 
 register_hooks()
 
@@ -109,14 +120,22 @@ __all__ = [
     "ErrorDescription",
     "EstimateRequest",
     "EstimateView",
+    "FeedbackNotAllowedError",
+    "FeedbackNotFoundError",
+    "FeedbackRequest",
+    "FeedbackService",
+    "FeedbackTag",
+    "FeedbackView",
     "GenerationDeps",
     "GenerationService",
     "GenerationServiceDep",
     "InputRefusedError",
+    "InsightsService",
     "InvalidJobTransitionError",
     "Job",
     "JobCompleted",
     "JobCreateRequest",
+    "JobDetailView",
     "JobDispatch",
     "JobEvent",
     "JobEvents",
@@ -140,6 +159,7 @@ __all__ = [
     "LibraryService",
     "MediaNarrator",
     "MediaRenderGateway",
+    "PinnedSkillsUnfitError",
     "PipelineNotWiredError",
     "PipelineRunner",
     "RenderQueueChecker",
@@ -149,6 +169,7 @@ __all__ = [
     "ShareLink",
     "ShareService",
     "SkillLookup",
+    "SkillTryRequest",
     "SqlPipelineStore",
     "StorageCheckGateway",
     "Storyboard",
@@ -170,6 +191,7 @@ __all__ = [
     "embedder_for",
     "estimate_credits",
     "events_router",
+    "feedback_router",
     "generation_service_for",
     "install_runner",
     "is_terminal",
@@ -183,6 +205,7 @@ __all__ = [
     "runner_for",
     "settings_read_for",
     "share_router",
+    "skills_try_router",
     "tracer_for",
     "usage_ledger_for",
 ]

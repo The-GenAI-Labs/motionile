@@ -267,7 +267,7 @@ async def test_activation_is_blocked_until_every_required_suite_passed_then_roll
 async def test_a_failed_suite_blocks_activation_and_is_reported(prompts_api: PromptsApi) -> None:
     manager = prompts_api.manager
     version_id = await prompts_api.version_id(KEY, 1)
-    await prompts_api.pass_suites(KEY, 1, ("planner", "safety"))
+    await prompts_api.pass_suites(KEY, 1, tuple(suite for suite in REQUIRED_SUITES[KEY] if suite != "cost"))
     async with prompts_api.database.transaction() as session:
         await PromptsApi.record(session, "cost", version_id, passed=False)
 

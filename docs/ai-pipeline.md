@@ -225,7 +225,7 @@ total    = ceil(subtotal × (100 + charging.extra_aspect_percent × (aspects −
            + charging.cloned_voice_premium   (only for a cloned voice)
 ```
 
-`seconds` is the requested duration for the estimate and the reservation, and the final video duration rounded up for the charge. The charge is `min(formula(final), reservation)`; the rest is released. `estimate_credits` is one pure function used by `POST /v1/jobs/estimate`, `POST /v1/jobs` and `finalize`, and the parameters are public settings so the formula is published. Failed and cancelled jobs release everything. A job's reservation is created with the fixed time to live `JOB_RESERVATION_TTL` of 120 days, far beyond any job's life, so the generic stale-reservation sweeper never releases it while the job runs: the job's own paths (`complete_job`, `fail_job`, `finish_cancellation`, `generation.fail_stalled_jobs` and `generation.cancel_expired_approvals`) settle it. `complete_job` reads the reservation under a row lock; if it was lost anyway the job completes with `credits_charged = 0` and the alert `generation.reservation_lost` is raised, and the `voice` and `render` nodes fail a job with `reservation_lost` before spending when its reservation is no longer active. True costs are in `usage_records`; analytics compare them with the credits charged.
+`seconds` is the requested duration for the estimate and the reservation, and the final video duration rounded up for the charge. The web search premium (`+ charging.web_search_credits`) is part of the estimate and the reservation when the resolved mode is `on` or `auto` and of the charge only when the job searched; a preview job costs exactly `skills.preview_credits` instead of the formula ([billing.md](billing.md)). The charge is `min(formula(final, searched), reservation)`; the rest is released. `estimate_credits` is one pure function used by `POST /v1/jobs/estimate`, `POST /v1/jobs` and `finalize`, and the parameters are public settings so the formula is published. Failed and cancelled jobs release everything. A job's reservation is created with the fixed time to live `JOB_RESERVATION_TTL` of 120 days, far beyond any job's life, so the generic stale-reservation sweeper never releases it while the job runs: the job's own paths (`complete_job`, `fail_job`, `finish_cancellation`, `generation.fail_stalled_jobs` and `generation.cancel_expired_approvals`) settle it. `complete_job` reads the reservation under a row lock; if it was lost anyway the job completes with `credits_charged = 0` and the alert `generation.reservation_lost` is raised, and the `voice` and `render` nodes fail a job with `reservation_lost` before spending when its reservation is no longer active. True costs are in `usage_records`; analytics compare them with the credits charged.
 
 ## 11. Settings
 
@@ -356,3 +356,62 @@ New pipeline error codes: `pinned_skill_unavailable`, `pinned_skills_unfit`, `co
 ### 14.9 Fake mode
 
 With `PROVIDERS_MODE=fake` the whole pipeline runs with these inputs and no network. The fake planner reads the user blocks: it cites the `id` of the `<reference_document>` blocks it was shown (up to two per scene, round robin, so the version becomes 2), appends `Tailored to the saved preferences of the viewer.` and every `marker-<word>` it finds inside `<user_memory>` to the summary, and appends `Style marker:` and every `marker-<word>` found inside `<user_skill>` blocks to the visual brief of each scene. Evals plant such markers to detect that a memory or a pinned skill reached the planner. The classifier for `auto` mode answers from `route/search-need.json` (no search); a suite scripts `route/search-need-yes.json` with `FakeScript.with_fixture(LlmTask.ROUTE, "search-need", "search-need-yes")`.
+
+## 15. API for sources, web search, pins, previews and feedback
+
+All routes are under `/v1`, camelCase, CSRF protected, with problem+json errors.
+
+### 15.1 Job options
+
+`POST /v1/jobs`, `POST /v1/jobs/estimate` and the `options` override of `POST /v1/jobs/{id}/revise` accept:
+
+| Field             | Meaning                                                                                                                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sourceIds`       | At most 10 unique ready library sources of the caller. Another user's ID, a missing ID and a web source are `404 knowledge_source_not_found`; a source that is not ready is `409 knowledge_source_not_ready`                         |
+| `webSearch`       | `auto`, `on` or `off`. Omitted: the mode comes from `user_preferences.web_search_default` and is stored on the job, so the options always show an explicit mode                                                                      |
+| `pinnedSkillIds`  | At most 6 unique IDs of the caller's enabled skills with a passed current version, or built-in visual and domain skills. Checked by `validate_pins` against the layer limits and `ai.skill_token_budget` before anything is reserved |
+| `showSourcesCard` | Append the closing Sources scene when the video cites sources                                                                                                                                                                        |
+| `preview`         | A preview: duration 10, one aspect, no storyboard review, no web search, exactly one pinned skill that the caller owns                                                                                                               |
+
+A pinned style skill sets `options.style` to its slug; an explicit `style` that differs is rejected as `pin_style_conflict`. A revision inherits the parent's options (through `JobOptions.with_changes`) unless the request changes them; revising a preview gives a regular job.
+
+Failures: `422 pinned_skills_unfit` carries `reason` (`pin_not_found`, `pin_disabled`, `pin_not_ready`, `pin_duplicate`, `pin_system_style`, `pin_style_limit`, `pin_visual_limit`, `pin_domain_limit`, `pin_token_budget`, `pin_style_conflict`, `preview_needs_own_skill`) and, when one skill is at fault, `skillId`. The message is fixed text per reason and never contains skill content. `422 job_options_invalid` covers a broken preview shape or a preview with search.
+
+### 15.2 Estimate
+
+`POST /v1/jobs/estimate` returns `credits`, `availableCredits`, `affordable`, `seconds`, `aspectCount`, `clonedVoice` and, new in this phase, `webSearch` (the resolved mode), `webSearchCredits` (the premium included in `credits`, 0 when none), `preview` and `previewCredits` (the fixed price when `preview` is true, else 0). `parameters` now also publishes `webSearchCredits` and `previewCredits`.
+
+### 15.3 Job detail
+
+`GET /v1/jobs/{id}` returns the job plus what it used. Lists and the job returned by create, cancel, approve and revise do not carry it.
+
+| Field          | Content                                                                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `usedMemories` | `id`, `kind`, `content` of the caller's own memories that were placed in the prompt; a deleted memory is gone from the list                                                          |
+| `usedSources`  | `title`, `uri`, `kind` (`url`, `document`, `web`), `sourceId` (null once the source or its web page is gone) from the snapshot in `job_sources`                                      |
+| `usedSkills`   | `name`, `slug`, `version`, `layer`, `selection` (`pinned`, `routed`), `isUser`; never a skill body or a system prompt                                                                |
+| `citations`    | per scene with citations: `sceneId` and `citations` of `chunkId`, `sourceTitle`, `sourceUri`, `heading`, `excerpt` (at most 240 characters); chunks that no longer exist are dropped |
+| `webSearch`    | `mode`, `searched` (from the `context.ready` event), `pages` (web pages recorded)                                                                                                    |
+| `feedback`     | the caller's own feedback, or null                                                                                                                                                   |
+
+The admin job view (`GET /v1/admin/jobs/{id}`) shows the job without these fields, so memory text is never shown to administrators.
+
+### 15.4 Preview ("try a skill")
+
+`POST /v1/skills/{skillId}/try` (tag `skills`, operation `skills_try_skill`, policy `skills.try`, `Idempotency-Key` required) takes `{ query | topicId, voiceId? }` and creates a preview job through the normal creation path with the skill pinned. The skill must be the caller's own, enabled and passed (`422 pinned_skills_unfit` otherwise; another user's skill is `pin_not_found`). The reservation, charge and idempotency scope (`try:<skillId>:<key>`) are separate from `POST /v1/jobs`. Returns `202` with the job.
+
+### 15.5 Feedback
+
+- `POST /v1/jobs/{jobId}/feedback` (operation `jobs_submit_feedback`, policy `feedback.write`) upserts `{ rating 1-5, tags, comment <= 1000 }` for the caller's own completed job. Tags come from a fixed set (`accurate`, `clear`, `engaging`, `well_paced`, `good_visuals`, `good_voice`, `inaccurate`, `confusing`, `too_fast`, `too_slow`, `weak_visuals`, `bad_voice`, `off_topic`, `sync_issues`), at most 8, unique. A comment passes the input guard first (`422 input_refused`), then `MemoryService.propose_from_feedback` runs in the saving transaction and defers the proposal after commit. A job that is not completed is `409 feedback_not_allowed`; another user's job is `404 job_not_found`.
+- `GET /v1/jobs/{jobId}/feedback` (operation `jobs_get_feedback`) returns it or `404 feedback_not_found`.
+
+### 15.6 Admin analytics (`jobs.read_all`)
+
+- `GET /v1/admin/analytics/context?dateFrom&dateTo`: completed jobs in the window, jobs and rows that used memories, library sources, web search and user skills with their rates, web pages used, search provider calls and their cost in micro-dollars (`usage_records` stage `search`), pinned skill uses and preview jobs.
+- `GET /v1/admin/analytics/feedback?dateFrom&dateTo`: rating distribution (1 to 5, zero filled), average, tag counts, a daily count and average, and the 20 most recent comments with the job ID, never the user.
+
+### 15.7 Wiring
+
+`build_dependencies` installs the memory, web and knowledge context providers, the user skill catalog, the pin resolver, the retriever and the recorder. Adapters: `MemoryRecallAdapter` (own short transaction, `MemoryService.recall`), `KnowledgeRetrieverAdapter` (owner, the job's `sourceIds` and its web sources only; `passages_by_ids` applies the same scope and keeps the requested order), `WebSearchAdapter` (below), `SqlJobContextRecorder` (replaces `job_memories`, `job_sources`, `job_skills` of the job in one transaction) and `PinnedSkillResolver` (validates each pin on its own and returns only the usable ones). `rag.rerank_enabled` has no model-backed reranker yet, so the fused order is used. The `generation` loader for `user_text_sources` returns only text the user wrote: the query of a `query` or `mcp` job, revision instructions, the changes of user storyboard edits and the feedback comment. Completion defers `memory.propose_from_job` in the completing transaction, and `job_feedback` is exported and purged through the `users` registries.
+
+`WebSearchAdapter.search_and_ingest`: returns the job's ready web sources without searching when it has some; returns nothing when a search was already paid for (a `usage_records` row with stage `search`); otherwise calls the provider with safe search on and the blocklist and allowlist, retries rate limits (honouring `Retry-After`, capped at 20 seconds) and transient failures up to three attempts, writes one usage row and one trace span per successful call, filters the results again and hands the pages to `KnowledgeService.add_web_sources`, which applies the lists once more before it fetches. Fake mode returns the fixture page served next to the workers.

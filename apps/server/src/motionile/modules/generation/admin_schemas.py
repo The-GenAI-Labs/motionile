@@ -120,3 +120,59 @@ class JobAnalyticsView(ResponseModel):
     fallback_rate: float | None
     average_cost_micros_usd: float | None
     average_credits_charged: float | None
+
+
+class ContextUsageView(ResponseModel):
+    date_from: date
+    date_to: date
+    completed_jobs: int
+    jobs_with_memories: int
+    memories_used: int
+    jobs_with_library_sources: int
+    library_sources_used: int
+    jobs_with_web_search: int
+    web_pages_used: int
+    web_search_calls: int
+    web_search_cost_micros_usd: int
+    jobs_with_user_skills: int
+    pinned_skill_uses: int
+    preview_jobs: int
+    memory_rate: float | None
+    library_source_rate: float | None
+    web_search_rate: float | None
+    user_skill_rate: float | None
+
+
+class RatingBucketView(ResponseModel):
+    rating: int
+    count: int
+
+
+class TagCountView(ResponseModel):
+    tag: str
+    count: int
+
+
+class FeedbackDayView(ResponseModel):
+    day: date
+    count: int
+    average_rating: float | None
+
+
+class RecentCommentView(ResponseModel):
+    job_id: UUID
+    rating: int
+    tags: list[str]
+    comment: str
+    created_at: datetime
+
+
+class FeedbackOverviewView(ResponseModel):
+    date_from: date
+    date_to: date
+    total: int
+    average_rating: float | None
+    distribution: list[RatingBucketView]
+    tags: list[TagCountView]
+    days: list[FeedbackDayView]
+    recent_comments: list[RecentCommentView]

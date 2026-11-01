@@ -108,12 +108,20 @@ async def test_the_estimate_reports_the_price_and_whether_it_is_affordable(gener
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert (body["credits"], body["availableCredits"], body["affordable"]) == (196, 150, False)
+    assert (body["credits"], body["availableCredits"], body["affordable"]) == (201, 150, False)
+    assert (body["webSearch"], body["webSearchCredits"], body["preview"], body["previewCredits"]) == (
+        "auto",
+        5,
+        False,
+        0,
+    )
     assert body["parameters"] == {
         "baseCredits": 20,
         "creditsPerSecond": 2,
         "extraAspectPercent": 40,
         "clonedVoicePremium": 10,
+        "webSearchCredits": 5,
+        "previewCredits": 15,
     }
 
 

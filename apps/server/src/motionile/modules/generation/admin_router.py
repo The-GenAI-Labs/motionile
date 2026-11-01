@@ -15,9 +15,11 @@ from motionile.modules.generation.admin_schemas import (
     AdminJobListQuery,
     AdminJobPage,
     AnalyticsQuery,
+    ContextUsageView,
+    FeedbackOverviewView,
     JobAnalyticsView,
 )
-from motionile.modules.generation.dependencies import AdminJobsServiceDep, CurrentUserIdDep
+from motionile.modules.generation.dependencies import AdminJobsServiceDep, CurrentUserIdDep, InsightsServiceDep
 
 JOBS_PERMISSION = "jobs.read_all"
 
@@ -86,3 +88,31 @@ async def get_job_analytics(
 ) -> JobAnalyticsView:
     async with database.transaction() as session:
         return await service.analytics(session, query)
+
+
+@admin_jobs_router.get(
+    "/analytics/context",
+    response_model=ContextUsageView,
+    status_code=status.HTTP_200_OK,
+    summary="How often finished videos used memories, sources, web search and user skills, with search cost",
+    responses=problem_responses(status.HTTP_422_UNPROCESSABLE_CONTENT),
+)
+async def get_context_analytics(
+    query: Annotated[AnalyticsQuery, Query()], database: DatabaseDep, service: InsightsServiceDep
+) -> ContextUsageView:
+    async with database.transaction() as session:
+        return await service.context_usage(session, query)
+
+
+@admin_jobs_router.get(
+    "/analytics/feedback",
+    response_model=FeedbackOverviewView,
+    status_code=status.HTTP_200_OK,
+    summary="Rating distribution, tags, daily trend and recent comments from video feedback",
+    responses=problem_responses(status.HTTP_422_UNPROCESSABLE_CONTENT),
+)
+async def get_feedback_analytics(
+    query: Annotated[AnalyticsQuery, Query()], database: DatabaseDep, service: InsightsServiceDep
+) -> FeedbackOverviewView:
+    async with database.transaction() as session:
+        return await service.feedback_overview(session, query)

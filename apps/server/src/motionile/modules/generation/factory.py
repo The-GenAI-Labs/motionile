@@ -18,6 +18,7 @@ from motionile.modules.generation.ai_wiring import (
     SettingsRoutingProvider,
 )
 from motionile.modules.generation.checkpoints import PostgresCheckpointPurger
+from motionile.modules.generation.feedback_service import FeedbackDeps, FeedbackService
 from motionile.modules.generation.job_events import JobEvents
 from motionile.modules.generation.lookups import (
     CatalogTopicLookup,
@@ -32,6 +33,7 @@ from motionile.modules.generation.runtime_settings import PlatformSettingsReader
 from motionile.modules.generation.service import GenerationDeps, GenerationService
 from motionile.modules.generation.tasks import DISPATCH
 from motionile.modules.media import media_service_for, music_service_for
+from motionile.modules.memory import memory_service_for
 from motionile.modules.platform import SettingValue
 from motionile.modules.voices import VoiceLookupImpl
 
@@ -45,6 +47,7 @@ PROMPTS_KEY = "generation.prompts"
 EMBEDDER_KEY = "generation.embedder"
 EDIT_GUARD_KEY = "generation.edit_guard"
 JOB_EVENTS_KEY = "generation.job_events"
+FEEDBACK_KEY = "generation.feedback"
 
 
 def ai_fixtures_directory(settings: Settings) -> Path:
@@ -168,3 +171,16 @@ def generation_service_for(resources: Resources) -> GenerationService:
         )
 
     return resources.shared_instance(SERVICE_KEY, build)
+
+
+def feedback_service_for(resources: Resources) -> FeedbackService:
+    def build() -> FeedbackService:
+        return FeedbackService(
+            FeedbackDeps(
+                transaction=resources.database.transaction,
+                edit_guard=edit_guard_for(resources),
+                propose=memory_service_for(resources).propose_from_feedback,
+            )
+        )
+
+    return resources.shared_instance(FEEDBACK_KEY, build)

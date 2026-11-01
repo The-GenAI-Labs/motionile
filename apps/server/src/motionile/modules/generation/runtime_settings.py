@@ -45,7 +45,21 @@ class RuntimeSettings:
             credits_per_second=await self.integer(session, "charging.credits_per_second"),
             extra_aspect_percent=await self.integer(session, "charging.extra_aspect_percent"),
             cloned_voice_premium=await self.integer(session, "charging.cloned_voice_premium"),
+            web_search_credits=await self.integer(session, "charging.web_search_credits"),
+            preview_credits=await self.integer(session, "skills.preview_credits"),
         )
+
+    async def boolean(self, session: AsyncSession, key: str) -> bool:
+        value = await self._reader.value(session, key)
+        if not isinstance(value, bool):
+            raise TypeError(f"setting {key} is not a boolean")
+        return value
+
+    async def skill_token_budget(self, session: AsyncSession) -> int:
+        return await self.integer(session, "ai.skill_token_budget")
+
+    async def strings(self, session: AsyncSession, key: str) -> list[str]:
+        return as_strings(key, await self._reader.value(session, key))
 
     async def max_active_jobs(self, session: AsyncSession) -> int:
         return await self.integer(session, "jobs.max_active_per_user")

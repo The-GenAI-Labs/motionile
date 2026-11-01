@@ -12,8 +12,9 @@ from motionile.core.clock import Clock
 from motionile.core.events import EventBus
 from motionile.core.ids import new_id
 from motionile.core.pagination import Cursor
+from motionile.engine.ai.citations import preserve_citations
 from motionile.engine.ai.guardrails import GuardResult
-from motionile.engine.ai.job_options import JobOptions, JobStatus, RevisionRequest
+from motionile.engine.ai.job_options import PREVIEW_DURATION_SECONDS, JobOptions, JobStatus, RevisionRequest
 from motionile.engine.ai.ports import JobSource
 from motionile.engine.ai.storyboard import Storyboard
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent
@@ -27,6 +28,7 @@ from motionile.modules.credits import (
     ReserveCommand,
 )
 from motionile.modules.generation.charging import charge_for
+from motionile.modules.generation.context_repository import JobContextStore, SqlJobContextRepository
 from motionile.modules.generation.edits import changed_texts, instructions_digest
 from motionile.modules.generation.event_payloads import sanitize_payload
 from motionile.modules.generation.events import JobCompleted
@@ -45,9 +47,16 @@ from motionile.modules.generation.exceptions import (
     TooManyActiveJobsError,
     TopicNotFoundError,
 )
+from motionile.modules.generation.feedback_repository import FeedbackStore, SqlFeedbackRepository
 from motionile.modules.generation.models import Job
 from motionile.modules.generation.models import Storyboard as StoryboardRow
-from motionile.modules.generation.options import OptionInputs, OptionResolver, estimate_for, with_revision
+from motionile.modules.generation.options import (
+    OptionInputs,
+    OptionResolver,
+    estimate_for,
+    web_search_priced,
+    with_revision,
+)
 from motionile.modules.generation.ports import (
     CheckpointPurger,
     EditGuard,
@@ -72,19 +81,27 @@ from motionile.modules.generation.schemas import (
     EstimateRequest,
     EstimateView,
     JobCreateRequest,
+    JobDetailView,
+    JobOptionsRequest,
     JobView,
     RegenerateRequest,
     ReviseRequest,
+    SkillTryRequest,
     StoryboardUpdateRequest,
     StoryboardView,
 )
 from motionile.modules.generation.views import (
+    JobContext,
+    detail_view,
+    feedback_view,
     issue_errors,
     job_source,
     job_view,
+    scene_citations,
     storyboard_issues,
     storyboard_view,
 )
+from motionile.modules.memory import defer_propose_from_job
 
 JOB_REF_TYPE = "job"
 AUDIT_TARGET = "job"
@@ -97,6 +114,9 @@ IMMEDIATE_CANCEL_SOURCES = frozenset({JobStatus.QUEUED, JobStatus.AWAITING_APPRO
 type AuditRecorder = Callable[[AsyncSession, AuditEvent, AuditContext | None], Awaitable[UUID]]
 type StoreFactory = Callable[[AsyncSession], JobStore]
 type Transaction = Callable[[], AbstractAsyncContextManager[AsyncSession]]
+type ContextFactory = Callable[[AsyncSession], JobContextStore]
+type FeedbackFactory = Callable[[AsyncSession], FeedbackStore]
+type CompletionHook = Callable[[AsyncSession, UUID], None]
 
 
 def create_key(client_key: str) -> str:
@@ -105,6 +125,10 @@ def create_key(client_key: str) -> str:
 
 def revise_key(parent_id: UUID, client_key: str) -> str:
     return f"revise:{parent_id}:{client_key}"
+
+
+def try_key(skill_id: UUID, client_key: str) -> str:
+    return f"try:{skill_id}:{client_key}"
 
 
 def reserve_key(job_id: UUID) -> str:
@@ -139,6 +163,9 @@ class GenerationDeps:
     dispatch: JobDispatch
     store_factory: StoreFactory = SqlJobRepository
     audit: AuditRecorder = record_audit
+    context_factory: ContextFactory = SqlJobContextRepository
+    feedback_factory: FeedbackFactory = SqlFeedbackRepository
+    on_completed: CompletionHook = defer_propose_from_job
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,11 +209,17 @@ class GenerationService:
             seconds=options.duration_seconds,
             aspect_count=len(options.aspects),
             cloned_voice=options.voice_is_cloned,
+            web_search=options.web_search or "off",
+            web_search_credits=parameters.web_search_credits if web_search_priced(options) else 0,
+            preview=options.preview,
+            preview_credits=parameters.preview_credits if options.preview else 0,
             parameters=ChargingParametersView(
                 base_credits=parameters.base_credits,
                 credits_per_second=parameters.credits_per_second,
                 extra_aspect_percent=parameters.extra_aspect_percent,
                 cloned_voice_premium=parameters.cloned_voice_premium,
+                web_search_credits=parameters.web_search_credits,
+                preview_credits=parameters.preview_credits,
             ),
         )
 
@@ -198,8 +231,39 @@ class GenerationService:
         idempotency_key: str,
         context: AuditContext | None = None,
     ) -> JobView:
+        return await self._create_scoped(session, user_id, request, create_key(idempotency_key), context)
+
+    async def try_skill(  # noqa: PLR0913, PLR0917
+        self,
+        session: AsyncSession,
+        user_id: UUID,
+        skill_id: UUID,
+        request: SkillTryRequest,
+        idempotency_key: str,
+        context: AuditContext | None = None,
+    ) -> JobView:
+        created = JobCreateRequest(
+            topic_id=request.topic_id,
+            query=request.query,
+            options=JobOptionsRequest(
+                duration_seconds=PREVIEW_DURATION_SECONDS,
+                voice_id=request.voice_id,
+                pinned_skill_ids=[skill_id],
+                web_search="off",
+                preview=True,
+            ),
+        )
+        return await self._create_scoped(session, user_id, created, try_key(skill_id, idempotency_key), context)
+
+    async def _create_scoped(
+        self,
+        session: AsyncSession,
+        user_id: UUID,
+        request: JobCreateRequest,
+        scoped_key: str,
+        context: AuditContext | None,
+    ) -> JobView:
         store = self._store(session)
-        scoped_key = create_key(idempotency_key)
         replayed = await store.get_by_key(user_id, scoped_key)
         if replayed is not None:
             return await self._view(store, replayed)
@@ -228,7 +292,7 @@ class GenerationService:
         async with transaction() as session:
             store = self._store(session)
             parent = await self._revisable_parent(store, user_id, parent_id, request)
-            base = JobOptions.model_validate(parent.options).model_copy(update={"revision": None})
+            base = JobOptions.model_validate(parent.options).model_copy(update={"revision": None, "preview": False})
             options = await self._deps.options.resolve(
                 session, user_id, OptionInputs.from_overrides(request.options), base
             )
@@ -246,9 +310,26 @@ class GenerationService:
             )
             return await self._admit(session, store, draft, context)
 
-    async def get(self, session: AsyncSession, user_id: UUID, job_id: UUID) -> JobView:
+    async def get(self, session: AsyncSession, user_id: UUID, job_id: UUID) -> JobDetailView:
         store = self._store(session)
-        return await self._view(store, await self._owned(store, user_id, job_id))
+        job = await self._owned(store, user_id, job_id)
+        view = await self._view(store, job)
+        return detail_view(view, await self._job_context(session, store, user_id, job))
+
+    async def _job_context(self, session: AsyncSession, store: JobStore, user_id: UUID, job: Job) -> JobContext:
+        context = self._deps.context_factory(session)
+        row = await store.latest_storyboard(user_id, job.id)
+        storyboard = Storyboard.model_validate(row.content) if row is not None else None
+        resolved = await context.citations(user_id, storyboard.cited_chunk_ids if storyboard is not None else [])
+        feedback = await self._deps.feedback_factory(session).get(user_id, job.id)
+        return JobContext(
+            memories=await context.used_memories(user_id, job.id),
+            sources=await context.used_sources(job.id),
+            skills=await context.used_skills(job.id),
+            citations=scene_citations(storyboard, resolved),
+            searched=await context.web_searched(job.id),
+            feedback=feedback_view(feedback) if feedback is not None else None,
+        )
 
     async def list_jobs(
         self, session: AsyncSession, user_id: UUID, job_filter: JobFilter, cursor: Cursor | None, limit: int
@@ -401,6 +482,7 @@ class GenerationService:
         if completed is None:
             return None
         fallbacks = (await store.fallback_scene_keys([job_id])).get(job_id, [])
+        self._deps.on_completed(session, job_id)
         await store.add_event(
             NewJobEvent(
                 job_id,
@@ -447,12 +529,14 @@ class GenerationService:
         previous = Storyboard.model_validate(latest.content)
         options = JobOptions.model_validate(job.options)
         limits = await self._deps.settings.storyboard_limits(session)
-        issues = storyboard_issues(request.content, options, limits)
+        edited = preserve_citations(previous, request.content)
+        known = set(previous.cited_chunk_ids) | await self._deps.context_factory(session).retrieved_chunk_ids(job_id)
+        issues = storyboard_issues(edited, options, limits, known)
         if issues:
-            raise StoryboardInvalidError(issue_errors(request.content, issues))
-        if request.content == previous:
+            raise StoryboardInvalidError(issue_errors(edited, issues))
+        if edited == previous:
             return EditPreview(storyboard_view(latest, options, limits), [])
-        return EditPreview(None, changed_texts(previous, request.content))
+        return EditPreview(None, changed_texts(previous, edited))
 
     async def _save_edit(
         self, session: AsyncSession, user_id: UUID, job_id: UUID, request: StoryboardUpdateRequest
@@ -462,12 +546,13 @@ class GenerationService:
         current = await self._editable_storyboard(store, user_id, locked, request.expected_version)
         options = JobOptions.model_validate(locked.options)
         limits = await self._deps.settings.storyboard_limits(session)
+        edited = preserve_citations(Storyboard.model_validate(current.content), request.content)
         saved = await store.insert_storyboard(
             NewStoryboard(
                 job_id=job_id,
                 version=current.version + 1,
                 origin="user",
-                content=request.content.model_dump(mode="json", by_alias=True),
+                content=edited.model_dump(mode="json", by_alias=True),
             )
         )
         if saved is None:
@@ -600,7 +685,16 @@ class GenerationService:
             return 0
         parameters = await self._deps.settings.charging(session)
         options = JobOptions.model_validate(job.options)
-        return charge_for(parameters, final_duration_ms, len(options.aspects), options.voice_is_cloned, reserved)
+        searched = web_search_priced(options) and await self._deps.context_factory(session).web_searched(job.id)
+        return charge_for(
+            parameters,
+            final_duration_ms,
+            len(options.aspects),
+            options.voice_is_cloned,
+            reserved,
+            web_search=searched,
+            preview=options.preview,
+        )
 
     async def _release(self, session: AsyncSession, job: Job) -> int:
         reservation = await self._deps.credits.active_reservation(session, job.user_id, JOB_REF_TYPE, job.id)

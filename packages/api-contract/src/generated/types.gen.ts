@@ -2332,6 +2332,14 @@ export type ChargingParametersView = {
      * Extraaspectpercent
      */
     extraAspectPercent: number;
+    /**
+     * Previewcredits
+     */
+    previewCredits: number;
+    /**
+     * Websearchcredits
+     */
+    webSearchCredits: number;
 };
 
 /**
@@ -2415,6 +2423,32 @@ export type ChunkPreview = {
      * Tokencount
      */
     tokenCount: number;
+};
+
+/**
+ * CitationView
+ */
+export type CitationView = {
+    /**
+     * Chunkid
+     */
+    chunkId: string;
+    /**
+     * Excerpt
+     */
+    excerpt: string;
+    /**
+     * Heading
+     */
+    heading: string | null;
+    /**
+     * Sourcetitle
+     */
+    sourceTitle: string;
+    /**
+     * Sourceuri
+     */
+    sourceUri: string | null;
 };
 
 /**
@@ -2575,6 +2609,8 @@ export type CodeRequest = {
     code: string;
 };
 
+export type Comment = string;
+
 /**
  * ConsentRecordingView
  */
@@ -2659,6 +2695,84 @@ export type ContactVerifyRequest = {
      * Code
      */
     code: string;
+};
+
+/**
+ * ContextUsageView
+ */
+export type ContextUsageView = {
+    /**
+     * Completedjobs
+     */
+    completedJobs: number;
+    /**
+     * Datefrom
+     */
+    dateFrom: string;
+    /**
+     * Dateto
+     */
+    dateTo: string;
+    /**
+     * Jobswithlibrarysources
+     */
+    jobsWithLibrarySources: number;
+    /**
+     * Jobswithmemories
+     */
+    jobsWithMemories: number;
+    /**
+     * Jobswithuserskills
+     */
+    jobsWithUserSkills: number;
+    /**
+     * Jobswithwebsearch
+     */
+    jobsWithWebSearch: number;
+    /**
+     * Librarysourcerate
+     */
+    librarySourceRate: number | null;
+    /**
+     * Librarysourcesused
+     */
+    librarySourcesUsed: number;
+    /**
+     * Memoriesused
+     */
+    memoriesUsed: number;
+    /**
+     * Memoryrate
+     */
+    memoryRate: number | null;
+    /**
+     * Pinnedskilluses
+     */
+    pinnedSkillUses: number;
+    /**
+     * Previewjobs
+     */
+    previewJobs: number;
+    /**
+     * Userskillrate
+     */
+    userSkillRate: number | null;
+    /**
+     * Webpagesused
+     */
+    webPagesUsed: number;
+    /**
+     * Websearchcalls
+     */
+    webSearchCalls: number;
+    /**
+     * Websearchcostmicrosusd
+     */
+    webSearchCostMicrosUsd: number;
+    /**
+     * Websearchrate
+     */
+    webSearchRate: number | null;
 };
 
 /**
@@ -3071,9 +3185,22 @@ export type EstimateView = {
     credits: number;
     parameters: ChargingParametersView;
     /**
+     * Preview
+     */
+    preview: boolean;
+    /**
+     * Previewcredits
+     */
+    previewCredits: number;
+    /**
      * Seconds
      */
     seconds: number;
+    webSearch: WebSearchMode;
+    /**
+     * Websearchcredits
+     */
+    webSearchCredits: number;
 };
 
 /**
@@ -3295,6 +3422,108 @@ export type FeatureFlagWriteRequest = {
      * Rules
      */
     rules?: Array<FlagRule>;
+};
+
+/**
+ * FeedbackDayView
+ */
+export type FeedbackDayView = {
+    /**
+     * Averagerating
+     */
+    averageRating: number | null;
+    /**
+     * Count
+     */
+    count: number;
+    /**
+     * Day
+     */
+    day: string;
+};
+
+/**
+ * FeedbackOverviewView
+ */
+export type FeedbackOverviewView = {
+    /**
+     * Averagerating
+     */
+    averageRating: number | null;
+    /**
+     * Datefrom
+     */
+    dateFrom: string;
+    /**
+     * Dateto
+     */
+    dateTo: string;
+    /**
+     * Days
+     */
+    days: Array<FeedbackDayView>;
+    /**
+     * Distribution
+     */
+    distribution: Array<RatingBucketView>;
+    /**
+     * Recentcomments
+     */
+    recentComments: Array<RecentCommentView>;
+    /**
+     * Tags
+     */
+    tags: Array<TagCountView>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * FeedbackRequest
+ */
+export type FeedbackRequest = {
+    comment?: Comment | null;
+    /**
+     * Rating
+     */
+    rating: number;
+    /**
+     * Tags
+     */
+    tags?: Array<FeedbackTag>;
+};
+
+/**
+ * FeedbackTag
+ */
+export type FeedbackTag = 'accurate' | 'clear' | 'engaging' | 'well_paced' | 'good_visuals' | 'good_voice' | 'inaccurate' | 'confusing' | 'too_fast' | 'too_slow' | 'weak_visuals' | 'bad_voice' | 'off_topic' | 'sync_issues';
+
+/**
+ * FeedbackView
+ */
+export type FeedbackView = {
+    /**
+     * Comment
+     */
+    comment: string | null;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Rating
+     */
+    rating: number;
+    /**
+     * Tags
+     */
+    tags: Array<string>;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
 };
 
 /**
@@ -3676,6 +3905,105 @@ export type JobCreateRequest = {
 };
 
 /**
+ * JobDetailView
+ */
+export type JobDetailView = {
+    /**
+     * Cancelrequestedat
+     */
+    cancelRequestedAt: string | null;
+    /**
+     * Citations
+     */
+    citations: Array<SceneCitationsView>;
+    /**
+     * Completedat
+     */
+    completedAt: string | null;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Creditscharged
+     */
+    creditsCharged: number | null;
+    /**
+     * Creditsestimated
+     */
+    creditsEstimated: number;
+    /**
+     * Creditsreserved
+     */
+    creditsReserved: number;
+    /**
+     * Currentstage
+     */
+    currentStage: string | null;
+    /**
+     * Errorcode
+     */
+    errorCode: string | null;
+    /**
+     * Errormessage
+     */
+    errorMessage: string | null;
+    /**
+     * Errortitle
+     */
+    errorTitle: string | null;
+    /**
+     * Fallbacksceneids
+     */
+    fallbackSceneIds: Array<string>;
+    feedback: FeedbackView | null;
+    /**
+     * Id
+     */
+    id: string;
+    options: JobOptionsView;
+    /**
+     * Parentjobid
+     */
+    parentJobId: string | null;
+    /**
+     * Query
+     */
+    query: string;
+    /**
+     * Renderid
+     */
+    renderId: string | null;
+    source: JobSource;
+    /**
+     * Startedat
+     */
+    startedAt: string | null;
+    status: JobStatus;
+    /**
+     * Topicid
+     */
+    topicId: string | null;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Usedmemories
+     */
+    usedMemories: Array<UsedMemoryView>;
+    /**
+     * Usedskills
+     */
+    usedSkills: Array<UsedSkillView>;
+    /**
+     * Usedsources
+     */
+    usedSources: Array<UsedSourceView>;
+    webSearch: WebSearchSummaryView;
+};
+
+/**
  * JobOptionsOverrides
  */
 export type JobOptionsOverrides = {
@@ -3690,10 +4018,16 @@ export type JobOptionsOverrides = {
      * Musictrackid
      */
     musicTrackId?: string | null;
+    pinnedSkillIds?: PinnedIdList | null;
     /**
      * Reviewstoryboard
      */
     reviewStoryboard?: boolean | null;
+    /**
+     * Showsourcescard
+     */
+    showSourcesCard?: boolean | null;
+    sourceIds?: SourceIdList | null;
     style?: Slug | null;
     /**
      * Subtitles
@@ -3703,6 +4037,7 @@ export type JobOptionsOverrides = {
      * Voiceid
      */
     voiceId?: string | null;
+    webSearch?: WebSearchMode | null;
 };
 
 /**
@@ -3720,10 +4055,20 @@ export type JobOptionsRequest = {
      * Musictrackid
      */
     musicTrackId?: string | null;
+    pinnedSkillIds?: PinnedIdList;
+    /**
+     * Preview
+     */
+    preview?: boolean;
     /**
      * Reviewstoryboard
      */
     reviewStoryboard?: boolean;
+    /**
+     * Showsourcescard
+     */
+    showSourcesCard?: boolean;
+    sourceIds?: SourceIdList;
     style?: Slug | null;
     /**
      * Subtitles
@@ -3733,6 +4078,7 @@ export type JobOptionsRequest = {
      * Voiceid
      */
     voiceId?: string | null;
+    webSearch?: WebSearchMode | null;
 };
 
 /**
@@ -3760,10 +4106,26 @@ export type JobOptionsView = {
      */
     musicTrackId: string | null;
     /**
+     * Pinnedskillids
+     */
+    pinnedSkillIds: Array<string>;
+    /**
+     * Preview
+     */
+    preview: boolean;
+    /**
      * Reviewstoryboard
      */
     reviewStoryboard: boolean;
     revision: RevisionView | null;
+    /**
+     * Showsourcescard
+     */
+    showSourcesCard: boolean;
+    /**
+     * Sourceids
+     */
+    sourceIds: Array<string>;
     /**
      * Style
      */
@@ -3780,6 +4142,7 @@ export type JobOptionsView = {
      * Voiceiscloned
      */
     voiceIsCloned: boolean;
+    webSearch: WebSearchMode | null;
 };
 
 /**
@@ -4483,6 +4846,8 @@ export type PermissionResponse = {
     key: string;
 };
 
+export type PinnedIdList = Array<string>;
+
 /**
  * PlanCountResponse
  */
@@ -4645,6 +5010,20 @@ export type PublicSettingsResponse = {
 };
 
 /**
+ * RatingBucketView
+ */
+export type RatingBucketView = {
+    /**
+     * Count
+     */
+    count: number;
+    /**
+     * Rating
+     */
+    rating: number;
+};
+
+/**
  * ReadinessChecks
  */
 export type ReadinessChecks = {
@@ -4679,6 +5058,32 @@ export type ReasonView = {
      * Source
      */
     source: string;
+};
+
+/**
+ * RecentCommentView
+ */
+export type RecentCommentView = {
+    /**
+     * Comment
+     */
+    comment: string;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Jobid
+     */
+    jobId: string;
+    /**
+     * Rating
+     */
+    rating: number;
+    /**
+     * Tags
+     */
+    tags: Array<string>;
 };
 
 /**
@@ -5214,6 +5619,20 @@ export type RunTypeName = 'pending_orders' | 'subscriptions' | 'settlement';
  */
 export type ScanStatus = 'pending' | 'passed' | 'flagged';
 
+/**
+ * SceneCitationsView
+ */
+export type SceneCitationsView = {
+    /**
+     * Citations
+     */
+    citations: Array<CitationView>;
+    /**
+     * Sceneid
+     */
+    sceneId: string;
+};
+
 export type SceneIdentifier = string;
 
 export type SearchText = string;
@@ -5568,6 +5987,21 @@ export type SkillPage = {
 export type SkillStatus = 'draft' | 'active' | 'archived';
 
 /**
+ * SkillTryRequest
+ */
+export type SkillTryRequest = {
+    query?: UserQuery | null;
+    /**
+     * Topicid
+     */
+    topicId?: string | null;
+    /**
+     * Voiceid
+     */
+    voiceId?: string | null;
+};
+
+/**
  * SkillVersionView
  */
 export type SkillVersionView = {
@@ -5622,6 +6056,8 @@ export type SkillView = {
 };
 
 export type Slug = string;
+
+export type SourceIdList = Array<string>;
 
 /**
  * SourcePage
@@ -5783,7 +6219,7 @@ export type Storyboard = {
     /**
      * Version
      */
-    version?: 1;
+    version?: 1 | 2;
 };
 
 /**
@@ -5810,7 +6246,7 @@ export type StoryboardIssue = {
 /**
  * StoryboardIssueCode
  */
-export type StoryboardIssueCode = 'scene_count' | 'total_duration' | 'speaking_rate_low' | 'speaking_rate_high' | 'on_screen_text_length' | 'aspects_mismatch' | 'layout_notes_missing' | 'language_mismatch' | 'style_mismatch';
+export type StoryboardIssueCode = 'scene_count' | 'total_duration' | 'speaking_rate_low' | 'speaking_rate_high' | 'on_screen_text_length' | 'aspects_mismatch' | 'layout_notes_missing' | 'language_mismatch' | 'style_mismatch' | 'citation_unknown' | 'source_overlap';
 
 /**
  * StoryboardLimitsView
@@ -5850,6 +6286,10 @@ export type StoryboardLimitsView = {
  * StoryboardScene
  */
 export type StoryboardScene = {
+    /**
+     * Citations
+     */
+    citations?: Array<string>;
     goal: Line;
     id: SceneIdentifier;
     /**
@@ -6121,6 +6561,20 @@ export type SystemSkillView = {
      * Slug
      */
     slug: string;
+};
+
+/**
+ * TagCountView
+ */
+export type TagCountView = {
+    /**
+     * Count
+     */
+    count: number;
+    /**
+     * Tag
+     */
+    tag: string;
 };
 
 /**
@@ -6449,6 +6903,76 @@ export type UsagePageResponse = {
      * Opaque cursor for the next page; null on the last page
      */
     nextCursor?: string | null;
+};
+
+/**
+ * UsedMemoryView
+ */
+export type UsedMemoryView = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: string;
+};
+
+/**
+ * UsedSkillView
+ */
+export type UsedSkillView = {
+    /**
+     * Isuser
+     */
+    isUser: boolean;
+    /**
+     * Layer
+     */
+    layer: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Selection
+     */
+    selection: 'pinned' | 'routed';
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * UsedSourceView
+ */
+export type UsedSourceView = {
+    /**
+     * Kind
+     */
+    kind: 'url' | 'document' | 'web';
+    /**
+     * Sourceid
+     */
+    sourceId: string | null;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Uri
+     */
+    uri: string | null;
 };
 
 /**
@@ -7189,6 +7713,23 @@ export type WalletResponse = {
 
 export type WebSearchDefault = 'auto' | 'on' | 'off';
 
+export type WebSearchMode = 'auto' | 'on' | 'off';
+
+/**
+ * WebSearchSummaryView
+ */
+export type WebSearchSummaryView = {
+    mode: WebSearchMode | null;
+    /**
+     * Pages
+     */
+    pages: number;
+    /**
+     * Searched
+     */
+    searched: boolean;
+};
+
 /**
  * WebhookReceiptResponse
  */
@@ -7438,6 +7979,114 @@ export type AdminInsightsGetAnalyticsResponses = {
 };
 
 export type AdminInsightsGetAnalyticsResponse = AdminInsightsGetAnalyticsResponses[keyof AdminInsightsGetAnalyticsResponses];
+
+export type AdminJobsGetContextAnalyticsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Datefrom
+         */
+        dateFrom?: string | null;
+        /**
+         * Dateto
+         */
+        dateTo?: string | null;
+    };
+    url: '/v1/admin/analytics/context';
+};
+
+export type AdminJobsGetContextAnalyticsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminJobsGetContextAnalyticsError = AdminJobsGetContextAnalyticsErrors[keyof AdminJobsGetContextAnalyticsErrors];
+
+export type AdminJobsGetContextAnalyticsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContextUsageView;
+};
+
+export type AdminJobsGetContextAnalyticsResponse = AdminJobsGetContextAnalyticsResponses[keyof AdminJobsGetContextAnalyticsResponses];
+
+export type AdminJobsGetFeedbackAnalyticsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Datefrom
+         */
+        dateFrom?: string | null;
+        /**
+         * Dateto
+         */
+        dateTo?: string | null;
+    };
+    url: '/v1/admin/analytics/feedback';
+};
+
+export type AdminJobsGetFeedbackAnalyticsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminJobsGetFeedbackAnalyticsError = AdminJobsGetFeedbackAnalyticsErrors[keyof AdminJobsGetFeedbackAnalyticsErrors];
+
+export type AdminJobsGetFeedbackAnalyticsResponses = {
+    /**
+     * Successful Response
+     */
+    200: FeedbackOverviewView;
+};
+
+export type AdminJobsGetFeedbackAnalyticsResponse = AdminJobsGetFeedbackAnalyticsResponses[keyof AdminJobsGetFeedbackAnalyticsResponses];
 
 export type AdminJobsGetJobAnalyticsData = {
     body?: never;
@@ -15470,7 +16119,7 @@ export type JobsGetJobResponses = {
     /**
      * Successful Response
      */
-    200: JobView;
+    200: JobDetailView;
 };
 
 export type JobsGetJobResponse = JobsGetJobResponses[keyof JobsGetJobResponses];
@@ -15638,6 +16287,110 @@ export type JobsFollowJobEventsResponses = {
 };
 
 export type JobsFollowJobEventsResponse = JobsFollowJobEventsResponses[keyof JobsFollowJobEventsResponses];
+
+export type JobsGetFeedbackData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/v1/jobs/{job_id}/feedback';
+};
+
+export type JobsGetFeedbackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type JobsGetFeedbackError = JobsGetFeedbackErrors[keyof JobsGetFeedbackErrors];
+
+export type JobsGetFeedbackResponses = {
+    /**
+     * Successful Response
+     */
+    200: FeedbackView;
+};
+
+export type JobsGetFeedbackResponse = JobsGetFeedbackResponses[keyof JobsGetFeedbackResponses];
+
+export type JobsSubmitFeedbackData = {
+    body: FeedbackRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/v1/jobs/{job_id}/feedback';
+};
+
+export type JobsSubmitFeedbackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type JobsSubmitFeedbackError = JobsSubmitFeedbackErrors[keyof JobsSubmitFeedbackErrors];
+
+export type JobsSubmitFeedbackResponses = {
+    /**
+     * Successful Response
+     */
+    200: FeedbackView;
+};
+
+export type JobsSubmitFeedbackResponse = JobsSubmitFeedbackResponses[keyof JobsSubmitFeedbackResponses];
 
 export type JobsReviseJobData = {
     body: ReviseRequest;
@@ -17751,6 +18504,68 @@ export type SkillsRollbackSkillResponses = {
 };
 
 export type SkillsRollbackSkillResponse = SkillsRollbackSkillResponses[keyof SkillsRollbackSkillResponses];
+
+export type SkillsTrySkillData = {
+    body: SkillTryRequest;
+    path: {
+        /**
+         * Skill Id
+         */
+        skill_id: string;
+    };
+    query?: never;
+    url: '/v1/skills/{skill_id}/try';
+};
+
+export type SkillsTrySkillErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Payment Required
+     */
+    402: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type SkillsTrySkillError = SkillsTrySkillErrors[keyof SkillsTrySkillErrors];
+
+export type SkillsTrySkillResponses = {
+    /**
+     * Successful Response
+     */
+    202: JobView;
+};
+
+export type SkillsTrySkillResponse = SkillsTrySkillResponses[keyof SkillsTrySkillResponses];
 
 export type SkillsListSkillVersionsData = {
     body?: never;

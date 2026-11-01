@@ -98,6 +98,22 @@ For every user at every committed point in time:
 
 Expiry does not wait for the sweeper. `reserve`, `commit`, `clawback` and `adjust` first expire the user's due lots inside the same locked transaction, so expired credits can never be spent between sweeps. `GET /v1/credits/wallet` subtracts credits in already-expired lots from `available` for the same reason. The sweeper `credits.expire_lots` (every 15 minutes) expires lots for users who have not transacted.
 
+### Charging a generation job
+
+A video job reserves its published estimate when it is created and settles it when it ends ([ADR 0031](adr/0031-predictable-charging.md)). The formula lives in `modules/generation/charging.py` as the pure function `estimate_credits`; its parameters are platform settings and the estimate endpoint publishes them.
+
+```
+subtotal = charging.base_credits + charging.credits_per_second x seconds
+total    = ceil(subtotal x (100 + charging.extra_aspect_percent x (aspects - 1)) / 100)
+           + charging.cloned_voice_premium   (cloned voice only)
+           + charging.web_search_credits     (web search priced, see below)
+```
+
+- **Web search premium.** The mode is resolved when the job is created (the request, else `user_preferences.web_search_default`). `on` and `auto` reserve `charging.web_search_credits`; `off` reserves nothing for search. The premium is charged only when the `context` node reports `webSearched` in the persisted `context.ready` event; a job that decided not to search, or whose search failed, releases it with the rest of the reservation.
+- **Preview jobs** (`skills.try`) cost exactly `skills.preview_credits` in the estimate, the reservation and the charge, instead of the formula; they never search the web and a cloned voice adds nothing.
+- **Charge.** `min(formula(final duration, searched), reservation)`, so the charge can never exceed what was reserved even when an admin changes a setting while the job runs. The remainder is released through the normal `commit`; a failed or cancelled job releases everything.
+- **Idempotency and concurrency.** The reservation key is `job:<jobId>:reserve` and creation takes the per-user advisory lock before the balance check, so concurrent creations cannot reserve more than the available balance, premium included. The search provider is called at most once per job (a paid search is recorded in `usage_records`), so a retried job never pays the provider twice.
+
 ### Held credits
 
 Credits held by an active reservation are never expired or clawed back: expiry, clawback and deductions are limited to `balance - reserved`, and whatever could not be taken waits for the next sweep or the reservation settlement. This is why a refund of a pack whose credits are partly held, or already spent, claws back less than it refunds. The refund record shows the credits actually recovered, and that is intended ([ADR 0018](adr/0018-credit-lots-and-reservations.md)).

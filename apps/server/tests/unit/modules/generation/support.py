@@ -20,6 +20,7 @@ from tests.fakes.generation import (
     RecordingAudit,
     RecordingDispatch,
 )
+from tests.fakes.generation_context import FakeContextData, FakeFeedbackData, FakePins, FakeSources
 from tests.fakes.settings import make_settings
 
 from motionile.core.clock import FrozenClock
@@ -31,7 +32,7 @@ from motionile.modules.credits import CreditRef, CreditsService, GrantCommand
 from motionile.modules.generation.models import Job
 from motionile.modules.generation.models import Storyboard as StoryboardRow
 from motionile.modules.generation.options import OptionResolver
-from motionile.modules.generation.ports import JobDispatch
+from motionile.modules.generation.ports import JobDispatch, UserPreferences
 from motionile.modules.generation.runtime_settings import RuntimeSettings
 from motionile.modules.generation.schemas import JobCreateRequest, JobOptionsRequest
 from motionile.modules.generation.service import GenerationDeps, GenerationService
@@ -88,7 +89,12 @@ class Harness:
         )
         self.reader = FakeSettingsReader()
         self.runtime = RuntimeSettings(self.reader)
-        self.preferences = FakePreferences()
+        self.preferences = FakePreferences(UserPreferences(web_search_default="off"))
+        self.sources = FakeSources()
+        self.pins = FakePins()
+        self.context = FakeContextData()
+        self.feedback = FakeFeedbackData()
+        self.completed: list[UUID] = []
         self.skills = FakeSkills()
         self.voices = FakeVoices()
         self.music = FakeMusic()
@@ -105,7 +111,15 @@ class Harness:
             GenerationDeps(
                 credits=self.credits,
                 settings=self.runtime,
-                options=OptionResolver(self.runtime, self.preferences, self.skills, self.voices, self.music),
+                options=OptionResolver(
+                    self.runtime,
+                    self.preferences,
+                    self.skills,
+                    self.voices,
+                    self.music,
+                    sources=self.sources,
+                    pins=self.pins,
+                ),
                 topics=self.topics,
                 edit_guard=self.guard,
                 renders=self.renders,
@@ -115,6 +129,9 @@ class Harness:
                 dispatch=JobDispatch(run=self.dispatch.run, resume=self.dispatch.resume),
                 store_factory=self.world.factory,
                 audit=self.audit,
+                context_factory=self.context.factory,
+                feedback_factory=self.feedback.factory,
+                on_completed=lambda _session, job_id: self.completed.append(job_id),
             )
         )
         self.counter = 0

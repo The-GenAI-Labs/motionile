@@ -1,19 +1,30 @@
+from collections.abc import Sequence
 from contextlib import suppress
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from motionile.engine.ai.job_options import WebSearchMode
 from motionile.modules.catalog import TopicBrief, published_topic
 from motionile.modules.generation.ports import ChosenVoice, UserPreferences
+from motionile.modules.knowledge import RagSource, SourceNotFoundError, SourceNotReadyError, SourceStatus
 from motionile.modules.media import VoiceLookup
-from motionile.modules.skills import Skill, SkillVersion
+from motionile.modules.skills import PinValidation, Skill, SkillVersion, validate_pins
 from motionile.modules.users import UserPreference
 from motionile.modules.voices import Voice, VoiceKind, VoiceNotAvailableError, VoiceStatus
 
 STYLE_LAYER = "style"
 SYSTEM_VISIBILITY = "system"
 ACTIVE_STATUS = "active"
+
+
+def web_search_mode(value: str) -> WebSearchMode:
+    if value == "on":
+        return "on"
+    if value == "off":
+        return "off"
+    return "auto"
 
 
 class SqlPreferencesLookup:
@@ -28,6 +39,8 @@ class SqlPreferencesLookup:
             default_voice_id=row.default_voice_id,
             default_aspect=row.default_aspect,
             captions_enabled=row.captions_enabled,
+            memory_enabled=row.memory_enabled,
+            web_search_default=web_search_mode(row.web_search_default),
         )
 
 
@@ -89,3 +102,24 @@ class VoiceCatalogChoices:
         if found is None:
             raise VoiceNotAvailableError
         return ChosenVoice(voice_id=found, is_cloned=False)
+
+
+class SqlSourceChecks:
+    async def require_ready(self, session: AsyncSession, user_id: UUID, source_ids: Sequence[UUID]) -> None:
+        if not source_ids:
+            return
+        statement = select(RagSource.id, RagSource.status).where(
+            RagSource.id.in_(list(source_ids)), RagSource.user_id == user_id, RagSource.job_id.is_(None)
+        )
+        found = {row.id: row.status for row in await session.execute(statement)}
+        if any(source_id not in found for source_id in source_ids):
+            raise SourceNotFoundError
+        if any(status != SourceStatus.READY.value for status in found.values()):
+            raise SourceNotReadyError
+
+
+class SqlPinChecks:
+    async def validate(
+        self, session: AsyncSession, user_id: UUID, pinned_ids: Sequence[UUID], token_budget: int
+    ) -> PinValidation:
+        return await validate_pins(session, user_id, pinned_ids, token_budget)

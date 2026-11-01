@@ -3,6 +3,7 @@ apps/server/uv.lock
 apps/server/openapi.json
 packages/api-contract/src/generated/
 **/tests/fixtures/
+apps/server/evals/datasets/skill_fixtures/
 .next/
 .turbo/
 coverage/

@@ -110,7 +110,3 @@ def json_candidate(text: str) -> str:
     if start != -1 and end > start:
         return stripped[start : end + 1]
     return stripped
-
-
-def summarize_user_blocks(blocks: Sequence[UserBlock]) -> str:
-    return "\n".join(f"[image: {block.label}]" if isinstance(block, ImageBlock) else block for block in blocks)

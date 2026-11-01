@@ -3,6 +3,7 @@ from typing import Final
 from motionile.engine.ai.base import AiModel
 from motionile.engine.ai.llm.metadata import CallMetadataKey
 from motionile.engine.ai.llm.models import CallContext, LlmCall, LlmClient, LlmTask
+from motionile.engine.ai.llm.trace_policy import WITHHELD_VALUE
 from motionile.engine.ai.ports import PromptStore
 from motionile.engine.ai.prompts.delimit import delimit
 from motionile.engine.ai.prompts.render import render_active
@@ -30,6 +31,9 @@ class SearchNeedClassifier:
             context=context,
             system_blocks=[render_active(prompt)],
             user_blocks=blocks,
-            metadata={CallMetadataKey.FIXTURE.value: SEARCH_DECIDE_FIXTURE},
+            metadata={
+                CallMetadataKey.FIXTURE.value: SEARCH_DECIDE_FIXTURE,
+                CallMetadataKey.TRACE.value: WITHHELD_VALUE,
+            },
         )
         return (await self._llm.generate(call, SearchNeed)).output.needs_search

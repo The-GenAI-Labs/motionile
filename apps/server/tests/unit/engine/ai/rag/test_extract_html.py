@@ -1,7 +1,13 @@
 import pytest
 from tests.unit.engine.ai.rag.documents import LONG_PARAGRAPH, html_page, limits
 
-from motionile.engine.ai.rag import ExtractedDocument, LoginWallDetected, NoExtractableText, extract_document
+from motionile.engine.ai.rag import (
+    ContentTooLarge,
+    ExtractedDocument,
+    LoginWallDetected,
+    NoExtractableText,
+    extract_document,
+)
 
 
 def extract(body: str, *, title: str = "Sample page", head_extra: str = "") -> ExtractedDocument:
@@ -153,9 +159,18 @@ def test_a_page_without_text_is_reported() -> None:
         extract("<div id='root'></div><script>render()</script>")
 
 
-def test_deeply_nested_markup_does_not_overflow() -> None:
-    nested = "<div>" * 4000 + f"<p>{LONG_PARAGRAPH}</p>" + "</div>" * 4000
+def test_nesting_within_the_depth_cap_is_extracted() -> None:
+    nested = "<div>" * 150 + f"<p>{LONG_PARAGRAPH}</p>" + "</div>" * 150
 
     document = extract(nested)
 
     assert LONG_PARAGRAPH in document.text()
+
+
+def test_nesting_beyond_the_depth_cap_is_refused_instead_of_parsed() -> None:
+    nested = "<div>" * 4000 + f"<p>{LONG_PARAGRAPH}</p>" + "</div>" * 4000
+
+    with pytest.raises(ContentTooLarge) as raised:
+        extract(nested)
+
+    assert raised.value.limit == "depth"

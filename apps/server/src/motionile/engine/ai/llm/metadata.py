@@ -9,6 +9,7 @@ class CallMetadataKey(StrEnum):
     ASPECTS = "aspects"
     LANGUAGE = "language"
     STYLE = "style"
+    TRACE = "trace"
 
 
 ASPECT_SEPARATOR = ","

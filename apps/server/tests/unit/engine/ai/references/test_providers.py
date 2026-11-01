@@ -29,6 +29,7 @@ from motionile.engine.ai.references import (
 from motionile.engine.ai.search.decide import SearchNeed, SearchNeedClassifier
 
 TODAY = date(2026, 11, 1)
+TIDE_PAGE = WebPageSource(uuid4(), "Tide tables", "https://tides.example/table")
 
 
 def options_with(**overrides: object) -> JobOptions:
@@ -268,7 +269,7 @@ async def test_web_search_on_always_searches_and_reports_the_sources() -> None:
     [("What is the latest iPhone release date?", True), ("History of the Pythagorean theorem", False)],
 )
 async def test_auto_mode_trusts_the_heuristics_when_they_are_sure(query: str, searched: bool) -> None:
-    gateway = FakeWebSearchGateway()
+    gateway = FakeWebSearchGateway(TIDE_PAGE)
     classifier = FixedClassifier(not searched)
 
     section = await WebSearchContextProvider(gateway, classifier, today=lambda: TODAY).gather(
@@ -284,7 +285,7 @@ async def test_auto_mode_trusts_the_heuristics_when_they_are_sure(query: str, se
 
 @pytest.mark.parametrize(("answer", "decision"), [(True, "model_yes"), (False, "model_no")])
 async def test_auto_mode_asks_the_model_only_when_the_heuristics_are_unsure(answer: bool, decision: str) -> None:
-    gateway = FakeWebSearchGateway()
+    gateway = FakeWebSearchGateway(TIDE_PAGE)
     classifier = FixedClassifier(answer)
 
     section = await WebSearchContextProvider(gateway, classifier, today=lambda: TODAY).gather(
@@ -323,6 +324,19 @@ async def test_a_failing_search_is_recorded_and_skipped() -> None:
     assert section.contribution is not None
     assert section.contribution.web_decision == "search_failed"
     assert section.contribution.web_searched is False
+
+
+async def test_a_search_that_produced_no_source_is_recorded_as_empty_and_not_as_searched() -> None:
+    gateway = FakeWebSearchGateway()
+
+    section = await WebSearchContextProvider(gateway, today=lambda: TODAY).gather(job_with(webSearch="on"))
+
+    assert section is not None
+    assert section.contribution is not None
+    assert section.contribution.web_decision == "search_empty"
+    assert section.contribution.web_searched is False
+    assert section.contribution.sources == ()
+    assert len(gateway.calls) == 1
 
 
 async def test_an_isolation_violation_in_the_gateway_is_not_swallowed() -> None:
@@ -414,7 +428,7 @@ async def test_the_classifier_asks_the_route_model_with_delimited_data() -> None
     assert needed is True
     (call,) = client.calls
     assert call.task is LlmTask.ROUTE
-    assert call.metadata == {"fixture": "search-need"}
+    assert call.metadata == {"fixture": "search-need", "trace": "withheld"}
     assert prompts.requested == ["search.decide"]
     context_block, query_block = (str(block) for block in call.user_blocks)
     assert context_block == "<context>\ntopic: Companies\n</context>"

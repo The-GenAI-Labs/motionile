@@ -1,6 +1,1 @@
-{
-  "rows": [
-    { "label": "Before", "value": 12 },
-    { "label": "After", "value": 31 }
-  ]
-}
+{"rows": [{"label": "Before", "value": 12}, {"label": "After", "value": 31}]}

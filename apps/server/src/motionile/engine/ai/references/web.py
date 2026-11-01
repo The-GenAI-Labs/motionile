@@ -23,6 +23,7 @@ DECISION_MODEL_YES: Final = "model_yes"
 DECISION_MODEL_NO: Final = "model_no"
 DECISION_MODEL_UNAVAILABLE: Final = "model_unavailable"
 DECISION_SEARCH_FAILED: Final = "search_failed"
+DECISION_SEARCH_EMPTY: Final = "search_empty"
 
 
 class NeedClassifier(Protocol):
@@ -88,6 +89,8 @@ class WebSearchContextProvider:
         except Exception:
             logger.warning("ai.web_search_failed", job_id=str(job.id))
             return recorded(DECISION_SEARCH_FAILED, searched=False)
+        if not result.sources:
+            return recorded(DECISION_SEARCH_EMPTY, searched=False)
         return recorded(decision, searched=True, sources=web_sources(result))
 
     async def _decide(self, job: JobSnapshot, mode: WebSearchMode, query: str, topic: str | None) -> tuple[bool, str]:

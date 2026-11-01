@@ -1,6 +1,6 @@
 from typing import Literal
 
-type LimitName = Literal["bytes", "pages", "characters", "expanded_bytes", "entries"]
+type LimitName = Literal["bytes", "pages", "characters", "expanded_bytes", "entries", "elements", "depth", "attributes"]
 
 
 class ExtractionError(Exception):

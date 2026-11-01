@@ -4,6 +4,7 @@ from xml.etree.ElementTree import Element
 
 from motionile.engine.ai.rag.document import DocumentBlock, ExtractedDocument, ExtractionLimits
 from motionile.engine.ai.rag.errors import LoginWallDetected, NoExtractableText
+from motionile.engine.ai.rag.html_guard import guard_html
 from motionile.engine.ai.rag.html_tree import (
     BOILERPLATE_TEXT_SHARE,
     Event,
@@ -295,6 +296,7 @@ def check_access(root: Element, title: str | None, blocks: list[DocumentBlock]) 
 
 
 def extract_html(markup: str, limits: ExtractionLimits) -> ExtractedDocument:
+    guard_html(markup)
     root = parse_html(markup)
     body = find_body(root)
     stats = measure(body)

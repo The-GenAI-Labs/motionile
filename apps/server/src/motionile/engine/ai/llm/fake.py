@@ -20,9 +20,8 @@ from motionile.engine.ai.llm.models import (
     Tracer,
     UsageLedger,
 )
-from motionile.engine.ai.llm.prompt import summarize_user_blocks
-from motionile.engine.ai.llm.redaction import trace_text
 from motionile.engine.ai.llm.routing import DEFAULT_ROUTING
+from motionile.engine.ai.llm.trace_policy import trace_input, trace_output
 from motionile.engine.ai.llm.tracing import NoopTracer
 from motionile.engine.ai.llm.usage import BudgetGuard, estimate_blocks_tokens, estimate_tokens, usage_context
 from motionile.engine.ai.storyboard import Storyboard, StoryboardLimits
@@ -159,9 +158,7 @@ class FakeLlm:
         route = (await self._routing.routing()).route(call.task)
         input_tokens = estimate_blocks_tokens(call.system_blocks, call.user_blocks)
         await self._guard.ensure(call.context, input_tokens=input_tokens, max_output_tokens=route.max_output_tokens)
-        span = self._tracer.span(
-            call.context, f"{call.task.value}.{call.context.stage}", trace_text(summarize_user_blocks(call.user_blocks))
-        )
+        span = self._tracer.span(call.context, f"{call.task.value}.{call.context.stage}", trace_input(call))
         try:
             result = await self._produce(call, output, input_tokens)
         except LlmError as error:
@@ -169,7 +166,7 @@ class FakeLlm:
             raise
         else:
             span.set_usage(result.usage)
-            span.set_output(trace_text(result.output.model_dump_json(by_alias=True)))
+            span.set_output(trace_output(call, result.output.model_dump_json(by_alias=True)))
             return result
         finally:
             span.end()

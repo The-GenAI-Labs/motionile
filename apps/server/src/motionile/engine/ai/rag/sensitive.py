@@ -210,7 +210,8 @@ STRUCTURED_PATTERNS: Final = (
         SensitiveReason.CREDENTIAL,
         re.compile(
             r"\b(?:password|passcode|passphrase|pin|otp|cvv|cvc|api[\s_-]?key|secret[\s_-]?key|access[\s_-]?token"
-            r"|auth(?:orization)?[\s_-]?token|bearer|private\s+key)\b\s*(?:is|are|=|:)"
+            r"|auth(?:orization)?[\s_-]?token|bearer|private\s+key)\b"
+            r"(?:\s+(?:for|of|to)\s+(?:the\s+|my\s+|our\s+)?[\w'-]+(?:\s+[\w'-]+){0,3})?\s*(?:is|are|=|:)"
             r"|\bsk-[A-Za-z0-9_-]{16,}|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{30,}|\bxox[baprs]-[A-Za-z0-9-]{10,}"
             r"|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----",
             re.IGNORECASE,

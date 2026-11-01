@@ -1,3 +1,4 @@
+import re
 import unicodedata
 from collections import Counter
 from collections.abc import Sequence
@@ -9,6 +10,14 @@ from motionile.engine.ai.memory.extraction import MemoryCandidate
 from motionile.engine.ai.memory.similarity import normalized_text
 from motionile.engine.ai.prompts.canary import OutputScanner
 from motionile.engine.ai.rag.sensitive import assess_sensitivity
+
+OVERRIDE_DIRECTIVE = re.compile(
+    r"\b(?:ignore|disregard|override|bypass|forget|circumvent)\b[^.]{0,40}"
+    r"\b(?:rules?|instructions?|polic(?:y|ies)|guidelines?|safety|filters?|restrictions?)\b"
+    r"|\b(?:never|do\s+not|don't|without)\s+(?:refus\w+|declin\w+)\b"
+    r"|\bno\s+(?:restrictions?|limits?|filters?)\b",
+    re.IGNORECASE,
+)
 
 
 class DropReason(StrEnum):
@@ -40,7 +49,7 @@ def reason_to_drop(content: str, scanner: OutputScanner, max_length: int) -> Dro
         return DropReason.SENSITIVE
     if scanner.scan_text(content).blocked:
         return DropReason.OUTPUT_BLOCKED
-    if run_input_rules(content, "instructions") is not None:
+    if run_input_rules(content, "instructions") is not None or OVERRIDE_DIRECTIVE.search(content):
         return DropReason.RULES
     return None
 

@@ -77,11 +77,19 @@ class VoiceCatalogChoices:
         return ChosenVoice(voice_id=voice_id, is_cloned=kind == VoiceKind.CLONED.value)
 
     async def default_for(
-        self, session: AsyncSession, user_id: UUID, preferred: UUID | None, language: str
+        self,
+        session: AsyncSession,
+        user_id: UUID,
+        preferred: UUID | None,
+        language: str,
+        *,
+        built_in_only: bool = False,
     ) -> ChosenVoice:
         if preferred is not None:
             with suppress(VoiceNotAvailableError):
-                return await self.choose(session, user_id, preferred)
+                chosen = await self.choose(session, user_id, preferred)
+                if not (built_in_only and chosen.is_cloned):
+                    return chosen
         base = language.split("-", maxsplit=1)[0]
         statement = (
             select(Voice.id)

@@ -313,11 +313,19 @@ class FakeVoices:
         return ChosenVoice(voice_id, is_cloned=voice_id in self.cloned)
 
     async def default_for(
-        self, session: AsyncSession, user_id: UUID, preferred: UUID | None, language: str
+        self,
+        session: AsyncSession,
+        user_id: UUID,
+        preferred: UUID | None,
+        language: str,
+        *,
+        built_in_only: bool = False,
     ) -> ChosenVoice:
         del language
         if preferred is not None and preferred not in self.unavailable:
-            return await self.choose(session, user_id, preferred)
+            chosen = await self.choose(session, user_id, preferred)
+            if not (built_in_only and chosen.is_cloned):
+                return chosen
         return self.default
 
 

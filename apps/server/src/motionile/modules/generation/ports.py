@@ -103,7 +103,13 @@ class VoiceChoices(Protocol):
     async def choose(self, session: AsyncSession, user_id: UUID, voice_id: UUID) -> ChosenVoice: ...
 
     async def default_for(
-        self, session: AsyncSession, user_id: UUID, preferred: UUID | None, language: str
+        self,
+        session: AsyncSession,
+        user_id: UUID,
+        preferred: UUID | None,
+        language: str,
+        *,
+        built_in_only: bool = False,
     ) -> ChosenVoice: ...
 
 

@@ -203,6 +203,10 @@ async def test_the_job_detail_lists_what_the_job_used(harness: Harness) -> None:
     ]
     assert (view.web_search.mode, view.web_search.searched, view.web_search.pages) == (None, True, 1)
     assert view.feedback is None
+    assert harness.context.owners_asked == [
+        ("sources", harness.user_id, job.id),
+        ("skills", harness.user_id, job.id),
+    ]
 
 
 async def test_the_job_detail_of_a_plain_job_is_empty(harness: Harness) -> None:

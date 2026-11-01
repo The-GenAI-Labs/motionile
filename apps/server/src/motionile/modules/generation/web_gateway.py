@@ -33,7 +33,14 @@ DEFAULT_RETRY_WAIT_SECONDS: Final = 1.0
 MAX_PROVIDER_RESULTS: Final = 20
 MAX_QUERY_CHARACTERS: Final = 400
 TRANSIENT_REASONS: Final = frozenset({"timeout", "server_error", "unreachable"})
-COST_MICROS_USD: Final[dict[str, int]] = {"tavily": 8_000, "exa": 7_000, "fake": 0}
+TAVILY_ESTIMATED_COST_MICROS_USD: Final = 8_000
+EXA_ESTIMATED_COST_MICROS_USD: Final = 7_000
+FAKE_COST_MICROS_USD: Final = 0
+ESTIMATED_COST_MICROS_USD: Final[dict[str, int]] = {
+    "tavily": TAVILY_ESTIMATED_COST_MICROS_USD,
+    "exa": EXA_ESTIMATED_COST_MICROS_USD,
+    "fake": FAKE_COST_MICROS_USD,
+}
 
 type Transaction = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 type Sleep = Callable[[float], Awaitable[None]]
@@ -88,6 +95,11 @@ def pages_of(results: Sequence[SearchResult]) -> list[WebPage]:
     return [WebPage(result.url, result.title) for result in results]
 
 
+class PaidSearchWithoutSourcesError(Exception):
+    def __init__(self) -> None:
+        super().__init__("a paid web search left no usable source and is not repeated")
+
+
 class WebSearchAdapter:
     def __init__(self, deps: WebSearchDeps) -> None:
         self._deps = deps
@@ -102,7 +114,7 @@ class WebSearchAdapter:
             return WebIngestResult(sources=tuple(WebPageSource(row.id, row.title, row.uri) for row in ready))
         if paid > 0:
             logger.info("generation.web_search_already_paid", job_id=str(job.id))
-            return WebIngestResult()
+            raise PaidSearchWithoutSourcesError
         results = await self._search(job, search_text(query, topic), limits)
         kept = filter_results(results, limits.blocklist, limits.allowlist)[: limits.max_results]
         if not kept:
@@ -160,9 +172,9 @@ class WebSearchAdapter:
                     break
                 await self._deps.sleep(DEFAULT_RETRY_WAIT_SECONDS * attempt)
                 continue
+            await self._record_usage(job, context, provider.name)
             span.set_output(f"{len(results)} results")
             span.end()
-            await self._record_usage(job, context, provider.name)
             return results
         if last is None:
             raise SearchUnavailable("no_attempt")
@@ -175,7 +187,7 @@ class WebSearchAdapter:
             provider=provider,
             key=context.call_key,
             model="search",
-            cost_micros_usd=COST_MICROS_USD.get(provider, 0),
+            cost_micros_usd=ESTIMATED_COST_MICROS_USD.get(provider, 0),
             job_id=job.id,
         )
         async with self._deps.transaction() as session:

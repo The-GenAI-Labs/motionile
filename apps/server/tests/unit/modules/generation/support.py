@@ -107,19 +107,20 @@ class Harness:
         self.events = EventBus()
         self.user_id = new_id()
         self.other_id = new_id()
+        self.resolver = OptionResolver(
+            self.runtime,
+            self.preferences,
+            self.skills,
+            self.voices,
+            self.music,
+            sources=self.sources,
+            pins=self.pins,
+        )
         self.service = GenerationService(
             GenerationDeps(
                 credits=self.credits,
                 settings=self.runtime,
-                options=OptionResolver(
-                    self.runtime,
-                    self.preferences,
-                    self.skills,
-                    self.voices,
-                    self.music,
-                    sources=self.sources,
-                    pins=self.pins,
-                ),
+                options=self.resolver,
                 topics=self.topics,
                 edit_guard=self.guard,
                 renders=self.renders,

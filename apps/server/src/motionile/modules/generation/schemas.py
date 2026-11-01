@@ -62,7 +62,6 @@ class JobOptionsRequest(StrictModel):
     web_search: WebSearchMode | None = None
     pinned_skill_ids: PinnedIdList = Field(default_factory=list[UUID])
     show_sources_card: bool = False
-    preview: bool = False
 
     @model_validator(mode="after")
     def check_choices(self) -> Self:

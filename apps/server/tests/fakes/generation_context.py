@@ -96,6 +96,7 @@ class FakeContextData:
     citations: dict[UUID, CitationRow] = field(default_factory=dict[UUID, CitationRow])
     searched: set[UUID] = field(default_factory=set[UUID])
     chunks: dict[UUID, set[UUID]] = field(default_factory=dict[UUID, set[UUID]])
+    owners_asked: list[tuple[str, UUID, UUID]] = field(default_factory=list[tuple[str, UUID, UUID]])
 
     def factory(self, session: AsyncSession) -> "FakeContextStore":
         del session
@@ -110,10 +111,12 @@ class FakeContextStore:
         del user_id
         return list(self._data.memories.get(job_id, []))
 
-    async def used_sources(self, job_id: UUID) -> list[UsedSourceRow]:
+    async def used_sources(self, user_id: UUID, job_id: UUID) -> list[UsedSourceRow]:
+        self._data.owners_asked.append(("sources", user_id, job_id))
         return list(self._data.sources.get(job_id, []))
 
-    async def used_skills(self, job_id: UUID) -> list[UsedSkillRow]:
+    async def used_skills(self, user_id: UUID, job_id: UUID) -> list[UsedSkillRow]:
+        self._data.owners_asked.append(("skills", user_id, job_id))
         return list(self._data.skills.get(job_id, []))
 
     async def citations(self, user_id: UUID, chunk_ids: Collection[UUID]) -> dict[UUID, CitationRow]:

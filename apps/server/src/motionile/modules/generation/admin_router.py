@@ -112,7 +112,11 @@ async def get_context_analytics(
     responses=problem_responses(status.HTTP_422_UNPROCESSABLE_CONTENT),
 )
 async def get_feedback_analytics(
-    query: Annotated[AnalyticsQuery, Query()], database: DatabaseDep, service: InsightsServiceDep
+    query: Annotated[AnalyticsQuery, Query()],
+    request: Request,
+    admin_id: CurrentUserIdDep,
+    database: DatabaseDep,
+    service: InsightsServiceDep,
 ) -> FeedbackOverviewView:
     async with database.transaction() as session:
-        return await service.feedback_overview(session, query)
+        return await service.feedback_overview(session, admin_id, query, context_from_request(request))

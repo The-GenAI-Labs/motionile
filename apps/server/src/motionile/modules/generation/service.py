@@ -250,25 +250,30 @@ class GenerationService:
                 voice_id=request.voice_id,
                 pinned_skill_ids=[skill_id],
                 web_search="off",
-                preview=True,
             ),
         )
-        return await self._create_scoped(session, user_id, created, try_key(skill_id, idempotency_key), context)
+        return await self._create_scoped(
+            session, user_id, created, try_key(skill_id, idempotency_key), context, preview=True
+        )
 
-    async def _create_scoped(
+    async def _create_scoped(  # noqa: PLR0913
         self,
         session: AsyncSession,
         user_id: UUID,
         request: JobCreateRequest,
         scoped_key: str,
         context: AuditContext | None,
+        *,
+        preview: bool = False,
     ) -> JobView:
         store = self._store(session)
         replayed = await store.get_by_key(user_id, scoped_key)
         if replayed is not None:
             return await self._view(store, replayed)
         source, topic_id, query = await self._source(session, request)
-        options = await self._deps.options.resolve(session, user_id, OptionInputs.from_request(request.options))
+        options = await self._deps.options.resolve(
+            session, user_id, OptionInputs.from_request(request.options, preview=preview)
+        )
         draft = JobDraft(user_id, source, topic_id, None, query, options, scoped_key)
         return await self._admit(session, store, draft, context)
 
@@ -324,8 +329,8 @@ class GenerationService:
         feedback = await self._deps.feedback_factory(session).get(user_id, job.id)
         return JobContext(
             memories=await context.used_memories(user_id, job.id),
-            sources=await context.used_sources(job.id),
-            skills=await context.used_skills(job.id),
+            sources=await context.used_sources(user_id, job.id),
+            skills=await context.used_skills(user_id, job.id),
             citations=scene_citations(storyboard, resolved),
             searched=await context.web_searched(job.id),
             feedback=feedback_view(feedback) if feedback is not None else None,

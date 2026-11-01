@@ -51,6 +51,7 @@ EXPECTED_CONSTRAINTS = {
         "fk_rag_sources_user_id_users",
         "fk_rag_sources_job_id_jobs",
         "fk_rag_sources_asset_id_assets",
+        "uq_rag_sources_id_user_id",
         "ck_rag_sources_kind",
         "ck_rag_sources_status",
         "ck_rag_sources_shape",
@@ -68,7 +69,7 @@ EXPECTED_CONSTRAINTS = {
     },
     "rag_chunks": {
         "pk_rag_chunks",
-        "fk_rag_chunks_source_id_rag_sources",
+        "fk_rag_chunks_source_id_user_id_rag_sources",
         "fk_rag_chunks_user_id_users",
         "uq_rag_chunks_source_id_position",
         "ck_rag_chunks_position_non_negative",
@@ -134,7 +135,7 @@ EXPECTED_DELETE_ACTIONS = {
     "fk_rag_sources_user_id_users": "CASCADE",
     "fk_rag_sources_job_id_jobs": "CASCADE",
     "fk_rag_sources_asset_id_assets": "NO ACTION",
-    "fk_rag_chunks_source_id_rag_sources": "CASCADE",
+    "fk_rag_chunks_source_id_user_id_rag_sources": "CASCADE",
     "fk_rag_chunks_user_id_users": "CASCADE",
     "fk_job_feedback_job_id_jobs": "CASCADE",
     "fk_job_feedback_user_id_users": "CASCADE",
@@ -574,6 +575,15 @@ def test_a_source_has_one_chunk_per_position(connection: Connection) -> None:
     with rejected(connection, "uq_rag_chunks_source_id_position"):
         make_chunk(connection, source_id, user_id, position=0)
     make_chunk(connection, source_id, user_id, position=1)
+
+
+def test_a_chunk_must_carry_the_owner_of_its_source(connection: Connection) -> None:
+    owner, other = make_user(connection), make_user(connection)
+    source_id = make_url_source(connection, owner)
+
+    with rejected(connection, "fk_rag_chunks_source_id_user_id_rag_sources"):
+        make_chunk(connection, source_id, other)
+    assert count(connection, "rag_chunks", make_chunk(connection, source_id, owner)) == 1
 
 
 def test_a_chunk_needs_a_vector_of_the_configured_size(connection: Connection) -> None:

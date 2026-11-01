@@ -1,9 +1,13 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, time, timedelta
+from typing import Final
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.clock import Clock
+from motionile.modules.audit import ActorType, AuditContext, AuditEvent
+from motionile.modules.audit import record as record_audit
 from motionile.modules.generation.admin_schemas import (
     AnalyticsQuery,
     ContextUsageView,
@@ -21,6 +25,10 @@ from motionile.modules.generation.insights_repository import (
 )
 
 type InsightsFactory = Callable[[AsyncSession], InsightsStore]
+type AuditRecorder = Callable[[AsyncSession, AuditEvent, AuditContext | None], Awaitable[UUID]]
+
+FEEDBACK_LISTED_ACTION: Final = "feedback.admin_listed"
+FEEDBACK_TARGET: Final = "job_feedback"
 
 RATINGS = (1, 2, 3, 4, 5)
 ROUNDING = 3
@@ -31,9 +39,15 @@ def window_of(start: date, end: date) -> tuple[datetime, datetime]:
 
 
 class InsightsService:
-    def __init__(self, clock: Clock, store_factory: InsightsFactory = SqlInsightsRepository) -> None:
+    def __init__(
+        self,
+        clock: Clock,
+        store_factory: InsightsFactory = SqlInsightsRepository,
+        audit: AuditRecorder = record_audit,
+    ) -> None:
         self._clock = clock
         self._store_factory = store_factory
+        self._audit = audit
 
     async def context_usage(self, session: AsyncSession, query: AnalyticsQuery) -> ContextUsageView:
         start, end = resolve_range(query.date_from, query.date_to, self._clock.now().date())
@@ -61,12 +75,25 @@ class InsightsService:
             user_skill_rate=ratio(totals.jobs_with_user_skills, jobs),
         )
 
-    async def feedback_overview(self, session: AsyncSession, query: AnalyticsQuery) -> FeedbackOverviewView:
+    async def feedback_overview(
+        self, session: AsyncSession, admin_id: UUID, query: AnalyticsQuery, context: AuditContext | None = None
+    ) -> FeedbackOverviewView:
         start, end = resolve_range(query.date_from, query.date_to, self._clock.now().date())
         lower, upper = window_of(start, end)
         store = self._store_factory(session)
         totals = await store.feedback_totals(lower, upper)
         comments = await store.recent_comments(lower, upper, RECENT_COMMENT_LIMIT)
+        await self._audit(
+            session,
+            AuditEvent(
+                action=FEEDBACK_LISTED_ACTION,
+                actor_type=ActorType.ADMIN,
+                actor_user_id=admin_id,
+                target_type=FEEDBACK_TARGET,
+                metadata={"dateFrom": start.isoformat(), "dateTo": end.isoformat(), "comments": len(comments)},
+            ),
+            context,
+        )
         count = sum(totals.distribution.values())
         weighted = sum(rating * found for rating, found in totals.distribution.items())
         return FeedbackOverviewView(

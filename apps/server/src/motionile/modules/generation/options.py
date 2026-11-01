@@ -12,6 +12,7 @@ from motionile.modules.generation.exceptions import (
     JobOptionsInvalidError,
     LanguageNotSupportedError,
     PinnedSkillsUnfitError,
+    PreviewVoiceNotAllowedError,
     StyleNotFoundError,
 )
 from motionile.modules.generation.lookups import SqlPinChecks, SqlSourceChecks
@@ -53,7 +54,7 @@ class OptionInputs:
     preview: bool = False
 
     @classmethod
-    def from_request(cls, request: JobOptionsRequest) -> "OptionInputs":
+    def from_request(cls, request: JobOptionsRequest, *, preview: bool = False) -> "OptionInputs":
         return cls(
             duration_seconds=request.duration_seconds,
             aspects=request.aspects,
@@ -69,7 +70,7 @@ class OptionInputs:
             web_search=request.web_search,
             pinned_skill_ids=list(request.pinned_skill_ids),
             show_sources_card=request.show_sources_card,
-            preview=request.preview,
+            preview=preview,
         )
 
     @classmethod
@@ -152,7 +153,7 @@ class OptionResolver:
         if music is not None:
             await self._music.require_active(session, music)
         wanted = inputs.voice_id or (base.voice_id if base else None)
-        voice = await self._voice(session, user_id, wanted, preferences, language)
+        voice = await self._voice(session, user_id, wanted, preferences, language, preview=inputs.preview)
         return build_options(
             {
                 "duration_seconds": duration,
@@ -212,12 +213,24 @@ class OptionResolver:
         if any(aspect not in allowed for aspect in aspects):
             raise AspectNotAllowedError
 
-    async def _voice(
-        self, session: AsyncSession, user_id: UUID, wanted: UUID | None, preferences: UserPreferences, language: str
+    async def _voice(  # noqa: PLR0913
+        self,
+        session: AsyncSession,
+        user_id: UUID,
+        wanted: UUID | None,
+        preferences: UserPreferences,
+        language: str,
+        *,
+        preview: bool,
     ) -> ChosenVoice:
         if wanted is not None:
-            return await self._voices.choose(session, user_id, wanted)
-        return await self._voices.default_for(session, user_id, preferences.default_voice_id, language)
+            chosen = await self._voices.choose(session, user_id, wanted)
+            if preview and chosen.is_cloned:
+                raise PreviewVoiceNotAllowedError
+            return chosen
+        return await self._voices.default_for(
+            session, user_id, preferences.default_voice_id, language, built_in_only=preview
+        )
 
 
 def pick[ValueT](explicit: ValueT | None, inherited: ValueT | None, fallback: ValueT) -> ValueT:

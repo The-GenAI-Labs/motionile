@@ -1,6 +1,7 @@
 from collections.abc import AsyncGenerator, Collection, Iterable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -15,6 +16,7 @@ from motionile.engine.ai.job_options import JobOptions
 from motionile.engine.ai.llm.models import CallContext
 from motionile.engine.ai.memory import RecalledMemories
 from motionile.engine.ai.ports import SkillLayer, SkillSummary, SkillUse, SourceUse
+from motionile.engine.ai.references import WebSearchContextProvider
 from motionile.engine.ai.search import FakeSearchProvider, SearchRateLimited, SearchResult, SearchUnavailable
 from motionile.engine.ai.skills.ports import PinnedSkill
 from motionile.modules.credits import UsageEntry
@@ -24,7 +26,15 @@ from motionile.modules.generation.knowledge_retriever import KnowledgeRetrieverA
 from motionile.modules.generation.memory_recall import MemoryRecallAdapter
 from motionile.modules.generation.runtime_settings import RuntimeSettings
 from motionile.modules.generation.skill_ports import PinnedSkillResolver
-from motionile.modules.generation.web_gateway import WebSearchAdapter, WebSearchDeps
+from motionile.modules.generation.web_gateway import (
+    ESTIMATED_COST_MICROS_USD,
+    EXA_ESTIMATED_COST_MICROS_USD,
+    FAKE_COST_MICROS_USD,
+    TAVILY_ESTIMATED_COST_MICROS_USD,
+    PaidSearchWithoutSourcesError,
+    WebSearchAdapter,
+    WebSearchDeps,
+)
 from motionile.modules.knowledge import RetrievedPassage as LibraryPassage
 from motionile.modules.knowledge import WebIngestResult, WebPage, WebSourceRef
 from motionile.modules.skills import PinFailure, PinFailureCode, PinValidation, ResolvedPin, UserSkillCandidate
@@ -90,6 +100,7 @@ class RecordingPages:
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
         self.skipped = 0
+        self.failure: Exception | None = None
 
     async def add_web_sources(
         self,
@@ -109,6 +120,8 @@ class RecordingPages:
                 "allowlist": tuple(allowlist),
             }
         )
+        if self.failure is not None:
+            raise self.failure
         refs = [WebSourceRef(new_id(), page.title or page.url, page.url) for page in pages]
         return WebIngestResult(refs, self.skipped, 0)
 
@@ -232,16 +245,87 @@ async def test_a_job_that_already_owns_web_sources_is_not_searched_again() -> No
     assert harness.usage == []
 
 
-async def test_a_retry_after_a_paid_search_does_not_pay_twice() -> None:
+async def test_a_retry_after_a_paid_search_that_left_no_source_does_not_pay_twice_and_fails() -> None:
     provider = ScriptedProvider()
     harness = SearchHarness(provider)
     harness.store.paid = 1
 
-    found = await harness.adapter.search_and_ingest(make_job(), query="python", topic=None)
+    with pytest.raises(PaidSearchWithoutSourcesError):
+        await harness.adapter.search_and_ingest(make_job(), query="python", topic=None)
 
-    assert found.sources == ()
     assert provider.calls == 0
     assert harness.pages.calls == []
+    assert harness.usage == []
+
+
+async def test_a_retry_after_a_paid_search_returns_the_sources_that_were_ingested() -> None:
+    provider = ScriptedProvider()
+    harness = SearchHarness(provider)
+    harness.store.paid = 1
+    existing = WebSourceRow(new_id(), "Earlier", "https://a.example/one")
+    harness.store.ready = [existing]
+
+    found = await harness.adapter.search_and_ingest(make_job(), query="python", topic=None)
+
+    assert [page.source_id for page in found.sources] == [existing.id]
+    assert provider.calls == 0
+    assert harness.usage == []
+
+
+async def test_a_paid_search_whose_retry_found_no_source_is_reported_as_a_failed_search_not_a_search() -> None:
+    provider = ScriptedProvider()
+    harness = SearchHarness(provider)
+    harness.store.paid = 1
+    web = WebSearchContextProvider(harness.adapter, today=lambda: date(2026, 11, 1))
+    job = make_job(
+        query="latest python release",
+        options=JobOptions.model_validate(
+            {
+                "durationSeconds": 60,
+                "aspects": ["16:9"],
+                "style": "minimal-dark",
+                "voiceId": str(uuid4()),
+                "language": "en",
+                "webSearch": "on",
+            }
+        ),
+    )
+
+    section = await web.gather(job)
+
+    assert section is not None
+    assert section.contribution is not None
+    assert section.contribution.web_decision == "search_failed"
+    assert section.contribution.web_searched is False
+    assert section.contribution.sources == ()
+    assert provider.calls == 0
+
+
+async def test_a_first_search_whose_ingestion_fails_is_still_recorded_as_spend() -> None:
+    provider = ScriptedProvider([result("https://a.example/one")])
+    harness = SearchHarness(provider)
+    harness.pages.failure = RuntimeError("storage unavailable")
+    job = make_job()
+
+    with pytest.raises(RuntimeError, match="storage unavailable"):
+        await harness.adapter.search_and_ingest(job, query="python", topic=None)
+
+    assert [(entry.stage, entry.job_id, entry.key) for entry in harness.usage] == [
+        ("search", job.id, f"search:{job.id}:1")
+    ]
+
+
+async def test_the_search_provider_costs_are_named_estimates() -> None:
+    assert (TAVILY_ESTIMATED_COST_MICROS_USD, EXA_ESTIMATED_COST_MICROS_USD, FAKE_COST_MICROS_USD) == (
+        8_000,
+        7_000,
+        0,
+    )
+    assert ESTIMATED_COST_MICROS_USD == {
+        "tavily": TAVILY_ESTIMATED_COST_MICROS_USD,
+        "exa": EXA_ESTIMATED_COST_MICROS_USD,
+        "fake": FAKE_COST_MICROS_USD,
+    }
 
 
 async def test_blocked_and_unlisted_domains_are_filtered_from_the_results() -> None:

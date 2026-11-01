@@ -28,6 +28,7 @@ from tests.unit.modules.generation.support import storyboard_content
 
 from motionile.core.ids import new_id
 from motionile.engine.ai.guardrails import PolicyCode
+from motionile.modules.generation.context_repository import SqlJobContextRepository
 from motionile.modules.generation.dependencies import get_feedback_service, get_generation_service
 from motionile.modules.generation.feedback_service import FeedbackDeps, FeedbackService
 from motionile.modules.generation.user_texts import load_user_texts
@@ -85,7 +86,9 @@ async def seed_source(api: GenerationApi, owner: UUID, *, status: str = "ready")
     return source_id
 
 
-async def test_the_estimate_shows_the_premium_the_mode_and_the_preview_price(generation_api: GenerationApi) -> None:
+async def test_the_estimate_shows_the_premium_the_mode_and_the_published_preview_price(
+    generation_api: GenerationApi,
+) -> None:
     await generation_api.fund(generation_api.primary_id, 500)
     pinned = await seed_user_skill(generation_api.database, generation_api.primary_id)
 
@@ -94,20 +97,44 @@ async def test_the_estimate_shows_the_premium_the_mode_and_the_preview_price(gen
         f"{JOBS}/estimate",
         {"options": {"durationSeconds": 60, "webSearch": "on", "pinnedSkillIds": [str(pinned.skill_id)]}},
     )
-    preview = await post_json(
-        generation_api.primary,
-        f"{JOBS}/estimate",
-        {"options": {"durationSeconds": 10, "preview": True, "pinnedSkillIds": [str(pinned.skill_id)]}},
-    )
 
     assert on.status_code == 200, on.text
     assert (on.json()["credits"], on.json()["webSearchCredits"], on.json()["webSearch"]) == (145, 5, "on")
-    assert preview.status_code == 200, preview.text
-    assert (preview.json()["credits"], preview.json()["previewCredits"], preview.json()["webSearchCredits"]) == (
-        15,
-        15,
-        0,
+    assert (on.json()["preview"], on.json()["previewCredits"]) == (False, 0)
+    assert on.json()["parameters"]["previewCredits"] == 15
+
+
+async def test_a_client_cannot_send_the_preview_flag_to_the_estimate_or_to_job_creation(
+    generation_api: GenerationApi,
+) -> None:
+    await generation_api.fund(generation_api.primary_id, 500)
+    pinned = await seed_user_skill(generation_api.database, generation_api.primary_id)
+    options = {"durationSeconds": 10, "preview": True, "pinnedSkillIds": [str(pinned.skill_id)]}
+
+    estimate = await post_json(generation_api.primary, f"{JOBS}/estimate", {"options": options})
+    created = await generation_api.create(body={"query": "How do tides work?", "options": options})
+
+    for response in (estimate, created):
+        assert response.status_code == 422, response.text
+        assert response.json()["code"] == "validation_failed"
+        assert any("preview" in error["field"] for error in response.json()["errors"])
+    assert await generation_api.job_count(generation_api.primary_id) == 0
+    assert await generation_api.wallet(generation_api.primary_id) == (500, 0)
+
+
+async def test_a_revision_cannot_carry_the_preview_flag(generation_api: GenerationApi) -> None:
+    await generation_api.fund(generation_api.primary_id, 500)
+    job_id = await generation_api.seed_job(generation_api.primary_id)
+
+    response = await post_json(
+        generation_api.primary,
+        f"{JOBS}/{job_id}/revise",
+        {"instructions": "Shorter", "options": {"preview": True}},
+        key="revise-preview",
     )
+
+    assert response.status_code == 422, response.text
+    assert await generation_api.job_count(generation_api.primary_id) == 1
 
 
 async def test_another_users_source_is_not_found_and_a_pending_one_is_a_conflict(
@@ -203,6 +230,50 @@ async def test_a_skill_is_tried_with_the_preview_price_and_cannot_be_tried_by_an
     assert (theirs.status_code, theirs.json()["reason"]) == (422, "pin_not_found")
     assert await generation_api.wallet(generation_api.other_id) == (500, 0)
     assert (keyless.status_code, keyless.json()["code"]) == (400, "idempotency_key_required")
+
+
+async def test_a_skill_is_tried_with_a_built_in_voice_even_when_the_default_voice_is_cloned(
+    generation_api: GenerationApi,
+) -> None:
+    owner = generation_api.primary_id
+    await generation_api.fund(owner, 500)
+    skill = await seed_user_skill(generation_api.database, owner)
+    cloned_id = new_id()
+    async with generation_api.database.transaction() as session:
+        await session.execute(
+            text(
+                "INSERT INTO voices (id, owner_user_id, provider, provider_voice_id, name, kind, language, status) "
+                "VALUES (:id, :owner, 'fake', :provider_voice, 'My clone', 'cloned', 'en', 'ready')"
+            ),
+            {"id": cloned_id, "owner": owner, "provider_voice": f"fake-{cloned_id.hex[-12:]}"},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO user_preferences (user_id, default_voice_id) VALUES (:owner, :voice) "
+                "ON CONFLICT (user_id) DO UPDATE SET default_voice_id = :voice"
+            ),
+            {"owner": owner, "voice": cloned_id},
+        )
+
+    default_voice = await post_json(
+        generation_api.primary, f"/v1/skills/{skill.skill_id}/try", {"query": "How do tides work?"}, key="try-default"
+    )
+    explicit = await post_json(
+        generation_api.primary,
+        f"/v1/skills/{skill.skill_id}/try",
+        {"query": "How do tides work?", "voiceId": str(cloned_id)},
+        key="try-explicit",
+    )
+
+    assert default_voice.status_code == 202, default_voice.text
+    assert default_voice.json()["options"]["voiceIsCloned"] is False
+    assert default_voice.json()["options"]["voiceId"] != str(cloned_id)
+    assert default_voice.json()["creditsReserved"] == 15
+    assert (explicit.status_code, explicit.json()["code"]) == (422, "preview_voice_not_allowed")
+    assert await generation_api.wallet(owner) == (500, 15)
+    async with generation_api.database.transaction() as session:
+        await session.execute(text("DELETE FROM user_preferences WHERE user_id = :owner"), {"owner": owner})
+        await session.execute(text("DELETE FROM voices WHERE id = :id"), {"id": cloned_id})
 
 
 async def test_feedback_is_saved_replaced_and_read_back(generation_api: GenerationApi, proposals: Proposals) -> None:
@@ -334,6 +405,62 @@ async def test_the_job_detail_lists_what_was_used_and_resolves_citations(generat
     assert theirs.status_code == 404
 
 
+async def test_the_used_sources_and_skills_are_scoped_to_the_job_owner(generation_api: GenerationApi) -> None:
+    owner = generation_api.primary_id
+    job_id = await generation_api.seed_job(owner)
+    skill = await seed_user_skill(generation_api.database, owner)
+    async with generation_api.database.transaction() as session:
+        await session.execute(
+            text(
+                "INSERT INTO job_sources (id, job_id, kind, title, uri, position) "
+                "VALUES (:id, :job, 'web', 'Live page', 'https://example.com/live', 0)"
+            ),
+            {"id": new_id(), "job": job_id},
+        )
+        await session.execute(
+            text("INSERT INTO job_skills (job_id, skill_version_id, selection) VALUES (:job, :version, 'pinned')"),
+            {"job": job_id, "version": skill.version_id},
+        )
+
+    async with generation_api.database.transaction() as session:
+        repository = SqlJobContextRepository(session)
+        mine = (await repository.used_sources(owner, job_id), await repository.used_skills(owner, job_id))
+        theirs = (
+            await repository.used_sources(generation_api.other_id, job_id),
+            await repository.used_skills(generation_api.other_id, job_id),
+        )
+
+    assert [item.title for item in mine[0]] == ["Live page"]
+    assert [item.slug for item in mine[1]] == ["my-diagrams"]
+    assert theirs == ([], [])
+
+
+async def test_the_last_context_event_decides_whether_the_search_counts(generation_api: GenerationApi) -> None:
+    job_id = await generation_api.seed_job(generation_api.primary_id)
+
+    async def searched() -> bool:
+        async with generation_api.database.transaction() as session:
+            return await SqlJobContextRepository(session).web_searched(job_id)
+
+    async def add_ready(value: bool) -> None:
+        async with generation_api.database.transaction() as session:
+            await session.execute(
+                text(
+                    "INSERT INTO job_events (id, job_id, type, stage, payload) "
+                    "VALUES (:id, :job, 'context.ready', 'context', CAST(:payload AS jsonb))"
+                ),
+                {"id": new_id(), "job": job_id, "payload": json.dumps({"webSearched": value})},
+            )
+
+    assert await searched() is False
+    await add_ready(True)
+    assert await searched() is True
+    await add_ready(False)
+    assert await searched() is False
+    await add_ready(True)
+    assert await searched() is True
+
+
 async def test_the_admin_analytics_cover_context_usage_and_feedback(generation_api: GenerationApi) -> None:
     await generation_api.media.grant_permissions(generation_api.other_id, "insights", "jobs.read_all")
     owner = generation_api.primary_id
@@ -352,6 +479,11 @@ async def test_the_admin_analytics_cover_context_usage_and_feedback(generation_a
     assert [bucket["count"] for bucket in body["distribution"]] == [0, 0, 0, 0, 1]
     assert body["tags"] == [{"tag": "clear", "count": 1}]
     assert forbidden.status_code == 403
+    audited = await generation_api.scalar(
+        "SELECT count(*) FROM audit_log WHERE action = 'feedback.admin_listed' AND actor_user_id = :admin",
+        admin=generation_api.other_id,
+    )
+    assert audited == 1
 
 
 async def test_the_data_export_and_purge_cover_memories_sources_skills_and_feedback(

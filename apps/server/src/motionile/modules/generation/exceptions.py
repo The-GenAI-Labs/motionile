@@ -148,6 +148,16 @@ class JobNotShareableError(ConflictError):
     title = "Job cannot be shared"
 
 
+class PreviewNotShareableError(ConflictError):
+    default_code = "preview_not_shareable"
+    title = "Preview cannot be shared"
+
+
+class PreviewVoiceNotAllowedError(ValidationAppError):
+    default_code = "preview_voice_not_allowed"
+    title = "Preview voice not allowed"
+
+
 PIN_MESSAGES = {
     "pin_not_found": "One of the pinned skills does not exist.",
     "pin_disabled": "One of the pinned skills is disabled.",

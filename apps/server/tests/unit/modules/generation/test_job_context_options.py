@@ -1,3 +1,5 @@
+import asyncio
+from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
@@ -10,12 +12,15 @@ from motionile.engine.ai.job_options import WebSearchMode
 from motionile.engine.ai.ports import SkillLayer
 from motionile.modules.generation import (
     EstimateRequest,
+    JobInsufficientCreditsError,
     JobOptionsInvalidError,
     PinnedSkillsUnfitError,
     SkillTryRequest,
 )
+from motionile.modules.generation.exceptions import PreviewVoiceNotAllowedError
+from motionile.modules.generation.options import OptionInputs
 from motionile.modules.generation.ports import UserPreferences
-from motionile.modules.generation.schemas import JobOptionsOverrides, JobOptionsRequest, ReviseRequest
+from motionile.modules.generation.schemas import JobCreateRequest, JobOptionsOverrides, JobOptionsRequest, ReviseRequest
 from motionile.modules.knowledge import SourceNotFoundError, SourceNotReadyError
 
 
@@ -307,41 +312,166 @@ async def test_a_skill_that_is_disabled_or_not_passed_cannot_be_tried(harness: H
         await harness.service.try_skill(harness.session, harness.user_id, skill_id, preview_request(), "x")
 
 
+def preview_inputs(**changes: Any) -> OptionInputs:
+    return OptionInputs(duration_seconds=10, preview=True, music_given=True, **changes)
+
+
 async def test_a_preview_cannot_search_the_web_or_pin_other_than_one_skill(harness: Harness) -> None:
-    await harness.fund(500)
     first = harness.pins.add(harness.user_id, "first", SkillLayer.VISUAL)
     second = harness.pins.add(harness.user_id, "second", SkillLayer.VISUAL)
 
-    with pytest.raises(JobOptionsInvalidError):
-        await harness.service.create(
-            harness.session,
-            harness.user_id,
-            harness.request(preview=True, pinned_skill_ids=[first], web_search="on", aspects=["16:9"]),
-            harness.key(),
-        )
-    with pytest.raises(JobOptionsInvalidError):
-        await harness.service.create(
-            harness.session,
-            harness.user_id,
-            harness.request(preview=True, pinned_skill_ids=[first, second]),
-            harness.key(),
-        )
-    with pytest.raises(JobOptionsInvalidError):
-        await harness.service.create(harness.session, harness.user_id, harness.request(preview=True), harness.key())
+    for inputs in (
+        preview_inputs(pinned_skill_ids=[first], web_search="on"),
+        preview_inputs(pinned_skill_ids=[first, second]),
+        preview_inputs(),
+    ):
+        with pytest.raises(JobOptionsInvalidError):
+            await harness.resolver.resolve(harness.session, harness.user_id, inputs)
 
 
 async def test_a_preview_must_last_ten_seconds_with_one_aspect_and_no_review(harness: Harness) -> None:
-    await harness.fund(500)
     pinned = harness.pins.add(harness.user_id, "mine", SkillLayer.VISUAL)
-    request = {"preview": True, "pinned_skill_ids": [pinned]}
 
-    for changes in ({"aspects": ["16:9", "9:16"]}, {"review_storyboard": True}):
+    for changes in (
+        {"aspects": ["16:9", "9:16"]},
+        {"review_storyboard": True},
+        {"duration_seconds": 30},
+    ):
+        inputs = replace(preview_inputs(pinned_skill_ids=[pinned]), **changes)
         with pytest.raises(JobOptionsInvalidError):
-            await harness.service.create(
-                harness.session, harness.user_id, harness.request(**request, **changes), harness.key()
-            )
-    with pytest.raises(JobOptionsInvalidError):
-        await harness.service.create(harness.session, harness.user_id, harness.request(**request), harness.key())
+            await harness.resolver.resolve(harness.session, harness.user_id, inputs)
+
+
+@pytest.mark.parametrize("model", [JobCreateRequest, EstimateRequest])
+def test_the_public_job_schemas_refuse_the_preview_flag(model: type[JobCreateRequest | EstimateRequest]) -> None:
+    options = {"durationSeconds": 10, "preview": True, "pinnedSkillIds": [str(new_id())]}
+    document = (
+        {"query": "How does TCP work?", "options": options} if model is JobCreateRequest else {"options": options}
+    )
+
+    with pytest.raises(ValidationError) as caught:
+        model.model_validate(document)
+
+    assert caught.value.errors()[0]["type"] == "extra_forbidden"
+    assert "preview" in caught.value.errors()[0]["loc"]
+
+
+def test_the_revision_overrides_refuse_the_preview_flag() -> None:
+    with pytest.raises(ValidationError) as caught:
+        ReviseRequest.model_validate({"instructions": "Shorter", "options": {"preview": True}})
+
+    assert caught.value.errors()[0]["type"] == "extra_forbidden"
+
+
+async def test_a_regular_short_job_with_a_pinned_skill_pays_the_formula_not_the_preview_price(
+    harness: Harness,
+) -> None:
+    await harness.fund(500)
+    pinned = harness.pins.add(harness.user_id, "my-diagrams", SkillLayer.VISUAL)
+
+    view = await harness.service.create(
+        harness.session,
+        harness.user_id,
+        JobCreateRequest(
+            query="How does TCP work?",
+            options=JobOptionsRequest(duration_seconds=10, pinned_skill_ids=[pinned], web_search="off"),
+        ),
+        harness.key(),
+    )
+
+    assert view.options.preview is False
+    assert view.credits_reserved == 20 + 2 * 10
+
+
+async def test_a_preview_uses_a_built_in_voice_when_the_default_voice_is_cloned(harness: Harness) -> None:
+    await harness.fund(500)
+    cloned = new_id()
+    harness.voices.cloned.add(cloned)
+    harness.preferences.preferences = UserPreferences(default_voice_id=cloned, web_search_default="off")
+    skill_id = harness.pins.add(harness.user_id, "my-diagrams", SkillLayer.VISUAL)
+
+    view = await harness.service.try_skill(
+        harness.session, harness.user_id, skill_id, preview_request(), "cloned-default"
+    )
+
+    assert view.options.voice_id == harness.voices.default.voice_id
+    assert (view.options.voice_is_cloned, view.credits_reserved) == (False, 15)
+
+
+async def test_a_preview_keeps_a_built_in_default_voice(harness: Harness) -> None:
+    await harness.fund(500)
+    built_in = new_id()
+    harness.preferences.preferences = UserPreferences(default_voice_id=built_in, web_search_default="off")
+    skill_id = harness.pins.add(harness.user_id, "my-diagrams", SkillLayer.VISUAL)
+
+    view = await harness.service.try_skill(
+        harness.session, harness.user_id, skill_id, preview_request(), "builtin-default"
+    )
+
+    assert view.options.voice_id == built_in
+
+
+async def test_a_preview_refuses_an_explicit_cloned_voice_without_reserving(harness: Harness) -> None:
+    await harness.fund(500)
+    cloned = new_id()
+    harness.voices.cloned.add(cloned)
+    skill_id = harness.pins.add(harness.user_id, "my-diagrams", SkillLayer.VISUAL)
+
+    with pytest.raises(PreviewVoiceNotAllowedError) as caught:
+        await harness.service.try_skill(
+            harness.session, harness.user_id, skill_id, preview_request(voice_id=cloned), "cloned-explicit"
+        )
+
+    assert (caught.value.status_code, caught.value.code) == (422, "preview_voice_not_allowed")
+    assert harness.wallet() == (500, 0)
+    assert harness.world.jobs == {}
+
+
+async def test_a_regular_job_with_a_cloned_voice_still_pays_the_voice_premium(harness: Harness) -> None:
+    await harness.fund(500)
+    cloned = new_id()
+    harness.voices.cloned.add(cloned)
+
+    view = await harness.service.create(
+        harness.session, harness.user_id, harness.request(voice_id=cloned, web_search="off"), harness.key()
+    )
+
+    assert view.options.voice_is_cloned is True
+    assert view.credits_reserved == 140 + 10
+
+
+async def test_concurrent_trials_with_different_keys_cannot_overspend_a_tight_balance(harness: Harness) -> None:
+    await harness.fund(20)
+    skill_id = harness.pins.add(harness.user_id, "my-diagrams", SkillLayer.VISUAL)
+
+    outcomes = await asyncio.gather(
+        *(
+            harness.service.try_skill(harness.session, harness.user_id, skill_id, preview_request(), f"key-{index}")
+            for index in range(2)
+        ),
+        return_exceptions=True,
+    )
+
+    created = [item for item in outcomes if not isinstance(item, BaseException)]
+    refused = [item for item in outcomes if isinstance(item, JobInsufficientCreditsError)]
+    assert (len(created), len(refused)) == (1, 1)
+    assert harness.wallet() == (20, 15)
+
+
+async def test_concurrent_trials_with_one_key_create_one_job_and_reserve_once(harness: Harness) -> None:
+    await harness.fund(500)
+    skill_id = harness.pins.add(harness.user_id, "my-diagrams", SkillLayer.VISUAL)
+
+    views = await asyncio.gather(
+        *(
+            harness.service.try_skill(harness.session, harness.user_id, skill_id, preview_request(), "one-key")
+            for _ in range(3)
+        )
+    )
+
+    assert len({view.id for view in views}) == 1
+    assert harness.wallet() == (500, 15)
+    assert len(harness.world.jobs) == 1
 
 
 async def completed_parent(harness: Harness, **options: Any) -> UUID:
@@ -422,4 +552,4 @@ async def test_revising_a_preview_gives_a_regular_job(harness: Harness) -> None:
     )
 
     assert (view.options.preview, view.options.duration_seconds) == (False, 30)
-    assert view.credits_reserved > 15
+    assert view.credits_reserved == 20 + 2 * 30

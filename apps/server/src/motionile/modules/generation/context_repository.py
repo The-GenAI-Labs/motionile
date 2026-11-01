@@ -62,9 +62,9 @@ class CitationRow:
 class JobContextStore(Protocol):
     async def used_memories(self, user_id: UUID, job_id: UUID) -> list[UsedMemoryRow]: ...
 
-    async def used_sources(self, job_id: UUID) -> list[UsedSourceRow]: ...
+    async def used_sources(self, user_id: UUID, job_id: UUID) -> list[UsedSourceRow]: ...
 
-    async def used_skills(self, job_id: UUID) -> list[UsedSkillRow]: ...
+    async def used_skills(self, user_id: UUID, job_id: UUID) -> list[UsedSkillRow]: ...
 
     async def citations(self, user_id: UUID, chunk_ids: Collection[UUID]) -> dict[UUID, CitationRow]: ...
 
@@ -87,12 +87,17 @@ class SqlJobContextRepository:
         )
         return [UsedMemoryRow(row.id, row.kind, row.content) for row in await self.session.execute(statement)]
 
-    async def used_sources(self, job_id: UUID) -> list[UsedSourceRow]:
-        statement = select(JobSourceRow).where(JobSourceRow.job_id == job_id).order_by(JobSourceRow.position)
+    async def used_sources(self, user_id: UUID, job_id: UUID) -> list[UsedSourceRow]:
+        statement = (
+            select(JobSourceRow)
+            .join(Job, Job.id == JobSourceRow.job_id)
+            .where(JobSourceRow.job_id == job_id, Job.user_id == user_id)
+            .order_by(JobSourceRow.position)
+        )
         rows = await self.session.scalars(statement.execution_options(**FRESH_ROWS))
         return [UsedSourceRow(row.title, row.uri, row.kind, row.source_id) for row in rows]
 
-    async def used_skills(self, job_id: UUID) -> list[UsedSkillRow]:
+    async def used_skills(self, user_id: UUID, job_id: UUID) -> list[UsedSkillRow]:
         statement = (
             select(
                 Skill.name,
@@ -104,7 +109,8 @@ class SqlJobContextRepository:
             )
             .join(SkillVersion, SkillVersion.id == JobSkill.skill_version_id)
             .join(Skill, Skill.id == SkillVersion.skill_id)
-            .where(JobSkill.job_id == job_id)
+            .join(Job, Job.id == JobSkill.job_id)
+            .where(JobSkill.job_id == job_id, Job.user_id == user_id)
             .order_by((JobSkill.selection == PINNED).desc(), SkillVersion.layer, Skill.slug)
         )
         return [
@@ -127,15 +133,12 @@ class SqlJobContextRepository:
 
     async def web_searched(self, job_id: UUID) -> bool:
         statement = (
-            select(JobEvent.id)
-            .where(
-                JobEvent.job_id == job_id,
-                JobEvent.type == CONTEXT_READY,
-                func.jsonb_extract_path_text(JobEvent.payload, WEB_SEARCHED_KEY) == "true",
-            )
+            select(func.jsonb_extract_path_text(JobEvent.payload, WEB_SEARCHED_KEY))
+            .where(JobEvent.job_id == job_id, JobEvent.type == CONTEXT_READY)
+            .order_by(JobEvent.id.desc())
             .limit(1)
         )
-        return await self.session.scalar(statement) is not None
+        return await self.session.scalar(statement) == "true"
 
     async def retrieved_chunk_ids(self, job_id: UUID) -> set[UUID]:
         statement = select(JobEvent.payload).where(JobEvent.job_id == job_id, JobEvent.type == CONTEXT_READY)

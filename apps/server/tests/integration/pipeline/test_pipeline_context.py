@@ -23,7 +23,9 @@ from tests.integration.pipeline.support import PipelineEnv
 from motionile.core.db import Database
 from motionile.core.ids import new_id
 from motionile.engine.ai.llm.models import LlmTask
+from motionile.engine.ai.nodes.context import run_context
 from motionile.engine.ai.search import FakeSearchProvider, SearchResult
+from motionile.modules.credits import UsageEntry, record_usage
 from motionile.modules.generation.search_wiring import PROVIDER_KEY
 from motionile.modules.knowledge import knowledge_service_for
 from motionile.modules.memory.ai_wiring import embedder_for
@@ -112,6 +114,47 @@ async def context(pipeline_env: PipelineEnv) -> AsyncIterator[ContextEnv]:
     await purge_knowledge(media.database)
 
 
+def formula(duration_ms: int, premium: int = 0) -> int:
+    return 20 + 2 * -(-duration_ms // 1_000) + premium
+
+
+async def final_duration_ms(env: PipelineEnv, job_id: UUID) -> int:
+    return int(
+        await env.generation.scalar(
+            "SELECT payload->>'durationMs' FROM job_events WHERE job_id = :job AND type = 'job.completed'",
+            job=job_id,
+        )
+    )
+
+
+async def context_events(env: PipelineEnv, job_id: UUID) -> list[dict[str, Any]]:
+    rows = await env.generation.rows(
+        "SELECT payload FROM job_events WHERE job_id = :job AND type = 'context.ready' ORDER BY id", job=job_id
+    )
+    return [dict(row[0]) for row in rows]
+
+
+async def reenter_context(context: ContextEnv, job_id: UUID) -> None:
+    env = context.pipeline
+    deps = await env.build(env.resources, job_id)
+    await run_context(deps, {"job_id": str(job_id)})
+
+
+async def seed_paid_search(context: ContextEnv, job_id: UUID) -> None:
+    async with context.database.transaction() as session:
+        await record_usage(
+            session,
+            UsageEntry(
+                user_id=context.primary_id,
+                stage="search",
+                provider="fake",
+                key=f"search:{job_id}:1",
+                model="search",
+                job_id=job_id,
+            ),
+        )
+
+
 async def ready_source(context: ContextEnv, client: AsyncClient | None = None) -> str:
     source = await context.knowledge.ingest_upload("dns.md", SOURCE_TEXT, client, title="DNS field notes")
     assert source["status"] == "ready", source
@@ -173,8 +216,10 @@ async def test_the_charge_is_the_formula_with_the_premium_capped_by_the_reservat
     reserved = 20 + 2 * SHORT_SECONDS + PREMIUM
     assert job["creditsReserved"] == reserved
     charged = job["creditsCharged"]
-    assert charged <= reserved
-    assert (charged - PREMIUM - 20) % 2 == 0
+    duration_ms = await final_duration_ms(env, job_id)
+    assert job["webSearch"]["searched"] is True
+    assert charged == min(formula(duration_ms, PREMIUM), reserved)
+    assert (await context_events(env, job_id))[-1]["webSearched"] is True
     assert await env.generation.wallet(env.generation.primary_id) == (FUNDS - charged, 0)
     assert await env.usage_rows(job_id, "search") == 1
     assert (
@@ -195,7 +240,7 @@ async def test_a_search_that_never_runs_releases_the_premium(context: ContextEnv
     assert job["status"] == "completed"
     assert job["creditsReserved"] == 20 + 2 * SHORT_SECONDS + PREMIUM
     assert job["webSearch"]["searched"] is False
-    assert job["creditsCharged"] <= 20 + 2 * SHORT_SECONDS
+    assert job["creditsCharged"] == min(formula(await final_duration_ms(env, job_id)), 20 + 2 * SHORT_SECONDS)
     assert await env.usage_rows(job_id, "search") == 0
     assert await env.generation.wallet(env.generation.primary_id) == (FUNDS - job["creditsCharged"], 0)
 
@@ -213,16 +258,92 @@ async def test_a_job_with_the_search_off_makes_no_search_call(context: ContextEn
     assert await env.usage_rows(job_id, "search") == 0
 
 
-async def test_a_second_run_of_the_same_job_does_not_search_or_pay_again(context: ContextEnv) -> None:
+async def test_re_entering_the_context_node_after_a_paid_search_reuses_the_sources_and_pays_once(
+    context: ContextEnv,
+) -> None:
     env = context.pipeline
     await env.fund(FUNDS)
-    job_id = await context.run_as(env.generation.primary, webSearch="on")
-    calls = len(context.provider.calls)
+    job_id = await context.start_as(env.generation.primary, webSearch="on")
+
+    await reenter_context(context, job_id)
+    await reenter_context(context, job_id)
+
+    ready = await context_events(env, job_id)
+    assert len(context.provider.calls) == 1
+    assert await env.usage_rows(job_id, "search") == 1
+    assert [event["webSearched"] for event in ready] == [True, True]
+    assert ready[0]["webSourceIds"] == ready[1]["webSourceIds"]
+    assert len(ready[1]["webSourceIds"]) == 1
+
+
+async def test_re_entering_after_a_paid_search_that_left_no_source_is_a_failed_search_and_releases_the_premium(
+    context: ContextEnv,
+) -> None:
+    env = context.pipeline
+    await env.fund(FUNDS)
+    job_id = await context.start_as(env.generation.primary, webSearch="on")
+    await seed_paid_search(context, job_id)
 
     await env.runner().run(job_id)
 
-    assert len(context.provider.calls) == calls
+    job = await context.detail(env.generation.primary, job_id)
+    assert job["status"] == "completed", (job["status"], job["errorCode"])
+    ready = await context_events(env, job_id)
+    assert context.provider.calls == []
     assert await env.usage_rows(job_id, "search") == 1
+    assert (ready[-1]["webSearched"], ready[-1]["webDecision"]) == (False, "search_failed")
+    assert job["webSearch"] == {"mode": "on", "searched": False, "pages": 0}
+    assert job["creditsCharged"] == min(formula(await final_duration_ms(env, job_id)), 20 + 2 * SHORT_SECONDS)
+    assert await env.generation.wallet(env.generation.primary_id) == (FUNDS - job["creditsCharged"], 0)
+
+
+async def test_a_retry_that_lost_its_sources_after_a_successful_search_is_not_charged_the_premium(
+    context: ContextEnv,
+) -> None:
+    env = context.pipeline
+    await env.fund(FUNDS)
+    job_id = await context.start_as(env.generation.primary, webSearch="on")
+    await reenter_context(context, job_id)
+    async with context.database.transaction() as session:
+        await session.execute(
+            text(
+                "UPDATE rag_sources SET status = 'failed', error_code = 'ingest_failed' "
+                "WHERE job_id = :job AND kind = 'web'"
+            ),
+            {"job": job_id},
+        )
+
+    await env.runner().run(job_id)
+
+    job = await context.detail(env.generation.primary, job_id)
+    assert job["status"] == "completed", (job["status"], job["errorCode"])
+    ready = await context_events(env, job_id)
+    assert ready[0]["webSearched"] is True
+    assert ready[-1]["webSearched"] is False
+    assert len(context.provider.calls) == 1
+    assert await env.usage_rows(job_id, "search") == 1
+    assert job["creditsCharged"] == min(formula(await final_duration_ms(env, job_id)), 20 + 2 * SHORT_SECONDS)
+
+
+async def test_a_search_with_no_usable_result_is_recorded_as_spend_but_not_charged(
+    context: ContextEnv,
+) -> None:
+    env = context.pipeline
+    await env.fund(FUNDS)
+    resources = env.resources
+    empty = FakeSearchProvider({}, fallback=lambda _query: [])
+    resources.shared[PROVIDER_KEY] = empty
+
+    job_id = await context.run_as(env.generation.primary, webSearch="on")
+
+    job = await context.detail(env.generation.primary, job_id)
+    assert job["status"] == "completed", (job["status"], job["errorCode"])
+    ready = await context_events(env, job_id)
+    assert len(empty.calls) == 1
+    assert await env.usage_rows(job_id, "search") == 1
+    assert (ready[-1]["webSearched"], ready[-1]["webDecision"]) == (False, "search_empty")
+    assert job["webSearch"] == {"mode": "on", "searched": False, "pages": 0}
+    assert job["creditsCharged"] == min(formula(await final_duration_ms(env, job_id)), 20 + 2 * SHORT_SECONDS)
 
 
 async def test_another_users_memories_sources_and_skills_never_reach_a_job(context: ContextEnv) -> None:
@@ -352,6 +473,68 @@ async def test_concurrent_creation_cannot_overspend_with_the_premium(context: Co
 
     assert sorted(response.status_code for response in responses) == [202, 402, 402, 402]
     assert await generation.wallet(generation.primary_id) == (reserved + 20, reserved)
+
+
+async def test_concurrent_trials_of_a_skill_cannot_overspend_a_tight_balance(context: ContextEnv) -> None:
+    generation = context.pipeline.generation
+    skill: UserSkillSeed = await seed_user_skill(context.database, context.primary_id)
+    await generation.fund(generation.primary_id, 20)
+
+    responses = await asyncio.gather(
+        *(
+            post_json(generation.primary, f"/v1/skills/{skill.skill_id}/try", {"query": QUERY}, key=f"try-{new_id()}")
+            for _ in range(4)
+        )
+    )
+
+    assert sorted(response.status_code for response in responses) == [202, 402, 402, 402]
+    assert await generation.wallet(generation.primary_id) == (20, 15)
+    assert await generation.job_count(generation.primary_id) == 1
+
+
+async def test_concurrent_trials_with_one_key_reserve_the_preview_price_once(context: ContextEnv) -> None:
+    generation = context.pipeline.generation
+    skill: UserSkillSeed = await seed_user_skill(context.database, context.primary_id)
+    await generation.fund(generation.primary_id, 500)
+    key = f"try-{new_id()}"
+
+    responses = await asyncio.gather(
+        *(
+            post_json(generation.primary, f"/v1/skills/{skill.skill_id}/try", {"query": QUERY}, key=key)
+            for _ in range(4)
+        )
+    )
+
+    assert {response.status_code for response in responses} <= {202, 409}
+    assert any(response.status_code == 202 for response in responses)
+    assert await generation.wallet(generation.primary_id) == (500, 15)
+    assert await generation.job_count(generation.primary_id) == 1
+
+
+async def test_the_create_route_refuses_the_preview_flag_and_reserves_nothing(
+    context: ContextEnv,
+) -> None:
+    env = context.pipeline
+    skill: UserSkillSeed = await seed_user_skill(context.database, context.primary_id)
+    await env.fund(FUNDS)
+
+    created = await env.generation.create(
+        env.generation.primary,
+        body={
+            "query": QUERY,
+            "options": {
+                "durationSeconds": 10,
+                "webSearch": "off",
+                "preview": True,
+                "pinnedSkillIds": [str(skill.skill_id)],
+            },
+        },
+    )
+
+    assert created.status_code == 422, created.text
+    assert created.json()["code"] == "validation_failed"
+    assert await env.generation.job_count(context.primary_id) == 0
+    assert await env.generation.wallet(context.primary_id) == (FUNDS, 0)
 
 
 async def test_trying_a_skill_creates_a_preview_job_at_the_preview_price(context: ContextEnv) -> None:

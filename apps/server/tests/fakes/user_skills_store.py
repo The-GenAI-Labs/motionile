@@ -89,6 +89,7 @@ class UserSkillWorld:
     embeddings: dict[UUID, tuple[list[float], str]] = field(default_factory=dict[UUID, tuple[list[float], str]])
     asset_keys: dict[UUID, str] = field(default_factory=dict[UUID, str])
     used_by_jobs: set[UUID] = field(default_factory=set[UUID])
+    versions_used_by_jobs: set[UUID] = field(default_factory=set[UUID])
     system_pins: list[PinRow] = field(default_factory=list[PinRow])
     system_views: list[SystemSkillView] = field(default_factory=list[SystemSkillView])
     storage: InMemoryStorage = field(default_factory=InMemoryStorage)
@@ -263,7 +264,10 @@ class InMemoryUserSkillStore:
         found = next((v for v in self._world.versions_of(skill_id) if v.number == number), None)
         return self._row(found) if found is not None else None
 
-    async def files_of(self, version_id: UUID) -> list[StoredFile]:
+    async def files_of(self, user_id: UUID, version_id: UUID) -> list[StoredFile]:
+        version = self._world.versions.get(version_id)
+        if version is None or self._owned(user_id, version.skill_id) is None:
+            return []
         return [
             StoredFile(
                 id=new_id(),
@@ -277,6 +281,33 @@ class InMemoryUserSkillStore:
             for item in sorted(self._world.files, key=lambda item: item.path)
             if item.version_id == version_id
         ]
+
+    async def version_count(self, skill_id: UUID) -> int:
+        return len(self._world.versions_of(skill_id))
+
+    async def stored_bytes(self, user_id: UUID) -> int:
+        owned = {skill.id for skill in self._world.skills.values() if skill.user_id == user_id}
+        versions = {version.id: version for version in self._world.versions.values() if version.skill_id in owned}
+        bodies = sum(len(version.body.encode()) for version in versions.values())
+        return bodies + sum(item.size_bytes for item in self._world.files if item.version_id in versions)
+
+    async def prune_versions(self, user_id: UUID, skill_id: UUID, count: int) -> list[UUID]:
+        skill = self._owned(user_id, skill_id)
+        if skill is None:
+            return []
+        removable = [
+            version
+            for version in self._world.versions_of(skill_id)
+            if version.scan_status != ScanStatus.PENDING.value
+            and version.id != skill.current_version_id
+            and version.id not in self._world.versions_used_by_jobs
+        ][:count]
+        for version in removable:
+            for item in [item for item in self._world.files if item.version_id == version.id]:
+                self._world.files.remove(item)
+            del self._world.versions[version.id]
+            self._world.embeddings.pop(version.id, None)
+        return [version.id for version in removable]
 
     async def scan_target(self, version_id: UUID) -> ScanTarget | None:
         version = self._world.versions.get(version_id)

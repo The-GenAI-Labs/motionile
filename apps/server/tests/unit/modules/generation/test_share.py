@@ -13,6 +13,7 @@ from motionile.core.ids import new_id
 from motionile.modules.generation.exceptions import (
     JobNotFoundError,
     JobNotShareableError,
+    PreviewNotShareableError,
     ShareNotFoundError,
     ShareRenditionNotFoundError,
 )
@@ -251,6 +252,26 @@ async def test_only_a_finished_video_can_be_shared(fixture: Fixture, status: str
 
     with pytest.raises(JobNotShareableError):
         await fixture.service.create(fixture.session, fixture.owner, fixture.job.id, fixture.request())
+
+
+async def test_a_preview_video_cannot_be_shared(fixture: Fixture) -> None:
+    fixture.job.options = {**fixture.job.options, "preview": True}
+
+    with pytest.raises(PreviewNotShareableError) as caught:
+        await fixture.service.create(fixture.session, fixture.owner, fixture.job.id, fixture.request())
+
+    assert (caught.value.status_code, caught.value.code) == (409, "preview_not_shareable")
+    assert fixture.store.links == []
+
+
+async def test_a_video_whose_preview_flag_is_false_or_absent_can_be_shared(fixture: Fixture) -> None:
+    fixture.job.options = {**fixture.job.options, "preview": False}
+    explicit = await fixture.service.create(fixture.session, fixture.owner, fixture.job.id, fixture.request())
+    fixture.job.options = {key: value for key, value in fixture.job.options.items() if key != "preview"}
+
+    absent = await fixture.service.create(fixture.session, fixture.owner, fixture.job.id, fixture.request())
+
+    assert explicit.slug != absent.slug
 
 
 async def test_revoking_disables_every_link_of_the_video_and_only_for_the_owner(fixture: Fixture) -> None:

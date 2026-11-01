@@ -122,14 +122,28 @@ test("creating a job with invalid options is rejected with 422 and reserves noth
   expect((await user.jobs()).items).toEqual([]);
 });
 
-test("a preview without exactly one pinned skill is refused instead of priced", async () => {
-  const none = await user.call("POST", "/v1/jobs/estimate", {
-    options: { durationSeconds: DURATION_SECONDS, preview: true },
+test("a client cannot ask for a preview price on an estimate or on a job", async () => {
+  const estimate = await user.call("POST", "/v1/jobs/estimate", {
+    options: {
+      durationSeconds: DURATION_SECONDS,
+      preview: true,
+      pinnedSkillIds: [randomUUID()],
+    },
   });
-  const foreign = await user.call("POST", "/v1/jobs/estimate", {
-    options: { durationSeconds: DURATION_SECONDS, preview: true, pinnedSkillIds: [randomUUID()] },
+  const created = await user.createJob({
+    query: "How does a hash map handle collisions?",
+    options: {
+      durationSeconds: DURATION_SECONDS,
+      preview: true,
+      pinnedSkillIds: [randomUUID()],
+    },
   });
 
-  await expectProblem(none, 422, "job_options_invalid");
-  await expectProblem(foreign, 422, "pinned_skills_unfit");
+  for (const response of [estimate, created]) {
+    await expectProblem(response, 422, "validation_failed");
+    const problem = (await response.json()) as JobProblem;
+    expect(problem.errors?.map((error) => error.field).join(" ")).toContain("preview");
+  }
+  expect((await user.session.wallet()).reserved).toBe(0);
+  expect((await user.jobs()).items).toEqual([]);
 });

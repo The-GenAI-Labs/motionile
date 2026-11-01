@@ -99,6 +99,13 @@ class InMemoryKnowledgeStore:
     async def count_chunks(self, user_id: UUID) -> int:
         return sum(source.chunk_count for source in self._world.sources.values() if is_library(source, user_id))
 
+    async def count_other_chunks(self, user_id: UUID, source_id: UUID) -> int:
+        return sum(
+            source.chunk_count
+            for source in self._world.sources.values()
+            if is_library(source, user_id) and source.id != source_id
+        )
+
     async def insert_source(self, row: NewSource) -> RagSource:
         if row.kind is SourceKind.URL and any(
             source.user_id == row.user_id and source.kind == "url" and source.uri == row.uri
@@ -313,6 +320,7 @@ class InMemoryKnowledgeStore:
 class ScriptedHttp:
     routes: dict[str, SafeResponse | Exception] = field(default_factory=dict[str, SafeResponse | Exception])
     calls: list[tuple[str, dict[str, str]]] = field(default_factory=list[tuple[str, dict[str, str]]])
+    byte_caps: list[int | None] = field(default_factory=list[int | None])
 
     def respond(
         self,
@@ -326,8 +334,11 @@ class ScriptedHttp:
         headers = httpx.Headers({"content-type": content_type})
         self.routes[url] = SafeResponse(status, headers, body, final_url or url)
 
-    async def get(self, url: str, *, headers: dict[str, str] | None = None) -> SafeResponse:
+    async def get(
+        self, url: str, *, headers: dict[str, str] | None = None, max_bytes: int | None = None
+    ) -> SafeResponse:
         self.calls.append((url, dict(headers or {})))
+        self.byte_caps.append(max_bytes)
         outcome = self.routes.get(url)
         if outcome is None:
             return SafeResponse(404, httpx.Headers(), b"", url)

@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime, timedelta
+from uuid import UUID
 
 import pytest
 from pydantic import SecretStr
@@ -10,6 +11,7 @@ from motionile.core.config import SearchSettings
 from motionile.core.http.safe_client import SafeHttpClient
 from motionile.core.ids import new_id
 from motionile.engine.ai.search import ExaProvider, FakeSearchProvider, TavilyProvider
+from motionile.modules.audit import ActorType, AuditContext, AuditEvent
 from motionile.modules.generation.admin_schemas import AnalyticsQuery
 from motionile.modules.generation.exceptions import PIN_MESSAGES, PinnedSkillsUnfitError
 from motionile.modules.generation.insights_repository import CommentRow, ContextTotals, FeedbackTotals
@@ -56,8 +58,21 @@ class StubInsights:
         return self.comments[:limit]
 
 
-def service(stub: StubInsights) -> InsightsService:
-    return InsightsService(FrozenClock(NOW), stub.factory)
+class RecordedAudit:
+    def __init__(self) -> None:
+        self.events: list[AuditEvent] = []
+
+    async def __call__(self, session: AsyncSession, event: AuditEvent, context: AuditContext | None) -> UUID:
+        del session, context
+        self.events.append(event)
+        return new_id()
+
+
+ADMIN_ID = new_id()
+
+
+def service(stub: StubInsights, audit: RecordedAudit | None = None) -> InsightsService:
+    return InsightsService(FrozenClock(NOW), stub.factory, audit or RecordedAudit())
 
 
 async def test_context_usage_reports_counts_rates_and_search_cost() -> None:
@@ -115,7 +130,7 @@ async def test_the_feedback_overview_fills_every_rating_and_averages() -> None:
         comments=[CommentRow(job_id, 1, ["too_fast"], "Too quick for me", NOW)],
     )
 
-    view = await service(stub).feedback_overview(AsyncSession(), AnalyticsQuery())
+    view = await service(stub).feedback_overview(AsyncSession(), ADMIN_ID, AnalyticsQuery())
 
     assert [(bucket.rating, bucket.count) for bucket in view.distribution] == [(1, 1), (2, 0), (3, 0), (4, 1), (5, 3)]
     assert (view.total, view.average_rating) == (5, 4.0)
@@ -130,10 +145,31 @@ async def test_the_feedback_overview_fills_every_rating_and_averages() -> None:
 
 
 async def test_an_empty_feedback_overview_has_no_average() -> None:
-    view = await service(StubInsights()).feedback_overview(AsyncSession(), AnalyticsQuery())
+    view = await service(StubInsights()).feedback_overview(AsyncSession(), ADMIN_ID, AnalyticsQuery())
 
     assert (view.total, view.average_rating, view.days, view.recent_comments) == (0, None, [], [])
     assert [bucket.count for bucket in view.distribution] == [0, 0, 0, 0, 0]
+
+
+async def test_reading_the_feedback_comments_of_every_user_is_audited_without_the_comment_text() -> None:
+    audit = RecordedAudit()
+    stub = StubInsights(comments=[CommentRow(new_id(), 2, [], "A private remark", NOW)])
+
+    await service(stub, audit).feedback_overview(AsyncSession(), ADMIN_ID, AnalyticsQuery())
+
+    (event,) = audit.events
+    assert (event.action, event.actor_type, event.actor_user_id) == ("feedback.admin_listed", ActorType.ADMIN, ADMIN_ID)
+    assert event.target_type == "job_feedback"
+    assert event.metadata == {"dateFrom": "2026-09-25", "dateTo": "2026-10-24", "comments": 1}
+    assert "A private remark" not in repr(event)
+
+
+async def test_the_context_analytics_hold_no_per_user_text_and_write_no_audit_entry() -> None:
+    audit = RecordedAudit()
+
+    await service(StubInsights(), audit).context_usage(AsyncSession(), AnalyticsQuery())
+
+    assert audit.events == []
 
 
 def client() -> SafeHttpClient:

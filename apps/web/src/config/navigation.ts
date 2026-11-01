@@ -1,5 +1,6 @@
 import {
   AudioLines,
+  BookOpen,
   Clapperboard,
   CreditCard,
   FolderTree,
@@ -15,6 +16,7 @@ import {
   Settings,
   Share2,
   Shield,
+  ShieldAlert,
   SlidersHorizontal,
   Sparkles,
   Users,
@@ -126,6 +128,7 @@ export const userNavigation = {
     { title: "Library", href: "/library", icon: Library },
     { title: "Publications", href: "/publications", icon: Share2 },
     { title: "Skills", href: "/skills", icon: Sparkles },
+    { title: "Knowledge", href: "/knowledge", icon: BookOpen },
     { title: "Billing", href: "/billing", icon: CreditCard },
     { title: "Settings", href: "/settings/profile", icon: Settings },
   ],
@@ -134,6 +137,7 @@ export const userNavigation = {
 export const settingsNavigation = [
   { title: "Profile", href: "/settings/profile" },
   { title: "Voices", href: "/settings/voices" },
+  { title: "Memory", href: "/settings/memory" },
   { title: "Security", href: "/settings/security" },
 ] as const satisfies readonly SettingsLink[];
 
@@ -179,6 +183,12 @@ export const adminNavigation = {
       title: "System skills",
       href: "/admin/skills",
       icon: WandSparkles,
+      permission: "skills.manage",
+    },
+    {
+      title: "Skill reviews",
+      href: "/admin/skill-reviews",
+      icon: ShieldAlert,
       permission: "skills.manage",
     },
     { title: "Feature flags", href: "/admin/flags", icon: Sparkles, permission: "flags.manage" },

@@ -21,7 +21,33 @@ export default defineConfig({
         "billing/**/*.spec.ts",
         "generation/**/*.spec.ts",
         "media/**/*.spec.ts",
+        "workspace/**/*.spec.ts",
+        "skills/**/*.spec.ts",
       ],
+    },
+    {
+      name: "skills-browser",
+      testDir: "./e2e/skills",
+      timeout: 240000,
+      workers: 1,
+      expect: { timeout: 15000 },
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: process.env["AUTH_WEB_BASE_URL"] ?? "https://localhost:3443",
+        ignoreHTTPSErrors: true,
+      },
+    },
+    {
+      name: "workspace-browser",
+      testDir: "./e2e/workspace",
+      timeout: 240000,
+      workers: 1,
+      expect: { timeout: 15000 },
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: process.env["AUTH_WEB_BASE_URL"] ?? "https://localhost:3443",
+        ignoreHTTPSErrors: true,
+      },
     },
     {
       name: "auth-browser",

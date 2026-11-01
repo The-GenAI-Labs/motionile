@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>How DNS resolution works</title>
+  </head>
+  <body>
+    <main>
+      <article>
+        <h1>How DNS resolution works</h1>
+        <p>
+          The Domain Name System maps human readable names such as example.com to the numeric
+          addresses that computers use to reach each other. When a browser needs an address it
+          first asks a stub resolver on the local machine, which forwards the question to a
+          recursive resolver run by the network or by a public provider.
+        </p>
+        <h2>Recursive and authoritative servers</h2>
+        <p>
+          The recursive resolver walks the hierarchy on behalf of the client. It asks a root
+          server which servers handle the top level domain, asks that top level domain server
+          which servers are authoritative for the zone, and finally asks an authoritative server
+          for the record. Each answer carries a time to live that tells every cache how long the
+          answer may be reused.
+        </p>
+        <h2>Caching</h2>
+        <p>
+          Caching is what keeps the system fast. Browsers, operating systems and recursive
+          resolvers all remember recent answers until the time to live expires, so most lookups
+          never travel beyond the nearest cache. Lowering a time to live before a migration lets
+          changes spread quickly, while a long time to live reduces load on authoritative
+          servers.
+        </p>
+      </article>
+    </main>
+  </body>
+</html>

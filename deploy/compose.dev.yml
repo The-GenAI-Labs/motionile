@@ -87,15 +87,12 @@ services:
     network_mode: service:worker-default
     command:
       - python
-      - -m
-      - http.server
+      - /server/redirects.py
       - "8765"
-      - --bind
-      - 127.0.0.1
-      - --directory
       - /fixtures
     volumes:
       - ../tests/fixtures/knowledge-site:/fixtures:ro
+      - ../tests/fixtures/knowledge-server:/server:ro
     depends_on:
       - worker-default
 
@@ -104,15 +101,12 @@ services:
     network_mode: service:worker-generation
     command:
       - python
-      - -m
-      - http.server
+      - /server/redirects.py
       - "8765"
-      - --bind
-      - 127.0.0.1
-      - --directory
       - /fixtures
     volumes:
       - ../tests/fixtures/knowledge-site:/fixtures:ro
+      - ../tests/fixtures/knowledge-server:/server:ro
     depends_on:
       - worker-generation
 

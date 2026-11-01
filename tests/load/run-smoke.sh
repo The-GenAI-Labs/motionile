@@ -23,5 +23,6 @@ for scenario in "${scenarios[@]}"; do
     --env "LOAD_PROFILE=${LOAD_PROFILE:-smoke}" \
     --env AUTH_LOAD_ACCOUNTS \
     --env RAZORPAY_WEBHOOK_SECRET \
+    --env KNOWLEDGE_FIXTURE_ORIGIN \
     "$image" run --summary-export "/reports/${scenario}.json" "/load/scenarios/${scenario}.js"
 done

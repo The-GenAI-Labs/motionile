@@ -18,6 +18,23 @@ export const jobsThresholds = {
   checks: ["rate>0.99"],
 };
 
+export const knowledgeIngestThresholds = {
+  "http_req_duration{name:upload source}": ["p(95)<2000"],
+  "http_req_duration{name:add url source}": ["p(95)<500"],
+  "http_req_duration{name:get source}": ["p(95)<300"],
+  knowledge_ingest_seconds: ["p(95)<60"],
+  knowledge_ingest_unexpected_failures: ["rate<0.01"],
+  knowledge_ingest_rejections: ["rate<0.05"],
+  checks: ["rate>0.99"],
+};
+
+export const knowledgeRetrievalThresholds = {
+  "http_req_duration{name:retrieve}": ["p(95)<150"],
+  retrieval_server_ms: ["p(95)<150"],
+  retrieval_errors: ["rate<0.01"],
+  checks: ["rate>0.99"],
+};
+
 const SMOKE_VIRTUAL_USERS = 5;
 const FULL_PEAK_VIRTUAL_USERS = 50;
 
@@ -47,6 +64,61 @@ export function loadOptions() {
 
 export function jobsLoadOptions() {
   return { ...selectedProfile(), thresholds: jobsThresholds, setupTimeout: "900s" };
+}
+
+const knowledgeProfiles = {
+  smoke: {
+    ingestUsers: 5,
+    documentsPerUser: 2,
+    retrievalUsers: 4,
+    sourcesPerUser: 5,
+    chunksPerSource: 200,
+  },
+  full: {
+    ingestUsers: 40,
+    documentsPerUser: 5,
+    retrievalUsers: 20,
+    sourcesPerUser: 10,
+    chunksPerSource: 500,
+  },
+};
+
+const INGEST_MAX_DURATION = "15m";
+const KNOWLEDGE_SETUP_TIMEOUT = "3600s";
+
+export function knowledgeProfile() {
+  const name = __ENV.LOAD_PROFILE || "smoke";
+  const profile = knowledgeProfiles[name];
+  if (!profile) {
+    throw new Error(
+      `Unknown LOAD_PROFILE ${name}; use one of ${Object.keys(knowledgeProfiles).join(", ")}`,
+    );
+  }
+  return profile;
+}
+
+export function knowledgeIngestOptions() {
+  const profile = knowledgeProfile();
+  return {
+    scenarios: {
+      burst: {
+        executor: "per-vu-iterations",
+        vus: profile.ingestUsers,
+        iterations: profile.documentsPerUser,
+        maxDuration: INGEST_MAX_DURATION,
+      },
+    },
+    thresholds: knowledgeIngestThresholds,
+    setupTimeout: KNOWLEDGE_SETUP_TIMEOUT,
+  };
+}
+
+export function knowledgeRetrievalOptions() {
+  return {
+    ...selectedProfile(),
+    thresholds: knowledgeRetrievalThresholds,
+    setupTimeout: KNOWLEDGE_SETUP_TIMEOUT,
+  };
 }
 
 export function peakVirtualUsers() {

@@ -25,6 +25,10 @@ export const generationErrorMessages: Readonly<Record<string, string>> = {
   job_not_revisable: "Only a finished video can be revised.",
   job_not_shareable: "Only a finished video can be shared.",
   share_not_found: "That share link no longer exists.",
+  preview_not_shareable:
+    "A preview made with Try it cannot be shared. Make a full video to share it.",
+  preview_voice_not_allowed:
+    "Previews use a built-in voice. Choose a built-in voice and try again.",
   share_rendition_not_found: "That version of the video is not available to share.",
   knowledge_source_not_found:
     "One of the chosen sources no longer exists. Remove it from the list and try again.",

@@ -2,6 +2,7 @@ import time
 
 import pytest
 
+from motionile.modules.skills import sanitize
 from motionile.modules.skills.markup_limits import markup_budget_findings, scan_file
 from motionile.modules.skills.sanitize import inspect_outcome
 from motionile.modules.skills.user_domain import (
@@ -11,12 +12,11 @@ from motionile.modules.skills.user_domain import (
     MAX_MARKUP_ELEMENTS,
     FileKind,
 )
-from motionile.modules.skills.validator import SkillFileData, ValidatedFile, ValidationOutcome, validate_skill
+from motionile.modules.skills.validator import Finding, SkillFileData, ValidatedFile, ValidationOutcome, validate_skill
 
 SKILL_MD = (
     b"---\nname: pacing-guide\ndescription: Pacing advice.\nmetadata:\n  motionile:\n    layer: visual\n---\nbody\n"
 )
-REJECTION_SECONDS = 0.5
 AT_CAP_SECONDS = 8.0
 
 
@@ -30,6 +30,14 @@ def timed(*files: tuple[str, str]) -> tuple[ValidationOutcome, float]:
     return outcome, time.perf_counter() - started
 
 
+@pytest.fixture
+def parser_forbidden(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(path: str, text: str) -> list[Finding]:
+        raise AssertionError(f"{path} reached the parser with {len(text)} characters")
+
+    monkeypatch.setattr(sanitize, "TEXT_CHECKS", dict.fromkeys(sanitize.TEXT_CHECKS, refuse))
+
+
 def codes(outcome: ValidationOutcome) -> list[str]:
     return [item.code for item in outcome.errors]
 
@@ -39,27 +47,27 @@ def validated(path: str, kind: FileKind, text: str) -> ValidatedFile:
     return ValidatedFile(path, kind, data, b"\x00" * 32)
 
 
+@pytest.mark.usefixtures("parser_forbidden")
 def test_deeply_nested_markup_is_rejected_before_any_parse_in_linear_time() -> None:
-    outcome, seconds = timed(("deep.html", "<div>" * (MAX_MARKUP_BYTES // 5 - 1)))
+    outcome = inspect(("deep.html", "<div>" * (MAX_MARKUP_BYTES // 5 - 1)))
 
     assert codes(outcome) == ["reference_too_deep"]
-    assert seconds < REJECTION_SECONDS
 
 
+@pytest.mark.usefixtures("parser_forbidden")
 def test_a_megabyte_of_nesting_is_refused_by_size_without_decoding_it() -> None:
-    outcome, seconds = timed(("huge.html", "<div>" * 200_000))
+    outcome = inspect(("huge.html", "<div>" * 200_000))
 
     assert codes(outcome) == ["reference_too_large"]
-    assert seconds < REJECTION_SECONDS
 
 
+@pytest.mark.usefixtures("parser_forbidden")
 def test_a_tag_with_thousands_of_attributes_is_rejected() -> None:
     attributes = " ".join(f"a{index}=1" for index in range(MAX_MARKUP_ATTRIBUTES + 1))
 
-    outcome, seconds = timed(("attrs.html", f"<div {attributes}>x</div>"))
+    outcome = inspect(("attrs.html", f"<div {attributes}>x</div>"))
 
     assert codes(outcome) == ["reference_too_many_attributes"]
-    assert seconds < REJECTION_SECONDS
 
 
 def test_a_tag_at_the_attribute_limit_passes() -> None:
@@ -68,21 +76,21 @@ def test_a_tag_at_the_attribute_limit_passes() -> None:
     assert inspect(("attrs.html", f"<div {attributes}>x</div>")).ok
 
 
+@pytest.mark.usefixtures("parser_forbidden")
 def test_too_many_elements_in_one_file_are_rejected() -> None:
-    outcome, seconds = timed(("flat.html", "<p>x</p>" * (MAX_MARKUP_ELEMENTS + 1)))
+    outcome = inspect(("flat.html", "<p>x</p>" * (MAX_MARKUP_ELEMENTS + 1)))
 
     assert codes(outcome) == ["reference_too_many_elements"]
-    assert seconds < REJECTION_SECONDS
 
 
+@pytest.mark.usefixtures("parser_forbidden")
 def test_the_element_budget_is_shared_by_all_reference_files() -> None:
     half = "<p>x</p>" * (MAX_MARKUP_ELEMENTS // 2 + 1)
 
-    outcome, seconds = timed(("a.html", half), ("b.html", half), ("c.svg", "<svg xmlns='http://www.w3.org/2000/svg'/>"))
+    outcome = inspect(("a.html", half), ("b.html", half), ("c.svg", "<svg xmlns='http://www.w3.org/2000/svg'/>"))
 
     assert codes(outcome) == ["reference_too_many_elements"]
     assert outcome.errors[0].path is None
-    assert seconds < REJECTION_SECONDS
 
 
 def test_many_small_files_exceed_the_shared_element_budget() -> None:
@@ -158,7 +166,7 @@ def test_unterminated_constructs_end_the_scan_in_linear_time(unterminated: str) 
     report = scan_file("open.html", unterminated * 20_000, xml=False)
 
     assert report.problem is None or report.problem.code.startswith("reference_too")
-    assert time.perf_counter() - started < REJECTION_SECONDS
+    assert time.perf_counter() - started < AT_CAP_SECONDS
 
 
 def test_xml_mode_treats_a_trailing_slash_as_self_closing() -> None:

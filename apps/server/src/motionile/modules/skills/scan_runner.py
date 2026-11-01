@@ -83,7 +83,7 @@ class SkillScanRunner:
             target = await store.scan_target(version_id)
             if target is None or target.scan_status != ScanStatus.PENDING.value:
                 return None
-            stored = await store.files_of(version_id)
+            stored = await store.files_of(target.user_id, version_id)
         files = tuple([await self._validated(item) for item in stored])
         subject = ScanSubject(
             version_id=target.version_id,

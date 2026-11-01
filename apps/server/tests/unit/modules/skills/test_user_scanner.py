@@ -53,7 +53,8 @@ async def test_the_classifier_receives_the_skill_only_as_delimited_data_with_its
     assert call.metadata[CallMetadataKey.FIXTURE.value] == "scan/clean"
     assert blocks[0].startswith('<user_skill name="data-story">\n')
     assert blocks[0].endswith("\n</user_skill>")
-    assert any('name="data-story/reference/sample.json"' in block for block in blocks)
+    assert len(blocks) == 1
+    assert "## Reference file reference/sample.json" in blocks[0]
     assert "mo-canary-test" in call.system_blocks[0]
 
 

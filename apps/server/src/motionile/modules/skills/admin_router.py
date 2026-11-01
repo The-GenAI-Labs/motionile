@@ -67,12 +67,12 @@ async def reseed_system_skills(admin: SkillsAdminDep, service: SkillsServiceDep)
 )
 async def list_flagged_skill_versions(
     query: Annotated[PageQuery, Query()],
-    _: SkillsManageDep,
+    admin: SkillsAdminDep,
     service: ReviewServiceDep,
     cursors: CursorCodecDep,
 ) -> FlaggedPage:
     cursor = cursors.decode(query.cursor) if query.cursor else None
-    listing = await service.flagged(cursor, query.limit)
+    listing = await service.flagged(admin.user_id, cursor, query.limit, admin.context)
     return FlaggedPage(
         items=[flagged_view(item) for item in listing.items],
         next_cursor=cursors.encode(listing.next_cursor) if listing.next_cursor is not None else None,

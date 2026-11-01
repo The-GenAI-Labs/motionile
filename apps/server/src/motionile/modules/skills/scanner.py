@@ -12,15 +12,18 @@ from motionile.engine.ai.guardrails import ActivePromptSource, GuardResult, Inpu
 from motionile.engine.ai.llm.metadata import CallMetadataKey
 from motionile.engine.ai.llm.models import CallContext, Embedder, LlmCall, LlmClient, LlmTask
 from motionile.engine.ai.prompts import delimit, render_active
+from motionile.modules.skills.prompt_text import assemble_text, ordered_references
 from motionile.modules.skills.scan_rules import RuleHit, blocking_hits, scan_skill
 from motionile.modules.skills.validator import ValidatedFile, decode_text
 
 SCAN_PROMPT_KEY: Final = "skills.scan"
 SCAN_STAGE: Final = "skills.scan"
 SCAN_FIXTURE: Final = "scan/clean"
-CLASSIFIER_CHARACTERS: Final = 40_000
 POLICY_KIND: Final[InputKind] = "storyboard_edit"
-POLICY_CHARACTERS: Final = 30_000
+WINDOW_CHARACTERS: Final = 30_000
+WINDOW_OVERLAP: Final = 2_000
+MAX_WINDOWS: Final = 3
+INCOMPLETE_SCAN_CODE: Final = "scan_incomplete"
 MAX_CLASSIFIER_CODES: Final = 8
 
 logger = structlog.get_logger(__name__)
@@ -103,23 +106,31 @@ def reasons_of(hits: Sequence[RuleHit]) -> tuple[list[Reason], list[Reason]]:
     return blocking, soft
 
 
-def classifier_blocks(subject: ScanSubject) -> list[str]:
-    remaining = CLASSIFIER_CHARACTERS
-    head = f"Description: {subject.description}\n\n{subject.body}"[:remaining]
-    blocks = [delimit("user_skill", head, attributes={"name": subject.name})]
-    remaining -= len(head)
-    for item in subject.files:
-        text = decode_text(item.data) if item.kind.is_text else None
-        if text is None or remaining <= 0:
-            continue
-        excerpt = text[:remaining]
-        remaining -= len(excerpt)
-        blocks.append(delimit("user_skill", excerpt, attributes={"name": f"{subject.name}/{item.path}"}))
-    return blocks
+def prompt_bound_text(subject: ScanSubject) -> str:
+    references = [
+        (item.path, item.kind, text)
+        for item in subject.files
+        if item.kind.is_text and (text := decode_text(item.data)) is not None
+    ]
+    assembled = assemble_text(subject.body, ordered_references(references))
+    return f"Description: {subject.description}\n\n{assembled}"
 
 
-def policy_text(subject: ScanSubject) -> str:
-    return f"{subject.description}\n\n{subject.body}"[:POLICY_CHARACTERS]
+def scan_windows(text: str) -> list[str] | None:
+    windows: list[str] = []
+    start = 0
+    while True:
+        windows.append(text[start : start + WINDOW_CHARACTERS])
+        if start + WINDOW_CHARACTERS >= len(text):
+            return windows
+        if len(windows) == MAX_WINDOWS:
+            return None
+        start += WINDOW_CHARACTERS - WINDOW_OVERLAP
+
+
+def classifier_blocks(subject: ScanSubject, windows: Sequence[str] | None = None) -> list[str]:
+    covered = windows if windows is not None else scan_windows(prompt_bound_text(subject)) or []
+    return [delimit("user_skill", window, attributes={"name": subject.name}) for window in covered]
 
 
 class SkillScanner:
@@ -150,17 +161,21 @@ class SkillScanner:
         blocking, soft = reasons_of(hits)
         if blocking_hits(hits):
             return ScanVerdict(tuple(blocking), tuple(soft))
-        blocking.extend(await self._classify(subject))
-        blocking.extend(await self._policy(subject))
+        windows = scan_windows(prompt_bound_text(subject))
+        if windows is None:
+            blocking.append(Reason(INCOMPLETE_SCAN_CODE, "scan"))
+            return ScanVerdict(tuple(blocking), tuple(soft))
+        blocking.extend(await self._classify(subject, windows))
+        blocking.extend(await self._policy(subject, windows))
         return ScanVerdict(tuple(blocking), tuple(soft))
 
-    async def _classify(self, subject: ScanSubject) -> list[Reason]:
+    async def _classify(self, subject: ScanSubject, windows: Sequence[str]) -> list[Reason]:
         prompt = await self._prompts.active(SCAN_PROMPT_KEY)
         call = LlmCall(
             task=LlmTask.GUARD,
             context=self._context(subject, "classifier"),
             system_blocks=[render_active(prompt)],
-            user_blocks=classifier_blocks(subject),
+            user_blocks=classifier_blocks(subject, windows),
             metadata={CallMetadataKey.FIXTURE.value: SCAN_FIXTURE},
         )
         result = await self._llm.generate(call, SkillScanDecision)
@@ -169,11 +184,13 @@ class SkillScanner:
         logger.info("skills.scan_classifier_flagged", version_id=str(subject.version_id))
         return [Reason(code.value, "classifier") for code in result.output.codes]
 
-    async def _policy(self, subject: ScanSubject) -> list[Reason]:
-        outcome = await self._guard.check(policy_text(subject), self._context(subject, "policy"), POLICY_KIND)
-        if outcome.allowed or outcome.code is None:
-            return []
-        return [Reason(outcome.code.value, "policy")]
+    async def _policy(self, subject: ScanSubject, windows: Sequence[str]) -> list[Reason]:
+        for index, window in enumerate(windows):
+            context = self._context(subject, "policy" if index == 0 else f"policy:{index}")
+            outcome = await self._guard.check(window, context, POLICY_KIND)
+            if not outcome.allowed and outcome.code is not None:
+                return [Reason(outcome.code.value, "policy")]
+        return []
 
     async def embed(self, subject: ScanSubject) -> list[float]:
         (vector,) = await self._embedder.embed([subject.description], self._context(subject, "embedding"))

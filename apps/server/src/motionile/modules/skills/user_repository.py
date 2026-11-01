@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any, Final, Protocol, cast
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Float, Select, column, delete, func, select, table, update
+from sqlalchemy import ColumnElement, Float, Select, column, delete, exists, func, select, table, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -195,7 +195,13 @@ class UserSkillStore(Protocol):
 
     async def version_of(self, user_id: UUID, skill_id: UUID, number: int) -> VersionRow | None: ...
 
-    async def files_of(self, version_id: UUID) -> list[StoredFile]: ...
+    async def files_of(self, user_id: UUID, version_id: UUID) -> list[StoredFile]: ...
+
+    async def version_count(self, skill_id: UUID) -> int: ...
+
+    async def stored_bytes(self, user_id: UUID) -> int: ...
+
+    async def prune_versions(self, user_id: UUID, skill_id: UUID, count: int) -> list[UUID]: ...
 
     async def scan_target(self, version_id: UUID) -> ScanTarget | None: ...
 
@@ -443,11 +449,13 @@ class SqlUserSkillRepository:
         version = await self._session.scalar(statement)
         return version_row(version) if version is not None else None
 
-    async def files_of(self, version_id: UUID) -> list[StoredFile]:
+    async def files_of(self, user_id: UUID, version_id: UUID) -> list[StoredFile]:
         statement = (
             select(SkillFile, Asset.storage_key)
             .join(Asset, Asset.id == SkillFile.asset_id)
-            .where(SkillFile.skill_version_id == version_id)
+            .join(SkillVersion, SkillVersion.id == SkillFile.skill_version_id)
+            .join(Skill, Skill.id == SkillVersion.skill_id)
+            .where(SkillFile.skill_version_id == version_id, *owned_filters(user_id))
             .order_by(SkillFile.path)
         )
         return [
@@ -462,6 +470,52 @@ class SqlUserSkillRepository:
             )
             for file, key in await self._session.execute(statement)
         ]
+
+    async def version_count(self, skill_id: UUID) -> int:
+        statement = select(func.count()).select_from(SkillVersion).where(SkillVersion.skill_id == skill_id)
+        return int(await self._session.scalar(statement) or 0)
+
+    async def stored_bytes(self, user_id: UUID) -> int:
+        owned = (Skill.owner_user_id == user_id, Skill.visibility == USER_VISIBILITY)
+        bodies = (
+            select(func.coalesce(func.sum(func.octet_length(SkillVersion.body_md)), 0))
+            .join(Skill, Skill.id == SkillVersion.skill_id)
+            .where(*owned)
+        )
+        files = (
+            select(func.coalesce(func.sum(SkillFile.size_bytes), 0))
+            .join(SkillVersion, SkillVersion.id == SkillFile.skill_version_id)
+            .join(Skill, Skill.id == SkillVersion.skill_id)
+            .where(*owned)
+        )
+        return int(await self._session.scalar(bodies) or 0) + int(await self._session.scalar(files) or 0)
+
+    async def prune_versions(self, user_id: UUID, skill_id: UUID, count: int) -> list[UUID]:
+        job_skills = table("job_skills", column("skill_version_id"))
+        in_use = exists().where(job_skills.c.skill_version_id == SkillVersion.id)
+        statement = (
+            select(SkillVersion.id)
+            .join(Skill, Skill.id == SkillVersion.skill_id)
+            .where(
+                *owned_filters(user_id),
+                Skill.id == skill_id,
+                SkillVersion.scan_status != ScanStatus.PENDING.value,
+                SkillVersion.id.is_distinct_from(Skill.current_version_id),
+                ~in_use,
+            )
+            .order_by(SkillVersion.version)
+            .limit(count)
+        )
+        version_ids = list(await self._session.scalars(statement))
+        if not version_ids:
+            return []
+        asset_ids = list(
+            await self._session.scalars(select(SkillFile.asset_id).where(SkillFile.skill_version_id.in_(version_ids)))
+        )
+        await self._session.execute(delete(SkillVersion).where(SkillVersion.id.in_(version_ids)))
+        if asset_ids:
+            await self._session.execute(delete(Asset).where(Asset.id.in_(asset_ids)))
+        return version_ids
 
     async def scan_target(self, version_id: UUID) -> ScanTarget | None:
         statement = (

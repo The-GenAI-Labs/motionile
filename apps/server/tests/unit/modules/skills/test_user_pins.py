@@ -6,12 +6,12 @@ import pytest
 from tests.unit.modules.skills.user_support import CONTEXT, USER, UserHarness, draft, make_user_harness
 
 from motionile.engine.ai.ports import SkillLayer
+from motionile.modules.skills.prompt_text import assemble_text
 from motionile.modules.skills.user_catalog import (
     PinFailure,
     PinFailureCode,
     PinValidation,
     UserSkillCatalog,
-    assemble_text,
     evaluate_pins,
 )
 from motionile.modules.skills.user_domain import LOAD_CHARACTER_CAP

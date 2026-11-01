@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Final
 from uuid import UUID
 
 from motionile.core.clock import Clock
@@ -11,6 +12,8 @@ from motionile.modules.skills.scanner import ScanSubject, SkillScanner
 from motionile.modules.skills.user_domain import ScanStatus, can_scan_transition
 from motionile.modules.skills.user_repository import FlaggedRow, Transaction, UserStoreFactory
 from motionile.modules.skills.user_schemas import OverrideView
+
+FLAGGED_LISTED_ACTION: Final = "skills.flagged_listed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,10 +34,21 @@ class SkillReviewService:
     def __init__(self, deps: ReviewDeps) -> None:
         self._deps = deps
 
-    async def flagged(self, cursor: Cursor | None, limit: int) -> FlaggedListing:
+    async def flagged(self, admin_id: UUID, cursor: Cursor | None, limit: int, context: AuditContext) -> FlaggedListing:
         async with self._deps.transaction() as session:
             rows = await self._deps.store_factory(session).flagged_page(cursor, limit)
-        shown = rows[:limit]
+            shown = rows[:limit]
+            await record_audit(
+                session,
+                AuditEvent(
+                    action=FLAGGED_LISTED_ACTION,
+                    actor_type=ActorType.ADMIN,
+                    actor_user_id=admin_id,
+                    target_type=AUDIT_TARGET,
+                    metadata={"count": len(shown)},
+                ),
+                context,
+            )
         next_cursor = Cursor(shown[-1].created_at, shown[-1].version_id) if len(rows) > limit and shown else None
         return FlaggedListing(shown, next_cursor)
 

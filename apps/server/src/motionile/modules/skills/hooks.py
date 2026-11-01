@@ -56,7 +56,7 @@ async def export_user_skills(session: AsyncSession, user_id: UUID) -> object:
     store = SqlUserSkillRepository(session)
     skills: list[dict[str, Any]] = []
     for record, versions in await store.export_rows(user_id):
-        rendered = [version_record(row, await store.files_of(row.id)) for row in versions]
+        rendered = [version_record(row, await store.files_of(user_id, row.id)) for row in versions]
         skills.append(skill_record(record, rendered))
     return {"skills": skills}
 

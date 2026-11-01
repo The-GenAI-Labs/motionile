@@ -1,5 +1,6 @@
 import io
 import re
+from collections.abc import Callable
 from typing import Final
 
 from PIL import Image, UnidentifiedImageError
@@ -7,6 +8,7 @@ from PIL import Image, UnidentifiedImageError
 from motionile.engine.ai.scenes.svg_assets import SvgChecker
 from motionile.engine.render.sanitize import sanitize_composition
 from motionile.engine.render.sanitize_css import CssScan, clean_stylesheet
+from motionile.modules.skills.markup_limits import MARKUP_KINDS, markup_budget_findings
 from motionile.modules.skills.user_domain import MAX_IMAGE_PIXELS, FileKind
 from motionile.modules.skills.validator import (
     Finding,
@@ -60,25 +62,31 @@ def image_findings(path: str, kind: FileKind, data: bytes) -> list[Finding]:
     return []
 
 
+TEXT_CHECKS: Final[dict[FileKind, Callable[[str, str], list[Finding]]]] = {
+    FileKind.HTML: html_findings,
+    FileKind.SVG: svg_findings,
+    FileKind.CSS: css_findings,
+}
+
+
 def file_findings(item: ValidatedFile) -> list[Finding]:
     if not item.kind.is_text:
         return image_findings(item.path, item.kind, item.data)
+    if item.kind in MARKUP_KINDS and (problems := markup_budget_findings([item])):
+        return problems
     text = decode_text(item.data)
     if text is None:
         return [Finding("file_content_mismatch", "The file is not valid UTF-8 text.", item.path)]
-    if item.kind is FileKind.HTML:
-        return html_findings(item.path, text)
-    if item.kind is FileKind.SVG:
-        return svg_findings(item.path, text)
-    if item.kind is FileKind.CSS:
-        return css_findings(item.path, text)
-    return []
+    check = TEXT_CHECKS.get(item.kind)
+    return check(item.path, text) if check is not None else []
 
 
 def inspect_outcome(outcome: ValidationOutcome) -> ValidationOutcome:
     if outcome.skill is None:
         return outcome
-    errors = [finding for item in outcome.skill.files for finding in file_findings(item)]
+    errors = markup_budget_findings(outcome.skill.files)
+    if not errors:
+        errors = [finding for item in outcome.skill.files for finding in file_findings(item)]
     if not errors:
         return outcome
     return ValidationOutcome((*outcome.errors, *errors), outcome.warnings, None)

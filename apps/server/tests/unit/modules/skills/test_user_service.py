@@ -313,8 +313,8 @@ async def test_listing_filters_by_layer(harness: UserHarness) -> None:
 
 
 async def test_validate_reports_errors_and_warnings_without_saving(harness: UserHarness) -> None:
-    good = harness.service.validate_draft(draft())
-    bad = harness.service.validate_draft(draft(name="Bad_Name"))
+    good = await harness.service.validate_draft(draft())
+    bad = await harness.service.validate_draft(draft(name="Bad_Name"))
 
     assert (good.valid, good.name, good.layer) == (True, "my-skill", SkillLayer.VISUAL)
     assert (bad.valid, [item.code for item in bad.errors]) == (False, ["name_invalid"])
@@ -381,8 +381,12 @@ async def test_stored_objects_use_private_keys_under_the_owner_prefix(harness: U
 async def test_the_review_queue_lists_flagged_versions_and_an_override_releases_one(harness: UserHarness) -> None:
     skill_id = await harness.create(draft(body=HOSTILE_BODY))
     await harness.scan_all()
-    queue = await harness.review.flagged(None, 10)
+    queue = await harness.review.flagged(ADMIN, None, 10, CONTEXT)
     assert [(row.slug, row.version) for row in queue.items] == [("my-skill", 1)]
+    listed = harness.audit[-1]
+    assert (listed.action, listed.actor_user_id, listed.actor_type.value) == ("skills.flagged_listed", ADMIN, "admin")
+    assert listed.metadata == {"count": 1}
+    assert HOSTILE_BODY not in repr(listed)
     version_id = queue.items[0].version_id
 
     released = await harness.review.override(ADMIN, version_id, "Reviewed: a security course.", CONTEXT)
@@ -390,8 +394,8 @@ async def test_the_review_queue_lists_flagged_versions_and_an_override_releases_
     assert released.activated
     detail = await harness.service.get(USER, skill_id)
     assert (detail.status.value, detail.current_version) == ("active", 1)
-    assert (await harness.review.flagged(None, 10)).items == []
     event = harness.audit[-1]
+    assert (await harness.review.flagged(ADMIN, None, 10, CONTEXT)).items == []
     assert (event.action, event.actor_user_id) == ("skills.version_overridden", ADMIN)
     assert event.metadata["reason"] == "Reviewed: a security course."
     assert len(harness.world.embeddings) == 1

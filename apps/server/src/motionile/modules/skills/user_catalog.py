@@ -13,12 +13,8 @@ from motionile.engine.ai.ports import LoadedSkill, SkillLayer, SkillSummary
 from motionile.engine.ai.rag.tokens import estimate_tokens
 from motionile.engine.ai.scenes.style_tokens import StyleTokenError, parse_style_tokens
 from motionile.engine.ai.skills.loader import token_count_for
-from motionile.modules.skills.user_domain import (
-    KIND_BY_CONTENT_TYPE,
-    LOAD_CHARACTER_CAP,
-    PROMPT_CONTENT_TYPES,
-    FileKind,
-)
+from motionile.modules.skills.prompt_text import assemble_text, reference_rank
+from motionile.modules.skills.user_domain import KIND_BY_CONTENT_TYPE, LOAD_CHARACTER_CAP, PROMPT_CONTENT_TYPES
 from motionile.modules.skills.user_repository import (
     CandidateRow,
     PinRow,
@@ -33,7 +29,6 @@ logger = structlog.get_logger(__name__)
 LAYER_LIMITS: Final[Mapping[SkillLayer, int]] = MappingProxyType(
     {SkillLayer.STYLE: 1, SkillLayer.VISUAL: 3, SkillLayer.DOMAIN: 2}
 )
-FILE_ORDER: Final = (FileKind.MARKDOWN, FileKind.JSON, FileKind.CSS, FileKind.JAVASCRIPT)
 PASSED: Final = "passed"
 
 
@@ -153,21 +148,8 @@ async def validate_pins(
     return evaluate_pins(rows, pinned_ids, token_budget)
 
 
-def assemble_text(body: str, files: Sequence[tuple[str, str]]) -> str:
-    parts = [body.rstrip("\n")]
-    used = len(parts[0])
-    for path, text in files:
-        section = f"\n\n## Reference file {path}\n\n{text.strip(chr(10))}"
-        if used + len(section) > LOAD_CHARACTER_CAP:
-            continue
-        parts.append(section)
-        used += len(section)
-    return "".join(parts) + "\n"
-
-
 def file_rank(item: StoredFile) -> tuple[int, str]:
-    kind = KIND_BY_CONTENT_TYPE[item.content_type]
-    return FILE_ORDER.index(kind), item.path
+    return reference_rank(KIND_BY_CONTENT_TYPE[item.content_type], item.path)
 
 
 class UserSkillCatalog:
@@ -193,7 +175,7 @@ class UserSkillCatalog:
         async with self._transaction() as session:
             store = self._store_factory(session)
             rows = await store.loadable(user_id, wanted)
-            files = {row.candidate.version_id: await store.files_of(row.candidate.version_id) for row in rows}
+            files = {row.candidate.version_id: await store.files_of(user_id, row.candidate.version_id) for row in rows}
         loaded: list[LoadedSkill] = []
         for row in rows:
             text = assemble_text(row.body, await self._reference_texts(files[row.candidate.version_id]))

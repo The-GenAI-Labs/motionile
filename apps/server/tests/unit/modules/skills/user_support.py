@@ -27,6 +27,7 @@ from motionile.modules.skills.scan_runner import ScanDeps, SkillScanRunner
 from motionile.modules.skills.scanner import SkillScanDecision, SkillScanner
 from motionile.modules.skills.user_schemas import SkillDraft
 from motionile.modules.skills.user_service import UserSkillDeps, UserSkillsService
+from motionile.modules.skills.validation_gate import VALIDATION_GATE, ValidationGate
 
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures" / "skills"
 USER = UUID("01939a5e-0000-7000-8000-0000000000b1")
@@ -38,10 +39,20 @@ CONTEXT = AuditContext()
 @dataclass
 class FixedSettings:
     limit: int = 30
+    versions: int = 50
+    storage: int = 52428800
 
     async def max_per_user(self, session: AsyncSession) -> int:
         del session
         return self.limit
+
+    async def max_versions_per_skill(self, session: AsyncSession) -> int:
+        del session
+        return self.versions
+
+    async def max_bytes_per_user(self, session: AsyncSession) -> int:
+        del session
+        return self.storage
 
 
 class ScriptedScanLlm:
@@ -99,7 +110,14 @@ class UserHarness:
         return outcomes
 
 
-def make_user_harness(monkeypatch: pytest.MonkeyPatch, limit: int = 30) -> UserHarness:
+def make_user_harness(
+    monkeypatch: pytest.MonkeyPatch,
+    limit: int = 30,
+    *,
+    versions: int = 50,
+    storage: int = 52428800,
+    gate: ValidationGate | None = None,
+) -> UserHarness:
     world = UserSkillWorld()
     assets = FakeAssets(world)
     llm = ScriptedScanLlm()
@@ -123,8 +141,9 @@ def make_user_harness(monkeypatch: pytest.MonkeyPatch, limit: int = 30) -> UserH
             assets=assets,
             storage=world.storage,
             clock=clock,
-            settings=FixedSettings(limit),
+            settings=FixedSettings(limit, versions, storage),
             enqueue_scan=lambda _session, version_id: enqueued.append(version_id),
+            gate=gate or VALIDATION_GATE,
         )
     )
     runner = SkillScanRunner(

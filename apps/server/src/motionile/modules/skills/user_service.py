@@ -1,5 +1,6 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import Protocol
 from uuid import UUID
 
@@ -12,7 +13,7 @@ from motionile.core.storage.base import Storage
 from motionile.engine.ai.ports import SkillLayer
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent
 from motionile.modules.audit import record as record_audit
-from motionile.modules.media import AssetKind, AssetSpec, AssetView, skill_file_key
+from motionile.modules.media import AssetKind, AssetSpec, AssetView, skill_file_key, skill_version_prefix
 from motionile.modules.skills.domain import AUDIT_TARGET, SkillAction
 from motionile.modules.skills.exceptions import (
     SkillInvalidError,
@@ -21,6 +22,8 @@ from motionile.modules.skills.exceptions import (
     SkillNotFoundError,
     SkillNotReadyError,
     SkillSlugTakenError,
+    SkillStorageLimitReachedError,
+    SkillVersionLimitReachedError,
     SkillVersionNotFoundError,
     SkillVersionNotPassedError,
 )
@@ -48,6 +51,7 @@ from motionile.modules.skills.user_schemas import (
     ValidationReportView,
 )
 from motionile.modules.skills.user_views import finding_view, skill_detail, version_detail, version_view
+from motionile.modules.skills.validation_gate import VALIDATION_GATE, ValidationGate
 from motionile.modules.skills.validator import (
     Fields,
     Finding,
@@ -77,6 +81,7 @@ class UserSkillDeps:
     clock: Clock
     settings: SkillSettings
     enqueue_scan: EnqueueScan
+    gate: ValidationGate = VALIDATION_GATE
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,23 +182,23 @@ class UserSkillsService:
             row = await store.version_of(user_id, skill_id, number)
             if row is None:
                 raise SkillVersionNotFoundError
-            files = await store.files_of(row.id)
+            files = await store.files_of(user_id, row.id)
         return version_detail(row, record.current_version_id, files)
 
-    def validate_draft(self, draft: SkillDraft) -> ValidationReportView:
-        return report_of(outcome_of_draft(draft, ()))
+    async def validate_draft(self, draft: SkillDraft) -> ValidationReportView:
+        return report_of(await self._deps.gate.run(partial(outcome_of_draft, draft, ())))
 
-    def validate_archive(self, data: bytes) -> ValidationReportView:
-        return report_of(outcome_of_archive(data))
+    async def validate_archive(self, data: bytes) -> ValidationReportView:
+        return report_of(await self._deps.gate.run(partial(outcome_of_archive, data)))
 
     async def create(self, user_id: UUID, draft: SkillDraft, context: AuditContext) -> UserSkillDetailView:
         if draft.keep_files:
             raise SkillInvalidError((Finding("keep_files_unavailable", "A new skill has no earlier files to keep."),))
-        parsed = require_valid(outcome_of_draft(draft, ()))
+        parsed = require_valid(await self._deps.gate.run(partial(outcome_of_draft, draft, ())))
         return await self._insert(user_id, parsed, SkillAction.USER_CREATED, context)
 
     async def import_archive(self, user_id: UUID, data: bytes, context: AuditContext) -> ImportResultView:
-        outcome = outcome_of_archive(data)
+        outcome = await self._deps.gate.run(partial(outcome_of_archive, data))
         parsed = require_valid(outcome)
         detail = await self._insert(user_id, parsed, SkillAction.USER_IMPORTED, context)
         return ImportResultView(skill=detail, warnings=[finding_view(item) for item in outcome.warnings])
@@ -202,20 +207,27 @@ class UserSkillsService:
         self, user_id: UUID, skill_id: UUID, draft: SkillDraft, context: AuditContext
     ) -> UserSkillDetailView:
         kept = await self._kept_files(user_id, skill_id, draft.keep_files)
-        parsed = require_valid(outcome_of_draft(draft, kept))
+        parsed = require_valid(await self._deps.gate.run(partial(outcome_of_draft, draft, kept)))
         async with self._deps.transaction() as session:
             store = self._deps.store_factory(session)
+            await store.lock_user(user_id)
             record = await store.lock_skill(user_id, skill_id)
             if record is None:
                 raise SkillNotFoundError
             if parsed.name != record.slug:
                 raise SkillNameImmutableError("The name of a skill cannot change; create a new skill instead.")
             number = await store.latest_number(skill_id) + 1
+            pruned = await self._make_room(session, store, user_id, skill_id)
+            await self._require_storage(session, store, user_id, parsed)
             version_id = await self._store_version(session, store, VersionTarget(user_id, skill_id, number), parsed)
-            await self._audit(session, SkillAction.USER_VERSION_ADDED, user_id, skill_id, context, version=number)
+            await self._audit(
+                session, SkillAction.USER_VERSION_ADDED, user_id, skill_id, context, version=number, pruned=len(pruned)
+            )
             self._deps.enqueue_scan(session, version_id)
             fresh = await store.record_of(user_id, skill_id)
             versions = await store.versions_of(user_id, skill_id)
+        for version in pruned:
+            await self._deps.storage.delete_prefix(skill_version_prefix(user_id, version))
         if fresh is None:
             raise SkillNotFoundError
         return skill_detail(fresh, versions)
@@ -273,7 +285,7 @@ class UserSkillsService:
                 raise SkillVersionNotFoundError
             if number is None and record.current_version is None:
                 raise SkillNotReadyError
-            stored = await store.files_of(row.id)
+            stored = await store.files_of(user_id, row.id)
         files = [SkillFileData(item.path, await self._read(item)) for item in stored]
         skill_md = render_skill_md(row.frontmatter, row.body).encode("utf-8")
         return ExportedSkill(f"{record.slug}.zip", build_archive(record.slug, skill_md, files))
@@ -288,6 +300,7 @@ class UserSkillsService:
                 raise SkillLimitReachedError
             if await store.slug_taken(user_id, parsed.name):
                 raise SkillSlugTakenError
+            await self._require_storage(session, store, user_id, parsed)
             skill_id = await store.insert_skill(
                 NewUserSkill(user_id, parsed.name, parsed.name, parsed.description, parsed.layer.value)
             )
@@ -299,6 +312,26 @@ class UserSkillsService:
         if record is None:
             raise SkillNotFoundError
         return skill_detail(record, versions)
+
+    async def _make_room(
+        self, session: AsyncSession, store: UserSkillStore, user_id: UUID, skill_id: UUID
+    ) -> list[UUID]:
+        limit = await self._deps.settings.max_versions_per_skill(session)
+        excess = await store.version_count(skill_id) - (limit - 1)
+        if excess <= 0:
+            return []
+        pruned = await store.prune_versions(user_id, skill_id, excess)
+        if len(pruned) < excess:
+            raise SkillVersionLimitReachedError
+        return pruned
+
+    async def _require_storage(
+        self, session: AsyncSession, store: UserSkillStore, user_id: UUID, parsed: ParsedSkill
+    ) -> None:
+        incoming = len(parsed.body.encode("utf-8")) + sum(item.size for item in parsed.files)
+        limit = await self._deps.settings.max_bytes_per_user(session)
+        if await store.stored_bytes(user_id) + incoming > limit:
+            raise SkillStorageLimitReachedError
 
     async def _store_version(
         self, session: AsyncSession, store: UserSkillStore, target: VersionTarget, parsed: ParsedSkill
@@ -340,7 +373,10 @@ class UserSkillsService:
             record = await store.record_of(user_id, skill_id)
             if record is None:
                 raise SkillNotFoundError
-            stored = {item.path: item for item in await store.files_of(await self._latest_id(store, user_id, skill_id))}
+            stored = {
+                item.path: item
+                for item in await store.files_of(user_id, await self._latest_id(store, user_id, skill_id))
+            }
         missing = [path for path in paths if path not in stored]
         if missing:
             raise SkillInvalidError(

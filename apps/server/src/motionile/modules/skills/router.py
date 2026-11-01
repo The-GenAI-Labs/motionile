@@ -57,6 +57,7 @@ skills_router = APIRouter(
     responses=problem_responses(401, 404, 422),
 )
 WRITE_LIMIT = [Depends(rate_limit("skills.write"))]
+VALIDATE_LIMIT = [Depends(rate_limit("skills.validate"))]
 
 
 async def archive_upload(request: Request) -> bytes:
@@ -101,7 +102,7 @@ async def list_skills(
     status_code=status.HTTP_201_CREATED,
     summary="Create a skill; its first version is scanned in the background before it can be used",
     dependencies=WRITE_LIMIT,
-    responses=problem_responses(409),
+    responses=problem_responses(409, 503),
 )
 async def create_skill(
     body: SkillDraft, request: Request, user_id: CurrentUserIdDep, service: UserSkillsServiceDep
@@ -115,7 +116,7 @@ async def create_skill(
     status_code=status.HTTP_201_CREATED,
     summary="Import a skill from a .zip archive in Claude's layout",
     dependencies=WRITE_LIMIT,
-    responses=problem_responses(409, 413),
+    responses=problem_responses(409, 413, 503),
     openapi_extra=IMPORT_OPENAPI,
 )
 async def import_skill(
@@ -129,13 +130,14 @@ async def import_skill(
     response_model=ValidationReportView,
     status_code=status.HTTP_200_OK,
     summary="Validate a .zip archive and report its errors and warnings without saving anything",
-    responses=problem_responses(413),
+    dependencies=VALIDATE_LIMIT,
+    responses=problem_responses(413, 503),
     openapi_extra=VALIDATE_OPENAPI,
 )
 async def validate_skill_archive(
     content: ArchiveUploadDep, _: CurrentUserIdDep, service: UserSkillsServiceDep
 ) -> ValidationReportView:
-    return service.validate_archive(content)
+    return await service.validate_archive(content)
 
 
 @skills_router.post(
@@ -143,11 +145,13 @@ async def validate_skill_archive(
     response_model=ValidationReportView,
     status_code=status.HTTP_200_OK,
     summary="Validate a skill draft and report its errors and warnings without saving anything",
+    dependencies=VALIDATE_LIMIT,
+    responses=problem_responses(503),
 )
 async def validate_skill_draft(
     body: SkillDraft, _: CurrentUserIdDep, service: UserSkillsServiceDep
 ) -> ValidationReportView:
-    return service.validate_draft(body)
+    return await service.validate_draft(body)
 
 
 @skills_router.get(
@@ -166,6 +170,7 @@ async def get_skill(skill_id: UUID, user_id: CurrentUserIdDep, service: UserSkil
     status_code=status.HTTP_202_ACCEPTED,
     summary="Save a new version of a skill; the previous passed version stays in use until the new one passes",
     dependencies=WRITE_LIMIT,
+    responses=problem_responses(409, 503),
 )
 async def update_skill(
     skill_id: UUID, body: SkillDraft, request: Request, user_id: CurrentUserIdDep, service: UserSkillsServiceDep
@@ -256,6 +261,7 @@ async def delete_skill(
     response_class=Response,
     status_code=status.HTTP_200_OK,
     summary="Export a skill as a .zip archive in Claude's layout",
+    dependencies=VALIDATE_LIMIT,
     responses={**ZIP_RESPONSE, **problem_responses(409)},
 )
 async def export_skill(

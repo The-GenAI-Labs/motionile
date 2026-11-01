@@ -6,6 +6,7 @@ from motionile.core.errors import (
     FieldError,
     NotFoundError,
     PayloadTooLargeError,
+    ServiceUnavailableError,
     ValidationAppError,
 )
 from motionile.modules.skills.validator import Finding
@@ -85,3 +86,23 @@ class SkillVersionNotFlaggedError(ConflictError):
 class SkillUploadTooLargeError(PayloadTooLargeError):
     default_code = "skill_upload_too_large"
     title = "The skill upload is too large"
+
+
+class SkillVersionLimitReachedError(ConflictError):
+    default_code = "skill_version_limit_reached"
+    title = "This skill has reached the number of versions you can keep"
+
+
+class SkillStorageLimitReachedError(ConflictError):
+    default_code = "skill_storage_limit_reached"
+    title = "You have reached the storage you can use for skills"
+
+
+class SkillValidationTimeoutError(ValidationAppError):
+    default_code = "skill_validation_timeout"
+    title = "The skill took too long to validate"
+
+
+class SkillValidationBusyError(ServiceUnavailableError):
+    default_code = "skill_validation_busy"
+    title = "Skill validation is busy, try again shortly"

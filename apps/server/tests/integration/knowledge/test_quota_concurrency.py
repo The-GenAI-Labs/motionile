@@ -13,7 +13,7 @@ from motionile.modules.knowledge.repository import SqlKnowledgeRepository
 from motionile.modules.knowledge.runtime import PlatformRuntimeSettings
 from motionile.modules.media import assets_for
 
-SECTIONS = 6
+SECTIONS = 600
 
 
 def article(label: str) -> bytes:

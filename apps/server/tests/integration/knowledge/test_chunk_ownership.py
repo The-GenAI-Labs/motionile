@@ -44,7 +44,7 @@ async def test_the_database_refuses_chunks_that_name_a_different_owner_than_thei
     with pytest.raises(IntegrityError, match="fk_rag_chunks_source_id_user_id_rag_sources"):
         async with knowledge_api.database.transaction() as session:
             await SqlKnowledgeRepository(session).replace_chunks(
-                UUID(source["id"]), knowledge_api.other_id, [new_chunk(0, dimensions)], "model"
+                UUID(source["id"]), knowledge_api.other_id, [new_chunk(1_000, dimensions)], "model"
             )
 
     assert (

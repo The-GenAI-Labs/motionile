@@ -1166,6 +1166,7 @@ def test_system_skills_have_no_owner_and_private_skills_have_one(connection: Con
             slug="orphan",
             name="Orphan",
             description="No owner.",
+            layer="style",
             visibility="private",
         )
     make_system_skill(connection)
@@ -1271,6 +1272,7 @@ def test_the_current_version_is_deferred_and_cleared_when_the_version_is_deleted
         slug="circular",
         name="Circular",
         description="Written in one transaction.",
+        layer="style",
         visibility="system",
         current_version_id=version_id,
     )

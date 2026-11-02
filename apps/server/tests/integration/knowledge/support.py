@@ -23,6 +23,7 @@ DELETE_STATEMENTS = (
     "DELETE FROM job_sources",
     "DELETE FROM rag_chunks",
     "DELETE FROM rag_sources",
+    "DELETE FROM jobs",
     "DELETE FROM assets WHERE kind = 'knowledge_document'",
     "DELETE FROM system_settings WHERE key LIKE 'knowledge.%' OR key LIKE 'rag.%' OR key LIKE 'search.%'",
 )

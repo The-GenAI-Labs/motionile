@@ -220,9 +220,23 @@ async def test_only_ready_sources_are_searched(knowledge_api: KnowledgeApi) -> N
     assert {passage.source_id for passage in result} == {ready}
 
 
+async def seed_job(api: KnowledgeApi, user: UUID) -> UUID:
+    job_id = new_id()
+    async with api.database.transaction() as session:
+        await session.execute(
+            text(
+                "INSERT INTO jobs (id, user_id, source, query, options, status, credits_estimated, credits_reserved, "
+                "completed_at) VALUES (:id, :user, 'query', 'How do tides work?', CAST('{}' AS jsonb), 'completed', "
+                "140, 140, now())"
+            ),
+            {"id": job_id, "user": user},
+        )
+    return job_id
+
+
 async def test_web_sources_are_visible_only_to_their_own_job_and_user(knowledge_api: KnowledgeApi) -> None:
     user, other = knowledge_api.primary_id, knowledge_api.other_id
-    job, other_job = new_id(), new_id()
+    job, other_job = await seed_job(knowledge_api, user), await seed_job(knowledge_api, user)
     web = await seed_source(knowledge_api, user, "Web page", [RARE], SeedOptions(job_id=job))
     library = await seed_source(knowledge_api, user, "Library", [PLANTS])
 

@@ -10,6 +10,7 @@ from motionile.core.db import Database
 
 ADMIN = "/v1/admin/skills"
 DELETE_STATEMENTS = (
+    "DELETE FROM job_skills",
     "DELETE FROM skills WHERE visibility IN ('system', 'private')",
     "DELETE FROM assets WHERE kind = 'skill_file'",
     "DELETE FROM audit_log WHERE action LIKE 'skills.%'",

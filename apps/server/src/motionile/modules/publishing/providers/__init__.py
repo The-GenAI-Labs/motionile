@@ -28,6 +28,7 @@ from motionile.modules.publishing.providers.base import (
     ValidationResult,
 )
 from motionile.modules.publishing.providers.blogger import BloggerProvider
+from motionile.modules.publishing.providers.devto import DevtoProvider
 from motionile.modules.publishing.providers.errors import (
     ClassifiedError,
     ErrorClass,
@@ -40,6 +41,11 @@ from motionile.modules.publishing.providers.errors import (
     failure_from_response,
     parse_retry_after,
 )
+from motionile.modules.publishing.providers.facebook import FacebookProvider
+from motionile.modules.publishing.providers.ghost import GhostProvider
+from motionile.modules.publishing.providers.hashnode import HashnodeProvider
+from motionile.modules.publishing.providers.instagram import InstagramProvider
+from motionile.modules.publishing.providers.linkedin import LinkedInProvider
 from motionile.modules.publishing.providers.registry import (
     ProviderAlreadyRegisteredError,
     ProviderFactory,
@@ -48,6 +54,10 @@ from motionile.modules.publishing.providers.registry import (
     provider_registry,
 )
 from motionile.modules.publishing.providers.sites import InvalidSiteUrlError, normalize_site_url
+from motionile.modules.publishing.providers.threads import ThreadsProvider
+from motionile.modules.publishing.providers.tiktok import TikTokProvider
+from motionile.modules.publishing.providers.wordpress import WordpressProvider
+from motionile.modules.publishing.providers.x import XProvider
 from motionile.modules.publishing.providers.youtube import YouTubeProvider
 
 __all__ = [
@@ -63,11 +73,17 @@ __all__ = [
     "ConnectRequest",
     "ConnectResult",
     "CredentialField",
+    "DevtoProvider",
     "ErrorClass",
     "ErrorClassification",
     "ErrorRule",
+    "FacebookProvider",
+    "GhostProvider",
+    "HashnodeProvider",
+    "InstagramProvider",
     "InvalidSiteUrlError",
     "JsonValue",
+    "LinkedInProvider",
     "MediaSource",
     "MediaStream",
     "OAuthPublisherProvider",
@@ -88,9 +104,13 @@ __all__ = [
     "Stage",
     "StatusQuery",
     "StatusResult",
+    "ThreadsProvider",
+    "TikTokProvider",
     "TokenSet",
     "UploadHandle",
     "ValidationResult",
+    "WordpressProvider",
+    "XProvider",
     "YouTubeProvider",
     "classify_status",
     "failure_from_response",

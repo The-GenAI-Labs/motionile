@@ -9,9 +9,11 @@ from motionile.core.errors import AppError, problem_responses
 from motionile.core.ratelimit.limiter import rate_limit
 from motionile.modules.audit import context_from_request
 from motionile.modules.auth import OAuthPrincipalDep, enforce_csrf
+from motionile.modules.publishing.connection_catalog import connection_views
 from motionile.modules.publishing.dependencies import AccountsServiceDep, CurrentUserIdDep
 from motionile.modules.publishing.domain import Platform
 from motionile.modules.publishing.oauth import result_url
+from motionile.modules.publishing.providers import provider_registry
 from motionile.modules.publishing.schemas import (
     AccountListQuery,
     AccountPage,
@@ -19,6 +21,7 @@ from motionile.modules.publishing.schemas import (
     ConnectWithKeyRequest,
     OAuthStartRequest,
     OAuthStartView,
+    PlatformConnectionList,
     SelectionChoiceRequest,
     SelectionResultView,
     SelectionView,

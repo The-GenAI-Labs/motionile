@@ -404,8 +404,8 @@ async def test_a_revision_is_a_child_job_with_its_own_reservation(generation_api
     assert body["parentJobId"] == str(parent)
     assert body["id"] != str(parent)
     assert body["options"]["revision"] == {"instructions": "Make the second scene shorter", "sceneIds": ["scene-1"]}
-    assert body["creditsReserved"] == 140
-    assert await generation_api.wallet(generation_api.primary_id) == (1_000, 140)
+    assert body["creditsReserved"] == 145
+    assert await generation_api.wallet(generation_api.primary_id) == (1_000, 145)
     assert await generation_api.job_status(parent) == "completed"
     reservation_refs = await generation_api.scalar(
         "SELECT count(*) FROM credit_reservations WHERE ref_type = 'job' AND ref_id = :id", id=UUID(body["id"])

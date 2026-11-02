@@ -19,7 +19,7 @@ def test_publishing_is_unconfigured_by_default() -> None:
 
     assert settings.credentials_for("youtube") is None
     assert settings.incomplete_clients() == []
-    assert settings.graph_api_version == "v23.0"
+    assert settings.graph_api_version == "v26.0"
     assert settings.youtube_api_audited is False
     assert settings.tiktok_api_audited is False
     assert settings.pull_url_ttl_seconds == 3_600
@@ -45,8 +45,6 @@ def test_every_oauth_platform_resolves_its_own_client() -> None:
         linkedin_pages_client_secret=SecretStr("li-pages-secret"),
         facebook_app_id="fb",
         facebook_app_secret=SecretStr("fb-secret"),
-        instagram_app_id="ig",
-        instagram_app_secret=SecretStr("ig-secret"),
         threads_app_id="th",
         threads_app_secret=SecretStr("th-secret"),
         x_client_id="x",
@@ -64,7 +62,7 @@ def test_every_oauth_platform_resolves_its_own_client() -> None:
         "linkedin": "li",
         "linkedin_pages": "li-pages",
         "facebook": "fb",
-        "instagram": "ig",
+        "instagram": "fb",
         "threads": "th",
         "x": "x",
         "tiktok": "tt",

@@ -18,7 +18,9 @@ OAUTH_SCOPES: Mapping[Platform, Mapping[str, tuple[str, ...]]] = {
         DEFAULT_VARIANT: ("openid", "profile", "w_member_social"),
         PAGES_VARIANT: ("rw_organization_admin", "w_organization_social", "r_organization_social"),
     },
-    Platform.INSTAGRAM: {DEFAULT_VARIANT: ("instagram_business_basic", "instagram_business_content_publish")},
+    Platform.INSTAGRAM: {
+        DEFAULT_VARIANT: ("instagram_basic", "instagram_content_publish", "pages_show_list", "pages_read_engagement")
+    },
     Platform.FACEBOOK: {DEFAULT_VARIANT: ("pages_show_list", "pages_read_engagement", "pages_manage_posts")},
     Platform.THREADS: {DEFAULT_VARIANT: ("threads_basic", "threads_content_publish")},
     Platform.X: {
@@ -38,4 +40,6 @@ def scopes_for(platform: Platform, variant: str = DEFAULT_VARIANT) -> tuple[str,
 def client_key_for(platform: Platform, variant: str = DEFAULT_VARIANT) -> str:
     if platform is Platform.LINKEDIN and variant == PAGES_VARIANT:
         return "linkedin_pages"
+    if platform is Platform.INSTAGRAM:
+        return Platform.FACEBOOK.value
     return platform.value

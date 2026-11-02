@@ -46,7 +46,7 @@ PUBLISHING_CLIENT_GROUPS: dict[str, str] = {
     "linkedin": "linkedin",
     "linkedin_pages": "linkedin_pages",
     "facebook": "facebook",
-    "instagram": "instagram",
+    "instagram": "facebook",
     "threads": "threads",
     "x": "x",
     "tiktok": "tiktok",
@@ -256,7 +256,7 @@ class CorsSettings(GroupSettings):
 
     allowed_origins: Annotated[tuple[str, ...], NoDecode] = ("http://localhost:3000",)
     max_age_seconds: int = Field(default=600, ge=0, le=86_400)
-    origin_guard_exempt_prefixes: Annotated[tuple[str, ...], NoDecode] = ("/v1/webhooks",)
+    origin_guard_exempt_prefixes: Annotated[tuple[str, ...], NoDecode] = ("/v1/webhooks", "/v1/publishing/callbacks")
 
     @field_validator("allowed_origins", "origin_guard_exempt_prefixes", mode="before")
     @classmethod
@@ -739,7 +739,7 @@ class PublishingSettings(GroupSettings):
 
     oauth_redirect_base: OptionalText = None
     test_origins: Annotated[tuple[str, ...], NoDecode] = ()
-    graph_api_version: str = Field(default="v23.0", pattern=GRAPH_API_VERSION_PATTERN)
+    graph_api_version: str = Field(default="v26.0", pattern=GRAPH_API_VERSION_PATTERN)
     youtube_api_audited: bool = False
     tiktok_api_audited: bool = False
     pull_url_ttl_seconds: int = Field(default=3_600, ge=300, le=21_600)
@@ -751,8 +751,6 @@ class PublishingSettings(GroupSettings):
     linkedin_pages_client_secret: OptionalSecret = None
     facebook_app_id: OptionalText = None
     facebook_app_secret: OptionalSecret = None
-    instagram_app_id: OptionalText = None
-    instagram_app_secret: OptionalSecret = None
     threads_app_id: OptionalText = None
     threads_app_secret: OptionalSecret = None
     x_client_id: OptionalText = None
@@ -795,12 +793,6 @@ class PublishingSettings(GroupSettings):
                 "PUBLISHING_FACEBOOK_APP_SECRET",
                 self.facebook_app_id,
                 self.facebook_app_secret,
-            ),
-            "instagram": ClientPair(
-                "PUBLISHING_INSTAGRAM_APP_ID",
-                "PUBLISHING_INSTAGRAM_APP_SECRET",
-                self.instagram_app_id,
-                self.instagram_app_secret,
             ),
             "threads": ClientPair(
                 "PUBLISHING_THREADS_APP_ID",

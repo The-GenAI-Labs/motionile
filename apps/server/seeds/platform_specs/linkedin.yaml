@@ -1,0 +1,49 @@
+revision: 1
+platform: linkedin
+display_name: LinkedIn
+kind: oauth
+content_kind: video
+aspects:
+  - "16:9"
+  - "1:1"
+  - "9:16"
+min_duration_ms: 3000
+max_duration_ms: 1800000
+max_size_bytes: 500000000
+caption_max_chars: 3000
+title_max_chars: 200
+hashtag_max: null
+counting_method: characters
+rate_limit_per_hour: 500
+rate_limit_per_day: 10000
+account_limit_per_day: 15
+required_settings:
+  - visibility
+api_version: "202610"
+metadata:
+  source_urls:
+    - https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api?view=li-lms-2026-10
+    - https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api?view=li-lms-2026-10
+    - https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/post-api-schema?view=li-lms-2026-10
+    - https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/little-text-format
+    - https://learn.microsoft.com/en-us/linkedin/marketing/versioning
+    - https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow
+    - https://learn.microsoft.com/en-us/linkedin/shared/authentication/programmatic-refresh-tokens
+    - https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin-v2
+    - https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/share-on-linkedin
+    - https://learn.microsoft.com/en-us/linkedin/marketing/community-management/organizations/organization-access-control-by-role
+    - https://learn.microsoft.com/en-us/linkedin/shared/api-guide/concepts/rate-limits
+    - https://learn.microsoft.com/en-us/linkedin/shared/api-guide/concepts/error-handling
+    - https://www.linkedin.com/help/lms/answer/a424737/video-ads-advertising-specifications
+  verified_on: 2026-11-02
+  notes:
+    - Every call sends Linkedin-Version 202610 and X-Restli-Protocol-Version 2.0.0. Version 202511 sunsets on 2026-11-16 and a missing or deprecated header makes the API answer an error or HTTP 426. Bump api_version here before the pinned version leaves its support window of at least one year.
+    - The legacy ugcPosts and assets endpoints are not used. Posts API and Videos API replace them.
+    - Videos are MP4 between 3 seconds and 30 minutes and between 75 KB and 500 MB. The Videos API page also says 5 GB in a field table. Motionile stays under the 500 MB prose limit and treats MB as 10^6 bytes. Organic codec rules are not published, the video advertising specification page lists H.264 with AAC at under 30 frames per second.
+    - The post text limit of 3000 characters comes from LinkedIn help, not from the API reference, and its counting rule for the API is not documented, so code points are counted. title_max_chars is a conservative Motionile limit. No hashtag limit is documented.
+    - Commentary uses the little text format. The characters | { } @ [ ] ( ) < > hash backslash * _ ~ are escaped with a backslash on every post, and hashtags are appended as plain words.
+    - Access tokens last 60 days. Refresh tokens exist only for approved partner applications, so a self-serve Share on LinkedIn application cannot refresh, the account is marked expired before the token ends and the member must reconnect. Changing the scope set invalidates earlier tokens.
+    - No revoke endpoint is documented, disconnecting deletes the stored tokens and the member can remove the application in LinkedIn settings.
+    - Rate limits are not published per endpoint. The only published figures are 150 requests per member per day and 100000 per application per day, from the 2023 Share on LinkedIn page. account_limit_per_day assumes about ten API calls per publication. rate_limit_per_hour and rate_limit_per_day are conservative Motionile limits. Read the real numbers in the developer portal analytics tab after one test call.
+    - A member post cannot be looked up again because listing a member's posts needs the restricted r_member_social scope, so a timeout during post creation stays unknown for the user to resolve. Page posts are matched through the r_organization_social scope.
+    - Posting as a page needs w_organization_social, a page administrator role and LinkedIn approval for the Community Management product, which the fetched pages do not describe. The member behind sub is assumed to map to urn:li:person:sub, verify with one live test post. The Organization Lookup call used for page names is not covered by the fetched pages.

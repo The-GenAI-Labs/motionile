@@ -134,6 +134,7 @@ describe("phase 8 navigation", () => {
       "/settings/profile",
       "/settings/voices",
       "/settings/memory",
+      "/settings/connections",
       "/settings/security",
     ]);
     render(
@@ -152,6 +153,6 @@ describe("phase 8 navigation", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Profile", "Voices", "Memory", "Security"]);
+    ).toEqual(["Profile", "Voices", "Memory", "Connections", "Security"]);
   });
 });

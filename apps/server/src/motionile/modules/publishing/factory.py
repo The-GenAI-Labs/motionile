@@ -21,7 +21,7 @@ from motionile.modules.publishing.spec_service import SpecSeeder, SpecsService
 from motionile.modules.publishing.vault import CredentialVault
 
 PUBLISHING_READ_TIMEOUT_SECONDS = 60.0
-META_PLATFORMS = frozenset({Platform.FACEBOOK, Platform.INSTAGRAM, Platform.THREADS})
+GRAPH_PLATFORMS = frozenset({Platform.FACEBOOK, Platform.INSTAGRAM})
 
 
 def vault_for(resources: Resources) -> CredentialVault:
@@ -58,7 +58,7 @@ def config_for(resources: Resources, platform: Platform, variant: str) -> Provid
         platform=platform,
         client=ClientCredentials(credentials.client_id, credentials.client_secret) if credentials is not None else None,
         redirect_uri=redirect_uri_for(settings.publishing_redirect_base, platform),
-        api_version=publishing.graph_api_version if platform in META_PLATFORMS else None,
+        api_version=publishing.graph_api_version if platform in GRAPH_PLATFORMS else None,
         audited=audited,
         pull_url_ttl=timedelta(seconds=publishing.pull_url_ttl_seconds),
     )

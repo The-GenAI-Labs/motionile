@@ -26,6 +26,7 @@ from motionile.modules.publishing.dependencies import get_accounts_service, get_
 from motionile.modules.publishing.providers import AccountIdentity
 
 EXPECTED = {
+    ("GET", "/publishing/platforms"): ("publishing_list_connectable_platforms", 200, None),
     ("GET", "/publishing/accounts"): ("publishing_list_accounts", 200, None),
     ("POST", "/publishing/accounts"): ("publishing_connect_account_with_key", 201, "rate_limit_publishing_write"),
     ("POST", "/publishing/accounts/{account_id}/validate"): (

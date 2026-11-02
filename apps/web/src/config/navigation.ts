@@ -140,6 +140,7 @@ export const settingsNavigation = [
   { title: "Profile", href: "/settings/profile" },
   { title: "Voices", href: "/settings/voices" },
   { title: "Memory", href: "/settings/memory" },
+  { title: "Connections", href: "/settings/connections" },
   { title: "Security", href: "/settings/security" },
 ] as const satisfies readonly SettingsLink[];
 

@@ -100,6 +100,29 @@ class SelectionResultView(ResponseModel):
     accounts: list[AccountView]
 
 
+class CredentialFieldView(ResponseModel):
+    name: str
+    label: str
+    secret: bool
+    required: bool
+    max_length: int
+    help: str | None = None
+    help_url: str | None = None
+
+
+class PlatformConnectionView(ResponseModel):
+    platform: Platform
+    kind: ConnectionKind
+    content_kind: ContentKind
+    variants: list[str]
+    selects_account: bool
+    credential_fields: list[CredentialFieldView]
+
+
+class PlatformConnectionList(ResponseModel):
+    items: list[PlatformConnectionView]
+
+
 class PlatformSpecView(ResponseModel):
     platform: Platform
     display_name: str

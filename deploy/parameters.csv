@@ -125,7 +125,7 @@ VOICES_CONSENT_MIN_SECONDS,owner,no,Minimum consent recording duration in second
 VOICES_CONSENT_MAX_SECONDS,owner,no,Maximum consent recording duration in seconds; defaults to 30
 VOICES_ATTEMPT_TTL_SECONDS,owner,no,Lifetime of a voice clone attempt in seconds; defaults to 3600 and may not exceed 3600
 PUBLISHING_OAUTH_REDIRECT_BASE,owner,no,HTTPS origin that platform OAuth redirect addresses are built from; defaults to AUTH_API_ORIGIN
-PUBLISHING_GRAPH_API_VERSION,owner,no,Meta Graph API version used for Facebook Instagram and Threads; defaults to v26.0
+PUBLISHING_GRAPH_API_VERSION,owner,no,Meta Graph API version used for Facebook Pages and Instagram (Threads is pinned to its own v1.0 path); defaults to v26.0
 PUBLISHING_YOUTUBE_API_AUDITED,owner,no,Set to true after the YouTube API compliance audit passes; until then uploads are forced private; defaults to false
 PUBLISHING_TIKTOK_API_AUDITED,owner,no,Set to true after the TikTok Direct Post audit passes; until then posts are forced private; defaults to false
 PUBLISHING_PULL_URL_TTL_SECONDS,owner,no,Lifetime in seconds of the signed video address given to platforms that pull the file from 300 to 21600; defaults to 3600

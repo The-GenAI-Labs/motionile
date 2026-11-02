@@ -28,9 +28,19 @@ from motionile.modules.publishing.exceptions import (
     AccountNotConnectedError,
     AccountNotFoundError,
     CredentialsUnreadableError,
+    JobNotPublishableError,
     PlatformNotConfiguredError,
     PlatformNotEnabledError,
     PlatformSpecNotFoundError,
+    PublicationInsufficientCreditsError,
+    PublicationInvalidError,
+    PublicationNotCancellableError,
+    PublicationNotEditableError,
+    PublicationNotFoundError,
+    PublicationNotPublishableError,
+    PublicationTargetNotFoundError,
+    TargetNotResolvableError,
+    TargetNotRetryableError,
 )
 from motionile.modules.publishing.factory import (
     accounts_service_for,
@@ -46,6 +56,15 @@ from motionile.modules.publishing.models import (
     Publication,
     PublicationTarget,
 )
+from motionile.modules.publishing.monitor_router import publishing_monitor_router
+from motionile.modules.publishing.publication_dependencies import (
+    AdminPublishingDep,
+    PublicationsServiceDep,
+    PublishFlowDep,
+)
+from motionile.modules.publishing.publication_router import publications_router
+from motionile.modules.publishing.publication_service import PublicationsService
+from motionile.modules.publishing.publish_flow import PublishFlow
 from motionile.modules.publishing.router import publishing_router
 from motionile.modules.publishing.scopes import OAUTH_SCOPES, scopes_for
 from motionile.modules.publishing.service import AccountsService
@@ -56,7 +75,10 @@ from motionile.modules.publishing.spec_model import (
     load_spec_directory,
 )
 from motionile.modules.publishing.spec_service import SeedReport, SpecSeeder, SpecsService
+from motionile.modules.publishing.subscribers import register_subscribers
 from motionile.modules.publishing.vault import CredentialVault, SealedCredentials
+
+register_subscribers()
 
 __all__ = [
     "API_KEY_PLATFORMS",
@@ -73,6 +95,7 @@ __all__ = [
     "AccountStatus",
     "AccountsService",
     "AccountsServiceDep",
+    "AdminPublishingDep",
     "ConnectedAccount",
     "ConnectionKind",
     "ContentKind",
@@ -80,6 +103,7 @@ __all__ = [
     "CredentialVault",
     "CredentialsUnreadableError",
     "InvalidTransitionError",
+    "JobNotPublishableError",
     "Platform",
     "PlatformNotConfiguredError",
     "PlatformNotEnabledError",
@@ -87,8 +111,19 @@ __all__ = [
     "PlatformSpecNotFoundError",
     "PlatformSpecSeed",
     "Publication",
+    "PublicationInsufficientCreditsError",
+    "PublicationInvalidError",
+    "PublicationNotCancellableError",
+    "PublicationNotEditableError",
+    "PublicationNotFoundError",
+    "PublicationNotPublishableError",
     "PublicationStatus",
     "PublicationTarget",
+    "PublicationTargetNotFoundError",
+    "PublicationsService",
+    "PublicationsServiceDep",
+    "PublishFlow",
+    "PublishFlowDep",
     "SealedCredentials",
     "SeedReport",
     "SpecMetadata",
@@ -96,6 +131,8 @@ __all__ = [
     "SpecSeeder",
     "SpecsService",
     "SpecsServiceDep",
+    "TargetNotResolvableError",
+    "TargetNotRetryableError",
     "TargetResolution",
     "TargetStatus",
     "accounts_service_for",
@@ -106,7 +143,9 @@ __all__ = [
     "exceeds",
     "http_for",
     "load_spec_directory",
+    "publications_router",
     "publishing_admin_router",
+    "publishing_monitor_router",
     "publishing_router",
     "require_publication_transition",
     "require_target_transition",

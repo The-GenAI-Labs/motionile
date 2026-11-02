@@ -466,15 +466,26 @@ export class Creator {
 
   async waitForJob(jobId: string, statuses: string[], timeout = PLANNING_TIMEOUT_MS): Promise<Job> {
     let latest: Job | undefined;
-    await expect
-      .poll(
-        async () => {
-          latest = await this.fetchJob(jobId);
-          return statuses.includes(latest.status) || TERMINAL_JOB_STATUSES.includes(latest.status);
+    try {
+      await expect
+        .poll(
+          async () => {
+            latest = await this.fetchJob(jobId);
+            return (
+              statuses.includes(latest.status) || TERMINAL_JOB_STATUSES.includes(latest.status)
+            );
+          },
+          { timeout, intervals: [500, 1000, 2000] },
+        )
+        .toBe(true);
+    } catch (error) {
+      throw new Error(
+        `Job ${jobId} did not reach ${statuses.join(" or ")}: ${JSON.stringify(latest)}`,
+        {
+          cause: error,
         },
-        { timeout, intervals: [500, 1000, 2000] },
-      )
-      .toBe(true);
+      );
+    }
     if (latest === undefined) throw new Error("The job was never read");
     expect(statuses, JSON.stringify(latest)).toContain(latest.status);
     return latest;

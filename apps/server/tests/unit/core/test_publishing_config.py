@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from pydantic import SecretStr, ValidationError
 from tests.fakes.settings import STRONG_SECRET, deployed_settings
@@ -162,3 +164,57 @@ def test_secrets_are_not_echoed_in_validation_errors() -> None:
     assert "never-print-this-secret" not in repr(
         PublishingSettings(x_client_secret=SecretStr("never-print-this-secret"))
     )
+
+
+REPOSITORY = Path(__file__).resolve().parents[5]
+ENV_EXAMPLES = (REPOSITORY / ".env.example", REPOSITORY / "apps" / "server" / ".env.example")
+PUBLISHING_VARIABLES = {f"PUBLISHING_{field.upper()}" for field in PublishingSettings.model_fields}
+
+
+def example_values(path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("PUBLISHING_"):
+            name, _, value = line.partition("=")
+            values[name] = value
+    return values
+
+
+@pytest.mark.parametrize("path", ENV_EXAMPLES)
+def test_the_environment_examples_list_every_publishing_setting_with_its_default(
+    path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    values = example_values(path)
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+
+    from_example = PublishingSettings()
+    for name in values:
+        monkeypatch.delenv(name)
+
+    assert set(values) == PUBLISHING_VARIABLES
+    assert from_example == PublishingSettings()
+
+
+def parameter_rows() -> dict[str, list[str]]:
+    lines = (REPOSITORY / "deploy" / "parameters.csv").read_text(encoding="utf-8").splitlines()[1:]
+    return {line.split(",")[0]: line.split(",") for line in lines}
+
+
+def test_the_parameter_catalog_lists_every_deployed_publishing_variable_as_an_optional_owner_parameter() -> None:
+    rows = parameter_rows()
+
+    for name in PUBLISHING_VARIABLES - {"PUBLISHING_TEST_ORIGINS"}:
+        assert len(rows[name]) == 4, name
+        assert rows[name][1:3] == ["owner", "no"], name
+    assert "PUBLISHING_TEST_ORIGINS" not in rows
+
+
+def test_the_compose_files_pass_the_publishing_variables_to_the_application() -> None:
+    base = (REPOSITORY / "deploy" / "compose.yml").read_text(encoding="utf-8")
+    production = (REPOSITORY / "deploy" / "compose.prod.yml").read_text(encoding="utf-8")
+
+    for name in PUBLISHING_VARIABLES:
+        assert f"{name}: ${{{name}:-}}" in base
+    assert 'PUBLISHING_TEST_ORIGINS: ""' in production
+    assert "*publishing-environment" in base

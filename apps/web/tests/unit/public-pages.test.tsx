@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import type { Metadata } from "next";
 import type { ComponentType } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as about from "@/app/(public)/about/page";
 import * as contact from "@/app/(public)/contact/page";
@@ -12,6 +12,14 @@ import * as terms from "@/app/(public)/legal/terms/page";
 import * as home from "@/app/(public)/page";
 import * as pricing from "@/app/(public)/pricing/page";
 import { PricingContent } from "@/features/billing/components/pricing-content";
+
+const navigation = vi.hoisted(() => ({ params: new URLSearchParams() }));
+
+vi.mock("next/navigation", () => ({ useSearchParams: () => navigation.params }));
+
+beforeEach(() => {
+  navigation.params = new URLSearchParams();
+});
 
 interface PageModule {
   default: ComponentType;
@@ -123,7 +131,10 @@ describe("public pages", () => {
     for (const heading of [
       /What you can delete/,
       /How to request deletion/,
+      /Disconnecting an account in Motionile/,
       /Removing Motionile from a connected platform/,
+      /Deletion requests from Meta, TikTok and Google/,
+      /Checking a deletion request/,
       /What we retain and why/,
       /Grievance Officer/,
     ]) {
@@ -145,6 +156,101 @@ describe("public pages", () => {
       /anonymised/,
       /backup retention period/,
     ]) {
+      expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("tells the user how to disconnect each kind of platform", () => {
+    render(<dataDeletion.default />);
+
+    expect(screen.getAllByRole("link", { name: "Settings → Connections" })[0]).toHaveAttribute(
+      "href",
+      "/settings/connections",
+    );
+    expect(screen.getAllByRole("link", { name: "Google security settings" })[0]).toHaveAttribute(
+      "href",
+      "https://myaccount.google.com/connections",
+    );
+    for (const text of [
+      /Facebook:/,
+      /Instagram:/,
+      /Threads:/,
+      /TikTok:/,
+      /LinkedIn:/,
+      /DEV Community, Hashnode, WordPress and Ghost:/,
+      /signed data deletion request/,
+    ]) {
+      expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("shows the confirmation code from a deletion status link", () => {
+    navigation.params = new URLSearchParams({ code: "mo_del_7Gk2-pQ9x" });
+    render(<dataDeletion.default />);
+
+    const status = screen.getByRole("region", { name: "Deletion request status" });
+    expect(within(status).getByText("mo_del_7Gk2-pQ9x")).toBeInTheDocument();
+    expect(within(status).getByRole("link", { name: "privacy@motionile.com" })).toHaveAttribute(
+      "href",
+      "mailto:privacy@motionile.com",
+    );
+  });
+
+  it("shows no status without a code and refuses a malformed one", () => {
+    const { unmount } = render(<dataDeletion.default />);
+    expect(
+      screen.queryByRole("region", { name: "Deletion request status" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    unmount();
+
+    navigation.params = new URLSearchParams({ code: "<script>alert(1)</script>" });
+    render(<dataDeletion.default />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("does not look right");
+    expect(screen.queryByText(/<script>/)).not.toBeInTheDocument();
+  });
+
+  it("makes the YouTube API Services statements in the privacy policy", () => {
+    render(<privacy.default />);
+
+    expect(screen.getByText(/uses YouTube API Services/)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "YouTube Terms of Service" })[0]).toHaveAttribute(
+      "href",
+      "https://www.youtube.com/t/terms",
+    );
+    expect(screen.getAllByRole("link", { name: "Google Privacy Policy" })[0]).toHaveAttribute(
+      "href",
+      "https://policies.google.com/privacy",
+    );
+    expect(screen.getAllByRole("link", { name: "Google security settings" })[0]).toHaveAttribute(
+      "href",
+      "https://myaccount.google.com/connections",
+    );
+    expect(
+      screen.getByRole("link", { name: "Google API Services User Data Policy" }),
+    ).toHaveAttribute("href", "https://developers.google.com/terms/api-services-user-data-policy");
+    for (const text of [
+      /Limited Use requirements/,
+      /AES-256-GCM/,
+      /only after you review it and press publish/,
+    ]) {
+      expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("asks users who connect YouTube to accept the YouTube Terms of Service", () => {
+    render(<terms.default />);
+
+    expect(screen.getByRole("link", { name: "YouTube Terms of Service" })).toHaveAttribute(
+      "href",
+      "https://www.youtube.com/t/terms",
+    );
+    expect(screen.getByRole("link", { name: "Settings → Connections" })).toHaveAttribute(
+      "href",
+      "/settings/connections",
+    );
+    for (const text of [/Only when you ask\./, /Platform terms\./, /No affiliation\./]) {
       expect(screen.getAllByText(text).length).toBeGreaterThan(0);
     }
   });

@@ -751,6 +751,7 @@ class PublishingSettings(GroupSettings):
     linkedin_pages_client_secret: OptionalSecret = None
     facebook_app_id: OptionalText = None
     facebook_app_secret: OptionalSecret = None
+    facebook_login_config_id: OptionalText = None
     threads_app_id: OptionalText = None
     threads_app_secret: OptionalSecret = None
     x_client_id: OptionalText = None

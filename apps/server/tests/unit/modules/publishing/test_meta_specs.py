@@ -31,6 +31,7 @@ async def resources() -> AsyncIterator[Resources]:
             publishing=PublishingSettings(
                 facebook_app_id="meta-app",
                 facebook_app_secret=SecretStr("meta-secret"),
+                facebook_login_config_id="config-1",
                 threads_app_id="threads-app",
                 threads_app_secret=SecretStr("threads-secret"),
             ),
@@ -80,6 +81,7 @@ def test_instagram_is_built_on_facebook_login_with_the_shared_meta_app(resources
     assert instagram.client is not None
     assert instagram.client.client_id == "meta-app"
     assert instagram.api_version == facebook.api_version == "v26.0"
+    assert instagram.login_config_id == facebook.login_config_id == "config-1"
     assert instagram.redirect_uri == "https://api.motionile.test/v1/publishing/oauth/instagram/callback"
     assert set(scopes_for(Platform.INSTAGRAM)) == {
         "instagram_basic",
@@ -97,4 +99,5 @@ def test_threads_uses_its_own_app_and_its_own_api_version(resources: Resources) 
     assert threads.client is not None
     assert threads.client.client_id == "threads-app"
     assert threads.api_version is None
+    assert threads.login_config_id is None
     assert scopes_for(Platform.THREADS) == ("threads_basic", "threads_content_publish")

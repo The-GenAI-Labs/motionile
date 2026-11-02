@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import timedelta
 from uuid import UUID
 
@@ -125,6 +126,19 @@ def test_the_graph_version_can_be_overridden_by_the_configuration() -> None:
     url = provider.authorization_url(AuthorizationRequest(state="s", redirect_uri=REDIRECT_URI, scopes=SCOPES))
 
     assert "/v25.0/dialog/oauth" in url
+
+
+def test_a_login_configuration_replaces_the_scopes_in_the_dialog() -> None:
+    provider, _ = build(FacebookProvider, GraphScript())
+    provider.config = replace(provider.config, login_config_id="config-77")
+
+    url = httpx.URL(
+        provider.authorization_url(AuthorizationRequest(state="s", redirect_uri=REDIRECT_URI, scopes=SCOPES))
+    )
+
+    assert url.params["config_id"] == "config-77"
+    assert "scope" not in url.params
+    assert url.params["response_type"] == "code"
 
 
 async def test_connecting_upgrades_the_token_and_stores_the_page_token_of_each_publishable_page() -> None:

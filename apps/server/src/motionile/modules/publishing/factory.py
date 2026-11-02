@@ -59,6 +59,7 @@ def config_for(resources: Resources, platform: Platform, variant: str) -> Provid
         client=ClientCredentials(credentials.client_id, credentials.client_secret) if credentials is not None else None,
         redirect_uri=redirect_uri_for(settings.publishing_redirect_base, platform),
         api_version=publishing.graph_api_version if platform in GRAPH_PLATFORMS else None,
+        login_config_id=publishing.facebook_login_config_id if platform in GRAPH_PLATFORMS else None,
         audited=audited,
         pull_url_ttl=timedelta(seconds=publishing.pull_url_ttl_seconds),
     )

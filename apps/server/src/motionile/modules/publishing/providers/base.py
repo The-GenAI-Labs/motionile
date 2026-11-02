@@ -88,6 +88,7 @@ class ProviderConfig:
     client: ClientCredentials | None = None
     redirect_uri: str | None = None
     api_version: str | None = None
+    login_config_id: str | None = None
     audited: bool = False
     pull_url_ttl: timedelta = timedelta(hours=1)
 

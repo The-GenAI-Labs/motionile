@@ -98,16 +98,17 @@ def require_client(config: ProviderConfig) -> ClientCredentials:
 
 
 def facebook_authorization_url(config: ProviderConfig, request: AuthorizationRequest) -> str:
-    query = urlencode(
-        {
-            "client_id": require_client(config).client_id,
-            "redirect_uri": request.redirect_uri,
-            "state": request.state,
-            "scope": ",".join(request.scopes),
-            "response_type": "code",
-        }
-    )
-    return f"{DIALOG_ORIGIN}/{graph_version(config)}/dialog/oauth?{query}"
+    parameters = {
+        "client_id": require_client(config).client_id,
+        "redirect_uri": request.redirect_uri,
+        "state": request.state,
+        "response_type": "code",
+    }
+    if config.login_config_id:
+        parameters["config_id"] = config.login_config_id
+    else:
+        parameters["scope"] = ",".join(request.scopes)
+    return f"{DIALOG_ORIGIN}/{graph_version(config)}/dialog/oauth?{urlencode(parameters)}"
 
 
 def authorization_inputs(request: ConnectRequest) -> tuple[str, str]:

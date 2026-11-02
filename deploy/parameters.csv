@@ -137,6 +137,7 @@ PUBLISHING_LINKEDIN_PAGES_CLIENT_ID,owner,no,Client ID of the LinkedIn app for o
 PUBLISHING_LINKEDIN_PAGES_CLIENT_SECRET,owner,no,Client secret of the LinkedIn app for organisation Pages
 PUBLISHING_FACEBOOK_APP_ID,owner,no,Meta app ID shared by the Facebook Pages and Instagram connectors (Facebook Login); set together with its secret
 PUBLISHING_FACEBOOK_APP_SECRET,owner,no,Meta app secret shared by the Facebook Pages and Instagram connectors; also verifies Meta deauthorize and data deletion callbacks
+PUBLISHING_FACEBOOK_LOGIN_CONFIG_ID,owner,no,Facebook Login for Business configuration ID for Pages and Instagram; when set the login dialog uses it instead of requesting scopes
 PUBLISHING_THREADS_APP_ID,owner,no,Threads app ID; set together with its secret
 PUBLISHING_THREADS_APP_SECRET,owner,no,Threads app secret; also verifies Threads uninstall and delete callbacks
 PUBLISHING_X_CLIENT_ID,owner,no,X OAuth 2.0 client ID; set together with its secret

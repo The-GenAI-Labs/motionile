@@ -36,12 +36,12 @@ Read [`conventions.md`](conventions.md) first; this file assumes it. Diagrams li
 | Billing and credits      | `products`, `billing_customers`, `orders`, `payments`, `subscriptions`, `refunds`, `webhook_events`, `billing_reconciliation_runs`, `credit_wallets`, `credit_lots`, `credit_reservations`, `credit_ledger`, `usage_records` | 7     |
 | Media and voices         | `assets`, `renders`, `renditions`, `tts_cache`, `music_tracks`, `voices`, `voice_consents`                                                                                                                                   | 8     |
 | Generation               | `jobs`, `storyboards`, `scenes`, `job_events`, `share_links`, `prompt_templates`, `prompt_versions`, `eval_runs`                                                                                                             | 9     |
-| Skills                   | `skills`, `skill_versions`, `skill_files`, `skill_embeddings` (only system skills exist in this phase)                                                                                                                       | 9     |
-| Memory and RAG           | `job_skills`, `memories`, `rag_sources`, `rag_chunks`                                                                                                                                                                        | 10    |
+| Skills                   | `skills`, `skill_versions`, `skill_files`, `skill_embeddings` (system skills in Phase 9; Phase 10 adds user-owned skills and extends the first two tables)                                                                   | 9     |
+| Memory and RAG           | `job_skills`, `job_feedback`, `job_memories`, `job_sources`, `memories`, `rag_sources`, `rag_chunks`                                                                                                                         | 10    |
 | Publishing               | `platform_specs`, `connected_accounts`, `account_credentials`, `publications`, `publication_targets`                                                                                                                         | 11    |
 | Integrations             | `api_keys`, `mcp_clients`, `mcp_grants`                                                                                                                                                                                      | 12    |
 
-`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills` is an addition explained under its table.
+`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills`, `job_feedback`, `job_memories` and `job_sources` are additions explained under their tables; `rag_sources` and `rag_chunks` moved from the `memory` module to the new `knowledge` module because retrieval, ingestion and the knowledge API form one aggregate that `memory` has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)); Phase 10 also extends `skills`, `skill_versions`, `user_preferences` and the `assets` kind check, in the same migration (`0008`).
 
 ---
 
@@ -377,18 +377,20 @@ Module `access` · Phase 6 · Insert and delete only
 
 Module `users` · Phase 6 · Mutable · One row per user
 
-| Column             | Type          | Null | Default      | Notes                             |
-| ------------------ | ------------- | ---- | ------------ | --------------------------------- |
-| `user_id`          | `uuid`        | no   | -            | Primary key                       |
-| `default_style`    | `text`        | yes  | -            | Slug of the preferred style skill |
-| `pace`             | `text`        | no   | `'normal'`   | `slow`, `normal`, `fast`          |
-| `language`         | `text`        | no   | `'en'`       | BCP 47 language for narration     |
-| `depth`            | `text`        | no   | `'standard'` | `overview`, `standard`, `deep`    |
-| `default_voice_id` | `uuid`        | yes  | -            |                                   |
-| `default_aspect`   | `text`        | no   | `'16:9'`     | `16:9`, `9:16`, `1:1`             |
-| `captions_enabled` | `boolean`     | no   | `true`       | Burn in subtitles by default      |
-| `created_at`       | `timestamptz` | no   | `now()`      |                                   |
-| `updated_at`       | `timestamptz` | no   | `now()`      |                                   |
+| Column               | Type          | Null | Default      | Notes                                                                                |
+| -------------------- | ------------- | ---- | ------------ | ------------------------------------------------------------------------------------ |
+| `user_id`            | `uuid`        | no   | -            | Primary key                                                                          |
+| `default_style`      | `text`        | yes  | -            | Slug of the preferred style skill                                                    |
+| `pace`               | `text`        | no   | `'normal'`   | `slow`, `normal`, `fast`                                                             |
+| `language`           | `text`        | no   | `'en'`       | BCP 47 language for narration                                                        |
+| `depth`              | `text`        | no   | `'standard'` | `overview`, `standard`, `deep`                                                       |
+| `default_voice_id`   | `uuid`        | yes  | -            |                                                                                      |
+| `default_aspect`     | `text`        | no   | `'16:9'`     | `16:9`, `9:16`, `1:1`                                                                |
+| `captions_enabled`   | `boolean`     | no   | `true`       | Burn in subtitles by default                                                         |
+| `memory_enabled`     | `boolean`     | no   | `true`       | Phase 10: switches memory recall and proposals on or off                             |
+| `web_search_default` | `text`        | no   | `'auto'`     | Phase 10: `auto`, `on`, `off`; the web search mode of a job that does not choose one |
+| `created_at`         | `timestamptz` | no   | `now()`      |                                                                                      |
+| `updated_at`         | `timestamptz` | no   | `now()`      |                                                                                      |
 
 - `pk_user_preferences` primary key (`user_id`).
 - `fk_user_preferences_user_id_users` → `users.id` **ON DELETE CASCADE**.
@@ -398,6 +400,7 @@ Module `users` · Phase 6 · Mutable · One row per user
 - `ck_user_preferences_default_aspect`: `default_aspect IN ('16:9', '9:16', '1:1')`.
 - `ck_user_preferences_language_format`: `language ~ '^[a-z]{2,3}(-[A-Z]{2})?$'`.
 - `ck_user_preferences_default_style_format`: `default_style IS NULL OR default_style ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`.
+- `ck_user_preferences_web_search_default`: `web_search_default IN ('auto', 'on', 'off')`.
 - `ix_user_preferences_default_voice_id` (`default_voice_id`): supports the foreign key.
 
 ### `system_settings`
@@ -1047,7 +1050,7 @@ Every stored object in the private bucket has one row.
 - `pk_assets` primary key (`id`).
 - `fk_assets_owner_user_id_users` → `users.id` **ON DELETE CASCADE**. The purge job deletes the objects from storage before deleting the user (see `retention.md`).
 - `uq_assets_storage_key` unique (`storage_key`).
-- `ck_assets_kind`: `kind IN ('video', 'audio', 'image', 'subtitle', 'thumbnail', 'voice_sample', 'skill_file', 'avatar', 'html')`.
+- `ck_assets_kind`: `kind IN ('video', 'audio', 'image', 'subtitle', 'thumbnail', 'voice_sample', 'skill_file', 'avatar', 'html', 'knowledge_document')`. `knowledge_document` was added by Phase 10 for uploaded knowledge sources.
 - `ck_assets_status`: `status IN ('pending', 'ready', 'failed')`.
 - `ck_assets_size_bytes_non_negative`: `size_bytes >= 0`.
 - `ck_assets_sha256_length`: `sha256 IS NULL OR octet_length(sha256) = 32`.
@@ -1448,6 +1451,80 @@ Added because a generation must be reproducible: it records exactly which skill 
 - `ck_job_skills_selection`: `selection IN ('pinned', 'routed')`.
 - `ix_job_skills_skill_version_id` (`skill_version_id`): "jobs using this skill"; supports the foreign key.
 
+A user skill is recognised by its version row (`skills.visibility = 'private'`), so `selection` stays `pinned` or `routed`. The table is created by Phase 10, which is the first phase to write it.
+
+### `job_feedback`
+
+Module `generation` · Phase 10 · Mutable · **Addition**
+
+One rating per user and job, with optional tags and a comment. Feedback feeds the admin overview and, through the user's own words in the comment, the memory proposals ([ADR 0039](../adr/0039-approval-gated-memory.md)).
+
+| Column       | Type          | Null | Default | Notes                                                   |
+| ------------ | ------------- | ---- | ------- | ------------------------------------------------------- |
+| `id`         | `uuid`        | no   | -       | UUIDv7                                                  |
+| `job_id`     | `uuid`        | no   | -       |                                                         |
+| `user_id`    | `uuid`        | no   | -       | The job's owner; the service checks it                  |
+| `rating`     | `smallint`    | no   | -       | 1 to 5                                                  |
+| `tags`       | `text[]`      | no   | `'{}'`  | At most 8 slugs from a fixed set that the API validates |
+| `comment`    | `text`        | yes  | -       | At most 1000 characters                                 |
+| `created_at` | `timestamptz` | no   | `now()` |                                                         |
+| `updated_at` | `timestamptz` | no   | `now()` |                                                         |
+
+- `pk_job_feedback` primary key (`id`).
+- `fk_job_feedback_job_id_jobs` → `jobs.id` **ON DELETE CASCADE**.
+- `fk_job_feedback_user_id_users` → `users.id` **ON DELETE CASCADE**.
+- `uq_job_feedback_job_id_user_id` unique (`job_id`, `user_id`): feedback is an upsert; supports the job foreign key.
+- `ck_job_feedback_rating`: `rating BETWEEN 1 AND 5`.
+- `ck_job_feedback_tags_size`: `cardinality(tags) <= 8`.
+- `ck_job_feedback_comment_length`: `comment IS NULL OR char_length(comment) <= 1000`.
+- `ix_job_feedback_user_id` (`user_id`): a user's feedback; supports the foreign key.
+- `ix_job_feedback_created_at` (`created_at`): admin overview by period.
+
+### `job_memories`
+
+Module `generation` · Phase 10 · Insert and delete only · **Addition**
+
+The memories a job recalled into its prompts, kept so the job detail can show them. Deleting a memory removes it from this record.
+
+| Column       | Type          | Null | Default | Notes |
+| ------------ | ------------- | ---- | ------- | ----- |
+| `job_id`     | `uuid`        | no   | -       |       |
+| `memory_id`  | `uuid`        | no   | -       |       |
+| `created_at` | `timestamptz` | no   | `now()` |       |
+
+- `pk_job_memories` primary key (`job_id`, `memory_id`): memories of a job; supports the job foreign key.
+- `fk_job_memories_job_id_jobs` → `jobs.id` **ON DELETE CASCADE**.
+- `fk_job_memories_memory_id_memories` → `memories.id` **ON DELETE CASCADE**.
+- `ix_job_memories_memory_id` (`memory_id`): supports the foreign key.
+
+### `job_sources`
+
+Module `generation` · Phase 10 · Mutable · **Addition**
+
+The sources a job used, with a snapshot of the title and address. A purged web source or a deleted knowledge source leaves the snapshot behind with a null `source_id`, so a finished video can still list where its facts came from.
+
+| Column       | Type          | Null | Default | Notes                                                          |
+| ------------ | ------------- | ---- | ------- | -------------------------------------------------------------- |
+| `id`         | `uuid`        | no   | -       | UUIDv7                                                         |
+| `job_id`     | `uuid`        | no   | -       |                                                                |
+| `source_id`  | `uuid`        | yes  | -       | Null once the source is gone                                   |
+| `kind`       | `text`        | no   | -       | `url`, `document`, `web`                                       |
+| `title`      | `text`        | no   | -       | Snapshot, at most 500 characters                               |
+| `uri`        | `text`        | yes  | -       | Snapshot, at most 2048 characters; null for uploaded documents |
+| `position`   | `integer`     | no   | -       | Order in the source list of the job, from 0                    |
+| `created_at` | `timestamptz` | no   | `now()` |                                                                |
+| `updated_at` | `timestamptz` | no   | `now()` |                                                                |
+
+- `pk_job_sources` primary key (`id`).
+- `fk_job_sources_job_id_jobs` → `jobs.id` **ON DELETE CASCADE**.
+- `fk_job_sources_source_id_rag_sources` → `rag_sources.id` **ON DELETE SET NULL**.
+- `uq_job_sources_job_id_position` unique (`job_id`, `position`): supports the job foreign key.
+- `ck_job_sources_kind`: `kind IN ('url', 'document', 'web')`.
+- `ck_job_sources_position_non_negative`: `position >= 0`.
+- `ck_job_sources_title_length`: `char_length(title) <= 500`.
+- `ck_job_sources_uri_length`: `uri IS NULL OR char_length(uri) <= 2048`.
+- `ix_job_sources_source_id` (`source_id`): supports the foreign key.
+
 ### `share_links`
 
 Module `generation` (moved from `media`) · Phase 9 · Mutable
@@ -1568,26 +1645,27 @@ One row per evaluation run. Activating a prompt version requires a finished, pas
 
 ## Skills, memory and RAG
 
-The `skills` tables are created in Phase 9 and only system skills exist until Phase 10 adds user-owned skills; `memories`, `rag_sources` and `rag_chunks` belong to Phase 10. Embedding columns are `vector(D)` where `D` is `EMBEDDING_DIMENSIONS` (default 1536), read when the migration runs. Each embedding has a `model` column; changing the model means re-embedding every row, tracked by `model`. Vector indexes are HNSW with `vector_cosine_ops` (`m = 16`, `ef_construction = 64`).
+The `skills` tables are created in Phase 9 with system skills; Phase 10 adds user-owned skills on the same tables (`visibility = 'private'`, an owner on every lookup) and extends `skills` and `skill_versions` below. `memories` belongs to the `memory` module and `rag_sources` and `rag_chunks` to the `knowledge` module; all three are created by Phase 10. `rag_sources` and `rag_chunks` were first drawn under `memory`; they moved because ingestion, hybrid retrieval and the knowledge API are one aggregate that memory has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)). Embedding columns are `vector(D)` where `D` is `EMBEDDING_DIMENSIONS` (default 1536), read when the migration runs. Each embedding has a `model` column; changing the model means re-embedding every row, tracked by `model`. Vector indexes are HNSW with `vector_cosine_ops` (`m = 16`, `ef_construction = 64`).
 
 ### `skills`
 
 Module `skills` · Phase 9 · Mutable · **Soft delete**
 
-| Column               | Type          | Null | Default   | Notes                                                                     |
-| -------------------- | ------------- | ---- | --------- | ------------------------------------------------------------------------- |
-| `id`                 | `uuid`        | no   | -         | UUIDv7                                                                    |
-| `owner_user_id`      | `uuid`        | yes  | -         | Null for system skills                                                    |
-| `slug`               | `text`        | no   | -         | Same as the `name` frontmatter: lowercase, hyphens, at most 64 characters |
-| `name`               | `text`        | no   | -         | Display name, at most 64 characters                                       |
-| `description`        | `text`        | no   | -         | Frontmatter description, at most 1024 characters                          |
-| `visibility`         | `text`        | no   | -         | `system`, `private`                                                       |
-| `status`             | `text`        | no   | `'draft'` | `draft`, `active`, `archived`                                             |
-| `current_version_id` | `uuid`        | yes  | -         |                                                                           |
-| `is_enabled`         | `boolean`     | no   | `true`    | User toggle                                                               |
-| `deleted_at`         | `timestamptz` | yes  | -         |                                                                           |
-| `created_at`         | `timestamptz` | no   | `now()`   |                                                                           |
-| `updated_at`         | `timestamptz` | no   | `now()`   |                                                                           |
+| Column               | Type          | Null | Default   | Notes                                                                                                 |
+| -------------------- | ------------- | ---- | --------- | ----------------------------------------------------------------------------------------------------- |
+| `id`                 | `uuid`        | no   | -         | UUIDv7                                                                                                |
+| `owner_user_id`      | `uuid`        | yes  | -         | Null for system skills                                                                                |
+| `slug`               | `text`        | no   | -         | Same as the `name` frontmatter: lowercase, hyphens, at most 64 characters                             |
+| `name`               | `text`        | no   | -         | Display name, at most 64 characters                                                                   |
+| `description`        | `text`        | no   | -         | Frontmatter description, at most 1024 characters                                                      |
+| `layer`              | `text`        | no   | -         | Phase 10: `style`, `visual`, `domain`; copied from the current version so listings never read `jsonb` |
+| `visibility`         | `text`        | no   | -         | `system`, `private`                                                                                   |
+| `status`             | `text`        | no   | `'draft'` | `draft`, `active`, `archived`                                                                         |
+| `current_version_id` | `uuid`        | yes  | -         |                                                                                                       |
+| `is_enabled`         | `boolean`     | no   | `true`    | User toggle                                                                                           |
+| `deleted_at`         | `timestamptz` | yes  | -         |                                                                                                       |
+| `created_at`         | `timestamptz` | no   | `now()`   |                                                                                                       |
+| `updated_at`         | `timestamptz` | no   | `now()`   |                                                                                                       |
 
 - `pk_skills` primary key (`id`).
 - `fk_skills_owner_user_id_users` → `users.id` **ON DELETE CASCADE**.
@@ -1598,6 +1676,7 @@ Module `skills` · Phase 9 · Mutable · **Soft delete**
 - `ck_skills_slug_format`: `slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 64`.
 - `ck_skills_name_length`: `char_length(name) BETWEEN 1 AND 64`.
 - `ck_skills_description_length`: `char_length(description) BETWEEN 1 AND 1024`.
+- `ck_skills_layer`: `layer IN ('style', 'visual', 'domain')`.
 - `ix_skills_owner_user_id_slug` unique (`owner_user_id`, `slug`) **NULLS NOT DISTINCT** `WHERE deleted_at IS NULL`: slugs are unique per owner, and among system skills, ignoring deleted ones.
 - `ix_skills_owner_user_id_created_at` (`owner_user_id`, `created_at`) `WHERE deleted_at IS NULL`: a user's skills list; supports the foreign key together with `ix_skills_owner_user_id`.
 - `ix_skills_owner_user_id` (`owner_user_id`): supports the foreign key including deleted rows.
@@ -1605,22 +1684,27 @@ Module `skills` · Phase 9 · Mutable · **Soft delete**
 
 ### `skill_versions`
 
-Module `skills` · Phase 9 · Mutable (only scan fields change)
+Module `skills` · Phase 9 · Mutable (only scan and override fields change)
 
-| Column        | Type          | Null | Default     | Notes                                                      |
-| ------------- | ------------- | ---- | ----------- | ---------------------------------------------------------- |
-| `id`          | `uuid`        | no   | -           | UUIDv7                                                     |
-| `skill_id`    | `uuid`        | no   | -           |                                                            |
-| `version`     | `integer`     | no   | -           |                                                            |
-| `body_md`     | `text`        | no   | -           | Markdown body after frontmatter, at most 100000 characters |
-| `frontmatter` | `jsonb`       | no   | -           | Parsed and validated frontmatter                           |
-| `checksum`    | `bytea`       | no   | -           | SHA-256 of the normalized package                          |
-| `scan_status` | `text`        | no   | `'pending'` | See `state-machines.md`                                    |
-| `scan_report` | `jsonb`       | yes  | -           | Findings from the scanner                                  |
-| `scanned_at`  | `timestamptz` | yes  | -           | Added to show when the verdict was reached                 |
-| `created_by`  | `uuid`        | yes  | -           |                                                            |
-| `created_at`  | `timestamptz` | no   | `now()`     |                                                            |
-| `updated_at`  | `timestamptz` | no   | `now()`     |                                                            |
+| Column            | Type          | Null | Default     | Notes                                                                   |
+| ----------------- | ------------- | ---- | ----------- | ----------------------------------------------------------------------- |
+| `id`              | `uuid`        | no   | -           | UUIDv7                                                                  |
+| `skill_id`        | `uuid`        | no   | -           |                                                                         |
+| `version`         | `integer`     | no   | -           |                                                                         |
+| `body_md`         | `text`        | no   | -           | Markdown body after frontmatter, at most 100000 characters              |
+| `frontmatter`     | `jsonb`       | no   | -           | Parsed and validated frontmatter                                        |
+| `checksum`        | `bytea`       | no   | -           | SHA-256 of the normalized package                                       |
+| `scan_status`     | `text`        | no   | `'pending'` | See `state-machines.md`                                                 |
+| `scan_report`     | `jsonb`       | yes  | -           | Findings from the scanner                                               |
+| `scanned_at`      | `timestamptz` | yes  | -           | Added to show when the verdict was reached                              |
+| `layer`           | `text`        | no   | -           | Phase 10: `style`, `visual`, `domain`; backfilled from the frontmatter  |
+| `activated_at`    | `timestamptz` | yes  | -           | Phase 10: when the version became the skill's current version           |
+| `override_reason` | `text`        | yes  | -           | Phase 10: why an admin released a flagged version, 1 to 1000 characters |
+| `overridden_by`   | `uuid`        | yes  | -           | Phase 10: the admin who released it; null after that admin is deleted   |
+| `warnings`        | `jsonb`       | no   | `'[]'`      | Phase 10: non-blocking findings shown to the author (metadata)          |
+| `created_by`      | `uuid`        | yes  | -           |                                                                         |
+| `created_at`      | `timestamptz` | no   | `now()`     |                                                                         |
+| `updated_at`      | `timestamptz` | no   | `now()`     |                                                                         |
 
 - `pk_skill_versions` primary key (`id`).
 - `fk_skill_versions_skill_id_skills` → `skills.id` **ON DELETE CASCADE**.
@@ -1632,7 +1716,14 @@ Module `skills` · Phase 9 · Mutable (only scan fields change)
 - `ck_skill_versions_frontmatter_object`: `jsonb_typeof(frontmatter) = 'object'`.
 - `ck_skill_versions_body_md_length`: `char_length(body_md) <= 100000`.
 - `ck_skill_versions_scanned_consistent`: `(scan_status = 'pending') = (scanned_at IS NULL)`.
+- `fk_skill_versions_overridden_by_users` → `users.id` **ON DELETE SET NULL**.
+- `ck_skill_versions_layer`: `layer IN ('style', 'visual', 'domain')`.
+- `ck_skill_versions_override_reason_length`: `override_reason IS NULL OR char_length(override_reason) BETWEEN 1 AND 1000`.
+- `ck_skill_versions_override_has_reason`: `overridden_by IS NULL OR override_reason IS NOT NULL`. The reason is the evidence; the admin reference alone may be cleared when that admin is deleted.
+- `ck_skill_versions_override_only_when_passed`: `override_reason IS NULL OR scan_status = 'passed'`. An override is a flagged version released to `passed` by an admin; the original findings stay in `scan_report`.
+- `ck_skill_versions_warnings_array`: `jsonb_typeof(warnings) = 'array'`.
 - `ix_skill_versions_created_by` (`created_by`): supports the foreign key.
+- `ix_skill_versions_overridden_by` (`overridden_by`): supports the foreign key.
 - `ix_skill_versions_scan_status_created_at` (`scan_status`, `created_at`) `WHERE scan_status = 'pending'`: scanner queue recovery.
 
 ### `skill_files`
@@ -1678,84 +1769,120 @@ Module `skills` · Phase 9 · Mutable (replaced on re-embedding)
 
 ### `memories`
 
-Module `memory` · Phase 10 · Mutable
+Module `memory` · Phase 10 · Mutable ([ADR 0039](../adr/0039-approval-gated-memory.md))
 
-| Column         | Type          | Null | Default | Notes                              |
-| -------------- | ------------- | ---- | ------- | ---------------------------------- |
-| `id`           | `uuid`        | no   | -       | UUIDv7                             |
-| `user_id`      | `uuid`        | no   | -       |                                    |
-| `kind`         | `text`        | no   | -       | `preference`, `fact`, `episodic`   |
-| `content`      | `text`        | no   | -       | At most 2000 characters            |
-| `source`       | `text`        | no   | -       | `user`, `job`, `import`            |
-| `source_ref`   | `text`        | yes  | -       | Job ID or import reference         |
-| `embedding`    | `vector(D)`   | yes  | -       | Null until the embedding task runs |
-| `model`        | `text`        | yes  | -       |                                    |
-| `last_used_at` | `timestamptz` | yes  | -       |                                    |
-| `created_at`   | `timestamptz` | no   | `now()` |                                    |
-| `updated_at`   | `timestamptz` | no   | `now()` |                                    |
+| Column         | Type          | Null | Default | Notes                                                                                     |
+| -------------- | ------------- | ---- | ------- | ----------------------------------------------------------------------------------------- |
+| `id`           | `uuid`        | no   | -       | UUIDv7                                                                                    |
+| `user_id`      | `uuid`        | no   | -       |                                                                                           |
+| `kind`         | `text`        | no   | -       | `preference`, `fact`, `episodic`                                                          |
+| `content`      | `text`        | no   | -       | 1 to 500 characters, the user's own words                                                 |
+| `status`       | `text`        | no   | -       | `proposed`, `active`, `rejected`; no default, the writer chooses; see `state-machines.md` |
+| `source`       | `text`        | no   | -       | `user`, `job`, `feedback`, `import`                                                       |
+| `source_ref`   | `text`        | yes  | -       | Job ID the memory came from, at most 128 characters                                       |
+| `embedding`    | `vector(D)`   | yes  | -       | Null until the embedding task runs                                                        |
+| `model`        | `text`        | yes  | -       | Set exactly when `embedding` is                                                           |
+| `last_used_at` | `timestamptz` | yes  | -       | Set when a job recalls the memory                                                         |
+| `created_at`   | `timestamptz` | no   | `now()` |                                                                                           |
+| `updated_at`   | `timestamptz` | no   | `now()` |                                                                                           |
+
+Only `active` memories are recalled. `rejected` rows are kept so the same candidate is not proposed again and are deleted by "clear all" and by the user purge.
 
 - `pk_memories` primary key (`id`).
 - `fk_memories_user_id_users` → `users.id` **ON DELETE CASCADE**.
 - `ck_memories_kind`: `kind IN ('preference', 'fact', 'episodic')`.
-- `ck_memories_source`: `source IN ('user', 'job', 'import')`.
-- `ck_memories_content_length`: `char_length(content) BETWEEN 1 AND 2000`.
+- `ck_memories_status`: `status IN ('proposed', 'active', 'rejected')`.
+- `ck_memories_source`: `source IN ('user', 'job', 'feedback', 'import')`.
+- `ck_memories_content_length`: `char_length(content) BETWEEN 1 AND 500`.
+- `ck_memories_source_ref_length`: `source_ref IS NULL OR char_length(source_ref) BETWEEN 1 AND 128`.
 - `ck_memories_embedding_has_model`: `(embedding IS NULL) = (model IS NULL)`.
-- `ix_memories_user_id_created_at` (`user_id`, `created_at`): memory settings page; supports the foreign key.
-- `ix_memories_embedding` HNSW (`embedding vector_cosine_ops`): recall, filtered by `user_id` with iterative scans.
+- `ix_memories_user_id_status_created_at` (`user_id`, `status`, `created_at`): the memory list and inbox by status; supports the foreign key.
+- `ix_memories_embedding` HNSW (`embedding vector_cosine_ops`): recall and near-duplicate checks, filtered by `user_id` with iterative scans.
 
 ### `rag_sources`
 
-Module `memory` · Phase 10 · Mutable
+Module `knowledge` (moved from `memory`) · Phase 10 · Mutable ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md), [ADR 0041](../adr/0041-web-results-as-job-scoped-sources.md))
 
-| Column           | Type          | Null | Default     | Notes                                      |
-| ---------------- | ------------- | ---- | ----------- | ------------------------------------------ |
-| `id`             | `uuid`        | no   | -           | UUIDv7                                     |
-| `user_id`        | `uuid`        | no   | -           |                                            |
-| `kind`           | `text`        | no   | -           | `url`, `document`                          |
-| `uri`            | `text`        | yes  | -           | For `url` sources, at most 2048 characters |
-| `title`          | `text`        | yes  | -           |                                            |
-| `status`         | `text`        | no   | `'pending'` | `pending`, `processing`, `ready`, `failed` |
-| `content_sha256` | `bytea`       | yes  | -           | Detects unchanged content on refresh       |
-| `asset_id`       | `uuid`        | yes  | -           | Uploaded document                          |
-| `error`          | `text`        | yes  | -           | At most 2000 characters                    |
-| `created_at`     | `timestamptz` | no   | `now()`     |                                            |
-| `updated_at`     | `timestamptz` | no   | `now()`     |                                            |
+A source is something a user attached (`url`, `document`) or a page a web search fetched for one job (`web`). Web sources are invisible in the user's list and cannot be attached elsewhere.
+
+| Column           | Type          | Null | Default     | Notes                                                                                     |
+| ---------------- | ------------- | ---- | ----------- | ----------------------------------------------------------------------------------------- |
+| `id`             | `uuid`        | no   | -           | UUIDv7                                                                                    |
+| `user_id`        | `uuid`        | no   | -           |                                                                                           |
+| `job_id`         | `uuid`        | yes  | -           | Set exactly for `web` sources                                                             |
+| `kind`           | `text`        | no   | -           | `url`, `document`, `web`                                                                  |
+| `uri`            | `text`        | yes  | -           | For `url` and `web` sources, at most 2048 characters                                      |
+| `title`          | `text`        | yes  | -           | 1 to 500 characters                                                                       |
+| `status`         | `text`        | no   | `'pending'` | `pending`, `ingesting`, `ready`, `failed`; see `state-machines.md`                        |
+| `content_sha256` | `bytea`       | yes  | -           | Detects unchanged content on refresh and duplicates                                       |
+| `asset_id`       | `uuid`        | yes  | -           | Uploaded document (asset kind `knowledge_document`)                                       |
+| `content_type`   | `text`        | yes  | -           | Detected type, at most 255 characters                                                     |
+| `byte_size`      | `bigint`      | yes  | -           | Size of the fetched or uploaded content                                                   |
+| `chunk_count`    | `integer`     | no   | `0`         | Chunks stored for the current content                                                     |
+| `token_count`    | `integer`     | no   | `0`         | Tokens across those chunks                                                                |
+| `error_code`     | `text`        | yes  | -           | Stable code of the last failure                                                           |
+| `error`          | `text`        | yes  | -           | At most 2000 characters; never contains fetched content                                   |
+| `fetched_at`     | `timestamptz` | yes  | -           | When the content was last fetched or read                                                 |
+| `expires_at`     | `timestamptz` | yes  | -           | Required for `web` sources (`search.web_retention_days`); the purge task deletes after it |
+| `created_at`     | `timestamptz` | no   | `now()`     |                                                                                           |
+| `updated_at`     | `timestamptz` | no   | `now()`     |                                                                                           |
 
 - `pk_rag_sources` primary key (`id`).
 - `fk_rag_sources_user_id_users` → `users.id` **ON DELETE CASCADE**.
+- `fk_rag_sources_job_id_jobs` → `jobs.id` **ON DELETE CASCADE**: deleting a job deletes its web sources and their chunks.
 - `fk_rag_sources_asset_id_assets` → `assets.id` **ON DELETE NO ACTION**.
-- `ck_rag_sources_kind`: `kind IN ('url', 'document')`.
-- `ck_rag_sources_status`: `status IN ('pending', 'processing', 'ready', 'failed')`.
-- `ck_rag_sources_shape`: `(kind = 'url' AND uri IS NOT NULL) OR (kind = 'document' AND asset_id IS NOT NULL)`.
+- `uq_rag_sources_id_user_id` unique (`id`, `user_id`): the target of the composite chunk foreign key, so that a chunk can only carry the owner of its source.
+- `ck_rag_sources_kind`: `kind IN ('url', 'document', 'web')`.
+- `ck_rag_sources_status`: `status IN ('pending', 'ingesting', 'ready', 'failed')`.
+- `ck_rag_sources_shape`: `(kind = 'url' AND uri IS NOT NULL) OR (kind = 'document' AND asset_id IS NOT NULL) OR (kind = 'web' AND uri IS NOT NULL AND job_id IS NOT NULL)`.
+- `ck_rag_sources_web_has_job`: `(kind = 'web') = (job_id IS NOT NULL)`.
+- `ck_rag_sources_web_expires`: `kind <> 'web' OR expires_at IS NOT NULL`.
 - `ck_rag_sources_content_sha256_length`: `content_sha256 IS NULL OR octet_length(content_sha256) = 32`.
-- `ix_rag_sources_user_id_created_at` (`user_id`, `created_at`): sources list; supports the foreign key.
+- `ck_rag_sources_uri_length`: `uri IS NULL OR char_length(uri) <= 2048`.
+- `ck_rag_sources_title_length`: `title IS NULL OR char_length(title) BETWEEN 1 AND 500`.
+- `ck_rag_sources_content_type_length`: `content_type IS NULL OR char_length(content_type) <= 255`.
+- `ck_rag_sources_byte_size_non_negative`: `byte_size IS NULL OR byte_size >= 0`.
+- `ck_rag_sources_chunk_count_non_negative`, `ck_rag_sources_token_count_non_negative`: `chunk_count >= 0`, `token_count >= 0`.
+- `ck_rag_sources_error_code_format`: `error_code IS NULL OR error_code ~ '^[a-z][a-z0-9_]{1,59}$'`.
+- `ck_rag_sources_error_length`: `error IS NULL OR char_length(error) <= 2000`.
+- `ix_rag_sources_user_id_created_at` (`user_id`, `created_at`): sources list; supports the user foreign key.
 - `ix_rag_sources_asset_id` (`asset_id`): supports the foreign key.
+- `ix_rag_sources_job_id` (`job_id`): the sources of one job; supports the foreign key.
+- `ix_rag_sources_user_id_content_sha256` unique (`user_id`, `content_sha256`) `WHERE job_id IS NULL AND content_sha256 IS NOT NULL`: a user keeps one library source per content; web sources do not compete.
+- `ix_rag_sources_user_id_uri` unique (`user_id`, `uri`) `WHERE kind = 'url'`: a user keeps one source per address.
+- `ix_rag_sources_expires_at` (`expires_at`) `WHERE expires_at IS NOT NULL`: the web source purge.
 
 ### `rag_chunks`
 
-Module `memory` · Phase 10 · Mutable (replaced when a source is re-ingested)
+Module `knowledge` (moved from `memory`) · Phase 10 · Mutable (replaced when a source is re-ingested)
 
-| Column        | Type          | Null | Default | Notes                                   |
-| ------------- | ------------- | ---- | ------- | --------------------------------------- |
-| `id`          | `uuid`        | no   | -       | UUIDv7                                  |
-| `source_id`   | `uuid`        | no   | -       |                                         |
-| `user_id`     | `uuid`        | no   | -       | Denormalized for filtered vector search |
-| `position`    | `integer`     | no   | -       |                                         |
-| `content`     | `text`        | no   | -       |                                         |
-| `token_count` | `integer`     | no   | -       |                                         |
-| `embedding`   | `vector(D)`   | no   | -       |                                         |
-| `model`       | `text`        | no   | -       |                                         |
-| `created_at`  | `timestamptz` | no   | `now()` |                                         |
-| `updated_at`  | `timestamptz` | no   | `now()` |                                         |
+| Column        | Type          | Null | Default   | Notes                                                                              |
+| ------------- | ------------- | ---- | --------- | ---------------------------------------------------------------------------------- |
+| `id`          | `uuid`        | no   | -         | UUIDv7                                                                             |
+| `source_id`   | `uuid`        | no   | -         |                                                                                    |
+| `user_id`     | `uuid`        | no   | -         | Denormalized for filtered vector and full-text search; every retrieval filters it  |
+| `position`    | `integer`     | no   | -         |                                                                                    |
+| `heading`     | `text`        | yes  | -         | Nearest heading above the chunk, 1 to 500 characters                               |
+| `content`     | `text`        | no   | -         | 1 to 20000 characters                                                              |
+| `token_count` | `integer`     | no   | -         |                                                                                    |
+| `flagged`     | `boolean`     | no   | `false`   | The injection scan found instruction-like text; flagged chunks rank below the rest |
+| `embedding`   | `vector(D)`   | no   | -         |                                                                                    |
+| `model`       | `text`        | no   | -         |                                                                                    |
+| `content_tsv` | `tsvector`    | no   | generated | `GENERATED ALWAYS AS (to_tsvector('simple', content)) STORED`; never written       |
+| `created_at`  | `timestamptz` | no   | `now()`   |                                                                                    |
+| `updated_at`  | `timestamptz` | no   | `now()`   |                                                                                    |
 
 - `pk_rag_chunks` primary key (`id`).
-- `fk_rag_chunks_source_id_rag_sources` → `rag_sources.id` **ON DELETE CASCADE**.
+- `fk_rag_chunks_source_id_user_id_rag_sources` (`source_id`, `user_id`) → `rag_sources` (`id`, `user_id`) **ON DELETE CASCADE**: the database rejects a chunk whose `user_id` differs from the owner of its source.
 - `fk_rag_chunks_user_id_users` → `users.id` **ON DELETE CASCADE**.
-- `uq_rag_chunks_source_id_position` unique (`source_id`, `position`); supports the foreign key.
+- `uq_rag_chunks_source_id_position` unique (`source_id`, `position`); supports the source foreign key.
 - `ck_rag_chunks_position_non_negative`: `position >= 0`.
 - `ck_rag_chunks_token_count_positive`: `token_count > 0`.
+- `ck_rag_chunks_content_length`: `char_length(content) BETWEEN 1 AND 20000`.
+- `ck_rag_chunks_heading_length`: `heading IS NULL OR char_length(heading) BETWEEN 1 AND 500`.
 - `ix_rag_chunks_user_id` (`user_id`): supports the foreign key and pre-filtering.
-- `ix_rag_chunks_embedding` HNSW (`embedding vector_cosine_ops`): retrieval, filtered by `user_id` with iterative scans.
+- `ix_rag_chunks_content_tsv` GIN (`content_tsv`): full-text half of the hybrid search.
+- `ix_rag_chunks_embedding` HNSW (`embedding vector_cosine_ops`): vector half of the hybrid search, filtered by `user_id` with iterative scans (`hnsw.iterative_scan`); the migration refuses to run on pgvector older than 0.8.0.
 
 ---
 

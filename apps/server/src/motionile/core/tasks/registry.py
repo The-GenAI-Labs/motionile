@@ -17,9 +17,12 @@ TASK_MODULES: tuple[str, ...] = (
     "motionile.modules.catalog.tasks",
     "motionile.modules.credits.tasks",
     "motionile.modules.generation.tasks",
+    "motionile.modules.knowledge.tasks",
     "motionile.modules.media.tasks",
+    "motionile.modules.memory.tasks",
     "motionile.modules.notifications.tasks",
     "motionile.modules.prompts.tasks",
+    "motionile.modules.skills.tasks",
     "motionile.modules.users.tasks",
     "motionile.modules.voices.tasks",
 )

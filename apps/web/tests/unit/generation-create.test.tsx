@@ -17,6 +17,7 @@ import {
   TOPIC_ID,
   VOICE_ID,
 } from "./generation-fixtures";
+import { summary as memorySummary } from "./memory-fixtures";
 import { makeTestQueryClient, renderWithQuery } from "./render-with-query";
 
 const api = vi.hoisted(() => ({
@@ -29,6 +30,9 @@ const usersApi = vi.hoisted(() => ({ userPreferences: vi.fn() }));
 const platformApi = vi.hoisted(() => ({ publicSettings: vi.fn(), evaluatedFlags: vi.fn() }));
 const creditsApi = vi.hoisted(() => ({ getWallet: vi.fn() }));
 const voicesApi = vi.hoisted(() => ({ listVoices: vi.fn() }));
+const memoryApi = vi.hoisted(() => ({ memorySummary: vi.fn(), listMemories: vi.fn() }));
+const knowledgeApi = vi.hoisted(() => ({ listSources: vi.fn() }));
+const skillsApi = vi.hoisted(() => ({ listSkills: vi.fn() }));
 const catalogApi = vi.hoisted(() => ({ searchCatalog: vi.fn() }));
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 
@@ -38,6 +42,9 @@ vi.mock("@/features/users/api/users.api", () => usersApi);
 vi.mock("@/features/platform/api/platform.api", () => platformApi);
 vi.mock("@/features/credits/api/credits.api", () => creditsApi);
 vi.mock("@/features/voices/api/voices.api", () => voicesApi);
+vi.mock("@/features/memory/api/memory.api", () => memoryApi);
+vi.mock("@/features/knowledge/api/knowledge.api", () => knowledgeApi);
+vi.mock("@/features/skills/api/skills.api", () => skillsApi);
 vi.mock("@/features/catalog/api/catalog.api", () => catalogApi);
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
@@ -74,7 +81,13 @@ beforeEach(() => {
     depth: "standard",
     language: "en",
     pace: "normal",
+    memoryEnabled: true,
+    webSearchDefault: "auto",
   });
+  memoryApi.memorySummary.mockResolvedValue(memorySummary());
+  memoryApi.listMemories.mockResolvedValue({ items: [], nextCursor: null });
+  knowledgeApi.listSources.mockResolvedValue({ items: [], nextCursor: null });
+  skillsApi.listSkills.mockResolvedValue({ items: [], system: [], nextCursor: null });
   platformApi.publicSettings.mockResolvedValue({
     settings: {
       "preferences.languages": ["en", "hi"],
@@ -208,9 +221,10 @@ describe("CreateVideoForm", () => {
         durationSeconds: 60,
         aspects: ["16:9"],
         voiceId: null,
+        webSearch: "auto",
       });
     });
-    expect(await screen.findByText("140 credits")).toBeInTheDocument();
+    expect(await screen.findByText("145 credits")).toBeInTheDocument();
     expect(await screen.findByText("500 credits")).toBeInTheDocument();
     expect(screen.getByText("Your balance covers this video.")).toBeInTheDocument();
 
@@ -227,18 +241,19 @@ describe("CreateVideoForm", () => {
       durationSeconds: 70,
       aspects: ["16:9"],
       voiceId: null,
+      webSearch: "auto",
     });
   });
 
   it("replaces the submit button with a buy credits link when the balance is short", async () => {
     api.estimateJob.mockResolvedValue(
-      estimateView({ affordable: false, availableCredits: 20, credits: 140 }),
+      estimateView({ affordable: false, availableCredits: 20, credits: 145 }),
     );
     await openForm();
     const buy = await screen.findByRole("link", { name: "Buy credits to continue" });
     expect(buy).toHaveAttribute("href", "/billing/credits");
     expect(screen.queryByRole("button", { name: "Create video" })).not.toBeInTheDocument();
-    expect(await screen.findByText(/You need 120 more credits/)).toBeInTheDocument();
+    expect(await screen.findByText(/You need 125 more credits/)).toBeInTheDocument();
   });
 
   it("submits the request and opens the job page", async () => {
@@ -263,6 +278,10 @@ describe("CreateVideoForm", () => {
           reviewStoryboard: false,
           subtitles: true,
           burnInSubtitles: false,
+          sourceIds: [],
+          webSearch: "auto",
+          pinnedSkillIds: [],
+          showSourcesCard: false,
         },
       },
     });
@@ -423,18 +442,23 @@ describe("useJobEstimate", () => {
     );
     const { result, rerender } = renderHook(
       ({ seconds }: { seconds: number }) =>
-        useJobEstimate({ durationSeconds: seconds, aspects: ["16:9"], voiceId: null }),
+        useJobEstimate({
+          durationSeconds: seconds,
+          aspects: ["16:9"],
+          voiceId: null,
+          webSearch: "auto",
+        }),
       { wrapper, initialProps: { seconds: 30 } },
     );
     await waitFor(() => {
-      expect(result.current.estimate?.credits).toBe(140);
+      expect(result.current.estimate?.credits).toBe(145);
     });
     api.estimateJob.mockClear();
     api.estimateJob.mockResolvedValue(estimateView({ credits: 200, seconds: 45 }));
     rerender({ seconds: 40 });
     rerender({ seconds: 45 });
     expect(result.current.isSettling).toBe(true);
-    expect(result.current.estimate?.credits).toBe(140);
+    expect(result.current.estimate?.credits).toBe(145);
     await waitFor(() => {
       expect(result.current.estimate?.credits).toBe(200);
     });
@@ -443,6 +467,7 @@ describe("useJobEstimate", () => {
       durationSeconds: 45,
       aspects: ["16:9"],
       voiceId: null,
+      webSearch: "auto",
     });
   });
 });

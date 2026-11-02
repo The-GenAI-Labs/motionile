@@ -17,7 +17,7 @@ import { useJob } from "@/features/generation/hooks/use-job";
 import { useJobEvents } from "@/features/generation/hooks/use-job-events";
 import { isTerminalStatus } from "@/features/generation/schemas/generation.schema";
 import { useJobConnection } from "@/features/generation/store/job-ui.store";
-import type { Job } from "@/features/generation/types/generation.types";
+import type { CachedJob, Job } from "@/features/generation/types/generation.types";
 import { jobStatusLabels } from "@/features/library/schemas/library.schema";
 import { ApiError } from "@/lib/api/api-error";
 import { formatCredits } from "@/lib/utils/format";
@@ -45,7 +45,7 @@ function JobSummary({ job }: { job: Job }) {
   );
 }
 
-function JobBody({ job }: { job: Job }) {
+function JobBody({ job }: { job: CachedJob }) {
   if (job.status === "completed") {
     return (
       <>

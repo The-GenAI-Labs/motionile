@@ -29,3 +29,10 @@ A generation costs the platform a variable amount: model tokens, repairs, narrat
 - The user knows the price before submitting and never pays more than the estimate.
 - Margin risk (a video that costs more than it charges) is ours and visible in the admin analytics (average cost versus credits charged), and is tuned by changing settings, not code.
 - A final video shorter than the target costs less than the estimate.
+
+## Amended 2026-11-02: web search premium and previews
+
+- **Web search premium.** `charging.web_search_credits` is part of the formula when a search is priced. `on` and `auto` reserve it at creation (the `auto` reservation is the worst case, because whether a search happens is only known while the job runs); `off` reserves nothing. The premium is charged only when a search ran and produced at least one usable web source. That fact is read from the last `context.ready` event of the job, so a retry that ends in a failed or empty search overrides an earlier success, and a paid search whose retry finds no ready source is reported as `search_failed`. A provider answer with no result, or only filtered results, is `search_empty` and is not charged. The platform bears the provider spend of such a search; it is still recorded in `usage_records`.
+- **Preview price.** A preview costs exactly `skills.preview_credits` and replaces the formula. A preview can only be created by `POST /v1/skills/{skillId}/try`: no public request schema has a `preview` field, so the fixed price cannot be used for a normal video. A preview uses a built-in voice (a cloned voice is refused, so the cloned voice premium is never waived), cannot be shared, and revising it gives a regular job at the regular price.
+- **Jobs created before Phase 10** have no `web_search` option; they are unpriced for search and are not migrated.
+- **Quotes are per request.** The estimate is not a binding token. `POST /v1/jobs` recomputes the price from the current settings and reserves that amount; the charge never exceeds the reservation.

@@ -31,9 +31,8 @@ from motionile.engine.ai.llm.prompt import (
     reask_messages,
     response_format_for,
     schema_instruction,
-    summarize_user_blocks,
 )
-from motionile.engine.ai.llm.redaction import trace_text
+from motionile.engine.ai.llm.trace_policy import trace_input, trace_output
 from motionile.engine.ai.llm.tracing import NoopTracer
 from motionile.engine.ai.llm.usage import (
     BudgetGuard,
@@ -109,9 +108,7 @@ class LiteLlmClient:
 
     async def generate[OutputT: BaseModel](self, call: LlmCall, output: type[OutputT]) -> LlmResult[OutputT]:
         route = (await self._routing.routing()).route(call.task)
-        span = self._tracer.span(
-            call.context, f"{call.task.value}.{call.context.stage}", trace_text(summarize_user_blocks(call.user_blocks))
-        )
+        span = self._tracer.span(call.context, f"{call.task.value}.{call.context.stage}", trace_input(call))
         try:
             result = await self._generate(call, output, route, span)
         except LlmError as error:
@@ -136,7 +133,7 @@ class LiteLlmClient:
         except ValidationError as error:
             problems = describe_validation_errors(error)
         else:
-            return self._finish(parsed, first, first.usage, run, span)
+            return self._finish(parsed, first, first.usage, run, (call, span))
         retry_plan = RoundPlan(
             index=1,
             start=first.model_index,
@@ -150,13 +147,14 @@ class LiteLlmClient:
         except ValidationError:
             span.set_usage(usage)
             raise ModelOutputInvalidError from None
-        return self._finish(parsed, second, usage, run, span)
+        return self._finish(parsed, second, usage, run, (call, span))
 
     def _finish[OutputT: BaseModel](
-        self, parsed: OutputT, last: RoundResult, usage: LlmUsage, run: RunState, span: Span
+        self, parsed: OutputT, last: RoundResult, usage: LlmUsage, run: RunState, traced: tuple[LlmCall, Span]
     ) -> LlmResult[OutputT]:
+        call, span = traced
         span.set_usage(usage)
-        span.set_output(trace_text(parsed.model_dump_json(by_alias=True)))
+        span.set_output(trace_output(call, parsed.model_dump_json(by_alias=True)))
         return LlmResult(output=parsed, usage=usage, attempts=run.requests, fallback_used=last.model_index > 0)
 
     async def _round(self, exchange: Exchange, run: RunState, plan: RoundPlan) -> RoundResult:

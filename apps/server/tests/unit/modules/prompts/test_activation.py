@@ -45,15 +45,16 @@ async def test_activation_is_blocked_with_the_missing_suites(harness: Harness) -
 
     assert raised.value.code == "activation_blocked"
     assert raised.value.status_code == 409
-    assert raised.value.missing == ("safety", "cost")
-    assert raised.value.extensions == {"missingSuites": "safety,cost", "failedSuites": ""}
+    missing = tuple(suite for suite in REQUIRED_SUITES[KEY] if suite != "planner")
+    assert raised.value.missing == missing
+    assert raised.value.extensions == {"missingSuites": ",".join(missing), "failedSuites": ""}
     assert active_number(harness) is None
     assert harness.version().eval_status == "pending"
 
 
 async def test_activation_is_blocked_by_a_failed_suite(harness: Harness) -> None:
     version = harness.version()
-    harness.world.pass_all(KEY, ("planner", "safety"))
+    harness.world.pass_all(KEY, tuple(suite for suite in REQUIRED_SUITES[KEY] if suite != "cost"))
     harness.world.add_run([version.id], "cost", passed=False)
 
     with pytest.raises(ActivationBlockedError) as raised:

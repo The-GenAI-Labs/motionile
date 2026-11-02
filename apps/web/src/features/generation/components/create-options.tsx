@@ -25,7 +25,7 @@ interface SwitchRowProps {
   onChange: (checked: boolean) => void;
 }
 
-function SwitchRow({
+export function SwitchRow({
   id,
   label,
   description,

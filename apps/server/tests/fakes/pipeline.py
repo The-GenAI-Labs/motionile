@@ -431,9 +431,13 @@ class StaticSkillRouter:
         self.selected = selected or default_selected_skills()
         self.failure = failure
         self.calls: list[tuple[JobSnapshot, CallContext, int]] = []
+        self.reference_blocks: list[list[str]] = []
 
-    async def select(self, job: JobSnapshot, context: CallContext, *, token_budget: int) -> SelectedSkills:
+    async def select(
+        self, job: JobSnapshot, context: CallContext, *, token_budget: int, reference_blocks: Sequence[str] = ()
+    ) -> SelectedSkills:
         self.calls.append((job, context, token_budget))
+        self.reference_blocks.append(list(reference_blocks))
         if self.failure is not None:
             raise self.failure
         return self.selected

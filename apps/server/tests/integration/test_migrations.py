@@ -1,4 +1,6 @@
+import json
 from collections.abc import Iterator
+from uuid import uuid4
 
 import pytest
 from alembic import command
@@ -77,9 +79,18 @@ GENERATION_TABLES = {
     "skill_embeddings",
 }
 GENERATION_PERMISSIONS = {"prompts.manage", "skills.manage", "jobs.read_all", "evals.run"}
+MEMORY_TABLES = {
+    "memories",
+    "rag_sources",
+    "rag_chunks",
+    "job_feedback",
+    "job_memories",
+    "job_sources",
+    "job_skills",
+}
 CHECKPOINT_TABLES = {"checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"}
-APPLICATION_TABLES = EARLIER_TABLES | BILLING_TABLES | MEDIA_TABLES | GENERATION_TABLES
-HEAD_REVISION = "0007"
+APPLICATION_TABLES = EARLIER_TABLES | BILLING_TABLES | MEDIA_TABLES | GENERATION_TABLES | MEMORY_TABLES
+HEAD_REVISION = "0008"
 
 
 @pytest.fixture
@@ -209,7 +220,9 @@ def test_billing_revision_downgrades_cleanly_and_reapplies(scratch_database_url:
     command.downgrade(config, "0004")
 
     assert current_revision(engine) == "0004"
-    assert application_tables(engine) == APPLICATION_TABLES - BILLING_TABLES - MEDIA_TABLES - GENERATION_TABLES
+    assert application_tables(engine) == (
+        APPLICATION_TABLES - BILLING_TABLES - MEDIA_TABLES - GENERATION_TABLES - MEMORY_TABLES
+    )
     assert billing_permissions(engine) == set()
     assert database_functions(engine) == {"forbid_append_only_mutation"}
 
@@ -241,7 +254,7 @@ def test_media_revision_downgrades_cleanly_and_reapplies(scratch_database_url: s
     command.downgrade(config, "0005")
 
     assert current_revision(engine) == "0005"
-    assert application_tables(engine) == APPLICATION_TABLES - MEDIA_TABLES - GENERATION_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - MEDIA_TABLES - GENERATION_TABLES - MEMORY_TABLES
     assert media_permissions(engine) == set()
     assert default_voice_foreign_keys(engine) == set()
     assert len(billing_permissions(engine)) == 5
@@ -290,7 +303,7 @@ def test_generation_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     command.downgrade(config, "0006")
 
     assert current_revision(engine) == "0006"
-    assert application_tables(engine) == APPLICATION_TABLES - GENERATION_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - GENERATION_TABLES - MEMORY_TABLES
     assert generation_permissions(engine) == set()
     assert checkpoint_tables(engine) == set()
     assert usage_job_foreign_keys(engine) == set()
@@ -304,6 +317,155 @@ def test_generation_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     assert checkpoint_tables(engine) == CHECKPOINT_TABLES
     assert usage_job_foreign_keys(engine) == {"fk_usage_records_job_id_jobs"}
     assert schema_drift(engine) == []
+
+
+MEMORY_COLUMNS = {
+    "user_preferences": {"memory_enabled", "web_search_default"},
+    "skills": {"layer"},
+    "skill_versions": {"layer", "activated_at", "override_reason", "overridden_by", "warnings"},
+}
+INSERT_SKILL = text(
+    "INSERT INTO skills (id, slug, name, description, visibility, status) "
+    "VALUES (CAST(:id AS uuid), :slug, :slug, 'A skill.', 'system', 'active')"
+)
+INSERT_SKILL_VERSION = text(
+    "INSERT INTO skill_versions (id, skill_id, version, body_md, frontmatter, checksum, scan_status, scanned_at) "
+    "VALUES (CAST(:id AS uuid), CAST(:skill AS uuid), :version, 'body', CAST(:frontmatter AS jsonb), "
+    "decode(repeat('00', 32), 'hex'), 'passed', now())"
+)
+POINT_SKILL_AT_VERSION = text(
+    "UPDATE skills SET current_version_id = CAST(:version AS uuid) WHERE id = CAST(:skill AS uuid)"
+)
+INSERT_KNOWLEDGE_DOCUMENT = text(
+    "INSERT INTO assets (id, kind, storage_key, content_type) "
+    "VALUES (gen_random_uuid(), 'knowledge_document', :storage_key, 'application/pdf')"
+)
+
+
+def table_columns(engine: Engine, table: str) -> set[str]:
+    return {column["name"] for column in inspect(engine).get_columns(table)}
+
+
+def installed_pgvector_version(engine: Engine) -> str:
+    with engine.connect() as connection:
+        return connection.execute(text("SELECT extversion FROM pg_extension WHERE extname = 'vector'")).scalar_one()
+
+
+def seed_skill(engine: Engine, slug: str, layers: list[str], current: int | None) -> None:
+    skill_id = str(uuid4())
+    version_ids = [str(uuid4()) for _ in layers]
+    with engine.begin() as connection:
+        connection.execute(INSERT_SKILL, {"id": skill_id, "slug": slug})
+        for number, (version_id, layer) in enumerate(zip(version_ids, layers, strict=True), start=1):
+            frontmatter = json.dumps({"name": slug, "metadata": {"layer": layer}})
+            connection.execute(
+                INSERT_SKILL_VERSION,
+                {"id": version_id, "skill": skill_id, "version": number, "frontmatter": frontmatter},
+            )
+        if current is not None:
+            connection.execute(POINT_SKILL_AT_VERSION, {"version": version_ids[current - 1], "skill": skill_id})
+
+
+def skill_layers(engine: Engine) -> dict[str, str]:
+    with engine.connect() as connection:
+        return {row[0]: row[1] for row in connection.execute(text("SELECT slug, layer FROM skills")).all()}
+
+
+def version_layers(engine: Engine, slug: str) -> list[str]:
+    query = text(
+        "SELECT skill_versions.layer FROM skill_versions JOIN skills ON skills.id = skill_versions.skill_id "
+        "WHERE skills.slug = :slug ORDER BY skill_versions.version"
+    )
+    with engine.connect() as connection:
+        return list(connection.execute(query, {"slug": slug}).scalars())
+
+
+def asset_kinds(engine: Engine) -> list[str]:
+    with engine.connect() as connection:
+        return list(connection.execute(text("SELECT kind FROM assets")).scalars())
+
+
+def test_the_memory_revision_downgrades_cleanly_and_reapplies(scratch_database_url: str, engine: Engine) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+    assert application_tables(engine) == APPLICATION_TABLES
+    for table, columns in MEMORY_COLUMNS.items():
+        assert columns <= table_columns(engine, table)
+
+    command.downgrade(config, "0007")
+
+    assert current_revision(engine) == "0007"
+    assert application_tables(engine) == APPLICATION_TABLES - MEMORY_TABLES
+    for table, columns in MEMORY_COLUMNS.items():
+        assert not columns & table_columns(engine, table)
+    assert "ck_assets_kind" in constraint_names(engine, "assets")
+    assert generation_permissions(engine) == GENERATION_PERMISSIONS
+
+    command.upgrade(config, "head")
+
+    assert current_revision(engine) == HEAD_REVISION
+    assert application_tables(engine) == APPLICATION_TABLES
+    assert schema_drift(engine) == []
+
+
+def test_the_memory_revision_backfills_the_layer_of_existing_skills(scratch_database_url: str, engine: Engine) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "0007")
+    seed_skill(engine, "visual-skill", ["visual"], current=1)
+    seed_skill(engine, "never-pointed", ["style", "domain"], current=None)
+    seed_skill(engine, "rolled-back", ["style", "visual"], current=1)
+
+    command.upgrade(config, "head")
+
+    assert skill_layers(engine) == {"visual-skill": "visual", "never-pointed": "domain", "rolled-back": "style"}
+    assert version_layers(engine, "visual-skill") == ["visual"]
+    assert version_layers(engine, "never-pointed") == ["style", "domain"]
+    assert version_layers(engine, "rolled-back") == ["style", "visual"]
+    query = text("SELECT DISTINCT warnings, activated_at, override_reason, overridden_by FROM skill_versions")
+    with engine.connect() as connection:
+        assert connection.execute(query).all() == [([], None, None, None)]
+    assert schema_drift(engine) == []
+
+
+def test_the_memory_revision_stops_when_a_skill_version_has_no_layer(scratch_database_url: str, engine: Engine) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "0007")
+    skill_id = str(uuid4())
+    with engine.begin() as connection:
+        connection.execute(INSERT_SKILL, {"id": skill_id, "slug": "layerless"})
+        connection.execute(
+            INSERT_SKILL_VERSION,
+            {"id": str(uuid4()), "skill": skill_id, "version": 1, "frontmatter": json.dumps({"name": "layerless"})},
+        )
+
+    with pytest.raises(DBAPIError, match="layer"):
+        command.upgrade(config, "head")
+
+    assert current_revision(engine) == "0007"
+    assert application_tables(engine) == APPLICATION_TABLES - MEMORY_TABLES
+    assert not {"layer"} & table_columns(engine, "skills")
+
+
+def test_uploaded_knowledge_documents_are_a_valid_asset_kind_until_the_downgrade(
+    scratch_database_url: str, engine: Engine
+) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+    with engine.begin() as connection:
+        connection.execute(INSERT_KNOWLEDGE_DOCUMENT, {"storage_key": f"knowledge/{uuid4()}.pdf"})
+    assert asset_kinds(engine) == ["knowledge_document"]
+
+    command.downgrade(config, "0007")
+
+    assert asset_kinds(engine) == []
+    with pytest.raises(DBAPIError, match="ck_assets_kind"), engine.begin() as connection:
+        connection.execute(INSERT_KNOWLEDGE_DOCUMENT, {"storage_key": f"knowledge/{uuid4()}.pdf"})
+
+
+def test_the_installed_pgvector_meets_the_minimum_version(migrated_engine: Engine) -> None:
+    numbers = [int(part) for part in installed_pgvector_version(migrated_engine).split(".")]
+
+    assert tuple(numbers) >= (0, 8, 0)
 
 
 def insert_audit_row(engine: Engine) -> str:

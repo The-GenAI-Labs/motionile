@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import Field, StringConstraints, model_validator
@@ -8,12 +8,15 @@ from motionile.core.schemas import CursorPage, PageQuery, ResponseModel, StrictM
 from motionile.engine.ai.job_options import (
     MAX_ASPECTS,
     MAX_DURATION_SECONDS,
+    MAX_PINNED_SKILLS,
+    MAX_SOURCES,
     MIN_DURATION_SECONDS,
     AspectName,
     JobStatus,
     LanguageCode,
     SceneIdentifier,
     Slug,
+    WebSearchMode,
 )
 from motionile.engine.ai.ports import JobSource
 from motionile.engine.ai.storyboard import Storyboard, StoryboardIssue
@@ -25,12 +28,19 @@ type UserQuery = Annotated[str, StringConstraints(strip_whitespace=True, min_len
 type Instructions = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUERY_CHARS)]
 type AspectChoice = Annotated[list[AspectName], Field(min_length=1, max_length=MAX_ASPECTS)]
 type Duration = Annotated[int, Field(ge=MIN_DURATION_SECONDS, le=MAX_DURATION_SECONDS)]
+type SourceIdList = Annotated[list[UUID], Field(max_length=MAX_SOURCES)]
+type PinnedIdList = Annotated[list[UUID], Field(max_length=MAX_PINNED_SKILLS)]
 type StoryboardVersion = Annotated[int, Field(ge=1, le=1_000_000)]
 
 
 def require_unique_aspects(aspects: list[AspectName] | None) -> None:
     if aspects is not None and len(set(aspects)) != len(aspects):
         raise ValueError("aspects must be unique")
+
+
+def require_unique_ids(values: list[UUID] | None, name: str) -> None:
+    if values is not None and len(set(values)) != len(values):
+        raise ValueError(f"{name} must be unique")
 
 
 def require_captions_for_burn_in(subtitles: bool | None, burn_in_subtitles: bool | None) -> None:
@@ -48,11 +58,17 @@ class JobOptionsRequest(StrictModel):
     music_track_id: UUID | None = None
     subtitles: bool | None = None
     burn_in_subtitles: bool = False
+    source_ids: SourceIdList = Field(default_factory=list[UUID])
+    web_search: WebSearchMode | None = None
+    pinned_skill_ids: PinnedIdList = Field(default_factory=list[UUID])
+    show_sources_card: bool = False
 
     @model_validator(mode="after")
     def check_choices(self) -> Self:
         require_unique_aspects(self.aspects)
         require_captions_for_burn_in(self.subtitles, self.burn_in_subtitles)
+        require_unique_ids(self.source_ids, "sourceIds")
+        require_unique_ids(self.pinned_skill_ids, "pinnedSkillIds")
         return self
 
 
@@ -66,11 +82,17 @@ class JobOptionsOverrides(StrictModel):
     music_track_id: UUID | None = None
     subtitles: bool | None = None
     burn_in_subtitles: bool | None = None
+    source_ids: SourceIdList | None = None
+    web_search: WebSearchMode | None = None
+    pinned_skill_ids: PinnedIdList | None = None
+    show_sources_card: bool | None = None
 
     @model_validator(mode="after")
     def check_choices(self) -> Self:
         require_unique_aspects(self.aspects)
         require_captions_for_burn_in(self.subtitles, self.burn_in_subtitles)
+        require_unique_ids(self.source_ids, "sourceIds")
+        require_unique_ids(self.pinned_skill_ids, "pinnedSkillIds")
         return self
 
 
@@ -83,6 +105,8 @@ class ChargingParametersView(ResponseModel):
     credits_per_second: int
     extra_aspect_percent: int
     cloned_voice_premium: int
+    web_search_credits: int
+    preview_credits: int
 
 
 class EstimateView(ResponseModel):
@@ -92,6 +116,10 @@ class EstimateView(ResponseModel):
     seconds: int
     aspect_count: int
     cloned_voice: bool
+    web_search: WebSearchMode
+    web_search_credits: int
+    preview: bool
+    preview_credits: int
     parameters: ChargingParametersView
 
 
@@ -99,6 +127,18 @@ class JobCreateRequest(StrictModel):
     topic_id: UUID | None = None
     query: UserQuery | None = None
     options: JobOptionsRequest
+
+    @model_validator(mode="after")
+    def exactly_one_source(self) -> Self:
+        if (self.topic_id is None) == (self.query is None):
+            raise ValueError("send exactly one of topicId or query")
+        return self
+
+
+class SkillTryRequest(StrictModel):
+    topic_id: UUID | None = None
+    query: UserQuery | None = None
+    voice_id: UUID | None = None
 
     @model_validator(mode="after")
     def exactly_one_source(self) -> Self:
@@ -149,6 +189,11 @@ class JobOptionsView(ResponseModel):
     subtitles: bool
     burn_in_subtitles: bool
     revision: RevisionView | None
+    source_ids: list[UUID]
+    web_search: WebSearchMode | None
+    pinned_skill_ids: list[UUID]
+    show_sources_card: bool
+    preview: bool
 
 
 class JobView(ResponseModel):
@@ -173,6 +218,64 @@ class JobView(ResponseModel):
     fallback_scene_ids: list[str]
     created_at: datetime
     updated_at: datetime
+
+
+class UsedMemoryView(ResponseModel):
+    id: UUID
+    kind: str
+    content: str
+
+
+class UsedSourceView(ResponseModel):
+    title: str
+    uri: str | None
+    kind: Literal["url", "document", "web"]
+    source_id: UUID | None
+
+
+class UsedSkillView(ResponseModel):
+    name: str
+    slug: str
+    version: int
+    layer: str
+    selection: Literal["pinned", "routed"]
+    is_user: bool
+
+
+class CitationView(ResponseModel):
+    chunk_id: UUID
+    source_title: str
+    source_uri: str | None
+    heading: str | None
+    excerpt: str
+
+
+class SceneCitationsView(ResponseModel):
+    scene_id: str
+    citations: list[CitationView]
+
+
+class WebSearchSummaryView(ResponseModel):
+    mode: WebSearchMode | None
+    searched: bool
+    pages: int
+
+
+class FeedbackView(ResponseModel):
+    rating: int
+    tags: list[str]
+    comment: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class JobDetailView(JobView):
+    used_memories: list[UsedMemoryView]
+    used_sources: list[UsedSourceView]
+    used_skills: list[UsedSkillView]
+    citations: list[SceneCitationsView]
+    web_search: WebSearchSummaryView
+    feedback: FeedbackView | None
 
 
 class JobPage(CursorPage[JobView]):

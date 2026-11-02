@@ -14,6 +14,7 @@ from motionile.engine.ai.job_options import JobStatus
 from motionile.engine.ai.ports import PreferenceContext, TopicContext
 from motionile.modules.catalog import published_topic
 from motionile.modules.generation.job_events import JobEvents, JobMessage
+from motionile.modules.generation.lookups import web_search_mode
 from motionile.modules.generation.models import Job, JobEvent, Scene, Storyboard
 from motionile.modules.generation.repository import FRESH_ROWS, NewJobEvent, NewStoryboard, SqlJobRepository
 from motionile.modules.media import Render
@@ -200,7 +201,14 @@ class SqlPipelineRepository(PublishingJobRepository):
         row = await self.session.scalar(statement.execution_options(**FRESH_ROWS))
         if row is None:
             return PreferenceContext()
-        return PreferenceContext(style=row.default_style, pace=row.pace, language=row.language, depth=row.depth)
+        return PreferenceContext(
+            style=row.default_style,
+            pace=row.pace,
+            language=row.language,
+            depth=row.depth,
+            web_search_default=web_search_mode(row.web_search_default),
+            memory_enabled=row.memory_enabled,
+        )
 
     async def topic_of(self, topic_id: UUID) -> TopicContext | None:
         brief = await published_topic(self.session, topic_id)

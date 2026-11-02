@@ -11,6 +11,7 @@ from motionile.core.idempotency import IdempotencyGuard, idempotent
 from motionile.core.ids import new_id
 from motionile.core.ratelimit.limiter import rate_limit
 from motionile.core.schemas import ResponseModel, StrictModel
+from motionile.entrypoints.test_support_knowledge import knowledge_test_router
 from motionile.modules.audit import ActorType, AuditEvent, context_from_request, record
 from motionile.modules.auth import (
     CurrentPrincipalDep,
@@ -30,6 +31,7 @@ test_support_router = APIRouter(
     prefix="/_test", tags=["test_support"], dependencies=[Depends(rate_limit("api.default"))]
 )
 test_support_router.include_router(fake_razorpay_router)
+test_support_router.include_router(knowledge_test_router)
 
 
 class EchoRequest(StrictModel):

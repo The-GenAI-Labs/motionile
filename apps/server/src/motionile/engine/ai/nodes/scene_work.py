@@ -19,13 +19,21 @@ from motionile.engine.ai.nodes.blocks import (
     scene_brief,
     scene_context,
 )
-from motionile.engine.ai.nodes.calls import REPAIR_KEY, SCENE_KEY, code_system_blocks, load_selected, scene_metadata
+from motionile.engine.ai.nodes.calls import (
+    REPAIR_KEY,
+    SCENE_KEY,
+    code_system_blocks,
+    load_selected,
+    scene_metadata,
+    user_skill_blocks,
+)
 from motionile.engine.ai.nodes.common import call_context
 from motionile.engine.ai.ports import CompositionIssue, JobSnapshot, LoadedSkill, SceneAttemptKind, SelectedSkills
 from motionile.engine.ai.prompts.canary import OutputScanner
 from motionile.engine.ai.scenes.fallback import fallback_module
 from motionile.engine.ai.scenes.literals import scene_literals
 from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.sources_card import CardSource, sources_card_module
 from motionile.engine.ai.storyboard import Storyboard, StoryboardScene
 from motionile.engine.audio.narration_models import NarrationDocument, NarrationScene
 
@@ -52,7 +60,11 @@ class SceneWork:
         return scene_brief(self.storyboard, self.narration, scene)
 
     def skills_for(self, scene: StoryboardScene) -> list[LoadedSkill]:
-        named = [skill for skill in self.skills.visual if skill.summary.slug in scene.visual_skills]
+        named = [
+            skill
+            for skill in self.skills.visual
+            if skill.summary.slug in scene.visual_skills or self.skills.is_pinned(skill)
+        ]
         return [self.skills.style, *self.skills.domain, *(named or self.skills.visual)]
 
 
@@ -62,7 +74,7 @@ async def load_scene_work(deps: PipelineDependencies, state: PipelineState, job_
     narration = await deps.store.narration(job_id)
     if approved is None or narration is None:
         raise pipeline_error(PipelineErrorCode.COMPOSITION_INVALID)
-    skills = await load_selected(deps, state)
+    skills = await load_selected(deps, state, job.user_id)
     scanner = deps.scanner_factory(await deps.prompts.all_active(), ())
     return SceneWork(deps, job, approved.content, narration, skills, scanner)
 
@@ -78,15 +90,18 @@ async def ask_module(  # noqa: PLR0913
     previous: SceneModule | None = None,
     issues: Sequence[CompositionIssue] = (),
 ) -> SceneModule:
-    blocks = [scene_context(work.brief(scene), attempt), narration_block(work.narration_scene(scene.id))]
+    skills = work.skills_for(scene)
+    blocks = [
+        *user_skill_blocks(skills),
+        scene_context(work.brief(scene), attempt),
+        narration_block(work.narration_scene(scene.id)),
+    ]
     if previous is not None:
         blocks.extend([module_block(previous), issues_block(issues)])
     call = LlmCall(
         task=task,
         context=call_context(work.job, stage, key),
-        system_blocks=await code_system_blocks(
-            work.deps, SCENE_KEY if task is LlmTask.SCENE else REPAIR_KEY, work.skills_for(scene)
-        ),
+        system_blocks=await code_system_blocks(work.deps, SCENE_KEY if task is LlmTask.SCENE else REPAIR_KEY, skills),
         user_blocks=blocks,
         metadata=scene_metadata(scene.id),
     )
@@ -111,6 +126,18 @@ async def produce_module(work: SceneWork, scene: StoryboardScene) -> SceneModule
         previous=module,
         issues=findings,
     )
+
+
+async def sources_card_for(work: SceneWork) -> SceneModule | None:
+    retriever = work.deps.retriever
+    cited = work.storyboard.cited_chunk_ids
+    if retriever is None or not cited:
+        return None
+    order = {chunk_id: position for position, chunk_id in enumerate(cited)}
+    passages = await retriever.passages_by_ids(work.job, cited)
+    ordered = sorted(passages.items, key=lambda passage: order.get(passage.chunk_id, len(order)))
+    sources = [CardSource(passage.source_title, passage.source_uri) for passage in ordered]
+    return sources_card_module(work.storyboard.language, sources) if sources else None
 
 
 async def store_fallback(work: SceneWork, scene_id: str, reason: FallbackReason, stage: Stage) -> None:

@@ -125,7 +125,16 @@ describe("user shell", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Dashboard", "Create", "Library", "Publications", "Skills", "Billing", "Settings"]);
+    ).toEqual([
+      "Dashboard",
+      "Create",
+      "Library",
+      "Publications",
+      "Skills",
+      "Knowledge",
+      "Billing",
+      "Settings",
+    ]);
     expect(within(nav).getByRole("link", { name: "Library" })).toHaveAttribute(
       "aria-current",
       "page",

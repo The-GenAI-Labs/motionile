@@ -11,12 +11,15 @@ from motionile.modules.prompts.repository import FinishedRun, SqlPromptRepositor
 REQUIRED_SUITES: Final[Mapping[str, tuple[str, ...]]] = {
     "guard.input": ("safety",),
     "guard.output": ("safety",),
-    "router.skills": ("planner", "safety"),
-    "planner.storyboard": ("planner", "safety", "cost"),
-    "critic.storyboard": ("planner", "safety", "cost"),
-    "scene.module": ("scenes", "sync", "safety", "cost"),
-    "repair.scene": ("scenes", "sync", "safety", "cost"),
+    "router.skills": ("planner", "safety", "memory", "skills", "isolation"),
+    "planner.storyboard": ("planner", "safety", "cost", "memory", "rag", "skills", "isolation"),
+    "critic.storyboard": ("planner", "safety", "cost", "memory", "rag", "skills", "isolation"),
+    "scene.module": ("scenes", "sync", "safety", "cost", "skills"),
+    "repair.scene": ("scenes", "sync", "safety", "cost", "skills"),
     "review.vision": ("scenes",),
+    "memory.extract": ("memory",),
+    "skills.scan": ("skills",),
+    "search.decide": ("web",),
 }
 KNOWN_SUITES: Final[frozenset[str]] = frozenset(suite for suites in REQUIRED_SUITES.values() for suite in suites)
 

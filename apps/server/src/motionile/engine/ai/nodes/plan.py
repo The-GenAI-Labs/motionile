@@ -1,84 +1,15 @@
-from dataclasses import dataclass
-
+from motionile.engine.ai.citations import rename_reserved_scene, without_sources_card
 from motionile.engine.ai.graphs.deps import PipelineDependencies
 from motionile.engine.ai.graphs.errors import PipelineErrorCode, pipeline_error
 from motionile.engine.ai.graphs.events import EventType, emit
 from motionile.engine.ai.graphs.stages import Stage
 from motionile.engine.ai.graphs.state import PipelineState
-from motionile.engine.ai.llm.models import LlmCall, LlmTask
-from motionile.engine.ai.nodes.blocks import (
-    instructions_block,
-    plan_context,
-    query_block,
-    storyboard_block,
-    storyboard_issues_block,
-)
-from motionile.engine.ai.nodes.calls import PLANNER_KEY, load_selected, plan_metadata, system_blocks
-from motionile.engine.ai.nodes.common import call_context, job_id_of, stage_scope
-from motionile.engine.ai.ports import JobSnapshot, SelectedSkills, StoryboardOrigin
-from motionile.engine.ai.storyboard import Storyboard, StoryboardExpectation, StoryboardIssue, validate_storyboard
-
-MAX_PLAN_ASKS = 2
-
-
-@dataclass(frozen=True, slots=True)
-class PlanContext:
-    deps: PipelineDependencies
-    job: JobSnapshot
-    state: PipelineState
-    skills: SelectedSkills
-
-    @property
-    def expectation(self) -> StoryboardExpectation:
-        options = self.job.options
-        return StoryboardExpectation(
-            duration_ms=options.target_duration_ms,
-            aspects=options.aspects,
-            language=options.language,
-            style=options.style,
-        )
-
-    @property
-    def scenes_to_change(self) -> list[str]:
-        revision = self.job.options.revision
-        return list(revision.scene_ids) if revision is not None else []
-
-    @property
-    def instructions(self) -> str | None:
-        regenerated = self.state.get("instructions")
-        if regenerated:
-            return regenerated
-        revision = self.job.options.revision
-        return revision.instructions if revision is not None else None
-
-    def check(self, storyboard: Storyboard) -> list[StoryboardIssue]:
-        return validate_storyboard(storyboard, self.expectation, self.deps.config.limits)
-
-    def context_block(self) -> str:
-        return plan_context(
-            self.job,
-            [skill.summary.slug for skill in self.skills.visual],
-            self.state.get("context_text", ""),
-            self.deps.config.limits,
-            self.scenes_to_change,
-        )
-
-    async def request(self, *, key: str, previous: Storyboard | None, issues_block: str | None) -> Storyboard:
-        blocks = [self.context_block(), query_block(self.job)]
-        if self.instructions:
-            blocks.append(instructions_block(self.instructions))
-        if previous is not None:
-            blocks.append(storyboard_block(previous))
-        if issues_block is not None:
-            blocks.append(issues_block)
-        call = LlmCall(
-            task=LlmTask.PLAN,
-            context=call_context(self.job, Stage.PLAN, key),
-            system_blocks=await system_blocks(self.deps, PLANNER_KEY, self.skills.all),
-            user_blocks=blocks,
-            metadata=plan_metadata(self.job),
-        )
-        return (await self.deps.llm.generate(call, Storyboard)).output
+from motionile.engine.ai.nodes.blocks import storyboard_issues_block
+from motionile.engine.ai.nodes.common import job_id_of, stage_scope
+from motionile.engine.ai.nodes.grounding import finalize_storyboard
+from motionile.engine.ai.nodes.planning import MAX_PLAN_ASKS, PlanContext
+from motionile.engine.ai.ports import StoryboardOrigin
+from motionile.engine.ai.storyboard import Storyboard
 
 
 async def plan_valid_storyboard(plan: PlanContext, previous: Storyboard | None) -> Storyboard:
@@ -87,7 +18,8 @@ async def plan_valid_storyboard(plan: PlanContext, previous: Storyboard | None) 
     issues_block: str | None = None
     codes: set[str] = set()
     for attempt in range(MAX_PLAN_ASKS):
-        candidate = await plan.request(key=f"plan:{base}:{attempt}", previous=candidate, issues_block=issues_block)
+        asked = await plan.request(key=f"plan:{base}:{attempt}", previous=candidate, issues_block=issues_block)
+        candidate = rename_reserved_scene(asked)
         issues = plan.check(candidate)
         if not issues:
             return candidate
@@ -103,9 +35,11 @@ async def run_plan(deps: PipelineDependencies, state: PipelineState) -> Pipeline
         if latest is not None and latest.version > state.get("base_version", 0):
             return {"planned_version": latest.version, "instructions": None}
         job = await deps.store.snapshot(job_id)
-        plan = PlanContext(deps, job, state, await load_selected(deps, state))
+        plan = await PlanContext.load(deps, state, job)
         previous = latest.content if latest is not None else (job.parent.storyboard if job.parent else None)
-        storyboard = await plan_valid_storyboard(plan, previous)
+        valid = await plan_valid_storyboard(plan, without_sources_card(previous) if previous is not None else None)
+        base = state.get("base_version", 0)
+        storyboard = await finalize_storyboard(plan, valid, key=f"plan:{base}", stage=Stage.PLAN)
         origin = StoryboardOrigin.PLANNER if latest is None else StoryboardOrigin.REGENERATION
         stored = await deps.store.save_storyboard(job_id, storyboard, origin)
         payload = {"version": stored.version, "sceneCount": len(storyboard.scenes)}

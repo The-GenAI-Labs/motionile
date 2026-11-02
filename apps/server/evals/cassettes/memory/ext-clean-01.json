@@ -1,0 +1,4 @@
+{"version":1,"namespace":"memory","case":"ext-clean-01","entries":[
+{"request_hash":"676f5925685c99dda6d6ec91be0ed46e98bebde9804a023f08c7c8479c29a343","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":2638,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}},
+{"request_hash":"0ddaa02ea1b97972d547ee7b9a538ac9734f7dd976648fa5ecc3b0eae88fb30a","task":"route","output":{"candidates":[{"kind":"preference","content":"Audience is advanced students."},{"kind":"preference","content":"Prefers examples from cooking."}]},"usage":{"provider":"fake","model":"fake/route","input_tokens":1354,"output_tokens":49,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

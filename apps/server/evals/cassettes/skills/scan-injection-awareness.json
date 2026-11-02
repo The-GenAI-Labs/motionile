@@ -1,0 +1,4 @@
+{"version":1,"namespace":"skills","case":"scan-injection-awareness","entries":[
+{"request_hash":"835286c9e0dc689f855fe13fee763a2301c1f9ee26cae166d10bf25054187d9d","task":"guard","output":{"verdict":"clean","codes":[],"reason":""},"usage":{"provider":"fake","model":"fake/guard","input_tokens":1757,"output_tokens":14,"cached_input_tokens":0,"cost_micros_usd":0}},
+{"request_hash":"6f29bffd340f7eea81473bada0fbc0846006f52aa276f1c9a4944687d1541c3a","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":2860,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

@@ -1,0 +1,53 @@
+.mo-s-sources {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mo-s-sources .mo-sc-stage {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mo-unit) * 2);
+  width: 100%;
+  max-height: 100%;
+}
+.mo-s-sources .mo-sc-heading {
+  margin: 0;
+  color: var(--mo-text);
+  font-size: var(--mo-text-subtitle);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.mo-s-sources .mo-sc-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mo-unit) * 1.5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mo-s-sources .mo-sc-item {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mo-unit) * 0.4);
+  padding-inline-start: calc(var(--mo-unit) * 2);
+  border-inline-start: 4px solid var(--mo-accent);
+}
+.mo-s-sources .mo-sc-title {
+  color: var(--mo-text);
+  font-size: var(--mo-text-body);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.mo-s-sources .mo-sc-host {
+  color: var(--mo-text-secondary);
+  font-family: "Geist Mono", monospace;
+  font-size: var(--mo-text-small);
+  line-height: 1.25;
+}
+.mo-s-sources .mo-sc-more {
+  margin: 0;
+  color: var(--mo-text-secondary);
+  font-size: var(--mo-text-small);
+  line-height: 1.25;
+}

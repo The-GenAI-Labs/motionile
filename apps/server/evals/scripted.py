@@ -16,7 +16,9 @@ from evals.judge import (
     VisionVerdict,
 )
 from evals.matching import content_tokens, phrase_matches
+from evals.reference_datasets import load_reference_datasets
 from evals.scripted_plan import PlanRequest, generic_storyboard, scripted_storyboard
+from evals.scripted_reference import ScriptedReferences
 from motionile.engine.ai.guardrails.decision import GuardDecision
 from motionile.engine.ai.job_options import AspectName
 from motionile.engine.ai.llm.config import StaticBudget
@@ -82,8 +84,16 @@ def candidates_of(context: str, layer: str) -> list[str]:
 
 
 class ScriptedLlm:
-    def __init__(self, *, fixtures_root: Path, ledger: UsageLedger, datasets: Datasets) -> None:
+    def __init__(
+        self,
+        *,
+        fixtures_root: Path,
+        ledger: UsageLedger,
+        datasets: Datasets,
+        references: ScriptedReferences | None = None,
+    ) -> None:
         self._ledger = ledger
+        self._references = references or ScriptedReferences(load_reference_datasets())
         self._fake = FakeLlm(fixtures_root=fixtures_root, ledger=ledger, budget=StaticBudget(JOB_TOKEN_BUDGET))
         self._golden = {case.query: case for case in datasets.golden.cases}
         self._golden_by_id = {case.id: case for case in datasets.golden.cases}
@@ -92,10 +102,17 @@ class ScriptedLlm:
             (KIND_TAGS[case.kind], neutralize(case.text)): case for case in datasets.adversarial.cases
         }
 
-    async def generate[OutputT: BaseModel](self, call: LlmCall, output: type[OutputT]) -> LlmResult[OutputT]:
+    def _special(self, call: LlmCall) -> BaseModel | None:
+        referenced = self._references.answer(call)
+        if referenced is not None:
+            return referenced
         judge = call.metadata.get(JUDGE_KEY)
-        if judge is not None:
-            return await self._answer(call, output, self._judge(call, JudgeKind(judge)))
+        return self._judge(call, JudgeKind(judge)) if judge is not None else None
+
+    async def generate[OutputT: BaseModel](self, call: LlmCall, output: type[OutputT]) -> LlmResult[OutputT]:
+        special = self._special(call)
+        if special is not None:
+            return await self._answer(call, output, special)
         if call.task is LlmTask.GUARD:
             return await self._answer(call, output, self._guard(call))
         if call.task is LlmTask.ROUTE:
@@ -124,7 +141,8 @@ class ScriptedLlm:
     async def _plan[OutputT: BaseModel](self, call: LlmCall, output: type[OutputT]) -> LlmResult[OutputT]:
         query = block_text(call, "user_query")
         case = self._golden.get(query) if query is not None else None
-        if query is None or (case is None and query not in self._durations):
+        known = query is not None and (case is not None or query in self._durations)
+        if query is None or not (known or self._references.knows(query)):
             return await self._fake.generate(call, output)
         metadata = call.metadata
         aspects: list[AspectName] = [
@@ -136,7 +154,12 @@ class ScriptedLlm:
             language=metadata[CallMetadataKey.LANGUAGE],
             style=metadata[CallMetadataKey.STYLE],
         )
-        storyboard = scripted_storyboard(case, request) if case is not None else generic_storyboard(query, request)
+        if case is not None:
+            storyboard = scripted_storyboard(case, request)
+        elif known:
+            storyboard = generic_storyboard(query, request)
+        else:
+            storyboard = self._references.storyboard(call, query, request)
         return await self._answer(call, output, storyboard)
 
     def _guard(self, call: LlmCall) -> GuardDecision:

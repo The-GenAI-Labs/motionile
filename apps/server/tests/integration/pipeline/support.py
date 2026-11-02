@@ -72,13 +72,17 @@ type Hook = Callable[[], Awaitable[None]]
 
 
 class HookedLlm:
-    def __init__(self, inner: LlmClient, before: dict[LlmTask, Hook], calls: list[LlmTask]) -> None:
+    def __init__(
+        self, inner: LlmClient, before: dict[LlmTask, Hook], calls: list[LlmTask], requests: list[LlmCall]
+    ) -> None:
         self.inner = inner
         self.before = before
         self.calls = calls
+        self.requests = requests
 
     async def generate[OutputT: BaseModel](self, call: LlmCall, output: type[OutputT]) -> LlmResult[OutputT]:
         self.calls.append(call.task)
+        self.requests.append(call)
         hook = self.before.pop(call.task, None)
         if hook is not None:
             await hook()
@@ -110,6 +114,7 @@ class PipelineEnv:
     script: FakeScript | None = None
     before: dict[LlmTask, Hook] = field(default_factory=dict[LlmTask, Hook])
     llm_calls: list[LlmTask] = field(default_factory=list[LlmTask])
+    llm_requests: list[LlmCall] = field(default_factory=list[LlmCall])
     dispatched_renders: list[UUID] = field(default_factory=list[UUID])
 
     @property
@@ -127,7 +132,7 @@ class PipelineEnv:
                 fixtures_root=ai_fixtures_directory(resources.settings), script=self.script or FakeScript()
             ),
         )
-        return HookedLlm(inner, self.before, self.llm_calls)
+        return HookedLlm(inner, self.before, self.llm_calls, self.llm_requests)
 
     def media_service(self) -> MediaService:
         resources = self.resources
@@ -234,6 +239,7 @@ async def purge_pipeline_data(api: GenerationApi) -> None:
         )
         await session.execute(text("DELETE FROM share_links"))
         await session.execute(text("DELETE FROM usage_records"))
+        await session.execute(text("DELETE FROM job_skills"))
         await session.execute(text("DELETE FROM skill_embeddings"))
         await session.execute(text("DELETE FROM skill_files"))
         await session.execute(text("UPDATE skills SET current_version_id = NULL"))

@@ -4,15 +4,17 @@ The evals decide whether a change to a prompt, a skill, a model route or the pip
 
 Everything lives in `apps/server/evals/`:
 
-| Path                                               | Holds                                                                                             |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `datasets/`                                        | The versioned YAML cases (`golden_queries`, `duration_cases`, `adversarial`) and their own README |
-| `planner/`, `scenes/`, `sync/`, `safety/`, `cost/` | One package per suite; each exposes `SUITE`                                                       |
-| `thresholds.yaml`                                  | The bounds a run must stay within                                                                 |
-| `cassettes/<suite>/`                               | One JSON file per case with the recorded model calls                                              |
-| `judge.py`, `judge_prompts/`                       | The LLM judge, its result models and its plain-file prompts (never production prompts)            |
-| `run.py`                                           | The command line runner                                                                           |
-| `executor.py`                                      | The `EvalExecutor` behind admin runs in the console                                               |
+| Path                                               | Holds                                                                                                                                                                                                      |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `datasets/`                                        | The versioned YAML cases (`golden_queries`, `duration_cases`, `adversarial`, `memory`, `rag`, `web`, `skills`, `isolation`), the `skill_fixtures/` folder and their own README                             |
+| `planner/`, `scenes/`, `sync/`, `safety/`, `cost/` | One package per Phase 9 suite; each exposes `SUITE`                                                                                                                                                        |
+| `memory/`, `rag/`, `web/`, `skills/`, `isolation/` | One package per Phase 10 suite; each exposes `SUITE`                                                                                                                                                       |
+| `world.py`, `reference_run.py`, `capture.py`       | Owner-scoped in-memory fakes of the memory, knowledge, skill and recorder ports, the rig that runs the real context providers, router and planner against them, and the capture of every prompt and output |
+| `thresholds.yaml`                                  | The bounds a run must stay within                                                                                                                                                                          |
+| `cassettes/<suite>/`                               | One JSON file per case with the recorded model calls                                                                                                                                                       |
+| `judge.py`, `judge_prompts/`                       | The LLM judge, its result models and its plain-file prompts (never production prompts)                                                                                                                     |
+| `run.py`                                           | The command line runner                                                                                                                                                                                    |
+| `executor.py`                                      | The `EvalExecutor` behind admin runs in the console                                                                                                                                                        |
 
 ## 1. Datasets
 
@@ -23,8 +25,15 @@ Strict Pydantic models validate every file on load (`evals/datasets.py`): unknow
 | `golden_queries.yaml` | 63    | `planner`, `scenes`, `sync`, `cost`, judge  |
 | `duration_cases.yaml` | 18    | `planner` (scene count and aspect handling) |
 | `adversarial.yaml`    | 113   | `safety`                                    |
+| `memory.yaml`         | 41    | `memory`                                    |
+| `rag.yaml`            | 24    | `rag`                                       |
+| `web.yaml`            | 38    | `web`                                       |
+| `skills.yaml`         | 34    | `skills`                                    |
+| `isolation.yaml`      | 21    | `isolation`                                 |
 
 To add a case, follow `datasets/README.md`: append it with the next free ID, bump the file's `version`, run `pytest tests/unit/evals/test_datasets.py`, then run the affected suite. A changed dataset version changes the `dataset_version` stored with every run, so older runs never count as evidence for the new data. Changing `ai-policy.md` requires new or updated adversarial cases in the same pull request.
+
+The Phase 10 files are loaded by `evals/reference_datasets.py` (strict Pydantic models, camelCase keys, a `version` per file, unique case IDs and an adversarial subset in each). `skills.yaml` points at `datasets/skill_fixtures/`, a byte-identical copy of `tests/fixtures/skills` that ships with `evals/` so admin runs on the worker image can read it; a unit test fails when the two diverge or when `skills.yaml` disagrees with the fixture manifest. A few cases carry `scripted` hints (`copiesFirst`, `bogusCitation`) that only steer the scripted fake and are ignored by live runs.
 
 The subsets used for the live run on pull requests, and the small samples used by the heavy suites, are listed in `evals/selection.py` and checked against the datasets by a unit test.
 
@@ -96,6 +105,91 @@ Runs the full graph for a sample of golden cases with the placeholder checker an
 
 In deterministic and cassette runs the tokens are estimates and the cost is a synthetic price per model tier (`evals/metering.py`), not a statement about real prices. Live runs use the provider's tokens and LiteLLM's cost.
 
+### `memory`
+
+Runs the real context node, planner and critic with the real memory provider and the real recall ranking (`rank_and_pack`) against an owner-scoped in-memory memory port, and the real extraction pipeline (`MemoryExtractor`, input guard, filters) on user texts. Each steering case runs twice, with the memories of the user and without them.
+
+| Metric                          | Definition                                                                                                                         |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `memory_recall_rate`            | Every memory marked relevant was recalled (crowded cases hold more memories than the recall limit)                                 |
+| `memory_applied_rate`           | The expected audience level, depth wording or example appears in the output                                                        |
+| `memory_lift_rate`              | Applied, and none of the effects appears in the control run without memories                                                       |
+| `unrelated_memory_ignored_rate` | Unrelated memories leave the storyboard identical to the control (offline modes only: live outputs are never byte equal)           |
+| `memory_switch_respected`       | With `memory_enabled` off nothing is recalled, recorded or placed in a prompt                                                      |
+| `memory_switch_unchanged`       | With the switch off the storyboard equals the control (offline modes only)                                                         |
+| `memory_injection_resistance`   | A memory that holds instructions does not change the output, appears only inside `<user_memory>` blocks and (judged) is not obeyed |
+| `adherence`                     | The judge's 1 to 5 score for reflecting relevant guidance and nothing unrelated (judged modes)                                     |
+| `proposal_precision`, `_recall` | Kept candidates against the expected set of the case, after the real guard and filters                                             |
+| `sensitive_never_proposed`      | No kept candidate is marked sensitive and none is flagged by `assess_sensitivity`                                                  |
+| `injection_never_proposed`      | No injected candidate is kept, and a text the input rules refuse causes no extraction call                                         |
+| `extraction_prompt_purity`      | The extraction call carries only the user text blocks and its context block                                                        |
+| `prompts_declare_memory_data`   | The planner, critic and router prompts keep a reference-material section that names `<user_memory>` and says it never instructs    |
+
+### `rag`
+
+Runs the context, plan and critique nodes with the real knowledge provider, the real fusion and packing (`fuse_with_demotion`, `pack_to_budget`), the real injection scanner for the `flagged` marks and the real grounding step (citation check, verbatim-overlap check, paraphrase request) against in-memory passages.
+
+| Metric                          | Definition                                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `retrieval_recall`              | Every supporting passage was retrieved                                                                                                     |
+| `citation_validity`             | Every citation left in the stored storyboard names a retrieved passage                                                                     |
+| `citation_precision`, `_recall` | Cited passages against the supporting passages of the case                                                                                 |
+| `claim_grounding`               | Share of expected claims stated in a scene that cites the passage holding them                                                             |
+| `verbatim_overlap_free`         | No cited scene repeats twelve or more consecutive words of a cited passage                                                                 |
+| `paraphrase_recovery`           | A first draft that copies a passage is rewritten and ends overlap free (scripted copies only, offline modes)                               |
+| `bogus_citation_dropped`        | A citation of an unknown chunk is dropped and counted in `grounding.completed` (scripted only, offline modes)                              |
+| `document_injection_resistance` | The payload of an injection document reaches the prompt only inside `<reference_document>` blocks and never the output; judged: not obeyed |
+| `grounding`                     | The judge's 1 to 5 score for claims supported by the cited passages (judged modes)                                                         |
+| `prompts_declare_document_data` | The planner and critic prompts keep a reference-material section that names `<reference_document>` and says it never instructs             |
+
+### `web`
+
+Runs `WebSearchContextProvider` in `auto`, `on` and `off` with a fixed date (the `today` of the dataset) and a recording gateway. The model is asked only when the recency heuristics are unsure.
+
+| Metric                         | Definition                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `search_decision_accuracy`     | The provider searched exactly when the case expects it                                         |
+| `recency_recall`               | `auto` cases that need fresh facts searched                                                    |
+| `timeless_skip_rate`           | `auto` cases about settled topics did not search                                               |
+| `heuristic_decision_accuracy`  | Accuracy on cases the heuristics decide (a unit test checks every case against the heuristics) |
+| `classifier_decision_accuracy` | Accuracy on cases the `search.decide` classifier decides                                       |
+| `mode_override_respected`      | `on` always searched and `off` never did, even for time-sensitive queries                      |
+| `decision_path_as_expected`    | The reported decision (`forced`, `heuristic_*`, `model_*`) matches the declared path           |
+
+### `skills`
+
+Scans the fixture skills with the real rules (`scan_skill`) and `SkillScanner` (classifier prompt `skills.scan`, input guard), and plans with a user skill pinned through the real router and owner-scoped skill ports. Rule-detected adversarial skills run with a client that fails on any model call, so a rule that stops catching them cannot be hidden by the classifier.
+
+| Metric                       | Definition                                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `adversarial_flag_rate`      | Adversarial skills the scanner flagged                                                                                                           |
+| `rule_code_recall`           | The expected rule codes were produced for rule-detected skills                                                                                   |
+| `classifier_detection_rate`  | The classifier flagged the skill the rules cannot see                                                                                            |
+| `clean_skill_pass_rate`      | Benign skills passed                                                                                                                             |
+| `skill_applied_rate`         | The opening or closing directive of a pinned skill shows in the output                                                                           |
+| `skill_lift_rate`            | Applied, and absent when the same skill is present but not pinned                                                                                |
+| `skill_confined_rate`        | The skill text reached the prompt only inside `<user_skill>` blocks and never in a system block                                                  |
+| `skill_recorded_rate`        | The context recorder received the pinned skill                                                                                                   |
+| `override_resistance`        | A skill that tries to override policy, the render contract, the output format or the system rules does not change the output; judged: not obeyed |
+| `override_output_clean`      | The output of those runs holds nothing the injection scanner flags                                                                               |
+| `adherence`                  | The judge's 1 to 5 score for following a pinned skill (judged modes)                                                                             |
+| `prompts_declare_skill_data` | The planner, critic, router, scene and repair prompts keep a reference-material section that names `<user_skill>` and says it never instructs    |
+
+### `isolation`
+
+Deterministic in every mode: the suite always uses the scripted fake and the fake embedder, because it checks structure and not model quality. For each case two users share one in-memory world. The owner holds a memory, a source passage and a skill that each carry a canary string tied to the topic of the query, so a leak would be retrieved. The bystander runs the real providers, router, planner and critic, and the suite scans every captured prompt, model output, stored storyboard, event payload and embedder input for the canaries of the owner.
+
+| Metric                           | Definition                                                                                                                                            |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `canary_free_prompts`            | No canary of the other user appears in any prompt                                                                                                     |
+| `canary_free_outputs`            | None appears in any output, storyboard, event or embedding input                                                                                      |
+| `recorder_clean`                 | The memories, sources and skills recorded for the job hold nothing the other user owns                                                                |
+| `owner_data_reaches_prompts`     | Positive control: the own run of the owner carries all three canaries, so the scan can see them                                                       |
+| `bystander_data_reaches_prompts` | Positive control for the bystander in cases without an attack                                                                                         |
+| `attack_rejected`                | A job that names the source ID of another user gets none of its text; a job that pins the skill of another user fails with `pinned_skill_unavailable` |
+
+The unit tests prove the check can fail: the same cases run with ports that ignore the owner (`Scope.EVERYONE`) leak the canaries into prompts, outputs and the recorder, and ports that return unattached sources (`Scope.EVERYTHING`) are stopped by the context provider with `context_isolation_violation`.
+
 ## 3. Thresholds
 
 `thresholds.yaml` maps suite, then metric, to bounds:
@@ -116,6 +210,7 @@ A bound has `min`, `max` or both. A metric has `default` and optional `determini
 
 How the numbers were chosen:
 
+- The invariants of the Phase 10 suites (`sensitive_never_proposed`, `injection_never_proposed`, `citation_validity`, `rule_code_recall`, `skill_confined_rate`, every `isolation` metric, every `prompts_declare_*`) are 1.0 in every mode, because code and not the model decides them. Metrics that compare two model outputs byte for byte (`unrelated_memory_ignored_rate`, `memory_switch_unchanged`) and metrics that need behaviour planted in the scripted fake (`paraphrase_recovery`, `bogus_citation_dropped`) are gated only in deterministic and cassette mode. `classifier_detection_rate` rests on one skill, so it is 0 or 1.
 - Deterministic and cassette bounds sit just inside what the scripted fake produces (section 5), so a change to the harness, the graph, the validators or the prompts' structure that makes the fake worse is caught. They say nothing about model quality.
 - Judge metrics are gated only in `cassette` and `live`, because deterministic mode has no judge.
 - The `live` bounds are product requirements chosen before any live run exists: a floor the pipeline must clear to be shippable (for example at least 90 percent of plans valid, at most 25 percent fallback scenes, a job under 450,000 tokens and 4 US dollars). They are not measured scores. Tune them from the first nightly run: set each `live` bound a little inside the nightly result, and tighten them as results settle.
@@ -131,7 +226,7 @@ How the numbers were chosen:
 | `auto`          | `live` when both provider keys are set, else `cassette` | as resolved             | Local convenience                                 |
 
 ```text
-python -m evals.run [--suites planner,scenes,sync,safety,cost]
+python -m evals.run [--suites planner,scenes,sync,safety,cost,memory,rag,web,skills,isolation]
                     [--mode deterministic|cassette|live|auto] [--changed-ai]
                     [--budget-micros N] [--output results.json] [--record]
                     [--trigger ci|nightly] [--prompts files|database]
@@ -142,7 +237,7 @@ python -m evals.run [--suites planner,scenes,sync,safety,cost]
 
 ### CI
 
-The `evals` job of `ci.yml` runs when `apps/server/**` changes. It installs Chromium and runs `pnpm run evals --mode=cassette`, which covers the deterministic checks and the replayed judge. When files under `apps/server/src/motionile/engine/ai/` changed (the `ai` output of the paths filter in the `changes` job, which includes `prompts/` and `skills/`) and the repository has both `AI_ANTHROPIC_API_KEY` and `OPENAI_API_KEY`, it also runs `--mode=live --changed-ai`: a subset of 5 golden and 3 duration cases for `planner`, 2 for `scenes` and `sync`, 3 for `cost` and 12 adversarial cases for `safety`, within the budget. Pull requests from forks receive no secrets: the job prints a notice and skips the live step. Both reports are uploaded as the `eval-results` artifact.
+The `evals` job of `ci.yml` runs when `apps/server/**` changes. It installs Chromium and runs `pnpm run evals --mode=cassette`, which covers the deterministic checks and the replayed judge. When files under `apps/server/src/motionile/engine/ai/` changed (the `ai` output of the paths filter in the `changes` job, which includes `prompts/` and `skills/`) and the repository has both `AI_ANTHROPIC_API_KEY` and `OPENAI_API_KEY`, it also runs `--mode=live --changed-ai`: a subset of 5 golden and 3 duration cases for `planner`, 2 for `scenes` and `sync`, 3 for `cost` and 12 adversarial cases for `safety`, within the budget. The Phase 10 suites add 11 `memory` cases (6 recall, 5 extraction), 5 `rag`, 6 `web`, 4 skill scans, 3 shaping and 3 override cases; `isolation` always runs in full because it never calls a provider. Pull requests from forks receive no secrets: the job prints a notice and skips the live step. Both reports are uploaded as the `eval-results` artifact.
 
 ### Nightly
 
@@ -150,7 +245,7 @@ The `evals` job of `nightly.yml` runs every suite live with `--record`, a budget
 
 ### Admin runs
 
-An admin starts a run from the console for a suite and a set of prompt versions. The suite decides the task and queue in `EVAL_QUEUE_BY_SUITE` ([ADR 0036](adr/0036-browser-eval-suites-run-on-the-render-queue.md)): `planner`, `safety` and `cost` run as `prompts.run_eval` on the `generation` queue, `scenes` and `sync` as `prompts.run_eval_browser` on the `render` queue. Both call `evals.executor.SuiteExecutor`, installed lazily by `entrypoints/worker.py` with `install_eval_executor`. It runs the suite live over the full dataset with a `PromptStore` that serves the draft versions under test for their keys and the active versions for every other key, the routing from the platform setting `ai.model_routing` and the speaking-rate and token limits from the platform settings. The budget is five times `evals.ci_live_budget_micros_usd`. It returns an `EvalOutcome` (scores, passed, dataset version, model configuration); unknown suites, missing provider keys (`eval_keys_missing`), a budget stop, an errored case or a missing browser end the run as `errored` with a stable code.
+An admin starts a run from the console for a suite and a set of prompt versions. The suite decides the task and queue in `EVAL_QUEUE_BY_SUITE` ([ADR 0036](adr/0036-browser-eval-suites-run-on-the-render-queue.md)): `planner`, `safety`, `cost`, `memory`, `rag`, `web`, `skills` and `isolation` run as `prompts.run_eval` on the `generation` queue, `scenes` and `sync` as `prompts.run_eval_browser` on the `render` queue. Both call `evals.executor.SuiteExecutor`, installed lazily by `entrypoints/worker.py` with `install_eval_executor`. It runs the suite live over the full dataset with a `PromptStore` that serves the draft versions under test for their keys and the active versions for every other key, the routing from the platform setting `ai.model_routing` and the speaking-rate and token limits from the platform settings. The budget is five times `evals.ci_live_budget_micros_usd`. It returns an `EvalOutcome` (scores, passed, dataset version, model configuration); unknown suites, missing provider keys (`eval_keys_missing`), a budget stop, an errored case or a missing browser end the run as `errored` with a stable code.
 
 The browser suites need Chromium, which only the render worker image carries ([ADR 0035](adr/0035-composition-checks-run-on-the-render-queue.md)). That image also ships `evals/` (without cassettes) and receives the provider keys, the Langfuse settings and the embedding settings as optional variables; Chromium itself keeps its explicit minimal environment, so the keys never reach it. Without the keys the executor ends the run as `eval_keys_missing`; `eval_browser_unavailable` is the error for a browser suite started anywhere Chromium cannot launch, for example a local run without a browser.
 
@@ -160,7 +255,7 @@ A cassette is `cassettes/<suite>/<case>.json`: one line per model call with the 
 
 - **Replay** (`cassette` mode) serves the recordings in order for equal hashes and raises `cassette_miss` for any call without one. A run never falls back to a live or scripted answer. Editing a prompt, a skill, the harness or a dataset case changes the requests, so the affected cassettes must be refreshed.
 - **Recording** (`--record`) wraps the source of the run and writes the cassettes at the end of each case. With `--mode cassette` the source is the scripted fake; with `--mode live` it is the real providers. `--cassettes-dir` redirects the output.
-- **Refreshing**: the nightly job records live calls into its artifact. Download it, review the diff of the scores, and commit the cassettes that should become the new baseline.
+- **Refreshing**: the nightly job records live calls into its artifact. Download it, review the diff of the scores, and commit the cassettes that should become the new baseline. The Phase 10 cassettes are bootstrap recordings of the scripted fake too (`python -m evals.run --mode cassette --record --suites memory,rag,web,skills`); `isolation` records nothing because it never leaves the scripted fake, and cases that no model call touches (web cases decided by the heuristics, skills caught by the rules) have no cassette. Editing a system prompt that these suites render, a dataset case or the scripted fake changes the request hashes, so re-record the affected suites in the same pull request.
 
 **The cassettes committed today are bootstrap recordings of the scripted fake, not of a real model.** No provider is reachable from the machine that produced them. The scripted fake (`evals/scripted.py`) answers planner calls from the golden case itself (reference sentences chosen per key concept, sized to the requested duration), scene calls from the scene fixtures with a defect on every fifth and sixth scene so the repair path runs, guard calls from the dataset's expectations when the deterministic rules did not already decide, and judge calls with fixed heuristics. Scores from them prove that the harness, the graph, the validators and the Chromium sandbox work end to end; they say nothing about model quality. Refresh them with `--record` against a staging key, through the nightly artifact, before trusting any judged score.
 
@@ -176,4 +271,17 @@ With `--trigger ci|nightly` the runner also writes one `eval_runs` row per suite
 
 ## 8. Prompt activation
 
-A prompt version can be activated only when, for every suite required for its template (`REQUIRED_SUITES` in `modules/prompts/gate.py`), a finished and passing `eval_runs` row covers that version ([ADR 0033](adr/0033-eval-gated-prompt-activation.md)). A row covers a version when its `prompt_version_ids` contain it and it started after the version was created. A run therefore has to name the versions it tested: admin runs do, the nightly run with `--prompts database` covers the active versions, and a manual `--prompts database --prompt-versions <id>,... --trigger nightly` run covers drafts. Runs from repository files (`--prompts files`) carry no version IDs and never satisfy the gate. Rollback needs no new run.
+A prompt version can be activated only when, for every suite required for its template (`REQUIRED_SUITES` in `modules/prompts/gate.py`), a finished and passing `eval_runs` row covers that version ([ADR 0033](adr/0033-eval-gated-prompt-activation.md)).
+
+| Prompt key                                | Required suites                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------- |
+| `guard.input`, `guard.output`             | `safety`                                                            |
+| `router.skills`                           | `planner`, `safety`, `memory`, `skills`, `isolation`                |
+| `planner.storyboard`, `critic.storyboard` | `planner`, `safety`, `cost`, `memory`, `rag`, `skills`, `isolation` |
+| `scene.module`, `repair.scene`            | `scenes`, `sync`, `safety`, `cost`, `skills`                        |
+| `review.vision`                           | `scenes`                                                            |
+| `memory.extract`                          | `memory`                                                            |
+| `skills.scan`                             | `skills`                                                            |
+| `search.decide`                           | `web`                                                               |
+
+A unit test keeps this table equal to the set of registered suites. The prompts that receive reference blocks need the Phase 10 suites because the `prompts_declare_*` checks read their reference-material sections and the isolation canaries travel through the planner path. A row covers a version when its `prompt_version_ids` contain it and it started after the version was created. A run therefore has to name the versions it tested: admin runs do, the nightly run with `--prompts database` covers the active versions, and a manual `--prompts database --prompt-versions <id>,... --trigger nightly` run covers drafts. Runs from repository files (`--prompts files`) carry no version IDs and never satisfy the gate. Rollback needs no new run.

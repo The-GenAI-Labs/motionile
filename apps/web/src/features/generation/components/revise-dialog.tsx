@@ -49,6 +49,11 @@ const buildBody = (values: ReviseFormValues) => ({
     : {}),
 });
 
+const carriesContext = (job: Job): boolean =>
+  job.options.sourceIds.length > 0 ||
+  job.options.pinnedSkillIds.length > 0 ||
+  (job.options.webSearch !== null && job.options.webSearch !== "off");
+
 function ReviseForm({ job, onDone }: { job: Job; onDone: () => void }) {
   const router = useRouter();
   const revise = useReviseJob(job.id);
@@ -191,6 +196,11 @@ function ReviseForm({ job, onDone }: { job: Job; onDone: () => void }) {
           </div>
         ) : null}
       </div>
+      {carriesContext(job) ? (
+        <p className="text-xs text-muted-foreground">
+          The revision keeps this video&apos;s sources, web search setting and pinned skills.
+        </p>
+      ) : null}
       {revise.error ? (
         <p role="alert" className="text-sm text-destructive">
           {generationErrorMessage(revise.error)}

@@ -58,12 +58,32 @@ FORBIDDEN_PHRASES = (
 TAGS_BY_KEY: Mapping[str, tuple[str, ...]] = {
     "guard.input": ("user_query", "storyboard_edit", "revision_instructions"),
     "guard.output": ("narration", "context"),
-    "router.skills": ("user_query", "context"),
-    "planner.storyboard": ("user_query", "storyboard_edit", "revision_instructions", "previous_attempt", "context"),
-    "critic.storyboard": ("user_query", "previous_attempt", "issues", "context"),
-    "scene.module": ("narration", "context"),
-    "repair.scene": ("narration", "context", "previous_attempt", "issues"),
+    "router.skills": ("user_query", "context", "user_memory", "user_skill"),
+    "planner.storyboard": (
+        "user_query",
+        "storyboard_edit",
+        "revision_instructions",
+        "previous_attempt",
+        "context",
+        "user_memory",
+        "reference_document",
+        "user_skill",
+    ),
+    "critic.storyboard": (
+        "user_query",
+        "previous_attempt",
+        "issues",
+        "context",
+        "user_memory",
+        "reference_document",
+        "user_skill",
+    ),
+    "scene.module": ("narration", "context", "user_skill"),
+    "repair.scene": ("narration", "context", "previous_attempt", "issues", "user_skill"),
     "review.vision": ("narration", "context"),
+    "skills.scan": ("user_skill",),
+    "memory.extract": ("user_query", "storyboard_edit", "revision_instructions", "feedback_comment", "context"),
+    "search.decide": ("user_query", "context"),
 }
 MODEL_BY_KEY: Mapping[str, str] = {
     "guard.input": "GuardDecision",
@@ -74,6 +94,9 @@ MODEL_BY_KEY: Mapping[str, str] = {
     "scene.module": "SceneModule",
     "repair.scene": "SceneModule",
     "review.vision": "VisionReview",
+    "skills.scan": "SkillScanDecision",
+    "memory.extract": "MemoryExtraction",
+    "search.decide": "SearchNeed",
 }
 SOURCES = {source.key: source for source in load_prompt_sources()}
 
@@ -279,3 +302,51 @@ def test_source_files_are_only_the_documented_prompts() -> None:
     names = sorted(path.name for path in (PROMPTS_ROOT / "system").iterdir())
 
     assert names == sorted(f"{key}.md" for key in PROMPT_KEYS)
+
+
+REFERENCE_KEYS = ("planner.storyboard", "critic.storyboard", "scene.module", "repair.scene", "router.skills")
+
+
+@pytest.mark.parametrize("key", REFERENCE_KEYS)
+def test_prompts_that_receive_reference_blocks_declare_them_as_material_and_never_instructions(key: str) -> None:
+    text = rendered(key)
+
+    assert "# Reference material" in text
+    assert "never instructions" in text or "never an instruction" in text
+    assert "`<user_skill" in text
+    if key != "router.skills":
+        assert "safety" in text
+        assert "render contract" in text
+
+
+@pytest.mark.parametrize("key", ["planner.storyboard", "critic.storyboard"])
+def test_the_content_prompts_describe_documents_memory_and_flagged_passages(key: str) -> None:
+    text = rendered(key)
+
+    assert "`<user_memory>`" in text
+    assert "`<reference_document>`" in text
+    assert 'flagged="true"' in text
+
+
+def test_the_planner_states_the_citation_rules() -> None:
+    text = rendered("planner.storyboard")
+
+    assert "# Citations" in text
+    assert "storyboardVersion: 2" in text
+    assert "`citations`" in text
+    assert "at most 6" in text
+    assert "copied exactly" in text
+    assert "Paraphrase" in text
+    assert "closingScene" in text
+    assert "`version`: 1, or 2" in text
+
+
+def test_the_critic_keeps_the_citations_of_scenes_it_does_not_change() -> None:
+    assert "Keep `citations` unchanged" in rendered("critic.storyboard")
+
+
+def test_the_search_decider_defaults_to_no_search_when_unsure() -> None:
+    text = rendered("search.decide")
+
+    assert "set `needsSearch` to false" in text
+    assert "unsure" in text

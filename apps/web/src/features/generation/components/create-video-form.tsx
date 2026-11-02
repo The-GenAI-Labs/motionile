@@ -11,13 +11,19 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AspectField } from "@/features/generation/components/aspect-field";
+import { ContextFields } from "@/features/generation/components/context-fields";
 import { CreateOptions } from "@/features/generation/components/create-options";
 import { DurationField } from "@/features/generation/components/duration-field";
 import { EstimatePanel } from "@/features/generation/components/estimate-panel";
+import { MemoryIndicator } from "@/features/generation/components/memory-indicator";
 import { StylePicker } from "@/features/generation/components/style-picker";
 import { type SelectedTopic, TopicField } from "@/features/generation/components/topic-field";
 import { VoiceField } from "@/features/generation/components/voice-field";
-import { generationErrorMessage } from "@/features/generation/errors";
+import {
+  generationErrorMessage,
+  isSourceFailure,
+  pinnedSkillsFailure,
+} from "@/features/generation/errors";
 import { useCreateJob } from "@/features/generation/hooks/use-create-job";
 import { useJobEstimate } from "@/features/generation/hooks/use-job-estimate";
 import { useStyles } from "@/features/generation/hooks/use-styles";
@@ -28,9 +34,11 @@ import {
   type CreateJobFormValues,
   DEFAULT_DURATION_SECONDS,
   DEFAULT_STYLE_SLUG,
+  DEFAULT_WEB_SEARCH_MODE,
   DURATION_MAX_SECONDS,
   DURATION_MIN_SECONDS,
   DURATION_STEP_SECONDS,
+  pinnedStyleOf,
 } from "@/features/generation/schemas/generation.schema";
 import type { Aspect, StyleOption } from "@/features/generation/types/generation.types";
 import { usePublicSettings } from "@/features/platform/hooks/use-flags";
@@ -78,12 +86,19 @@ function CreateVideoFormBody({ defaults, languages, aspects, notice }: FormBodyP
     defaultValues: defaults,
   });
   const { control, formState, setValue } = form;
-  const [query, durationSeconds, selectedAspects, voiceId] = useWatch({
+  const [query, durationSeconds, selectedAspects, voiceId, webSearch, pinnedSkills] = useWatch({
     control,
-    name: ["query", "durationSeconds", "aspects", "voiceId"],
+    name: ["query", "durationSeconds", "aspects", "voiceId", "webSearch", "pinnedSkills"],
   });
-  const estimate = useJobEstimate({ durationSeconds, aspects: selectedAspects, voiceId });
+  const estimate = useJobEstimate({
+    durationSeconds,
+    aspects: selectedAspects,
+    voiceId,
+    webSearch,
+  });
   const unaffordable = estimate.estimate?.affordable === false;
+  const pinnedFailure = pinnedSkillsFailure(create.error);
+  const pinnedStyle = pinnedStyleOf({ pinnedSkills });
 
   const selectTopic = (next: SelectedTopic) => {
     setTopic(next);
@@ -158,6 +173,11 @@ function CreateVideoFormBody({ defaults, languages, aspects, notice }: FormBodyP
             />
           )}
         />
+        {pinnedStyle === null ? null : (
+          <p role="status" className="text-sm text-subtle-foreground">
+            {`Your pinned style skill ${pinnedStyle} is used instead of the style above.`}
+          </p>
+        )}
         <Controller
           control={control}
           name="voiceId"
@@ -170,10 +190,18 @@ function CreateVideoFormBody({ defaults, languages, aspects, notice }: FormBodyP
           )}
         />
         <CreateOptions form={form} languages={languages} />
+        <ContextFields
+          form={form}
+          webSearchCredits={estimate.estimate?.parameters.webSearchCredits ?? null}
+          pinnedError={pinnedFailure === null ? null : generationErrorMessage(create.error)}
+          failingSkillId={pinnedFailure?.skillId ?? null}
+          sourcesError={isSourceFailure(create.error) ? generationErrorMessage(create.error) : null}
+        />
       </div>
       <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+        <MemoryIndicator />
         <EstimatePanel estimate={estimate} />
-        {create.error ? (
+        {create.error && pinnedFailure === null && !isSourceFailure(create.error) ? (
           <p role="alert" className="text-sm text-destructive">
             {generationErrorMessage(create.error)}
           </p>
@@ -249,6 +277,10 @@ export function CreateVideoForm({ topicReference, initialQuery }: CreateVideoFor
     reviewStoryboard: false,
     subtitles: preferences.data?.captionsEnabled ?? true,
     burnInSubtitles: false,
+    sourceIds: [],
+    webSearch: preferences.data?.webSearchDefault ?? DEFAULT_WEB_SEARCH_MODE,
+    pinnedSkills: [],
+    showSourcesCard: false,
   };
   const notice =
     topicReference !== null && topic.isSuccess && resolved === null

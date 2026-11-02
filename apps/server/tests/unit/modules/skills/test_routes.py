@@ -10,6 +10,8 @@ EXPECTED = {
     ("GET", "/admin/skills"): ("admin_skills_list_system_skills", 200, False),
     ("GET", "/admin/skills/{slug}"): ("admin_skills_get_system_skill", 200, False),
     ("POST", "/admin/skills/reseed"): ("admin_skills_reseed_system_skills", 202, True),
+    ("GET", "/admin/skills/flagged"): ("admin_skills_list_flagged_skill_versions", 200, False),
+    ("POST", "/admin/skills/versions/{version_id}/override"): ("admin_skills_override_skill_version", 200, True),
 }
 
 

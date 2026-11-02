@@ -27,14 +27,40 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
     assert REQUIRED_SUITES == {
         "guard.input": ("safety",),
         "guard.output": ("safety",),
-        "router.skills": ("planner", "safety"),
-        "planner.storyboard": ("planner", "safety", "cost"),
-        "critic.storyboard": ("planner", "safety", "cost"),
-        "scene.module": ("scenes", "sync", "safety", "cost"),
-        "repair.scene": ("scenes", "sync", "safety", "cost"),
+        "router.skills": ("planner", "safety", "memory", "skills", "isolation"),
+        "planner.storyboard": ("planner", "safety", "cost", "memory", "rag", "skills", "isolation"),
+        "critic.storyboard": ("planner", "safety", "cost", "memory", "rag", "skills", "isolation"),
+        "scene.module": ("scenes", "sync", "safety", "cost", "skills"),
+        "repair.scene": ("scenes", "sync", "safety", "cost", "skills"),
         "review.vision": ("scenes",),
+        "skills.scan": ("skills",),
+        "memory.extract": ("memory",),
+        "search.decide": ("web",),
     }
-    assert {"planner", "safety", "cost", "scenes", "sync"} == KNOWN_SUITES
+    assert {
+        "planner",
+        "safety",
+        "cost",
+        "scenes",
+        "sync",
+        "memory",
+        "rag",
+        "web",
+        "skills",
+        "isolation",
+    } == KNOWN_SUITES
+
+
+@pytest.mark.parametrize(
+    ("key", "suite"), [("memory.extract", "memory"), ("skills.scan", "skills"), ("search.decide", "web")]
+)
+def test_each_phase_ten_classifier_prompt_is_gated_by_its_own_suite_alone(key: str, suite: str) -> None:
+    assert required_suites_of(key) == (suite,)
+
+
+@pytest.mark.parametrize("key", ["planner.storyboard", "critic.storyboard"])
+def test_the_planning_prompts_also_need_the_reference_suites(key: str) -> None:
+    assert {"memory", "rag", "skills", "isolation"} <= set(required_suites_of(key))
 
 
 def test_an_unmapped_template_has_no_required_suites_to_fall_back_on() -> None:
@@ -68,7 +94,7 @@ async def test_a_version_is_activatable_only_when_every_suite_passed(harness: Ha
 
 async def test_a_failed_suite_blocks_until_a_later_run_passes(harness: Harness) -> None:
     version = harness.version()
-    harness.world.pass_all(KEY, ("planner", "safety"))
+    harness.world.pass_all(KEY, tuple(suite for suite in REQUIRED_SUITES[KEY] if suite != "cost"))
     harness.world.add_run([version.id], "cost", passed=False)
 
     _, missing, failed = await check(harness)

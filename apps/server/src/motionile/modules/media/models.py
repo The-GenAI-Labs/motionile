@@ -25,7 +25,7 @@ class Asset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UniqueConstraint("storage_key", name="uq_assets_storage_key"),
         CheckConstraint(
             "kind IN ('video', 'audio', 'image', 'subtitle', 'thumbnail', 'voice_sample', 'skill_file', 'avatar', "
-            "'html')",
+            "'html', 'knowledge_document')",
             name="kind",
         ),
         CheckConstraint("status IN ('pending', 'ready', 'failed')", name="status"),

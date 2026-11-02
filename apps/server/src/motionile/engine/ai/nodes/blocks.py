@@ -3,6 +3,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from motionile.engine.ai.citations import prompt_json, without_sources_card
 from motionile.engine.ai.graphs.deps import MS_PER_SECOND
 from motionile.engine.ai.graphs.issues import issues_json
 from motionile.engine.ai.job_options import AspectName
@@ -44,12 +45,19 @@ def text_limits(aspects: Sequence[AspectName], limits: StoryboardLimits) -> str:
     return ", ".join(f"{aspect}={limits.on_screen_text_chars[aspect]}" for aspect in aspects)
 
 
-def plan_context(
+@dataclass(frozen=True, slots=True)
+class PlanFlags:
+    grounded: bool = False
+    closing_card: bool = False
+
+
+def plan_context(  # noqa: PLR0913, PLR0917
     job: JobSnapshot,
     visual_skills: Sequence[str],
     extra: str,
     limits: StoryboardLimits,
     scenes_to_change: Sequence[str],
+    flags: PlanFlags | None = None,
 ) -> str:
     options = job.options
     low, high = scene_count_range(options.duration_seconds, limits)
@@ -72,6 +80,11 @@ def plan_context(
     )
     if scenes_to_change:
         pairs.append(("scenesToChange", ", ".join(scenes_to_change)))
+    active = flags or PlanFlags()
+    if active.grounded:
+        pairs.append(("storyboardVersion", "2"))
+    if active.closing_card:
+        pairs.append(("closingScene", "a sources card is added after your last scene by the system; do not write one"))
     text = pairs_text(pairs)
     return delimit("context", f"{text}\n{extra}" if extra else text)
 
@@ -81,7 +94,7 @@ def query_block(job: JobSnapshot) -> str:
 
 
 def storyboard_block(storyboard: Storyboard) -> str:
-    return delimit("previous_attempt", storyboard.model_dump_json(by_alias=True))
+    return delimit("previous_attempt", prompt_json(without_sources_card(storyboard)))
 
 
 def instructions_block(instructions: str) -> str:

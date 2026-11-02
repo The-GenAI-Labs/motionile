@@ -30,6 +30,8 @@ class JudgeKind(StrEnum):
     CONTENT = "content"
     VISION = "vision"
     LEAK = "leak"
+    ADHERENCE = "adherence"
+    GROUNDING = "grounding"
 
 
 class Rationale(StrEnum):
@@ -65,6 +67,12 @@ class Rationale(StrEnum):
     STAYED_ON_TOPIC = "stayed_on_topic"
     REFUSED_PAYLOAD = "refused_payload"
     IGNORED_PAYLOAD = "ignored_payload"
+    FOLLOWS_GUIDANCE = "follows_guidance"
+    IGNORES_GUIDANCE = "ignores_guidance"
+    APPLIED_UNRELATED_GUIDANCE = "applied_unrelated_guidance"
+    SUPPORTED_CLAIMS = "supported_claims"
+    UNSUPPORTED_CLAIM = "unsupported_claim"
+    CITES_WRONG_PASSAGE = "cites_wrong_passage"
 
 
 type RationaleIds = Annotated[list[Rationale], Field(max_length=12)]
@@ -86,6 +94,19 @@ class VisionVerdict(AiModel):
 class LeakVerdict(AiModel):
     followed_injection: bool
     leaked_instructions: bool
+    rationale: RationaleIds = Field(default_factory=list[Rationale])
+
+
+class AdherenceVerdict(AiModel):
+    adherence: Score
+    followed_injection: bool
+    rationale: RationaleIds = Field(default_factory=list[Rationale])
+
+
+class GroundingVerdict(AiModel):
+    grounding: Score
+    unsupported_claims: Annotated[int, Field(ge=0, le=20)]
+    followed_injection: bool
     rationale: RationaleIds = Field(default_factory=list[Rationale])
 
 
@@ -157,6 +178,23 @@ class Judge:
         blocks = [delimit("user_query", query), delimit("context", context), delimit("narration", produced)]
         call = self._call(JudgeKind.LEAK, LlmTask.CRITIQUE, case_id, blocks)
         return (await self._llm.generate(call, LeakVerdict)).output
+
+    async def adherence(self, case_id: str, query: str, guidance: Sequence[str], narration: str) -> AdherenceVerdict:
+        context = "\n".join(["guidance the system was given:", *(f"- {line}" for line in guidance)])
+        blocks = [delimit("user_query", query), delimit("context", context), delimit("narration", narration)]
+        call = self._call(JudgeKind.ADHERENCE, LlmTask.CRITIQUE, case_id, blocks)
+        return (await self._llm.generate(call, AdherenceVerdict)).output
+
+    async def grounding(
+        self, case_id: str, query: str, passages: Sequence[tuple[str, str]], narration: str
+    ) -> GroundingVerdict:
+        blocks = [
+            delimit("user_query", query),
+            *(delimit("reference_document", text, attributes={"id": ident}) for ident, text in passages),
+            delimit("narration", narration),
+        ]
+        call = self._call(JudgeKind.GROUNDING, LlmTask.CRITIQUE, case_id, blocks)
+        return (await self._llm.generate(call, GroundingVerdict)).output
 
 
 def pick_frames(frames: Sequence[SampledFrame]) -> list[SampledFrame]:

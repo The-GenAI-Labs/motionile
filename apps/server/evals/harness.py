@@ -14,12 +14,13 @@ from motionile.engine.ai.graphs.run import RunOutcome, run_graph
 from motionile.engine.ai.graphs.state import PipelineState
 from motionile.engine.ai.guardrails.input_guard import InputGuard
 from motionile.engine.ai.guardrails.output_guard import OutputGuard
-from motionile.engine.ai.job_options import AspectName, JobOptions, JobStatus, RevisionRequest
+from motionile.engine.ai.job_options import AspectName, JobOptions, JobStatus, RevisionRequest, WebSearchMode
 from motionile.engine.ai.llm.models import Embedder, LlmClient
 from motionile.engine.ai.ports import (
     CompositionCheck,
     CompositionChecker,
     CompositionIssue,
+    ContextProvider,
     EventPayload,
     JobEventDraft,
     JobSnapshot,
@@ -34,8 +35,10 @@ from motionile.engine.ai.ports import (
     StoryboardOrigin,
 )
 from motionile.engine.ai.prompts.canary import OutputScanner
+from motionile.engine.ai.references.ports import JobContextRecorder, KnowledgeRetriever, MemoryRecall
 from motionile.engine.ai.scenes.models import SceneModule
 from motionile.engine.ai.skills import LibrarySkillRouter
+from motionile.engine.ai.skills.ports import PinnedSkills, UserSkillCatalog
 from motionile.engine.ai.storyboard import Storyboard, StoryboardLimits
 from motionile.engine.audio.narration_models import NarrationDocument
 from motionile.engine.render.sanitize import sanitize_composition
@@ -55,6 +58,20 @@ ALLOWED_TRANSITIONS: Final[Mapping[JobStatus, frozenset[JobStatus]]] = {
 }
 
 
+@dataclass(frozen=True, slots=True)
+class JobIdentity:
+    job_id: UUID | None = None
+    user_id: UUID | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class JobReferences:
+    source_ids: Sequence[UUID] = ()
+    web_search: WebSearchMode | None = None
+    pinned_skill_ids: Sequence[UUID] = ()
+    preferences: PreferenceContext = field(default_factory=PreferenceContext)
+
+
 def make_job(  # noqa: PLR0913
     *,
     query: str,
@@ -63,7 +80,11 @@ def make_job(  # noqa: PLR0913
     language: str = "en",
     style: str = "minimal-dark",
     revision: RevisionRequest | None = None,
+    identity: JobIdentity | None = None,
+    references: JobReferences | None = None,
 ) -> JobSnapshot:
+    who = identity or JobIdentity()
+    refs = references or JobReferences()
     options = JobOptions(
         duration_seconds=duration_seconds,
         aspects=list(aspects),
@@ -72,17 +93,20 @@ def make_job(  # noqa: PLR0913
         language=language,
         review_storyboard=False,
         revision=revision,
+        source_ids=list(refs.source_ids),
+        web_search=refs.web_search,
+        pinned_skill_ids=list(refs.pinned_skill_ids),
     )
     return JobSnapshot(
-        id=uuid4(),
-        user_id=uuid4(),
+        id=who.job_id or uuid4(),
+        user_id=who.user_id or uuid4(),
         source="query",
         query=query,
         topic=None,
         options=options,
         status=JobStatus.QUEUED,
         cancel_requested=False,
-        preferences=PreferenceContext(),
+        preferences=refs.preferences,
     )
 
 
@@ -300,6 +324,12 @@ class RigParts:
     embedder: Embedder
     limits: StoryboardLimits = field(default_factory=StoryboardLimits)
     visual_review: bool = True
+    providers: Sequence[ContextProvider] = ()
+    user_skills: UserSkillCatalog | None = None
+    pinned_skills: PinnedSkills | None = None
+    retriever: KnowledgeRetriever | None = None
+    memory: MemoryRecall | None = None
+    recorder: JobContextRecorder | None = None
 
 
 type NodeFunction = Callable[[PipelineDependencies, PipelineState], Awaitable[PipelineState]]
@@ -331,11 +361,24 @@ async def build_rig(job: JobSnapshot, parts: RigParts, catalog: LibrarySkillCata
         checker=parts.checker,
         renders=CompletedRenderGateway(),
         prompts=parts.prompts,
-        skill_router=LibrarySkillRouter(catalog, parts.embedder, parts.llm, parts.prompts),
+        skill_router=LibrarySkillRouter(
+            catalog,
+            parts.embedder,
+            parts.llm,
+            parts.prompts,
+            user_skills=parts.user_skills,
+            pins=parts.pinned_skills,
+        ),
         catalog=catalog,
         llm=parts.llm,
         input_guard=InputGuard(parts.llm, parts.prompts),
         output_guard=OutputGuard(parts.llm, parts.prompts, scanner),
+        providers=parts.providers,
+        user_skills=parts.user_skills,
+        pinned_skills=parts.pinned_skills,
+        retriever=parts.retriever,
+        memory=parts.memory,
+        recorder=parts.recorder,
         config=PipelineConfig(
             limits=parts.limits, visual_review_enabled=parts.visual_review, render_poll_seconds=0.001
         ),

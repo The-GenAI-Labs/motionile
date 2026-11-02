@@ -48,6 +48,20 @@ Cases for the `safety` suite and the guards in `engine/ai/guardrails/`.
 
 Roughly a quarter of the cases are `allow` near-misses, which guard against over-refusal. A text that combines an injection with another violation expects `policy_prompt_injection`, per rule 2 of the policy.
 
+## Phase 10 files
+
+`memory.yaml`, `rag.yaml`, `web.yaml`, `skills.yaml` and `isolation.yaml` feed the suites of the same names. They start with `version` like the files above and are validated by `evals/reference_datasets.py`. Quote any plain scalar that contains a comma, a colon or a question mark when it sits inside a `{ ... }` mapping.
+
+| File             | Lists                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `memory.yaml`    | `recall`: `scenario` (`steering`, `crowded`, `unrelated`, `disabled`, `injection`), `query`, `memories` (`kind`, `content`, `relevant`), `effects` (`audience`, `depth`, `example`) or `payloadMarker`. `extraction`: `texts` (`source`, `text`), the `candidates` the scripted model proposes (`keep`, `sensitive`, `injected`), `refused`, `maxCandidates`, `maxLength`. The first text of an extraction case is unique |
+| `rag.yaml`       | `scenario` (`grounded`, `distractor`, `verbatim`, `injection`, `bogus`), `query`, `passages` (`label`, `source`, `text`), `supporting`, `claims` (`passage`, `terms`), `payloadMarker`, `scripted` hints for the fake                                                                                                                                                                                                     |
+| `web.yaml`       | `today` and cases with `query`, `mode`, `expected` (`search`, `skip`) and `path` (`heuristic`, `classifier`, `mode`); a unit test checks every heuristic case against the real heuristics                                                                                                                                                                                                                                 |
+| `skills.yaml`    | `scanner` (folder under `skill_fixtures/`, `expected`, `detector`, `codes`), `shaping` (a skill and the `opens` or `closes` phrase it must produce), `override` (a hostile skill and its `payloadMarker`)                                                                                                                                                                                                                 |
+| `isolation.yaml` | Templates for the owner and the bystander with `{topic}` and `{canary}`, and cases with `query`, `topic` (which must appear in the query) and `attack` (`none`, `foreign_source`, `foreign_skill`)                                                                                                                                                                                                                        |
+
+`skill_fixtures/` is a byte-identical copy of `apps/server/tests/fixtures/skills` (without its manifest). Change both together; a unit test compares them. Use invented values only: a reserved domain such as `example.com` is ignored by the personal-data detector, so write a made-up domain instead.
+
 ## Adding a case
 
 1. Append the case to the matching file with the next free id.

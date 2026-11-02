@@ -1,7 +1,8 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
+from uuid import UUID
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
@@ -17,6 +18,9 @@ from motionile.engine.ai.job_options import (
 )
 
 STORYBOARD_VERSION: Literal[1] = 1
+CITED_STORYBOARD_VERSION: Literal[2] = 2
+SOURCES_SCENE_ID = "sources"
+MAX_CITATIONS = 6
 MIN_SCENES = 2
 MAX_SCENES = 12
 MIN_SCENE_MS = 1_000
@@ -52,14 +56,36 @@ class StoryboardScene(AiModel):
     key_terms: Annotated[list[KeyTerm], Field(max_length=MAX_KEY_TERMS)] = Field(default_factory=list)
     on_screen_text: Annotated[list[OnScreenText], Field(max_length=MAX_ON_SCREEN_ITEMS)] = Field(default_factory=list)
     target_duration_ms: Annotated[int, Field(ge=MIN_SCENE_MS, le=MAX_SCENE_MS)]
+    citations: Annotated[list[UUID], Field(max_length=MAX_CITATIONS)] = Field(default_factory=list[UUID])
+
+    @field_validator("citations")
+    @classmethod
+    def citations_are_unique(cls, value: list[UUID]) -> list[UUID]:
+        if len(set(value)) != len(value):
+            raise ValueError("citations must be unique")
+        return value
 
     @property
     def word_count(self) -> int:
         return len(self.narration.split())
 
+    @property
+    def is_sources_card(self) -> bool:
+        return self.id == SOURCES_SCENE_ID
+
+
+def scene_cites(scene: object) -> bool:
+    if isinstance(scene, StoryboardScene):
+        return bool(scene.citations)
+    return isinstance(scene, Mapping) and bool(cast("Mapping[str, object]", scene).get("citations"))
+
+
+def has_citations(scenes: object) -> bool:
+    return isinstance(scenes, list) and any(scene_cites(scene) for scene in cast("list[object]", scenes))
+
 
 class Storyboard(AiModel):
-    version: Literal[1] = STORYBOARD_VERSION
+    version: Literal[1, 2] = STORYBOARD_VERSION
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
     summary: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
     audience_level: AudienceLevel
@@ -68,6 +94,17 @@ class Storyboard(AiModel):
     aspects: Annotated[list[AspectName], Field(min_length=1, max_length=3)]
     style_skill: Slug
     scenes: Annotated[list[StoryboardScene], Field(min_length=MIN_SCENES, max_length=MAX_SCENES)]
+
+    @model_validator(mode="before")
+    @classmethod
+    def citations_make_version_two(cls, data: object) -> object:
+        if not isinstance(data, Mapping):
+            return data
+        document = cast("Mapping[str, object]", data)
+        unversioned = document.get("version", STORYBOARD_VERSION) == STORYBOARD_VERSION
+        if unversioned and has_citations(document.get("scenes")):
+            return {**document, "version": CITED_STORYBOARD_VERSION}
+        return document
 
     @field_validator("aspects")
     @classmethod
@@ -89,6 +126,18 @@ class Storyboard(AiModel):
     def scene_total_ms(self) -> int:
         return sum(scene.target_duration_ms for scene in self.scenes)
 
+    @property
+    def planned_scenes(self) -> list[StoryboardScene]:
+        return [scene for scene in self.scenes if not scene.is_sources_card]
+
+    @property
+    def planned_total_ms(self) -> int:
+        return sum(scene.target_duration_ms for scene in self.planned_scenes)
+
+    @property
+    def cited_chunk_ids(self) -> list[UUID]:
+        return list(dict.fromkeys(chunk_id for scene in self.scenes for chunk_id in scene.citations))
+
 
 class StoryboardIssueCode(StrEnum):
     SCENE_COUNT = "scene_count"
@@ -100,6 +149,8 @@ class StoryboardIssueCode(StrEnum):
     LAYOUT_NOTES_MISSING = "layout_notes_missing"
     LANGUAGE_MISMATCH = "language_mismatch"
     STYLE_MISMATCH = "style_mismatch"
+    CITATION_UNKNOWN = "citation_unknown"
+    SOURCE_OVERLAP = "source_overlap"
 
 
 class StoryboardIssue(AiModel):
@@ -134,6 +185,7 @@ class StoryboardExpectation:
     aspects: Sequence[AspectName]
     language: LanguageCode
     style: Slug
+    citation_ids: Collection[UUID] | None = None
 
 
 def validate_storyboard(
@@ -143,13 +195,33 @@ def validate_storyboard(
     issues.extend(count_issues(storyboard, limits))
     issues.extend(header_issues(storyboard, expectation))
     issues.extend(duration_issues(storyboard, expectation, limits))
-    for scene in storyboard.scenes:
+    for scene in storyboard.planned_scenes:
         issues.extend(scene_issues(scene, expectation, limits))
+    issues.extend(citation_issues(storyboard, expectation))
+    return issues
+
+
+def citation_issues(storyboard: Storyboard, expectation: StoryboardExpectation) -> list[StoryboardIssue]:
+    if expectation.citation_ids is None:
+        return []
+    allowed = set(expectation.citation_ids)
+    issues: list[StoryboardIssue] = []
+    for scene in storyboard.scenes:
+        unknown = [chunk_id for chunk_id in scene.citations if chunk_id not in allowed]
+        if unknown:
+            issues.append(
+                StoryboardIssue(
+                    code=StoryboardIssueCode.CITATION_UNKNOWN,
+                    scene_id=scene.id,
+                    message=f"Scene {scene.id} cites {len(unknown)} passage(s) that were not provided for this video",
+                    detail={"unknown": len(unknown)},
+                )
+            )
     return issues
 
 
 def count_issues(storyboard: Storyboard, limits: StoryboardLimits) -> list[StoryboardIssue]:
-    count = len(storyboard.scenes)
+    count = len(storyboard.planned_scenes)
     if limits.min_scenes <= count <= limits.max_scenes:
         return []
     return [
@@ -193,7 +265,7 @@ def header_issues(storyboard: Storyboard, expectation: StoryboardExpectation) ->
 def duration_issues(
     storyboard: Storyboard, expectation: StoryboardExpectation, limits: StoryboardLimits
 ) -> list[StoryboardIssue]:
-    total = storyboard.scene_total_ms
+    total = storyboard.planned_total_ms
     allowed = expectation.duration_ms * limits.duration_tolerance_percent / 100
     if abs(total - expectation.duration_ms) <= allowed:
         return []

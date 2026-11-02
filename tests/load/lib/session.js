@@ -36,16 +36,17 @@ export function remember(session, response) {
 }
 
 export function send(session, method, path, body, options = {}) {
+  const params = {
+    headers: headersOf(session, options.headers),
+    redirects: 0,
+    tags: { name: options.name || path },
+  };
+  if (options.timeout !== undefined) params.timeout = options.timeout;
   const response = http.request(
     method,
     api + path,
     body === undefined ? null : JSON.stringify(body),
-    {
-      headers: headersOf(session, options.headers),
-      redirects: 0,
-      timeout: options.timeout,
-      tags: { name: options.name || path },
-    },
+    params,
   );
   remember(session, response);
   return response;
@@ -102,7 +103,7 @@ function fund(session, runId, index) {
   }
 }
 
-export function provisionAccount(runId, index) {
+export function provisionUser(runId, index) {
   const session = newSession(index);
   const email = `load-${runId}-${index}@example.com`;
   const password = `Load-${runId}-${index}-${Math.random().toString(36).slice(2)}Aa1!`;
@@ -130,8 +131,13 @@ export function provisionAccount(runId, index) {
   );
   if (verified.status !== 200)
     throw new Error(`Verification failed with ${verified.status}: ${verified.body}`);
-  fund(session, runId, index);
   return { identifier: email, password, index, session };
+}
+
+export function provisionAccount(runId, index) {
+  const account = provisionUser(runId, index);
+  fund(account.session, runId, index);
+  return account;
 }
 
 export function signIn(account) {

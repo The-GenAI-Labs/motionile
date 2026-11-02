@@ -229,6 +229,12 @@ erDiagram
     jobs ||--o{ job_events : "emits"
     jobs ||--o{ job_skills : "uses"
     skill_versions ||--o{ job_skills : "is used by"
+    jobs ||--o{ job_feedback : "is rated by"
+    users ||--o{ job_feedback : "writes"
+    jobs ||--o{ job_memories : "recalls"
+    memories ||--o{ job_memories : "is recalled by"
+    jobs ||--o{ job_sources : "cites"
+    rag_sources |o--o{ job_sources : "is cited by"
 
     jobs {
         uuid id PK
@@ -267,6 +273,24 @@ erDiagram
         uuid skill_version_id PK, FK
         text selection
     }
+    job_feedback {
+        uuid id PK
+        uuid job_id FK
+        uuid user_id FK
+        smallint rating
+        text[] tags
+    }
+    job_memories {
+        uuid job_id PK, FK
+        uuid memory_id PK, FK
+    }
+    job_sources {
+        uuid id PK
+        uuid job_id FK
+        uuid source_id FK
+        text kind
+        integer position
+    }
     users {
         uuid id PK
     }
@@ -282,9 +306,15 @@ erDiagram
     skill_versions {
         uuid id PK
     }
+    memories {
+        uuid id PK
+    }
+    rag_sources {
+        uuid id PK
+    }
 ```
 
-`job_skills` belongs to Phase 10; it is drawn here to show where the skill versions a job used will be recorded. A job's credit reservation is `credit_reservations` with `ref_type = 'job'` and `ref_id` equal to the job ID, without a foreign key.
+`job_skills`, `job_feedback`, `job_memories` and `job_sources` belong to Phase 10: they record the skill versions, memories and sources a job used and the user's rating of it. A job's credit reservation is `credit_reservations` with `ref_type = 'job'` and `ref_id` equal to the job ID, without a foreign key.
 
 ## AI configuration and skills
 
@@ -299,6 +329,7 @@ erDiagram
     skills ||--o{ skill_versions : "versions"
     skill_versions |o--o| skills : "is current in"
     users |o--o{ skill_versions : "authors"
+    users |o--o{ skill_versions : "overrides"
     skill_versions ||--o{ skill_files : "packages"
     assets ||--o{ skill_files : "stores"
     skill_versions ||--o| skill_embeddings : "is embedded as"
@@ -328,6 +359,7 @@ erDiagram
         uuid id PK
         uuid owner_user_id FK
         text slug
+        text layer
         uuid current_version_id FK
         timestamptz deleted_at
     }
@@ -335,8 +367,10 @@ erDiagram
         uuid id PK
         uuid skill_id FK
         integer version
+        text layer
         text scan_status
         uuid created_by FK
+        uuid overridden_by FK
     }
     skill_files {
         uuid id PK
@@ -357,7 +391,7 @@ erDiagram
     }
 ```
 
-`eval_runs.prompt_version_ids` is an array without a foreign key; the relation to `prompt_versions` is resolved with `@>` and kept when a version is removed. System skills have a null `owner_user_id`; user-owned skills arrive in Phase 10.
+`eval_runs.prompt_version_ids` is an array without a foreign key; the relation to `prompt_versions` is resolved with `@>` and kept when a version is removed. System skills have a null `owner_user_id`; Phase 10 adds user-owned skills on the same tables.
 
 ## Memory and RAG
 
@@ -365,6 +399,7 @@ erDiagram
 erDiagram
     users ||--o{ memories : "remembers"
     users ||--o{ rag_sources : "adds"
+    jobs |o--o{ rag_sources : "searches for"
     assets |o--o{ rag_sources : "stores"
     rag_sources ||--o{ rag_chunks : "is split into"
     users ||--o{ rag_chunks : "owns"
@@ -373,31 +408,41 @@ erDiagram
         uuid id PK
         uuid user_id FK
         text kind
+        text status
         vector embedding
         text model
     }
     rag_sources {
         uuid id PK
         uuid user_id FK
+        uuid job_id FK
         uuid asset_id FK
         text kind
         text status
+        timestamptz expires_at
     }
     rag_chunks {
         uuid id PK
         uuid source_id FK
         uuid user_id FK
         integer position
+        boolean flagged
+        tsvector content_tsv
         vector embedding
         text model
     }
     users {
         uuid id PK
     }
+    jobs {
+        uuid id PK
+    }
     assets {
         uuid id PK
     }
 ```
+
+`memories` belongs to the `memory` module; `rag_sources` and `rag_chunks` belong to the `knowledge` module. `rag_sources.job_id` is set exactly for `web` sources, which belong to one job and are deleted with it or when `expires_at` passes. The job-side records (`job_memories`, `job_sources`, `job_feedback`, `job_skills`) are drawn under Generation.
 
 ## Billing
 

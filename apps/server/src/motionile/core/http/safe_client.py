@@ -20,7 +20,7 @@ REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 SEE_OTHER = 303
 METHOD_CHANGING_REDIRECTS = frozenset({301, 302})
 USER_AGENT = "Motionile/1.0 (+https://motionile.com)"
-CREDENTIAL_HEADERS = frozenset({"authorization", "cookie", "proxy-authorization"})
+CREDENTIAL_HEADERS = frozenset({"authorization", "cookie", "proxy-authorization", "x-api-key"})
 
 
 class OutboundRequestBlockedError(Exception):
@@ -33,6 +33,14 @@ class ResponseTooLargeError(Exception):
     def __init__(self, limit: int) -> None:
         super().__init__(f"response exceeded {limit} bytes")
         self.limit = limit
+
+
+@dataclass(frozen=True)
+class OutboundRequest:
+    method: str
+    headers: Mapping[str, str]
+    content: bytes | None
+    limit: int
 
 
 @dataclass(frozen=True)
@@ -177,34 +185,30 @@ class SafeHttpClient:
                     raise OutboundRequestBlockedError(message)
         return ValidatedTarget(host=host, port=port, address=addresses[0], is_test_origin=is_test_origin)
 
-    async def _send_once(
-        self,
-        method: str,
-        url: httpx.URL,
-        target: ValidatedTarget,
-        *,
-        headers: Mapping[str, str] | None,
-        content: bytes | None,
-    ) -> SafeResponse:
-        request_headers = {**(headers or {}), "Host": host_header(url)}
+    async def _send_once(self, url: httpx.URL, target: ValidatedTarget, outbound: OutboundRequest) -> SafeResponse:
+        limit = outbound.limit
+        request_headers = {**outbound.headers, "Host": host_header(url)}
         extensions: dict[str, Any] = {}
         if url.scheme == "https" and literal_address(target.host) is None:
             extensions["sni_hostname"] = target.host
         request = self._client.build_request(
-            method,
+            outbound.method,
             pinned_url(url, target),
             headers=request_headers,
-            content=content,
+            content=outbound.content,
             extensions=extensions,
         )
         response = await self._client.send(request, stream=True)
         try:
+            declared = response.headers.get("content-length", "")
+            if declared.isdigit() and int(declared) > limit:
+                raise ResponseTooLargeError(limit)
             chunks: list[bytes] = []
             received = 0
             async for chunk in response.aiter_bytes():
                 received += len(chunk)
-                if received > self.settings.max_response_bytes:
-                    raise ResponseTooLargeError(self.settings.max_response_bytes)
+                if received > limit:
+                    raise ResponseTooLargeError(limit)
                 chunks.append(chunk)
         finally:
             await response.aclose()
@@ -217,15 +221,19 @@ class SafeHttpClient:
         *,
         headers: Mapping[str, str] | None = None,
         content: bytes | None = None,
+        max_bytes: int | None = None,
     ) -> SafeResponse:
         current = httpx.URL(url)
         current_method = method.upper()
         current_content = content
         current_headers = dict(headers or {})
+        limit = (
+            self.settings.max_response_bytes if max_bytes is None else min(max_bytes, self.settings.max_response_bytes)
+        )
         for _ in range(self.settings.max_redirects + 1):
             target = await self.validate(current)
             response = await self._send_once(
-                current_method, current, target, headers=current_headers, content=current_content
+                current, target, OutboundRequest(current_method, current_headers, current_content, limit)
             )
             location = response.headers.get("location")
             if response.status_code not in REDIRECT_STATUSES or location is None:
@@ -243,8 +251,10 @@ class SafeHttpClient:
         message = "too many redirects"
         raise OutboundRequestBlockedError(message)
 
-    async def get(self, url: str, *, headers: Mapping[str, str] | None = None) -> SafeResponse:
-        return await self.request("GET", url, headers=headers)
+    async def get(
+        self, url: str, *, headers: Mapping[str, str] | None = None, max_bytes: int | None = None
+    ) -> SafeResponse:
+        return await self.request("GET", url, headers=headers, max_bytes=max_bytes)
 
     async def post_form(
         self, url: str, data: Mapping[str, str], *, headers: Mapping[str, str] | None = None

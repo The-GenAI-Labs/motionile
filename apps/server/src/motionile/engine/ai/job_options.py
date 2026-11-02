@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
@@ -12,7 +13,12 @@ MAX_ASPECTS = 3
 SLUG_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 LANGUAGE_PATTERN = r"^[a-z]{2,3}(-[A-Z]{2})?$"
 SCENE_ID_PATTERN = r"^[a-z][a-z0-9-]{0,31}$"
+MAX_SOURCES = 10
+MAX_PINNED_SKILLS = 6
+PREVIEW_DURATION_SECONDS = 10
+PREVIEW_PINNED_SKILLS = 1
 
+type WebSearchMode = Literal["auto", "on", "off"]
 type AspectName = Literal["16:9", "9:16", "1:1"]
 type Slug = Annotated[str, StringConstraints(strip_whitespace=True, pattern=SLUG_PATTERN, max_length=64)]
 type LanguageCode = Annotated[str, StringConstraints(strip_whitespace=True, pattern=LANGUAGE_PATTERN)]
@@ -56,6 +62,11 @@ class JobOptions(AiModel):
     subtitles: bool = True
     burn_in_subtitles: bool = False
     revision: RevisionRequest | None = None
+    source_ids: Annotated[list[UUID], Field(max_length=MAX_SOURCES)] = Field(default_factory=list[UUID])
+    web_search: WebSearchMode | None = None
+    pinned_skill_ids: Annotated[list[UUID], Field(max_length=MAX_PINNED_SKILLS)] = Field(default_factory=list[UUID])
+    show_sources_card: bool = False
+    preview: bool = False
 
     @field_validator("aspects")
     @classmethod
@@ -64,12 +75,48 @@ class JobOptions(AiModel):
             raise ValueError("aspects must be unique")
         return value
 
+    @field_validator("source_ids")
+    @classmethod
+    def sources_are_unique(cls, value: list[UUID]) -> list[UUID]:
+        if len(set(value)) != len(value):
+            raise ValueError("sourceIds must be unique")
+        return value
+
+    @field_validator("pinned_skill_ids")
+    @classmethod
+    def pins_are_unique(cls, value: list[UUID]) -> list[UUID]:
+        if len(set(value)) != len(value):
+            raise ValueError("pinnedSkillIds must be unique")
+        return value
+
     @model_validator(mode="after")
     def burn_in_needs_subtitles(self) -> "JobOptions":
         if self.burn_in_subtitles and not self.subtitles:
             raise ValueError("burnInSubtitles requires subtitles")
         return self
 
+    @model_validator(mode="after")
+    def preview_keeps_its_shape(self) -> "JobOptions":
+        if not self.preview:
+            return self
+        problems = [
+            message
+            for broken, message in (
+                (self.duration_seconds != PREVIEW_DURATION_SECONDS, "a preview lasts 10 seconds"),
+                (len(self.aspects) != 1, "a preview uses one aspect"),
+                (self.review_storyboard, "a preview skips the storyboard review"),
+                (len(self.pinned_skill_ids) != PREVIEW_PINNED_SKILLS, "a preview pins exactly one skill"),
+                (self.revision is not None, "a preview is not a revision"),
+            )
+            if broken
+        ]
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
+
     @property
     def target_duration_ms(self) -> int:
         return self.duration_seconds * 1000
+
+    def with_changes(self, changes: Mapping[str, object]) -> "JobOptions":
+        return type(self).model_validate({**self.model_dump(by_alias=False), **changes})

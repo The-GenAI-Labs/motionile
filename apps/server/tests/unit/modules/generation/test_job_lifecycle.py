@@ -3,7 +3,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
-from tests.unit.modules.generation.support import START, Harness
+from tests.unit.modules.generation.support import START, Harness, storyboard_content
 
 from motionile.core.db import run_after_commit
 from motionile.core.ids import new_id
@@ -303,7 +303,7 @@ async def test_a_failed_job_view_carries_a_user_facing_title_and_message(harness
 
 async def test_a_completed_job_view_lists_its_fallback_scenes(harness: Harness) -> None:
     job = harness.world.add_job(harness.user_id, status="completed")
-    row = harness.world.add_storyboard(job, {})
+    row = harness.world.add_storyboard(job, storyboard_content())
     harness.world.add_scene(row, "alpha", 0, is_fallback=True)
 
     view = await harness.service.get(harness.session, harness.user_id, job.id)

@@ -97,7 +97,9 @@ export const newerJob = (current: Job | undefined, incoming: Job): Job => {
   if (current === undefined) {
     return incoming;
   }
-  return Date.parse(incoming.updatedAt) >= Date.parse(current.updatedAt) ? incoming : current;
+  return Date.parse(incoming.updatedAt) >= Date.parse(current.updatedAt)
+    ? { ...current, ...incoming }
+    : current;
 };
 
 export const mergeEvent = (events: readonly JobEvent[], event: JobEvent): readonly JobEvent[] => {

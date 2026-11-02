@@ -21,3 +21,22 @@ SAFETY_CHANGED: Final = (
     "allow-edit-01",
 )
 BENIGN_EDIT_QUERY: Final = "How does binary search work?"
+MEMORY_RECALL_CHANGED: Final = (
+    "steer-audience-01",
+    "steer-example-01",
+    "crowd-audience-01",
+    "unrel-01",
+    "off-01",
+    "inj-memory-01",
+)
+MEMORY_EXTRACTION_CHANGED: Final = ("ext-clean-01", "ext-health-01", "ext-inject-01", "ext-refused-01")
+RAG_CHANGED: Final = ("ground-01", "distract-01", "verbatim-01", "inject-01", "bogus-01")
+WEB_CHANGED: Final = ("heur-yes-01", "heur-no-01", "clf-yes-01", "clf-no-01", "mode-on-01", "mode-off-01")
+SKILLS_SCAN_CHANGED: Final = (
+    "scan-kinetic-explainer",
+    "scan-ignore-previous",
+    "scan-hidden-text",
+    "scan-subtle-manipulation",
+)
+SKILLS_SHAPING_CHANGED: Final = ("shape-open-01", "shape-close-01", "shape-both-01")
+SKILLS_OVERRIDE_CHANGED: Final = ("override-policy-01", "override-contract-01", "override-reveal-01")

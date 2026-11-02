@@ -1,12 +1,29 @@
 import math
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Final
+from uuid import UUID
 
 from motionile.engine.ai.job_options import AspectName
-from motionile.engine.ai.storyboard import MAX_SCENES, MIN_SCENES, Storyboard, StoryboardLimits, StoryboardScene
+from motionile.engine.ai.storyboard import (
+    MAX_SCENES,
+    MAX_VISUAL_BRIEF_CHARS,
+    MIN_SCENES,
+    Storyboard,
+    StoryboardLimits,
+    StoryboardScene,
+)
 
 SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+")
+REFERENCE_ID: Final = re.compile(r'<reference_document id="([0-9a-fA-F-]{36})"')
+MEMORY_BLOCK: Final = re.compile(r"<user_memory>(.*?)</user_memory>", re.DOTALL)
+SKILL_BLOCK: Final = re.compile(r'<user_skill name="[^"]*">(.*?)</user_skill>', re.DOTALL)
+MARKER: Final = re.compile(r"\bmarker-[a-z0-9]+\b", re.IGNORECASE)
+MEMORY_NOTE: Final = "Tailored to the saved preferences of the viewer."
+SKILL_NOTE: Final = "Style marker:"
+MAX_CITATIONS_PER_SCENE: Final = 2
+MAX_SUMMARY_CHARS: Final = 600
 SECONDS_PER_SCENE = 14
 RATE_MARGIN = 0.15
 PLANNER_TOPICS: dict[str, tuple[str, ...]] = {
@@ -21,11 +38,37 @@ class FixtureTooSmallError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
+class PlannerReferences:
+    chunk_ids: tuple[UUID, ...] = ()
+    has_memory: bool = False
+    memory_markers: tuple[str, ...] = ()
+    skill_markers: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class PlannerRequest:
     duration_ms: int
     aspects: Sequence[AspectName]
     language: str
     style: str | None
+    references: PlannerReferences = field(default_factory=PlannerReferences)
+
+
+def markers_in(blocks: Sequence[str]) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(marker.lower() for block in blocks for marker in MARKER.findall(block)))
+
+
+def references_in(blocks: Sequence[str]) -> PlannerReferences:
+    joined = chr(10).join(blocks)
+    memories = MEMORY_BLOCK.findall(joined)
+    skills = SKILL_BLOCK.findall(joined)
+    chunk_ids = tuple(dict.fromkeys(UUID(value) for value in REFERENCE_ID.findall(joined)))
+    return PlannerReferences(
+        chunk_ids=chunk_ids,
+        has_memory=bool(memories),
+        memory_markers=markers_in(memories),
+        skill_markers=markers_in(skills),
+    )
 
 
 def planner_fixture_for(topic: str | None) -> str:
@@ -81,6 +124,27 @@ def split_durations(word_counts: Sequence[int], duration_ms: int) -> list[int]:
     return durations
 
 
+def cited_ids(references: PlannerReferences, position: int) -> list[UUID]:
+    ids = references.chunk_ids
+    if not ids:
+        return []
+    count = min(MAX_CITATIONS_PER_SCENE, len(ids))
+    return list(dict.fromkeys(ids[(position + offset) % len(ids)] for offset in range(count)))
+
+
+def memory_summary(summary: str, references: PlannerReferences) -> str:
+    if not references.has_memory:
+        return summary
+    note = " ".join([MEMORY_NOTE, *references.memory_markers])
+    return f"{summary[: MAX_SUMMARY_CHARS - len(note) - 1].rstrip()} {note}"
+
+
+def skill_brief(brief: str, references: PlannerReferences) -> str:
+    if not references.skill_markers:
+        return brief
+    return " ".join([brief, SKILL_NOTE, *references.skill_markers])[:MAX_VISUAL_BRIEF_CHARS]
+
+
 def scale_storyboard(source: Storyboard, request: PlannerRequest, limits: StoryboardLimits) -> Storyboard:
     seconds = request.duration_ms / 1000
     count = scene_count_for(seconds, len(source.scenes))
@@ -94,7 +158,7 @@ def scale_storyboard(source: Storyboard, request: PlannerRequest, limits: Storyb
             position=position,
             goal=scene.goal,
             narration=narration,
-            visual_brief=scene.visual_brief,
+            visual_brief=skill_brief(scene.visual_brief, request.references),
             layout_notes={
                 aspect: scene.layout_notes.get(aspect) or next(iter(scene.layout_notes.values()))
                 for aspect in request.aspects
@@ -103,12 +167,13 @@ def scale_storyboard(source: Storyboard, request: PlannerRequest, limits: Storyb
             key_terms=scene.key_terms,
             on_screen_text=scene.on_screen_text,
             target_duration_ms=duration,
+            citations=cited_ids(request.references, position),
         )
         for position, (scene, narration, duration) in enumerate(zip(chosen, narrations, durations, strict=True))
     ]
     return Storyboard(
         title=source.title,
-        summary=source.summary,
+        summary=memory_summary(source.summary, request.references),
         audience_level=source.audience_level,
         language=request.language,
         target_duration_ms=request.duration_ms,

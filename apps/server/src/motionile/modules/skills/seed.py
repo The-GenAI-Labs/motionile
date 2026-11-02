@@ -116,6 +116,7 @@ class SkillSeeder:
                 frontmatter=dict(document.frontmatter),
                 checksum=document.checksum,
                 scanned_at=self._clock.now(),
+                layer=document.layer.value,
             )
         )
         await store.point_to_version(skill_id, version_id, document.name, document.description)
@@ -127,7 +128,9 @@ class SkillSeeder:
         self, store: SkillStore, document: SkillDocument, state: SkillState | None
     ) -> tuple[UUID, int, Outcome]:
         if state is None:
-            skill_id = await store.insert_skill(NewSkill(document.slug, document.name, document.description))
+            skill_id = await store.insert_skill(
+                NewSkill(document.slug, document.name, document.description, document.layer.value)
+            )
             return skill_id, 1, Outcome.CREATED
         return state.skill_id, await store.latest_number(state.skill_id) + 1, Outcome.UPDATED
 

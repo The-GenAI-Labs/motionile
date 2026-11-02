@@ -17,7 +17,18 @@ export const MAX_VARIABLE_LENGTH = 64;
 export const PROMPT_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 export const MAX_KEY_LENGTH = 64;
 
-export const EVAL_SUITES = ["safety", "planner", "cost", "scenes", "sync"] as const;
+export const EVAL_SUITES = [
+  "safety",
+  "planner",
+  "cost",
+  "scenes",
+  "sync",
+  "memory",
+  "rag",
+  "web",
+  "skills",
+  "isolation",
+] as const;
 
 export const promptKeySchema = z.string().max(MAX_KEY_LENGTH).regex(PROMPT_KEY_PATTERN);
 

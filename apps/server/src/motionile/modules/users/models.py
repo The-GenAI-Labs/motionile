@@ -67,6 +67,7 @@ class UserPreference(TimestampMixin, Base):
         CheckConstraint("depth IN ('overview', 'standard', 'deep')", name="depth"),
         CheckConstraint("default_aspect IN ('16:9', '9:16', '1:1')", name="default_aspect"),
         CheckConstraint("language ~ '^[a-z]{2,3}(-[A-Z]{2})?$'", name="language_format"),
+        CheckConstraint("web_search_default IN ('auto', 'on', 'off')", name="web_search_default"),
         CheckConstraint(
             "default_style IS NULL OR default_style ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name="default_style_format"
         ),
@@ -81,3 +82,5 @@ class UserPreference(TimestampMixin, Base):
     default_voice_id: Mapped[UUID | None] = mapped_column(ForeignKey("voices.id", ondelete="SET NULL"))
     default_aspect: Mapped[str] = mapped_column(server_default="16:9")
     captions_enabled: Mapped[bool] = mapped_column(server_default=text("true"))
+    memory_enabled: Mapped[bool] = mapped_column(server_default=text("true"))
+    web_search_default: Mapped[str] = mapped_column(server_default="auto")

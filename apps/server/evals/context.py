@@ -9,6 +9,7 @@ from evals.clients import LlmSessions
 from evals.datasets import Datasets
 from evals.errors import EvalAbortError, EvalError
 from evals.modes import RunMode, Selection
+from evals.reference_datasets import ReferenceDatasets, load_reference_datasets
 from evals.results import CaseResult, SuiteResult
 from motionile.engine.ai.llm.models import LlmError
 from motionile.engine.ai.ports import PromptStore
@@ -26,6 +27,7 @@ class SuiteContext:
     limits: StoryboardLimits = field(default_factory=StoryboardLimits)
     allow_browser_skip: bool = False
     memo: dict[str, object] = field(default_factory=dict[str, object])
+    references: ReferenceDatasets = field(default_factory=load_reference_datasets)
 
     @property
     def judged(self) -> bool:

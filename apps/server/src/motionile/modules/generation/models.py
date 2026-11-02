@@ -10,10 +10,11 @@ from sqlalchemy import (
     Index,
     Integer,
     SmallInteger,
+    Text,
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from motionile.core.db import Base, CreatedAtMixin, TimestampMixin, UUIDPrimaryKeyMixin
@@ -182,3 +183,62 @@ class ShareLink(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     expires_at: Mapped[datetime | None]
     view_count: Mapped[int] = mapped_column(BigInteger, server_default="0")
     revoked_at: Mapped[datetime | None]
+
+
+class JobFeedback(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "job_feedback"
+    __table_args__ = (
+        UniqueConstraint("job_id", "user_id", name="uq_job_feedback_job_id_user_id"),
+        CheckConstraint("rating BETWEEN 1 AND 5", name="rating"),
+        CheckConstraint("cardinality(tags) <= 8", name="tags_size"),
+        CheckConstraint("comment IS NULL OR char_length(comment) <= 1000", name="comment_length"),
+        Index("ix_job_feedback_user_id", "user_id"),
+        Index("ix_job_feedback_created_at", "created_at"),
+    )
+
+    job_id: Mapped[UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    rating: Mapped[int] = mapped_column(SmallInteger)
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default=text("'{}'"))
+    comment: Mapped[str | None]
+
+
+class JobMemory(CreatedAtMixin, Base):
+    __tablename__ = "job_memories"
+    __table_args__ = (Index("ix_job_memories_memory_id", "memory_id"),)
+
+    job_id: Mapped[UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True)
+    memory_id: Mapped[UUID] = mapped_column(ForeignKey("memories.id", ondelete="CASCADE"), primary_key=True)
+
+
+class JobSource(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "job_sources"
+    __table_args__ = (
+        UniqueConstraint("job_id", "position", name="uq_job_sources_job_id_position"),
+        CheckConstraint("kind IN ('url', 'document', 'web')", name="kind"),
+        CheckConstraint("position >= 0", name="position_non_negative"),
+        CheckConstraint("char_length(title) <= 500", name="title_length"),
+        CheckConstraint("uri IS NULL OR char_length(uri) <= 2048", name="uri_length"),
+        Index("ix_job_sources_source_id", "source_id"),
+    )
+
+    job_id: Mapped[UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"))
+    source_id: Mapped[UUID | None] = mapped_column(ForeignKey("rag_sources.id", ondelete="SET NULL"))
+    kind: Mapped[str]
+    title: Mapped[str]
+    uri: Mapped[str | None]
+    position: Mapped[int] = mapped_column(Integer)
+
+
+class JobSkill(CreatedAtMixin, Base):
+    __tablename__ = "job_skills"
+    __table_args__ = (
+        CheckConstraint("selection IN ('pinned', 'routed')", name="selection"),
+        Index("ix_job_skills_skill_version_id", "skill_version_id"),
+    )
+
+    job_id: Mapped[UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True)
+    skill_version_id: Mapped[UUID] = mapped_column(
+        ForeignKey("skill_versions.id", ondelete="NO ACTION"), primary_key=True
+    )
+    selection: Mapped[str]

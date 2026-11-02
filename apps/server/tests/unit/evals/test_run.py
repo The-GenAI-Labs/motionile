@@ -89,8 +89,19 @@ def test_discovery_finds_every_package_that_exposes_a_suite(tmp_path: Path, monk
     assert [suite.name for suite in discover_suites(package)] == ["safety"]
 
 
-def test_the_real_package_registers_the_five_suites() -> None:
-    assert [suite.name for suite in discover_suites(evals)] == ["cost", "planner", "safety", "scenes", "sync"]
+def test_the_real_package_registers_every_suite() -> None:
+    assert [suite.name for suite in discover_suites(evals)] == [
+        "cost",
+        "isolation",
+        "memory",
+        "planner",
+        "rag",
+        "safety",
+        "scenes",
+        "skills",
+        "sync",
+        "web",
+    ]
 
 
 def test_selecting_unknown_suites_is_a_usage_error() -> None:

@@ -96,10 +96,21 @@ def test_applied_bounds_lists_the_limits_for_the_mode() -> None:
     assert applied_bounds(thresholds, "cost", RunMode.LIVE) == {"tokens": {"min": 1, "max": 20}}
 
 
-def test_the_committed_file_loads_and_covers_the_five_suites() -> None:
+def test_the_committed_file_loads_and_covers_every_suite() -> None:
     thresholds = load_thresholds(THRESHOLDS_PATH)
 
-    assert set(thresholds) == {"planner", "scenes", "sync", "safety", "cost"}
+    assert set(thresholds) == {
+        "planner",
+        "scenes",
+        "sync",
+        "safety",
+        "cost",
+        "memory",
+        "rag",
+        "web",
+        "skills",
+        "isolation",
+    }
 
 
 def test_load_thresholds_reads_both_bound_kinds(tmp_path: Path) -> None:

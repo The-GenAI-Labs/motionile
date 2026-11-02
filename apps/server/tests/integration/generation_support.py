@@ -199,7 +199,7 @@ class GenerationApi:
         return topic_id
 
     def body(self, **options: Any) -> dict[str, Any]:
-        return {"query": "How does TCP work?", "options": {"durationSeconds": 60, **options}}
+        return {"query": "How does TCP work?", "options": {"durationSeconds": 60, "webSearch": "off", **options}}
 
     async def create(
         self, client: AsyncClient | None = None, *, key: str | None = None, body: dict[str, Any] | None = None
@@ -223,15 +223,16 @@ async def install_generation_data(api: MediaApi) -> UUID:
     async with api.database.transaction() as session:
         await session.execute(
             text(
-                "INSERT INTO skills (id, owner_user_id, slug, name, description, visibility, status) "
-                "VALUES (:id, NULL, :slug, 'Minimal dark', 'The default look', 'system', 'active')"
+                "INSERT INTO skills (id, owner_user_id, slug, name, description, layer, visibility, status) "
+                "VALUES (:id, NULL, :slug, 'Minimal dark', 'The default look', 'style', 'system', 'active')"
             ),
             {"id": style_id, "slug": STYLE},
         )
         await session.execute(
             text(
                 "INSERT INTO skill_versions (id, skill_id, version, body_md, frontmatter, checksum, scan_status, "
-                "scanned_at) VALUES (:id, :skill, 1, 'body', CAST(:frontmatter AS jsonb), :checksum, 'passed', now())"
+                "scanned_at, layer) VALUES (:id, :skill, 1, 'body', CAST(:frontmatter AS jsonb), :checksum, "
+                "'passed', now(), 'style')"
             ),
             {
                 "id": version_id,
@@ -290,5 +291,5 @@ async def purge_generation_data(database: Database) -> None:
         await session.execute(text("DELETE FROM categories WHERE level = 'subcategory'"))
         await session.execute(text("DELETE FROM categories"))
         await session.execute(text("DELETE FROM system_settings WHERE key LIKE 'jobs.%'"))
-        await session.execute(text("DELETE FROM audit_log WHERE action LIKE 'job.%'"))
+        await session.execute(text("DELETE FROM audit_log WHERE action LIKE 'job.%' OR action LIKE 'feedback.%'"))
     await purge_credit_data(database, [])

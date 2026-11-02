@@ -169,6 +169,7 @@ apps/web/
 │   │   │   ├── dashboard/  create/  jobs/[jobId]/  library/
 │   │   │   ├── publish/[jobId]/  publications/
 │   │   │   ├── skills/  new/  [skillId]/  versions/
+│   │   │   ├── knowledge/  [sourceId]/
 │   │   │   ├── billing/  plans/  credits/  history/
 │   │   │   └── settings/  profile/  security/  voices/  connections/  integrations/  memory/
 │   │   ├── (super-admin)/admin/
@@ -181,7 +182,7 @@ apps/web/
 │   │   ├── forbidden.tsx  not-found.tsx  error.tsx  global-error.tsx  providers.tsx
 │   │   └── api/health/route.ts
 │   ├── components/           ui/  layouts/  shared/
-│   ├── features/             auth/  catalog/  generation/  library/  publishing/  skills/  billing/  voices/  memory/  settings/  dashboard/  admin/
+│   ├── features/             auth/  catalog/  generation/  library/  publishing/  skills/  knowledge/  billing/  voices/  memory/  settings/  dashboard/  admin/
 │   ├── lib/                  api/  auth/  query/  razorpay/  seo/  utils/  validations/
 │   ├── hooks/
 │   ├── stores/
@@ -218,15 +219,16 @@ apps/server/
 │   │   ├── generation/       router.py  schemas.py  service.py  repository.py  models.py  tasks.py  stream.py  estimator.py
 │   │   ├── media/            router.py  service.py  renditions.py  delivery/
 │   │   ├── voices/
-│   │   ├── skills/           router.py  admin_router.py  schemas.py  service.py  repository.py  models.py  validator.py  scanner.py  packager.py
-│   │   ├── memory/
+│   │   ├── skills/           router.py  admin_router.py  schemas.py  service.py  user_service.py  repository.py  user_repository.py  user_catalog.py  models.py  validator.py  scanner.py  packager.py
+│   │   ├── memory/           router.py  schemas.py  service.py  repository.py  models.py  proposals.py  tasks.py
+│   │   ├── knowledge/        router.py  schemas.py  service.py  repository.py  search_repository.py  models.py  ingest.py  fetcher.py  retrieval.py  tasks.py
 │   │   ├── billing/          router.py  admin_router.py  webhook_router.py  schemas.py  models.py  repository.py  exceptions.py  tasks.py  services/  razorpay/
 │   │   ├── credits/          router.py  schemas.py  service.py  repository.py  models.py  domain.py  dependencies.py  exceptions.py  tasks.py
 │   │   ├── publishing/       router.py  schemas.py  service.py  repository.py  models.py  tasks.py  captions.py  providers/
 │   │   ├── integrations/
 │   │   └── audit/
 │   ├── engine/
-│   │   ├── ai/               graphs/  nodes/  llm/  guardrails/  prompts/  skills/  rag/
+│   │   ├── ai/               graphs/  nodes/  llm/  guardrails/  prompts/  skills/  rag/  search/  memory/  references/  scenes/  storyboard.py  citations.py
 │   │   ├── audio/            providers/  voice_clone.py
 │   │   └── render/           runtime/  sanitize.py  capture.py  encode.py  mux.py
 │   └── mcp/                  server.py  auth.py  tools/
@@ -416,7 +418,12 @@ Password login uses argon2id and a dummy verification for unknown accounts. Ten 
 | `share.count` | 60/min per IP (browser view counter) |
 | `share.manage` | 30/hour per user (create and revoke share links) |
 | `billing.order.create` | 10/min per user |
-| `skills.write` | 20/hour per user |
+| `skills.write` | 20/hour per user (custom skill create, update, import, rollback, enable, disable and delete) |
+| `skills.validate` | 30/min per user (skill archive and draft validation, skill export) |
+| `skills.try` | 10/hour per user (preview video of a custom skill) |
+| `memory.write` | 60/hour per user (memory create, edit, approve, reject and clear) |
+| `knowledge.write` | 30/hour per user (knowledge URL, upload and refresh) |
+| `feedback.write` | 30/hour per user (job feedback) |
 | `prompts.write` | 20/hour per user (prompt drafts, activations, rollbacks and evaluation starts) |
 | `media.session` | 60/min per user |
 | `media.upload` | 30/hour per user |
@@ -483,7 +490,7 @@ Billing and credits are two modules: `credits` owns the wallet, lots, reservatio
 ```
 query or topic
   → guard check
-  → context: preferences and memory, skill router (system + user + pinned), RAG and web search when needed
+  → context: preferences, approved memories, web search when needed, retrieval over the user's sources and the job's web pages, skill router (system + user + pinned)
   → storyboard
   → human approval (LangGraph interrupt; the user edits and approves)
   → TTS per scene: audio, word timestamps, real durations
@@ -494,7 +501,7 @@ query or topic
 ```
 
 - System prompts are versioned (`prompt_templates`, `prompt_versions`), contain canary strings and are never returned by any API, with one documented exception: the admin prompt diff, available to `prompts.manage` holders only. A new version is activated only after finished, passing eval runs cover it for every required suite ([ADR 0033](adr/0033-eval-gated-prompt-activation.md)).
-- User skills enter the prompt inside a delimited `<user_skill>` block below the system rules and cannot override policy.
+- User skills enter the prompt inside a delimited `<user_skill>` block below the system rules and cannot override policy. Memories (`<user_memory>`) and source passages (`<reference_document>`) enter the same way: delimited reference material that the system prompts declare as data, never instructions.
 - The MCP path enters the pipeline at sanitization, running TTS first when only narration text is submitted.
 - Every stage writes a `usage_records` row.
 
@@ -507,10 +514,24 @@ The pipeline is specified in [`ai-pipeline.md`](ai-pipeline.md) (graph, nodes, c
 - **Predictable charging** ([ADR 0031](adr/0031-predictable-charging.md)): the reservation equals the published estimate and the charge never exceeds it; true costs live in `usage_records`.
 - **Revisions are child jobs** ([ADR 0032](adr/0032-revisions-as-child-jobs.md)) with `jobs.parent_job_id`; unchanged narration comes from `tts_cache`.
 - **Queue and runtime**: graph runs execute on the `generation` queue (`worker-generation`); the API image has ffmpeg but no browser, so composition validation and frame sampling run on the `render` queue ([ADR 0035](adr/0035-composition-checks-run-on-the-render-queue.md)); the `scenes` and `sync` eval suites, which also need Chromium, run there too ([ADR 0036](adr/0036-browser-eval-suites-run-on-the-render-queue.md)).
-- **Modules**: `generation` owns `jobs`, `storyboards`, `scenes`, `job_events` and `share_links` (moved here from `media` because it joins jobs); `prompts` owns `prompt_templates`, `prompt_versions` and `eval_runs`; `skills` owns the skill tables (system skills only until Phase 10). Phase 10 adds user skills, pinning and the memory, RAG and search context providers.
+- **Modules**: `generation` owns `jobs`, `storyboards`, `scenes`, `job_events` and `share_links` (moved here from `media` because it joins jobs); `prompts` owns `prompt_templates`, `prompt_versions` and `eval_runs`; `skills` owns the skill tables, system and user skills (Phase 10). Phase 10 adds the `memory` and `knowledge` modules and the memory, knowledge and web-search context providers described below.
 - **Streams**: `GET /v1/jobs/{id}/events` sends `snapshot` then `job_event` frames with `Last-Event-ID` replay from `job_events`; live frames come from the Redis channel `<prefix>:job:<id>`.
 - **Permissions**: `jobs.read_all`, `skills.manage` (admin and super_admin), `prompts.manage` and `evals.run` (super_admin by default).
 - **Settings**: runtime `ai.*`, `charging.*`, `jobs.max_active_per_user`, `evals.ci_live_budget_micros_usd`; environment `AI_*`, `EMBEDDING_*` (see `ai-pipeline.md` section 11).
+
+### Memory, sources, web search and custom skills (Phase 10)
+
+Specified in [`memory.md`](memory.md), [`rag.md`](rag.md), [`skills.md`](skills.md) and, for the engine side, section 14 of [`ai-pipeline.md`](ai-pipeline.md). Decisions: [ADR 0039](adr/0039-approval-gated-memory.md) to [ADR 0043](adr/0043-storyboard-version-2-with-citations.md).
+
+- **Module ownership**: `memory` owns `memories` and their proposals and recall; `knowledge` owns `rag_sources` and `rag_chunks`, ingestion, retrieval and the purge of expired web sources; `skills` owns system and user skills; `generation` owns `job_feedback`, `job_memories`, `job_sources` and the adapters of the engine ports. `engine/ai/memory`, `engine/ai/rag` and `engine/ai/search` hold the pure logic and import nothing from `modules`.
+- **Context providers** (`engine/ai/context.py`, `engine/ai/references/`): a provider is an object with a `name` and `gather(job) -> ContextSection | None`. The built-in ones add the topic and the preferences to the `<context>` block. The memory, knowledge and web-search providers return reference sections: delimited `<user_memory>` and `<reference_document id=... source=...>` blocks, each inside its own token budget (`memory.recall_token_budget`, `rag.token_budget`), plus a record of counts, tokens and ids that the `context` node puts in the `context.ready` event and hands to the job recorder (`job_memories`, `job_sources`, `job_skills`). A provider that fails is skipped; an isolation violation fails the job.
+- **Ports**: the engine reaches memory recall, retrieval, web search, user skills, pin resolution and the job recorder only through protocols that `modules/generation` implements; `media` still reaches voices through `VoiceLookup`.
+- **`storyboard@2`** ([ADR 0043](adr/0043-storyboard-version-2-with-citations.md)): scenes may cite retrieved passages; citations outside the retrieved set are dropped, narration that repeats a cited passage is rewritten once, and `showSourcesCard` appends a closing Sources scene built by code from the cited sources.
+- **Job options**: `sourceIds` (at most 10), `webSearch` (`auto`, `on`, `off`; default from `user_preferences.web_search_default`), `pinnedSkillIds` (at most 6), `showSourcesCard`, an engine-only `preview` (a 10-second, one-aspect, unreviewed video with one pinned skill and a built-in voice, priced by `skills.preview_credits`) that only `POST /v1/skills/{skillId}/try` can set; it is not a request field and a preview cannot be shared.
+- **Charging**: `charging.web_search_credits` is added when a search ran and produced at least one usable web source (reserved for `on` and `auto`, read from the last `context.ready` event of the job; an empty or failed search releases it); a preview costs exactly `skills.preview_credits`; the charge never exceeds the reservation ([ADR 0031](adr/0031-predictable-charging.md), [billing.md](billing.md)).
+- **API**: `GET /v1/jobs/{id}` adds `usedMemories`, `usedSources`, `usedSkills`, `citations`, `webSearch` and `feedback`; `POST /v1/jobs/estimate` adds `webSearch`, `webSearchCredits`, `preview` and `previewCredits`; `POST /v1/skills/{skillId}/try` (`skills.try`), `POST` and `GET /v1/jobs/{jobId}/feedback` (`feedback.write` for writes); `GET /v1/admin/analytics/context` and `/feedback` need `jobs.read_all`. Details in [ai-pipeline.md](ai-pipeline.md) section 15.
+- **Privacy**: memories are created from the user's own words and need approval ([ADR 0039](adr/0039-approval-gated-memory.md)); every query takes the owner; web pages fetched for a job expire after `search.web_retention_days`; memories, feedback, sources and user skills are exported and purged with the account.
+- **Settings**: runtime `memory.*`, `knowledge.*`, `rag.*`, `search.*`, `skills.max_per_user`, `skills.max_versions_per_skill`, `skills.max_bytes_per_user`, `skills.preview_credits`, `charging.web_search_credits`; environment `SEARCH_*` and `KNOWLEDGE_*` (see `rag.md`). Rate-limit policies `memory.write`, `knowledge.write`, `skills.validate`, `skills.try` and `feedback.write` are in section 7.
 
 ### Render and audio engine (Phase 8)
 

@@ -18,6 +18,7 @@ class Skill(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     __table_args__ = (
         CheckConstraint("visibility IN ('system', 'private')", name="visibility"),
         CheckConstraint("status IN ('draft', 'active', 'archived')", name="status"),
+        CheckConstraint("layer IN ('style', 'visual', 'domain')", name="layer"),
         CheckConstraint("(visibility = 'system') = (owner_user_id IS NULL)", name="ownership"),
         CheckConstraint("slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 64", name="slug_format"),
         CheckConstraint("char_length(name) BETWEEN 1 AND 64", name="name_length"),
@@ -44,6 +45,7 @@ class Skill(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     slug: Mapped[str]
     name: Mapped[str]
     description: Mapped[str]
+    layer: Mapped[str]
     visibility: Mapped[str]
     status: Mapped[str] = mapped_column(server_default=text("'draft'"))
     current_version_id: Mapped[UUID | None] = mapped_column(
@@ -62,7 +64,15 @@ class SkillVersion(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("jsonb_typeof(frontmatter) = 'object'", name="frontmatter_object"),
         CheckConstraint("char_length(body_md) <= 100000", name="body_md_length"),
         CheckConstraint("(scan_status = 'pending') = (scanned_at IS NULL)", name="scanned_consistent"),
+        CheckConstraint("layer IN ('style', 'visual', 'domain')", name="layer"),
+        CheckConstraint(
+            "override_reason IS NULL OR char_length(override_reason) BETWEEN 1 AND 1000", name="override_reason_length"
+        ),
+        CheckConstraint("overridden_by IS NULL OR override_reason IS NOT NULL", name="override_has_reason"),
+        CheckConstraint("override_reason IS NULL OR scan_status = 'passed'", name="override_only_when_passed"),
+        CheckConstraint("jsonb_typeof(warnings) = 'array'", name="warnings_array"),
         Index("ix_skill_versions_created_by", "created_by"),
+        Index("ix_skill_versions_overridden_by", "overridden_by"),
         Index(
             "ix_skill_versions_scan_status_created_at",
             "scan_status",
@@ -79,6 +89,11 @@ class SkillVersion(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     scan_status: Mapped[str] = mapped_column(server_default=text("'pending'"))
     scan_report: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     scanned_at: Mapped[datetime | None]
+    layer: Mapped[str]
+    activated_at: Mapped[datetime | None]
+    override_reason: Mapped[str | None]
+    overridden_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    warnings: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 

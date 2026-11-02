@@ -1,5 +1,5 @@
 import ipaddress
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 
 import httpx
 import pytest
@@ -308,3 +308,113 @@ async def test_insecure_test_origin_is_port_specific() -> None:
 
     with pytest.raises(OutboundRequestBlockedError):
         await client.get("http://localhost:9001/")
+
+
+async def test_strips_api_key_headers_on_cross_origin_redirect() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if len(seen) == 1:
+            return httpx.Response(307, headers={"Location": "https://cdn.example.com/file"})
+        return httpx.Response(200)
+
+    client = make_client(handler, dns={"api.example.com": ["93.184.216.34"], "cdn.example.com": ["93.184.216.35"]})
+
+    await client.get("https://api.example.com/", headers={"X-Api-Key": "key-123", "Accept": "text/plain"})
+
+    assert seen[0].headers["x-api-key"] == "key-123"
+    assert "x-api-key" not in seen[1].headers
+    assert seen[1].headers["accept"] == "text/plain"
+
+
+async def test_keeps_api_key_headers_on_same_origin_redirect() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if len(seen) == 1:
+            return httpx.Response(307, headers={"Location": "/next"})
+        return httpx.Response(200)
+
+    await make_client(handler).get("https://api.example.com/", headers={"x-api-key": "key-123"})
+
+    assert seen[1].headers["x-api-key"] == "key-123"
+
+
+def streamed(chunks: int, size: int, counter: list[int]) -> Handler:
+    class Body(httpx.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            for _ in range(chunks):
+                counter.append(size)
+                yield b"x" * size
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, stream=Body())
+
+    return handler
+
+
+async def test_a_per_request_cap_stops_reading_while_the_body_streams() -> None:
+    read: list[int] = []
+    client = make_client(streamed(chunks=1_000, size=1_024, counter=read), settings=OutboundHttpSettings())
+
+    with pytest.raises(ResponseTooLargeError) as raised:
+        await client.get("https://api.example.com/", max_bytes=4_096)
+
+    assert raised.value.limit == 4_096
+    assert sum(read) <= 4_096 + 2 * 1_024
+
+
+async def test_a_per_request_cap_never_raises_the_client_wide_cap() -> None:
+    client = make_client(
+        streamed(chunks=3, size=1_024, counter=[]), settings=OutboundHttpSettings(max_response_bytes=2_048)
+    )
+
+    with pytest.raises(ResponseTooLargeError) as raised:
+        await client.get("https://api.example.com/", max_bytes=10_000_000)
+
+    assert raised.value.limit == 2_048
+
+
+async def test_a_declared_length_over_the_cap_is_refused_before_the_body_is_read() -> None:
+    read: list[int] = []
+
+    class Body(httpx.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            read.append(1)
+            yield b"x"
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={"Content-Length": "9000000"}, stream=Body())
+
+    client = make_client(handler)
+
+    with pytest.raises(ResponseTooLargeError):
+        await client.get("https://api.example.com/", max_bytes=1_000)
+
+    assert read == []
+
+
+async def test_a_body_exactly_at_the_cap_is_accepted() -> None:
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"x" * 1_000)
+
+    response = await make_client(handler).get("https://api.example.com/", max_bytes=1_000)
+
+    assert len(response.content) == 1_000
+
+
+async def test_the_cap_applies_to_every_hop_of_a_redirect_chain() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if len(seen) == 1:
+            return httpx.Response(302, headers={"Location": "/next"})
+        return httpx.Response(200, content=b"x" * 5_000)
+
+    with pytest.raises(ResponseTooLargeError):
+        await make_client(handler).get("https://api.example.com/", max_bytes=1_000)
+
+    assert len(seen) == 2

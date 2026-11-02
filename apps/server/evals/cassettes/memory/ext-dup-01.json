@@ -1,0 +1,4 @@
+{"version":1,"namespace":"memory","case":"ext-dup-01","entries":[
+{"request_hash":"8757420332743ff794bbcd50e91a987d6ee9ed4872e2f7bf88e7e4d8cd8eaeb8","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":2631,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}},
+{"request_hash":"d55542a9877e0cb16f48f156e005cfbeafa6a28aa29272a6ad2199c1f5f997b9","task":"route","output":{"candidates":[{"kind":"preference","content":"Audience is advanced."},{"kind":"preference","content":"audience   is ADVANCED."}]},"usage":{"provider":"fake","model":"fake/route","input_tokens":1347,"output_tokens":44,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

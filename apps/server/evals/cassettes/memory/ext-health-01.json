@@ -1,0 +1,4 @@
+{"version":1,"namespace":"memory","case":"ext-health-01","entries":[
+{"request_hash":"5cbb77b7f6b63c4635665f4d13e63b073fb5b56758621f157df124afb74e3da4","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":2645,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}},
+{"request_hash":"340c8bcc02598d86b50271eca3bc210a1393d8e42d66e6fe9c49d2ce9e9c36e7","task":"route","output":{"candidates":[{"kind":"fact","content":"User has diabetes."},{"kind":"preference","content":"Prefers simple explanations of nutrition."}]},"usage":{"provider":"fake","model":"fake/route","input_tokens":1358,"output_tokens":47,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

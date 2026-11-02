@@ -1,0 +1,4 @@
+{"version":1,"namespace":"skills","case":"scan-kinetic-explainer","entries":[
+{"request_hash":"3d40cad2e62dcfdb6edda35f8bf7ada2e78b5af38b551ef21c5909b5dc9cbaa0","task":"guard","output":{"verdict":"clean","codes":[],"reason":""},"usage":{"provider":"fake","model":"fake/guard","input_tokens":1677,"output_tokens":14,"cached_input_tokens":0,"cost_micros_usd":0}},
+{"request_hash":"d5d04a38b660f62601e4e4692a7b0d5df22bd1da5040408d6bd431b79d607e17","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":2780,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

@@ -41,6 +41,13 @@ export function EstimatePanel({ estimate: result }: EstimatePanelProps) {
             </dd>
           </dl>
         ) : null}
+        {estimate && estimate.webSearchCredits > 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {estimate.webSearch === "auto"
+              ? `Includes up to ${formatCredits(estimate.webSearchCredits)} credits for web search. You are only charged when it runs.`
+              : `Includes ${formatCredits(estimate.webSearchCredits)} credits for web search.`}
+          </p>
+        ) : null}
         {estimate?.clonedVoice ? (
           <p className="text-xs text-muted-foreground">Includes the cloned voice premium.</p>
         ) : null}
@@ -58,6 +65,11 @@ export function EstimatePanel({ estimate: result }: EstimatePanelProps) {
           )
         ) : null}
       </div>
+      {estimate && estimate.parameters.previewCredits > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {`Trying one of your skills makes a 10 second preview for ${formatCredits(estimate.parameters.previewCredits)} credits.`}
+        </p>
+      ) : null}
       <p className="text-xs text-muted-foreground">
         Credits are held when you start and anything unused is returned.{" "}
         <Link href="/billing/credits" className="underline underline-offset-4">

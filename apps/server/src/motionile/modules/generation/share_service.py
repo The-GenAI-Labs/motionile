@@ -14,6 +14,7 @@ from motionile.engine.ai.job_options import AspectName, JobStatus
 from motionile.modules.generation.exceptions import (
     JobNotFoundError,
     JobNotShareableError,
+    PreviewNotShareableError,
     ShareNotFoundError,
     ShareRenditionNotFoundError,
 )
@@ -29,6 +30,7 @@ VIEW_NAMESPACE: Final = "share.view"
 VIEW_WINDOW: Final = timedelta(hours=1)
 SLUG_ATTEMPTS: Final = 5
 VIEWER_DIGEST_CHARS: Final = 32
+PREVIEW_OPTION: Final = "preview"
 ASPECT_NAMES: Final[tuple[AspectName, ...]] = ("16:9", "9:16", "1:1")
 
 logger = structlog.get_logger(__name__)
@@ -106,6 +108,8 @@ class ShareService:
         job = await store.owned_job(user_id, job_id)
         if job is None:
             raise JobNotFoundError
+        if job.options.get(PREVIEW_OPTION) is True:
+            raise PreviewNotShareableError
         if job.status != JobStatus.COMPLETED.value or job.render_id is None:
             raise JobNotShareableError
         renditions = await self._media.renditions_for(session, user_id, job.render_id)

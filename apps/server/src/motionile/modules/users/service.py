@@ -36,6 +36,10 @@ if TYPE_CHECKING:
     from motionile.modules.auth import OtpService
 
 
+OPTIONAL_PREFERENCES = frozenset({"memory_enabled", "web_search_default"})
+PREFERENCE_DEFAULTS: dict[str, bool | str] = {"memory_enabled": True, "web_search_default": "auto"}
+
+
 @dataclass(frozen=True)
 class PrimaryContacts:
     name: str | None
@@ -278,6 +282,8 @@ class UsersService:
                 default_voice_id=None,
                 default_aspect="16:9",
                 captions_enabled=True,
+                memory_enabled=True,
+                web_search_default="auto",
             )
         return UserPreferencesResponse.model_validate(row)
 
@@ -299,9 +305,13 @@ class UsersService:
         if body.default_voice_id is not None:
             await preference_guards.check_default_voice(self.session, user_id, body.default_voice_id)
         row = await self.repository.preference(user_id)
-        values = body.model_dump(by_alias=False)
+        values = {
+            key: value
+            for key, value in body.model_dump(by_alias=False).items()
+            if key not in OPTIONAL_PREFERENCES or value is not None
+        }
         if row is None:
-            row = UserPreference(user_id=user_id, **values)
+            row = UserPreference(user_id=user_id, **{**PREFERENCE_DEFAULTS, **values})
             self.session.add(row)
         else:
             for key, value in values.items():

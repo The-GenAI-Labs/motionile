@@ -143,6 +143,7 @@ EXPECTED_CONSTRAINTS = {
         "ck_skills_slug_format",
         "ck_skills_name_length",
         "ck_skills_description_length",
+        "ck_skills_layer",
     },
     "skill_versions": {
         "pk_skill_versions",
@@ -155,6 +156,12 @@ EXPECTED_CONSTRAINTS = {
         "ck_skill_versions_frontmatter_object",
         "ck_skill_versions_body_md_length",
         "ck_skill_versions_scanned_consistent",
+        "fk_skill_versions_overridden_by_users",
+        "ck_skill_versions_layer",
+        "ck_skill_versions_override_reason_length",
+        "ck_skill_versions_override_has_reason",
+        "ck_skill_versions_override_only_when_passed",
+        "ck_skill_versions_warnings_array",
     },
     "skill_files": {
         "pk_skill_files",
@@ -192,7 +199,11 @@ EXPECTED_INDEXES = {
         "ix_skills_owner_user_id",
         "ix_skills_current_version_id",
     },
-    "skill_versions": {"ix_skill_versions_created_by", "ix_skill_versions_scan_status_created_at"},
+    "skill_versions": {
+        "ix_skill_versions_created_by",
+        "ix_skill_versions_scan_status_created_at",
+        "ix_skill_versions_overridden_by",
+    },
     "skill_files": {"ix_skill_files_asset_id"},
     "skill_embeddings": {"ix_skill_embeddings_embedding"},
 }
@@ -224,6 +235,7 @@ EXPECTED_DELETE_ACTIONS = {
     "fk_skills_current_version_id_skill_versions": "SET NULL",
     "fk_skill_versions_skill_id_skills": "CASCADE",
     "fk_skill_versions_created_by_users": "SET NULL",
+    "fk_skill_versions_overridden_by_users": "SET NULL",
     "fk_skill_files_skill_version_id_skill_versions": "CASCADE",
     "fk_skill_files_asset_id_assets": "NO ACTION",
     "fk_skill_embeddings_skill_version_id_skill_versions": "CASCADE",
@@ -319,6 +331,7 @@ def make_system_skill(connection: Connection, **overrides: Any) -> UUID:
         "slug": f"style-{token()[:8]}",
         "name": "Clean",
         "description": "A calm explainer style.",
+        "layer": "style",
         "visibility": "system",
     }
     return insert(connection, "skills", **{**values, **overrides})
@@ -330,6 +343,7 @@ def make_private_skill(connection: Connection, owner_user_id: UUID, **overrides:
         "slug": f"mine-{token()[:8]}",
         "name": "Mine",
         "description": "My own skill.",
+        "layer": "style",
         "visibility": "private",
     }
     return insert(connection, "skills", **{**values, **overrides})
@@ -341,6 +355,7 @@ def make_skill_version(connection: Connection, skill_id: UUID, **overrides: Any)
         "version": 1,
         "body_md": "# Style",
         "frontmatter": {"name": "clean"},
+        "layer": "style",
         "checksum": digest(),
     }
     return insert(connection, "skill_versions", **{**values, **overrides})
@@ -1124,6 +1139,7 @@ def test_deleting_the_starting_admin_keeps_the_run(connection: Connection) -> No
         ({"name": "n" * 65}, "ck_skills_name_length"),
         ({"description": ""}, "ck_skills_description_length"),
         ({"description": "d" * 1025}, "ck_skills_description_length"),
+        ({"layer": "theme"}, "ck_skills_layer"),
     ],
 )
 def test_skill_value_checks(connection: Connection, overrides: dict[str, Any], constraint: str) -> None:
@@ -1150,6 +1166,7 @@ def test_system_skills_have_no_owner_and_private_skills_have_one(connection: Con
             slug="orphan",
             name="Orphan",
             description="No owner.",
+            layer="style",
             visibility="private",
         )
     make_system_skill(connection)
@@ -1210,6 +1227,7 @@ def test_deleting_a_user_deletes_their_skills_only(connection: Connection) -> No
         ({"body_md": "b" * 100_001}, "ck_skill_versions_body_md_length"),
         ({"scan_status": "passed"}, "ck_skill_versions_scanned_consistent"),
         ({"scanned_at": NOW}, "ck_skill_versions_scanned_consistent"),
+        ({"layer": "theme"}, "ck_skill_versions_layer"),
     ],
 )
 def test_skill_version_checks(connection: Connection, overrides: dict[str, Any], constraint: str) -> None:
@@ -1254,6 +1272,7 @@ def test_the_current_version_is_deferred_and_cleared_when_the_version_is_deleted
         slug="circular",
         name="Circular",
         description="Written in one transaction.",
+        layer="style",
         visibility="system",
         current_version_id=version_id,
     )

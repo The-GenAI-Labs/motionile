@@ -133,6 +133,7 @@ describe("phase 8 navigation", () => {
     expect(settingsNavigation.map((item) => item.href)).toEqual([
       "/settings/profile",
       "/settings/voices",
+      "/settings/memory",
       "/settings/security",
     ]);
     render(
@@ -151,6 +152,6 @@ describe("phase 8 navigation", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Profile", "Voices", "Security"]);
+    ).toEqual(["Profile", "Voices", "Memory", "Security"]);
   });
 });

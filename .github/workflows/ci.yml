@@ -20,6 +20,7 @@ env:
   TURBO_TELEMETRY_DISABLED: "1"
   DO_NOT_TRACK: "1"
   FORCE_COLOR: "1"
+  KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS: "true"
 
 jobs:
   changes:
@@ -200,7 +201,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -210,8 +211,8 @@ jobs:
           render: "true"
       - name: pytest integration
         env:
-          PYTEST_ADDOPTS: --ignore=tests/integration/pipeline
-        run: pnpm run test:integration
+          PYTEST_ADDOPTS: --ignore=tests/integration/pipeline -v --durations=30
+        run: pnpm run test:integration --log-order=stream
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -235,8 +236,8 @@ jobs:
           render: "true"
       - name: pytest integration
         env:
-          PYTEST_ADDOPTS: tests/integration/pipeline
-        run: pnpm run test:integration
+          PYTEST_ADDOPTS: tests/integration/pipeline -v --durations=30
+        run: pnpm run test:integration --log-order=stream
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -390,7 +391,7 @@ jobs:
           python: "false"
       - uses: ./.github/actions/start-stack
         with:
-          services: api mcp worker-default worker-generation worker-render
+          services: api mcp worker-default worker-generation worker-render knowledge-fixtures-default knowledge-fixtures-generation
           browser-auth: "true"
       - name: Confirm the workers keep running
         run: |
@@ -442,7 +443,7 @@ jobs:
           python: "false"
       - uses: ./.github/actions/start-stack
         with:
-          services: api mcp worker-default worker-generation
+          services: api mcp worker-default worker-generation knowledge-fixtures-default knowledge-fixtures-generation
       - name: Playwright security suite
         env:
           CI: "true"
@@ -508,12 +509,18 @@ jobs:
           python: "false"
       - uses: ./.github/actions/start-stack
         with:
-          services: api
+          services: api worker-default knowledge-fixtures-default
       - name: k6 smoke and public pages
         env:
           API_BASE_URL: http://127.0.0.1:8000
           WEB_BASE_URL: http://127.0.0.1:3000
         run: bash tests/load/run-smoke.sh
+      - name: k6 knowledge ingestion burst and retrieval
+        env:
+          API_BASE_URL: http://127.0.0.1:8000
+          WEB_BASE_URL: http://localhost:3000
+          LOAD_PROFILE: smoke
+        run: bash tests/load/run-smoke.sh knowledge-ingest knowledge-retrieval
 
   ci-ok:
     name: ci-ok

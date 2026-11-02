@@ -108,12 +108,20 @@ async def test_the_estimate_reports_the_price_and_whether_it_is_affordable(gener
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert (body["credits"], body["availableCredits"], body["affordable"]) == (196, 150, False)
+    assert (body["credits"], body["availableCredits"], body["affordable"]) == (201, 150, False)
+    assert (body["webSearch"], body["webSearchCredits"], body["preview"], body["previewCredits"]) == (
+        "auto",
+        5,
+        False,
+        0,
+    )
     assert body["parameters"] == {
         "baseCredits": 20,
         "creditsPerSecond": 2,
         "extraAspectPercent": 40,
         "clonedVoicePremium": 10,
+        "webSearchCredits": 5,
+        "previewCredits": 15,
     }
 
 
@@ -396,8 +404,8 @@ async def test_a_revision_is_a_child_job_with_its_own_reservation(generation_api
     assert body["parentJobId"] == str(parent)
     assert body["id"] != str(parent)
     assert body["options"]["revision"] == {"instructions": "Make the second scene shorter", "sceneIds": ["scene-1"]}
-    assert body["creditsReserved"] == 140
-    assert await generation_api.wallet(generation_api.primary_id) == (1_000, 140)
+    assert body["creditsReserved"] == 145
+    assert await generation_api.wallet(generation_api.primary_id) == (1_000, 145)
     assert await generation_api.job_status(parent) == "completed"
     reservation_refs = await generation_api.scalar(
         "SELECT count(*) FROM credit_reservations WHERE ref_type = 'job' AND ref_id = :id", id=UUID(body["id"])

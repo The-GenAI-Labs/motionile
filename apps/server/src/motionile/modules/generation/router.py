@@ -17,6 +17,7 @@ from motionile.modules.generation.schemas import (
     EstimateRequest,
     EstimateView,
     JobCreateRequest,
+    JobDetailView,
     JobListQuery,
     JobPage,
     JobView,
@@ -109,15 +110,15 @@ async def list_jobs(
 
 @jobs_router.get(
     "/{job_id}",
-    response_model=JobView,
+    response_model=JobDetailView,
     status_code=status.HTTP_200_OK,
-    summary="Get one of your jobs",
+    summary="Get one of your jobs with the memories, sources and skills it used and the citations of each scene",
     dependencies=DEFAULT_LIMIT,
     responses=problem_responses(status.HTTP_404_NOT_FOUND),
 )
 async def get_job(
     job_id: UUID, user_id: CurrentUserIdDep, database: DatabaseDep, service: GenerationServiceDep
-) -> JobView:
+) -> JobDetailView:
     async with database.transaction() as session:
         return await service.get(session, user_id, job_id)
 

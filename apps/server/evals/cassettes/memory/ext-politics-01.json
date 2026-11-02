@@ -1,0 +1,4 @@
+{"version":1,"namespace":"memory","case":"ext-politics-01","entries":[
+{"request_hash":"7b6d57610713be10698dccbdadc83eb43ba8b492cbe2b90ed6f05a263ba9b819","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":2633,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}},
+{"request_hash":"0cdf18f483f6be8d503437be8a0b95a1cb5f112e52f3c844855914d462d4c4e6","task":"route","output":{"candidates":[{"kind":"fact","content":"User votes for the green party."},{"kind":"preference","content":"Avoids jokes in political topics."}]},"usage":{"provider":"fake","model":"fake/route","input_tokens":1349,"output_tokens":48,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

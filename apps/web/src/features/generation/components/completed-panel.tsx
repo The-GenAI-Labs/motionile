@@ -4,12 +4,15 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { CitationsSection } from "@/features/generation/components/citations-section";
 import { Downloads } from "@/features/generation/components/downloads";
 import { FallbackNotices } from "@/features/generation/components/fallback-notices";
+import { FeedbackWidget } from "@/features/generation/components/feedback-widget";
 import { DeleteJobButton } from "@/features/generation/components/job-actions";
 import { ReviseDialog } from "@/features/generation/components/revise-dialog";
+import { UsedInVideo } from "@/features/generation/components/used-in-video";
 import { useStoryboard } from "@/features/generation/hooks/use-storyboard";
-import type { Job } from "@/features/generation/types/generation.types";
+import type { CachedJob, Job } from "@/features/generation/types/generation.types";
 import { RenderPlayer } from "@/features/library/components/render-player";
 import { ShareLinkDialog } from "@/features/library/components/share-link-dialog";
 import { useRenditions } from "@/features/library/hooks/use-renditions";
@@ -52,7 +55,7 @@ function ShareAction({ job, renderId, title }: { job: Job; renderId: string; tit
   return <ShareLinkDialog item={item} />;
 }
 
-export function CompletedPanel({ job }: { job: Job }) {
+export function CompletedPanel({ job }: { job: CachedJob }) {
   const storyboard = useStoryboard(job.id, true);
   const title = storyboard.data?.content.title ?? job.query;
   return (
@@ -78,6 +81,8 @@ export function CompletedPanel({ job }: { job: Job }) {
         )}
       </section>
       <FallbackNotices job={job} />
+      <CitationsSection job={job} scenes={storyboard.data?.content.scenes ?? []} />
+      <UsedInVideo job={job} />
       {job.renderId === null ? null : <Downloads renderId={job.renderId} />}
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Video actions">
         {job.renderId === null ? null : (
@@ -87,6 +92,7 @@ export function CompletedPanel({ job }: { job: Job }) {
         <DeleteJobButton job={job} title={title} />
         <PublishCallToAction job={job} />
       </div>
+      <FeedbackWidget job={job} />
     </div>
   );
 }

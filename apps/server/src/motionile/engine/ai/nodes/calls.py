@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 from typing import Final
+from uuid import UUID
 
 from motionile.engine.ai.graphs.deps import PipelineDependencies
 from motionile.engine.ai.graphs.errors import PipelineErrorCode, pipeline_error
@@ -7,8 +8,10 @@ from motionile.engine.ai.graphs.state import PipelineState
 from motionile.engine.ai.job_options import JobOptions
 from motionile.engine.ai.llm.metadata import CallMetadataKey, join_aspects
 from motionile.engine.ai.ports import JobSnapshot, LoadedSkill, SelectedSkills, SkillLayer
+from motionile.engine.ai.prompts.delimit import delimit
 from motionile.engine.ai.prompts.loader import load_runtime_reference
 from motionile.engine.ai.prompts.render import render_active
+from motionile.engine.ai.skills.selection import as_user_skill
 
 PLANNER_KEY: Final = "planner.storyboard"
 CRITIC_KEY: Final = "critic.storyboard"
@@ -23,20 +26,38 @@ def skill_block(skill: LoadedSkill) -> str:
     return f"# Skill: {skill.summary.name}\n\n{skill.body}"
 
 
+def user_skill_blocks(skills: Sequence[LoadedSkill]) -> list[str]:
+    return [
+        delimit("user_skill", skill.body, attributes={"name": skill.summary.name})
+        for skill in skills
+        if skill.summary.is_user
+    ]
+
+
 async def system_blocks(
     deps: PipelineDependencies, key: str, skills: Sequence[LoadedSkill] = (), variables: Mapping[str, str] | None = None
 ) -> list[str]:
     prompt = await deps.prompts.active(key)
-    return [render_active(prompt, variables), *(skill_block(skill) for skill in skills)]
+    return [render_active(prompt, variables), *(skill_block(skill) for skill in skills if not skill.summary.is_user)]
 
 
 async def code_system_blocks(deps: PipelineDependencies, key: str, skills: Sequence[LoadedSkill]) -> list[str]:
     return await system_blocks(deps, key, skills, {RUNTIME_REFERENCE_VARIABLE: load_runtime_reference()})
 
 
-async def load_selected(deps: PipelineDependencies, state: PipelineState) -> SelectedSkills:
-    loaded = await deps.catalog.load(state.get("skills", []))
-    by_layer = {layer: tuple(skill for skill in loaded if skill.summary.layer is layer) for layer in SkillLayer}
+async def load_selected(deps: PipelineDependencies, state: PipelineState, user_id: UUID) -> SelectedSkills:
+    slugs = state.get("skills", [])
+    users = state.get("user_skills", {})
+    loaded = {skill.summary.slug: skill for skill in await deps.catalog.load([s for s in slugs if s not in users])}
+    if users and deps.user_skills is not None:
+        versions = [UUID(version_id) for version_id in users.values()]
+        for skill in await deps.user_skills.load(user_id, versions):
+            loaded[skill.summary.slug] = as_user_skill(skill, None)
+    pinned = state.get("pinned_skills", [])
+    if any(slug not in loaded for slug in pinned):
+        raise pipeline_error(PipelineErrorCode.PINNED_SKILL_UNAVAILABLE)
+    ordered = [loaded[slug] for slug in slugs if slug in loaded]
+    by_layer = {layer: tuple(skill for skill in ordered if skill.summary.layer is layer) for layer in SkillLayer}
     if not by_layer[SkillLayer.STYLE]:
         raise pipeline_error(PipelineErrorCode.NO_STYLE_SKILL)
     return SelectedSkills(
@@ -44,6 +65,7 @@ async def load_selected(deps: PipelineDependencies, state: PipelineState) -> Sel
         visual=by_layer[SkillLayer.VISUAL],
         domain=by_layer[SkillLayer.DOMAIN],
         reasons={},
+        pinned=frozenset(pinned),
     )
 
 

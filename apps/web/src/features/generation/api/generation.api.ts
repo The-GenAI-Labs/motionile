@@ -4,6 +4,7 @@ import { z } from "zod";
 import { buildEstimateRequest } from "@/features/generation/schemas/generation.schema";
 import type {
   EstimateInput,
+  FeedbackInput,
   JobFilters,
   Storyboard,
 } from "@/features/generation/types/generation.types";
@@ -154,3 +155,14 @@ export const createShareLink = async (
 export const revokeShareLinks = async (jobId: string): Promise<void> => {
   await apiClient.delete(`${jobPath(jobId)}/share`, { authenticated: true });
 };
+
+export const submitFeedback = async (jobId: string, input: FeedbackInput) =>
+  contract.zJobsSubmitFeedbackResponse.parse(
+    (
+      await apiClient.post<unknown>(
+        `${jobPath(jobId)}/feedback`,
+        contract.zJobsSubmitFeedbackBody.parse(input),
+        { authenticated: true },
+      )
+    ).data,
+  );

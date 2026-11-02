@@ -1,0 +1,38 @@
+revision: 1
+platform: devto
+display_name: Dev.to
+kind: api_key
+content_kind: article
+aspects:
+  - "16:9"
+min_duration_ms: 0
+max_duration_ms: 120000
+max_size_bytes: 1048576
+caption_max_chars: 150
+title_max_chars: 120
+hashtag_max: 4
+counting_method: characters
+rate_limit_per_hour: 60
+rate_limit_per_day: null
+account_limit_per_day: 20
+required_settings:
+  - status
+api_version: v1
+metadata:
+  source_urls:
+    - https://developers.forem.com/api/v1
+    - https://developers.forem.com/api
+    - https://developers.forem.com/redocusaurus/plugin-redoc-1.yaml
+    - https://dev.to/p/editor_guide
+    - https://developers.forem.com/frontend/liquid-tags
+  verified_on: 2026-11-02
+  notes:
+    - Documented limits are only the four tags per article (a single comma separated string) and the api-key header with Accept application/vnd.forem.api-v1+json. Forem publishes no rate limit, title limit, body limit or description limit.
+    - rate_limit_per_hour, account_limit_per_day, max_size_bytes, title_max_chars and caption_max_chars are conservative Motionile limits, not platform limits. caption_max_chars bounds the description sent with the article. Edit them when real figures are known.
+    - The video is embedded with the embed liquid tag on a full youtube.com watch address; any other address becomes a plain link. max_duration_ms is the Motionile video limit, not a Dev.to limit.
+    - The cover is sent as main_image, an absolute address only, because the v1 API has no cover upload. Motionile sends it only when a public address is supplied and never a short-lived signed address.
+    - The 201 body of POST /api/articles is not documented. The provider accepts a missing id or url and then looks the article up in /api/articles/me/all by title and creation time. An unreadable answer after create makes the target unknown.
+    - 422 bodies and 429 behaviour are not documented. 429 is treated as rate limited and honours Retry-After when present; timeouts and 5xx after create are ambiguous and never retried.
+    - Tags are normalised to lowercase letters and digits, the form Dev.to tags use; that rule is not in the API documentation.
+    - Generated text containing liquid tags is wrapped in raw tags so it cannot execute; an article containing an end raw tag is refused.
+    - Whether front matter or JSON fields win when both are present is not documented, so metadata is sent only as JSON fields.

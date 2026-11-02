@@ -27,6 +27,7 @@ from motionile.modules.publishing.providers.base import (
     UploadHandle,
     ValidationResult,
 )
+from motionile.modules.publishing.providers.blogger import BloggerProvider
 from motionile.modules.publishing.providers.errors import (
     ClassifiedError,
     ErrorClass,
@@ -55,6 +56,7 @@ __all__ = [
     "AccountDraft",
     "AccountIdentity",
     "AuthorizationRequest",
+    "BloggerProvider",
     "CheckpointSink",
     "ClassifiedError",
     "ClientCredentials",

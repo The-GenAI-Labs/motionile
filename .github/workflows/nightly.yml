@@ -66,7 +66,7 @@ jobs:
       - name: k6 ingestion burst and retrieval over 100,000 chunks
         env:
           API_BASE_URL: http://127.0.0.1:8000
-          WEB_BASE_URL: http://127.0.0.1:3000
+          WEB_BASE_URL: http://localhost:3000
           LOAD_PROFILE: full
           K6_REPORTS_DIR: ${{ github.workspace }}/k6-report-knowledge
         run: bash tests/load/run-smoke.sh knowledge-ingest knowledge-retrieval

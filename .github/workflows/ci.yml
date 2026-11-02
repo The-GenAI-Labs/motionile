@@ -518,7 +518,7 @@ jobs:
       - name: k6 knowledge ingestion burst and retrieval
         env:
           API_BASE_URL: http://127.0.0.1:8000
-          WEB_BASE_URL: http://127.0.0.1:3000
+          WEB_BASE_URL: http://localhost:3000
           LOAD_PROFILE: smoke
         run: bash tests/load/run-smoke.sh knowledge-ingest knowledge-retrieval
 

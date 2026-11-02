@@ -84,6 +84,22 @@ TAGS_BY_KEY: Mapping[str, tuple[str, ...]] = {
     "skills.scan": ("user_skill",),
     "memory.extract": ("user_query", "storyboard_edit", "revision_instructions", "feedback_comment", "context"),
     "search.decide": ("user_query", "context"),
+    "captions.generate": (
+        "context",
+        "narration",
+        "reference_document",
+        "revision_instructions",
+        "previous_attempt",
+        "issues",
+    ),
+    "article.generate": (
+        "context",
+        "narration",
+        "reference_document",
+        "revision_instructions",
+        "previous_attempt",
+        "issues",
+    ),
 }
 MODEL_BY_KEY: Mapping[str, str] = {
     "guard.input": "GuardDecision",
@@ -97,6 +113,8 @@ MODEL_BY_KEY: Mapping[str, str] = {
     "skills.scan": "SkillScanDecision",
     "memory.extract": "MemoryExtraction",
     "search.decide": "SearchNeed",
+    "captions.generate": "CaptionOutput",
+    "article.generate": "ArticleOutput",
 }
 SOURCES = {source.key: source for source in load_prompt_sources()}
 

@@ -1,0 +1,45 @@
+revision: 1
+platform: wordpress
+display_name: WordPress
+kind: api_key
+content_kind: article
+aspects:
+  - "16:9"
+min_duration_ms: 0
+max_duration_ms: 120000
+max_size_bytes: 1048576
+caption_max_chars: 300
+title_max_chars: 120
+hashtag_max: 10
+counting_method: characters
+rate_limit_per_hour: 60
+rate_limit_per_day: null
+account_limit_per_day: 20
+required_settings:
+  - status
+api_version: wp/v2
+metadata:
+  source_urls:
+    - https://developer.wordpress.org/rest-api/using-the-rest-api/discovery/
+    - https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/
+    - https://make.wordpress.org/core/2020/11/05/application-passwords-integration-guide/
+    - https://developer.wordpress.org/rest-api/reference/posts/
+    - https://developer.wordpress.org/rest-api/reference/media/
+    - https://developer.wordpress.org/rest-api/reference/users/
+    - https://developer.wordpress.org/rest-api/using-the-rest-api/pagination/
+    - https://developer.wordpress.org/reference/classes/wp_rest_attachments_controller/upload_from_data/
+    - https://developer.wordpress.org/reference/classes/wp_rest_posts_controller/create_item_permissions_check/
+    - https://developer.wordpress.org/reference/functions/wp_kses_post/
+    - https://wordpress.org/documentation/article/embeds/
+    - https://wordpress.org/documentation/article/embed-block/
+  verified_on: 2026-11-02
+  notes:
+    - Self-hosted sites only. WordPress.com uses OAuth bearer tokens, never application passwords directly, and is a separate integration.
+    - The site address is user supplied. It is normalised (https, no credentials, no IP literal, no internal name), every redirect hop is re-validated, credentials are never sent to another host, and the REST root advertised in the Link header must stay on the same host.
+    - WordPress core has no title, body, tag count or rate limit; the host, firewall and PHP settings decide. title_max_chars, caption_max_chars, hashtag_max, max_size_bytes and the rate limits are conservative Motionile limits.
+    - Core has no canonical field. SEO plugins expose one only through meta when they register it for REST, so the provider adds an Originally published at line to the post instead.
+    - Tags are term IDs. The provider searches for an exact name, creates missing tags and, when the user may not create tags, publishes without them.
+    - The cover is uploaded to the media library from the thumbnail and set as featured_media. A rejected cover (upload permission, file type) is skipped without failing the post.
+    - Users without unfiltered_html have iframes stripped from content. The video is embedded as a core embed block holding the YouTube address, which WordPress turns into an oEmbed; embed_style link sends a plain link.
+    - Whether the embed block markup shape and the integer tag id statement match every WordPress version, the role to capability mapping and the application password error codes are not confirmed by the pages read.
+    - Application passwords need https and are blocked by some hosts and security plugins; some Apache setups strip the Authorization header, which shows as a 401 answer.

@@ -88,9 +88,19 @@ MEMORY_TABLES = {
     "job_sources",
     "job_skills",
 }
+PUBLISHING_TABLES = {
+    "platform_specs",
+    "connected_accounts",
+    "account_credentials",
+    "publications",
+    "publication_targets",
+}
+PUBLISHING_PERMISSIONS = {"publishing.read_all", "publishing.specs.manage"}
 CHECKPOINT_TABLES = {"checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"}
-APPLICATION_TABLES = EARLIER_TABLES | BILLING_TABLES | MEDIA_TABLES | GENERATION_TABLES | MEMORY_TABLES
-HEAD_REVISION = "0008"
+APPLICATION_TABLES = (
+    EARLIER_TABLES | BILLING_TABLES | MEDIA_TABLES | GENERATION_TABLES | MEMORY_TABLES | PUBLISHING_TABLES
+)
+HEAD_REVISION = "0009"
 
 
 @pytest.fixture
@@ -221,7 +231,7 @@ def test_billing_revision_downgrades_cleanly_and_reapplies(scratch_database_url:
 
     assert current_revision(engine) == "0004"
     assert application_tables(engine) == (
-        APPLICATION_TABLES - BILLING_TABLES - MEDIA_TABLES - GENERATION_TABLES - MEMORY_TABLES
+        APPLICATION_TABLES - BILLING_TABLES - MEDIA_TABLES - GENERATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES
     )
     assert billing_permissions(engine) == set()
     assert database_functions(engine) == {"forbid_append_only_mutation"}
@@ -254,7 +264,9 @@ def test_media_revision_downgrades_cleanly_and_reapplies(scratch_database_url: s
     command.downgrade(config, "0005")
 
     assert current_revision(engine) == "0005"
-    assert application_tables(engine) == APPLICATION_TABLES - MEDIA_TABLES - GENERATION_TABLES - MEMORY_TABLES
+    assert application_tables(engine) == (
+        APPLICATION_TABLES - MEDIA_TABLES - GENERATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES
+    )
     assert media_permissions(engine) == set()
     assert default_voice_foreign_keys(engine) == set()
     assert len(billing_permissions(engine)) == 5
@@ -303,7 +315,7 @@ def test_generation_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     command.downgrade(config, "0006")
 
     assert current_revision(engine) == "0006"
-    assert application_tables(engine) == APPLICATION_TABLES - GENERATION_TABLES - MEMORY_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - GENERATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES
     assert generation_permissions(engine) == set()
     assert checkpoint_tables(engine) == set()
     assert usage_job_foreign_keys(engine) == set()
@@ -395,7 +407,7 @@ def test_the_memory_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     command.downgrade(config, "0007")
 
     assert current_revision(engine) == "0007"
-    assert application_tables(engine) == APPLICATION_TABLES - MEMORY_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES
     for table, columns in MEMORY_COLUMNS.items():
         assert not columns & table_columns(engine, table)
     assert "ck_assets_kind" in constraint_names(engine, "assets")
@@ -442,7 +454,7 @@ def test_the_memory_revision_stops_when_a_skill_version_has_no_layer(scratch_dat
         command.upgrade(config, "head")
 
     assert current_revision(engine) == "0007"
-    assert application_tables(engine) == APPLICATION_TABLES - MEMORY_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES
     assert not {"layer"} & table_columns(engine, "skills")
 
 
@@ -460,6 +472,40 @@ def test_uploaded_knowledge_documents_are_a_valid_asset_kind_until_the_downgrade
     assert asset_kinds(engine) == []
     with pytest.raises(DBAPIError, match="ck_assets_kind"), engine.begin() as connection:
         connection.execute(INSERT_KNOWLEDGE_DOCUMENT, {"storage_key": f"knowledge/{uuid4()}.pdf"})
+
+
+def publishing_permissions(engine: Engine) -> set[str]:
+    with engine.connect() as connection:
+        return set(connection.execute(text("SELECT key FROM permissions WHERE key LIKE 'publishing.%'")).scalars())
+
+
+def usage_publication_foreign_keys(engine: Engine) -> set[str]:
+    query = text("SELECT conname FROM pg_constraint WHERE conname = 'fk_usage_records_publication_id_publications'")
+    with engine.connect() as connection:
+        return set(connection.execute(query).scalars())
+
+
+def test_the_publishing_revision_downgrades_cleanly_and_reapplies(scratch_database_url: str, engine: Engine) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+    assert publishing_permissions(engine) == PUBLISHING_PERMISSIONS
+    assert usage_publication_foreign_keys(engine) == {"fk_usage_records_publication_id_publications"}
+
+    command.downgrade(config, "0008")
+
+    assert current_revision(engine) == "0008"
+    assert application_tables(engine) == APPLICATION_TABLES - PUBLISHING_TABLES
+    assert publishing_permissions(engine) == set()
+    assert usage_publication_foreign_keys(engine) == set()
+    assert generation_permissions(engine) == GENERATION_PERMISSIONS
+
+    command.upgrade(config, "head")
+
+    assert current_revision(engine) == HEAD_REVISION
+    assert application_tables(engine) == APPLICATION_TABLES
+    assert publishing_permissions(engine) == PUBLISHING_PERMISSIONS
+    assert usage_publication_foreign_keys(engine) == {"fk_usage_records_publication_id_publications"}
+    assert schema_drift(engine) == []
 
 
 def test_the_installed_pgvector_meets_the_minimum_version(migrated_engine: Engine) -> None:

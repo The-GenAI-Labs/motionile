@@ -1,0 +1,52 @@
+revision: 1
+platform: tiktok
+display_name: TikTok
+kind: oauth
+content_kind: video
+aspects:
+  - "9:16"
+  - "1:1"
+  - "16:9"
+min_duration_ms: 0
+max_duration_ms: 600000
+max_size_bytes: 4000000000
+caption_max_chars: 2200
+title_max_chars: null
+hashtag_max: null
+counting_method: utf16
+rate_limit_per_hour: 360
+rate_limit_per_day: null
+account_limit_per_day: 15
+required_settings:
+  - privacy_level
+  - disable_comment
+  - disable_duet
+  - disable_stitch
+  - brand_content_toggle
+  - brand_organic_toggle
+api_version: v2
+metadata:
+  source_urls:
+    - https://developers.tiktok.com/doc/content-posting-api-reference-direct-post
+    - https://developers.tiktok.com/doc/content-posting-api-get-started
+    - https://developers.tiktok.com/doc/content-posting-api-reference-query-creator-info
+    - https://developers.tiktok.com/doc/content-posting-api-reference-get-video-status
+    - https://developers.tiktok.com/doc/content-posting-api-media-transfer-guide
+    - https://developers.tiktok.com/doc/content-sharing-guidelines
+    - https://developers.tiktok.com/doc/oauth-user-access-token-management
+    - https://developers.tiktok.com/doc/login-kit-web/
+    - https://developers.tiktok.com/doc/tiktok-api-v2-video-list
+    - https://developers.tiktok.com/doc/tiktok-api-v2-get-user-info
+    - https://developers.tiktok.com/doc/tiktok-api-v2-rate-limit
+  verified_on: 2026-11-02
+  notes:
+    - NEEDS A LIVE RE-CHECK before enabling. developers.tiktok.com answered HTTP 503 to every direct fetch on 2026-11-02, so every value here comes from excerpts of the official pages returned by search indexes. The Direct Post reference showed the last updated date August 24, 2026.
+    - Unverified items to confirm on the live pages, PKCE on the web flow (the provider runs the documented client secret flow without it), whether brand_content_toggle is required (it is always sent), the response codes of intermediate and final chunk uploads (any 2xx is accepted), whether MB means 10^6 or 2^20 bytes (chunks use 10000000 bytes), the minimum video duration, aspect ratio rules, the rate limit of the status endpoint, the fields of the video list answer and the public video URL pattern.
+    - Direct Post init is limited to 6 requests per minute per access token and creator info to 20 per minute. About 15 posts per day per creator are allowed and shared with every client, the error is spam_risk_too_many_posts. rate_limit_per_hour is the init limit scaled to an hour and account_limit_per_day is that daily creator cap.
+    - Errors can arrive as HTTP 200 with error.code other than ok, so the body is always read.
+    - Unaudited clients post only to private accounts, SELF_ONLY, serve at most 5 users per 24 hours and cannot post commercial content. Motionile forces SELF_ONLY while the tiktok_api_audited setting is off and records the warning privacy_forced_self_only. The audit is requested at https://developers.tiktok.com/application/content-posting-api.
+    - UX rules for the audit, show the creator nickname from creator info, offer a privacy choice with no default among the creator options, show comment, duet and stitch toggles honoring the creator restrictions, keep the commercial content disclosure off by default with Your brand and Branded content choices, forbid private posting for branded content, show the Music Usage Confirmation consent text, preview the content and send media only after express consent.
+    - Videos are MP4, MOV or WebM with H.264 recommended, 23 to 60 fps, 360 to 4096 pixels per side and up to 4 GB. The longest allowed post is 10 minutes and the per creator maximum comes from creator info. A caption of up to 2200 UTF-16 units includes hashtags and mentions.
+    - File upload sends chunks of 10000000 bytes in order with Content-Range, the last chunk takes the remainder, a file under 20 MB is one chunk, and the upload URL is valid for one hour. Pull from URL needs a verified domain and no redirects.
+    - Scopes user.info.basic and video.publish. Looking up a lost post needs the extra video.list scope which is not requested, so without a publish id the outcome stays unknown.
+    - publicaly_available_post_id is spelled that way by the platform and stays empty for private or unmoderated posts, so no link exists right after publishing.

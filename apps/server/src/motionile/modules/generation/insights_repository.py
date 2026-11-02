@@ -145,7 +145,7 @@ class SqlInsightsRepository:
         ratings = await self.session.execute(
             select(JobFeedback.rating, func.count()).where(*window).group_by(JobFeedback.rating)
         )
-        unnested = func.unnest(JobFeedback.tags).table_valued("tag").lateral("unnested")
+        unnested = func.unnest(JobFeedback.tags).table_valued("tag").render_derived(name="unnested").lateral()
         tags = await self.session.execute(
             select(unnested.c.tag, func.count())
             .select_from(JobFeedback)

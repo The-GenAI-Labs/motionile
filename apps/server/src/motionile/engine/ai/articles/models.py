@@ -72,7 +72,7 @@ class ArticleOutput(AiModel):
 class ArticleDraft(AiModel):
     platform: str
     title: str
-    excerpt: str
+    summary: str
     tags: list[str]
     markdown: str
     html: str

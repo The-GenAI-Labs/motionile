@@ -268,7 +268,7 @@ def assemble_article(output: ArticleOutput, context: ArticleContext) -> Assemble
     draft = ArticleDraft(
         platform=context.platform,
         title=title,
-        excerpt=excerpt,
+        summary=excerpt,
         tags=fit_tags(output.tags, context, tracker),
         markdown=markdown,
         html=markdown_to_html(markdown),

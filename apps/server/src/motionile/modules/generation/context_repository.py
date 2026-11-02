@@ -124,7 +124,12 @@ class SqlJobContextRepository:
         statement = (
             select(RagChunk.id, RagChunk.heading, RagChunk.content, RagSource.title, RagSource.uri)
             .join(RagSource, RagSource.id == RagChunk.source_id)
-            .where(RagChunk.id.in_(list(chunk_ids)), RagChunk.user_id == user_id, RagSource.user_id == user_id)
+            .where(
+                RagChunk.id.in_(list(chunk_ids)),
+                RagChunk.user_id == user_id,
+                RagSource.user_id == user_id,
+                RagChunk.flagged.is_(False),
+            )
         )
         return {
             row.id: CitationRow(row.id, row.title or row.uri or "Source", row.uri, row.heading, row.content)

@@ -88,7 +88,7 @@ async function materialFor(user: Creator, label: string): Promise<Material> {
       memoryIds: (payload["memoryIds"] ?? []) as string[],
       sourceIds: (payload["sourceIds"] ?? []) as string[],
       chunkIds: (payload["chunkIds"] ?? []) as string[],
-      userSkills: Object.keys(payload["userSkills"] ?? {}),
+      userSkills: (payload["userSkills"] ?? []) as string[],
     },
   };
 }

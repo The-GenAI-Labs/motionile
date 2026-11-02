@@ -124,3 +124,24 @@ VOICES_SAMPLE_MAX_BYTES,owner,no,Maximum size in bytes of one uploaded voice fil
 VOICES_CONSENT_MIN_SECONDS,owner,no,Minimum consent recording duration in seconds; defaults to 3
 VOICES_CONSENT_MAX_SECONDS,owner,no,Maximum consent recording duration in seconds; defaults to 30
 VOICES_ATTEMPT_TTL_SECONDS,owner,no,Lifetime of a voice clone attempt in seconds; defaults to 3600 and may not exceed 3600
+PUBLISHING_OAUTH_REDIRECT_BASE,owner,no,HTTPS origin that platform OAuth redirect addresses are built from; defaults to AUTH_API_ORIGIN
+PUBLISHING_GRAPH_API_VERSION,owner,no,Meta Graph API version used for Facebook Instagram and Threads; defaults to v23.0
+PUBLISHING_YOUTUBE_API_AUDITED,owner,no,Set to true after the YouTube API compliance audit passes; until then uploads are forced private; defaults to false
+PUBLISHING_TIKTOK_API_AUDITED,owner,no,Set to true after the TikTok Direct Post audit passes; until then posts are forced private; defaults to false
+PUBLISHING_PULL_URL_TTL_SECONDS,owner,no,Lifetime in seconds of the signed video address given to platforms that pull the file from 300 to 21600; defaults to 3600
+PUBLISHING_GOOGLE_CLIENT_ID,owner,no,Google OAuth client ID shared by the YouTube and Blogger connectors; set together with its secret
+PUBLISHING_GOOGLE_CLIENT_SECRET,owner,no,Google OAuth client secret for the YouTube and Blogger connectors
+PUBLISHING_LINKEDIN_CLIENT_ID,owner,no,Client ID of the LinkedIn app for personal profiles; set together with its secret
+PUBLISHING_LINKEDIN_CLIENT_SECRET,owner,no,Client secret of the LinkedIn app for personal profiles
+PUBLISHING_LINKEDIN_PAGES_CLIENT_ID,owner,no,Client ID of the LinkedIn app for organisation Pages; set together with its secret
+PUBLISHING_LINKEDIN_PAGES_CLIENT_SECRET,owner,no,Client secret of the LinkedIn app for organisation Pages
+PUBLISHING_FACEBOOK_APP_ID,owner,no,Meta app ID for Facebook Pages; set together with its secret
+PUBLISHING_FACEBOOK_APP_SECRET,owner,no,Meta app secret for Facebook Pages; also verifies Meta signed requests
+PUBLISHING_INSTAGRAM_APP_ID,owner,no,Instagram app ID for Instagram Login; set together with its secret
+PUBLISHING_INSTAGRAM_APP_SECRET,owner,no,Instagram app secret for Instagram Login
+PUBLISHING_THREADS_APP_ID,owner,no,Threads app ID; set together with its secret
+PUBLISHING_THREADS_APP_SECRET,owner,no,Threads app secret; also verifies Threads uninstall and delete callbacks
+PUBLISHING_X_CLIENT_ID,owner,no,X OAuth 2.0 client ID; set together with its secret
+PUBLISHING_X_CLIENT_SECRET,owner,no,X OAuth 2.0 client secret
+PUBLISHING_TIKTOK_CLIENT_KEY,owner,no,TikTok client key; set together with its secret
+PUBLISHING_TIKTOK_CLIENT_SECRET,owner,no,TikTok client secret

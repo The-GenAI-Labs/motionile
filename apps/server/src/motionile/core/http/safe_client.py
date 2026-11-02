@@ -81,6 +81,16 @@ def is_forbidden_address(address: IPAddress) -> bool:
     )
 
 
+def host_is_allowed(host: str, allowed: Iterable[str]) -> bool:
+    for pattern in allowed:
+        if pattern.startswith("*."):
+            if host.endswith(pattern[1:]) and len(host) > len(pattern) - 1:
+                return True
+        elif host == pattern:
+            return True
+    return False
+
+
 def literal_address(host: str) -> IPAddress | None:
     try:
         return ipaddress.ip_address(host.strip("[]").split("%")[0])
@@ -170,7 +180,7 @@ class SafeHttpClient:
         if url.scheme != "https" and not is_test_origin:
             message = "only https is allowed"
             raise OutboundRequestBlockedError(message)
-        if self.allowed_hosts is not None and host not in self.allowed_hosts and not is_test_origin:
+        if self.allowed_hosts is not None and not host_is_allowed(host, self.allowed_hosts) and not is_test_origin:
             message = f"host {host} is not allowed for this client"
             raise OutboundRequestBlockedError(message)
         literal = literal_address(host)

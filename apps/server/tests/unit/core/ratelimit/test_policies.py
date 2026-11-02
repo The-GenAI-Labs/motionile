@@ -35,6 +35,8 @@ CONTEXT_POLICIES = {
     "feedback.write": [(30, HOUR, RateLimitScope.USER)],
     "prompts.write": [(20, HOUR, RateLimitScope.USER)],
     "publishing.publish": [(30, HOUR, RateLimitScope.USER)],
+    "publishing.write": [(60, HOUR, RateLimitScope.USER)],
+    "publishing.oauth": [(20, HOUR, RateLimitScope.USER)],
     "mcp.submit": [(10, HOUR, RateLimitScope.API_KEY)],
     "webhooks.razorpay": [(600, MINUTE, RateLimitScope.GLOBAL)],
 }

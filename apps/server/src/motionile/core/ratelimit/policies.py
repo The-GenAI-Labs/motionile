@@ -87,6 +87,8 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
     RateLimitPolicy("voices.clone", (RateLimitRule(10, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("voices.upload", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("publishing.publish", (RateLimitRule(30, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("publishing.write", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("publishing.oauth", (RateLimitRule(20, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("mcp.submit", (RateLimitRule(10, HOUR, RateLimitScope.API_KEY),)),
     RateLimitPolicy("webhooks.razorpay", (RateLimitRule(600, MINUTE, RateLimitScope.GLOBAL),)),
     RateLimitPolicy("test.limited", (RateLimitRule(3, 10, RateLimitScope.IP),)),

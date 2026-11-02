@@ -10,6 +10,7 @@ from motionile.core.http.safe_client import (
     OutboundRequestBlockedError,
     ResponseTooLargeError,
     SafeHttpClient,
+    host_is_allowed,
     is_forbidden_address,
     literal_address,
 )
@@ -418,3 +419,37 @@ async def test_the_cap_applies_to_every_hop_of_a_redirect_chain() -> None:
         await make_client(handler).get("https://api.example.com/", max_bytes=1_000)
 
     assert len(seen) == 2
+
+
+@pytest.mark.parametrize(
+    ("host", "allowed", "expected"),
+    [
+        ("api.example.com", ["api.example.com"], True),
+        ("api.example.com", ["other.example.com"], False),
+        ("a.googleapis.com", ["*.googleapis.com"], True),
+        ("a.b.googleapis.com", ["*.googleapis.com"], True),
+        ("googleapis.com", ["*.googleapis.com"], False),
+        ("evilgoogleapis.com", ["*.googleapis.com"], False),
+        ("googleapis.com.evil.example", ["*.googleapis.com"], False),
+        ("googleapis.com", ["googleapis.com", "*.googleapis.com"], True),
+        ("anything.example", [], False),
+    ],
+)
+def test_allowed_hosts_match_exactly_or_by_wildcard_suffix(host: str, allowed: list[str], expected: bool) -> None:
+    assert host_is_allowed(host, allowed) is expected
+
+
+async def test_a_wildcard_allowlist_applies_to_every_redirect_hop() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.headers["host"] == "upload.example.com":
+            return httpx.Response(302, headers={"location": "https://elsewhere.example.org/x"})
+        return httpx.Response(200)
+
+    client = make_client(
+        handler,
+        dns={"upload.example.com": [str(PUBLIC_ADDRESS)], "elsewhere.example.org": [str(PUBLIC_ADDRESS)]},
+        allowed_hosts=["*.example.com"],
+    )
+
+    with pytest.raises(OutboundRequestBlockedError, match=r"elsewhere.example.org"):
+        await client.get("https://upload.example.com/start")

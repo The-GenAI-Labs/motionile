@@ -1,0 +1,49 @@
+revision: 1
+platform: x
+display_name: X
+kind: oauth
+content_kind: video
+aspects:
+  - "16:9"
+  - "9:16"
+  - "1:1"
+min_duration_ms: 500
+max_duration_ms: 1200000
+max_size_bytes: 8000000000
+caption_max_chars: 280
+title_max_chars: null
+hashtag_max: null
+counting_method: x_weighted
+rate_limit_per_hour: 400
+rate_limit_per_day: 10000
+account_limit_per_day: null
+required_settings: []
+api_version: "2"
+metadata:
+  source_urls:
+    - https://docs.x.com/x-api/media/quickstart/media-upload-chunked
+    - https://docs.x.com/x-api/media/introduction
+    - https://docs.x.com/x-api/media/quickstart/best-practices
+    - https://docs.x.com/x-api/posts/create-post
+    - https://docs.x.com/x-api/users/get-posts
+    - https://docs.x.com/fundamentals/counting-characters
+    - https://raw.githubusercontent.com/twitter/twitter-text/master/config/v3.json
+    - https://docs.x.com/fundamentals/authentication/oauth-2-0/authorization-code
+    - https://docs.x.com/fundamentals/authentication/oauth-2-0/user-access-token
+    - https://docs.x.com/fundamentals/authentication/oauth-2-0/oauth-1-0a-token-exchange
+    - https://docs.x.com/fundamentals/authentication/guides/v2-authentication-mapping
+    - https://docs.x.com/x-api/fundamentals/rate-limits
+    - https://docs.x.com/x-api/fundamentals/response-codes-and-errors
+    - https://docs.x.com/x-api/getting-started/pricing
+    - https://docs.x.com/changelog
+  verified_on: 2026-11-02
+  notes:
+    - Cost on the official pay-per-use pricing page, which shows no effective date, 0.015 USD per created post, 0.20 USD for a post that contains a URL, 0.001 USD per owned post read. The media upload endpoints have no price line. A caption link makes the post about 13 times dearer, so keep links out of the caption. Credits must exist or calls fail with usage-capped.
+    - Text counts 280 weighted characters using the twitter-text v3 configuration, weight 1 for U+0000 to U+10FF, U+2000 to U+200D, U+2010 to U+201F and U+2032 to U+2037, weight 2 for everything else, 2 for each emoji sequence and 23 for each URL. Text is normalized to NFC. The URL detection and the top level domain list in Motionile approximate the twitter-text library and are not copied from it. Premium long post limits are not documented, 280 is assumed.
+    - Video limits depend on the posting user, 8 GB and 20 minutes by default, 16 GB and 125 minutes for Premium or verified users, minimum 0.5 seconds. An over length video makes POST /2/tweets answer 403 even after a successful upload. max_duration_ms is the default 20 minutes. Recommended encoding is H.264 High profile with AAC LC, up to 60 fps, aspect ratio between 1:3 and 3:1, 1280 by 720 recommended.
+    - Media upload uses the v2 initialize, append and finalize endpoints with media_category tweet_video and segments of 4 MiB, the append segment limit is 5 MB with a server maximum of 8 MB. Never send command INIT to the legacy path. Media ids expire after 24 hours.
+    - Scopes tweet.read tweet.write users.read media.write offline.access. The scope mapping chart omits the media endpoints, so media.write being sufficient is not confirmed.
+    - Access tokens last 2 hours. Refresh tokens are single use and each refresh returns a new one, so the new token must be stored together with the new access token and refreshes must not run concurrently for one account.
+    - POST /2/tweets allows 100 per 15 minutes per user and 10000 per 24 hours per application. rate_limit_per_hour is the per user window scaled to an hour. Rate limit headers are x-rate-limit-limit, x-rate-limit-remaining and x-rate-limit-reset.
+    - made_with_ai is sent as true by default to disclose AI generated media, a setting overrides it. Programmatic replies and quote posts are not used.
+    - A lost post is found with GET /2/users/id/tweets inside the attempt window at 0.001 USD per returned post. The post URL pattern and the duplicate content 403 wording are not in the official pages.

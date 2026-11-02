@@ -28,7 +28,7 @@ class ProviderRegistry:
         self._factories: dict[Platform, ProviderFactory] = {}
         self._descriptors: dict[Platform, ProviderDescriptor] = {}
 
-    def register(self, provider_class: type[PublisherProvider]) -> type[PublisherProvider]:
+    def register[ProviderT: PublisherProvider](self, provider_class: type[ProviderT]) -> type[ProviderT]:
         self.add(provider_class.descriptor, provider_class)
         return provider_class
 

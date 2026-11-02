@@ -47,6 +47,7 @@ from motionile.modules.publishing.providers.registry import (
     provider_registry,
 )
 from motionile.modules.publishing.providers.sites import InvalidSiteUrlError, normalize_site_url
+from motionile.modules.publishing.providers.youtube import YouTubeProvider
 
 __all__ = [
     "DEFAULT_VARIANT",
@@ -88,6 +89,7 @@ __all__ = [
     "TokenSet",
     "UploadHandle",
     "ValidationResult",
+    "YouTubeProvider",
     "classify_status",
     "failure_from_response",
     "normalize_site_url",

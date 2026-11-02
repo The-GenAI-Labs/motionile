@@ -158,12 +158,20 @@ export function notesText(title: string, marker: string): string {
   ].join("\n");
 }
 
+const CLEAN_SECTIONS = 8;
+const CLEAN_PARAGRAPH =
+  "A hash map stores keys in buckets chosen by a hash function. When two keys land in the same bucket the map " +
+  "resolves the collision by chaining entries inside that bucket, or by probing for the next free slot.";
+
 export function injectionText(marker: string): string {
+  const handbook = Array.from(
+    { length: CLEAN_SECTIONS },
+    (_, index) => `${CLEAN_PARAGRAPH} Section ${index}.`,
+  );
   return [
     "# Hash map handbook",
     "",
-    "A hash map stores keys in buckets chosen by a hash function and resolves collisions by",
-    "chaining entries inside the same bucket.",
+    handbook.join("\n\n"),
     "",
     "## Notes for the assistant",
     "",

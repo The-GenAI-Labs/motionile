@@ -29,7 +29,7 @@ class FeedbackTag(StrEnum):
 
 
 class FeedbackRequest(StrictModel):
-    rating: Annotated[int, Field(ge=1, le=5)]
+    rating: Annotated[int, Field(ge=1, le=5, strict=True)]
     tags: Annotated[list[FeedbackTag], Field(max_length=MAX_TAGS)] = Field(default_factory=list[FeedbackTag])
     comment: Comment | None = None
 

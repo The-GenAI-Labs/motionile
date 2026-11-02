@@ -16,7 +16,7 @@ from motionile.engine.ai.memory import (
 )
 from motionile.engine.ai.prompts import delimit
 
-CONTEXT = CallContext(uuid4(), None, "memory.propose", "memory:job:1")
+CONTEXT = CallContext(uuid4(), None, "memory_propose", "memory:job:1")
 LIMITS = ExtractionLimits(max_candidates=3, max_length=200)
 
 

@@ -24,8 +24,8 @@ from motionile.engine.ai.prompts.render import render_active
 
 logger = structlog.get_logger(__name__)
 
-GUARD_STAGE: Final = "memory.guard"
-EXTRACT_STAGE: Final = "memory.extract"
+GUARD_STAGE: Final = "memory_guard"
+EXTRACT_STAGE: Final = "memory_extract"
 
 
 class TextGuard(Protocol):

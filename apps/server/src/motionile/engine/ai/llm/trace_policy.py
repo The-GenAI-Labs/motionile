@@ -17,7 +17,7 @@ PRIVATE_TAGS: Final = frozenset(
     }
 )
 SAFE_ATTRIBUTES: Final = frozenset({"id", "name", "flagged"})
-WITHHELD_STAGES: Final = frozenset({"memory.extract", "memory.guard", "skills.scan"})
+WITHHELD_STAGES: Final = frozenset({"memory_extract", "memory_guard", "skills_scan"})
 WITHHELD_VALUE: Final = "withheld"
 BLOCK_HEAD: Final = re.compile(r'\A<(?P<tag>[a-z_]+)(?P<attributes>(?: [a-z_]+="[^"]*")*)>\n')
 ATTRIBUTE: Final = re.compile(r'(?P<name>[a-z_]+)="(?P<value>[^"]*)"')

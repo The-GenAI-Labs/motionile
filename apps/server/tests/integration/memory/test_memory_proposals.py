@@ -43,7 +43,7 @@ async def test_a_finished_job_leaves_a_proposed_memory_with_its_vector_and_usage
     stages = {
         row[0] for row in await memory_api.rows("SELECT stage FROM usage_records WHERE user_id = :id", id=user_id)
     }
-    assert {"memory.extract", "embed"} <= stages
+    assert {"memory_extract", "embed"} <= stages
 
 
 async def test_a_job_proposes_at_most_once_even_when_two_workers_race(memory_api: MemoryApi) -> None:

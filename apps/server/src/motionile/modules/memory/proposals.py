@@ -29,7 +29,7 @@ from motionile.modules.memory.sources import UserTextSources
 
 logger = structlog.get_logger(__name__)
 
-PROPOSE_STAGE: Final = "memory.propose"
+PROPOSE_STAGE: Final = "memory_propose"
 REJECTED: Final = (MemoryStatus.REJECTED.value,)
 
 

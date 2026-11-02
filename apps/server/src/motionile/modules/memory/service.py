@@ -48,7 +48,7 @@ from motionile.modules.memory.schemas import (
 
 logger = structlog.get_logger(__name__)
 
-RECALL_STAGE: Final = "memory.recall"
+RECALL_STAGE: Final = "memory_recall"
 DIGEST_CHARS: Final = 16
 MIN_CANDIDATE_POOL: Final = 16
 POOL_PER_RESULT: Final = 4

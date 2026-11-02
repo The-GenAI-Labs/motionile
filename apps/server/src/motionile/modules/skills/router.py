@@ -61,7 +61,7 @@ VALIDATE_LIMIT = [Depends(rate_limit("skills.validate"))]
 
 
 async def archive_upload(request: Request) -> bytes:
-    limits = FormLimits(MAX_TOTAL_BYTES + FORM_OVERHEAD_BYTES, max_files=1, max_fields=len(UPLOAD_FIELDS))
+    limits = FormLimits(MAX_TOTAL_BYTES + FORM_OVERHEAD_BYTES, max_files=2, max_fields=len(UPLOAD_FIELDS) + 2)
     form = await parse_bounded_form(request, limits, SkillUploadTooLargeError, required_field=FILE_FIELD)
     try:
         file = unique_parts(form, UPLOAD_FIELDS).get(FILE_FIELD)

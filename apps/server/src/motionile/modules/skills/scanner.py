@@ -17,7 +17,7 @@ from motionile.modules.skills.scan_rules import RuleHit, blocking_hits, scan_ski
 from motionile.modules.skills.validator import ValidatedFile, decode_text
 
 SCAN_PROMPT_KEY: Final = "skills.scan"
-SCAN_STAGE: Final = "skills.scan"
+SCAN_STAGE: Final = "skills_scan"
 SCAN_FIXTURE: Final = "scan/clean"
 POLICY_KIND: Final[InputKind] = "storyboard_edit"
 WINDOW_CHARACTERS: Final = 30_000

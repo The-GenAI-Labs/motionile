@@ -348,3 +348,8 @@ async def test_an_unchanged_cited_storyboard_creates_no_version(harness: Harness
     )
 
     assert view.version == 1
+
+
+def test_a_rating_sent_as_text_is_not_coerced() -> None:
+    with pytest.raises(ValidationError):
+        FeedbackRequest.model_validate({"rating": "5"})

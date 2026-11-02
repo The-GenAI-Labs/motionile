@@ -189,7 +189,7 @@ async def test_the_client_withholds_input_and_output_of_the_extraction_scan_and_
 ) -> None:
     answer = Answer(title=PRIVATE_OUTPUT, score=1).model_dump_json(by_alias=True)
     traced: list[str] = []
-    for stage, metadata in (("memory.extract", None), ("skills.scan", None), ("context", {"trace": "withheld"})):
+    for stage, metadata in (("memory_extract", None), ("skills_scan", None), ("context", {"trace": "withheld"})):
         harness = Harness(monkeypatch, answer)
         call = call_with(delimit("user_query", PRIVATE_MEMORY), stage=stage, metadata=metadata)
 
@@ -208,7 +208,7 @@ async def test_the_fake_client_follows_the_same_tracing_rule() -> None:
     llm = FakeLlm(fixtures_root=FIXTURES_ROOT, ledger=InMemoryUsageLedger(), budget=StaticBudget(10**6), tracer=tracer)
     memory = delimit("user_memory", PRIVATE_MEMORY)
     ordinary = make_call(LlmTask.GUARD, user=(memory,), call_context=contextual("plan"))
-    scan = make_call(LlmTask.GUARD, user=(memory,), call_context=contextual("skills.scan"))
+    scan = make_call(LlmTask.GUARD, user=(memory,), call_context=contextual("skills_scan"))
 
     await llm.generate(ordinary, GuardDecision)
     await llm.generate(scan, GuardDecision)

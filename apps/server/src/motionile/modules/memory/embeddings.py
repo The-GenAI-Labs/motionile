@@ -8,7 +8,7 @@ from motionile.modules.memory.repository import StoreFactory, Transaction
 
 logger = structlog.get_logger(__name__)
 
-EMBED_STAGE = "memory.embed"
+EMBED_STAGE = "memory_embed"
 DIGEST_CHARS = 16
 
 

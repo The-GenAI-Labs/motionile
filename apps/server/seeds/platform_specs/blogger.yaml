@@ -1,0 +1,42 @@
+revision: 1
+platform: blogger
+display_name: Blogger
+kind: oauth
+content_kind: article
+aspects:
+  - "16:9"
+min_duration_ms: 0
+max_duration_ms: 900000
+max_size_bytes: 1048576
+caption_max_chars: 500
+title_max_chars: 300
+hashtag_max: 20
+counting_method: characters
+rate_limit_per_hour: 20
+rate_limit_per_day: 100
+account_limit_per_day: null
+required_settings: []
+api_version: v3
+metadata:
+  source_urls:
+    - https://developers.google.com/blogger/docs/3.0/using
+    - https://developers.google.com/blogger/docs/3.0/getting_started
+    - https://developers.google.com/blogger/docs/3.0/reference/posts
+    - https://developers.google.com/blogger/docs/3.0/reference/posts/insert
+    - https://developers.google.com/blogger/docs/3.0/reference/posts/publish
+    - https://developers.google.com/blogger/docs/3.0/reference/posts/list
+    - https://developers.google.com/blogger/docs/3.0/reference/blogs/listByUser
+    - https://developers.google.com/blogger/docs/3.0/reference/users/get
+    - https://blogger.googleapis.com/$discovery/rest?version=v3
+    - https://developers.google.com/identity/protocols/oauth2/web-server
+    - https://developers.google.com/youtube/v3/docs/videos/insert
+  verified_on: 2026-11-02
+  notes:
+    - Blogger documents no quota, rate limit, post size, title length or label limit. rate_limit_per_hour, rate_limit_per_day, max_size_bytes, title_max_chars and hashtag_max are conservative Motionile limits, not platform limits. Check the project quota in the Google Cloud console and edit them when real figures are known.
+    - The Blogger API has no search description, permalink or thumbnail field, so caption_max_chars only bounds the summary text Motionile prepares. A cover image is an img element inside the post content.
+    - max_duration_ms bounds the video that is embedded; the video itself lives on YouTube.
+    - posts.insert needs the blogger scope and answers 200 with the post resource. isDraft=true creates a draft.
+    - Blogger does not document whether iframe attributes survive in API-created content, so the embed is followed by a plain watch link.
+    - customMetaData on posts is deprecated and is not used.
+    - The error format is assumed to match other Google APIs; no Blogger error table is published.
+    - Revoking a Google token removes every scope granted to the project for that user, so disconnecting Blogger does not call the revoke endpoint.

@@ -47,6 +47,7 @@ from motionile.modules.generation.factory import (
     llm_client_for,
     prompt_store_for,
     settings_read_for,
+    share_service_for,
     tracer_for,
     usage_ledger_for,
 )
@@ -206,6 +207,7 @@ __all__ = [
     "runner_for",
     "settings_read_for",
     "share_router",
+    "share_service_for",
     "skills_try_router",
     "tracer_for",
     "usage_ledger_for",

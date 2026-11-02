@@ -153,6 +153,9 @@ class AssetService:
     def read(self, asset: AssetView, *, chunk_size: int = DEFAULT_CHUNK_SIZE) -> AsyncIterator[bytes]:
         return self._storage.get(asset.storage_key, chunk_size=chunk_size)
 
+    def read_key(self, key: str, *, chunk_size: int = DEFAULT_CHUNK_SIZE) -> AsyncIterator[bytes]:
+        return self._storage.get(validate_key(key), chunk_size=chunk_size)
+
     async def read_bytes(self, asset: AssetView) -> bytes:
         return b"".join([chunk async for chunk in self.read(asset)])
 

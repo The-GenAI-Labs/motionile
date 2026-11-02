@@ -91,6 +91,14 @@ class FakeShareStore:
                 revoked += 1
         return revoked
 
+    async def active_for_job(self, job_id: UUID, at: datetime) -> list[ShareLink]:
+        live = [
+            link
+            for link in self.links
+            if link.job_id == job_id and link.revoked_at is None and (link.expires_at is None or link.expires_at > at)
+        ]
+        return sorted(live, key=lambda link: (link.created_at, link.id), reverse=True)
+
     async def insert(self, job_id: UUID, rendition_id: UUID, slug: str, *, allow_indexing: bool) -> ShareLink | None:
         if slug in self.taken or any(link.slug == slug for link in self.links):
             return None

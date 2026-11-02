@@ -1,3 +1,4 @@
+from datetime import timedelta
 from pathlib import Path
 
 from motionile.core.config import Settings
@@ -31,6 +32,7 @@ from motionile.modules.generation.pipeline_repository import PublishingJobReposi
 from motionile.modules.generation.ports import EditGuard
 from motionile.modules.generation.runtime_settings import PlatformSettingsReader, RuntimeSettings
 from motionile.modules.generation.service import GenerationDeps, GenerationService
+from motionile.modules.generation.share_service import RedisViewCounter, ShareService
 from motionile.modules.generation.tasks import DISPATCH
 from motionile.modules.media import media_service_for, music_service_for
 from motionile.modules.memory import memory_service_for
@@ -171,6 +173,17 @@ def generation_service_for(resources: Resources) -> GenerationService:
         )
 
     return resources.shared_instance(SERVICE_KEY, build)
+
+
+def share_service_for(resources: Resources) -> ShareService:
+    settings = resources.settings
+    return ShareService(
+        media_service_for(resources),
+        resources.clock,
+        RedisViewCounter(resources.redis_store),
+        web_origin=settings.auth.web_origin,
+        playback_ttl=timedelta(seconds=settings.media.signed_url_ttl_seconds),
+    )
 
 
 def feedback_service_for(resources: Resources) -> FeedbackService:

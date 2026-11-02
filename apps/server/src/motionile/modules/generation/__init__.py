@@ -1,6 +1,6 @@
 from motionile.modules.generation.admin_router import admin_jobs_router
 from motionile.modules.generation.admin_service import AdminJobsService
-from motionile.modules.generation.charging import ChargingParameters, charge_for, estimate_credits
+from motionile.modules.generation.charging import ChargingParameters, charge_cap, charge_for, estimate_credits
 from motionile.modules.generation.check_gateway import StorageCheckGateway
 from motionile.modules.generation.dependencies import GenerationServiceDep
 from motionile.modules.generation.domain import (
@@ -185,6 +185,7 @@ __all__ = [
     "admin_jobs_router",
     "ai_fixtures_directory",
     "can_transition",
+    "charge_cap",
     "charge_for",
     "describe_error",
     "edit_guard_for",

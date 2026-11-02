@@ -27,7 +27,7 @@ from motionile.modules.credits import (
     ReservationView,
     ReserveCommand,
 )
-from motionile.modules.generation.charging import charge_for
+from motionile.modules.generation.charging import charge_cap, charge_for
 from motionile.modules.generation.context_repository import JobContextStore, SqlJobContextRepository
 from motionile.modules.generation.edits import changed_texts, instructions_digest
 from motionile.modules.generation.event_payloads import sanitize_payload
@@ -690,13 +690,14 @@ class GenerationService:
             return 0
         parameters = await self._deps.settings.charging(session)
         options = JobOptions.model_validate(job.options)
-        searched = web_search_priced(options) and await self._deps.context_factory(session).web_searched(job.id)
+        priced = web_search_priced(options)
+        searched = priced and await self._deps.context_factory(session).web_searched(job.id)
         return charge_for(
             parameters,
             final_duration_ms,
             len(options.aspects),
             options.voice_is_cloned,
-            reserved,
+            charge_cap(parameters, reserved, web_search_priced=priced, searched=searched),
             web_search=searched,
             preview=options.preview,
         )

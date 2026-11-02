@@ -70,3 +70,9 @@ def charge_for(  # noqa: PLR0913
     seconds = ceil_div(final_duration_ms, MILLISECONDS_PER_SECOND)
     formula = estimate_credits(parameters, seconds, aspect_count, cloned_voice, web_search=web_search, preview=preview)
     return min(formula, reserved)
+
+
+def charge_cap(parameters: ChargingParameters, reserved: int, *, web_search_priced: bool, searched: bool) -> int:
+    if web_search_priced and not searched:
+        return max(reserved - parameters.web_search_credits, 0)
+    return reserved

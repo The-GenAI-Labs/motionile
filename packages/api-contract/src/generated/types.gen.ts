@@ -33,10 +33,87 @@ export type AccountDeletionConfirmRequest = {
 };
 
 /**
+ * AccountPage
+ */
+export type AccountPage = {
+    /**
+     * Items
+     */
+    items: Array<AccountView>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * AccountStatus
+ */
+export type AccountStatus = 'active' | 'expired' | 'revoked' | 'error' | 'disconnected';
+
+/**
+ * AccountView
+ */
+export type AccountView = {
+    /**
+     * Accounttype
+     */
+    accountType?: string | null;
+    /**
+     * Avatarurl
+     */
+    avatarUrl?: string | null;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Displayname
+     */
+    displayName?: string | null;
+    /**
+     * Externalaccountid
+     */
+    externalAccountId: string;
+    /**
+     * Handle
+     */
+    handle?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Lasterror
+     */
+    lastError?: string | null;
+    /**
+     * Lastvalidatedat
+     */
+    lastValidatedAt?: string | null;
+    platform: Platform;
+    /**
+     * Scopes
+     */
+    scopes: Array<string>;
+    status: AccountStatus;
+    /**
+     * Tokenexpiresat
+     */
+    tokenExpiresAt?: string | null;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+};
+
+/**
  * AddUrlRequest
  */
 export type AddUrlRequest = {
-    url: SourceUrl;
+    url: MotionileModulesKnowledgeSchemasSourceUrl;
 };
 
 /**
@@ -2612,6 +2689,24 @@ export type CodeRequest = {
 export type Comment = string;
 
 /**
+ * ConnectWithKeyRequest
+ */
+export type ConnectWithKeyRequest = {
+    /**
+     * Credentials
+     */
+    credentials: {
+        [key in CredentialName]?: CredentialValue;
+    };
+    platform: Platform;
+};
+
+/**
+ * ConnectionKind
+ */
+export type ConnectionKind = 'oauth' | 'api_key';
+
+/**
  * ConsentRecordingView
  */
 export type ConsentRecordingView = {
@@ -2698,6 +2793,11 @@ export type ContactVerifyRequest = {
 };
 
 /**
+ * ContentKind
+ */
+export type ContentKind = 'video' | 'article';
+
+/**
  * ContextUsageView
  */
 export type ContextUsageView = {
@@ -2774,6 +2874,11 @@ export type ContextUsageView = {
      */
     webSearchRate: number | null;
 };
+
+/**
+ * CountingMethod
+ */
+export type CountingMethod = 'characters' | 'utf16' | 'graphemes' | 'bytes' | 'x_weighted';
 
 /**
  * CreateOrderRequest
@@ -2858,6 +2963,10 @@ export type CreateSubscriptionRequest = {
      */
     productCode: string;
 };
+
+export type CredentialName = string;
+
+export type CredentialValue = string;
 
 /**
  * CreditsAnalyticsResponse
@@ -3096,6 +3205,8 @@ export type DiffView = {
     toVersion: number;
 };
 
+export type DisplayName = string;
+
 /**
  * DraftFile
  */
@@ -3327,6 +3438,8 @@ export type ExportResponse = {
      */
     status?: 'queued';
 };
+
+export type ExternalAccountId = string;
 
 /**
  * FeatureFlagDeleteRequest
@@ -4700,6 +4813,13 @@ export type OAuthStartQuery = {
 };
 
 /**
+ * OAuthStartRequest
+ */
+export type OAuthStartRequest = {
+    variant?: Variant;
+};
+
+/**
  * OAuthStartResponse
  */
 export type OAuthStartResponse = {
@@ -4707,6 +4827,16 @@ export type OAuthStartResponse = {
      * Url
      */
     url: string;
+};
+
+/**
+ * OAuthStartView
+ */
+export type OAuthStartView = {
+    /**
+     * Authorizationurl
+     */
+    authorizationUrl: string;
 };
 
 /**
@@ -4872,6 +5002,174 @@ export type PlanCountResponse = {
      * Productname
      */
     productName: string;
+};
+
+/**
+ * Platform
+ */
+export type Platform = 'youtube' | 'blogger' | 'linkedin' | 'instagram' | 'facebook' | 'threads' | 'x' | 'tiktok' | 'devto' | 'hashnode' | 'wordpress' | 'ghost';
+
+/**
+ * PlatformSpecList
+ */
+export type PlatformSpecList = {
+    /**
+     * Items
+     */
+    items: Array<PlatformSpecView>;
+};
+
+/**
+ * PlatformSpecUpdateRequest
+ */
+export type PlatformSpecUpdateRequest = {
+    /**
+     * Accountlimitperday
+     */
+    accountLimitPerDay?: number | null;
+    /**
+     * Apiversion
+     */
+    apiVersion?: string | null;
+    /**
+     * Aspects
+     */
+    aspects?: Array<Aspect> | null;
+    /**
+     * Captionmaxchars
+     */
+    captionMaxChars?: number | null;
+    countingMethod?: CountingMethod | null;
+    displayName?: DisplayName | null;
+    /**
+     * Hashtagmax
+     */
+    hashtagMax?: number | null;
+    /**
+     * Isenabled
+     */
+    isEnabled?: boolean | null;
+    /**
+     * Maxdurationms
+     */
+    maxDurationMs?: number | null;
+    /**
+     * Maxsizebytes
+     */
+    maxSizeBytes?: number | null;
+    metadata?: SpecMetadata | null;
+    /**
+     * Mindurationms
+     */
+    minDurationMs?: number | null;
+    /**
+     * Ratelimitperday
+     */
+    rateLimitPerDay?: number | null;
+    /**
+     * Ratelimitperhour
+     */
+    rateLimitPerHour?: number | null;
+    /**
+     * Requiredsettings
+     */
+    requiredSettings?: Array<SettingName> | null;
+    /**
+     * Titlemaxchars
+     */
+    titleMaxChars?: number | null;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * PlatformSpecView
+ */
+export type PlatformSpecView = {
+    /**
+     * Accountlimitperday
+     */
+    accountLimitPerDay?: number | null;
+    /**
+     * Apiversion
+     */
+    apiVersion?: string | null;
+    /**
+     * Aspects
+     */
+    aspects: Array<Aspect>;
+    /**
+     * Captionmaxchars
+     */
+    captionMaxChars: number;
+    contentKind: ContentKind;
+    countingMethod: CountingMethod;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Displayname
+     */
+    displayName: string;
+    /**
+     * Hashtagmax
+     */
+    hashtagMax?: number | null;
+    /**
+     * Isenabled
+     */
+    isEnabled: boolean;
+    kind: ConnectionKind;
+    /**
+     * Maxdurationms
+     */
+    maxDurationMs: number;
+    /**
+     * Maxsizebytes
+     */
+    maxSizeBytes: number;
+    /**
+     * Metadata
+     */
+    metadata: {
+        [key: string]: unknown;
+    };
+    /**
+     * Mindurationms
+     */
+    minDurationMs: number;
+    platform: Platform;
+    /**
+     * Ratelimitperday
+     */
+    rateLimitPerDay?: number | null;
+    /**
+     * Ratelimitperhour
+     */
+    rateLimitPerHour: number;
+    /**
+     * Requiredsettings
+     */
+    requiredSettings: Array<string>;
+    /**
+     * Seedrevision
+     */
+    seedRevision: number;
+    /**
+     * Titlemaxchars
+     */
+    titleMaxChars?: number | null;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Version
+     */
+    version: number;
 };
 
 /**
@@ -5634,6 +5932,67 @@ export type SceneIdentifier = string;
 export type SearchText = string;
 
 /**
+ * SelectionCandidateView
+ */
+export type SelectionCandidateView = {
+    /**
+     * Accounttype
+     */
+    accountType?: string | null;
+    /**
+     * Avatarurl
+     */
+    avatarUrl?: string | null;
+    /**
+     * Displayname
+     */
+    displayName?: string | null;
+    /**
+     * Externalaccountid
+     */
+    externalAccountId: string;
+    /**
+     * Handle
+     */
+    handle?: string | null;
+};
+
+/**
+ * SelectionChoiceRequest
+ */
+export type SelectionChoiceRequest = {
+    /**
+     * Externalaccountids
+     */
+    externalAccountIds: Array<ExternalAccountId>;
+};
+
+/**
+ * SelectionResultView
+ */
+export type SelectionResultView = {
+    /**
+     * Accounts
+     */
+    accounts: Array<AccountView>;
+};
+
+/**
+ * SelectionView
+ */
+export type SelectionView = {
+    /**
+     * Candidates
+     */
+    candidates: Array<SelectionCandidateView>;
+    platform: Platform;
+    /**
+     * Selectionid
+     */
+    selectionId: string;
+};
+
+/**
  * SessionResponse
  */
 export type SessionResponse = {
@@ -5714,6 +6073,8 @@ export type SessionsResponse = {
      */
     nextCursor?: string | null;
 };
+
+export type SettingName = string;
 
 /**
  * SettingResponse
@@ -6102,8 +6463,6 @@ export type SourcePreview = {
  */
 export type SourceStatus = 'pending' | 'ingesting' | 'ready' | 'failed';
 
-export type SourceUrl = string;
-
 /**
  * SourceView
  */
@@ -6161,6 +6520,24 @@ export type SourceView = {
      * Uri
      */
     uri: string | null;
+};
+
+/**
+ * SpecMetadata
+ */
+export type SpecMetadata = {
+    /**
+     * Notes
+     */
+    notes?: Array<string>;
+    /**
+     * Sourceurls
+     */
+    sourceUrls: Array<MotionileModulesPublishingSpecModelSourceUrl>;
+    /**
+     * Verifiedon
+     */
+    verifiedOn: string;
 };
 
 export type Stage = string;
@@ -7420,6 +7797,8 @@ export type ValidationReportView = {
 
 export type VariableName = string;
 
+export type Variant = string;
+
 /**
  * VerificationProblem
  */
@@ -7751,6 +8130,10 @@ export type WebhookReprocessResponse = {
 };
 
 export type WebhookStatusName = 'received' | 'processing' | 'processed' | 'failed' | 'ignored';
+
+export type MotionileModulesKnowledgeSchemasSourceUrl = string;
+
+export type MotionileModulesPublishingSpecModelSourceUrl = string;
 
 export type AspectChoiceWritable = Array<AspectName>;
 
@@ -11824,6 +12207,110 @@ export type AdminPromptsActivatePromptVersionResponses = {
 };
 
 export type AdminPromptsActivatePromptVersionResponse = AdminPromptsActivatePromptVersionResponses[keyof AdminPromptsActivatePromptVersionResponses];
+
+export type AdminPublishingListPlatformSpecsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/publishing/specs';
+};
+
+export type AdminPublishingListPlatformSpecsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminPublishingListPlatformSpecsError = AdminPublishingListPlatformSpecsErrors[keyof AdminPublishingListPlatformSpecsErrors];
+
+export type AdminPublishingListPlatformSpecsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformSpecList;
+};
+
+export type AdminPublishingListPlatformSpecsResponse = AdminPublishingListPlatformSpecsResponses[keyof AdminPublishingListPlatformSpecsResponses];
+
+export type AdminPublishingUpdatePlatformSpecData = {
+    body: PlatformSpecUpdateRequest;
+    path: {
+        platform: Platform;
+    };
+    query?: never;
+    url: '/v1/admin/publishing/specs/{platform}';
+};
+
+export type AdminPublishingUpdatePlatformSpecErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminPublishingUpdatePlatformSpecError = AdminPublishingUpdatePlatformSpecErrors[keyof AdminPublishingUpdatePlatformSpecErrors];
+
+export type AdminPublishingUpdatePlatformSpecResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformSpecView;
+};
+
+export type AdminPublishingUpdatePlatformSpecResponse = AdminPublishingUpdatePlatformSpecResponses[keyof AdminPublishingUpdatePlatformSpecResponses];
 
 export type AdminRenderTestbedCreateTestbedRenderData = {
     body: {
@@ -17642,6 +18129,415 @@ export type MemoryRejectMemoryResponses = {
 };
 
 export type MemoryRejectMemoryResponse = MemoryRejectMemoryResponses[keyof MemoryRejectMemoryResponses];
+
+export type PublishingListAccountsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Includedisconnected
+         */
+        includeDisconnected?: boolean;
+    };
+    url: '/v1/publishing/accounts';
+};
+
+export type PublishingListAccountsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingListAccountsError = PublishingListAccountsErrors[keyof PublishingListAccountsErrors];
+
+export type PublishingListAccountsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AccountPage;
+};
+
+export type PublishingListAccountsResponse = PublishingListAccountsResponses[keyof PublishingListAccountsResponses];
+
+export type PublishingConnectAccountWithKeyData = {
+    body: ConnectWithKeyRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/publishing/accounts';
+};
+
+export type PublishingConnectAccountWithKeyErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Bad Gateway
+     */
+    502: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingConnectAccountWithKeyError = PublishingConnectAccountWithKeyErrors[keyof PublishingConnectAccountWithKeyErrors];
+
+export type PublishingConnectAccountWithKeyResponses = {
+    /**
+     * Successful Response
+     */
+    201: AccountView;
+};
+
+export type PublishingConnectAccountWithKeyResponse = PublishingConnectAccountWithKeyResponses[keyof PublishingConnectAccountWithKeyResponses];
+
+export type PublishingDisconnectAccountData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/v1/publishing/accounts/{account_id}';
+};
+
+export type PublishingDisconnectAccountErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingDisconnectAccountError = PublishingDisconnectAccountErrors[keyof PublishingDisconnectAccountErrors];
+
+export type PublishingDisconnectAccountResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type PublishingDisconnectAccountResponse = PublishingDisconnectAccountResponses[keyof PublishingDisconnectAccountResponses];
+
+export type PublishingValidateAccountData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/v1/publishing/accounts/{account_id}/validate';
+};
+
+export type PublishingValidateAccountErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Bad Gateway
+     */
+    502: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingValidateAccountError = PublishingValidateAccountErrors[keyof PublishingValidateAccountErrors];
+
+export type PublishingValidateAccountResponses = {
+    /**
+     * Successful Response
+     */
+    200: AccountView;
+};
+
+export type PublishingValidateAccountResponse = PublishingValidateAccountResponses[keyof PublishingValidateAccountResponses];
+
+export type PublishingFinishOauthConnectionData = {
+    body?: never;
+    path: {
+        platform: Platform;
+    };
+    query?: {
+        /**
+         * Code
+         */
+        code?: string | null;
+        /**
+         * State
+         */
+        state?: string | null;
+        /**
+         * Error
+         */
+        error?: string | null;
+    };
+    url: '/v1/publishing/oauth/{platform}/callback';
+};
+
+export type PublishingFinishOauthConnectionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingFinishOauthConnectionError = PublishingFinishOauthConnectionErrors[keyof PublishingFinishOauthConnectionErrors];
+
+export type PublishingStartOauthConnectionData = {
+    body: OAuthStartRequest;
+    path: {
+        platform: Platform;
+    };
+    query?: never;
+    url: '/v1/publishing/oauth/{platform}/start';
+};
+
+export type PublishingStartOauthConnectionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingStartOauthConnectionError = PublishingStartOauthConnectionErrors[keyof PublishingStartOauthConnectionErrors];
+
+export type PublishingStartOauthConnectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: OAuthStartView;
+};
+
+export type PublishingStartOauthConnectionResponse = PublishingStartOauthConnectionResponses[keyof PublishingStartOauthConnectionResponses];
+
+export type PublishingGetConnectionSelectionData = {
+    body?: never;
+    path: {
+        /**
+         * Selection Id
+         */
+        selection_id: string;
+    };
+    query?: never;
+    url: '/v1/publishing/selections/{selection_id}';
+};
+
+export type PublishingGetConnectionSelectionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingGetConnectionSelectionError = PublishingGetConnectionSelectionErrors[keyof PublishingGetConnectionSelectionErrors];
+
+export type PublishingGetConnectionSelectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: SelectionView;
+};
+
+export type PublishingGetConnectionSelectionResponse = PublishingGetConnectionSelectionResponses[keyof PublishingGetConnectionSelectionResponses];
+
+export type PublishingChooseConnectionAccountsData = {
+    body: SelectionChoiceRequest;
+    path: {
+        /**
+         * Selection Id
+         */
+        selection_id: string;
+    };
+    query?: never;
+    url: '/v1/publishing/selections/{selection_id}';
+};
+
+export type PublishingChooseConnectionAccountsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingChooseConnectionAccountsError = PublishingChooseConnectionAccountsErrors[keyof PublishingChooseConnectionAccountsErrors];
+
+export type PublishingChooseConnectionAccountsResponses = {
+    /**
+     * Successful Response
+     */
+    201: SelectionResultView;
+};
+
+export type PublishingChooseConnectionAccountsResponse = PublishingChooseConnectionAccountsResponses[keyof PublishingChooseConnectionAccountsResponses];
 
 export type RendersGetRenderData = {
     body?: never;

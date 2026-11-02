@@ -1,0 +1,42 @@
+revision: 1
+platform: facebook
+display_name: Facebook Pages
+kind: oauth
+content_kind: video
+aspects:
+  - "9:16"
+min_duration_ms: 3000
+max_duration_ms: 90000
+max_size_bytes: 300000000
+caption_max_chars: 2200
+title_max_chars: null
+hashtag_max: 30
+counting_method: characters
+rate_limit_per_hour: 120
+rate_limit_per_day: null
+account_limit_per_day: 30
+required_settings: []
+api_version: v26.0
+metadata:
+  source_urls:
+    - https://developers.facebook.com/docs/video-api/guides/reels-publishing
+    - https://developers.facebook.com/docs/video-api/overview
+    - https://developers.facebook.com/docs/graph-api/reference/user/accounts/
+    - https://developers.facebook.com/docs/graph-api/reference/video/
+    - https://developers.facebook.com/docs/permissions/
+    - https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow/
+    - https://developers.facebook.com/docs/facebook-login/guides/access-tokens/get-long-lived
+    - https://developers.facebook.com/docs/graph-api/guides/error-handling
+    - https://developers.facebook.com/docs/graph-api/overview/rate-limiting
+    - https://developers.facebook.com/docs/graph-api/changelog
+    - https://developers.facebook.com/docs/development/create-an-app/app-dashboard/data-deletion-callback
+  verified_on: 2026-11-02
+  notes:
+    - Reels limits are from the Video API Reels publishing guide - 9:16, 3 to 90 seconds, 30 API-published Reels per Page per rolling 24 hours, enforced on the video_reels edge.
+    - The guide states no maximum file size and no description or hashtag limit. max_size_bytes, caption_max_chars and hashtag_max are conservative Motionile caps copied from Instagram, not platform limits. Raise them only after a test Page accepts more.
+    - rate_limit_per_hour is a Motionile throttle that keeps the app under the Pages business-use-case call budget, not a Meta limit.
+    - The upload is pulled by Meta from a signed address through the file_url header. The CDN must allow the facebookexternalhit user agent and robots.txt must not disallow the media path.
+    - The guide names the final phase finish in its steps and complete in one sentence. The provider uses finish.
+    - The Reels page does not document a permalink field. The provider reads permalink_url and falls back to the video.php address.
+    - Only 9:16 is enabled. The classic Page videos edge has no verified size or duration limits on the current pages, so videos longer than 90 seconds are not published to Facebook.
+    - The Graph API version v26.0 was the latest in the changelog on the verification date. Pages and Instagram share the version setting PUBLISHING_GRAPH_API_VERSION.

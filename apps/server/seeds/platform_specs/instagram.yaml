@@ -1,0 +1,43 @@
+revision: 1
+platform: instagram
+display_name: Instagram Reels
+kind: oauth
+content_kind: video
+aspects:
+  - "9:16"
+min_duration_ms: 3000
+max_duration_ms: 900000
+max_size_bytes: 300000000
+caption_max_chars: 2200
+title_max_chars: null
+hashtag_max: 30
+counting_method: characters
+rate_limit_per_hour: 120
+rate_limit_per_day: null
+account_limit_per_day: 50
+required_settings: []
+api_version: v26.0
+metadata:
+  source_urls:
+    - https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media.md
+    - https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media_publish.md
+    - https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/content_publishing_limit
+    - https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-container
+    - https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/error-codes
+    - https://developers.facebook.com/docs/instagram-platform/content-publishing
+    - https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/migration-guide
+    - https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow/
+    - https://developers.facebook.com/docs/graph-api/overview/rate-limiting
+    - https://developers.facebook.com/docs/graph-api/changelog
+  verified_on: 2026-11-02
+  notes:
+    - Instagram is connected through Facebook Login with the Page access token of the Page linked to an Instagram professional account (Business or Creator) and the graph.facebook.com host. Meta states that newly created apps cannot use Instagram API with Instagram Login.
+    - Personal accounts and Pages without a linked professional account are refused with the code instagram_professional_required.
+    - Reels limits are from the media reference - MOV or MP4, H.264 or HEVC, AAC, 23 to 60 fps, 3 seconds to 15 minutes, 300 MB, aspect ratio 0.01 to 10 with 9:16 recommended. Only 9:16 is enabled.
+    - The publishing quota is documented as 100 posts per 24 hours on the content publishing guide and 50 on the media_publish and content_publishing_limit references. account_limit_per_day uses 50 and the provider reads the live quota_total.
+    - Caption limits are 2,200 characters, 30 hashtags and 20 mentions. How characters are counted is not documented.
+    - rate_limit_per_hour is a Motionile throttle that keeps the app under the Instagram business-use-case budget, not a Meta limit.
+    - Meta fetches the video from a signed address when the container is processed. The address must be public https, ASCII only and valid for at least two hours. Redirect, content type and fetch user agent behaviour is not documented, so the CDN serves a direct 200 video/mp4 answer.
+    - Container status is polled with backoff for about five minutes. A container expires after 24 hours and a failed or expired container is replaced by a new one.
+    - A publish that times out is never repeated. The container status PUBLISHED and the recent media listing decide the outcome.
+    - The media_publish response may carry config_issue for a partial success such as a caption that was not attached. The provider records it in the checkpoint.

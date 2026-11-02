@@ -1,4 +1,5 @@
 from motionile.modules.publishing.admin_router import publishing_admin_router
+from motionile.modules.publishing.counting import count_text, exceeds
 from motionile.modules.publishing.dependencies import AccountsServiceDep, SpecsServiceDep
 from motionile.modules.publishing.domain import (
     API_KEY_PLATFORMS,
@@ -100,7 +101,9 @@ __all__ = [
     "accounts_service_for",
     "can_move_publication",
     "can_move_target",
+    "count_text",
     "derive_publication_status",
+    "exceeds",
     "http_for",
     "load_spec_directory",
     "publishing_admin_router",

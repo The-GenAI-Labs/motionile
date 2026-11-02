@@ -66,6 +66,8 @@ class CredentialField:
     secret: bool = True
     required: bool = True
     max_length: int = 2048
+    help: str | None = None
+    help_url: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +112,7 @@ class AccountIdentity:
     avatar_url: str | None = None
     account_type: str | None = None
     metadata: Mapping[str, JsonValue] = field(default_factory=dict[str, JsonValue])
+    provider_user_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

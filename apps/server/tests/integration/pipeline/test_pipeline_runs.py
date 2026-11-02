@@ -149,15 +149,15 @@ async def test_a_scene_that_cannot_be_repaired_falls_back_and_the_video_still_co
     pipeline_env: PipelineEnv,
 ) -> None:
     env = pipeline_env
-    env.script = FakeScript.for_scene("example", ["broken-syntax"])
+    env.script = FakeScript.for_scene("visual", ["broken-syntax"])
 
     job_id = await completed_job(env)
 
     job = await env.job(job_id)
-    assert job["fallbackSceneIds"] == ["example"]
+    assert job["fallbackSceneIds"] == ["visual"]
     row = await env.generation.row(
         "SELECT s.repair_attempts, s.is_fallback, jsonb_array_length(s.attempt_log) FROM scenes s "
-        "JOIN storyboards b ON b.id = s.storyboard_id WHERE b.job_id = :job AND s.scene_key = 'example'",
+        "JOIN storyboards b ON b.id = s.storyboard_id WHERE b.job_id = :job AND s.scene_key = 'visual'",
         job=job_id,
     )
     assert row is not None

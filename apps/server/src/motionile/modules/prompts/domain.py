@@ -59,6 +59,8 @@ EVAL_QUEUE_BY_SUITE: Final[Mapping[str, EvalQueue]] = {
     "web": EvalQueue.GENERATION,
     "skills": EvalQueue.GENERATION,
     "isolation": EvalQueue.GENERATION,
+    "captions": EvalQueue.GENERATION,
+    "articles": EvalQueue.GENERATION,
     "scenes": EvalQueue.BROWSER,
     "sync": EvalQueue.BROWSER,
 }

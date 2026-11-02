@@ -3,7 +3,7 @@ from datetime import date, datetime
 from typing import Final, Protocol
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Date, Integer, cast, distinct, func, select
+from sqlalchemy import ColumnElement, Date, Integer, cast, distinct, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.engine.ai.job_options import JobStatus
@@ -145,13 +145,14 @@ class SqlInsightsRepository:
         ratings = await self.session.execute(
             select(JobFeedback.rating, func.count()).where(*window).group_by(JobFeedback.rating)
         )
-        tag = func.unnest(JobFeedback.tags).column_valued("tag")
+        unnested = func.unnest(JobFeedback.tags).table_valued("tag").lateral("unnested")
         tags = await self.session.execute(
-            select(tag, func.count())
+            select(unnested.c.tag, func.count())
             .select_from(JobFeedback)
+            .join(unnested, true())
             .where(*window)
-            .group_by(tag)
-            .order_by(func.count().desc(), tag)
+            .group_by(unnested.c.tag)
+            .order_by(func.count().desc(), unnested.c.tag)
         )
         day = cast(func.timezone("UTC", JobFeedback.created_at), Date)
         days = await self.session.execute(

@@ -84,6 +84,9 @@ class ConnectedAccount(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ),
         CheckConstraint("status IN ('active', 'expired', 'revoked', 'error', 'disconnected')", name="status"),
         CheckConstraint("char_length(external_account_id) BETWEEN 1 AND 255", name="external_id_length"),
+        CheckConstraint(
+            "provider_user_id IS NULL OR char_length(provider_user_id) BETWEEN 1 AND 255", name="provider_user_id_length"
+        ),
         CheckConstraint("account_type IS NULL OR account_type ~ '^[a-z][a-z0-9_]{1,39}$'", name="account_type_format"),
         CheckConstraint(
             "(handle IS NULL OR char_length(handle) <= 255) "
@@ -98,6 +101,12 @@ class ConnectedAccount(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("jsonb_typeof(metadata) = 'object'", name="metadata_object"),
         Index("ix_connected_accounts_platform", "platform"),
         Index(
+            "ix_connected_accounts_platform_provider_user_id",
+            "platform",
+            "provider_user_id",
+            postgresql_where=text("provider_user_id IS NOT NULL"),
+        ),
+        Index(
             "ix_connected_accounts_status_token_expires_at",
             "status",
             "token_expires_at",
@@ -108,6 +117,7 @@ class ConnectedAccount(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     platform: Mapped[str] = mapped_column(ForeignKey("platform_specs.platform", ondelete="RESTRICT"))
     external_account_id: Mapped[str]
+    provider_user_id: Mapped[str | None]
     account_type: Mapped[str | None]
     handle: Mapped[str | None]
     display_name: Mapped[str | None]

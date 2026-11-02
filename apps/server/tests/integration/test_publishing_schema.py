@@ -75,7 +75,11 @@ DOCUMENTED_CONSTRAINTS = {
 }
 DOCUMENTED_INDEXES = {
     "platform_specs": set[str](),
-    "connected_accounts": {"ix_connected_accounts_platform", "ix_connected_accounts_status_token_expires_at"},
+    "connected_accounts": {
+        "ix_connected_accounts_platform",
+        "ix_connected_accounts_platform_provider_user_id",
+        "ix_connected_accounts_status_token_expires_at",
+    },
     "account_credentials": {"ix_account_credentials_key_version"},
     "publications": {
         "ix_publications_user_id_created_at",
@@ -91,6 +95,7 @@ DOCUMENTED_INDEXES = {
     },
 }
 PARTIAL_INDEXES = [
+    ("ix_connected_accounts_platform_provider_user_id", "provider_user_id IS NOT NULL"),
     ("ix_connected_accounts_status_token_expires_at", "status = 'active'"),
     ("ix_publications_scheduled_at", "status = 'scheduled'"),
     ("ix_publication_targets_status_last_attempt_at", "'uploading'"),
@@ -273,6 +278,8 @@ def test_every_counting_method_is_accepted(connection: Connection, counting_meth
         ({"status": "paused"}, "ck_connected_accounts_status"),
         ({"external_account_id": ""}, "ck_connected_accounts_external_id_length"),
         ({"external_account_id": "x" * 256}, "ck_connected_accounts_external_id_length"),
+        ({"provider_user_id": ""}, "ck_connected_accounts_provider_user_id_length"),
+        ({"provider_user_id": "x" * 256}, "ck_connected_accounts_provider_user_id_length"),
         ({"account_type": "Page"}, "ck_connected_accounts_account_type_format"),
         ({"handle": "h" * 256}, "ck_connected_accounts_profile_length"),
         ({"avatar_url": "https://a.example/" + "p" * 2048}, "ck_connected_accounts_profile_length"),

@@ -1944,6 +1944,7 @@ Module `publishing` · Phase 11 · Mutable
 | `user_id`             | `uuid`        | no   | -          |                                                                                                                    |
 | `platform`            | `text`        | no   | -          |                                                                                                                    |
 | `external_account_id` | `text`        | no   | -          | The identifier at the platform; for LinkedIn Pages the organisation URN, for self-hosted blogs the site and author |
+| `provider_user_id`    | `text`        | yes  | -          | Added: the platform user who authorized the connection when it differs from the account, for example the Facebook app-scoped user ID behind a Page or Instagram account; Meta deauthorization and data deletion callbacks find accounts by it |
 | `account_type`        | `text`        | yes  | -          | Added: `channel`, `member`, `organization`, `page`, `blog` and so on, so a connector knows which author to post as |
 | `handle`              | `text`        | yes  | -          |                                                                                                                    |
 | `display_name`        | `text`        | yes  | -          |                                                                                                                    |
@@ -1964,10 +1965,11 @@ Module `publishing` · Phase 11 · Mutable
 - `fk_connected_accounts_platform_platform_specs` → `platform_specs.platform` **ON DELETE RESTRICT**.
 - `uq_connected_accounts_user_id_platform_external_account_id` unique (`user_id`, `platform`, `external_account_id`): reconnecting updates the same row; supports the user foreign key.
 - `ck_connected_accounts_status`: `status IN ('active', 'expired', 'revoked', 'error', 'disconnected')`.
-- `ck_connected_accounts_external_id_length` (1 to 255), `ck_connected_accounts_account_type_format` (`^[a-z][a-z0-9_]{1,39}$`), `ck_connected_accounts_profile_length` (handle and display name 255, avatar address 2048), `ck_connected_accounts_scopes_size` (50), `ck_connected_accounts_last_error_length` (500), `ck_connected_accounts_refresh_failures` (`>= 0`).
+- `ck_connected_accounts_external_id_length` (1 to 255), `ck_connected_accounts_provider_user_id_length` (1 to 255 when set), `ck_connected_accounts_account_type_format` (`^[a-z][a-z0-9_]{1,39}$`), `ck_connected_accounts_profile_length` (handle and display name 255, avatar address 2048), `ck_connected_accounts_scopes_size` (50), `ck_connected_accounts_last_error_length` (500), `ck_connected_accounts_refresh_failures` (`>= 0`).
 - `ck_connected_accounts_disconnected_consistent`: `(status = 'disconnected') = (disconnected_at IS NOT NULL)`.
 - `ck_connected_accounts_metadata_object`: `jsonb_typeof(metadata) = 'object'`.
 - `ix_connected_accounts_platform` (`platform`): supports the foreign key.
+- `ix_connected_accounts_platform_provider_user_id` (`platform`, `provider_user_id`) `WHERE provider_user_id IS NOT NULL`: finds the accounts a Meta callback names.
 - `ix_connected_accounts_status_token_expires_at` (`status`, `token_expires_at`) `WHERE status = 'active'`: proactive token refresh.
 
 Disconnecting deletes the credentials and keeps the row (status `disconnected`) so publishing history still names the account; reconnecting the same external account reuses the row.

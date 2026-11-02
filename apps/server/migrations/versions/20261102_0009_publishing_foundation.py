@@ -110,6 +110,7 @@ def create_connected_accounts() -> None:
         sa.Column("user_id", sa.Uuid(), nullable=False),
         sa.Column("platform", sa.Text(), nullable=False),
         sa.Column("external_account_id", sa.Text(), nullable=False),
+        sa.Column("provider_user_id", sa.Text(), nullable=True),
         sa.Column("account_type", sa.Text(), nullable=True),
         sa.Column("handle", sa.Text(), nullable=True),
         sa.Column("display_name", sa.Text(), nullable=True),
@@ -131,6 +132,10 @@ def create_connected_accounts() -> None:
         ),
         sa.CheckConstraint(
             "char_length(external_account_id) BETWEEN 1 AND 255", name=op.f("ck_connected_accounts_external_id_length")
+        ),
+        sa.CheckConstraint(
+            "provider_user_id IS NULL OR char_length(provider_user_id) BETWEEN 1 AND 255",
+            name=op.f("ck_connected_accounts_provider_user_id_length"),
         ),
         sa.CheckConstraint(
             "account_type IS NULL OR account_type ~ '^[a-z][a-z0-9_]{1,39}$'",
@@ -170,6 +175,12 @@ def create_connected_accounts() -> None:
         ),
     )
     op.create_index(op.f("ix_connected_accounts_platform"), "connected_accounts", ["platform"])
+    op.create_index(
+        op.f("ix_connected_accounts_platform_provider_user_id"),
+        "connected_accounts",
+        ["platform", "provider_user_id"],
+        postgresql_where=sa.text("provider_user_id IS NOT NULL"),
+    )
     op.create_index(
         op.f("ix_connected_accounts_status_token_expires_at"),
         "connected_accounts",

@@ -1,6 +1,7 @@
 import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Final, Literal
 from uuid import UUID
 
@@ -22,8 +23,10 @@ from motionile.modules.publishing.domain import (
 from motionile.modules.publishing.events import AccountNeedsReconnect
 from motionile.modules.publishing.exceptions import (
     AccountLimitReachedError,
+    AccountNeedsReconnectError,
     AccountNotConnectedError,
     AccountNotFoundError,
+    AccountRefreshUnavailableError,
     ConnectionKindMismatchError,
     ConnectionRejectedError,
     CredentialFieldsInvalidError,
@@ -70,6 +73,7 @@ logger = structlog.get_logger(__name__)
 
 MAX_CONNECTED_ACCOUNTS: Final = 50
 MAX_LAST_ERROR_CHARS: Final = 500
+PUBLISH_REFRESH_MARGIN: Final = timedelta(minutes=2)
 REFRESH_BATCH: Final = 200
 CODE_PATTERN: Final = re.compile(r"^[a-z][a-z0-9_]{1,59}$")
 REJECTED_CODE: Final = "connection_rejected"
@@ -108,6 +112,7 @@ class LoadedAccount:
     platform: Platform
     context: AccountContext
     variant: str
+    status: AccountStatus = AccountStatus.ACTIVE
 
 
 def view_of(account: ConnectedAccount) -> AccountView:
@@ -267,6 +272,26 @@ class AccountsService:
             account.last_validated_at = self._clock.now()
             await self._store_factory(session).save_account(account)
             return view_of(account)
+
+    async def runtime_context(self, user_id: UUID, account_id: UUID) -> LoadedAccount:
+        loaded = await self._load(user_id, account_id)
+        if loaded.status is not AccountStatus.ACTIVE:
+            raise AccountNeedsReconnectError
+        if not self._token_expiring(loaded.context.tokens):
+            return loaded
+        outcome = await self.refresh_account(user_id, account_id)
+        if outcome == "expired":
+            raise AccountNeedsReconnectError
+        reloaded = await self._load(user_id, account_id)
+        if outcome == "failed" and self._token_expired(reloaded.context.tokens):
+            raise AccountRefreshUnavailableError
+        return reloaded
+
+    def provider_of(self, loaded: LoadedAccount) -> PublisherProvider:
+        return self._provider_for(loaded.platform, loaded.variant)
+
+    async def flag_failure(self, user_id: UUID, account_id: UUID, code: str) -> None:
+        await self._mark_unusable(user_id, account_id, AccountStatus.EXPIRED, code)
 
     async def disconnect_account(self, user_id: UUID, account_id: UUID, context: AuditContext | None = None) -> None:
         async with self._transaction() as session:
@@ -428,6 +453,7 @@ class AccountsService:
                 user_id=user_id, platform=platform.value, external_account_id=identity.external_id
             )
             await repository.add_account(account)
+        account.provider_user_id = identity.provider_user_id
         account.account_type = identity.account_type
         account.handle = identity.handle
         account.display_name = identity.display_name
@@ -465,7 +491,12 @@ class AccountsService:
                 metadata=dict(account.metadata_),
             )
             return LoadedAccount(
-                account.id, user_id, platform, context, str(account.metadata_.get("variant", DEFAULT_VARIANT))
+                account.id,
+                user_id,
+                platform,
+                context,
+                str(account.metadata_.get("variant", DEFAULT_VARIANT)),
+                AccountStatus(account.status),
             )
 
     async def _require_known(self, store: PublishingStore, user_id: UUID, account_id: UUID) -> ConnectedAccount:
@@ -494,6 +525,13 @@ class AccountsService:
         async with self._transaction() as session:
             account = await self._require_known(self._store_factory(session), loaded.user_id, loaded.account_id)
             return view_of(account)
+
+    def _token_expiring(self, tokens: TokenSet) -> bool:
+        return (
+            tokens.refresh_token is not None
+            and tokens.expires_at is not None
+            and tokens.expires_at <= self._clock.now() + PUBLISH_REFRESH_MARGIN
+        )
 
     def _token_expired(self, tokens: TokenSet) -> bool:
         return (

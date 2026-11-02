@@ -120,7 +120,7 @@ const sections: readonly LegalSection[] = [
   },
   {
     id: "connected-platforms",
-    title: "Removing Motionile from a platform yourself",
+    title: "Removing Motionile from a connected platform",
     content: (
       <>
         <p>

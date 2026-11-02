@@ -78,15 +78,10 @@ test("a memory suggested after a video appears in the inbox and can be approved"
   await page.goto("/settings/memory");
 
   const suggestions = page.getByRole("table", { name: "Memory suggestions" });
-  await expect
-    .poll(
-      async () => {
-        await page.reload();
-        return suggestions.getByText(PROPOSED_MEMORY_TEXT).count();
-      },
-      { timeout: 120000, intervals: [2000, 5000] },
-    )
-    .toBeGreaterThan(0);
+  await expect(async () => {
+    await page.reload();
+    await expect(suggestions.getByText(PROPOSED_MEMORY_TEXT)).toBeVisible({ timeout: 10000 });
+  }).toPass({ timeout: 120000, intervals: [2000, 5000] });
 
   await suggestions.getByRole("button", { name: /^Approve memory:/ }).click();
   await expect(suggestions.getByText(PROPOSED_MEMORY_TEXT)).toHaveCount(0);

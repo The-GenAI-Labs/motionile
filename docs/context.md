@@ -432,6 +432,8 @@ Password login uses argon2id and a dummy verification for unknown accounts. Ten 
 | `voices.clone` | 10/hour per user (opening a cloning attempt) |
 | `voices.upload` | 60/hour per user (consent recording and sample uploads) |
 | `publishing.publish` | 30/hour per user |
+| `publishing.write` | 60/hour per user (connect with a key, validate, disconnect and publication writes) |
+| `publishing.oauth` | 20/hour per user (OAuth start, callback and account selection) |
 | `mcp.submit` | 10/hour per API key |
 | `webhooks.razorpay` | 600/min |
 
@@ -550,12 +552,27 @@ The render and audio engine is specified in [`render.md`](render.md) (compositio
 
 ## 10. Publishing
 
-- `modules/publishing` with a `PublisherProvider` interface: `connect`, `refresh`, `validate`, `upload`, `publish`, `fetch_status`.
-- Tables: `platform_specs`, `connected_accounts`, `account_credentials` (AES-GCM encrypted, key versioned), `publications`, `publication_targets`. `renditions` lives in the media module.
+- `modules/publishing` with a `PublisherProvider` interface ([ADR 0007](adr/0007-official-apis-only-for-publishing.md)): `connect`, `refresh`, `validate`, `limits`, `prepare`, `upload`, `publish`, `fetch_status`, `revoke` and `classify_error`. OAuth providers add `authorization_url`.
+- Tables: `platform_specs`, `connected_accounts`, `account_credentials` (AES-GCM encrypted, key versioned), `publications`, `publication_targets`. `renditions` lives in the media module. Every added column is explained in `db/schema.md`.
 - Captions are generated per platform within each platform's limits.
 - Publish flow: credits check → publication and targets → one task per target on the `publishing` queue with per-provider rate limits → refresh token → ensure rendition → upload → create post → store URL.
 - A post-creation call is never retried blindly. After a timeout the target is marked `unknown` and `fetch_status` decides.
 - Revocation and data-deletion callbacks are handled. Tokens never appear in logs or responses.
+
+### Connections and credentials (Phase 11 foundation)
+
+- **Ownership**: `publishing` owns the five tables above and imports other modules only through their packages; `credits` never imports it. It reaches the wallet through `motionile.modules.credits`, the media service through `motionile.modules.media` and flags through `motionile.modules.platform`.
+- **Platforms**: OAuth for YouTube, Blogger, LinkedIn, Instagram, Facebook Pages, Threads, X and TikTok; API keys for Dev.to, Hashnode, WordPress and Ghost. Medium, Substack and any platform without an API use the share kit.
+- **Availability**: a platform can be connected or published to only when its `platform_specs` row is `is_enabled` and both feature flags `publishing.enabled` and `publishing.<platform>` are on for the user; otherwise the endpoints answer `409 platform_not_enabled` and the UI shows "coming soon". A platform whose client ID and secret are not configured answers `503 platform_not_configured`. `seed_platform_specs` creates every `publishing.<platform>` flag disabled and never enables one.
+- **Accounts API** (`/v1/publishing`, tag `publishing`): `GET /accounts`, `POST /accounts` (connect an API-key platform after a read-only identity call), `POST /accounts/{id}/validate`, `DELETE /accounts/{id}` (revokes at the platform where an API exists, deletes the credentials, keeps the history), `POST /oauth/{platform}/start`, `GET /oauth/{platform}/callback` and `GET`/`POST /selections/{id}` for platforms that return several accounts (Facebook Pages, LinkedIn Pages). No response, log, trace or audit entry carries a credential.
+- **OAuth** follows the linking rule of section 7: the start is a CSRF-protected `POST` that returns the authorization address. The state is random, stored hashed in Redis for ten minutes, bound to the user and the platform, and consumed exactly once; PKCE (S256) is used where the provider requires or supports it. The callback needs the user's session, exchanges the code through the provider, stores the encrypted tokens and redirects the browser to `/settings/connections?result=connected|selection|denied|failed&platform=...` (with `selection` or `code` when relevant). The redirect URI is `https://api.<domain>/v1/publishing/oauth/<platform>/callback`, built from `PUBLISHING_OAUTH_REDIRECT_BASE` or `AUTH_API_ORIGIN`. Scope sets live in code (`modules/publishing/scopes.py`); YouTube and Blogger use separate sets, so connecting one never grants the other; LinkedIn has a `default` (member) and a `pages` variant with its own app.
+- **Credentials**: the `CredentialVault` seals the tokens (JSON) with AES-GCM through the Phase 2 key ring, using the account ID as associated data, records the key version and re-encrypts a row the first time it is used after a rotation. Tokens are `SecretStr` values whose `repr` is redacted. `core/logging` scrubs token-shaped values (bearer headers, JWTs, Google, Meta, LinkedIn, TikTok and vendor key shapes, `access_token=` assignments) from every log field and exception, and the audit log scrubs them from metadata.
+- **Outbound HTTP**: every provider gets its own `SafeHttpClient` built from the provider descriptor's host allowlist (exact hosts or `*.suffix` entries, re-checked on every redirect and still refused for private addresses). A user-supplied site URL (WordPress, Ghost) is validated by `normalize_site_url` (https, port 443 only, no credentials, query or IP literal, no internal names) before anything is sent. The CI stack reaches fake platforms through `PUBLISHING_TEST_ORIGINS`, accepted only in local and CI with fake providers.
+- **Token refresh**: `publishing.refresh_tokens` (every 10 minutes, `publishing` queue) renews active accounts whose token expires within `publishing.token_refresh_lead_minutes`. A rejected refresh marks the account `expired` and publishes the domain event `publishing.account_needs_reconnect`; a transient failure only counts in `refresh_failures`.
+- **Platform specs**: seeded from reviewed files in `apps/server/seeds/platform_specs/` and editable by holders of `publishing.specs.manage` through `GET /v1/admin/publishing/specs` and `PATCH /v1/admin/publishing/specs/{platform}` (optimistic `version`, audited). Each spec records its source URLs and verification date.
+- **Permissions**: `publishing.read_all` (admin and super_admin) and `publishing.specs.manage` (super_admin by default).
+- **Settings**: runtime `publishing.credits.<platform>` (credits charged per target; X is non-zero by default), `publishing.max_attempts`, `publishing.retry_backoff_seconds`, `publishing.reconcile_delay_seconds`, `publishing.scheduler_enabled`, `publishing.max_schedule_days` and `publishing.token_refresh_lead_minutes`; environment `PUBLISHING_*` (client IDs and secrets per platform, `PUBLISHING_GRAPH_API_VERSION`, `PUBLISHING_YOUTUBE_API_AUDITED`, `PUBLISHING_TIKTOK_API_AUDITED`, `PUBLISHING_PULL_URL_TTL_SECONDS`, `PUBLISHING_OAUTH_REDIRECT_BASE`). A half-configured client (ID without secret) is a deployment problem; an unconfigured platform is simply unavailable.
+- **Rate-limit policies** `publishing.publish`, `publishing.write` and `publishing.oauth` are in section 7.
 
 ---
 

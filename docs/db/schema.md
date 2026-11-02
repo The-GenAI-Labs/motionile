@@ -41,7 +41,7 @@ Read [`conventions.md`](conventions.md) first; this file assumes it. Diagrams li
 | Publishing               | `platform_specs`, `connected_accounts`, `account_credentials`, `publications`, `publication_targets`                                                                                                                         | 11    |
 | Integrations             | `api_keys`, `mcp_clients`, `mcp_grants`                                                                                                                                                                                      | 12    |
 
-`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills`, `job_feedback`, `job_memories` and `job_sources` are additions explained under their tables; `rag_sources` and `rag_chunks` moved from the `memory` module to the new `knowledge` module because retrieval, ingestion and the knowledge API form one aggregate that `memory` has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)); Phase 10 also extends `skills`, `skill_versions`, `user_preferences` and the `assets` kind check, in the same migration (`0008`).
+`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills`, `job_feedback`, `job_memories` and `job_sources` are additions explained under their tables; `rag_sources` and `rag_chunks` moved from the `memory` module to the new `knowledge` module because retrieval, ingestion and the knowledge API form one aggregate that `memory` has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)); Phase 10 also extends `skills`, `skill_versions`, `user_preferences` and the `assets` kind check, in the same migration (`0008`). Phase 11 migrates the publishing tables in `0009`, adds `usage_records.publication_id`'s foreign key and the two publishing permissions, and adds columns to the blueprint that each table explains.
 
 ---
 
@@ -1888,126 +1888,181 @@ Module `knowledge` (moved from `memory`) · Phase 10 · Mutable (replaced when a
 
 ## Publishing
 
+Phase 11 migrates these five tables in migration `0009`, together with the `fk_usage_records_publication_id_publications` foreign key (`ON DELETE SET NULL`, the link `usage_records` was waiting for) and the permissions `publishing.read_all` and `publishing.specs.manage`. Columns marked "added" are not in the original blueprint; each says why it exists.
+
 ### `platform_specs`
 
 Module `publishing` · Phase 11 · Mutable · Seeded, admin-editable
 
-| Column                | Type          | Null | Default | Notes                                   |
-| --------------------- | ------------- | ---- | ------- | --------------------------------------- |
-| `platform`            | `text`        | no   | -       | Primary key: `youtube`, `linkedin`, ... |
-| `display_name`        | `text`        | no   | -       |                                         |
-| `is_enabled`          | `boolean`     | no   | `false` |                                         |
-| `aspects`             | `text[]`      | no   | -       | Accepted aspects                        |
-| `max_duration_ms`     | `integer`     | no   | -       |                                         |
-| `max_size_bytes`      | `bigint`      | no   | -       |                                         |
-| `caption_max_chars`   | `integer`     | no   | -       |                                         |
-| `title_max_chars`     | `integer`     | yes  | -       | Platforms with titles                   |
-| `hashtag_max`         | `integer`     | yes  | -       |                                         |
-| `rate_limit_per_hour` | `integer`     | no   | -       | Per-provider publish limit              |
-| `metadata`            | `jsonb`       | no   | `'{}'`  | API version, scopes needed              |
-| `created_at`          | `timestamptz` | no   | `now()` |                                         |
-| `updated_at`          | `timestamptz` | no   | `now()` |                                         |
+| Column                  | Type          | Null | Default        | Notes                                                                                                                                       |
+| ----------------------- | ------------- | ---- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `platform`              | `text`        | no   | -              | Primary key: `youtube`, `blogger`, `linkedin`, `instagram`, `facebook`, `threads`, `x`, `tiktok`, `devto`, `hashnode`, `wordpress`, `ghost` |
+| `display_name`          | `text`        | no   | -              |                                                                                                                                             |
+| `kind`                  | `text`        | no   | -              | Added: `oauth` or `api_key`, how an account connects; the connect endpoints check it                                                        |
+| `content_kind`          | `text`        | no   | -              | Added: `video` or `article`; blogs publish an article that embeds the video                                                                 |
+| `is_enabled`            | `boolean`     | no   | `false`        | Operational switch; connecting and publishing also need the feature flags `publishing.enabled` and `publishing.<platform>`                  |
+| `aspects`               | `text[]`      | no   | -              | Accepted aspects                                                                                                                            |
+| `min_duration_ms`       | `integer`     | no   | `0`            | Added: some platforms reject very short videos                                                                                              |
+| `max_duration_ms`       | `integer`     | no   | -              |                                                                                                                                             |
+| `max_size_bytes`        | `bigint`      | no   | -              |                                                                                                                                             |
+| `caption_max_chars`     | `integer`     | no   | -              | In units of `counting_method`                                                                                                               |
+| `title_max_chars`       | `integer`     | yes  | -              | Platforms with titles                                                                                                                       |
+| `hashtag_max`           | `integer`     | yes  | -              | `0` means hashtags are not allowed                                                                                                          |
+| `counting_method`       | `text`        | no   | `'characters'` | Added: how `caption_max_chars` counts: `characters` (code points), `utf16`, `graphemes`, `bytes` or `x_weighted` (the weighted rules of X)  |
+| `rate_limit_per_hour`   | `integer`     | no   | -              | Per-provider publish limit shared by every user                                                                                             |
+| `rate_limit_per_day`    | `integer`     | yes  | -              | Added: platform-wide daily quota such as the YouTube upload bucket                                                                          |
+| `account_limit_per_day` | `integer`     | yes  | -              | Added: per connected account daily limit such as the Instagram publishing quota                                                             |
+| `required_settings`     | `text[]`      | no   | `'{}'`         | Added: target settings the composer must collect, for example `made_for_kids` or `privacy`                                                  |
+| `api_version`           | `text`        | yes  | -              | Added: the version the code targets, for example the Graph API version                                                                      |
+| `seed_revision`         | `integer`     | no   | `0`            | Added: revision of the seed file that wrote the row; a higher file revision updates an untouched row                                        |
+| `version`               | `integer`     | no   | `1`            | Added: optimistic concurrency for the admin editor; a row with `version > 1` was edited and the seeder never overwrites it                  |
+| `metadata`              | `jsonb`       | no   | `'{}'`         | `sourceUrls`, `verifiedOn` and `notes`: the official documents the values were verified against and when                                    |
+| `created_at`            | `timestamptz` | no   | `now()`        |                                                                                                                                             |
+| `updated_at`            | `timestamptz` | no   | `now()`        |                                                                                                                                             |
 
 - `pk_platform_specs` primary key (`platform`).
 - `ck_platform_specs_platform_format`: `platform ~ '^[a-z][a-z0-9_]{1,39}$'`.
+- `ck_platform_specs_display_name`: `char_length(display_name) BETWEEN 1 AND 80`.
+- `ck_platform_specs_kind`: `kind IN ('oauth', 'api_key')`; `ck_platform_specs_content_kind`: `content_kind IN ('video', 'article')`.
 - `ck_platform_specs_aspects_valid`: `aspects <@ ARRAY['16:9', '9:16', '1:1']::text[] AND cardinality(aspects) >= 1`.
 - `ck_platform_specs_limits_positive`: `max_duration_ms > 0 AND max_size_bytes > 0 AND caption_max_chars > 0 AND rate_limit_per_hour > 0`.
+- `ck_platform_specs_duration_range`: `min_duration_ms >= 0 AND min_duration_ms <= max_duration_ms`.
+- `ck_platform_specs_optional_limits`: the nullable limits are positive when set (`hashtag_max` may be zero).
+- `ck_platform_specs_counting_method`: `counting_method IN ('characters', 'utf16', 'graphemes', 'bytes', 'x_weighted')`.
+- `ck_platform_specs_required_settings_size`: `cardinality(required_settings) <= 20`; `ck_platform_specs_api_version_length`: 1 to 40 characters when set.
+- `ck_platform_specs_revisions`: `seed_revision >= 0 AND version >= 1`; `ck_platform_specs_metadata_object`: `jsonb_typeof(metadata) = 'object'`.
+
+**Seed files.** One reviewed YAML file per platform lives in `apps/server/seeds/platform_specs/<platform>.yaml`; the file name must equal the platform. The document is validated by `PlatformSpecSeed` (`modules/publishing/spec_model.py`): every limit above, a `revision` of at least 1 and `metadata` with at least one `https` source URL and a `verified_on` date. `python -m motionile.scripts.seed_platform_specs` runs after migrations on deploy and in the CI stack. It inserts missing platforms disabled, updates a row whose `seed_revision` is lower than the file `revision` unless an admin edited it (`version > 1`), and creates the disabled feature flag `publishing.<platform>` when it does not exist. It never enables a platform and never changes a flag or `is_enabled`. Values are written only from the official documentation read on `verified_on`; a spec without a verified source does not ship.
 
 ### `connected_accounts`
 
 Module `publishing` · Phase 11 · Mutable
 
-| Column                | Type          | Null | Default    | Notes                                   |
-| --------------------- | ------------- | ---- | ---------- | --------------------------------------- |
-| `id`                  | `uuid`        | no   | -          | UUIDv7                                  |
-| `user_id`             | `uuid`        | no   | -          |                                         |
-| `platform`            | `text`        | no   | -          |                                         |
-| `external_account_id` | `text`        | no   | -          |                                         |
-| `handle`              | `text`        | yes  | -          |                                         |
-| `display_name`        | `text`        | yes  | -          |                                         |
-| `scopes`              | `text[]`      | no   | `'{}'`     | Granted scopes                          |
-| `status`              | `text`        | no   | `'active'` | `active`, `expired`, `revoked`, `error` |
-| `token_expires_at`    | `timestamptz` | yes  | -          |                                         |
-| `last_validated_at`   | `timestamptz` | yes  | -          |                                         |
-| `last_error`          | `text`        | yes  | -          | Added to explain `error` status         |
-| `created_at`          | `timestamptz` | no   | `now()`    |                                         |
-| `updated_at`          | `timestamptz` | no   | `now()`    |                                         |
+| Column                | Type          | Null | Default    | Notes                                                                                                              |
+| --------------------- | ------------- | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------ |
+| `id`                  | `uuid`        | no   | -          | UUIDv7                                                                                                             |
+| `user_id`             | `uuid`        | no   | -          |                                                                                                                    |
+| `platform`            | `text`        | no   | -          |                                                                                                                    |
+| `external_account_id` | `text`        | no   | -          | The identifier at the platform; for LinkedIn Pages the organisation URN, for self-hosted blogs the site and author |
+| `account_type`        | `text`        | yes  | -          | Added: `channel`, `member`, `organization`, `page`, `blog` and so on, so a connector knows which author to post as |
+| `handle`              | `text`        | yes  | -          |                                                                                                                    |
+| `display_name`        | `text`        | yes  | -          |                                                                                                                    |
+| `avatar_url`          | `text`        | yes  | -          | Added: shown on the connections page                                                                               |
+| `scopes`              | `text[]`      | no   | `'{}'`     | Granted scopes                                                                                                     |
+| `status`              | `text`        | no   | `'active'` | `active`, `expired`, `revoked`, `error` or `disconnected` (added, see `state-machines.md`)                         |
+| `token_expires_at`    | `timestamptz` | yes  | -          |                                                                                                                    |
+| `last_validated_at`   | `timestamptz` | yes  | -          |                                                                                                                    |
+| `last_error`          | `text`        | yes  | -          | A stable code such as `platform_auth`, never a platform message or a token                                         |
+| `refresh_failures`    | `integer`     | no   | `0`        | Added: consecutive transient refresh failures                                                                      |
+| `disconnected_at`     | `timestamptz` | yes  | -          | Added: set exactly when `status = 'disconnected'`                                                                  |
+| `metadata`            | `jsonb`       | no   | `'{}'`     | Added: non-secret connection facts such as the connect `variant`, site URL, blog or publication ID                 |
+| `created_at`          | `timestamptz` | no   | `now()`    |                                                                                                                    |
+| `updated_at`          | `timestamptz` | no   | `now()`    |                                                                                                                    |
 
 - `pk_connected_accounts` primary key (`id`).
 - `fk_connected_accounts_user_id_users` → `users.id` **ON DELETE CASCADE**.
 - `fk_connected_accounts_platform_platform_specs` → `platform_specs.platform` **ON DELETE RESTRICT**.
 - `uq_connected_accounts_user_id_platform_external_account_id` unique (`user_id`, `platform`, `external_account_id`): reconnecting updates the same row; supports the user foreign key.
-- `ck_connected_accounts_status`: `status IN ('active', 'expired', 'revoked', 'error')`.
+- `ck_connected_accounts_status`: `status IN ('active', 'expired', 'revoked', 'error', 'disconnected')`.
+- `ck_connected_accounts_external_id_length` (1 to 255), `ck_connected_accounts_account_type_format` (`^[a-z][a-z0-9_]{1,39}$`), `ck_connected_accounts_profile_length` (handle and display name 255, avatar address 2048), `ck_connected_accounts_scopes_size` (50), `ck_connected_accounts_last_error_length` (500), `ck_connected_accounts_refresh_failures` (`>= 0`).
+- `ck_connected_accounts_disconnected_consistent`: `(status = 'disconnected') = (disconnected_at IS NOT NULL)`.
+- `ck_connected_accounts_metadata_object`: `jsonb_typeof(metadata) = 'object'`.
 - `ix_connected_accounts_platform` (`platform`): supports the foreign key.
 - `ix_connected_accounts_status_token_expires_at` (`status`, `token_expires_at`) `WHERE status = 'active'`: proactive token refresh.
+
+Disconnecting deletes the credentials and keeps the row (status `disconnected`) so publishing history still names the account; reconnecting the same external account reuses the row.
 
 ### `account_credentials`
 
 Module `publishing` · Phase 11 · Mutable · Encrypted with AES-GCM
 
-| Column                 | Type          | Null | Default | Notes                                         |
-| ---------------------- | ------------- | ---- | ------- | --------------------------------------------- |
-| `connected_account_id` | `uuid`        | no   | -       | Primary key; also the AES-GCM associated data |
-| `ciphertext`           | `bytea`       | no   | -       | Encrypted JSON of access and refresh tokens   |
-| `nonce`                | `bytea`       | no   | -       | 12 bytes                                      |
-| `key_version`          | `integer`     | no   | -       | Key ring version used                         |
-| `created_at`           | `timestamptz` | no   | `now()` |                                               |
-| `updated_at`           | `timestamptz` | no   | `now()` |                                               |
+| Column                 | Type          | Null | Default | Notes                                                                                                |
+| ---------------------- | ------------- | ---- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `connected_account_id` | `uuid`        | no   | -       | Primary key; also the AES-GCM associated data (its 16 raw bytes)                                     |
+| `ciphertext`           | `bytea`       | no   | -       | Encrypted JSON of the access token, refresh token, expiry, scopes and provider extras or the API key |
+| `nonce`                | `bytea`       | no   | -       | 12 bytes                                                                                             |
+| `key_version`          | `integer`     | no   | -       | Key ring version used                                                                                |
+| `created_at`           | `timestamptz` | no   | `now()` |                                                                                                      |
+| `updated_at`           | `timestamptz` | no   | `now()` |                                                                                                      |
 
 - `pk_account_credentials` primary key (`connected_account_id`).
 - `fk_account_credentials_connected_account_id_connected_accounts` → `connected_accounts.id` **ON DELETE CASCADE**.
 - `ck_account_credentials_nonce_length`: `octet_length(nonce) = 12`.
+- `ck_account_credentials_ciphertext_length`: `octet_length(ciphertext) > 16` (an AES-GCM tag alone is not a value).
 - `ck_account_credentials_key_version_positive`: `key_version >= 1`.
 - `ix_account_credentials_key_version` (`key_version`): re-encryption after key rotation.
+
+The `CredentialVault` re-encrypts a row under the active key the first time it is used after a rotation. No endpoint returns, and no log, trace or audit entry carries, the decrypted value.
 
 ### `publications`
 
 Module `publishing` · Phase 11 · Mutable
 
-| Column           | Type          | Null | Default   | Notes                           |
-| ---------------- | ------------- | ---- | --------- | ------------------------------- |
-| `id`             | `uuid`        | no   | -         | UUIDv7                          |
-| `user_id`        | `uuid`        | no   | -         |                                 |
-| `job_id`         | `uuid`        | no   | -         |                                 |
-| `master_caption` | `text`        | yes  | -         | At most 5000 characters         |
-| `scheduled_at`   | `timestamptz` | yes  | -         |                                 |
-| `status`         | `text`        | no   | `'draft'` | See `state-machines.md`         |
-| `completed_at`   | `timestamptz` | yes  | -         | Added for the publications list |
-| `created_at`     | `timestamptz` | no   | `now()`   |                                 |
-| `updated_at`     | `timestamptz` | no   | `now()`   |                                 |
+| Column           | Type          | Null | Default   | Notes                                                                                                        |
+| ---------------- | ------------- | ---- | --------- | ------------------------------------------------------------------------------------------------------------ |
+| `id`             | `uuid`        | no   | -         | UUIDv7                                                                                                       |
+| `user_id`        | `uuid`        | no   | -         |                                                                                                              |
+| `job_id`         | `uuid`        | no   | -         |                                                                                                              |
+| `master_caption` | `text`        | yes  | -         | At most 5000 characters                                                                                      |
+| `scheduled_at`   | `timestamptz` | yes  | -         |                                                                                                              |
+| `timezone`       | `text`        | no   | `'UTC'`   | Added: the IANA zone the user picked the schedule in, shown back to them                                     |
+| `status`         | `text`        | no   | `'draft'` | See `state-machines.md`                                                                                      |
+| `started_at`     | `timestamptz` | yes  | -         | Added: when publishing began, for the time-to-publish statistic                                              |
+| `completed_at`   | `timestamptz` | yes  | -         | Added for the publications list; set exactly while the status is `completed`, `partially_failed` or `failed` |
+| `cancelled_at`   | `timestamptz` | yes  | -         | Added: set exactly when the status is `cancelled`                                                            |
+| `created_at`     | `timestamptz` | no   | `now()`   |                                                                                                              |
+| `updated_at`     | `timestamptz` | no   | `now()`   |                                                                                                              |
 
 - `pk_publications` primary key (`id`).
 - `fk_publications_user_id_users` → `users.id` **ON DELETE CASCADE**.
 - `fk_publications_job_id_jobs` → `jobs.id` **ON DELETE CASCADE**.
 - `ck_publications_status`: `status IN ('draft', 'scheduled', 'publishing', 'completed', 'partially_failed', 'failed', 'cancelled')`.
 - `ck_publications_scheduled_has_time`: `status <> 'scheduled' OR scheduled_at IS NOT NULL`.
+- `ck_publications_master_caption_length` (5000) and `ck_publications_timezone_length` (1 to 64).
+- `ck_publications_completed_consistent`: `(completed_at IS NOT NULL) = (status IN ('completed', 'partially_failed', 'failed'))`; a retry that returns the publication to `publishing` clears `completed_at`.
+- `ck_publications_cancelled_consistent`: `(cancelled_at IS NOT NULL) = (status = 'cancelled')`.
 - `ix_publications_user_id_created_at` (`user_id`, `created_at`): publications list; supports the foreign key.
 - `ix_publications_job_id` (`job_id`): supports the foreign key.
+- `ix_publications_status_created_at` (`status`, `created_at`): the admin monitor filters for failed and partially failed publications.
 - `ix_publications_scheduled_at` (`scheduled_at`) `WHERE status = 'scheduled'`: scheduler.
 
 ### `publication_targets`
 
 Module `publishing` · Phase 11 · Mutable
 
-| Column                 | Type          | Null | Default     | Notes                                      |
-| ---------------------- | ------------- | ---- | ----------- | ------------------------------------------ |
-| `id`                   | `uuid`        | no   | -           | UUIDv7                                     |
-| `publication_id`       | `uuid`        | no   | -           |                                            |
-| `connected_account_id` | `uuid`        | no   | -           |                                            |
-| `platform`             | `text`        | no   | -           | Copied from the account for reporting      |
-| `rendition_id`         | `uuid`        | no   | -           |                                            |
-| `caption`              | `text`        | yes  | -           | Platform-specific caption                  |
-| `title`                | `text`        | yes  | -           |                                            |
-| `settings`             | `jsonb`       | no   | `'{}'`      | Privacy, category, playlist                |
-| `status`               | `text`        | no   | `'pending'` | See `state-machines.md`                    |
-| `external_post_id`     | `text`        | yes  | -           |                                            |
-| `external_url`         | `text`        | yes  | -           |                                            |
-| `attempts`             | `integer`     | no   | `0`         |                                            |
-| `last_error`           | `text`        | yes  | -           |                                            |
-| `last_attempt_at`      | `timestamptz` | yes  | -           | Added for `unknown` resolution and backoff |
-| `published_at`         | `timestamptz` | yes  | -           |                                            |
-| `created_at`           | `timestamptz` | no   | `now()`     |                                            |
-| `updated_at`           | `timestamptz` | no   | `now()`     |                                            |
+| Column                 | Type          | Null | Default     | Notes                                                                                                                                                  |
+| ---------------------- | ------------- | ---- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                   | `uuid`        | no   | -           | UUIDv7                                                                                                                                                 |
+| `publication_id`       | `uuid`        | no   | -           |                                                                                                                                                        |
+| `connected_account_id` | `uuid`        | no   | -           |                                                                                                                                                        |
+| `platform`             | `text`        | no   | -           | Copied from the account for reporting                                                                                                                  |
+| `aspect`               | `text`        | no   | -           | Added: the aspect the target needs, chosen before a rendition exists                                                                                   |
+| `rendition_id`         | `uuid`        | yes  | -           | Null until the rendition for `aspect` exists; the publish task creates a render-only rendition when it is missing, so the original NOT NULL is relaxed |
+| `title`                | `text`        | yes  | -           |                                                                                                                                                        |
+| `caption`              | `text`        | yes  | -           | Platform-specific caption                                                                                                                              |
+| `hashtags`             | `text[]`      | no   | `'{}'`      | Added: hashtags kept apart from the caption so the platform limit and counting apply to each                                                           |
+| `settings`             | `jsonb`       | no   | `'{}'`      | The user choices: privacy, category, made for kids, playlist, draft or published                                                                       |
+| `article`              | `jsonb`       | yes  | -           | Added: the generated article of a blog target (Markdown and sanitized HTML)                                                                            |
+| `depends_on`           | `uuid[]`      | no   | `'{}'`      | Added: target IDs of the same publication this target waits for (a blog that embeds the YouTube video)                                                 |
+| `state`                | `jsonb`       | no   | `'{}'`      | Added: resumable checkpoints (upload session, container ID, media ID) so a retry resumes instead of uploading again                                    |
+| `status`               | `text`        | no   | `'pending'` | See `state-machines.md`                                                                                                                                |
+| `external_post_id`     | `text`        | yes  | -           |                                                                                                                                                        |
+| `external_url`         | `text`        | yes  | -           |                                                                                                                                                        |
+| `attempts`             | `integer`     | no   | `0`         |                                                                                                                                                        |
+| `last_error`           | `text`        | yes  | -           | The platform message, scrubbed of token-shaped values                                                                                                  |
+| `last_error_code`      | `text`        | yes  | -           | Added: stable code such as `platform_rejected`                                                                                                         |
+| `error_class`          | `text`        | yes  | -           | Added: `auth`, `rate_limited`, `validation`, `transient` or `rejected`                                                                                 |
+| `next_attempt_at`      | `timestamptz` | yes  | -           | Added: when a retry or a rate-limit wait is due                                                                                                        |
+| `last_attempt_at`      | `timestamptz` | yes  | -           | Added for `unknown` resolution and backoff                                                                                                             |
+| `unknown_since`        | `timestamptz` | yes  | -           | Added: when the outcome became uncertain; required while the status is `unknown`                                                                       |
+| `reconcile_attempts`   | `integer`     | no   | `0`         | Added: automatic `fetch_status` checks made for an unknown outcome                                                                                     |
+| `resolution`           | `text`        | yes  | -           | Added: how an unknown outcome ended: `fetch_status`, `user_marked_published` or `user_retried`                                                         |
+| `published_at`         | `timestamptz` | yes  | -           |                                                                                                                                                        |
+| `credits_reserved`     | `bigint`      | no   | `0`         | Added: credits reserved for this target                                                                                                                |
+| `credits_charged`      | `bigint`      | no   | `0`         | Added: credits committed; never more than reserved                                                                                                     |
+| `reservation_id`       | `uuid`        | yes  | -           | Added: the `credit_reservations` row (reference type `publication_target`), without a foreign key like every credits reference                         |
+| `created_at`           | `timestamptz` | no   | `now()`     |                                                                                                                                                        |
+| `updated_at`           | `timestamptz` | no   | `now()`     |                                                                                                                                                        |
 
 - `pk_publication_targets` primary key (`id`).
 - `fk_publication_targets_publication_id_publications` → `publications.id` **ON DELETE CASCADE**.
@@ -2017,8 +2072,13 @@ Module `publishing` · Phase 11 · Mutable
 - `uq_publication_targets_publication_id_connected_account_id` unique (`publication_id`, `connected_account_id`); supports the publication foreign key.
 - `ck_publication_targets_status`: `status IN ('pending', 'uploading', 'publishing', 'published', 'unknown', 'failed', 'cancelled')`.
 - `ck_publication_targets_published_consistent`: `(status = 'published') = (published_at IS NOT NULL)`.
-- `ck_publication_targets_attempts_non_negative`: `attempts >= 0`.
-- `ck_publication_targets_settings_object`: `jsonb_typeof(settings) = 'object'`.
+- `ck_publication_targets_attempts_non_negative`: `attempts >= 0 AND reconcile_attempts >= 0`.
+- `ck_publication_targets_settings_object`, `ck_publication_targets_state_object` and `ck_publication_targets_article_object`: `jsonb_typeof(...) = 'object'` (the article may be null).
+- `ck_publication_targets_aspect`, `ck_publication_targets_error_class` and `ck_publication_targets_resolution`: the allowed values above.
+- `ck_publication_targets_text_length` (title 300, caption 20000), `ck_publication_targets_external_length` (post ID 255, address 2048), `ck_publication_targets_last_error_length` (2000), `ck_publication_targets_last_error_code_format` (`^[a-z][a-z0-9_]{1,59}$`), `ck_publication_targets_hashtags_size` (100) and `ck_publication_targets_depends_on_size` (12).
+- `ck_publication_targets_depends_not_self`: `NOT (id = ANY(depends_on))`. Array elements cannot carry foreign keys; the service checks that every dependency belongs to the same publication.
+- `ck_publication_targets_credits_range`: `credits_reserved >= 0 AND credits_charged >= 0 AND credits_charged <= credits_reserved`.
+- `ck_publication_targets_unknown_has_time`: `status <> 'unknown' OR unknown_since IS NOT NULL`.
 - `ix_publication_targets_connected_account_id` (`connected_account_id`), `ix_publication_targets_platform` (`platform`), `ix_publication_targets_rendition_id` (`rendition_id`): support foreign keys.
 - `ix_publication_targets_status_last_attempt_at` (`status`, `last_attempt_at`) `WHERE status IN ('uploading', 'publishing', 'unknown')`: `fetch_status` sweeper.
 

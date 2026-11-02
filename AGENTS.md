@@ -165,6 +165,16 @@ Operational rules for any coding agent working in this repository. `docs/context
 - A cloned voice needs a verified consent recording of a fresh random sentence, and only transcoded audio is stored. Deleting a voice deletes it at the provider and removes its samples, preview and TTS cache entries; the consent evidence stays per `docs/db/retention.md`.
 - `media` never imports `voices`; it reaches voices through the `VoiceLookup` port. Music comes only from `music_tracks` with a recorded license.
 
+## Publishing
+
+- `publishing` owns `platform_specs`, `connected_accounts`, `account_credentials`, `publications` and `publication_targets`. It imports other modules only through their packages; `credits` and `media` never import it. Only official platform APIs are used, never browser automation or stealth tooling.
+- A platform implements `PublisherProvider` in `modules/publishing/providers`, is built from an explicit `ProviderConfig`, registers itself in `provider_registry`, reaches the network only through the `ProviderHttp` it is given (a `SafeHttpClient` limited to the host allowlist of its descriptor) and turns every failure into an `ErrorClass` through `classify_error`.
+- Store credentials only through `CredentialVault` (AES-GCM, account ID as associated data, lazy re-encryption after a key rotation). Return, log, trace, audit or put into an error neither a token nor an API key; tokens are `SecretStr` values.
+- Start OAuth linking with the CSRF-protected `POST /v1/publishing/oauth/{platform}/start`; the state is single-use, bound to the user and the platform and expires in ten minutes.
+- Never retry a post-creation call blindly: an ambiguous outcome makes the target `unknown` and only `fetch_status` or the user resolves it. Move publication and target status only through the transition tables in `modules/publishing/domain.py` with a conditional update.
+- Take limits, counting rules and API versions only from `platform_specs`, seeded from reviewed files in `apps/server/seeds/platform_specs` that cite official sources and the date they were verified. Never fill a spec from memory.
+- A platform is usable only when its spec is enabled and the flags `publishing.enabled` and `publishing.<platform>` are on; seeding creates flags disabled and never enables one.
+
 ## Frontend
 
 - Default to Server Components. Add `"use client"` only to leaf components that need it.

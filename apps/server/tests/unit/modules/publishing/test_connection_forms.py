@@ -74,7 +74,7 @@ def test_views_are_sorted_and_copy_the_descriptor_without_inventing_fields() -> 
 
 
 async def test_the_route_returns_camel_case_field_help_and_never_a_credential(client: AsyncClient) -> None:
-    response = await client.get("/v1/publishing/platforms")
+    response = await client.get("/v1/publishing/connection-forms")
 
     assert response.status_code == 200
     items = {item["platform"]: item for item in response.json()["items"]}

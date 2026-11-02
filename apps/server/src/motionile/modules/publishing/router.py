@@ -42,12 +42,12 @@ STATE_PARAMETER_CHARS = 256
 
 
 @publishing_router.get(
-    "/platforms",
+    "/connection-forms",
     response_model=PlatformConnectionList,
     status_code=status.HTTP_200_OK,
     summary="List the platforms that can be connected and the fields an API-key platform asks for",
 )
-async def list_connectable_platforms(user_id: CurrentUserIdDep) -> PlatformConnectionList:
+async def list_connection_forms(user_id: CurrentUserIdDep) -> PlatformConnectionList:
     del user_id
     return PlatformConnectionList(items=connection_views(provider_registry))
 

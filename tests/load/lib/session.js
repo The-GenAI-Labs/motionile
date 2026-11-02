@@ -36,16 +36,17 @@ export function remember(session, response) {
 }
 
 export function send(session, method, path, body, options = {}) {
+  const params = {
+    headers: headersOf(session, options.headers),
+    redirects: 0,
+    tags: { name: options.name || path },
+  };
+  if (options.timeout !== undefined) params.timeout = options.timeout;
   const response = http.request(
     method,
     api + path,
     body === undefined ? null : JSON.stringify(body),
-    {
-      headers: headersOf(session, options.headers),
-      redirects: 0,
-      timeout: options.timeout,
-      tags: { name: options.name || path },
-    },
+    params,
   );
   remember(session, response);
   return response;

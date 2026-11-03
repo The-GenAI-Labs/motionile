@@ -7,7 +7,14 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.schemas import ResponseModel
-from motionile.modules.publishing.domain import GLOBAL_PUBLISHING_FLAG, ConnectionKind, ContentKind, Platform
+from motionile.modules.media import Aspect
+from motionile.modules.publishing.domain import (
+    GLOBAL_PUBLISHING_FLAG,
+    ConnectionKind,
+    ContentKind,
+    CountingMethod,
+    Platform,
+)
 from motionile.modules.publishing.models import PlatformSpec
 from motionile.modules.publishing.providers import DEFAULT_VARIANT, ProviderRegistry
 from motionile.modules.publishing.repository import PublishingStore
@@ -26,6 +33,15 @@ class PlatformView(ResponseModel):
     variants: list[str]
     selects_account: bool
     verified_on: date | None = None
+    aspects: list[Aspect]
+    min_duration_ms: int | None = None
+    max_duration_ms: int | None = None
+    max_size_bytes: int | None = None
+    caption_max_chars: int | None = None
+    title_max_chars: int | None = None
+    hashtag_max: int | None = None
+    counting_method: CountingMethod | None = None
+    required_settings: list[str]
 
 
 class PlatformListView(ResponseModel):
@@ -86,4 +102,13 @@ class PlatformCatalog:
             variants=list(descriptor.variants) if descriptor is not None else [DEFAULT_VARIANT],
             selects_account=descriptor.selects_account if descriptor is not None else False,
             verified_on=verified_on(spec),
+            aspects=[Aspect(aspect) for aspect in spec.aspects] if spec is not None else [],
+            min_duration_ms=spec.min_duration_ms if spec is not None else None,
+            max_duration_ms=spec.max_duration_ms if spec is not None else None,
+            max_size_bytes=spec.max_size_bytes if spec is not None else None,
+            caption_max_chars=spec.caption_max_chars if spec is not None else None,
+            title_max_chars=spec.title_max_chars if spec is not None else None,
+            hashtag_max=spec.hashtag_max if spec is not None else None,
+            counting_method=CountingMethod(spec.counting_method) if spec is not None else None,
+            required_settings=list(spec.required_settings) if spec is not None else [],
         )

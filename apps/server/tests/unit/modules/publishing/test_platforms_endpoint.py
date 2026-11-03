@@ -13,9 +13,10 @@ from tests.fakes.publishing import USER
 from motionile.core.errors import register_exception_handlers
 from motionile.core.openapi import operation_id
 from motionile.modules.auth import enforce_csrf
+from motionile.modules.media import Aspect
 from motionile.modules.publishing import publishing_platforms_router
 from motionile.modules.publishing.dependencies import get_current_user_id
-from motionile.modules.publishing.domain import Platform
+from motionile.modules.publishing.domain import CountingMethod, Platform
 from motionile.modules.publishing.platform_catalog import PlatformCatalog
 from motionile.modules.publishing.providers.fake import register_fake_provider
 from motionile.modules.publishing.publication_dependencies import get_platform_catalog
@@ -68,6 +69,37 @@ async def test_every_platform_is_listed_with_its_real_availability(rig: Publicat
     assert not by_platform[Platform.YOUTUBE].selects_account
 
 
+async def test_the_listing_exposes_the_limits_stored_in_the_specs(rig: PublicationRig) -> None:
+    rig.world.specs["youtube"].caption_max_chars = 4_321
+    rig.world.specs["youtube"].hashtag_max = 12
+    rig.world.specs["youtube"].counting_method = "bytes"
+    rig.world.specs["youtube"].required_settings = ["privacy_status"]
+    rig.world.specs["youtube"].min_duration_ms = 1_000
+
+    listing = await catalog_for(rig).list_platforms(USER)
+
+    youtube = next(item for item in listing.items if item.platform is Platform.YOUTUBE)
+    assert youtube.aspects == [Aspect.LANDSCAPE, Aspect.PORTRAIT]
+    assert youtube.caption_max_chars == 4_321
+    assert youtube.title_max_chars == 100
+    assert youtube.hashtag_max == 12
+    assert youtube.counting_method is CountingMethod.BYTES
+    assert youtube.required_settings == ["privacy_status"]
+    assert youtube.min_duration_ms == 1_000
+    assert youtube.max_duration_ms == 120_000
+    assert youtube.max_size_bytes == 1_000_000_000
+
+
+async def test_a_platform_without_a_spec_row_lists_no_limits(rig: PublicationRig) -> None:
+    listing = await catalog_for(rig).list_platforms(USER)
+
+    tiktok = next(item for item in listing.items if item.platform is Platform.TIKTOK)
+    assert tiktok.aspects == []
+    assert tiktok.caption_max_chars is None
+    assert tiktok.counting_method is None
+    assert tiktok.required_settings == []
+
+
 async def test_a_disabled_spec_or_a_flag_that_is_off_makes_the_platform_unavailable(rig: PublicationRig) -> None:
     rig.world.specs["youtube"].is_enabled = False
     rig.harness.gate.enabled.discard(Platform.DEVTO.flag_key)
@@ -116,5 +148,14 @@ async def test_the_route_is_get_platforms_with_camel_case_and_no_secrets(client:
         "variants",
         "selectsAccount",
         "verifiedOn",
+        "aspects",
+        "minDurationMs",
+        "maxDurationMs",
+        "maxSizeBytes",
+        "captionMaxChars",
+        "titleMaxChars",
+        "hashtagMax",
+        "countingMethod",
+        "requiredSettings",
     }
     assert "client" not in json.dumps(response.json()).lower()

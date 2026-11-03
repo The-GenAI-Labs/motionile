@@ -99,6 +99,42 @@ async def test_the_threads_callbacks_are_verified_with_the_threads_secret(api: P
     assert await statuses(api) == {"facebook": "active", "instagram": "active", "threads": "disconnected"}
 
 
+async def test_a_threads_delete_receipt_is_readable_by_its_code_and_names_threads_as_the_source(
+    api: PublishingApi,
+) -> None:
+    await connected(api)
+
+    receipt = await post_signed(api.anonymous, "threads/delete", signed(api, THREADS_USER, THREADS_APP_SECRET))
+
+    body = receipt.json()
+    assert receipt.status_code == 200, receipt.text
+    assert set(body) == {"url", "confirmation_code"}
+    assert body["url"].endswith(f"/legal/data-deletion?code={body['confirmation_code']}")
+    status = await api.anonymous.get(f"/v1/publishing/callbacks/data-deletion/{body['confirmation_code']}")
+    assert status.status_code == 200, status.text
+    assert (status.json()["status"], status.json()["source"], status.json()["accountsRemoved"]) == (
+        "completed",
+        "threads",
+        1,
+    )
+    assert status.json()["confirmationCode"] == body["confirmation_code"]
+
+
+async def test_two_deletion_requests_keep_separate_codes_and_sources(api: PublishingApi) -> None:
+    await connected(api)
+
+    meta = (await post_signed(api.anonymous, "meta/data-deletion", signed(api, META_USER, APP_SECRET))).json()
+    threads = (await post_signed(api.anonymous, "threads/delete", signed(api, THREADS_USER, THREADS_APP_SECRET))).json()
+
+    assert meta["confirmation_code"] != threads["confirmation_code"]
+    sources = {}
+    for name, body in (("meta", meta), ("threads", threads)):
+        status = await api.anonymous.get(f"/v1/publishing/callbacks/data-deletion/{body['confirmation_code']}")
+        assert status.status_code == 200, status.text
+        sources[name] = status.json()["source"]
+    assert sources == {"meta": "meta", "threads": "threads"}
+
+
 @pytest.mark.parametrize("path", ["meta/deauthorize", "meta/data-deletion"])
 async def test_a_tampered_signature_is_refused_and_changes_nothing(api: PublishingApi, path: str) -> None:
     await connected(api)

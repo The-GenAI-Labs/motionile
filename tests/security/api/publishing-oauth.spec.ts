@@ -432,10 +432,11 @@ test.describe("platform callbacks", () => {
     );
 
     expect(response.status(), await response.text()).toBe(200);
-    const receipt = (await response.json()) as { url: string; confirmationCode: string };
+    const receipt = (await response.json()) as { url: string; confirmation_code: string };
+    expect(receipt.confirmation_code).toMatch(/^[A-Za-z0-9_-]{6,128}$/);
     expect(new URL(receipt.url).pathname).toContain("/legal/data-deletion");
     const status = await request.get(
-      `${API_BASE_URL}${CALLBACK_ROOT}/data-deletion/${receipt.confirmationCode}`,
+      `${API_BASE_URL}${CALLBACK_ROOT}/data-deletion/${receipt.confirmation_code}`,
     );
     expect(status.status()).toBe(200);
     expect(((await status.json()) as { status: string }).status).toBe("completed");

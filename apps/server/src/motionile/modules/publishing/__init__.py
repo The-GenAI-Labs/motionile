@@ -1,4 +1,9 @@
 from motionile.modules.publishing.admin_router import publishing_admin_router
+from motionile.modules.publishing.callbacks_router import callbacks_router as publishing_callbacks_router
+from motionile.modules.publishing.captions_factory import article_service_for, caption_service_for
+from motionile.modules.publishing.captions_material import JobRef
+from motionile.modules.publishing.captions_router import captions_router as publishing_captions_router
+from motionile.modules.publishing.captions_service import ArticleService, CaptionService
 from motionile.modules.publishing.counting import count_text, exceeds
 from motionile.modules.publishing.dependencies import AccountsServiceDep, SpecsServiceDep
 from motionile.modules.publishing.domain import (
@@ -57,6 +62,7 @@ from motionile.modules.publishing.models import (
     PublicationTarget,
 )
 from motionile.modules.publishing.monitor_router import publishing_monitor_router
+from motionile.modules.publishing.platforms_router import publishing_platforms_router
 from motionile.modules.publishing.publication_dependencies import (
     AdminPublishingDep,
     PublicationsServiceDep,
@@ -96,6 +102,8 @@ __all__ = [
     "AccountsService",
     "AccountsServiceDep",
     "AdminPublishingDep",
+    "ArticleService",
+    "CaptionService",
     "ConnectedAccount",
     "ConnectionKind",
     "ContentKind",
@@ -104,6 +112,7 @@ __all__ = [
     "CredentialsUnreadableError",
     "InvalidTransitionError",
     "JobNotPublishableError",
+    "JobRef",
     "Platform",
     "PlatformNotConfiguredError",
     "PlatformNotEnabledError",
@@ -136,8 +145,10 @@ __all__ = [
     "TargetResolution",
     "TargetStatus",
     "accounts_service_for",
+    "article_service_for",
     "can_move_publication",
     "can_move_target",
+    "caption_service_for",
     "count_text",
     "derive_publication_status",
     "exceeds",
@@ -145,7 +156,10 @@ __all__ = [
     "load_spec_directory",
     "publications_router",
     "publishing_admin_router",
+    "publishing_callbacks_router",
+    "publishing_captions_router",
     "publishing_monitor_router",
+    "publishing_platforms_router",
     "publishing_router",
     "require_publication_transition",
     "require_target_transition",

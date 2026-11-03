@@ -43,7 +43,10 @@ from motionile.modules.prompts import admin_prompts_router
 from motionile.modules.publishing import (
     publications_router,
     publishing_admin_router,
+    publishing_callbacks_router,
+    publishing_captions_router,
     publishing_monitor_router,
+    publishing_platforms_router,
     publishing_router,
 )
 from motionile.modules.skills import admin_skills_router, skills_router, styles_router
@@ -87,8 +90,11 @@ def build_v1_router(*, include_test_routes: bool) -> APIRouter:
     router.include_router(memory_router)
     router.include_router(publishing_router)
     router.include_router(publishing_admin_router)
+    router.include_router(publishing_callbacks_router)
+    router.include_router(publishing_captions_router)
     router.include_router(publishing_monitor_router)
     router.include_router(publications_router)
+    router.include_router(publishing_platforms_router)
     router.include_router(knowledge_router)
     router.include_router(access_admin_router)
     router.include_router(admin_insights_router)

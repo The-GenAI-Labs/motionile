@@ -3,8 +3,8 @@
 import { Loader2Icon, RotateCcwIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { PublicationFailure } from "@/features/publishing/components/publications/publication-failure";
 import { useRetryTarget } from "@/features/publishing/hooks/use-publication-actions";
-import { publicationErrorMessage } from "@/features/publishing/publication-errors";
 
 interface RetryTargetButtonProps {
   publicationId: string;
@@ -41,11 +41,7 @@ export function RetryTargetButton({
       <p className="text-xs text-muted-foreground">
         Retrying reserves the credits for this post again. They are charged only if it is published.
       </p>
-      {retry.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {publicationErrorMessage(retry.error)}
-        </p>
-      ) : null}
+      {retry.isError ? <PublicationFailure error={retry.error} /> : null}
     </div>
   );
 }

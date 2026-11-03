@@ -26,8 +26,8 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { PublicationFailure } from "@/features/publishing/components/publications/publication-failure";
 import { useResolveTarget } from "@/features/publishing/hooks/use-publication-actions";
-import { publicationErrorMessage } from "@/features/publishing/publication-errors";
 import {
   POST_LINK_MAX_CHARS,
   resolveFormSchema,
@@ -99,11 +99,7 @@ function ResolveForm({
             </FormItem>
           )}
         />
-        {failure === null ? null : (
-          <p role="alert" className="text-sm text-destructive">
-            {publicationErrorMessage(failure)}
-          </p>
-        )}
+        {failure === null ? null : <PublicationFailure error={failure} />}
         <div className="space-y-2 rounded-lg border bg-surface p-3 text-sm text-subtle-foreground">
           <p>
             {`If the post is not on ${platformName}, retry instead. Retrying reserves the credits for this post again.`}

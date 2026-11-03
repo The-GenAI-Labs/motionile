@@ -291,6 +291,24 @@ describe("retrying a failed post", () => {
     expect(await screen.findByText("You need 7 more credits to try this again.")).toBeVisible();
   });
 
+  it("shows the amounts when a retry is refused for credits", async () => {
+    api.retryTarget.mockRejectedValue(
+      problem("insufficient_credits", 402, { available: 5, required: 12, shortfall: 7 }),
+    );
+    await open();
+
+    await userEvent.click(screen.getByRole("button", { name: "Retry YouTube" }));
+
+    const text = await screen.findByText("You need 7 more credits to try this again.");
+    const failure = text.closest('[role="alert"]');
+    expect(failure).toHaveTextContent("Needed to reserve12");
+    expect(failure).toHaveTextContent("Available5");
+    expect(failure).toHaveTextContent("Short by7");
+    expect(
+      within(failure as HTMLElement).getByRole("link", { name: "Buy credits" }),
+    ).toHaveAttribute("href", "/billing/credits");
+  });
+
   it("reuses the key after a temporary failure and renews it after a refusal", async () => {
     api.retryTarget
       .mockRejectedValueOnce(problem("service_unavailable", 503))
@@ -448,6 +466,22 @@ describe("resolving an unknown outcome", () => {
       );
     });
     expect(await within(card("YouTube · Explainers Channel")).findByText("Pending")).toBeVisible();
+  });
+
+  it("shows the amounts in the dialog when retrying is refused for credits", async () => {
+    api.resolveTarget.mockRejectedValue(
+      problem("insufficient_credits", 402, { available: 3, required: 12, shortfall: 9 }),
+    );
+    const dialog = await openDialog();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Retry publishing" }));
+
+    const text = await within(dialog).findByText("You need 9 more credits to try this again.");
+    const failure = text.closest('[role="alert"]');
+    expect(failure).toHaveTextContent("Needed to reserve12");
+    expect(failure).toHaveTextContent("Available3");
+    expect(failure).toHaveTextContent("Short by9");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("keeps the dialog open and explains a refusal", async () => {

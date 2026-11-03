@@ -1,5 +1,6 @@
 import { publishingErrorMessage } from "@/features/publishing/errors";
 import { ApiError } from "@/lib/api/api-error";
+import { formatCredits } from "@/lib/utils/format";
 
 export const publicationGuidance: Readonly<Record<string, string>> = {
   publication_not_found: "This publication does not exist, or it belongs to another account.",
@@ -18,12 +19,43 @@ export const publicationGuidance: Readonly<Record<string, string>> = {
   service_unavailable: "The service is temporarily unavailable. Please try again.",
 };
 
+export interface CreditAmounts {
+  available: number;
+  required: number;
+  shortfall: number;
+}
+
+const wholeNumber = (value: unknown): number | null =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+
+export const insufficientCreditsOf = (error: unknown): CreditAmounts | null => {
+  const normalized = ApiError.from(error);
+  if (normalized.code !== "insufficient_credits") {
+    return null;
+  }
+  const available = wholeNumber(normalized.extensions["available"]);
+  const required = wholeNumber(normalized.extensions["required"]);
+  const shortfall = wholeNumber(normalized.extensions["shortfall"]);
+  if (available === null || required === null) {
+    return null;
+  }
+  return { available, required, shortfall: shortfall ?? Math.max(0, required - available) };
+};
+
+export const creditShortfall = (error: unknown): number | null => {
+  const amounts = insufficientCreditsOf(error);
+  if (amounts !== null) {
+    return amounts.shortfall;
+  }
+  return wholeNumber(ApiError.from(error).extensions["shortfall"]);
+};
+
 export const publicationErrorMessage = (error: unknown): string => {
   const normalized = ApiError.from(error);
   if (normalized.code === "insufficient_credits") {
-    const shortfall = normalized.extensions["shortfall"];
-    return typeof shortfall === "number" && shortfall > 0
-      ? `You need ${String(shortfall)} more credits to try this again.`
+    const shortfall = creditShortfall(error);
+    return shortfall !== null && shortfall > 0
+      ? `You need ${formatCredits(shortfall)} more credits to try this again.`
       : "You do not have enough credits to try this again.";
   }
   return publicationGuidance[normalized.code] ?? publishingErrorMessage(error);

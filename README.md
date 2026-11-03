@@ -118,7 +118,8 @@ Work on `phase-<n>/<slug>` or `feat/<slug>` branches cut from `develop`. Commits
 - [`docs/db/conventions.md`](docs/db/conventions.md): database conventions
 - [`docs/infrastructure.md`](docs/infrastructure.md): AWS, Vercel and Neon topology and the deployment flow
 - [`docs/billing.md`](docs/billing.md): credits, products, Razorpay flows, failure handling, alerts and scheduled tasks
-- [`docs/runbooks/`](docs/runbooks/): step-by-step setup, deployment, operations, backups, secret rotation, platform applications, [Razorpay setup and go-live](docs/runbooks/razorpay-setup.md) and [billing operations](docs/runbooks/billing-operations.md)
+- [`docs/publishing.md`](docs/publishing.md): publishing to twelve platforms, accounts, the publication engine and the per-platform matrix
+- [`docs/runbooks/`](docs/runbooks/): step-by-step setup, deployment, operations, backups, secret rotation, platform applications, [Razorpay setup and go-live](docs/runbooks/razorpay-setup.md) and [billing operations](docs/runbooks/billing-operations.md), [publishing operations](docs/runbooks/publishing-operations.md) and [publishing smoke tests](docs/runbooks/publishing-smoke.md)
 - [`AGENTS.md`](AGENTS.md): rules for coding agents and contributors
 
 ### Auth frontend development

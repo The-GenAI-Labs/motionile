@@ -327,4 +327,4 @@ def test_a_host_may_have_sixteen_labels_and_no_more() -> None:
     seventeen = ".".join(["a"] * 16 + ["example.com/x"])
 
     assert find_urls(sixteen) == [(0, len(sixteen))]
-    assert find_urls(seventeen) == [(2, len(seventeen))]
+    assert find_urls(seventeen) == []

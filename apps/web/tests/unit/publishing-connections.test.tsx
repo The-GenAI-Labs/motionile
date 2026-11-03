@@ -9,9 +9,9 @@ import { ApiError } from "@/lib/api/api-error";
 
 import {
   account,
-  allFlagsOn,
   devtoAccount,
   expiredLinkedIn,
+  platformsView,
   SELECTION_ID,
   selectionView,
   YOUTUBE_ACCOUNT_ID,
@@ -27,15 +27,12 @@ const publishingApi = vi.hoisted(() => ({
   getSelection: vi.fn(),
   chooseSelection: vi.fn(),
 }));
-const platformApi = vi.hoisted(() => ({ evaluatedFlags: vi.fn() }));
+const platformsApi = vi.hoisted(() => ({ listPlatforms: vi.fn() }));
 const navigation = vi.hoisted(() => ({ replace: vi.fn() }));
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
 vi.mock("@/features/publishing/api/publishing.api", () => publishingApi);
-vi.mock("@/features/platform/api/platform.api", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  ...platformApi,
-}));
+vi.mock("@/features/publishing/api/platforms.api", () => platformsApi);
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: navigation.replace }),
 }));
@@ -49,7 +46,7 @@ const assign = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal("location", { assign });
-  platformApi.evaluatedFlags.mockResolvedValue(allFlagsOn);
+  platformsApi.listPlatforms.mockResolvedValue(platformsView());
   publishingApi.listAccounts.mockResolvedValue({ items: [], nextCursor: null });
 });
 
@@ -86,7 +83,7 @@ describe("platform groups", () => {
     ).toBeEnabled();
   });
 
-  it("shows Coming soon, and no connect button, for platforms whose flag is off", async () => {
+  it("shows Coming soon, and no connect button, for platforms the server marks unavailable", async () => {
     await open();
 
     const tiktok = within(card("TikTok"));
@@ -95,10 +92,8 @@ describe("platform groups", () => {
     expect(within(card("YouTube")).queryByText("Coming soon")).not.toBeInTheDocument();
   });
 
-  it("shows Coming soon everywhere while the global publishing flag is off", async () => {
-    platformApi.evaluatedFlags.mockResolvedValue({
-      flags: { ...allFlagsOn.flags, "publishing.enabled": false },
-    });
+  it("shows Coming soon everywhere while the server marks every platform unavailable", async () => {
+    platformsApi.listPlatforms.mockResolvedValue(platformsView([]));
     await open();
 
     expect(screen.getAllByText("Coming soon")).toHaveLength(12);
@@ -106,7 +101,7 @@ describe("platform groups", () => {
   });
 
   it("offers a retry when the availability cannot be loaded", async () => {
-    platformApi.evaluatedFlags.mockRejectedValueOnce(problem("service_unavailable", 503));
+    platformsApi.listPlatforms.mockRejectedValueOnce(problem("service_unavailable", 503));
     renderWithQuery(<ConnectionsManager callback={null} />);
 
     const alert = await screen.findByRole("alert");

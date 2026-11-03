@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 MAX_SIGNED_REQUEST_CHARS: Final = 8192
 ALGORITHM: Final = "HMAC-SHA256"
 CLOCK_SKEW: Final = timedelta(minutes=5)
-DEFAULT_MAX_AGE: Final = timedelta(hours=24)
+DEFAULT_MAX_AGE: Final = timedelta(minutes=15)
 USER_ID_CHARS: Final = frozenset("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_-")
 MAX_USER_ID_CHARS: Final = 64
 URL_SAFE_TO_STANDARD: Final = str.maketrans("-_", "+/")
@@ -36,7 +36,7 @@ class SignedPayload(BaseModel):
 @dataclass(frozen=True, slots=True)
 class VerifiedRequest:
     user_id: str
-    issued_at: datetime | None
+    issued_at: datetime
     secret_index: int
 
 
@@ -71,14 +71,22 @@ def check_user_id(user_id: str) -> None:
         raise SignedRequestError("invalid_user_id")
 
 
-def check_times(payload: SignedPayload, now: datetime, max_age: timedelta) -> datetime | None:
-    issued_at = datetime.fromtimestamp(payload.issued_at, UTC) if payload.issued_at else None
-    if issued_at is not None:
-        if issued_at > now + CLOCK_SKEW:
-            raise SignedRequestError("issued_in_the_future")
-        if now - issued_at > max_age:
-            raise SignedRequestError("replay_window_exceeded")
-    if payload.expires and datetime.fromtimestamp(payload.expires, UTC) + CLOCK_SKEW < now:
+def instant_of(timestamp: int) -> datetime:
+    try:
+        return datetime.fromtimestamp(timestamp, UTC)
+    except (OverflowError, OSError, ValueError):
+        raise SignedRequestError("timestamp_out_of_range") from None
+
+
+def check_times(payload: SignedPayload, now: datetime, max_age: timedelta) -> datetime:
+    if payload.issued_at is None:
+        raise SignedRequestError("missing_issued_at")
+    issued_at = instant_of(payload.issued_at)
+    if issued_at > now + CLOCK_SKEW:
+        raise SignedRequestError("issued_in_the_future")
+    if now - issued_at > max_age:
+        raise SignedRequestError("replay_window_exceeded")
+    if payload.expires and instant_of(payload.expires) + CLOCK_SKEW < now:
         raise SignedRequestError("expired")
     return issued_at
 

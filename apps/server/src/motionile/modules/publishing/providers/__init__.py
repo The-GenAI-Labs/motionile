@@ -41,6 +41,7 @@ from motionile.modules.publishing.providers.errors import (
     failure_from_response,
     parse_retry_after,
 )
+from motionile.modules.publishing.providers.external_urls import safe_external_url
 from motionile.modules.publishing.providers.facebook import FacebookProvider
 from motionile.modules.publishing.providers.ghost import GhostProvider
 from motionile.modules.publishing.providers.hashnode import HashnodeProvider
@@ -117,4 +118,5 @@ __all__ = [
     "normalize_site_url",
     "parse_retry_after",
     "provider_registry",
+    "safe_external_url",
 ]

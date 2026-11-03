@@ -1,4 +1,6 @@
+import { platformList } from "@/features/publishing/platforms";
 import type {
+  Platform,
   PublishingAccount,
   SelectionView,
 } from "@/features/publishing/types/publishing.types";
@@ -75,15 +77,25 @@ export const selectionView = (overrides: Partial<SelectionView> = {}): Selection
   ...overrides,
 });
 
-export const allFlagsOn = {
-  flags: {
-    "publishing.enabled": true,
-    "publishing.youtube": true,
-    "publishing.devto": true,
-    "publishing.linkedin": true,
-    "publishing.facebook": true,
-    "publishing.wordpress": true,
-    "publishing.ghost": true,
-    "publishing.hashnode": true,
-  },
-};
+export const AVAILABLE_PLATFORMS: readonly Platform[] = [
+  "youtube",
+  "devto",
+  "linkedin",
+  "facebook",
+  "wordpress",
+  "ghost",
+  "hashnode",
+];
+
+export const platformsView = (available: readonly Platform[] = AVAILABLE_PLATFORMS) => ({
+  items: platformList.map((platform) => ({
+    platform: platform.id,
+    displayName: platform.name,
+    kind: platform.kind === "blog" ? "article" : "video",
+    connection: platform.method,
+    selectsAccount: false,
+    variants: platform.variants.map((variant) => variant.id),
+    available: available.includes(platform.id),
+    verifiedOn: "2026-11-02",
+  })),
+});

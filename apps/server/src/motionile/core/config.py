@@ -739,6 +739,7 @@ class PublishingSettings(GroupSettings):
 
     oauth_redirect_base: OptionalText = None
     test_origins: Annotated[tuple[str, ...], NoDecode] = ()
+    fake_providers: bool = False
     graph_api_version: str = Field(default="v26.0", pattern=GRAPH_API_VERSION_PATTERN)
     youtube_api_audited: bool = False
     tiktok_api_audited: bool = False
@@ -885,6 +886,10 @@ class Settings(BaseModel):
             self.app.env not in TEST_ROUTE_ENVIRONMENTS or self.app.providers_mode is not ProvidersMode.FAKE
         ):
             raise ValueError("PUBLISHING_TEST_ORIGINS requires local or CI with fake providers")
+        if self.publishing.fake_providers and (
+            self.app.env not in TEST_ROUTE_ENVIRONMENTS or self.app.providers_mode is not ProvidersMode.FAKE
+        ):
+            raise ValueError("PUBLISHING_FAKE_PROVIDERS requires local or CI with fake providers")
         if (
             "provider" in self.search.model_fields_set
             and self.search.provider == "fake"

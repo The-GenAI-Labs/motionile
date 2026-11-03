@@ -139,6 +139,26 @@ def test_test_origins_are_accepted_only_in_local_or_ci_with_fake_providers() -> 
             )
 
 
+def test_fake_providers_are_accepted_only_in_local_or_ci_with_fake_providers() -> None:
+    accepted = Settings(
+        app=AppSettings(env=AppEnv.LOCAL, providers_mode=ProvidersMode.FAKE),
+        publishing=PublishingSettings(fake_providers=True),
+    )
+
+    assert accepted.publishing.fake_providers is True
+    assert PublishingSettings().fake_providers is False
+    for env, mode in (
+        (AppEnv.CI, ProvidersMode.LIVE),
+        (AppEnv.LOCAL, ProvidersMode.LIVE),
+        (AppEnv.STAGING, ProvidersMode.LIVE),
+    ):
+        with pytest.raises(ValueError, match="PUBLISHING_FAKE_PROVIDERS"):
+            Settings(
+                app=AppSettings(env=env, providers_mode=mode),
+                publishing=PublishingSettings(fake_providers=True),
+            )
+
+
 def test_the_environment_is_read_with_the_publishing_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PUBLISHING_TEST_ORIGINS", "http://a:1, http://b:2")
     monkeypatch.setenv("PUBLISHING_TIKTOK_CLIENT_KEY", "key")
@@ -202,10 +222,11 @@ def parameter_rows() -> dict[str, list[str]]:
 def test_the_parameter_catalog_lists_every_deployed_publishing_variable_as_an_optional_owner_parameter() -> None:
     rows = parameter_rows()
 
-    for name in PUBLISHING_VARIABLES - {"PUBLISHING_TEST_ORIGINS"}:
+    for name in PUBLISHING_VARIABLES - {"PUBLISHING_TEST_ORIGINS", "PUBLISHING_FAKE_PROVIDERS"}:
         assert len(rows[name]) == 4, name
         assert rows[name][1:3] == ["owner", "no"], name
     assert "PUBLISHING_TEST_ORIGINS" not in rows
+    assert "PUBLISHING_FAKE_PROVIDERS" not in rows
 
 
 def test_the_compose_files_pass_the_publishing_variables_to_the_application() -> None:
@@ -215,4 +236,5 @@ def test_the_compose_files_pass_the_publishing_variables_to_the_application() ->
     for name in PUBLISHING_VARIABLES:
         assert f"{name}: ${{{name}:-}}" in base
     assert 'PUBLISHING_TEST_ORIGINS: ""' in production
+    assert 'PUBLISHING_FAKE_PROVIDERS: "false"' in production
     assert "*publishing-environment" in base

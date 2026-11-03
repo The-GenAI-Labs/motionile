@@ -73,8 +73,7 @@ def fake_world_for(resources: Resources) -> FakeWorld:
 
 
 def registry_for(resources: Resources) -> ProviderRegistry:
-    settings = resources.settings
-    if not (settings.is_fake_providers and settings.test_routes_enabled):
+    if not resources.settings.publishing.fake_providers:
         return provider_registry
     return resources.shared_instance(
         "publishing.fake_registry",

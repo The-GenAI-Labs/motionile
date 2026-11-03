@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from motionile.modules.publishing import CountingMethod
@@ -287,3 +289,42 @@ def test_post_with_long_url_fits_when_text_plus_fixed_length_is_within_limit() -
 @pytest.mark.unit
 def test_hashtags_and_mentions_count_as_plain_text() -> None:
     assert count_x_weighted("#motionile @someone") == len("#motionile @someone")
+
+
+ADVERSARIAL_UNITS = {
+    "dotted_letters": "a.",
+    "accented_letters": "\u00e9",
+    "dotted_digits": "a.1",
+    "hyphenated_letters": "\u00e9-",
+    "wide_labels": "\u0663" * 62 + ".",
+}
+ADVERSARIAL_CHARS = 20_000
+TIME_BUDGET_SECONDS = 5.0
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("case", ADVERSARIAL_UNITS)
+def test_hostile_host_shapes_are_scanned_in_bounded_time(case: str) -> None:
+    unit = ADVERSARIAL_UNITS[case]
+    text = unit * (ADVERSARIAL_CHARS // len(unit))
+
+    started = time.process_time()
+    find_urls(text)
+    count_x_weighted(text)
+
+    assert time.process_time() - started < TIME_BUDGET_SECONDS
+
+
+@pytest.mark.unit
+def test_a_host_label_may_have_sixty_three_characters_and_no_more() -> None:
+    assert find_urls(f"{'a' * 63}.com/x") == [(0, 63 + len(".com/x"))]
+    assert find_urls(f"{'a' * 64}.com/x") == []
+
+
+@pytest.mark.unit
+def test_a_host_may_have_sixteen_labels_and_no_more() -> None:
+    sixteen = ".".join(["a"] * 15 + ["example.com/x"])
+    seventeen = ".".join(["a"] * 16 + ["example.com/x"])
+
+    assert find_urls(sixteen) == [(0, len(sixteen))]
+    assert find_urls(seventeen) == [(2, len(seventeen))]

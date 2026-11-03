@@ -174,7 +174,7 @@ A publication is a small graph ([ADR 0046](adr/0046-dependency-ordering-for-embe
 - If it failed, was cancelled, stayed `unknown` or is not part of the publication, the runner calls `ShareLinks.ensure` and embeds the public share page of the job (source `share`), created with the owner's indexing choice (`shareAllowIndexing`). The result is stored in the `embed` section of the target state and the blog is published.
 - `canonicalUrl` is the explicit value, or the share page when `canonicalToShare` is true.
 
-Embed formats: Dev.to uses the `embed` liquid tag on a `youtube.com/watch?v=` address (other addresses become plain links); Ghost an HTML card with a `youtube-nocookie` iframe; WordPress a core embed block (or a link with `embed_style` `link`); Hashnode a Markdown link by default; Blogger an `iframe` followed by a plain watch link.
+Embed formats: the generated article carries a marker where the video goes, and the runner replaces it (`article_embed.py`) with the embed of the target platform before the provider sends the article. A native embed needs a YouTube address and `embed_style` other than `link`: Dev.to uses the `embed` liquid tag on a `youtube.com/watch?v=` address, Ghost an embed card with a YouTube iframe, WordPress a core embed block, Blogger an `iframe` (followed by a plain watch link), and Hashnode the `%[url]` form only when `embed_style` is `native`. Any other address, such as the share page, and `embed_style` `link` give a plain "Watch the video" link. Providers apply the same rules when an article arrives without the marker.
 
 ## 9. State machines
 

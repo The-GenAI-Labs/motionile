@@ -27,6 +27,8 @@ from motionile.modules.publishing.domain import CountingMethod
 
 X_MAX_WEIGHTED_LENGTH = 280
 X_URL_LENGTH = 23
+MAX_LABEL_INNER_CHARS = 62
+MAX_HOST_LABELS = 16
 X_DEFAULT_WEIGHT = 2
 X_NARROW_WEIGHT = 1
 MIN_EMOJI_SEQUENCE_LENGTH = 2
@@ -216,7 +218,8 @@ _TLD_PATTERN = re.compile(f"(?:{GENERIC_TLD_PATTERN}|{COUNTRY_TLD_PATTERN})", re
 _URL_PATTERN = re.compile(
     rf"(?<![{URL_PRECEDING_EXCLUDED}])"
     r"(?P<scheme>https?://)?"
-    r"(?P<host>(?:[^\W_](?:[\w-]*[^\W_])?\.)+(?P<tld>xn--[a-z0-9-]{2,59}|[^\W\d_]{2,63}))"
+    rf"(?P<host>(?:[^\W_](?:[\w-]{{1,{MAX_LABEL_INNER_CHARS}}}+(?<=[^\W_]))?\.){{1,{MAX_HOST_LABELS}}}"
+    r"(?P<tld>xn--[a-z0-9-]{2,59}|[^\W\d_]{2,63}))"
     r"(?![\w@])"
     r"(?P<port>:\d{1,5}(?!\d))?"
     rf"(?P<path>[/?#][^\s<>\"{_excluded_class(URL_PATH_EXCLUDED_RANGES)}]*)?",

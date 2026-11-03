@@ -13,9 +13,13 @@ import * as home from "@/app/(public)/page";
 import * as pricing from "@/app/(public)/pricing/page";
 import { PricingContent } from "@/features/billing/components/pricing-content";
 
+import { renderWithQuery } from "./render-with-query";
+
 const navigation = vi.hoisted(() => ({ params: new URLSearchParams() }));
+const platformsApi = vi.hoisted(() => ({ getDeletionStatus: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => navigation.params }));
+vi.mock("@/features/publishing/api/platforms.api", () => platformsApi);
 
 beforeEach(() => {
   navigation.params = new URLSearchParams();
@@ -186,7 +190,14 @@ describe("public pages", () => {
 
   it("shows the confirmation code from a deletion status link", () => {
     navigation.params = new URLSearchParams({ code: "mo_del_7Gk2-pQ9x" });
-    render(<dataDeletion.default />);
+    platformsApi.getDeletionStatus.mockResolvedValue({
+      accountsRemoved: 2,
+      completedAt: "2026-11-03T10:00:00.000Z",
+      confirmationCode: "mo_del_7Gk2-pQ9x",
+      source: "meta",
+      status: "completed",
+    });
+    renderWithQuery(<dataDeletion.default />);
 
     const status = screen.getByRole("region", { name: "Deletion request status" });
     expect(within(status).getByText("mo_del_7Gk2-pQ9x")).toBeInTheDocument();

@@ -44,8 +44,7 @@ export type Stage =
   | "revoke";
 export type TargetStatus =
   | "pending"
-  | "waiting"
-  | "queued"
+  | "uploading"
   | "publishing"
   | "published"
   | "failed"
@@ -335,6 +334,7 @@ export class PublishingApi {
       kind: FailureKind;
       count?: number;
       retryAfterSeconds?: number;
+      message?: string;
     },
   ): Promise<void> {
     await this.json(

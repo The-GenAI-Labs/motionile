@@ -1,19 +1,26 @@
 "use client";
 
-import { useFlags } from "@/features/platform/hooks/use-flags";
-import { GLOBAL_PUBLISHING_FLAG, platformFlagKey } from "@/features/publishing/platforms";
+import { useQuery } from "@tanstack/react-query";
+
+import { listPlatforms } from "@/features/publishing/api/platforms.api";
+import { publishingKeys } from "@/features/publishing/query-keys";
 import type { Platform } from "@/features/publishing/types/publishing.types";
 
+const AVAILABILITY_STALE_MS = 60_000;
+
 export const usePlatformAvailability = () => {
-  const flags = useFlags();
-  const values = flags.data?.flags;
-  const publishingOn = values?.[GLOBAL_PUBLISHING_FLAG] === true;
+  const platforms = useQuery({
+    queryKey: publishingKeys.platforms(),
+    queryFn: listPlatforms,
+    staleTime: AVAILABILITY_STALE_MS,
+  });
+  const items = platforms.data?.items;
   return {
-    isReady: flags.isSuccess,
-    isError: flags.isError,
-    error: flags.error,
-    refetch: flags.refetch,
+    isReady: platforms.isSuccess,
+    isError: platforms.isError,
+    error: platforms.error,
+    refetch: platforms.refetch,
     isAvailable: (platform: Platform): boolean =>
-      publishingOn && values[platformFlagKey(platform)] === true,
+      items?.find((item) => item.platform === platform)?.available === true,
   };
 };

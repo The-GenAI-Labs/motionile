@@ -31,7 +31,7 @@ Permissions: `publishing.read_all` (admin, super_admin) opens the monitor and st
 
 ## 2. Daily routine
 
-1. Open the monitor with `GET https://<API_DOMAIN>/v1/admin/publishing/publications?problem=unknown` and `?problem=failed` (the console page `/admin/publishing` shows the same data once the admin screens ship). Work through the unknown ones first (section 3).
+1. Open the monitor with `GET https://<API_DOMAIN>/v1/admin/publishing/publications?problem=unknown` and `?problem=failed` (the console page `/admin/publishing` shows the same data, with the specs editor and the statistics). Work through the unknown ones first (section 3).
 2. Read `GET /v1/admin/publishing/statistics?days=7`: success rate, average seconds to publish and credits charged per platform. A platform whose success rate falls well under the others needs section 6 or section 5.
 3. In CloudWatch Logs Insights for `/motionile/<ENV>` ([access-and-operations.md](access-and-operations.md#logs-insights-queries)) check for the alert and the dispatcher:
 

@@ -71,7 +71,8 @@ from motionile.modules.publishing.providers.site_guard import (
     redirected_elsewhere,
     same_origin_endpoint,
     stays_on_site,
-)
+)from motionile.modules.publishing.providers.site_http import pinned_to_site
+
 
 REST_NAMESPACE = "wp/v2"
 LINK_RELATION = re.compile(r"<([^>]+)>\s*;\s*rel=\"?https://api\.w\.org/\"?", re.IGNORECASE)
@@ -381,7 +382,7 @@ class WordpressProvider(PublisherProvider):
         )
 
     async def _advertised_root(self, site: str) -> str | None:
-        response = await self.http.request("HEAD", f"{site}/", headers={"Accept": "text/html"})
+        response = await pinned_to_site(self.http, site).request("HEAD", f"{site}/", headers={"Accept": "text/html"})
         if is_success(response) and not stays_on_site(response.url, site):
             raise redirected_elsewhere(response.url)
         match = LINK_RELATION.search(response.headers.get("link", ""))
@@ -396,7 +397,7 @@ class WordpressProvider(PublisherProvider):
         return resolved
 
     async def _serves_rest_index(self, root: str, site: str) -> bool:
-        response = await self.http.request(
+        response = await pinned_to_site(self.http, site).request(
             "GET", rest_url(root, ""), headers={"Accept": "application/json"}, max_bytes=MAX_INDEX_BYTES
         )
         if is_success(response) and not stays_on_site(response.url, site):
@@ -527,7 +528,7 @@ class WordpressProvider(PublisherProvider):
         return await self._send(link, Outgoing("POST", rest_url(link.root, route), body, headers))
 
     async def _send(self, link: SiteLink, outgoing: Outgoing) -> SafeResponse:
-        response = await self.http.request(
+        response = await pinned_to_site(self.http, link.site).request(
             outgoing.method,
             outgoing.url,
             headers={"Authorization": link.authorization, "Accept": "application/json", **outgoing.headers},

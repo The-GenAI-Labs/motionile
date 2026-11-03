@@ -3969,6 +3969,18 @@
           "platform": {
             "$ref": "#/components/schemas/Platform"
           },
+          "publicationId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicationid"
+          },
           "tone": {
             "anyOf": [
               {
@@ -4505,6 +4517,18 @@
           },
           "platform": {
             "$ref": "#/components/schemas/Platform"
+          },
+          "publicationId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicationid"
           },
           "tone": {
             "anyOf": [
@@ -9380,7 +9404,7 @@
         "type": "string"
       },
       "MarkdownBody": {
-        "maxLength": 100000,
+        "maxLength": 20000,
         "minLength": 1,
         "type": "string"
       },
@@ -10784,6 +10808,10 @@
             "title": "Creditscharged",
             "type": "integer"
           },
+          "creditsUncollected": {
+            "title": "Creditsuncollected",
+            "type": "integer"
+          },
           "failed": {
             "title": "Failed",
             "type": "integer"
@@ -10822,7 +10850,8 @@
           "failed",
           "unknown",
           "cancelled",
-          "creditsCharged"
+          "creditsCharged",
+          "creditsUncollected"
         ],
         "title": "PlatformStatistics",
         "type": "object"
@@ -13891,6 +13920,10 @@
             "title": "Totalcreditscharged",
             "type": "integer"
           },
+          "totalCreditsUncollected": {
+            "title": "Totalcreditsuncollected",
+            "type": "integer"
+          },
           "totalTargets": {
             "title": "Totaltargets",
             "type": "integer"
@@ -13901,7 +13934,8 @@
           "days",
           "platforms",
           "totalTargets",
-          "totalCreditsCharged"
+          "totalCreditsCharged",
+          "totalCreditsUncollected"
         ],
         "title": "StatisticsView",
         "type": "object"
@@ -14634,6 +14668,10 @@
           "aspect": {
             "$ref": "#/components/schemas/Aspect"
           },
+          "heldCredits": {
+            "title": "Heldcredits",
+            "type": "integer"
+          },
           "needsRender": {
             "title": "Needsrender",
             "type": "boolean"
@@ -14666,6 +14704,7 @@
           "platformCredits",
           "renditionCredits",
           "totalCredits",
+          "heldCredits",
           "needsRender"
         ],
         "title": "TargetEstimateView",
@@ -17491,6 +17530,10 @@
             "title": "Availablecredits",
             "type": "integer"
           },
+          "heldCredits": {
+            "title": "Heldcredits",
+            "type": "integer"
+          },
           "targets": {
             "items": {
               "$ref": "#/components/schemas/TargetEstimateView"
@@ -17505,6 +17548,7 @@
         },
         "required": [
           "totalCredits",
+          "heldCredits",
           "availableCredits",
           "affordable",
           "targets"

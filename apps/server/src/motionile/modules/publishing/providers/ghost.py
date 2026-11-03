@@ -74,6 +74,7 @@ from motionile.modules.publishing.providers.site_guard import (
     redirected_elsewhere,
     stays_on_site,
 )
+from motionile.modules.publishing.providers.site_http import pinned_to_site
 
 ADMIN_PATH = "/ghost/api/admin"
 ADMIN_AUDIENCE = "/admin/"
@@ -370,7 +371,7 @@ class GhostProvider(PublisherProvider):
         )
 
     async def _site_info(self, site: str) -> JsonObject:
-        response = await self.http.request(
+        response = await pinned_to_site(self.http, site).request(
             "GET", admin_url(f"{site}{ADMIN_PATH}", "site"), headers={"Accept": "application/json"}
         )
         if is_success(response) and not stays_on_site(response.url, site):
@@ -434,7 +435,7 @@ class GhostProvider(PublisherProvider):
 
     async def _send(self, link: GhostLink, outgoing: Outgoing) -> SafeResponse:
         token = admin_token(link.key, self.clock.now())
-        response = await self.http.request(
+        response = await pinned_to_site(self.http, link.site).request(
             outgoing.method,
             outgoing.url,
             headers={

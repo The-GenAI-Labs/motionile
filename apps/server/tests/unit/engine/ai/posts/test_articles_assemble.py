@@ -1,4 +1,5 @@
 import re
+from dataclasses import replace
 
 import pytest
 from tests.unit.engine.ai.posts.support import CHUNK, CONTEXT, PASSAGE, RecordingGuard, limits, material
@@ -162,7 +163,7 @@ def test_the_title_and_the_excerpt_are_fitted_to_their_limits() -> None:
 
     assert result.draft.title
     assert len(result.draft.title) <= 40
-    assert len(result.draft.excerpt) <= 300
+    assert len(result.draft.summary) <= 300
     assert {issue.code.value for issue in result.issues} == {"title_too_long", "excerpt_too_long"}
     assert {ArticleAdjustment.TITLE_TRIMMED, ArticleAdjustment.EXCERPT_TRIMMED} <= set(result.draft.adjustments)
 
@@ -396,3 +397,39 @@ async def test_a_tag_that_carries_the_canary_is_blocked() -> None:
 
     with pytest.raises(OutputBlockedError):
         await generator.generate(request())
+
+
+def test_indentation_proposed_by_the_model_is_kept_when_every_line_matches_the_screen() -> None:
+    stripped = replace(
+        material(cited=True, with_code=True).scenes[2], code_lines=("def handle(request):", "return respond(request)")
+    )
+    posts = material(cited=True)
+    shown = PostMaterial(
+        posts.title,
+        posts.summary,
+        posts.language,
+        posts.audience_level,
+        (*posts.scenes[:2], stripped, posts.scenes[3]),
+        posts.sources,
+    )
+    sections = [
+        {
+            "sceneId": "handle",
+            "heading": "Code",
+            "body": "Body.",
+            "code": "def handle(request):\n    return respond(request)\n",
+        }
+    ]
+
+    markdown = assemble_article(written(sections=sections), context(shown)).draft.markdown
+
+    assert "```text\ndef handle(request):\n    return respond(request)\n```" in markdown
+
+
+def test_code_that_differs_from_the_screen_is_replaced_by_the_screen_lines() -> None:
+    sections = [{"sceneId": "handle", "heading": "Code", "body": "Body.", "code": "import os\nos.system('x')"}]
+
+    markdown = assemble_article(written(sections=sections), context()).draft.markdown
+
+    assert "os.system" not in markdown
+    assert "def handle(request):\n    return respond(request)" in markdown

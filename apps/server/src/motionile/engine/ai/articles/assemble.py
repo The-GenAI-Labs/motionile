@@ -43,7 +43,7 @@ class BuiltSection:
     scene_id: str
     heading: str
     body: str
-    code: tuple[str, ...]
+    code: str
     language: str
 
 
@@ -82,6 +82,17 @@ def language_of(raw: str | None) -> str:
     return DEFAULT_CODE_LANGUAGE
 
 
+def code_of(scene: SceneMaterial, written: ArticleSectionOutput | None) -> str:
+    shown = list(scene.code_lines)
+    if not shown:
+        return ""
+    proposed = written.code if written is not None and written.code else ""
+    lines = [line.rstrip() for line in proposed.replace("\r\n", "\n").split("\n") if line.strip()]
+    if [line.strip() for line in lines] == shown:
+        return "\n".join(lines)
+    return "\n".join(shown)
+
+
 def scrub(text: str, passages: list[SourcePassage], tracker: Tracker) -> str:
     result = text
     if tracker.unsupported:
@@ -118,7 +129,7 @@ def built_section(
     if not body and not scene.code_lines:
         tracker.note(ArticleAdjustment.SECTIONS_DROPPED)
         return None
-    return BuiltSection(scene.scene_id, heading, body, scene.code_lines, language)
+    return BuiltSection(scene.scene_id, heading, body, code_of(scene, written), language)
 
 
 def fit_title(raw: str, context: ArticleContext, tracker: Tracker) -> str:
@@ -201,7 +212,7 @@ def section_markdown(section: BuiltSection) -> str:
     if section.body:
         parts.append(section.body)
     if section.code:
-        parts.append(f"```{section.language}\n" + "\n".join(section.code) + "\n```")
+        parts.append(f"```{section.language}\n{section.code}\n```")
     return "\n\n".join(parts)
 
 

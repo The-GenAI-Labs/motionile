@@ -21,6 +21,7 @@ MAX_SECTIONS: Final = 12
 MAX_TAGS_INPUT: Final = 20
 MAX_MARKDOWN_BYTES: Final = 90_000
 MAX_CODE_LANGUAGE_CHARS: Final = 20
+MAX_CODE_CHARS: Final = 4_000
 DEFAULT_CODE_LANGUAGE: Final = "text"
 
 
@@ -52,6 +53,7 @@ class ArticleSectionOutput(AiModel):
     heading: Annotated[str, Field(min_length=1, max_length=MAX_HEADING_CHARS)]
     body: Annotated[str, Field(min_length=1, max_length=MAX_SECTION_CHARS)]
     code_language: Annotated[str, Field(max_length=MAX_CODE_LANGUAGE_CHARS)] | None = None
+    code: Annotated[str, Field(max_length=MAX_CODE_CHARS)] | None = None
 
 
 class ArticleOutput(AiModel):

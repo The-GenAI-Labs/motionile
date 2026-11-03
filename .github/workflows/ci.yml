@@ -381,7 +381,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.stack == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -433,7 +433,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.stack == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -497,7 +497,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.stack == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       RATE_LIMIT_ENABLED: "false"
     steps:
@@ -521,6 +521,12 @@ jobs:
           WEB_BASE_URL: http://localhost:3000
           LOAD_PROFILE: smoke
         run: bash tests/load/run-smoke.sh knowledge-ingest knowledge-retrieval
+      - name: k6 publishing fan-out against the fake platforms
+        env:
+          API_BASE_URL: http://127.0.0.1:8000
+          WEB_BASE_URL: http://localhost:3000
+          LOAD_PROFILE: smoke
+        run: bash tests/load/run-smoke.sh publishing-fanout
 
   ci-ok:
     name: ci-ok

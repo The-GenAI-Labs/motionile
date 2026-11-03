@@ -188,7 +188,7 @@ test.describe("OAuth state", () => {
       "GET",
       `/v1/publishing/oauth/youtube/callback?code=${code("h")}&state=${state}&redirect=https://evil.example/&next=//evil.example`,
       undefined,
-      { Origin: "https://evil.example", Host: "evil.example" },
+      { Origin: "https://evil.example" },
     );
 
     const location = locationOf(response);

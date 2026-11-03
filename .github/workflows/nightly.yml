@@ -81,6 +81,43 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  publishing-load:
+    name: publishing load
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      APP_ENV: ci
+      PROVIDERS_MODE: fake
+      RATE_LIMIT_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          python: "false"
+      - uses: ./.github/actions/start-stack
+        with:
+          services: api worker-default
+          web: "false"
+      - name: k6 publishing fan-out against the fake platforms
+        env:
+          API_BASE_URL: http://127.0.0.1:8000
+          WEB_BASE_URL: http://localhost:3000
+          LOAD_PROFILE: full
+          K6_REPORTS_DIR: ${{ github.workspace }}/k6-report-publishing
+        run: bash tests/load/run-smoke.sh publishing-fanout
+      - name: Stack logs
+        if: failure()
+        run: docker compose -f deploy/compose.yml -f deploy/compose.dev.yml logs --no-color
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: nightly-k6-publishing
+          path: k6-report-publishing/
+          if-no-files-found: warn
+          retention-days: 30
+
   zap:
     name: zap full scan
     runs-on: ubuntu-24.04

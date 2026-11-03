@@ -16,7 +16,6 @@ ARTICLE = {"markdown": MARKDOWN, "html": HTML, "title": "T"}
     ("platform", "expected"),
     [
         (Platform.DEVTO, "{% embed https://www.youtube.com/watch?v=dQw4w9WgXcQ %}"),
-        (Platform.HASHNODE, "%[https://www.youtube.com/watch?v=dQw4w9WgXcQ]"),
     ],
 )
 def test_markdown_platforms_get_their_native_embed_tag(platform: Platform, expected: str) -> None:
@@ -25,6 +24,27 @@ def test_markdown_platforms_get_their_native_embed_tag(platform: Platform, expec
     assert placed
     assert article["markdown"] == f"Intro\n\n{expected}\n\nBody"
     assert "[[motionile:video]]" not in str(article["markdown"])
+
+
+def test_hashnode_gets_a_plain_link_unless_the_native_style_is_chosen() -> None:
+    by_default, placed = place_video(ARTICLE, Platform.HASHNODE, YOUTUBE, {})
+    explicit_link, _ = place_video(ARTICLE, Platform.HASHNODE, YOUTUBE, {"embed_style": "link"})
+    native, _ = place_video(ARTICLE, Platform.HASHNODE, YOUTUBE, {"embed_style": "native"})
+
+    link = f"Intro\n\n[Watch the video]({YOUTUBE})\n\nBody"
+    assert placed
+    assert by_default["markdown"] == link
+    assert explicit_link["markdown"] == link
+    assert native["markdown"] == f"Intro\n\n%[{YOUTUBE}]\n\nBody"
+
+
+def test_devto_stays_native_unless_the_link_style_is_chosen() -> None:
+    default, _ = place_video(ARTICLE, Platform.DEVTO, YOUTUBE, {})
+    link, _ = place_video(ARTICLE, Platform.DEVTO, YOUTUBE, {"embed_style": "link"})
+
+    assert "{% embed" in str(default["markdown"])
+    assert "Watch the video" not in str(default["markdown"])
+    assert "Watch the video" in str(link["markdown"])
 
 
 @pytest.mark.parametrize(

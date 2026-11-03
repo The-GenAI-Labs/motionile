@@ -8,6 +8,7 @@ from pydantic import JsonValue
 from motionile.engine.ai.articles import has_video_placeholder, remove_video_placeholder, replace_video_placeholder
 from motionile.modules.publishing.domain import Platform
 from motionile.modules.publishing.providers.article_content import (
+    EmbedStyle,
     youtube_embed_url,
     youtube_video_id,
     youtube_watch_url,
@@ -16,7 +17,7 @@ from motionile.modules.publishing.providers.article_content import (
 MARKDOWN_KEY: Final = "markdown"
 HTML_KEY: Final = "html"
 EMBED_STYLE_SETTING: Final = "embed_style"
-LINK_STYLE: Final = "link"
+LINK_BY_DEFAULT: Final = frozenset({Platform.HASHNODE})
 LINK_LABEL: Final = "Watch the video"
 IFRAME_PLATFORMS: Final = frozenset({Platform.BLOGGER, Platform.GHOST})
 
@@ -26,6 +27,13 @@ def usable(url: str | None) -> str | None:
         return None
     parts = urlsplit(url)
     return url if parts.scheme == "https" and parts.hostname and not parts.username and not parts.password else None
+
+
+def uses_native_embed(platform: Platform, settings: Mapping[str, JsonValue]) -> bool:
+    style = settings.get(EMBED_STYLE_SETTING)
+    if platform in LINK_BY_DEFAULT:
+        return style == EmbedStyle.NATIVE.value
+    return style != EmbedStyle.LINK.value
 
 
 def markdown_link(url: str) -> str:
@@ -67,7 +75,7 @@ def place_video(
 ) -> tuple[dict[str, JsonValue], bool]:
     result = dict(article)
     safe = usable(url)
-    native = settings.get(EMBED_STYLE_SETTING) != LINK_STYLE
+    native = uses_native_embed(platform, settings)
     placed = False
     for key, render in ((MARKDOWN_KEY, markdown_embed), (HTML_KEY, html_embed)):
         body = result.get(key)

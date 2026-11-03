@@ -174,6 +174,8 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Never retry a post-creation call blindly: an ambiguous outcome makes the target `unknown` and only `fetch_status` or the user resolves it. Move publication and target status only through the transition tables in `modules/publishing/domain.py` with a conditional update.
 - Take limits, counting rules and API versions only from `platform_specs`, seeded from reviewed files in `apps/server/seeds/platform_specs` that cite official sources and the date they were verified. Never fill a spec from memory.
 - A platform is usable only when its spec is enabled and the flags `publishing.enabled` and `publishing.<platform>` are on; seeding creates flags disabled and never enables one.
+- Reserve credits per target under the reference type `publication_target`, commit them when the target is `published` and release them on failure, cancellation and a final `unknown`. Refresh tokens only through `AccountsService.refresh_account`, which holds the account row lock across the provider call and the credential write because refresh tokens may be single use.
+- Keep `publication_targets.state` and every provider checkpoint server-side: never put them in a response, event, admin view, log or audit entry.
 
 ## Frontend
 

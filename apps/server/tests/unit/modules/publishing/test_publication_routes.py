@@ -8,7 +8,7 @@ from fastapi.dependencies.models import Dependant
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from tests.fakes.publications import OTHER_USER, PublicationRig
 from tests.fakes.publishing import USER
 from tests.fakes.settings import make_settings
@@ -22,6 +22,7 @@ from motionile.modules.auth import enforce_csrf
 from motionile.modules.publishing import publications_router
 from motionile.modules.publishing.dependencies import get_current_user_id
 from motionile.modules.publishing.domain import Platform
+from motionile.modules.publishing.providers import ProviderCallError, Stage
 from motionile.modules.publishing.publication_dependencies import get_publications_service, get_publish_flow
 
 EXPECTED: dict[tuple[str, str], tuple[str, int, str, bool]] = {
@@ -219,6 +220,59 @@ async def test_publishing_through_the_route_returns_202_and_other_users_get_404(
     assert cancelled.json()["code"] == "publication_not_cancellable"
     assert stranger.status_code == 404
     assert stranger.json()["code"] == "publication_not_found"
+
+
+async def target_after(rig: PublicationRig, failure: ProviderCallError) -> tuple[UUID, UUID]:
+    rig.runtime.credits[Platform.YOUTUBE] = 3
+    job = rig.add_job()
+    account = rig.add_account(Platform.YOUTUBE)
+    view = await create(rig, job, [account], aspect="16:9")
+    await rig.flow.publish(USER, view.id)
+    rig.script.fail_next(Stage.PUBLISH, failure)
+    await rig.pump()
+    rig.runtime.credits[Platform.YOUTUBE] = 5_000
+    return view.id, view.targets[0].id
+
+
+def assert_shortfall_problem(response: Response) -> None:
+    body = response.json()
+    assert response.status_code == 402
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert body["code"] == "insufficient_credits"
+    assert body["type"] == "urn:motionile:problem:insufficient_credits"
+    assert (body["available"], body["required"], body["shortfall"]) == (1_000, 5_000, 4_000)
+
+
+async def test_publishing_without_enough_credits_is_a_402_problem_with_the_shortfall(
+    client: AsyncClient, rig: PublicationRig
+) -> None:
+    rig.runtime.credits[Platform.YOUTUBE] = 5_000
+    job = rig.add_job()
+    account = rig.add_account(Platform.YOUTUBE)
+    view = await create(rig, job, [account], aspect="16:9")
+
+    assert_shortfall_problem(await client.post(f"/v1/publications/{view.id}/publish"))
+
+
+async def test_retrying_without_enough_credits_is_a_402_problem_with_the_shortfall(
+    client: AsyncClient, rig: PublicationRig
+) -> None:
+    publication, target = await target_after(
+        rig, ProviderCallError("bad caption", status_code=400, platform_code="invalid")
+    )
+
+    assert_shortfall_problem(await client.post(f"/v1/publications/{publication}/targets/{target}/retry"))
+
+
+async def test_resolving_with_a_retry_without_enough_credits_is_a_402_problem_with_the_shortfall(
+    client: AsyncClient, rig: PublicationRig
+) -> None:
+    publication, target = await target_after(rig, ProviderCallError("timed out", transport=True))
+
+    response = await client.post(f"/v1/publications/{publication}/targets/{target}/resolve", json={"outcome": "retry"})
+
+    assert_shortfall_problem(response)
+    assert rig.target(target).status == "unknown"
 
 
 async def test_another_users_publication_is_a_404_on_every_route(rig: PublicationRig) -> None:

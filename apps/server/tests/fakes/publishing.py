@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -35,6 +36,7 @@ EPOCH = datetime(2026, 11, 2, 12, 0, tzinfo=UTC)
 USER = UUID("01939a5e-0000-7000-8000-0000000000d1")
 OTHER = UUID("01939a5e-0000-7000-8000-0000000000d2")
 REDIRECT_BASE = "https://api.motionile.test"
+HELD_LOCKS = "held_row_locks"
 KEY_ONE = b"1" * 32
 KEY_TWO = b"2" * 32
 
@@ -112,6 +114,7 @@ class PublishingWorld:
     audits: list[AuditEvent] = field(default_factory=list[AuditEvent])
     events: list[DomainEvent] = field(default_factory=list[DomainEvent])
     transactions: int = 0
+    row_locks: dict[UUID, asyncio.Lock] = field(default_factory=dict[UUID, asyncio.Lock])
 
     async def record_audit(self, session: AsyncSession, event: AuditEvent, context: AuditContext | None = None) -> UUID:
         del session, context
@@ -119,8 +122,7 @@ class PublishingWorld:
         return new_id()
 
     def store(self, session: AsyncSession) -> "InMemoryPublishingStore":
-        del session
-        return InMemoryPublishingStore(self)
+        return InMemoryPublishingStore(self, session)
 
     @asynccontextmanager
     async def transaction(self) -> AsyncGenerator[AsyncSession]:
@@ -133,11 +135,15 @@ class PublishingWorld:
             raise
         else:
             await run_after_commit(session)
+        finally:
+            for lock in session.info.pop(HELD_LOCKS, []):
+                lock.release()
 
 
 class InMemoryPublishingStore:
-    def __init__(self, world: PublishingWorld) -> None:
+    def __init__(self, world: PublishingWorld, session: AsyncSession | None = None) -> None:
         self._world = world
+        self._session = session
 
     async def list_specs(self) -> list[PlatformSpec]:
         return sorted(self._world.specs.values(), key=lambda spec: spec.platform)
@@ -175,9 +181,16 @@ class InMemoryPublishingStore:
         return rows[: limit + 1]
 
     async def get_account(self, user_id: UUID, account_id: UUID, *, lock: bool = False) -> ConnectedAccount | None:
-        del lock
         account = self._world.accounts.get(account_id)
-        return account if account is not None and account.user_id == user_id else None
+        if account is None or account.user_id != user_id:
+            return None
+        if lock and self._session is not None:
+            held: list[asyncio.Lock] = self._session.info.setdefault(HELD_LOCKS, [])
+            row_lock = self._world.row_locks.setdefault(account_id, asyncio.Lock())
+            if row_lock not in held:
+                await row_lock.acquire()
+                held.append(row_lock)
+        return account
 
     async def find_account(self, user_id: UUID, platform: str, external_account_id: str) -> ConnectedAccount | None:
         for account in self._world.accounts.values():

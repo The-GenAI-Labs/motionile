@@ -90,7 +90,11 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
     RateLimitPolicy("publishing.write", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("publishing.oauth", (RateLimitRule(20, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("publishing.generate", (RateLimitRule(120, HOUR, RateLimitScope.USER),)),
-    RateLimitPolicy("publishing.callbacks", (RateLimitRule(600, MINUTE, RateLimitScope.GLOBAL),)),
+    RateLimitPolicy("publishing.render", (RateLimitRule(30, MINUTE, RateLimitScope.USER),)),
+    RateLimitPolicy(
+        "publishing.callbacks",
+        (RateLimitRule(120, MINUTE, RateLimitScope.IP), RateLimitRule(3000, MINUTE, RateLimitScope.GLOBAL)),
+    ),
     RateLimitPolicy("publishing.callback_status", (RateLimitRule(60, MINUTE, RateLimitScope.IP),)),
     RateLimitPolicy("mcp.submit", (RateLimitRule(10, HOUR, RateLimitScope.API_KEY),)),
     RateLimitPolicy("webhooks.razorpay", (RateLimitRule(600, MINUTE, RateLimitScope.GLOBAL),)),

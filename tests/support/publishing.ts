@@ -207,12 +207,28 @@ export function fakeTokensFor(secret: string): string[] {
   return [`fake-access-${secret}`, `fake-refresh-${secret}`];
 }
 
+const PLATFORM_ASPECTS: Record<Platform, string> = {
+  youtube: "16:9",
+  blogger: "16:9",
+  linkedin: "16:9",
+  instagram: "9:16",
+  facebook: "9:16",
+  threads: "9:16",
+  x: "16:9",
+  tiktok: "9:16",
+  devto: "16:9",
+  hashnode: "16:9",
+  wordpress: "16:9",
+  ghost: "16:9",
+};
+
 export function targetFor(
   account: { id: string; platform: Platform },
   overrides: Partial<TargetInput> = {},
 ): TargetInput {
   return {
     accountId: account.id,
+    aspect: PLATFORM_ASPECTS[account.platform],
     title: `Motionile on ${account.platform}`,
     caption: `A short explainer for ${account.platform}.`,
     hashtags: ["motionile"],
@@ -350,6 +366,23 @@ export class PublishingApi {
       "PUT",
       `/v1/_test/publishing/script/${platform}/status`,
       status,
+    );
+    expect(response.status(), await response.text()).toBe(204);
+  }
+
+  async scriptLimits(
+    platform: Platform,
+    limits: {
+      accountId?: string;
+      remainingPosts?: number;
+      privacyOptions?: string[];
+      details?: Record<string, unknown>;
+    },
+  ): Promise<void> {
+    const response = await this.caller.call(
+      "PUT",
+      `/v1/_test/publishing/script/${platform}/limits`,
+      limits,
     );
     expect(response.status(), await response.text()).toBe(204);
   }

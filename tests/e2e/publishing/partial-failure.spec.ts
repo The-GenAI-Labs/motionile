@@ -31,7 +31,7 @@ test.describe("publications where a platform fails", () => {
   async function publishTo(platforms: Platform[]): Promise<string> {
     const draft = await api.draft(
       jobId,
-      platforms.map((platform) => targetFor(account(platform), { aspect: "16:9" })),
+      platforms.map((platform) => targetFor(account(platform))),
     );
     await api.publish(draft.id);
     return draft.id;

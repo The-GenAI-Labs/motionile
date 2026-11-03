@@ -3,7 +3,7 @@ from typing import Annotated, Final
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
-from pydantic import Field
+from pydantic import Field, JsonValue
 
 from motionile.core.errors import problem_responses
 from motionile.core.ids import new_id
@@ -115,6 +115,7 @@ class ScriptLimitsRequest(StrictModel):
     max_size_bytes: int | None = Field(default=None, ge=1)
     remaining_posts: int | None = Field(default=None, ge=0)
     privacy_options: list[str] = Field(default_factory=list[str], max_length=10)
+    details: dict[str, JsonValue] = Field(default_factory=dict[str, JsonValue], max_length=20)
 
 
 class ScriptIdentitiesRequest(StrictModel):
@@ -362,6 +363,7 @@ async def script_limits(platform: Platform, body: ScriptLimitsRequest, user_id: 
             max_size_bytes=body.max_size_bytes,
             remaining_posts=body.remaining_posts,
             privacy_options=body.privacy_options,
+            details=body.details,
         ),
     )
 

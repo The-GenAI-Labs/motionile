@@ -301,7 +301,12 @@ async def test_a_scripted_status_limits_and_identities_are_stored_for_the_fake_p
         )
         limits = await client.put(
             f"{BASE}/script/devto/limits",
-            json={"accountId": str(account_id), "remainingPosts": 0, "privacyOptions": ["SELF_ONLY"]},
+            json={
+                "accountId": str(account_id),
+                "remainingPosts": 0,
+                "privacyOptions": ["SELF_ONLY"],
+                "details": {"creatorNickname": "Motionile", "creatorPrivacyOptions": ["SELF_ONLY"]},
+            },
         )
         identities = await client.put(
             f"{BASE}/script/devto/identities",
@@ -316,6 +321,7 @@ async def test_a_scripted_status_limits_and_identities_are_stored_for_the_fake_p
     assert (scripted_status.state.value, scripted_status.external_url) == ("published", "https://dev.to/a/9")
     assert scripted_limits is not None
     assert (scripted_limits.remaining_posts, scripted_limits.privacy_options) == (0, ["SELF_ONLY"])
+    assert scripted_limits.details == {"creatorNickname": "Motionile", "creatorPrivacyOptions": ["SELF_ONLY"]}
     assert [item.external_id for item in scripted_identities] == ["page-1"]
 
 

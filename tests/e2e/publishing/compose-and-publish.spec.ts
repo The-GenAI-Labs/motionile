@@ -79,12 +79,26 @@ test.describe("composing one publication for every platform", () => {
         page.getByRole("checkbox", { name: `E2E ${PLATFORM_NAMES[platform]}`, exact: true }),
       ).toBeEnabled();
     }
+    await expect(page.getByRole("button", { name: "Publish now" })).toHaveCount(0);
+
+    await pickAccounts(page, ["youtube"]);
+
     await expect(page.getByRole("button", { name: "Publish now" })).toBeDisabled();
   });
 
   test("the TikTok panel names the creator and offers only the privacy options the creator allows", async ({
     page,
   }) => {
+    const tiktok = accounts.get("tiktok");
+    if (tiktok === undefined) throw new Error("No TikTok account was seeded");
+    await api.scriptLimits("tiktok", {
+      accountId: tiktok.id,
+      details: {
+        creatorNickname: "Motionile Creator",
+        creatorUsername: "motionile_creator",
+        creatorPrivacyOptions: ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "SELF_ONLY"],
+      },
+    });
     await openAs(page, creator);
     await page.goto(`/publish/${jobId}`);
     await pickAccounts(page, ["tiktok"]);

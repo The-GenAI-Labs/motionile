@@ -199,12 +199,20 @@ async def test_the_scripted_status_answers_the_lookup_after_an_uncertain_outcome
 async def test_scripted_limits_reach_the_engine(world: FakeWorld) -> None:
     provider = provider_for(world, Platform.TIKTOK)
     await world.put_limits(
-        Platform.TIKTOK, ACCOUNT, LimitsScript(remaining_posts=0, privacy_options=["SELF_ONLY"], max_duration_ms=5_000)
+        Platform.TIKTOK,
+        ACCOUNT,
+        LimitsScript(
+            remaining_posts=0,
+            privacy_options=["SELF_ONLY"],
+            max_duration_ms=5_000,
+            details={"creatorNickname": "Motionile"},
+        ),
     )
 
     limits = await provider.limits(context())
 
     assert (limits.remaining_posts, limits.privacy_options, limits.max_duration_ms) == (0, ("SELF_ONLY",), 5_000)
+    assert limits.details == {"creatorNickname": "Motionile"}
     assert (await provider.limits(context(OTHER_ACCOUNT))).remaining_posts is None
 
 

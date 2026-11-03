@@ -59,7 +59,7 @@ test.describe("scheduling a publication and cancelling it", () => {
     expect((await api.calls("x", x.id)).filter((call) => call.stage === "publish")).toEqual([]);
 
     await page.getByRole("button", { name: "Cancel publication" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Yes, cancel it" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Yes, cancel it" }).click();
 
     await expect(
       page.getByText("This publication was cancelled and nothing was posted."),

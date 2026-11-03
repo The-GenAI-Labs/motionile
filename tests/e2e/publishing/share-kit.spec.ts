@@ -53,7 +53,7 @@ test.describe("the share kit for platforms without an API", () => {
     await caption.fill(CAPTION);
     await dialog.getByRole("button", { name: "Copy caption" }).click();
 
-    await expect(page.getByText("Caption copied")).toBeVisible();
+    await expect(page.getByText("Caption copied").first()).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(CAPTION);
 
     await caption.fill(EDITED);

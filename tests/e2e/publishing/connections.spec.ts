@@ -165,7 +165,7 @@ test.describe("connecting accounts in the browser", () => {
 
     await card.getByRole("button", { name: /^Check YouTube .* now$/ }).click();
 
-    await expect(page.getByText(/is working/)).toBeVisible();
+    await expect(page.getByText(/is working/).first()).toBeVisible();
   });
 
   test("disconnecting asks first, deletes the stored credentials and removes the account", async ({
@@ -177,7 +177,7 @@ test.describe("connecting accounts in the browser", () => {
     const card = page.getByRole("article", { name: /^YouTube @fake_/ });
 
     await card.getByRole("button", { name: /^Disconnect YouTube/ }).click();
-    const confirm = page.getByRole("dialog", { name: /^Disconnect YouTube/ });
+    const confirm = page.getByRole("alertdialog", { name: /^Disconnect YouTube/ });
     await expect(confirm.getByText(/delete the access it stored/)).toBeVisible();
     await confirm.getByRole("button", { name: "Disconnect", exact: true }).click();
 

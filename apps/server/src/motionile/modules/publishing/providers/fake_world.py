@@ -82,6 +82,7 @@ class LimitsScript(ScriptModel):
     max_size_bytes: int | None = Field(default=None, ge=1)
     remaining_posts: int | None = Field(default=None, ge=0)
     privacy_options: list[str] = Field(default_factory=list[str], max_length=10)
+    details: dict[str, JsonValue] = Field(default_factory=dict[str, JsonValue], max_length=20)
 
     def limits(self) -> ProviderLimits:
         return ProviderLimits(
@@ -89,6 +90,7 @@ class LimitsScript(ScriptModel):
             max_size_bytes=self.max_size_bytes,
             remaining_posts=self.remaining_posts,
             privacy_options=tuple(self.privacy_options),
+            details=self.details,
         )
 
 

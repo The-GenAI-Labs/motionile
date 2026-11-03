@@ -37,7 +37,7 @@ test.describe("a post whose outcome could not be confirmed", () => {
       stage: "publish",
       kind: "timeout",
     });
-    const draft = await owner.draft(jobId, [targetFor(account(platform), { aspect: "16:9" })]);
+    const draft = await owner.draft(jobId, [targetFor(account(platform))]);
     await owner.publish(draft.id);
     const target = draft.targets[0];
     if (target === undefined) throw new Error("The draft has no target");

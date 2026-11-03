@@ -7,7 +7,10 @@ from fastapi import FastAPI
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
+from tests.fakes.resources import make_resources
+from tests.fakes.settings import make_settings
 
+from motionile.core.config import ProvidersMode
 from motionile.core.errors import register_exception_handlers
 from motionile.modules.auth import enforce_csrf
 from motionile.modules.publishing import Platform, publishing_router
@@ -35,6 +38,8 @@ def noop() -> None:
 @pytest.fixture
 async def client() -> AsyncIterator[AsyncClient]:
     app = FastAPI()
+    resources = make_resources(make_settings(providers_mode=ProvidersMode.LIVE))
+    app.state.resources = resources
     register_exception_handlers(app)
     app.include_router(publishing_router, prefix="/v1")
     app.dependency_overrides[get_current_user_id] = lambda: USER
@@ -45,6 +50,7 @@ async def client() -> AsyncIterator[AsyncClient]:
                 app.dependency_overrides[cast("Callable[..., Any]", call)] = noop
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
         yield http
+    await resources.aclose()
 
 
 def test_every_registered_api_key_provider_describes_each_field_with_instructions() -> None:

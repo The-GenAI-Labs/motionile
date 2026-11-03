@@ -3,6 +3,7 @@ from datetime import timedelta
 from motionile.core.http.safe_client import SafeHttpClient
 from motionile.core.resources import Resources
 from motionile.modules.publishing.domain import ConnectionKind, Platform
+from motionile.modules.publishing.fake_controls import PublishingTestControls, SqlFlagEnabler
 from motionile.modules.publishing.oauth import OAuthStateService, RedisStateStore, redirect_uri_for
 from motionile.modules.publishing.providers import (
     ClientCredentials,
@@ -12,6 +13,8 @@ from motionile.modules.publishing.providers import (
     ProviderRegistry,
     provider_registry,
 )
+from motionile.modules.publishing.providers.fake_remote import fake_registry
+from motionile.modules.publishing.providers.fake_world import FakeWorld
 from motionile.modules.publishing.repository import SqlPublishingRepository
 from motionile.modules.publishing.runtime import PlatformFlagGate, PlatformPublishingRuntime
 from motionile.modules.publishing.scopes import client_key_for
@@ -65,14 +68,38 @@ def config_for(resources: Resources, platform: Platform, variant: str) -> Provid
     )
 
 
-def accounts_service_for(resources: Resources, registry: ProviderRegistry = provider_registry) -> AccountsService:
+def fake_world_for(resources: Resources) -> FakeWorld:
+    return FakeWorld(resources.redis_store)
+
+
+def registry_for(resources: Resources) -> ProviderRegistry:
+    settings = resources.settings
+    if not (settings.is_fake_providers and settings.test_routes_enabled):
+        return provider_registry
+    return resources.shared_instance(
+        "publishing.fake_registry",
+        lambda: fake_registry(provider_registry, fake_world_for(resources), resources.clock),
+    )
+
+
+def publishing_test_controls_for(resources: Resources) -> PublishingTestControls:
+    return PublishingTestControls(
+        transaction=resources.database.transaction,
+        store_factory=SqlPublishingRepository,
+        vault=vault_for(resources),
+        flags=SqlFlagEnabler(resources.redis_store),
+        clock=resources.clock,
+    )
+
+
+def accounts_service_for(resources: Resources, registry: ProviderRegistry | None = None) -> AccountsService:
     vault = vault_for(resources)
     store = RedisStateStore(resources.redis_store)
     return AccountsService(
         transaction=resources.database.transaction,
         store_factory=SqlPublishingRepository,
         vault=vault,
-        registry=registry,
+        registry=registry if registry is not None else registry_for(resources),
         http_for=lambda descriptor: http_for(resources, descriptor),
         config_for=lambda platform, variant: config_for(resources, platform, variant),
         states=OAuthStateService(store, resources.redis_store.keys, resources.clock),

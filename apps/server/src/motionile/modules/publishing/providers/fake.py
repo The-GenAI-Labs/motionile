@@ -47,6 +47,7 @@ class FakeScript:
     status: StatusResult = field(default_factory=lambda: StatusResult(PostState.NOT_FOUND))
     limits: ProviderLimits = field(default_factory=ProviderLimits)
     now: datetime = FAKE_NOW
+    token_lifetime: timedelta = FAKE_TOKEN_LIFETIME
     selects_account: bool = False
     calls: list[Stage] = field(default_factory=list[Stage])
     revoked: list[str] = field(default_factory=list[str])
@@ -100,7 +101,7 @@ class FakeProvider(OAuthPublisherProvider):
         tokens = TokenSet(
             access_token=SecretStr(f"fake-access-{secret}"),
             refresh_token=SecretStr(f"fake-refresh-{secret}"),
-            expires_at=self.script.now + FAKE_TOKEN_LIFETIME,
+            expires_at=self.script.now + self.script.token_lifetime,
             scopes=request.scopes,
         )
         return ConnectResult(tuple(AccountDraft(identity, tokens) for identity in self.script.identities))
@@ -120,7 +121,7 @@ class FakeProvider(OAuthPublisherProvider):
         return TokenSet(
             access_token=SecretStr(f"fake-access-refreshed-{context.account_id}"),
             refresh_token=context.tokens.refresh_token,
-            expires_at=self.script.now + FAKE_TOKEN_LIFETIME,
+            expires_at=self.script.now + self.script.token_lifetime,
             scopes=context.scopes,
         )
 

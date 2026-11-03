@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import RedirectResponse
 
-from motionile.core.dependencies import CursorCodecDep, SettingsDep
+from motionile.core.dependencies import CursorCodecDep, ResourcesDep, SettingsDep
 from motionile.core.errors import AppError, problem_responses
 from motionile.core.ratelimit.limiter import rate_limit
 from motionile.modules.audit import context_from_request
@@ -12,8 +12,8 @@ from motionile.modules.auth import OAuthPrincipalDep, enforce_csrf
 from motionile.modules.publishing.connection_catalog import connection_views
 from motionile.modules.publishing.dependencies import AccountsServiceDep, CurrentUserIdDep
 from motionile.modules.publishing.domain import Platform
+from motionile.modules.publishing.factory import registry_for
 from motionile.modules.publishing.oauth import result_url
-from motionile.modules.publishing.providers import provider_registry
 from motionile.modules.publishing.schemas import (
     AccountListQuery,
     AccountPage,
@@ -47,9 +47,9 @@ STATE_PARAMETER_CHARS = 256
     status_code=status.HTTP_200_OK,
     summary="List the platforms that can be connected and the fields an API-key platform asks for",
 )
-async def list_connection_forms(user_id: CurrentUserIdDep) -> PlatformConnectionList:
+async def list_connection_forms(user_id: CurrentUserIdDep, resources: ResourcesDep) -> PlatformConnectionList:
     del user_id
-    return PlatformConnectionList(items=connection_views(provider_registry))
+    return PlatformConnectionList(items=connection_views(registry_for(resources)))
 
 
 @publishing_router.get(

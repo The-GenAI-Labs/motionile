@@ -6,12 +6,11 @@ from motionile.modules.publishing.admin_repository import SqlAdminPublishingRepo
 from motionile.modules.publishing.admin_service import AdminPublishingService
 from motionile.modules.publishing.conclusion import Concluder
 from motionile.modules.publishing.dispatch import ProcrastinateDispatch
-from motionile.modules.publishing.factory import accounts_service_for
+from motionile.modules.publishing.factory import accounts_service_for, registry_for
 from motionile.modules.publishing.job_catalog import GenerationJobCatalog
 from motionile.modules.publishing.media_gateway import MediaGateway
 from motionile.modules.publishing.notify import EmailNotifier
 from motionile.modules.publishing.platform_catalog import PlatformCatalog
-from motionile.modules.publishing.providers import provider_registry
 from motionile.modules.publishing.publication_events import PublicationEvents
 from motionile.modules.publishing.publication_repository import SqlPublicationRepository
 from motionile.modules.publishing.publication_service import PublicationsService
@@ -89,7 +88,7 @@ def platform_catalog_for(resources: Resources) -> PlatformCatalog:
     return PlatformCatalog(
         resources.database.transaction,
         SqlPublicationRepository,
-        provider_registry,
+        registry_for(resources),
         PlatformFlagGate(resources.redis_store),
     )
 

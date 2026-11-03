@@ -22,6 +22,8 @@ const ADMIN_PERMISSIONS = [
   "prompts.manage",
   "skills.manage",
   "evals.run",
+  "publishing.read_all",
+  "publishing.specs.manage",
 ] as const;
 
 export function AdminAuthorization({ children }: { children: ReactNode }) {

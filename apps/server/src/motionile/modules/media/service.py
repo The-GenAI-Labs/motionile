@@ -15,7 +15,7 @@ from motionile.modules.media.exceptions import (
     RenderNotFoundError,
     RenderOptionsInvalidError,
 )
-from motionile.modules.media.keys import render_media_prefix
+from motionile.modules.media.keys import render_media_prefix, user_media_prefix
 from motionile.modules.media.models import Asset, Render, Rendition
 from motionile.modules.media.render_commands import RenderCommands
 from motionile.modules.media.render_options import RenderOptions, ResolvedVoice, SceneScript, UploadNarration
@@ -251,9 +251,11 @@ class MediaService:
         variant = options.model_copy(update={"aspects": [aspect]})
         return await self.create_render(session, user_id, html, variant, RenderSource.JOB)
 
-    def open_object(self, key: str) -> AsyncIterator[bytes]:
+    def open_object(self, key: str, *, owner_user_id: UUID) -> AsyncIterator[bytes]:
         if self._assets is None:
             raise RuntimeError("this MediaService was built without an asset service")
+        if not key.startswith(user_media_prefix(owner_user_id)):
+            raise AssetNotFoundError
         return self._assets.read_key(key)
 
     async def delete_render(self, session: AsyncSession, user_id: UUID, render_id: UUID) -> None:

@@ -330,3 +330,7 @@ class NoHttp:
     ) -> SafeResponse:
         del data, headers
         raise AssertionError(f"unexpected HTTP call POST {url}")
+
+    def pinned(self, host: str) -> "NoHttp":
+        del host
+        return self

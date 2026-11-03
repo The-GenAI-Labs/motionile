@@ -30,7 +30,9 @@ from motionile.modules.publishing.providers.base import (
     CredentialField,
     JsonValue,
     PostState,
+    ProviderConfig,
     ProviderDescriptor,
+    ProviderHttp,
     PublisherProvider,
     PublishRequest,
     PublishResult,
@@ -46,6 +48,7 @@ from motionile.modules.publishing.providers.errors import (
     ProviderCallError,
     ProviderRejectedError,
 )
+from motionile.modules.publishing.providers.external_urls import safe_external_url
 from motionile.modules.publishing.providers.json_payload import (
     UNREADABLE_CODE,
     UNREADABLE_RULE,
@@ -64,6 +67,7 @@ from motionile.modules.publishing.providers.json_payload import (
     parse_instant,
     read_object,
 )
+from motionile.modules.publishing.providers.redaction import RedactingHttp, client_secrets
 from motionile.modules.publishing.providers.registry import provider_registry
 from motionile.modules.publishing.providers.site_guard import (
     checked_site_url,
@@ -71,8 +75,8 @@ from motionile.modules.publishing.providers.site_guard import (
     redirected_elsewhere,
     same_origin_endpoint,
     stays_on_site,
-)from motionile.modules.publishing.providers.site_http import pinned_to_site
-
+)
+from motionile.modules.publishing.providers.site_http import pinned_to_site
 
 REST_NAMESPACE = "wp/v2"
 LINK_RELATION = re.compile(r"<([^>]+)>\s*;\s*rel=\"?https://api\.w\.org/\"?", re.IGNORECASE)
@@ -248,6 +252,10 @@ class WordpressProvider(PublisherProvider):
         ErrorRule(ErrorClass.TRANSIENT, "wordpress_upload_hash_mismatch", status_codes=frozenset({412})),
     )
 
+    def __init__(self, config: ProviderConfig, http: ProviderHttp) -> None:
+        super().__init__(config, http)
+        self.http = RedactingHttp(http, client_secrets(config))
+
     async def connect(self, request: ConnectRequest) -> ConnectResult:
         site = checked_site_url(self._field(request, SITE_FIELD))
         username = self._field(request, USERNAME_FIELD)
@@ -304,7 +312,9 @@ class WordpressProvider(PublisherProvider):
                 status_code=response.status_code,
                 platform_code=UNREADABLE_CODE,
             )
-        return PublishResult(external_post_id=post_id, external_url=get_str(created, "link"))
+        return PublishResult(
+            external_post_id=post_id, external_url=safe_external_url(get_str(created, "link"), host_of(link.site))
+        )
 
     async def fetch_status(self, context: AccountContext, query: StatusQuery) -> StatusResult:
         link = self._link(context)
@@ -315,7 +325,11 @@ class WordpressProvider(PublisherProvider):
             )
             item = as_object(parse_body(direct)) if is_success(direct) else None
             if item is not None:
-                return StatusResult(PostState.PUBLISHED, query.external_post_id, get_str(item, "link"))
+                return StatusResult(
+                    PostState.PUBLISHED,
+                    query.external_post_id,
+                    safe_external_url(get_str(item, "link"), host_of(link.site)),
+                )
         if query.title is None:
             return StatusResult(PostState.NOT_FOUND)
         listing = await self._read(
@@ -341,7 +355,9 @@ class WordpressProvider(PublisherProvider):
             created = parse_instant(get_str(item, "date_gmt"))
             modified = parse_instant(get_str(item, "modified_gmt"))
             if in_window(created, query) or in_window(modified, query):
-                return StatusResult(PostState.PUBLISHED, post_id, get_str(item, "link"))
+                return StatusResult(
+                    PostState.PUBLISHED, post_id, safe_external_url(get_str(item, "link"), host_of(link.site))
+                )
         return StatusResult(PostState.NOT_FOUND)
 
     @staticmethod
@@ -438,7 +454,7 @@ class WordpressProvider(PublisherProvider):
             external_id=external_id,
             handle=get_str(profile, "slug"),
             display_name=get_str(profile, "name"),
-            avatar_url=get_str(avatars, "96"),
+            avatar_url=safe_external_url(get_str(avatars, "96")),
             account_type="blog",
             metadata={"siteUrl": link.site, "userId": user_id, "host": host_of(link.site)},
         )

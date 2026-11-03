@@ -24,6 +24,7 @@ from motionile.modules.publishing.providers.base import (
     ValidationResult,
 )
 from motionile.modules.publishing.providers.errors import ErrorClass, ProviderCallError, ProviderRejectedError
+from motionile.modules.publishing.providers.external_urls import safe_external_url
 from motionile.modules.publishing.providers.graph import (
     LIST_PAGE_SIZE,
     MAX_LIST_PAGES,
@@ -200,7 +201,7 @@ class FacebookProvider(GraphProvider):
             identity=AccountIdentity(
                 external_id=page.id,
                 display_name=page.name,
-                avatar_url=page.picture_url(),
+                avatar_url=safe_external_url(page.picture_url()),
                 account_type=ACCOUNT_TYPE,
                 metadata=metadata,
                 provider_user_id=login.user_id,
@@ -291,7 +292,9 @@ class FacebookProvider(GraphProvider):
             found = await self.graph(context.tokens).get(video_id, PermalinkResponse, {"fields": "permalink_url"})
         except Exception:
             return public_url(video_id)
-        return absolute_url(found.permalink_url) if found.permalink_url else public_url(video_id)
+        return (safe_external_url(absolute_url(found.permalink_url)) if found.permalink_url else None) or public_url(
+            video_id
+        )
 
     async def fetch_status(self, context: AccountContext, query: StatusQuery) -> StatusResult:
         video_id = state_text(query.handle, VIDEO_ID_KEY) if query.handle is not None else None

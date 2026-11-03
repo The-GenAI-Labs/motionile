@@ -27,6 +27,7 @@ from motionile.modules.publishing.providers.base import (
     ValidationResult,
 )
 from motionile.modules.publishing.providers.errors import ErrorClass, ProviderRejectedError
+from motionile.modules.publishing.providers.external_urls import safe_external_url
 from motionile.modules.publishing.providers.graph import (
     CONTAINER_ERROR,
     LIST_PAGE_SIZE,
@@ -213,7 +214,7 @@ class ThreadsProvider(GraphProvider):
             external_id=profile.id,
             handle=profile.username,
             display_name=profile.name or profile.username,
-            avatar_url=profile.threads_profile_picture_url,
+            avatar_url=safe_external_url(profile.threads_profile_picture_url),
             provider_user_id=profile.id,
         )
 
@@ -286,7 +287,7 @@ class ThreadsProvider(GraphProvider):
             detail = await self.api(context.tokens).get(post_id, PostDetail, {"fields": "id,permalink"})
         except Exception:
             return None
-        return detail.permalink
+        return safe_external_url(detail.permalink)
 
     async def fetch_status(self, context: AccountContext, query: StatusQuery) -> StatusResult:
         if query.external_post_id is not None:
@@ -329,7 +330,9 @@ class ThreadsProvider(GraphProvider):
                 if in_window(posted, query.window_start, query.window_end) and caption_matches(
                     query.caption, post.text
                 ):
-                    return StatusResult(PostState.PUBLISHED, external_post_id=post.id, external_url=post.permalink)
+                    return StatusResult(
+                        PostState.PUBLISHED, external_post_id=post.id, external_url=safe_external_url(post.permalink)
+                    )
             after = posts.paging.next_cursor() if posts.paging is not None else None
             if after is None:
                 break

@@ -20,13 +20,14 @@ FAILED_RENDER_STATUSES: Final = frozenset({RenderStatus.FAILED, RenderStatus.CAN
 
 
 class StorageStream:
-    def __init__(self, media: MediaService, key: str) -> None:
+    def __init__(self, media: MediaService, user_id: UUID, key: str) -> None:
         self._media = media
+        self._user_id = user_id
         self._key = key
 
     async def open(self, offset: int = 0) -> AsyncIterator[bytes]:
         skip = offset
-        async for chunk in self._media.open_object(self._key):
+        async for chunk in self._media.open_object(self._key, owner_user_id=self._user_id):
             if skip >= len(chunk):
                 skip -= len(chunk)
                 continue
@@ -64,12 +65,12 @@ class MediaGateway:
             MediaSource(
                 content_type=file.poster_content_type or "image/jpeg",
                 size_bytes=file.poster_size_bytes,
-                stream=StorageStream(self._media, file.poster_key),
+                stream=StorageStream(self._media, user_id, file.poster_key),
             )
             if file.poster_key is not None
             else None
         )
-        subtitles = await self._subtitles(file) if with_video else None
+        subtitles = await self._subtitles(user_id, file) if with_video else None
         return MediaBundle(video=video, thumbnail=thumbnail, subtitles=subtitles)
 
     async def _video(self, user_id: UUID, file: RenditionFile, pull_ttl: timedelta | None) -> MediaSource:
@@ -81,18 +82,18 @@ class MediaGateway:
         return MediaSource(
             content_type=file.content_type,
             size_bytes=file.size_bytes,
-            stream=StorageStream(self._media, file.storage_key),
+            stream=StorageStream(self._media, user_id, file.storage_key),
             signed_url=signed,
             duration_ms=file.duration_ms,
             width=file.width,
             height=file.height,
         )
 
-    async def _subtitles(self, file: RenditionFile) -> bytes | None:
+    async def _subtitles(self, user_id: UUID, file: RenditionFile) -> bytes | None:
         if file.subtitles_srt_key is None:
             return None
         body = bytearray()
-        async for chunk in self._media.open_object(file.subtitles_srt_key):
+        async for chunk in self._media.open_object(file.subtitles_srt_key, owner_user_id=user_id):
             body.extend(chunk)
             if len(body) > MAX_SUBTITLE_BYTES:
                 return None

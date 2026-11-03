@@ -15,6 +15,7 @@ import {
   PlusCircle,
   Receipt,
   ScrollText,
+  Send,
   Settings,
   Share2,
   Shield,
@@ -162,6 +163,16 @@ export const adminBillingNavigation = [
   { title: "Webhooks", href: "/admin/billing/webhooks", permission: "billing.webhooks.manage" },
 ] as const satisfies readonly AdminBillingLink[];
 
+export const adminPublishingNavigation = [
+  { title: "Monitor", href: "/admin/publishing", permission: "publishing.read_all" },
+  { title: "Statistics", href: "/admin/publishing/statistics", permission: "publishing.read_all" },
+  {
+    title: "Specifications",
+    href: "/admin/publishing/specs",
+    permission: "publishing.specs.manage",
+  },
+] as const satisfies readonly AdminBillingLink[];
+
 export const adminNavigation = {
   label: "Admin",
   homeHref: "/admin",
@@ -181,6 +192,12 @@ export const adminNavigation = {
     },
     { title: "Voices", href: "/admin/voices", icon: AudioLines, permission: "voices.manage" },
     { title: "Jobs", href: "/admin/jobs", icon: Workflow, permission: "jobs.read_all" },
+    {
+      title: "Publishing",
+      href: "/admin/publishing",
+      icon: Send,
+      permission: "publishing.read_all",
+    },
     {
       title: "Usage statistics",
       href: "/admin/analytics/context",

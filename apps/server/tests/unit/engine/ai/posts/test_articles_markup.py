@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from motionile.engine.ai.articles import (
@@ -10,6 +12,7 @@ from motionile.engine.ai.articles import (
     safe_markdown_keeping_fences,
     sanitize_html,
 )
+from motionile.engine.ai.articles.markdown import strip_markup
 
 
 @pytest.mark.parametrize(
@@ -196,3 +199,93 @@ def test_placeholder_helpers_find_replace_and_remove_the_marker() -> None:
     )
     assert replace_video_placeholder(html, "<iframe></iframe>") == "<p>Intro</p><iframe></iframe><p>Body</p>"
     assert remove_video_placeholder(html) == "<p>Intro</p><p>Body</p>"
+
+
+ADVERSARIAL_UNIT = {
+    "open_bracket": ("[", 1),
+    "open_tag": ("<a", 2),
+    "open_comment": ("<!--", 4),
+    "unclosed_bold": ("**a ", 4),
+    "image_openers": ("![", 2),
+    "image_targets": ("![a](", 5),
+    "link_targets": ("[a](b", 5),
+    "lone_angle": ("<", 1),
+    "nested_brackets": ("[[a](", 5),
+    "heading_spaces": ("# a" + " " * 20_000 + "b", 0),
+    "heading_hashes": ("# a" + "# " * 10_000, 0),
+    "fence_spaces": ("```" + " " * 20_000 + "x!", 0),
+    "rule_spaces": ("-" + " " * 20_000 + "-" + " " * 20_000 + "x", 0),
+}
+ADVERSARIAL_CHARS = 20_000
+TIME_BUDGET_SECONDS = 5.0
+
+
+def adversarial_text(unit: str, width: int) -> str:
+    return unit * (ADVERSARIAL_CHARS // width) if width else unit
+
+
+@pytest.mark.parametrize("case", ADVERSARIAL_UNIT)
+def test_adversarial_markdown_finishes_within_a_generous_budget(case: str) -> None:
+    unit, width = ADVERSARIAL_UNIT[case]
+    text = adversarial_text(unit, width)
+
+    started = time.process_time()
+    html = markdown_to_html(text)
+
+    assert time.process_time() - started < TIME_BUDGET_SECONDS
+    assert "<script" not in html
+
+
+@pytest.mark.parametrize("case", ["open_tag", "open_comment", "lone_angle"])
+def test_strip_markup_scans_hundred_thousand_character_inputs_linearly(case: str) -> None:
+    unit, width = ADVERSARIAL_UNIT[case]
+    text = unit * (100_000 // width)
+
+    started = time.process_time()
+    stripped = strip_markup(text)
+
+    assert time.process_time() - started < TIME_BUDGET_SECONDS
+    assert stripped == text
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("a <b>bold</b> c", "a bold c"),
+        ("x <!-- hidden --> y", "x  y"),
+        ("x <!----> y", "x  y"),
+        ("x </p> y <br/> z", "x  y  z"),
+        ("<a href='x'\nmore>kept</a>", "<a href='x'\nmore>kept"),
+        ("<a<b>c", "c"),
+        ("1 < 2 and 3 > 2", "1 < 2 and 3 > 2"),
+        ("<3 <a", "<3 <a"),
+        ("<!-- open <b>x</b>", "<!-- open x"),
+        ("<!-- one --><i>two</i><!-- three -->", "two"),
+        ('<div class="a>b">c', 'b">c'),
+    ],
+)
+def test_strip_markup_removes_tags_and_comments_only_when_they_close(text: str, expected: str) -> None:
+    assert strip_markup(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("markdown", "expected"),
+    [
+        ("# Title", "<h2>Title</h2>"),
+        ("## Title ##", "<h2>Title</h2>"),
+        ("### Title   #  ", "<h3>Title</h3>"),
+        ("# ###", "<h2>#</h2>"),
+        ("#### Tail # not closing", "<h4>Tail # not closing</h4>"),
+    ],
+)
+def test_heading_closing_sequences_are_trimmed(markdown: str, expected: str) -> None:
+    assert markdown_to_html(markdown) == expected
+
+
+def test_overlong_link_text_stays_plain_text() -> None:
+    label = "x" * 400
+
+    html = markdown_to_html(f"[{label}](https://example.org)")
+
+    assert "<a" not in html
+    assert label in html

@@ -2,9 +2,8 @@ from collections.abc import AsyncIterator
 
 import pytest
 from tests.fakes.resources import make_resources
-from tests.fakes.settings import make_settings
 
-from motionile.core.config import AppEnv, ProvidersMode
+from motionile.core.config import AppEnv, AppSettings, ProvidersMode, PublishingSettings, Settings
 from motionile.core.resources import Resources
 from motionile.modules.publishing import Platform
 from motionile.modules.publishing.factory import registry_for
@@ -13,20 +12,25 @@ from motionile.modules.publishing.providers.fake import FAKE_HOSTS
 from motionile.modules.publishing.providers.fake_remote import RemoteFakeProvider
 
 
-async def resources_with(env: AppEnv, mode: ProvidersMode) -> Resources:
-    return make_resources(make_settings(env, providers_mode=mode))
+def resources_with(env: AppEnv, mode: ProvidersMode, *, fake_providers: bool) -> Resources:
+    return make_resources(
+        Settings(
+            app=AppSettings(env=env, providers_mode=mode),
+            publishing=PublishingSettings(fake_providers=fake_providers),
+        )
+    )
 
 
 @pytest.fixture
 async def fake_resources() -> AsyncIterator[Resources]:
-    built = await resources_with(AppEnv.CI, ProvidersMode.FAKE)
+    built = resources_with(AppEnv.CI, ProvidersMode.FAKE, fake_providers=True)
     yield built
     await built.aclose()
 
 
 @pytest.mark.parametrize("env", [AppEnv.CI, AppEnv.LOCAL])
-async def test_fake_providers_in_local_and_ci_serve_the_fake_for_every_platform(env: AppEnv) -> None:
-    resources = await resources_with(env, ProvidersMode.FAKE)
+async def test_enabling_fake_publishing_providers_serves_the_fake_for_every_platform(env: AppEnv) -> None:
+    resources = resources_with(env, ProvidersMode.FAKE, fake_providers=True)
 
     registry = registry_for(resources)
     built = registry.build(ProviderConfig(platform=Platform.YOUTUBE), resources.http_client)
@@ -38,8 +42,11 @@ async def test_fake_providers_in_local_and_ci_serve_the_fake_for_every_platform(
     assert isinstance(built, RemoteFakeProvider)
 
 
-async def test_live_providers_keep_the_real_registry() -> None:
-    resources = await resources_with(AppEnv.CI, ProvidersMode.LIVE)
+@pytest.mark.parametrize(("env", "mode"), [(AppEnv.CI, ProvidersMode.FAKE), (AppEnv.CI, ProvidersMode.LIVE)])
+async def test_without_the_setting_the_real_registry_is_served_even_with_fake_providers(
+    env: AppEnv, mode: ProvidersMode
+) -> None:
+    resources = resources_with(env, mode, fake_providers=False)
 
     registry = registry_for(resources)
     await resources.aclose()

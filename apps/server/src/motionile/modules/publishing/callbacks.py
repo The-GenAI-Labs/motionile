@@ -2,7 +2,7 @@ import re
 import secrets
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Final
 from urllib.parse import urlencode
@@ -38,6 +38,12 @@ CONFIRMATION_CODE_PATTERN: Final = re.compile(r"^[A-Za-z0-9_-]{6,128}$")
 DEAUTHORIZED_CODE: Final = "platform_deauthorized"
 DELETION_PATH: Final = "/legal/data-deletion"
 COMPLETED: Final = "completed"
+RECONNECT_GRACE: Final = timedelta(minutes=1)
+
+
+def reconnected_since(account: ConnectedAccount, issued_at: datetime) -> bool:
+    return account.last_validated_at is not None and account.last_validated_at > issued_at + RECONNECT_GRACE
+
 
 type EventSink = Callable[[AsyncSession, DomainEvent], None]
 type AuditRecorder = Callable[[AsyncSession, AuditEvent, AuditContext | None], Awaitable[UUID]]
@@ -112,6 +118,8 @@ class PlatformCallbackService:
         async with self._transaction() as session:
             store = self._store_factory(session)
             for account in await store.lock_accounts_of(source.platforms, verified.user_id):
+                if reconnected_since(account, verified.issued_at):
+                    continue
                 if await self._revoke(session, store, account, source, context):
                     revoked += 1
             await self._audit(
@@ -134,7 +142,11 @@ class PlatformCallbackService:
         code = self._new_code()
         async with self._transaction() as session:
             store = self._store_factory(session)
-            accounts = await store.lock_accounts_of(source.platforms, verified.user_id)
+            accounts = [
+                account
+                for account in await store.lock_accounts_of(source.platforms, verified.user_id)
+                if not reconnected_since(account, verified.issued_at)
+            ]
             for account in accounts:
                 await self._erase(session, store, account, source, context)
             await self._audit(

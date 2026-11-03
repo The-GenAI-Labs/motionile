@@ -10,7 +10,7 @@ import orjson
 from pydantic import Field
 
 from motionile.core.clock import Clock, SystemClock
-from motionile.core.http.safe_client import SafeResponse, host_is_allowed
+from motionile.core.http.safe_client import SafeResponse
 from motionile.modules.publishing.domain import ConnectionKind, Platform
 from motionile.modules.publishing.providers.base import (
     AccountContext,
@@ -44,9 +44,12 @@ from motionile.modules.publishing.providers.errors import (
     ProviderCallError,
     ProviderRejectedError,
     Stage,
+    safe_detail,
 )
+from motionile.modules.publishing.providers.external_urls import safe_external_url
 from motionile.modules.publishing.providers.google import (
-    GOOGLE_API_HOST_PATTERN,
+    GOOGLE_API_HOST,
+    OAUTH_HOSTS,
     GoogleModel,
     authorization_url,
     bearer,
@@ -60,10 +63,12 @@ from motionile.modules.publishing.providers.google import (
     wait_until_quota_reset,
     with_retry_after,
 )
+from motionile.modules.publishing.providers.redaction import RedactingHttp, client_secrets
 from motionile.modules.publishing.providers.registry import provider_registry
 
 API_BASE: Final = "https://www.googleapis.com/youtube/v3"
 UPLOAD_BASE: Final = "https://www.googleapis.com/upload/youtube/v3"
+UPLOAD_SESSION_PATH: Final = "/upload/youtube/v3/"
 WATCH_URL: Final = "https://www.youtube.com/watch?v="
 SCOPE_FORCE_SSL: Final = "https://www.googleapis.com/auth/youtube.force-ssl"
 CHUNK_UNIT: Final = 256 * 1024
@@ -381,7 +386,7 @@ def watch_url(video_id: str) -> str:
 def avatar_of(channel: Channel) -> str | None:
     thumbnails = channel.snippet.thumbnails if channel.snippet else None
     url = thumbnails.default.url if thumbnails and thumbnails.default else None
-    return url if url is not None and url.startswith("https://") else None
+    return safe_external_url(url)
 
 
 def identity_of(channel: Channel) -> AccountIdentity:
@@ -444,8 +449,13 @@ def session_uri_of(response: SafeResponse) -> str:
     if location is None:
         raise ProviderCallError("The platform returned no upload location.")
     parts = urlsplit(location)
-    host = parts.hostname
-    if parts.scheme != "https" or host is None or not host_is_allowed(host.lower(), (GOOGLE_API_HOST_PATTERN,)):
+    if (
+        parts.scheme != "https"
+        or (parts.hostname or "").lower() != GOOGLE_API_HOST
+        or parts.username is not None
+        or parts.password is not None
+        or not parts.path.startswith(UPLOAD_SESSION_PATH)
+    ):
         raise ProviderCallError("The platform returned an unusable upload location.")
     return location
 
@@ -460,7 +470,7 @@ class YouTubeProvider(OAuthPublisherProvider):
     descriptor = ProviderDescriptor(
         platform=Platform.YOUTUBE,
         kind=ConnectionKind.OAUTH,
-        allowed_hosts=("accounts.google.com", GOOGLE_API_HOST_PATTERN),
+        allowed_hosts=(*OAUTH_HOSTS, GOOGLE_API_HOST),
         uses_pkce=True,
         selects_account=True,
         revocable=True,
@@ -469,6 +479,7 @@ class YouTubeProvider(OAuthPublisherProvider):
 
     def __init__(self, config: ProviderConfig, http: ProviderHttp) -> None:
         super().__init__(config, http)
+        self.http = RedactingHttp(http, client_secrets(config))
         self.clock: Clock = SystemClock()
 
     def authorization_url(self, request: AuthorizationRequest) -> str:
@@ -824,7 +835,7 @@ def status_of(video: Video) -> StatusResult:
     upload_status = status.upload_status if status else None
     if upload_status in {"failed", "rejected", "deleted"} and status is not None:
         reason = status.failure_reason or status.rejection_reason or upload_status
-        return StatusResult(PostState.FAILED, video.id, watch_url(video.id), detail=reason)
+        return StatusResult(PostState.FAILED, video.id, watch_url(video.id), detail=safe_detail(reason))
     processing = video.processing_details.processing_status if video.processing_details else None
     if processing in {"failed", "terminated"}:
         return StatusResult(PostState.FAILED, video.id, watch_url(video.id), detail=f"processing_{processing}")

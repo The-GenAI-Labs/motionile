@@ -41,6 +41,7 @@ from motionile.modules.publishing.providers.errors import (
     ProviderCallError,
     ProviderRejectedError,
 )
+from motionile.modules.publishing.providers.external_urls import safe_external_url
 from motionile.modules.publishing.providers.json_payload import (
     UNREADABLE_CODE,
     UNREADABLE_RULE,
@@ -57,6 +58,7 @@ from motionile.modules.publishing.providers.json_payload import (
     read_object,
     redact,
 )
+from motionile.modules.publishing.providers.redaction import RedactingHttp, client_secrets
 from motionile.modules.publishing.providers.registry import provider_registry
 
 HASHNODE_HOST = "gql-beta.hashnode.com"
@@ -191,6 +193,7 @@ class HashnodeProvider(PublisherProvider):
 
     def __init__(self, config: ProviderConfig, http: ProviderHttp, clock: Clock | None = None) -> None:
         super().__init__(config, http)
+        self.http = RedactingHttp(http, client_secrets(config))
         self.clock: Clock = clock or SystemClock()
 
     async def connect(self, request: ConnectRequest) -> ConnectResult:
@@ -227,7 +230,7 @@ class HashnodeProvider(PublisherProvider):
         if content.publish:
             data = await self._graphql(token, PUBLISH_MUTATION, {"input": values})
             created = get_object(get_object(data, "publishPost") or {}, "post")
-            url = get_str(created, "url") if created is not None else None
+            url = safe_external_url(get_str(created, "url")) if created is not None else None
         else:
             data = await self._graphql(token, DRAFT_MUTATION, {"input": values})
             created = get_object(get_object(data, "createDraft") or {}, "draft")
@@ -247,7 +250,9 @@ class HashnodeProvider(PublisherProvider):
         for post in nodes_of(get_object(publication, "posts")):
             post_id = get_identifier(post, "id")
             if post_id is not None and self._matches(post, query, "publishedAt"):
-                return StatusResult(PostState.PUBLISHED, external_post_id=post_id, external_url=get_str(post, "url"))
+                return StatusResult(
+                    PostState.PUBLISHED, external_post_id=post_id, external_url=safe_external_url(get_str(post, "url"))
+                )
         for draft in nodes_of(get_object(publication, "drafts")):
             draft_id = get_identifier(draft, "id")
             if draft_id is not None and self._matches(draft, query, "updatedAt"):
@@ -316,12 +321,12 @@ class HashnodeProvider(PublisherProvider):
             raise ProviderRejectedError(
                 "hashnode_publication_not_found", "Hashnode does not know a publication with this ID."
             )
-        site = get_str(publication, "url")
+        site = safe_external_url(get_str(publication, "url"))
         return AccountIdentity(
             external_id=publication_id,
             handle=(urlsplit(site).hostname if site else None),
             display_name=get_str(publication, "title"),
-            avatar_url=get_str(profile, "profilePicture"),
+            avatar_url=safe_external_url(get_str(profile, "profilePicture")),
             account_type="blog",
             metadata={"publicationId": publication_id, **({"publicationUrl": site} if site else {})},
         )

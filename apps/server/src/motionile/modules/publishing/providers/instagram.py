@@ -24,6 +24,7 @@ from motionile.modules.publishing.providers.base import (
     ValidationResult,
 )
 from motionile.modules.publishing.providers.errors import ProviderRejectedError
+from motionile.modules.publishing.providers.external_urls import safe_external_url
 from motionile.modules.publishing.providers.graph import (
     CONTAINER_ERROR,
     LIST_PAGE_SIZE,
@@ -117,7 +118,7 @@ def identity_of(profile: InstagramAccount, page_id: str | None, user_id: str | N
         external_id=profile.id,
         handle=profile.username,
         display_name=profile.name or profile.username,
-        avatar_url=profile.profile_picture_url,
+        avatar_url=safe_external_url(profile.profile_picture_url),
         account_type=ACCOUNT_TYPE,
         metadata=metadata,
         provider_user_id=user_id,
@@ -246,7 +247,7 @@ class InstagramProvider(GraphProvider):
             detail = await self.graph(context.tokens).get(media_id, MediaDetail, {"fields": "permalink,shortcode"})
         except Exception:
             return None
-        return detail.permalink
+        return safe_external_url(detail.permalink)
 
     async def fetch_status(self, context: AccountContext, query: StatusQuery) -> StatusResult:
         if query.external_post_id is not None:
@@ -294,7 +295,9 @@ class InstagramProvider(GraphProvider):
                 if in_window(posted, query.window_start, query.window_end) and caption_matches(
                     query.caption, item.caption
                 ):
-                    return StatusResult(PostState.PUBLISHED, external_post_id=item.id, external_url=item.permalink)
+                    return StatusResult(
+                        PostState.PUBLISHED, external_post_id=item.id, external_url=safe_external_url(item.permalink)
+                    )
             after = media.paging.next_cursor() if media.paging is not None else None
             if after is None:
                 break

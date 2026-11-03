@@ -33,6 +33,7 @@ from motionile.modules.publishing.providers.errors import (
     parse_retry_after,
     safe_message,
 )
+from motionile.modules.publishing.providers.redaction import RedactingHttp, client_secrets
 
 BUSINESS_USAGE_HEADER: Final = "x-business-use-case-usage"
 HTTP_ERROR_FLOOR: Final = 400
@@ -500,6 +501,7 @@ class GraphProvider(OAuthPublisherProvider):
 
     def __init__(self, config: ProviderConfig, http: ProviderHttp) -> None:
         super().__init__(config, http)
+        self.http = RedactingHttp(http, client_secrets(config))
         self.clock: Clock = SystemClock()
         self.pause: Pause = real_pause
 

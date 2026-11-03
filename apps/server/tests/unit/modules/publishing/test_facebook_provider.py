@@ -76,7 +76,9 @@ def login_script(
     listing: list[dict[str, object]] | None = None,
 ) -> None:
     script.on(
-        "POST", f"{V}/oauth/access_token", {"access_token": SHORT_LIVED_TOKEN.get_secret_value(), "token_type": "bearer"}
+        "POST",
+        f"{V}/oauth/access_token",
+        {"access_token": SHORT_LIVED_TOKEN.get_secret_value(), "token_type": "bearer"},
     )
     script.on("POST", f"{V}/oauth/access_token", {"access_token": USER_TOKEN, "expires_in": 5_183_944})
     script.on("GET", f"{V}/me", {"id": "meta-user-9"})

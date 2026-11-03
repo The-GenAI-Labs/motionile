@@ -3,6 +3,7 @@ import ipaddress
 import socket
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 from typing import Any
 from urllib.parse import urlencode
 
@@ -20,13 +21,19 @@ REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 SEE_OTHER = 303
 METHOD_CHANGING_REDIRECTS = frozenset({301, 302})
 USER_AGENT = "Motionile/1.0 (+https://motionile.com)"
-CREDENTIAL_HEADERS = frozenset({"authorization", "cookie", "proxy-authorization", "x-api-key"})
+CROSS_ORIGIN_HEADERS = frozenset({"accept", "accept-language", "content-type", "content-range", "range", "user-agent"})
 
 
 class OutboundRequestBlockedError(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(f"outbound request blocked: {reason}")
         self.reason = reason
+
+
+class HostPinViolationError(OutboundRequestBlockedError):
+    def __init__(self, url: str) -> None:
+        super().__init__("request leaves the pinned host")
+        self.url = url
 
 
 class ResponseTooLargeError(Exception):
@@ -159,6 +166,7 @@ class SafeHttpClient:
                 pool=settings.connect_timeout_seconds,
             ),
             headers={"User-Agent": USER_AGENT},
+            cookies=CookieJar(policy=DefaultCookiePolicy(allowed_domains=[])),
         )
 
     async def aclose(self) -> None:
@@ -233,14 +241,24 @@ class SafeHttpClient:
         content: bytes | None = None,
         max_bytes: int | None = None,
     ) -> SafeResponse:
-        current = httpx.URL(url)
-        current_method = method.upper()
-        current_content = content
-        current_headers = dict(headers or {})
         limit = (
             self.settings.max_response_bytes if max_bytes is None else min(max_bytes, self.settings.max_response_bytes)
         )
+        return await self.follow(url, OutboundRequest(method.upper(), dict(headers or {}), content, limit), None)
+
+    def pinned(self, host: str) -> "HostPinnedClient":
+        return HostPinnedClient(self, host)
+
+    async def follow(self, url: str, outbound: OutboundRequest, pin_host: str | None) -> SafeResponse:
+        pinned = pin_host.lower() if pin_host is not None else None
+        current = httpx.URL(url)
+        current_method = outbound.method
+        current_content = outbound.content
+        current_headers = dict(outbound.headers)
+        limit = outbound.limit
         for _ in range(self.settings.max_redirects + 1):
+            if pinned is not None and current.host.lower() != pinned:
+                raise HostPinViolationError(str(current))
             target = await self.validate(current)
             response = await self._send_once(
                 current, target, OutboundRequest(current_method, current_headers, current_content, limit)
@@ -251,7 +269,7 @@ class SafeHttpClient:
             following = current.join(location)
             if (following.scheme, following.host, following.port) != (current.scheme, current.host, current.port):
                 current_headers = {
-                    name: value for name, value in current_headers.items() if name.lower() not in CREDENTIAL_HEADERS
+                    name: value for name, value in current_headers.items() if name.lower() in CROSS_ORIGIN_HEADERS
                 }
             current = following
             changes_method = response.status_code in METHOD_CHANGING_REDIRECTS and current_method == "POST"
@@ -272,3 +290,32 @@ class SafeHttpClient:
         encoded = urlencode(dict(data)).encode()
         form_headers = {**(headers or {}), "Content-Type": "application/x-www-form-urlencoded"}
         return await self.request("POST", url, headers=form_headers, content=encoded)
+
+
+class HostPinnedClient:
+    def __init__(self, client: SafeHttpClient, host: str) -> None:
+        self._client = client
+        self._host = host
+
+    async def request(
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: Mapping[str, str] | None = None,
+        content: bytes | None = None,
+        max_bytes: int | None = None,
+    ) -> SafeResponse:
+        settings = self._client.settings
+        limit = settings.max_response_bytes if max_bytes is None else min(max_bytes, settings.max_response_bytes)
+        outbound = OutboundRequest(method.upper(), dict(headers or {}), content, limit)
+        return await self._client.follow(url, outbound, self._host)
+
+    async def post_form(
+        self, url: str, data: Mapping[str, str], *, headers: Mapping[str, str] | None = None
+    ) -> SafeResponse:
+        form_headers = {**(headers or {}), "Content-Type": "application/x-www-form-urlencoded"}
+        return await self.request("POST", url, headers=form_headers, content=urlencode(dict(data)).encode())
+
+    def pinned(self, host: str) -> "HostPinnedClient":
+        return HostPinnedClient(self._client, host)

@@ -51,6 +51,7 @@ from motionile.modules.publishing.providers.errors import (
     ProviderCallError,
     ProviderRejectedError,
 )
+from motionile.modules.publishing.providers.external_urls import safe_external_url
 from motionile.modules.publishing.providers.json_payload import (
     UNREADABLE_CODE,
     UNREADABLE_RULE,
@@ -67,6 +68,7 @@ from motionile.modules.publishing.providers.json_payload import (
     parse_body,
     parse_instant,
 )
+from motionile.modules.publishing.providers.redaction import RedactingHttp, client_secrets
 from motionile.modules.publishing.providers.registry import provider_registry
 from motionile.modules.publishing.providers.site_guard import (
     checked_site_url,
@@ -219,6 +221,12 @@ class GhostLink:
         return f"{self.site}{ADMIN_PATH}"
 
 
+def public_post_url(url: str | None, link: GhostLink, context: AccountContext) -> str | None:
+    public = context.metadata.get("publicUrl")
+    hosts = [host_of(public)] if isinstance(public, str) else []
+    return safe_external_url(url, host_of(link.site), *hosts)
+
+
 @provider_registry.register
 class GhostProvider(PublisherProvider):
     descriptor = ProviderDescriptor(
@@ -241,6 +249,7 @@ class GhostProvider(PublisherProvider):
 
     def __init__(self, config: ProviderConfig, http: ProviderHttp, clock: Clock | None = None) -> None:
         super().__init__(config, http)
+        self.http = RedactingHttp(http, client_secrets(config))
         self.clock: Clock = clock or SystemClock()
 
     async def connect(self, request: ConnectRequest) -> ConnectResult:
@@ -303,7 +312,9 @@ class GhostProvider(PublisherProvider):
                 status_code=response.status_code,
                 platform_code=UNREADABLE_CODE,
             )
-        return PublishResult(external_post_id=post_id, external_url=get_str(created, "url"))
+        return PublishResult(
+            external_post_id=post_id, external_url=public_post_url(get_str(created, "url"), link, context)
+        )
 
     async def fetch_status(self, context: AccountContext, query: StatusQuery) -> StatusResult:
         link = self._link(context)
@@ -333,7 +344,7 @@ class GhostProvider(PublisherProvider):
             same_title = query.title is not None and get_str(item, "title") == query.title
             moments = (parse_instant(get_str(item, "created_at")), parse_instant(get_str(item, "updated_at")))
             if same_id or (same_title and any(in_window(moment, query) for moment in moments)):
-                return StatusResult(PostState.PUBLISHED, post_id, get_str(item, "url"))
+                return StatusResult(PostState.PUBLISHED, post_id, public_post_url(get_str(item, "url"), link, context))
         return StatusResult(PostState.NOT_FOUND)
 
     @staticmethod
@@ -355,7 +366,7 @@ class GhostProvider(PublisherProvider):
     def _identity(site: str, info: JsonObject) -> AccountIdentity:
         host = host_of(site)
         icon = get_str(info, "icon") or get_str(info, "logo")
-        public_url = get_str(info, "url")
+        public_url = safe_external_url(get_str(info, "url"))
         metadata: JsonObject = {"siteUrl": site}
         if public_url is not None:
             metadata["publicUrl"] = public_url
@@ -365,7 +376,7 @@ class GhostProvider(PublisherProvider):
             external_id=site,
             handle=host,
             display_name=get_str(info, "title") or host,
-            avatar_url=icon if icon is not None and icon.startswith("https://") else None,
+            avatar_url=safe_external_url(icon),
             account_type="blog",
             metadata=metadata,
         )

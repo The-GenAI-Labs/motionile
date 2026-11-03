@@ -172,7 +172,10 @@ test.describe("composing one publication for every platform", () => {
     });
     expect(xCall?.caption).toBe(X_CAPTION);
     expect(devtoCall?.hasArticle).toBe(true);
-    expect(devtoCall?.embedUrl).toMatch(/^https:\/\/fake-platform\.example\//);
+    const youtubeTarget = publication.targets.find((target) => target.platform === "youtube");
+    const videoUrl = youtubeTarget?.externalUrl ?? "";
+    expect(videoUrl).toMatch(/^https:\/\/fake-platform\.example\//);
+    expect(devtoCall?.articleText ?? "").toContain(videoUrl);
   });
 
   test("each video platform received the orientation it publishes", async () => {

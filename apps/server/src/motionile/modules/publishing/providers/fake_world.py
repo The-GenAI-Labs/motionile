@@ -125,6 +125,7 @@ class CallRecord(ScriptModel):
     embed_url: str | None = None
     canonical_url: str | None = None
     has_article: bool = False
+    article_text: str | None = None
     has_thumbnail: bool = False
     has_subtitles: bool = False
     video_width: int | None = None

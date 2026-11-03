@@ -1,5 +1,5 @@
 import hashlib
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
 from datetime import timedelta
 from functools import partial
@@ -16,6 +16,7 @@ from motionile.modules.publishing.providers.base import (
     CheckpointSink,
     ConnectRequest,
     ConnectResult,
+    JsonValue,
     PostState,
     ProviderConfig,
     ProviderDescriptor,
@@ -200,6 +201,13 @@ class RemoteFakeProvider(FakeProvider):
             video_height=video.height if video is not None else None,
             video_pulled_by_url=video is not None and video.signed_url is not None,
         )
+
+
+def article_text(article: Mapping[str, JsonValue] | None) -> str | None:
+    if article is None:
+        return None
+    parts = [value for key in ("markdown", "html") if isinstance(value := article.get(key), str)]
+    return " ".join(parts)
 
 
 def fake_registry(real: ProviderRegistry, world: FakeWorld, clock: Clock) -> ProviderRegistry:

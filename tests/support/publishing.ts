@@ -140,6 +140,7 @@ export interface RecordedCall {
   embedUrl: string | null;
   canonicalUrl: string | null;
   hasArticle: boolean;
+  articleText: string | null;
   videoWidth: number | null;
   videoHeight: number | null;
   videoPulledByUrl: boolean;

@@ -1,6 +1,8 @@
 import { generationErrorMessage } from "@/features/generation/errors";
 import { publishingGuidance } from "@/features/publishing/errors";
+import { creditShortfall } from "@/features/publishing/publication-errors";
 import { ApiError } from "@/lib/api/api-error";
+import { formatCredits } from "@/lib/utils/format";
 
 export const composerGuidance: Readonly<Record<string, string>> = {
   job_not_publishable: "Only a finished video can be published.",
@@ -31,9 +33,9 @@ export const isRetryableCode = (error: unknown): boolean => {
 export const composerErrorMessage = (error: unknown): string => {
   const normalized = ApiError.from(error);
   if (normalized.code === "insufficient_credits") {
-    const shortfall = normalized.extensions["shortfall"];
-    return typeof shortfall === "number" && shortfall > 0
-      ? `You need ${String(shortfall)} more credits to publish this.`
+    const shortfall = creditShortfall(error);
+    return shortfall !== null && shortfall > 0
+      ? `You need ${formatCredits(shortfall)} more credits to publish this.`
       : "You do not have enough credits to publish this.";
   }
   if (normalized.code === "rate_limited") {

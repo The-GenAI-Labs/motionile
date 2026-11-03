@@ -29,9 +29,13 @@ import {
   usePublicationReview,
 } from "@/features/publish-composer/hooks/use-review";
 import { useUserTimeZone } from "@/features/publish-composer/hooks/use-time-zone";
-import { rulesFor } from "@/features/publish-composer/rules";
 import {
-  composerFormSchema,
+  limitBlockers,
+  longestDurationMs,
+  needsAccountLimits,
+} from "@/features/publish-composer/limits";
+import {
+  createComposerFormSchema,
   defaultTarget,
   emptyComposerValues,
   MAX_MASTER_CAPTION_CHARS,
@@ -41,6 +45,7 @@ import type {
   ComposerFormValues,
   ValidationIssue,
 } from "@/features/publish-composer/types/composer.types";
+import { useAccountLimits } from "@/features/publishing/hooks/use-account-limits";
 import type { PublishingAccount } from "@/features/publishing/types/publishing.types";
 import { ShareKitDialog } from "@/features/share-kit/components/share-kit-dialog";
 
@@ -71,7 +76,7 @@ export function ComposerForm({ job, renderId }: ComposerFormProps) {
   const availableAspects = playable.map((rendition) => rendition.aspect);
 
   const form = useForm<ComposerFormValues>({
-    resolver: zodResolver(composerFormSchema),
+    resolver: zodResolver(createComposerFormSchema(data.rules)),
     defaultValues: emptyComposerValues(),
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "targets" });
@@ -79,7 +84,16 @@ export function ComposerForm({ job, renderId }: ComposerFormProps) {
   const review = usePublicationReview();
   const publisher = usePublishPublication();
   const [prepareError, setPrepareError] = useState<unknown>(null);
-  const context = { jobId: job.id, timezone: timeZone };
+  const context = { jobId: job.id, timezone: timeZone, rules: data.rules };
+  const limits = useAccountLimits(
+    fields.filter((field) => needsAccountLimits(field.platform)).map((field) => field.accountId),
+  );
+  const blockers = limitBlockers({
+    targets: values.targets,
+    accounts: data.accounts,
+    limits,
+    videoDurationMs: longestDurationMs(playable),
+  });
 
   const selected = new Set(fields.map((field) => field.accountId));
   const result = review.result;
@@ -87,13 +101,16 @@ export function ComposerForm({ job, renderId }: ComposerFormProps) {
 
   const toggle = (account: PublishingAccount, on: boolean) => {
     if (on) {
-      append(
-        defaultTarget(account, {
-          title,
-          masterCaption: form.getValues("masterCaption"),
-          availableAspects,
-        }),
-      );
+      const rules = data.rules[account.platform];
+      if (rules !== undefined) {
+        append(
+          defaultTarget(
+            account,
+            { title, masterCaption: form.getValues("masterCaption"), availableAspects },
+            rules,
+          ),
+        );
+      }
       return;
     }
     const position = fields.findIndex((field) => field.accountId === account.id);
@@ -105,7 +122,7 @@ export function ComposerForm({ job, renderId }: ComposerFormProps) {
   const applyToAll = () => {
     const master = form.getValues("masterCaption");
     fields.forEach((field, position) => {
-      if (rulesFor(field.platform).kind === "video") {
+      if (data.rules[field.platform]?.kind === "video") {
         form.setValue(`targets.${position}.caption`, master, { shouldDirty: true });
       }
     });
@@ -140,7 +157,7 @@ export function ComposerForm({ job, renderId }: ComposerFormProps) {
     return result.validation.targets.find((item) => item.targetId === target?.id)?.issues ?? [];
   };
 
-  const firstVideo = values.targets.find((target) => rulesFor(target.platform).kind === "video");
+  const firstVideo = values.targets.find((target) => data.rules[target.platform]?.kind === "video");
   const writtenArticle =
     values.targets.find((target) => (target.article?.markdown ?? "") !== "")?.article ?? null;
   const shareCaption = [firstVideo?.caption, values.masterCaption]
@@ -241,11 +258,15 @@ export function ComposerForm({ job, renderId }: ComposerFormProps) {
                 </h2>
                 {fields.map((field, position) => {
                   const account = data.accounts.find((item) => item.id === field.accountId);
-                  return account === undefined ? null : (
+                  const rules = data.rules[field.platform];
+                  return account === undefined || rules === undefined ? null : (
                     <TargetEditor
                       key={field.id}
                       index={position}
                       account={account}
+                      rules={rules}
+                      limits={limits.find((item) => item.accountId === account.id)}
+                      blockers={blockers.filter((blocker) => blocker.accountId === account.id)}
                       jobId={job.id}
                       posters={posters}
                       issues={issuesFor(account.id)}
@@ -272,6 +293,7 @@ export function ComposerForm({ job, renderId }: ComposerFormProps) {
                 isPublishing={publisher.isPublishing}
                 reviewError={prepareError ?? review.error}
                 publishError={publisher.error}
+                blockers={blockers}
                 showTikTokConsent={values.targets.some((target) => target.platform === "tiktok")}
                 brandedTikTok={hasBrandedTikTok(values)}
                 onPublish={() => {

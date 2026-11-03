@@ -32,6 +32,7 @@ interface SwitchSettingProps {
   label: string;
   description?: string;
   inverted?: boolean;
+  lockedOff?: boolean;
 }
 
 export function SwitchSetting({
@@ -40,6 +41,7 @@ export function SwitchSetting({
   label,
   description,
   inverted = false,
+  lockedOff = false,
 }: SwitchSettingProps) {
   const id = useId();
   const { value, set } = useSetting(index, settingKey);
@@ -48,7 +50,8 @@ export function SwitchSetting({
     <div className="flex items-start gap-3">
       <Switch
         id={id}
-        checked={inverted ? !stored : stored}
+        checked={lockedOff ? false : inverted ? !stored : stored}
+        disabled={lockedOff}
         aria-describedby={description === undefined ? undefined : `${id}-description`}
         onCheckedChange={(next) => {
           set(inverted ? !next : next);

@@ -18,9 +18,11 @@ import {
   publicationFor,
   targetIdFor,
   tiktokAccount,
+  tiktokLimits,
   validationFor,
   xAccount,
   youtubeAccount,
+  youtubeLimits,
 } from "./publish-composer-fixtures";
 import { renderWithQuery } from "./render-with-query";
 
@@ -43,6 +45,7 @@ const publishingApi = vi.hoisted(() => ({
   startOAuth: vi.fn(),
   getSelection: vi.fn(),
   chooseSelection: vi.fn(),
+  readAccountLimits: vi.fn(),
 }));
 const generationApi = vi.hoisted(() => ({ getJob: vi.fn(), getStoryboard: vi.fn() }));
 const libraryApi = vi.hoisted(() => ({ listRenditions: vi.fn() }));
@@ -97,6 +100,9 @@ const setup = (options: { accounts?: unknown[]; flag?: boolean } = {}) => {
   generationApi.getStoryboard.mockResolvedValue(storyboardView());
   libraryApi.listRenditions.mockResolvedValue({ items: [landscape, portrait] });
   composerApi.listPlatforms.mockResolvedValue(platformsResponse());
+  publishingApi.readAccountLimits.mockImplementation((accountId: string) =>
+    Promise.resolve(accountId === accountIds.tiktok ? tiktokLimits() : youtubeLimits()),
+  );
   publishingApi.listAccounts.mockResolvedValue({
     items: options.accounts ?? [
       youtubeAccount,
@@ -343,7 +349,7 @@ describe("platform settings", () => {
     expect(
       youtube.getByRole("radio", { name: "No, this video is not made for kids" }),
     ).not.toBeChecked();
-    expect(youtube.getByText(/Until Google has audited/)).toBeInTheDocument();
+    expect(await youtube.findByText(/Until Google has audited/)).toBeInTheDocument();
 
     await check(user);
 
@@ -355,23 +361,29 @@ describe("platform settings", () => {
     expect(composerApi.createPublication).not.toHaveBeenCalled();
   });
 
-  it("shows the TikTok creator, offers no default privacy and every required choice", async () => {
+  it("shows the TikTok creator, offers only the creator's privacy options and no default", async () => {
     const user = userEvent.setup();
     await open();
     await choose(user, "Explainer Kid");
     const tiktok = target("TikTok");
 
-    expect(tiktok.getByText(/Posting to/)).toHaveTextContent(
-      "Posting to Explainer Kid (@explainerkid)",
+    expect(await tiktok.findByText(/Posting to/)).toHaveTextContent(
+      "Posting to Explainer Kid Official (explainerkid)",
     );
-    const privacy = tiktok.getByRole("combobox", { name: "Who can view this video" });
+    const privacy = await tiktok.findByRole("combobox", { name: "Who can view this video" });
+    await waitFor(() => {
+      expect(privacy).toBeEnabled();
+    });
     expect(privacy).toHaveValue("");
     expect(tiktok.getByRole("option", { name: "Choose who can view this video" })).toBeDisabled();
     expect(
       within(privacy)
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["Choose who can view this video", "Everyone", "Friends", "Followers", "Only me"]);
+    ).toEqual(["Choose who can view this video", "Everyone", "Only me"]);
+    expect(tiktok.getByRole("switch", { name: "Comment" })).toBeEnabled();
+    expect(tiktok.getByRole("switch", { name: "Duet" })).toBeDisabled();
+    expect(tiktok.getByRole("switch", { name: "Stitch" })).toBeEnabled();
     for (const toggle of ["Comment", "Duet", "Stitch"]) {
       expect(tiktok.getByRole("switch", { name: toggle })).not.toBeChecked();
     }
@@ -393,6 +405,9 @@ describe("platform settings", () => {
     expect(screen.getByText(/By posting, you agree to TikTok's/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Branded Content Policy" })).not.toBeInTheDocument();
 
+    await waitFor(() => {
+      expect(tiktok.getByRole("combobox", { name: "Who can view this video" })).toBeEnabled();
+    });
     await user.click(tiktok.getByRole("switch", { name: "Disclose commercial content" }));
     await user.selectOptions(
       tiktok.getByRole("combobox", { name: "Who can view this video" }),

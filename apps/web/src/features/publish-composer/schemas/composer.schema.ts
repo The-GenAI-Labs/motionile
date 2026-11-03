@@ -2,8 +2,8 @@ import { zPlatform } from "@motionile/api-contract";
 import { z } from "zod";
 
 import type { Aspect } from "@/features/library/types/library.types";
-import { composedCaption, countText } from "@/features/publish-composer/counting";
-import { rulesFor } from "@/features/publish-composer/rules";
+import { composedCaption, type ContentKind, countText } from "@/features/publish-composer/counting";
+import type { PlatformRules, PlatformRulesMap } from "@/features/publish-composer/rules";
 import type {
   ArticleFormValue,
   ComposerFormValues,
@@ -109,19 +109,39 @@ export interface SettingProblem {
 const text = (value: SettingValue | undefined): string => (typeof value === "string" ? value : "");
 const flag = (value: SettingValue | undefined): boolean => value === true;
 
+const requiredMessages: Readonly<Record<string, string>> = {
+  privacy_status: "Choose who can watch this video.",
+  made_for_kids: "Say whether this video is made for kids. YouTube requires an answer.",
+  category_id: "Choose a category.",
+  privacy_level: "Choose who can view this video.",
+  visibility: "Choose who can see this post.",
+  status: "Choose whether to save a draft or publish.",
+};
+
+export const controlledSettingKeys: ReadonlySet<string> = new Set([
+  ...Object.keys(requiredMessages),
+  "brand_content_toggle",
+  "canonicalUrl",
+]);
+
+const requiredMessage = (name: string): string =>
+  requiredMessages[name] ?? `${name} is required for this platform.`;
+
+const isMissing = (value: SettingValue | undefined): boolean =>
+  value === undefined ||
+  value === null ||
+  (typeof value === "string" && value.trim() === "") ||
+  (Array.isArray(value) && value.length === 0);
+
 const youtubeProblems = (settings: TargetSettings): SettingProblem[] => {
   const problems: SettingProblem[] = [];
-  if (!youtubePrivacyOptions.some((option) => option.value === settings["privacy_status"])) {
-    problems.push({ key: "privacy_status", message: "Choose who can watch this video." });
+  const privacy = settings["privacy_status"];
+  if (!isMissing(privacy) && !youtubePrivacyOptions.some((option) => option.value === privacy)) {
+    problems.push({ key: "privacy_status", message: requiredMessage("privacy_status") });
   }
-  if (typeof settings["made_for_kids"] !== "boolean") {
-    problems.push({
-      key: "made_for_kids",
-      message: "Say whether this video is made for kids. YouTube requires an answer.",
-    });
-  }
-  if (!/^\d{1,4}$/.test(text(settings["category_id"]))) {
-    problems.push({ key: "category_id", message: "Choose a category." });
+  const category = settings["category_id"];
+  if (!isMissing(category) && !/^\d{1,4}$/.test(text(category))) {
+    problems.push({ key: "category_id", message: requiredMessage("category_id") });
   }
   return problems;
 };
@@ -129,9 +149,6 @@ const youtubeProblems = (settings: TargetSettings): SettingProblem[] => {
 const tiktokProblems = (settings: TargetSettings): SettingProblem[] => {
   const problems: SettingProblem[] = [];
   const privacy = text(settings["privacy_level"]);
-  if (!tiktokPrivacyOptions.some((option) => option.value === privacy)) {
-    problems.push({ key: "privacy_level", message: "Choose who can view this video." });
-  }
   const disclosure = flag(settings["ui_commercial_disclosure"]);
   const own = flag(settings["brand_organic_toggle"]);
   const branded = flag(settings["brand_content_toggle"]);
@@ -152,8 +169,9 @@ const tiktokProblems = (settings: TargetSettings): SettingProblem[] => {
 
 const blogProblems = (settings: TargetSettings): SettingProblem[] => {
   const problems: SettingProblem[] = [];
-  if (!articleStatusOptions.some((option) => option.value === settings["status"])) {
-    problems.push({ key: "status", message: "Choose whether to save a draft or publish." });
+  const status = settings["status"];
+  if (!isMissing(status) && !articleStatusOptions.some((option) => option.value === status)) {
+    problems.push({ key: "status", message: requiredMessage("status") });
   }
   const mode = text(settings["ui_canonical_mode"]);
   if (mode === "custom") {
@@ -168,12 +186,15 @@ const blogProblems = (settings: TargetSettings): SettingProblem[] => {
   return problems;
 };
 
-const linkedinProblems = (settings: TargetSettings): SettingProblem[] =>
-  linkedinVisibilityOptions.some((option) => option.value === settings["visibility"])
-    ? []
-    : [{ key: "visibility", message: "Choose who can see this post." }];
+const linkedinProblems = (settings: TargetSettings): SettingProblem[] => {
+  const visibility = settings["visibility"];
+  return !isMissing(visibility) &&
+    !linkedinVisibilityOptions.some((option) => option.value === visibility)
+    ? [{ key: "visibility", message: requiredMessage("visibility") }]
+    : [];
+};
 
-export const settingProblems = (platform: Platform, settings: TargetSettings): SettingProblem[] => {
+const valueProblems = (platform: Platform, settings: TargetSettings): SettingProblem[] => {
   switch (platform) {
     case "youtube":
       return youtubeProblems(settings);
@@ -193,6 +214,21 @@ export const settingProblems = (platform: Platform, settings: TargetSettings): S
     case "x":
       return [];
   }
+};
+
+export const settingProblems = (
+  platform: Platform,
+  settings: TargetSettings,
+  requiredSettings: readonly string[],
+): SettingProblem[] => {
+  const missing = requiredSettings
+    .filter((name) => isMissing(settings[name]))
+    .map((name) => ({ key: name, message: requiredMessage(name) }));
+  const reported = new Set(missing.map((problem) => problem.key));
+  return [
+    ...missing,
+    ...valueProblems(platform, settings).filter((problem) => !reported.has(problem.key)),
+  ];
 };
 
 const defaultSettingsFor = (platform: Platform): TargetSettings => {
@@ -249,8 +285,8 @@ export interface TargetDefaults {
 export const defaultTarget = (
   account: Pick<PublishingAccount, "id" | "platform">,
   defaults: TargetDefaults,
+  rules: PlatformRules,
 ): TargetFormValues => {
-  const rules = rulesFor(account.platform);
   const preferred = rules.aspects.find((aspect) => defaults.availableAspects.includes(aspect));
   const title =
     rules.titleMax === null
@@ -286,8 +322,10 @@ export const scheduledInstant = (local: string): string | null => {
 const overBy = (used: number, limit: number): string =>
   `${String(used - limit)} over the limit of ${String(limit)}`;
 
-const targetIssues = (target: TargetFormValues): { path: string; message: string }[] => {
-  const rules = rulesFor(target.platform);
+const targetIssues = (
+  target: TargetFormValues,
+  rules: PlatformRules,
+): { path: string; message: string }[] => {
   const issues: { path: string; message: string }[] = [];
   const caption = composedCaption(rules.kind, target.caption, target.hashtags);
   const used = countText(rules.counting, caption);
@@ -323,56 +361,74 @@ const targetIssues = (target: TargetFormValues): { path: string; message: string
   return issues;
 };
 
-export const composerFormSchema = z
-  .object({
-    masterCaption: z
-      .string()
-      .max(MAX_MASTER_CAPTION_CHARS, `Use at most ${String(MAX_MASTER_CAPTION_CHARS)} characters.`),
-    scheduleMode: z.enum(["now", "later"]),
-    scheduledLocal: z.string(),
-    targets: z
-      .array(targetSchema)
-      .min(1, "Choose at least one account to publish to.")
-      .max(MAX_TARGETS, `Choose at most ${String(MAX_TARGETS)} accounts.`),
-  })
-  .superRefine((values, context) => {
-    values.targets.forEach((target, index) => {
-      for (const issue of targetIssues(target)) {
-        context.addIssue({
-          code: "custom",
-          message: issue.message,
-          path: ["targets", index, issue.path],
-        });
-      }
-      for (const problem of settingProblems(target.platform, target.settings)) {
-        context.addIssue({
-          code: "custom",
-          message: problem.message,
-          path: ["targets", index, "settings", problem.key],
-        });
+export const createComposerFormSchema = (rules: PlatformRulesMap) =>
+  z
+    .object({
+      masterCaption: z
+        .string()
+        .max(
+          MAX_MASTER_CAPTION_CHARS,
+          `Use at most ${String(MAX_MASTER_CAPTION_CHARS)} characters.`,
+        ),
+      scheduleMode: z.enum(["now", "later"]),
+      scheduledLocal: z.string(),
+      targets: z
+        .array(targetSchema)
+        .min(1, "Choose at least one account to publish to.")
+        .max(MAX_TARGETS, `Choose at most ${String(MAX_TARGETS)} accounts.`),
+    })
+    .superRefine((values, context) => {
+      values.targets.forEach((target, index) => {
+        const platformRules = rules[target.platform];
+        if (platformRules === undefined) {
+          context.addIssue({
+            code: "custom",
+            message: "The limits for this platform could not be loaded. Reload the page.",
+            path: ["targets", index, "platform"],
+          });
+          return;
+        }
+        for (const issue of targetIssues(target, platformRules)) {
+          context.addIssue({
+            code: "custom",
+            message: issue.message,
+            path: ["targets", index, issue.path],
+          });
+        }
+        for (const problem of settingProblems(
+          target.platform,
+          target.settings,
+          platformRules.requiredSettings,
+        )) {
+          context.addIssue({
+            code: "custom",
+            message: problem.message,
+            path: ["targets", index, "settings", problem.key],
+          });
+        }
+      });
+      if (values.scheduleMode === "later") {
+        const instant = scheduledInstant(values.scheduledLocal);
+        if (instant === null) {
+          context.addIssue({
+            code: "custom",
+            message: "Pick the date and time to publish.",
+            path: ["scheduledLocal"],
+          });
+        } else if (new Date(instant).getTime() <= Date.now() + SCHEDULE_LEAD_MS) {
+          context.addIssue({
+            code: "custom",
+            message: "Pick a time in the future.",
+            path: ["scheduledLocal"],
+          });
+        }
       }
     });
-    if (values.scheduleMode === "later") {
-      const instant = scheduledInstant(values.scheduledLocal);
-      if (instant === null) {
-        context.addIssue({
-          code: "custom",
-          message: "Pick the date and time to publish.",
-          path: ["scheduledLocal"],
-        });
-      } else if (new Date(instant).getTime() <= Date.now() + SCHEDULE_LEAD_MS) {
-        context.addIssue({
-          code: "custom",
-          message: "Pick a time in the future.",
-          path: ["scheduledLocal"],
-        });
-      }
-    }
-  });
 
 export const buildSettings = (
   platform: Platform,
   settings: TargetSettings,
+  kind: ContentKind | undefined,
 ): Record<string, string | number | boolean | string[]> => {
   const result: Record<string, string | number | boolean | string[]> = {};
   for (const [key, value] of Object.entries(settings)) {
@@ -398,7 +454,7 @@ export const buildSettings = (
       result["thumb_offset_ms"] = Math.round(seconds * 1000);
     }
   }
-  if (rulesFor(platform).kind === "article") {
+  if (kind === "article") {
     delete result["canonicalUrl"];
     const mode = text(settings["ui_canonical_mode"]);
     if (mode === "share") {
@@ -422,17 +478,17 @@ const articlePayload = (article: ArticleFormValue, title: string) => ({
   html: article.html,
 });
 
-export const buildTargetInput = (target: TargetFormValues) => {
-  const rules = rulesFor(target.platform);
+export const buildTargetInput = (target: TargetFormValues, rules: PlatformRulesMap) => {
+  const platformRules = rules[target.platform];
   const title = target.title.trim();
   const caption = target.caption.trim();
   return {
     accountId: target.accountId,
     aspect: target.aspect,
-    title: rules.titleMax === null || title === "" ? null : title,
+    title: (platformRules?.titleMax ?? null) === null || title === "" ? null : title,
     caption: caption === "" ? null : caption,
     hashtags: target.hashtags,
-    settings: buildSettings(target.platform, target.settings),
+    settings: buildSettings(target.platform, target.settings, platformRules?.kind),
     ...(target.article === null ? {} : { article: articlePayload(target.article, target.title) }),
   };
 };
@@ -440,6 +496,7 @@ export const buildTargetInput = (target: TargetFormValues) => {
 export interface RequestContext {
   jobId: string;
   timezone: string;
+  rules: PlatformRulesMap;
 }
 
 const scheduleOf = (values: ComposerFormValues): string | null =>
@@ -458,7 +515,7 @@ export const buildCreateRequest = (
   masterCaption: masterOf(values),
   scheduledAt: scheduleOf(values),
   timezone: context.timezone,
-  targets: values.targets.map(buildTargetInput),
+  targets: values.targets.map((target) => buildTargetInput(target, context.rules)),
 });
 
 export const buildUpdateRequest = (
@@ -468,7 +525,7 @@ export const buildUpdateRequest = (
   masterCaption: masterOf(values),
   scheduledAt: scheduleOf(values),
   timezone: context.timezone,
-  targets: values.targets.map(buildTargetInput),
+  targets: values.targets.map((target) => buildTargetInput(target, context.rules)),
 });
 
 export const requestFingerprint = (values: ComposerFormValues, context: RequestContext): string =>

@@ -14,6 +14,7 @@ interface RadioFieldProps {
   options: readonly RadioOption[];
   error?: string | undefined;
   hint?: ReactNode;
+  notes?: ReactNode;
   onChange: (value: string) => void;
 }
 
@@ -24,6 +25,7 @@ export function RadioField({
   options,
   error,
   hint,
+  notes,
   onChange,
 }: RadioFieldProps) {
   const messageId = `${name}-message`;
@@ -58,6 +60,7 @@ export function RadioField({
           );
         })}
       </div>
+      {notes}
       {error === undefined ? null : (
         <p id={messageId} role="alert" className="text-sm text-destructive">
           {error}

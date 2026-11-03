@@ -6,11 +6,14 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { TikTokConsent } from "@/features/publish-composer/components/settings/tiktok-settings";
 import { composerErrorMessage } from "@/features/publish-composer/errors";
+import type { LimitBlocker } from "@/features/publish-composer/limits";
 import type {
+  Estimate,
   Publication,
   ReviewResult,
   ScheduleMode,
 } from "@/features/publish-composer/types/composer.types";
+import { PublicationFailure } from "@/features/publishing/components/publications/publication-failure";
 import { platformName } from "@/features/publishing/platforms";
 import { formatCredits } from "@/lib/utils/format";
 
@@ -22,6 +25,7 @@ interface ReviewPanelProps {
   isPublishing: boolean;
   reviewError: unknown;
   publishError: unknown;
+  blockers: readonly LimitBlocker[];
   showTikTokConsent: boolean;
   brandedTikTok: boolean;
   onPublish: () => void;
@@ -64,6 +68,12 @@ function Problems({ result }: { result: ReviewResult }) {
   );
 }
 
+export const heldShortfall = (estimate: Estimate): number =>
+  Math.max(0, estimate.heldCredits - estimate.availableCredits);
+
+export const canCoverHold = (estimate: Estimate): boolean =>
+  estimate.affordable && heldShortfall(estimate) === 0;
+
 function EstimateTable({ result }: { result: ReviewResult }) {
   const { estimate, publication } = result;
   if (estimate === null) {
@@ -73,6 +83,7 @@ function EstimateTable({ result }: { result: ReviewResult }) {
       </p>
     );
   }
+  const shortfall = heldShortfall(estimate);
   return (
     <div className="space-y-3">
       <table className="w-full text-sm">
@@ -83,7 +94,10 @@ function EstimateTable({ result }: { result: ReviewResult }) {
               Account
             </th>
             <th scope="col" className="py-1 text-right font-normal">
-              Credits
+              Expected charge
+            </th>
+            <th scope="col" className="py-1 text-right font-normal">
+              Held while publishing
             </th>
           </tr>
         </thead>
@@ -99,6 +113,7 @@ function EstimateTable({ result }: { result: ReviewResult }) {
                 ) : null}
               </th>
               <td className="py-2 text-right font-mono">{formatCredits(target.totalCredits)}</td>
+              <td className="py-2 text-right font-mono">{formatCredits(target.heldCredits)}</td>
             </tr>
           ))}
         </tbody>
@@ -108,20 +123,45 @@ function EstimateTable({ result }: { result: ReviewResult }) {
               Total
             </th>
             <td className="py-2 text-right font-mono">{formatCredits(estimate.totalCredits)}</td>
+            <td className="py-2 text-right font-mono">{formatCredits(estimate.heldCredits)}</td>
           </tr>
         </tfoot>
       </table>
+      <p className="text-xs text-muted-foreground">
+        The expected charge is what you pay for posts that are published. The held amount is set
+        aside from your balance while publishing runs, and whatever is not charged is released.
+      </p>
       <p className="font-mono text-xs text-muted-foreground">
         {`You have ${formatCredits(estimate.availableCredits)} credits`}
       </p>
-      {estimate.affordable ? null : (
+      {canCoverHold(estimate) ? null : (
         <p role="alert" className="text-sm text-destructive">
-          You do not have enough credits for this.{" "}
+          {shortfall > 0
+            ? `You need ${formatCredits(shortfall)} more credits to cover what is held while publishing.`
+            : "You do not have enough credits for this."}{" "}
           <Link href="/billing/credits" className="underline underline-offset-4">
             Buy credits
           </Link>
         </p>
       )}
+    </div>
+  );
+}
+
+function Blockers({ blockers }: { blockers: readonly LimitBlocker[] }) {
+  if (blockers.length === 0) {
+    return null;
+  }
+  return (
+    <div className="space-y-2 rounded-md border border-destructive/50 p-3 text-sm">
+      <p className="font-medium text-destructive">Publishing is blocked until</p>
+      <ul className="space-y-1">
+        {blockers.map((blocker) => (
+          <li key={`${blocker.accountId}-${blocker.kind}`}>
+            {`${blocker.label}: ${blocker.message}`}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -134,12 +174,18 @@ export function ReviewPanel({
   isPublishing,
   reviewError,
   publishError,
+  blockers,
   showTikTokConsent,
   brandedTikTok,
   onPublish,
 }: ReviewPanelProps) {
   const ready =
-    result !== null && !stale && result.validation.valid && result.estimate?.affordable === true;
+    result !== null &&
+    !stale &&
+    result.validation.valid &&
+    result.estimate !== null &&
+    canCoverHold(result.estimate) &&
+    blockers.length === 0;
   return (
     <section
       aria-labelledby="review-heading"
@@ -168,6 +214,7 @@ export function ReviewPanel({
           {composerErrorMessage(reviewError)}
         </p>
       )}
+      <Blockers blockers={blockers} />
       {result === null ? null : stale ? (
         <p role="status" className="text-sm text-muted-foreground">
           You changed something since the last check. Check again before publishing.
@@ -180,9 +227,7 @@ export function ReviewPanel({
       )}
       {showTikTokConsent ? <TikTokConsent branded={brandedTikTok} /> : null}
       {publishError === null || publishError === undefined ? null : (
-        <p role="alert" className="text-sm text-destructive">
-          {composerErrorMessage(publishError)}
-        </p>
+        <PublicationFailure error={publishError} message={composerErrorMessage(publishError)} />
       )}
       <Button
         type="button"

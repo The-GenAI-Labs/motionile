@@ -1,11 +1,17 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId } from "react";
+import { useFormContext } from "react-hook-form";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
+import { LimitsStatus } from "@/features/publish-composer/components/settings/limits-status";
+import {
+  isPrivacyIssue,
+  PrivacyIssues,
+} from "@/features/publish-composer/components/settings/privacy-issues";
 import {
   SwitchSetting,
   useSetting,
@@ -14,17 +20,78 @@ import {
   SELF_ONLY,
   tiktokPrivacyOptions,
 } from "@/features/publish-composer/schemas/composer.schema";
+import type {
+  ComposerFormValues,
+  ValidationIssue,
+} from "@/features/publish-composer/types/composer.types";
 import { ConnectedAvatar } from "@/features/publishing/components/connected-avatar";
-import type { PublishingAccount } from "@/features/publishing/types/publishing.types";
+import type { AccountLimitsState } from "@/features/publishing/hooks/use-account-limits";
+import type {
+  AccountLimits,
+  PublishingAccount,
+} from "@/features/publishing/types/publishing.types";
 
 export const MUSIC_USAGE_URL =
   "https://www.tiktok.com/legal/page/global/music-usage-confirmation/en";
 export const BRANDED_CONTENT_URL = "https://www.tiktok.com/legal/page/global/bc-policy/en";
 
+type TikTokCreator = NonNullable<AccountLimits["creator"]>;
+
 interface TikTokSettingsProps {
   index: number;
   account: Pick<PublishingAccount, "displayName" | "handle" | "avatarUrl">;
+  limits: AccountLimitsState | undefined;
+  issues: readonly ValidationIssue[];
+  blockers: readonly string[];
 }
+
+const privacyLabels: Readonly<Record<string, string>> = Object.fromEntries(
+  tiktokPrivacyOptions.map((option) => [option.value, option.label]),
+);
+
+const privacyLabel = (value: string): string =>
+  privacyLabels[value] ??
+  value
+    .toLowerCase()
+    .replaceAll("_", " ")
+    .replace(/^./, (letter) => letter.toUpperCase());
+
+const interactionSettings = [
+  { key: "disable_comment", label: "Comment" },
+  { key: "disable_duet", label: "Duet" },
+  { key: "disable_stitch", label: "Stitch" },
+] as const;
+
+const creatorLocks = (creator: TikTokCreator | null | undefined): Record<string, boolean> => ({
+  disable_comment: creator?.commentDisabled === true,
+  disable_duet: creator?.duetDisabled === true,
+  disable_stitch: creator?.stitchDisabled === true,
+});
+
+const settingPath = (index: number, key: string) => `targets.${index}.settings.${key}` as const;
+
+const useCreatorConstraints = (index: number, creator: TikTokCreator | null | undefined) => {
+  const { getValues, setValue } = useFormContext<ComposerFormValues>();
+  useEffect(() => {
+    if (creator === null || creator === undefined) {
+      return;
+    }
+    const options = { shouldDirty: true } as const;
+    for (const [key, locked] of Object.entries(creatorLocks(creator))) {
+      if (locked && getValues(settingPath(index, key)) !== true) {
+        setValue(settingPath(index, key), true, options);
+      }
+    }
+    const chosen = getValues(settingPath(index, "privacy_level"));
+    if (
+      typeof chosen === "string" &&
+      chosen !== "" &&
+      !creator.privacyLevelOptions.includes(chosen)
+    ) {
+      setValue(settingPath(index, "privacy_level"), "", options);
+    }
+  }, [creator, index, getValues, setValue]);
+};
 
 function ExternalLink({ href, children }: { href: string; children: string }) {
   return (
@@ -58,7 +125,7 @@ export function TikTokConsent({ branded }: { branded: boolean }) {
   );
 }
 
-export function TikTokSettings({ index, account }: TikTokSettingsProps) {
+export function TikTokSettings({ index, account, limits, issues, blockers }: TikTokSettingsProps) {
   const privacyId = useId();
   const disclosureId = useId();
   const ownId = useId();
@@ -69,7 +136,21 @@ export function TikTokSettings({ index, account }: TikTokSettingsProps) {
   const branded = useSetting(index, "brand_content_toggle");
   const disclosed = disclosure.value === true;
   const brandedOn = disclosed && branded.value === true;
-  const name = account.displayName ?? account.handle ?? "your TikTok account";
+  const data = limits?.data;
+  const creator = data?.creator;
+  useCreatorConstraints(index, creator);
+  const locks = creatorLocks(creator);
+  const name = creator?.nickname ?? account.displayName ?? account.handle ?? "your TikTok account";
+  const username = creator?.username ?? account.handle ?? null;
+  const allowed = creator?.privacyLevelOptions ?? data?.privacyOptions ?? [];
+  const loaded = data !== undefined;
+  const issueId = `${privacyId}-issues`;
+  const describedBy = [
+    privacy.message === undefined ? null : `${privacyId}-message`,
+    issues.some(isPrivacyIssue) ? issueId : null,
+  ]
+    .filter((item) => item !== null)
+    .join(" ");
 
   const setDisclosure = (next: boolean) => {
     disclosure.set(next);
@@ -89,42 +170,52 @@ export function TikTokSettings({ index, account }: TikTokSettingsProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3 rounded-md border bg-surface p-3">
-        <ConnectedAvatar name={name} url={account.avatarUrl} />
+        <ConnectedAvatar name={name} url={creator?.avatarUrl ?? account.avatarUrl} />
         <p className="text-sm">
           Posting to <span className="font-semibold">{name}</span>
-          {account.handle === null || account.handle === undefined ? null : (
-            <span className="text-muted-foreground">{` (${account.handle})`}</span>
+          {username === null ? null : (
+            <span className="text-muted-foreground">{` (${username})`}</span>
           )}
         </p>
       </div>
-      <p className="text-xs text-muted-foreground">
-        TikTok applies your own account settings. A comment, Duet or Stitch setting you turned off
-        in TikTok stays off.
-      </p>
+      <LimitsStatus state={limits} accountName={name} platformName="TikTok" />
+      {data?.audited === false ? (
+        <p className="rounded-md border bg-surface p-3 text-sm text-muted-foreground">
+          Until TikTok has audited Motionile, every post is kept private (Only me) whatever you
+          choose here. The publication page tells you when that happens.
+        </p>
+      ) : null}
+      {blockers.map((message) => (
+        <p key={message} role="alert" className="text-sm text-destructive">
+          {message}
+        </p>
+      ))}
       <div className="space-y-2">
         <Label htmlFor={privacyId}>Who can view this video</Label>
         <NativeSelect
           id={privacyId}
           value={typeof privacy.value === "string" ? privacy.value : ""}
+          disabled={!loaded || allowed.length === 0}
           aria-invalid={privacy.message !== undefined}
-          aria-describedby={privacy.message === undefined ? undefined : `${privacyId}-message`}
+          aria-describedby={describedBy === "" ? undefined : describedBy}
           onChange={(event) => {
             privacy.set(event.target.value);
           }}
         >
           <option value="" disabled>
-            Choose who can view this video
+            {loaded ? "Choose who can view this video" : "Loading the options for this account"}
           </option>
-          {tiktokPrivacyOptions.map((option) => (
-            <option
-              key={option.value}
-              value={option.value}
-              disabled={brandedOn && option.value === SELF_ONLY}
-            >
-              {option.label}
+          {allowed.map((option) => (
+            <option key={option} value={option} disabled={brandedOn && option === SELF_ONLY}>
+              {privacyLabel(option)}
             </option>
           ))}
         </NativeSelect>
+        {loaded && allowed.length === 0 ? (
+          <p role="alert" className="text-sm text-destructive">
+            TikTok did not offer any privacy option for this account, so it cannot publish now.
+          </p>
+        ) : null}
         {brandedOn ? (
           <p className="text-xs text-muted-foreground">
             Branded content cannot be set to Only me, so that option is unavailable.
@@ -135,12 +226,23 @@ export function TikTokSettings({ index, account }: TikTokSettingsProps) {
             {privacy.message}
           </p>
         )}
+        <PrivacyIssues id={issueId} issues={issues} />
       </div>
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">Allow viewers to</legend>
-        <SwitchSetting index={index} settingKey="disable_comment" label="Comment" inverted />
-        <SwitchSetting index={index} settingKey="disable_duet" label="Duet" inverted />
-        <SwitchSetting index={index} settingKey="disable_stitch" label="Stitch" inverted />
+        {interactionSettings.map(({ key, label }) => (
+          <SwitchSetting
+            key={key}
+            index={index}
+            settingKey={key}
+            label={label}
+            inverted
+            lockedOff={locks[key] === true}
+            {...(locks[key] === true
+              ? { description: "Turned off in your TikTok settings, so it cannot be allowed here." }
+              : {})}
+          />
+        ))}
       </fieldset>
       <div className="space-y-3">
         <div className="flex items-start gap-3">

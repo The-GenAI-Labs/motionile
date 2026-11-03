@@ -1,5 +1,6 @@
 import type { Aspect } from "@/features/library/types/library.types";
 import type { ContentKind, CountingMethod } from "@/features/publish-composer/counting";
+import type { PlatformEntry } from "@/features/publish-composer/types/composer.types";
 import type { Platform } from "@/features/publishing/types/publishing.types";
 
 export interface PlatformRules {
@@ -9,97 +10,75 @@ export interface PlatformRules {
   titleMax: number | null;
   hashtagMax: number | null;
   counting: CountingMethod;
+  minDurationMs: number | null;
+  maxDurationMs: number | null;
+  maxSizeBytes: number | null;
+  requiredSettings: readonly string[];
   captionLabel: string;
   titleLabel: string;
 }
 
-const article = (captionMax: number, titleMax: number, hashtagMax: number): PlatformRules => ({
-  kind: "article",
-  aspects: ["16:9"],
-  captionMax,
-  titleMax,
-  hashtagMax,
-  counting: "characters",
-  captionLabel: "Summary",
-  titleLabel: "Article title",
-});
+export type PlatformRulesMap = Readonly<Partial<Record<Platform, PlatformRules>>>;
 
-export const platformRules = {
-  youtube: {
-    kind: "video",
-    aspects: ["16:9", "9:16", "1:1"],
-    captionMax: 5000,
-    titleMax: 100,
-    hashtagMax: 60,
-    counting: "bytes",
-    captionLabel: "Description",
-    titleLabel: "Video title",
-  },
-  tiktok: {
-    kind: "video",
-    aspects: ["9:16", "1:1", "16:9"],
-    captionMax: 2200,
-    titleMax: null,
-    hashtagMax: null,
-    counting: "utf16",
-    captionLabel: "Caption",
-    titleLabel: "Title",
-  },
-  instagram: {
-    kind: "video",
-    aspects: ["9:16"],
-    captionMax: 2200,
-    titleMax: null,
-    hashtagMax: 30,
-    counting: "characters",
-    captionLabel: "Caption",
-    titleLabel: "Title",
-  },
-  facebook: {
-    kind: "video",
-    aspects: ["9:16"],
-    captionMax: 2200,
-    titleMax: null,
-    hashtagMax: 30,
-    counting: "characters",
-    captionLabel: "Post text",
-    titleLabel: "Title",
-  },
-  linkedin: {
-    kind: "video",
-    aspects: ["16:9", "1:1", "9:16"],
-    captionMax: 3000,
-    titleMax: 200,
-    hashtagMax: null,
-    counting: "characters",
-    captionLabel: "Post text",
-    titleLabel: "Video title",
-  },
-  threads: {
-    kind: "video",
-    aspects: ["9:16"],
-    captionMax: 500,
-    titleMax: null,
-    hashtagMax: 1,
-    counting: "characters",
-    captionLabel: "Post text",
-    titleLabel: "Title",
-  },
-  x: {
-    kind: "video",
-    aspects: ["16:9", "9:16", "1:1"],
-    captionMax: 280,
-    titleMax: null,
-    hashtagMax: null,
-    counting: "x_weighted",
-    captionLabel: "Post text",
-    titleLabel: "Title",
-  },
-  blogger: article(500, 300, 20),
-  devto: article(150, 120, 4),
-  hashnode: article(300, 120, 15),
-  wordpress: article(300, 120, 10),
-  ghost: article(300, 120, 10),
-} as const satisfies Record<Platform, PlatformRules>;
+interface PlatformLabels {
+  captionLabel: string;
+  titleLabel: string;
+}
 
-export const rulesFor = (platform: Platform): PlatformRules => platformRules[platform];
+const articleLabels: PlatformLabels = { captionLabel: "Summary", titleLabel: "Article title" };
+const captionLabels: PlatformLabels = { captionLabel: "Caption", titleLabel: "Title" };
+const postLabels: PlatformLabels = { captionLabel: "Post text", titleLabel: "Title" };
+
+const platformLabels = {
+  youtube: { captionLabel: "Description", titleLabel: "Video title" },
+  tiktok: captionLabels,
+  instagram: captionLabels,
+  facebook: postLabels,
+  linkedin: { captionLabel: "Post text", titleLabel: "Video title" },
+  threads: postLabels,
+  x: postLabels,
+  blogger: articleLabels,
+  devto: articleLabels,
+  hashnode: articleLabels,
+  wordpress: articleLabels,
+  ghost: articleLabels,
+} as const satisfies Record<Platform, PlatformLabels>;
+
+export const rulesFromEntry = (entry: PlatformEntry): PlatformRules | null => {
+  const { captionMaxChars, countingMethod } = entry;
+  if (
+    captionMaxChars === null ||
+    captionMaxChars === undefined ||
+    countingMethod === null ||
+    countingMethod === undefined ||
+    entry.aspects.length === 0
+  ) {
+    return null;
+  }
+  return {
+    kind: entry.kind,
+    aspects: entry.aspects,
+    captionMax: captionMaxChars,
+    titleMax: entry.titleMaxChars ?? null,
+    hashtagMax: entry.hashtagMax ?? null,
+    counting: countingMethod,
+    minDurationMs: entry.minDurationMs ?? null,
+    maxDurationMs: entry.maxDurationMs ?? null,
+    maxSizeBytes: entry.maxSizeBytes ?? null,
+    requiredSettings: entry.requiredSettings,
+    ...platformLabels[entry.platform],
+  };
+};
+
+export const rulesMapFrom = (entries: readonly PlatformEntry[]): PlatformRulesMap =>
+  Object.fromEntries(
+    entries.flatMap((entry) => {
+      const rules = rulesFromEntry(entry);
+      return rules === null ? [] : [[entry.platform, rules] as const];
+    }),
+  );
+
+export const withUsableLimits = (entries: readonly PlatformEntry[]): PlatformEntry[] =>
+  entries.map((entry) =>
+    entry.available && rulesFromEntry(entry) === null ? { ...entry, available: false } : entry,
+  );

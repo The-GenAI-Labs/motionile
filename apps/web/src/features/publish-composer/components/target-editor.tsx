@@ -17,22 +17,29 @@ import {
 import { HashtagField } from "@/features/publish-composer/components/hashtag-field";
 import { PreviewCard } from "@/features/publish-composer/components/preview-card";
 import { RegenerateControl } from "@/features/publish-composer/components/regenerate-control";
+import { isPrivacyIssue } from "@/features/publish-composer/components/settings/privacy-issues";
 import { TargetSettingsPanel } from "@/features/publish-composer/components/target-settings-panel";
 import { composedCaption, countText } from "@/features/publish-composer/counting";
 import { useGenerateCaption } from "@/features/publish-composer/hooks/use-generate-text";
-import { rulesFor } from "@/features/publish-composer/rules";
+import type { LimitBlocker } from "@/features/publish-composer/limits";
+import type { PlatformRules } from "@/features/publish-composer/rules";
+import { controlledSettingKeys } from "@/features/publish-composer/schemas/composer.schema";
 import type {
   CaptionDraft,
   ComposerFormValues,
   ValidationIssue,
 } from "@/features/publish-composer/types/composer.types";
 import { ConnectedAvatar } from "@/features/publishing/components/connected-avatar";
+import type { AccountLimitsState } from "@/features/publishing/hooks/use-account-limits";
 import { platformInfo } from "@/features/publishing/platforms";
 import type { PublishingAccount } from "@/features/publishing/types/publishing.types";
 
 interface TargetEditorProps {
   index: number;
   account: PublishingAccount;
+  rules: PlatformRules;
+  limits: AccountLimitsState | undefined;
+  blockers: readonly LimitBlocker[];
   jobId: string;
   posters: Readonly<Partial<Record<Aspect, string | null>>>;
   issues: readonly ValidationIssue[];
@@ -49,13 +56,22 @@ function FieldProblem({ id, message }: { id: string; message: string | undefined
   );
 }
 
-export function TargetEditor({ index, account, jobId, posters, issues }: TargetEditorProps) {
+export function TargetEditor({
+  index,
+  account,
+  rules,
+  limits,
+  blockers,
+  jobId,
+  posters,
+  issues,
+}: TargetEditorProps) {
   const base = useId();
   const { register, setValue, control, formState } = useFormContext<ComposerFormValues>();
   const target = useWatch({ control, name: `targets.${index}` });
   const generate = useGenerateCaption();
   const info = platformInfo[account.platform];
-  const rules = rulesFor(account.platform);
+  const shownIssues = issues.filter((issue) => !isPrivacyIssue(issue));
   const accountName = account.displayName ?? account.handle ?? info.name;
   const captionText = composedCaption(rules.kind, target.caption, target.hashtags);
   const captionProblem = (
@@ -70,6 +86,12 @@ export function TargetEditor({ index, account, jobId, posters, issues }: TargetE
   const articleProblem = (
     get(formState.errors, `targets.${String(index)}.article`) as { message?: string } | undefined
   )?.message;
+  const settingErrors = Object.entries(
+    (get(formState.errors, `targets.${String(index)}.settings`) ?? {}) as Record<
+      string,
+      { message?: string } | undefined
+    >,
+  ).filter(([key]) => !controlledSettingKeys.has(key));
   const hint = countingHints[rules.counting];
   const headingId = `${base}-heading`;
   const captionId = `${base}-caption`;
@@ -119,12 +141,12 @@ export function TargetEditor({ index, account, jobId, posters, issues }: TargetE
           />
         ) : null}
       </header>
-      {issues.length === 0 ? null : (
+      {shownIssues.length === 0 ? null : (
         <ul
           aria-label={`Problems with ${info.name}`}
           className="space-y-1 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm"
         >
-          {issues.map((issue) => (
+          {shownIssues.map((issue) => (
             <li
               key={`${issue.code}-${issue.field ?? ""}`}
               className={issue.severity === "error" ? "text-destructive" : "text-muted-foreground"}
@@ -134,6 +156,15 @@ export function TargetEditor({ index, account, jobId, posters, issues }: TargetE
             </li>
           ))}
         </ul>
+      )}
+      {settingErrors.length === 0 ? null : (
+        <div className="space-y-1 text-sm">
+          {settingErrors.map(([key, error]) => (
+            <p key={key} role="alert" className="text-destructive">
+              {error?.message}
+            </p>
+          ))}
+        </div>
       )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
         <div className="space-y-4">
@@ -213,11 +244,24 @@ export function TargetEditor({ index, account, jobId, posters, issues }: TargetE
           </div>
           {rules.kind === "article" ? (
             <div className="space-y-1">
-              <ArticleEditor index={index} jobId={jobId} platform={account.platform} />
+              <ArticleEditor
+                index={index}
+                jobId={jobId}
+                platform={account.platform}
+                rules={rules}
+              />
               <FieldProblem id={`${base}-article-message`} message={articleProblem} />
             </div>
           ) : null}
-          <TargetSettingsPanel index={index} account={account} />
+          <TargetSettingsPanel
+            index={index}
+            account={account}
+            limits={limits}
+            issues={issues}
+            blockers={blockers
+              .filter((blocker) => blocker.kind === "duration")
+              .map((blocker) => blocker.message)}
+          />
         </div>
         <div>
           <PreviewCard

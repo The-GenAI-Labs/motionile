@@ -360,6 +360,8 @@ def create_publication_targets() -> None:
             ["connected_accounts.id"],
             name=op.f("fk_publication_targets_connected_account_id_connected_accounts"),
             ondelete="NO ACTION",
+            deferrable=True,
+            initially="DEFERRED",
         ),
         sa.ForeignKeyConstraint(
             ["platform"],
@@ -372,6 +374,8 @@ def create_publication_targets() -> None:
             ["renditions.id"],
             name=op.f("fk_publication_targets_rendition_id_renditions"),
             ondelete="NO ACTION",
+            deferrable=True,
+            initially="DEFERRED",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_publication_targets")),
         sa.UniqueConstraint(

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RegenerateControl } from "@/features/publish-composer/components/regenerate-control";
 import { useGenerateArticle } from "@/features/publish-composer/hooks/use-generate-text";
-import { rulesFor } from "@/features/publish-composer/rules";
+import type { PlatformRules } from "@/features/publish-composer/rules";
 import type {
   ArticleDraftResult,
   ArticleFormValue,
@@ -37,16 +37,16 @@ interface ArticleEditorProps {
   index: number;
   jobId: string;
   platform: Platform;
+  rules: PlatformRules;
 }
 
-export function ArticleEditor({ index, jobId, platform }: ArticleEditorProps) {
+export function ArticleEditor({ index, jobId, platform, rules }: ArticleEditorProps) {
   const labelId = useId();
   const editorId = useId();
   const { control, setValue } = useFormContext<ComposerFormValues>();
   const article = useWatch({ control, name: `targets.${index}.article` });
   const generate = useGenerateArticle();
   const [tab, setTab] = useState("write");
-  const rules = rulesFor(platform);
 
   const apply = (draft: ArticleDraftResult) => {
     const options = { shouldDirty: true } as const;

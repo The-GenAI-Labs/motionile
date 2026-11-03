@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { rulesFor } from "@/features/publish-composer/rules";
+import type { PlatformRules } from "@/features/publish-composer/rules";
+import type { TargetDefaults } from "@/features/publish-composer/schemas/composer.schema";
 import {
   buildCreateRequest,
   buildSettings,
   buildUpdateRequest,
-  composerFormSchema,
-  defaultTarget,
+  createComposerFormSchema,
+  defaultTarget as buildDefaultTarget,
   emptyComposerValues,
   requestFingerprint,
   scheduledInstant,
@@ -16,14 +17,29 @@ import type {
   ComposerFormValues,
   TargetFormValues,
 } from "@/features/publish-composer/types/composer.types";
+import type { Platform, PublishingAccount } from "@/features/publishing/types/publishing.types";
 
 import {
   accountIds,
   devtoAccount,
+  fixtureRules,
   tiktokAccount,
   xAccount,
   youtubeAccount,
 } from "./publish-composer-fixtures";
+
+const rulesOf = (platform: Platform): PlatformRules => {
+  const rules = fixtureRules[platform];
+  if (rules === undefined) {
+    throw new Error(`No fixture rules for ${platform}`);
+  }
+  return rules;
+};
+
+const defaultTarget = (
+  account: Pick<PublishingAccount, "id" | "platform">,
+  values: TargetDefaults,
+): TargetFormValues => buildDefaultTarget(account, values, rulesOf(account.platform));
 
 const defaults = {
   title: "Hash maps",
@@ -62,7 +78,7 @@ describe("default targets", () => {
 
     expect(blog.caption).toBe("");
     expect(blog.article).toBeNull();
-    expect(blog.title).toHaveLength(rulesFor("devto").titleMax ?? 0);
+    expect(blog.title).toHaveLength(rulesOf("devto").titleMax ?? 0);
     expect(blog.aspect).toBe("16:9");
   });
 
@@ -73,57 +89,107 @@ describe("default targets", () => {
 });
 
 describe("platform setting problems", () => {
-  it("requires the YouTube privacy, made-for-kids answer and category", () => {
+  const required = (platform: Platform) => rulesOf(platform).requiredSettings;
+
+  it("requires the YouTube privacy, made-for-kids answer and category the API lists", () => {
     expect(
-      settingProblems("youtube", { privacy_status: "", made_for_kids: null, category_id: "" }).map(
-        (problem) => problem.key,
-      ),
+      settingProblems(
+        "youtube",
+        { privacy_status: "", made_for_kids: null, category_id: "" },
+        required("youtube"),
+      ).map((problem) => problem.key),
     ).toEqual(["privacy_status", "made_for_kids", "category_id"]);
     expect(
-      settingProblems("youtube", {
-        privacy_status: "public",
-        made_for_kids: false,
-        category_id: "27",
-      }),
+      settingProblems(
+        "youtube",
+        { privacy_status: "public", made_for_kids: false, category_id: "27" },
+        required("youtube"),
+      ),
     ).toEqual([]);
   });
 
-  it("requires a TikTok privacy choice and a disclosure choice when disclosing", () => {
-    expect(settingProblems("tiktok", { privacy_level: "" }).map((problem) => problem.key)).toEqual([
-      "privacy_level",
-    ]);
+  it("only requires what the API lists and still rejects values that make no sense", () => {
     expect(
-      settingProblems("tiktok", {
-        privacy_level: "PUBLIC_TO_EVERYONE",
-        ui_commercial_disclosure: true,
-        brand_content_toggle: false,
-        brand_organic_toggle: false,
-      }).map((problem) => problem.key),
+      settingProblems("youtube", { privacy_status: "", made_for_kids: null, category_id: "" }, []),
+    ).toEqual([]);
+    expect(
+      settingProblems(
+        "youtube",
+        { privacy_status: "secret", made_for_kids: false, category_id: "abc" },
+        [],
+      ).map((problem) => problem.key),
+    ).toEqual(["privacy_status", "category_id"]);
+  });
+
+  it("asks for any other setting the API requires", () => {
+    expect(
+      settingProblems("x", { extra: "  " }, ["extra"]).map((problem) => problem.message),
+    ).toEqual(["extra is required for this platform."]);
+  });
+
+  it("requires a TikTok privacy choice and a disclosure choice when disclosing", () => {
+    expect(
+      settingProblems(
+        "tiktok",
+        {
+          privacy_level: "",
+          disable_comment: true,
+          disable_duet: true,
+          disable_stitch: true,
+          brand_content_toggle: false,
+          brand_organic_toggle: false,
+        },
+        required("tiktok"),
+      ).map((problem) => problem.key),
+    ).toEqual(["privacy_level"]);
+    expect(
+      settingProblems(
+        "tiktok",
+        {
+          privacy_level: "PUBLIC_TO_EVERYONE",
+          ui_commercial_disclosure: true,
+          brand_content_toggle: false,
+          brand_organic_toggle: false,
+        },
+        ["privacy_level"],
+      ).map((problem) => problem.key),
     ).toEqual(["brand_content_toggle"]);
+  });
+
+  it("accepts any privacy level the creator offers", () => {
+    expect(
+      settingProblems("tiktok", { privacy_level: "MUTUAL_FOLLOW_FRIENDS" }, ["privacy_level"]),
+    ).toEqual([]);
   });
 
   it("refuses private branded TikTok content", () => {
     expect(
-      settingProblems("tiktok", {
-        privacy_level: "SELF_ONLY",
-        ui_commercial_disclosure: true,
-        brand_content_toggle: true,
-        brand_organic_toggle: false,
-      }).map((problem) => problem.message),
+      settingProblems(
+        "tiktok",
+        {
+          privacy_level: "SELF_ONLY",
+          ui_commercial_disclosure: true,
+          brand_content_toggle: true,
+          brand_organic_toggle: false,
+        },
+        ["privacy_level"],
+      ).map((problem) => problem.message),
     ).toEqual(["Branded content cannot be private. Choose another privacy option."]);
   });
 
   it("requires LinkedIn visibility and blog status, and an https canonical address", () => {
-    expect(settingProblems("linkedin", {}).map((problem) => problem.key)).toEqual(["visibility"]);
-    expect(settingProblems("ghost", { status: "" }).map((problem) => problem.key)).toEqual([
-      "status",
-    ]);
     expect(
-      settingProblems("devto", {
-        status: "draft",
-        ui_canonical_mode: "custom",
-        canonicalUrl: "http://example.com",
-      }).map((problem) => problem.key),
+      settingProblems("linkedin", {}, required("linkedin")).map((problem) => problem.key),
+    ).toEqual(["visibility"]);
+    expect(
+      settingProblems("ghost", { status: "" }, required("ghost")).map((problem) => problem.key),
+    ).toEqual(["status"]);
+    expect(
+      settingProblems(
+        "devto",
+        { status: "draft", ui_canonical_mode: "custom", canonicalUrl: "http://example.com" },
+        required("devto"),
+      ).map((problem) => problem.key),
     ).toEqual(["canonicalUrl"]);
   });
 });
@@ -131,35 +197,47 @@ describe("platform setting problems", () => {
 describe("settings sent to the server", () => {
   it("drops interface-only keys and nulls", () => {
     expect(
-      buildSettings("youtube", {
-        privacy_status: "private",
-        made_for_kids: false,
-        category_id: "27",
-        tags: ["a"],
-        extra: null,
-        ui_something: "x",
-      }),
+      buildSettings(
+        "youtube",
+        {
+          privacy_status: "private",
+          made_for_kids: false,
+          category_id: "27",
+          tags: ["a"],
+          extra: null,
+          ui_something: "x",
+        },
+        "video",
+      ),
     ).toEqual({ privacy_status: "private", made_for_kids: false, category_id: "27", tags: ["a"] });
   });
 
   it("turns the Instagram cover seconds into milliseconds", () => {
-    expect(buildSettings("instagram", { share_to_feed: true, ui_cover_seconds: "1.5" })).toEqual({
+    expect(
+      buildSettings("instagram", { share_to_feed: true, ui_cover_seconds: "1.5" }, "video"),
+    ).toEqual({
       share_to_feed: true,
       thumb_offset_ms: 1500,
     });
-    expect(buildSettings("instagram", { share_to_feed: true, ui_cover_seconds: "" })).toEqual({
+    expect(
+      buildSettings("instagram", { share_to_feed: true, ui_cover_seconds: "" }, "video"),
+    ).toEqual({
       share_to_feed: true,
     });
   });
 
   it("clears the TikTok brand toggles unless the disclosure is on", () => {
     expect(
-      buildSettings("tiktok", {
-        privacy_level: "SELF_ONLY",
-        brand_content_toggle: true,
-        brand_organic_toggle: true,
-        ui_commercial_disclosure: false,
-      }),
+      buildSettings(
+        "tiktok",
+        {
+          privacy_level: "SELF_ONLY",
+          brand_content_toggle: true,
+          brand_organic_toggle: true,
+          ui_commercial_disclosure: false,
+        },
+        "video",
+      ),
     ).toEqual({
       privacy_level: "SELF_ONLY",
       brand_content_toggle: false,
@@ -170,16 +248,16 @@ describe("settings sent to the server", () => {
   it("maps the blog canonical choice to the server settings", () => {
     const base = { status: "draft", embedVideo: true, canonicalUrl: "https://example.com/a" };
 
-    expect(buildSettings("devto", { ...base, ui_canonical_mode: "none" })).toEqual({
+    expect(buildSettings("devto", { ...base, ui_canonical_mode: "none" }, "article")).toEqual({
       status: "draft",
       embedVideo: true,
     });
-    expect(buildSettings("devto", { ...base, ui_canonical_mode: "share" })).toEqual({
+    expect(buildSettings("devto", { ...base, ui_canonical_mode: "share" }, "article")).toEqual({
       status: "draft",
       embedVideo: true,
       canonicalToShare: true,
     });
-    expect(buildSettings("devto", { ...base, ui_canonical_mode: "custom" })).toEqual({
+    expect(buildSettings("devto", { ...base, ui_canonical_mode: "custom" }, "article")).toEqual({
       status: "draft",
       embedVideo: true,
       canonicalUrl: "https://example.com/a",
@@ -188,7 +266,11 @@ describe("settings sent to the server", () => {
 });
 
 describe("request building", () => {
-  const context = { jobId: "0197c5a2-1b2c-7d3e-8f40-5a6b7c8da001", timezone: "Asia/Kolkata" };
+  const context = {
+    jobId: "0197c5a2-1b2c-7d3e-8f40-5a6b7c8da001",
+    timezone: "Asia/Kolkata",
+    rules: fixtureRules,
+  };
 
   it("builds the create and update bodies with the schedule in UTC", () => {
     const values: ComposerFormValues = {
@@ -249,7 +331,7 @@ describe("request building", () => {
 
 describe("form schema", () => {
   const issues = (values: ComposerFormValues) => {
-    const result = composerFormSchema.safeParse(values);
+    const result = createComposerFormSchema(fixtureRules).safeParse(values);
     return result.success ? [] : result.error.issues.map((issue) => issue.path.join("."));
   };
 
@@ -282,6 +364,42 @@ describe("form schema", () => {
     expect(issues(withTargets(crowded))).toEqual(
       expect.arrayContaining(["targets.0.hashtags", "targets.0.article"]),
     );
+  });
+
+  it("applies the limits it is given instead of built-in numbers", () => {
+    const tight = {
+      ...fixtureRules,
+      youtube: { ...rulesOf("youtube"), captionMax: 10, titleMax: 5, hashtagMax: 1 },
+    };
+    const result = createComposerFormSchema(tight).safeParse(
+      withTargets(youtube({ title: "Too long", caption: "x".repeat(11), hashtags: ["a", "b"] })),
+    );
+
+    expect(result.success ? [] : result.error.issues.map((issue) => issue.path.join("."))).toEqual(
+      expect.arrayContaining(["targets.0.caption", "targets.0.title", "targets.0.hashtags"]),
+    );
+  });
+
+  it("refuses a target whose platform limits were not loaded", () => {
+    const result = createComposerFormSchema({}).safeParse(withTargets(youtube()));
+
+    expect(result.success ? [] : result.error.issues.map((issue) => issue.message)).toEqual([
+      "The limits for this platform could not be loaded. Reload the page.",
+    ]);
+  });
+
+  it("asks for settings the API requires even when the interface has no field for them", () => {
+    const extra = {
+      ...fixtureRules,
+      x: { ...rulesOf("x"), requiredSettings: ["region"] },
+    };
+    const result = createComposerFormSchema(extra).safeParse(
+      withTargets(defaultTarget(xAccount, defaults)),
+    );
+
+    expect(result.success ? [] : result.error.issues.map((issue) => issue.path.join("."))).toEqual([
+      "targets.0.settings.region",
+    ]);
   });
 
   it("checks a scheduled time", () => {

@@ -239,10 +239,14 @@ class PublicationTarget(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
 
     publication_id: Mapped[UUID] = mapped_column(ForeignKey("publications.id", ondelete="CASCADE"))
-    connected_account_id: Mapped[UUID] = mapped_column(ForeignKey("connected_accounts.id", ondelete="NO ACTION"))
+    connected_account_id: Mapped[UUID] = mapped_column(
+        ForeignKey("connected_accounts.id", ondelete="NO ACTION", deferrable=True, initially="DEFERRED")
+    )
     platform: Mapped[str] = mapped_column(ForeignKey("platform_specs.platform", ondelete="RESTRICT"))
     aspect: Mapped[str]
-    rendition_id: Mapped[UUID | None] = mapped_column(ForeignKey("renditions.id", ondelete="NO ACTION"))
+    rendition_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("renditions.id", ondelete="NO ACTION", deferrable=True, initially="DEFERRED")
+    )
     title: Mapped[str | None]
     caption: Mapped[str | None]
     hashtags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))

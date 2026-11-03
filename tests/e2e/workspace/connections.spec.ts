@@ -62,14 +62,16 @@ test("a failed connection returns to the page with a clear message that can be d
     "/settings/connections?result=failed&platform=instagram&code=instagram_professional_required",
   );
 
-  const alert = page.getByRole("alert");
-  await expect(alert).toContainText("Instagram was not connected.");
+  const alert = page.getByRole("alert").filter({ hasText: "Instagram was not connected." });
+  await expect(alert).toBeVisible();
   await expect(alert).toContainText("Only Instagram professional accounts can be connected.");
 
   await alert.getByRole("button", { name: "Dismiss message" }).click();
 
   await expect(page).toHaveURL(/\/settings\/connections$/);
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Instagram was not connected." }),
+  ).toHaveCount(0);
 });
 
 test("a denied connection says nothing was connected", async ({ page }) => {

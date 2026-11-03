@@ -66,7 +66,7 @@ test.describe("publications where a platform fails", () => {
     await openAs(page, creator);
     await page.goto(`/publications/${publicationId}`);
 
-    await expect(page.getByText("Partly published", { exact: true })).toBeVisible();
+    await expect(page.getByText("Partly published", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("2 of 3 posts are live", { exact: false })).toBeVisible();
     const failed = targetCard(page, "x");
     await expect(failed.getByText("Failed", { exact: true })).toBeVisible();

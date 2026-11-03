@@ -126,7 +126,7 @@ async def live_harness() -> AsyncIterator[Harness]:
 
 async def seed_account(harness: Harness, **body: object) -> dict[str, object]:
     async with harness.client() as client:
-        response = await client.post(f"{BASE}/accounts", json={"platform": "youtube", **body})
+        response = await client.post(f"{BASE}/accounts", json={"platform": "youtube"} | body)
     assert response.status_code == 201, response.text
     created: dict[str, object] = response.json()
     return created
@@ -198,6 +198,14 @@ async def test_a_seeded_account_belongs_to_the_caller_holds_sealed_credentials_a
     assert account.provider_user_id == "meta-user-7"
     assert created["credentialMarkers"] == ["fake-access-seeded-chan-1", "fake-refresh-seeded-chan-1"]
     assert b"fake-access-seeded" not in harness.world.credentials[account_id].ciphertext
+
+
+@pytest.mark.parametrize("platform", ["devto", "hashnode", "wordpress", "ghost"])
+async def test_an_api_key_platform_account_is_seeded_without_oauth_scopes(harness: Harness, platform: str) -> None:
+    created = await seed_account(harness, platform=platform)
+
+    account = harness.world.accounts[UUID(str(created["id"]))]
+    assert (account.platform, account.status, account.scopes) == (platform, "active", [])
 
 
 async def test_seeding_the_same_account_again_updates_it_instead_of_adding_another(harness: Harness) -> None:

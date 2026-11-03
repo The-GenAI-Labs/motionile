@@ -12,7 +12,7 @@ from motionile.core.clock import Clock
 from motionile.core.db import after_commit
 from motionile.core.redis import RedisStore
 from motionile.modules.platform import FeatureFlag
-from motionile.modules.publishing.domain import GLOBAL_PUBLISHING_FLAG, AccountStatus, Platform
+from motionile.modules.publishing.domain import GLOBAL_PUBLISHING_FLAG, AccountStatus, ConnectionKind, Platform
 from motionile.modules.publishing.exceptions import AccountNotFoundError, PlatformSpecNotFoundError
 from motionile.modules.publishing.models import ConnectedAccount
 from motionile.modules.publishing.providers import TokenSet
@@ -95,6 +95,12 @@ class SqlFlagEnabler:
         )
 
 
+def granted_scopes(platform: Platform) -> list[str]:
+    if platform.kind is not ConnectionKind.OAUTH:
+        return []
+    return list(scopes_for(platform, DEFAULT_VARIANT))
+
+
 def credential_markers(external_account_id: str) -> tuple[str, ...]:
     return (f"fake-access-seeded-{external_account_id}", f"fake-refresh-seeded-{external_account_id}")
 
@@ -154,7 +160,7 @@ class PublishingTestControls:
             account.provider_user_id = seeded.provider_user_id
             account.handle = seeded.handle
             account.display_name = seeded.display_name
-            account.scopes = list(scopes_for(seeded.platform, DEFAULT_VARIANT))
+            account.scopes = granted_scopes(seeded.platform)
             account.status = seeded.status.value
             account.token_expires_at = expires_at
             account.last_validated_at = now

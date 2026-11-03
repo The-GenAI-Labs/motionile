@@ -107,7 +107,10 @@ test.describe("OAuth state", () => {
     );
   });
 
-  test("an invented, empty, truncated or oversized state is rejected without a connection", async () => {
+  test("an invented, empty, truncated or oversized state is rejected without a connection", async ({
+    playwright,
+  }) => {
+    const owner = await publishingUser(await playwright.request.newContext(), ["blogger"]);
     const real = await owner.api.authorizationOf("blogger");
     const states = [
       code("invented"),
@@ -130,7 +133,10 @@ test.describe("OAuth state", () => {
     ).toEqual([]);
   });
 
-  test("a callback without a code or state fails with oauth_callback_invalid and one with an error is denied", async () => {
+  test("a callback without a code or state fails with oauth_callback_invalid and one with an error is denied", async ({
+    playwright,
+  }) => {
+    const owner = await publishingUser(await playwright.request.newContext(), ["instagram"]);
     const { state } = await owner.api.authorizationOf("instagram");
 
     const noCode = outcomeOf(locationOf(await owner.api.callback("instagram", { state })));
@@ -182,7 +188,10 @@ test.describe("OAuth state", () => {
     expect(parameters.get("code")).toBe("unauthenticated");
   });
 
-  test("the callback redirect always points at the configured web origin whatever the request claims", async () => {
+  test("the callback redirect always points at the configured web origin whatever the request claims", async ({
+    playwright,
+  }) => {
+    const owner = await publishingUser(await playwright.request.newContext(), ["youtube"]);
     const { state } = await owner.api.authorizationOf("youtube");
     const response = await owner.creator.session.auth.send(
       "GET",

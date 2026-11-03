@@ -47,6 +47,7 @@ from motionile.modules.publishing.providers.errors import (
     Stage,
     failure_from_response,
 )
+from motionile.modules.publishing.providers.external_urls import safe_external_url
 from motionile.modules.publishing.providers.redaction import RedactingHttp, client_secrets
 from motionile.modules.publishing.providers.registry import provider_registry
 from motionile.modules.publishing.providers.transfer import (
@@ -297,7 +298,7 @@ def identity_of(user: UserData) -> AccountIdentity:
         external_id=user.id,
         handle=user.username,
         display_name=user.name,
-        avatar_url=avatar if avatar is not None and avatar.startswith("https://") else None,
+        avatar_url=safe_external_url(avatar),
         account_type="user",
     )
 

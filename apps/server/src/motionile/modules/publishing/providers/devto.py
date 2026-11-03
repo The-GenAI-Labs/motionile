@@ -38,6 +38,7 @@ from motionile.modules.publishing.providers.base import (
     ValidationResult,
 )
 from motionile.modules.publishing.providers.errors import ProviderCallError, ProviderRejectedError
+from motionile.modules.publishing.providers.external_urls import safe_external_url
 from motionile.modules.publishing.providers.json_payload import (
     UNREADABLE_CODE,
     UNREADABLE_RULE,
@@ -55,6 +56,7 @@ from motionile.modules.publishing.providers.json_payload import (
     parse_instant,
     read_object,
 )
+from motionile.modules.publishing.providers.redaction import RedactingHttp, client_secrets
 from motionile.modules.publishing.providers.registry import provider_registry
 
 DEVTO_HOST = "dev.to"
@@ -147,6 +149,7 @@ class DevtoProvider(PublisherProvider):
 
     def __init__(self, config: ProviderConfig, http: ProviderHttp, clock: Clock | None = None) -> None:
         super().__init__(config, http)
+        self.http = RedactingHttp(http, client_secrets(config))
         self.clock: Clock = clock or SystemClock()
 
     async def connect(self, request: ConnectRequest) -> ConnectResult:
@@ -188,7 +191,7 @@ class DevtoProvider(PublisherProvider):
         post_id = get_identifier(created, "id")
         url = get_str(created, "url")
         if post_id is not None and url is not None:
-            return PublishResult(external_post_id=post_id, external_url=url)
+            return PublishResult(external_post_id=post_id, external_url=safe_external_url(url))
         lookup = StatusQuery(started, self.clock.now(), external_post_id=post_id, title=content.title)
         found = await self._find(key, lookup)
         if found is not None:
@@ -221,7 +224,7 @@ class DevtoProvider(PublisherProvider):
             external_id=external_id,
             handle=username,
             display_name=get_str(profile, "name") or username,
-            avatar_url=get_str(profile, "profile_image"),
+            avatar_url=safe_external_url(get_str(profile, "profile_image")),
             account_type="member",
             metadata={"username": username} if username else {},
         )
@@ -243,7 +246,7 @@ class DevtoProvider(PublisherProvider):
             same_id = query.external_post_id is not None and item_id == query.external_post_id
             same_title = query.title is not None and get_str(item, "title") == query.title
             if same_id or (same_title and in_window(article_moment(item), query)):
-                return item_id, get_str(item, "url")
+                return item_id, safe_external_url(get_str(item, "url"))
         return None
 
     def _failure(self, response: SafeResponse, key: str) -> ProviderCallError:

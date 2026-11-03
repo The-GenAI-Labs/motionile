@@ -46,7 +46,9 @@ from motionile.modules.publishing.providers.errors import (
     ProviderRejectedError,
     Stage,
     failure_from_response,
+    safe_detail,
 )
+from motionile.modules.publishing.providers.external_urls import safe_external_url
 from motionile.modules.publishing.providers.redaction import RedactingHttp, client_secrets
 from motionile.modules.publishing.providers.registry import provider_registry
 from motionile.modules.publishing.providers.transfer import Sleeper, bearer_header, pause, read_range
@@ -403,7 +405,7 @@ def organization_urn_of(value: str) -> str | None:
 
 
 def member_identity(info: UserInfo) -> AccountIdentity:
-    avatar = info.picture if info.picture is not None and info.picture.startswith("https://") else None
+    avatar = safe_external_url(info.picture)
     return AccountIdentity(
         external_id=info.sub,
         display_name=info.name,
@@ -851,7 +853,7 @@ def status_of(post: PostResource, post_urn: str) -> StatusResult:
         return StatusResult(PostState.PUBLISHED, post_urn, feed_url(post_urn))
     if post.lifecycle_state == "PUBLISH_REQUESTED":
         return StatusResult(PostState.PROCESSING, post_urn, feed_url(post_urn))
-    return StatusResult(PostState.NOT_FOUND, post_urn, detail=(post.lifecycle_state or "unknown").lower())
+    return StatusResult(PostState.NOT_FOUND, post_urn, detail=safe_detail((post.lifecycle_state or "unknown").lower()))
 
 
 def matches_query(post: PostResource, query: StatusQuery, video_urn: str | None) -> bool:

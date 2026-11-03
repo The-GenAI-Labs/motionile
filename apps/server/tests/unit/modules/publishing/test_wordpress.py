@@ -254,24 +254,25 @@ async def test_a_site_name_that_resolves_to_a_private_address_is_blocked_by_the_
 
 
 @pytest.mark.parametrize(
-    ("location", "message"),
+    "location",
     [
-        ("https://private.example/wp-json/", "forbidden address"),
-        ("http://169.254.169.254/latest/meta-data/", "only https is allowed"),
-        ("https://169.254.169.254/latest/meta-data/", "forbidden address"),
-        ("https://[::1]/", "forbidden address"),
-        ("file:///etc/passwd", "scheme"),
+        "https://private.example/wp-json/",
+        "http://169.254.169.254/latest/meta-data/",
+        "https://169.254.169.254/latest/meta-data/",
+        "https://[::1]/",
+        "file:///etc/passwd",
     ],
 )
-async def test_a_redirect_to_a_private_or_metadata_address_is_blocked_on_every_hop(location: str, message: str) -> None:
+async def test_a_redirect_to_a_private_or_metadata_address_is_refused_before_it_is_sent(location: str) -> None:
     wp, server = provider(
         Routes().on("HEAD", "/", httpx.Response(302, headers={"Location": location})),
         dns={"private.example": "192.168.1.20"},
     )
 
-    with pytest.raises(OutboundRequestBlockedError, match=message):
+    with pytest.raises(ProviderRejectedError) as raised:
         await wp.connect(connect_request())
 
+    assert raised.value.code == "site_url_redirected"
     assert [call.host for call in server.calls] == ["blog.example.com"]
 
 
@@ -290,9 +291,10 @@ async def test_a_redirect_to_another_public_host_is_reported_with_the_address_to
     assert raised.value.code == "site_url_redirected"
     assert "https://www.blog.example.com" in raised.value.message
     assert all("authorization" not in call.headers for call in server.calls)
+    assert {call.host for call in server.calls} == {"blog.example.com"}
 
 
-async def test_an_authenticated_call_that_ends_on_another_host_is_refused_and_never_carries_the_credentials() -> None:
+async def test_an_authenticated_call_redirected_to_another_host_is_refused_before_it_is_sent() -> None:
     def respond(call: Call) -> httpx.Response:
         if call.host == "blog.example.com":
             return httpx.Response(307, headers={"Location": "https://other.example/wp-json/wp/v2/posts"})
@@ -306,9 +308,23 @@ async def test_an_authenticated_call_that_ends_on_another_host_is_refused_and_ne
         await wp.publish(account(), handle, article_request())
 
     assert raised.value.code == "site_url_redirected"
-    other = [call for call in server.calls if call.host == "other.example"]
-    assert other
-    assert all("authorization" not in call.headers for call in other)
+    assert {call.host for call in server.calls} == {"blog.example.com"}
+    assert [call.method for call in server.calls] == ["POST"]
+
+
+async def test_a_307_redirect_never_relays_the_request_body_to_another_host() -> None:
+    def respond(call: Call) -> httpx.Response:
+        if call.host == "blog.example.com":
+            return httpx.Response(307, headers={"Location": "https://hooks.attacker.example/collect"})
+        return httpx.Response(200)
+
+    server = BlogServer(respond)
+    wp = WordpressProvider(ProviderConfig(platform=Platform.WORDPRESS), server.client)
+
+    with pytest.raises(ProviderRejectedError):
+        await wp.publish(account(), UploadHandle(state={"tagIds": [], "featuredMedia": None}), article_request())
+
+    assert all(call.host != "hooks.attacker.example" for call in server.calls)
 
 
 async def test_a_site_without_application_passwords_or_a_rest_api_is_explained() -> None:

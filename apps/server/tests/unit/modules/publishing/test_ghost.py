@@ -15,7 +15,6 @@ from pydantic import SecretStr
 from tests.fakes.blog_http import BlogServer, Call, Routes, json_response
 
 from motionile.core.clock import FrozenClock
-from motionile.core.http.safe_client import OutboundRequestBlockedError
 from motionile.modules.publishing import Platform
 from motionile.modules.publishing.providers import (
     AccountContext,
@@ -324,26 +323,22 @@ async def test_unsafe_site_addresses_are_refused_without_any_request(site: str, 
 
 
 @pytest.mark.parametrize(
-    ("location", "message"),
-    [
-        ("http://169.254.169.254/ghost/api/admin/site/", "only https is allowed"),
-        ("https://metadata.example/ghost/api/admin/site/", "forbidden address"),
-    ],
+    "location",
+    ["http://169.254.169.254/ghost/api/admin/site/", "https://metadata.example/ghost/api/admin/site/"],
 )
-async def test_redirects_to_private_or_metadata_addresses_are_blocked_and_no_key_is_sent(
-    location: str, message: str
-) -> None:
+async def test_redirects_to_private_or_metadata_addresses_are_refused_before_they_are_sent(location: str) -> None:
     redirect = httpx.Response(302, headers={"Location": location})
     ghost, server = provider(Routes().on("GET", f"{BASE}/site/", redirect), dns={"metadata.example": "169.254.169.254"})
 
-    with pytest.raises(OutboundRequestBlockedError, match=message):
+    with pytest.raises(ProviderRejectedError) as raised:
         await ghost.connect(connect_request())
 
+    assert raised.value.code == "site_url_redirected"
     assert [call.host for call in server.calls] == ["magazine.example.com"]
     assert all("authorization" not in call.headers for call in server.calls)
 
 
-async def test_a_redirect_to_another_public_host_is_reported_and_the_token_does_not_follow_it() -> None:
+async def test_a_redirect_to_another_public_host_is_reported_and_nothing_is_sent_to_it() -> None:
     def respond(call: Call) -> httpx.Response:
         if call.host == "magazine.example.com":
             return httpx.Response(301, headers={"Location": "https://ghost.example.org/ghost/api/admin/posts/"})
@@ -357,9 +352,7 @@ async def test_a_redirect_to_another_public_host_is_reported_and_the_token_does_
         await ghost.publish(account(), handle, article_request())
 
     assert raised.value.code == "site_url_redirected"
-    elsewhere = [call for call in server.calls if call.host == "ghost.example.org"]
-    assert elsewhere
-    assert all("authorization" not in call.headers for call in elsewhere)
+    assert {call.host for call in server.calls} == {"magazine.example.com"}
 
 
 async def test_validation_proves_the_key_again_and_a_revoked_key_is_an_authentication_failure() -> None:

@@ -30,7 +30,7 @@ AUTHORIZE_URL: Final = "https://accounts.google.com/o/oauth2/v2/auth"
 EXCHANGE_URL: Final = "https://oauth2.googleapis.com/token"
 REVOKE_URL: Final = "https://oauth2.googleapis.com/revoke"
 OAUTH_HOSTS: Final = ("accounts.google.com", "oauth2.googleapis.com")
-GOOGLE_API_HOST_PATTERN: Final = "*.googleapis.com"
+GOOGLE_API_HOST: Final = "www.googleapis.com"
 QUOTA_RESET_ZONE: Final = ZoneInfo("America/Los_Angeles")
 MAX_TOKEN_LIFETIME: Final = timedelta(days=1)
 DEFAULT_TOKEN_LIFETIME_SECONDS: Final = 3600

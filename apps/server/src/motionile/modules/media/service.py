@@ -11,6 +11,7 @@ from motionile.modules.media.assets import AssetService
 from motionile.modules.media.delivery import MediaDelivery, MediaSessionGrant
 from motionile.modules.media.domain import Aspect, AssetStatus, RenderSource, RenderStatus, RenditionStatus, is_terminal
 from motionile.modules.media.exceptions import (
+    AssetNotFoundError,
     RenderNotFinishedError,
     RenderNotFoundError,
     RenderOptionsInvalidError,

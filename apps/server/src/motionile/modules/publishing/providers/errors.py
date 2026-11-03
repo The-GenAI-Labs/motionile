@@ -92,6 +92,12 @@ def safe_message(message: str) -> str:
     return collapsed[:MAX_MESSAGE_CHARS]
 
 
+def safe_detail(value: str | None) -> str | None:
+    if value is None:
+        return None
+    return safe_message(value) or None
+
+
 def parse_retry_after(headers: Mapping[str, str]) -> timedelta | None:
     value = headers.get("retry-after")
     if value is None or not value.strip().isdigit():

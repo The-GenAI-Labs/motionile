@@ -196,7 +196,7 @@ def test_both_google_providers_register_themselves_when_the_package_loads() -> N
     descriptor = provider_registry.descriptor(Platform.YOUTUBE)
     assert descriptor.uses_pkce
     assert descriptor.revocable
-    assert descriptor.allowed_hosts == ("accounts.google.com", "*.googleapis.com")
+    assert descriptor.allowed_hosts == ("accounts.google.com", "oauth2.googleapis.com", "www.googleapis.com")
 
 
 def test_the_authorization_url_asks_for_offline_access_with_pkce_and_only_youtube_scopes() -> None:
@@ -593,6 +593,11 @@ async def test_a_video_is_required_and_must_have_a_video_media_type() -> None:
         "http://www.googleapis.com/upload/youtube/v3/videos?upload_id=1",
         "https://attacker.example/upload?upload_id=1",
         "https://googleapis.com.attacker.example/upload",
+        "https://oauth2.googleapis.com/upload/youtube/v3/videos?upload_id=1",
+        "https://storage.googleapis.com/upload/youtube/v3/videos?upload_id=1",
+        "https://www.googleapis.com/youtube/v3/videos?upload_id=1",
+        "https://www.googleapis.com/upload/storage/v1/b?upload_id=1",
+        "https://user@www.googleapis.com/upload/youtube/v3/videos?upload_id=1",
     ],
 )
 async def test_a_session_location_outside_google_is_refused(location: str | None) -> None:

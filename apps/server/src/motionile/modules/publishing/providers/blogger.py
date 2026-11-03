@@ -45,7 +45,9 @@ from motionile.modules.publishing.providers.errors import (
     ErrorRule,
     ProviderRejectedError,
     Stage,
+    safe_detail,
 )
+from motionile.modules.publishing.providers.external_urls import safe_external_url
 from motionile.modules.publishing.providers.google import (
     GoogleModel,
     authorization_url,
@@ -58,6 +60,7 @@ from motionile.modules.publishing.providers.google import (
     wait_until_quota_reset,
     with_retry_after,
 )
+from motionile.modules.publishing.providers.redaction import RedactingHttp, client_secrets
 from motionile.modules.publishing.providers.registry import provider_registry
 
 API_BASE: Final = "https://www.googleapis.com/blogger/v3"
@@ -130,11 +133,12 @@ def plain_name(value: str | None) -> str | None:
 
 def identity_of(blog: Blog) -> AccountIdentity:
     metadata: dict[str, JsonValue] = {}
-    if blog.url:
-        metadata["blogUrl"] = blog.url
+    blog_url = safe_external_url(blog.url)
+    if blog_url:
+        metadata["blogUrl"] = blog_url
     return AccountIdentity(
         external_id=blog.id,
-        handle=blog.url,
+        handle=blog_url,
         display_name=plain_name(blog.name),
         account_type="blog",
         metadata=metadata,
@@ -182,7 +186,7 @@ def post_body_of(request: PublishRequest) -> PostBody:
 
 
 def status_detail(post: Post) -> str | None:
-    return post.status.lower() if post.status else None
+    return safe_detail(post.status.lower()) if post.status else None
 
 
 def matches_query(post: Post, query: StatusQuery) -> bool:
@@ -206,6 +210,7 @@ class BloggerProvider(OAuthPublisherProvider):
 
     def __init__(self, config: ProviderConfig, http: ProviderHttp) -> None:
         super().__init__(config, http)
+        self.http = RedactingHttp(http, client_secrets(config))
         self.clock: Clock = SystemClock()
 
     def authorization_url(self, request: AuthorizationRequest) -> str:
@@ -262,7 +267,7 @@ class BloggerProvider(OAuthPublisherProvider):
         state: dict[str, JsonValue] = {"postId": post.id, "draft": body.draft}
         if post.status:
             state["status"] = post.status
-        return PublishResult(external_post_id=post.id, external_url=post.url, state=state)
+        return PublishResult(external_post_id=post.id, external_url=safe_external_url(post.url), state=state)
 
     async def fetch_status(self, context: AccountContext, query: StatusQuery) -> StatusResult:
         if query.external_post_id is not None:
@@ -285,7 +290,9 @@ class BloggerProvider(OAuthPublisherProvider):
             raise error_from_response(response)
         matches = [post for post in parse_model(response, PostList).items if matches_query(post, query)]
         if len(matches) == 1:
-            return StatusResult(PostState.PUBLISHED, matches[0].id, matches[0].url, detail=status_detail(matches[0]))
+            return StatusResult(
+                PostState.PUBLISHED, matches[0].id, safe_external_url(matches[0].url), detail=status_detail(matches[0])
+            )
         return StatusResult(PostState.NOT_FOUND, detail="ambiguous_match" if matches else None)
 
     def classify_error(self, error: Exception, stage: Stage) -> ClassifiedError:
@@ -311,4 +318,4 @@ class BloggerProvider(OAuthPublisherProvider):
         if response.status_code != HTTP_OK:
             raise error_from_response(response)
         post = parse_model(response, Post)
-        return StatusResult(PostState.PUBLISHED, post.id, post.url, detail=status_detail(post))
+        return StatusResult(PostState.PUBLISHED, post.id, safe_external_url(post.url), detail=status_detail(post))

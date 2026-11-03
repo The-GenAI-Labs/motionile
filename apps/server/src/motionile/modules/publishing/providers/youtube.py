@@ -526,6 +526,7 @@ class YouTubeProvider(OAuthPublisherProvider):
             privacy_options=options,
             details={
                 "audited": self.config.audited,
+                "declaredPrivacyOptions": list(PRIVACY_VALUES),
                 "shortsMaxDurationMs": SHORTS_MAX_DURATION_MS,
                 "titleMaxChars": MAX_TITLE_CHARS,
                 "descriptionMaxBytes": MAX_DESCRIPTION_BYTES,

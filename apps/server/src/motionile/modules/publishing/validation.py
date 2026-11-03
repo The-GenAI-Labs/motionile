@@ -11,7 +11,8 @@ from motionile.modules.publishing.models import ConnectedAccount, PlatformSpec, 
 from motionile.modules.publishing.providers import ProviderLimits
 from motionile.modules.publishing.scopes import DEFAULT_VARIANT, scopes_for
 
-PRIVACY_SETTINGS = ("privacy", "privacyLevel")
+PRIVACY_SETTINGS = ("privacy_level", "privacy_status")
+DECLARED_PRIVACY_KEYS = ("creatorPrivacyOptions", "declaredPrivacyOptions")
 SCHEDULE_LEAD = timedelta(seconds=30)
 
 type Severity = Literal["error", "warning"]
@@ -144,18 +145,46 @@ def check_settings(target: PublicationTarget, spec: PlatformSpec, live: LiveLimi
         value = target.settings.get(name)
         if value is None or (isinstance(value, str) and not value.strip()):
             issues.append(Issue("setting_required", f"{name} is required for this platform.", f"settings.{name}"))
-    options = live.limits.privacy_options if live.limits is not None else ()
-    if options:
-        for name in PRIVACY_SETTINGS:
-            chosen = target.settings.get(name)
-            if chosen is not None and chosen not in options:
-                issues.append(
-                    Issue(
-                        "privacy_not_allowed",
-                        "This privacy option is not available for the account.",
-                        f"settings.{name}",
-                    )
+    if live.limits is not None:
+        issues.extend(check_privacy(target, live.limits))
+    return issues
+
+
+def declared_privacy(limits: ProviderLimits) -> tuple[str, ...]:
+    for key in DECLARED_PRIVACY_KEYS:
+        value = limits.details.get(key)
+        if isinstance(value, list):
+            return tuple(item for item in value if isinstance(item, str))
+    return limits.privacy_options
+
+
+def check_privacy(target: PublicationTarget, limits: ProviderLimits) -> list[Issue]:
+    effective = limits.privacy_options
+    declared = declared_privacy(limits)
+    if not effective and not declared:
+        return []
+    issues: list[Issue] = []
+    for name in PRIVACY_SETTINGS:
+        chosen = target.settings.get(name)
+        if chosen is None:
+            continue
+        if chosen not in declared:
+            issues.append(
+                Issue(
+                    "privacy_not_allowed",
+                    "This privacy option is not available for the account.",
+                    f"settings.{name}",
                 )
+            )
+        elif effective and chosen not in effective:
+            issues.append(
+                Issue(
+                    "privacy_limited_until_audit",
+                    "Until the platform finishes reviewing Motionile, this post is published privately.",
+                    f"settings.{name}",
+                    severity="warning",
+                )
+            )
     return issues
 
 

@@ -350,7 +350,7 @@ async def test_validate_applies_the_live_limits_of_the_account() -> None:
     rig = await funded_rig((Platform.YOUTUBE,))
     job = rig.add_job(duration_ms=90_000)
     youtube = rig.add_account(Platform.YOUTUBE)
-    view = await create(rig, job, [youtube], aspect="16:9", settings={"privacy": "friends"})
+    view = await create(rig, job, [youtube], aspect="16:9", settings={"privacy_status": "friends"})
     rig.script.limits = ProviderLimits(
         max_duration_ms=60_000, max_size_bytes=1_000, remaining_posts=0, privacy_options=("public", "private")
     )

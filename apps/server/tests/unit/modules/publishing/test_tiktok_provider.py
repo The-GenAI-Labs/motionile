@@ -1022,7 +1022,7 @@ async def test_a_failure_reason_that_echoes_a_credential_is_scrubbed_before_it_l
     assert failed.state is PostState.FAILED
     assert failed.detail is not None
     assert "abcdefghijklmnopqrstuvwxyz" not in failed.detail
-    assert "[redacted]" in failed.detail
+    assert "[REDACTED]" in failed.detail
 
 
 async def test_a_known_publish_id_can_be_passed_without_the_handle() -> None:

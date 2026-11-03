@@ -79,7 +79,12 @@ async def test_connecting_exchanges_the_code_for_a_long_lived_token_and_reads_th
     script.on(
         "GET",
         f"{API}/me",
-        {"id": "th-55", "username": "motionile", "name": "Motionile", "threads_profile_picture_url": "https://t/a.jpg"},
+        {
+            "id": "th-55",
+            "username": "motionile",
+            "name": "Motionile",
+            "threads_profile_picture_url": "https://cdn.threads.example/a.jpg",
+        },
     )
     provider, _ = build(ThreadsProvider, script)
 
@@ -89,7 +94,7 @@ async def test_connecting_exchanges_the_code_for_a_long_lived_token_and_reads_th
     assert draft.identity.external_id == "th-55"
     assert draft.identity.handle == "motionile"
     assert draft.identity.display_name == "Motionile"
-    assert draft.identity.avatar_url == "https://t/a.jpg"
+    assert draft.identity.avatar_url == "https://cdn.threads.example/a.jpg"
     assert draft.identity.provider_user_id == "th-55"
     assert draft.tokens.access_token.get_secret_value() == LONG_TOKEN
     assert draft.tokens.expires_at == NOW + timedelta(seconds=5_183_944)
@@ -380,18 +385,23 @@ def window_query(handle: UploadHandle | None = None, caption: str | None = "How 
 def post_listing() -> dict[str, object]:
     return {
         "data": [
-            {"id": "post-1", "text": "Other", "timestamp": "2026-11-02T12:04:00+0000", "permalink": "https://t/1"},
+            {
+                "id": "post-1",
+                "text": "Other",
+                "timestamp": "2026-11-02T12:04:00+0000",
+                "permalink": "https://www.threads.example/post/1",
+            },
             {
                 "id": "post-2",
                 "text": "How tides work",
                 "timestamp": "2026-11-02T12:06:00+0000",
-                "permalink": "https://t/2",
+                "permalink": "https://www.threads.example/post/2",
             },
             {
                 "id": "post-3",
                 "text": "How tides work",
                 "timestamp": "2026-11-02T08:06:00+0000",
-                "permalink": "https://t/3",
+                "permalink": "https://www.threads.example/post/3",
             },
         ]
     }
@@ -406,7 +416,7 @@ async def test_a_published_container_is_resolved_by_listing_posts_in_the_widened
     result = await provider.fetch_status(context(), window_query(UploadHandle(state={"containerId": "container-1"})))
 
     assert result.state is PostState.PUBLISHED
-    assert (result.external_post_id, result.external_url) == ("post-2", "https://t/2")
+    assert (result.external_post_id, result.external_url) == ("post-2", "https://www.threads.example/post/2")
     listing = script.calls("GET", f"{API}/th-55/threads")[0]
     assert (listing.query["since"], listing.query["until"]) == ("2026-11-01", "2026-11-03")
 

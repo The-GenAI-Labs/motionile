@@ -177,6 +177,10 @@ Operational rules for any coding agent working in this repository. `docs/context
 - A platform is usable only when its spec is enabled and the flags `publishing.enabled` and `publishing.<platform>` are on; seeding creates flags disabled and never enables one.
 - Reserve credits per target under the reference type `publication_target`, commit them when the target is `published` and release them on failure, cancellation and a final `unknown`. Refresh tokens only through `AccountsService.refresh_account`, which holds the account row lock across the provider call and the credential write because refresh tokens may be single use.
 - Keep `publication_targets.state` and every provider checkpoint server-side: never put them in a response, event, admin view, log or audit entry.
+- Connect Instagram only through Facebook Login and the Page access token on `graph.facebook.com`; never use Instagram Login, `graph.instagram.com` or an Instagram app ID. Facebook Pages and Instagram share one Meta app.
+- Give pull-based platforms (Instagram, Threads, Facebook, TikTok) only a short-lived signed URL from `MediaService.signed_url`, created per attempt and never stored or logged; never make an object public.
+- Order blog targets that embed the video after the target they embed through `publication_targets.depends_on`, and fall back to the public share page when it fails. Create missing aspects as render-only renditions, never by rerunning the AI pipeline.
+- Verify Meta and Threads callbacks only by their HMAC `signed_request` against the app secret, never by session or Origin, and answer data-deletion requests with a confirmation code the public status page can serve.
 
 ## Frontend
 

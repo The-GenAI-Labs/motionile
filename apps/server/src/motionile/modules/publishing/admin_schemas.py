@@ -96,6 +96,7 @@ class PlatformStatistics(ResponseModel):
     success_rate: float | None = None
     average_seconds_to_publish: float | None = None
     credits_charged: int
+    credits_uncollected: int
 
 
 class StatisticsView(ResponseModel):
@@ -104,3 +105,4 @@ class StatisticsView(ResponseModel):
     platforms: list[PlatformStatistics]
     total_targets: int
     total_credits_charged: int
+    total_credits_uncollected: int

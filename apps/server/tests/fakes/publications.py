@@ -26,7 +26,7 @@ from motionile.core.pagination import Cursor
 from motionile.modules.credits import CreditsService, GrantCommand
 from motionile.modules.media import Aspect, RenderNotFoundError, RenditionFile
 from motionile.modules.publishing.admin_repository import MonitorFilter, PlatformTotals
-from motionile.modules.publishing.checkpoints import render_id_of
+from motionile.modules.publishing.checkpoints import render_id_of, uncollected_of
 from motionile.modules.publishing.conclusion import Concluder
 from motionile.modules.publishing.domain import (
     MAX_AUTO_RECONCILES,
@@ -301,6 +301,7 @@ class InMemoryAdminStore:
                     cancelled=sum(1 for t in rows if t.status == "cancelled"),
                     seconds_to_publish=sum(spans) / len(spans) if spans else None,
                     credits_charged=sum(t.credits_charged for t in rows),
+                    credits_uncollected=sum(uncollected_of(t.state) for t in rows),
                 )
             )
         return totals

@@ -7,6 +7,7 @@ from sqlalchemy import ColumnElement, and_, case, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.pagination import Cursor, keyset_page
+from motionile.modules.publishing.checkpoints import UNCOLLECTED_KEY
 from motionile.modules.publishing.domain import PublicationStatus, TargetStatus
 from motionile.modules.publishing.models import Publication, PublicationTarget
 from motionile.modules.publishing.repository import FRESH_ROWS
@@ -30,6 +31,7 @@ class PlatformTotals:
     cancelled: int
     seconds_to_publish: float | None
     credits_charged: int
+    credits_uncollected: int
 
 
 class AdminPublishingStore(Protocol):
@@ -120,6 +122,7 @@ class SqlAdminPublishingRepository:
                     )
                 ),
                 func.coalesce(func.sum(PublicationTarget.credits_charged), 0),
+                func.coalesce(func.sum(PublicationTarget.state[UNCOLLECTED_KEY].as_integer()), 0),
             )
             .join(Publication, Publication.id == PublicationTarget.publication_id)
             .where(PublicationTarget.created_at >= since)
@@ -137,6 +140,7 @@ class SqlAdminPublishingRepository:
                 cancelled=int(row[5]),
                 seconds_to_publish=float(row[6]) if row[6] is not None else None,
                 credits_charged=int(row[7]),
+                credits_uncollected=int(row[8]),
             )
             for row in rows.all()
         ]

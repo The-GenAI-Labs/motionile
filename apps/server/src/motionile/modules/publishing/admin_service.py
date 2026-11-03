@@ -186,6 +186,7 @@ class AdminPublishingService:
                 if item.seconds_to_publish is not None
                 else None,
                 credits_charged=item.credits_charged,
+                credits_uncollected=item.credits_uncollected,
             )
             for item in totals
         ]
@@ -195,6 +196,7 @@ class AdminPublishingService:
             platforms=platforms,
             total_targets=sum(item.total for item in totals),
             total_credits_charged=sum(item.credits_charged for item in totals),
+            total_credits_uncollected=sum(item.credits_uncollected for item in totals),
         )
 
     @staticmethod

@@ -59,6 +59,15 @@ export const validateAccount = async (accountId: string) =>
     ).data,
   );
 
+export const readAccountLimits = async (accountId: string) =>
+  contract.zPublishingReadAccountLimitsResponse.parse(
+    (
+      await apiClient.get<unknown>(`${BASE}/accounts/${accountIdSchema.parse(accountId)}/limits`, {
+        authenticated: true,
+      })
+    ).data,
+  );
+
 export const disconnectAccount = async (accountId: string): Promise<void> => {
   await apiClient.delete(`${BASE}/accounts/${accountIdSchema.parse(accountId)}`, {
     authenticated: true,

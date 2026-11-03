@@ -5,6 +5,8 @@ export const publishingKeys = {
   all: ["publishing"] as const,
   accounts: () => [...publishingKeys.all, "accounts"] as const,
   accountList: (filters: AccountListFilters) => [...publishingKeys.accounts(), filters] as const,
+  accountLimits: (accountId: string) =>
+    [...publishingKeys.accounts(), "limits", accountId] as const,
   selections: () => [...publishingKeys.all, "selection"] as const,
   selection: (selectionId: string) => [...publishingKeys.selections(), selectionId] as const,
   platforms: () => [...publishingKeys.all, "platforms"] as const,

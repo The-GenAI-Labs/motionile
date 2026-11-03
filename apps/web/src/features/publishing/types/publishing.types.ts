@@ -1,4 +1,5 @@
 import type {
+  zAccountLimitsView,
   zAccountStatus,
   zAccountView,
   zPlatform,
@@ -12,6 +13,7 @@ import type { z } from "zod";
 export type Platform = z.output<typeof zPlatform>;
 export type AccountStatus = z.output<typeof zAccountStatus>;
 export type PublishingAccount = z.output<typeof zAccountView>;
+export type AccountLimits = z.output<typeof zAccountLimitsView>;
 export type SelectionView = z.output<typeof zSelectionView>;
 export type SelectionCandidate = z.output<typeof zSelectionCandidateView>;
 export type SelectionResult = z.output<typeof zSelectionResultView>;

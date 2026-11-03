@@ -24,7 +24,7 @@ from motionile.modules.publishing.domain import Platform
 EXPECTED = {
     ("POST", "/publishing/captions"): ("publishing_generate_caption", 200, "rate_limit_publishing_generate"),
     ("POST", "/publishing/articles"): ("publishing_generate_article", 200, "rate_limit_publishing_generate"),
-    ("POST", "/publishing/articles/render"): ("publishing_render_article", 200, None),
+    ("POST", "/publishing/articles/render"): ("publishing_render_article", 200, "rate_limit_publishing_render"),
 }
 USER_HEADER = "x-test-user"
 
@@ -67,7 +67,7 @@ def test_every_route_declares_its_operation_status_response_csrf_and_rate_limits
         assert route.summary
         assert enforce_csrf in calls
         assert "rate_limit_api_default" in names
-        assert ("rate_limit_publishing_generate" in names) is (limit is not None)
+        assert {name for name in names if name.startswith("rate_limit_publishing_")} == {limit}
 
 
 def caption_body(**overrides: object) -> dict[str, object]:

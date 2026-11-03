@@ -4,15 +4,15 @@ This is the reference for publishing: how a finished video reaches twelve platfo
 
 ## 1. Scope and status
 
-Official APIs only, never browser automation or stealth tooling. Platforms without an API (Medium, Substack) get the share kit (section 16).
+Official APIs only, never browser automation or stealth tooling. Platforms without an API (Medium, Substack) get the share kit (section 17).
 
-| Area                                                                                                                       | Status in this branch                                                                                                                                                                                         |
-| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Server: accounts, OAuth, vault, twelve providers, specs, publications, targets, scheduling, credits, captions and articles | Built and covered by unit tests; integration tests are written but cannot run on Windows                                                                                                                      |
-| Server: Meta and Threads deauthorization and data-deletion callbacks                                                       | Built                                                                                                                                                                                                         |
-| Web: connections page, platform list, key forms, account cards, legal drafts, data-deletion status page                    | Built                                                                                                                                                                                                         |
-| Web: composer, publication pages, share kit, admin specs editor, publications monitor and statistics                       | Specified in sections 16 and 18; the server routes they call exist. The pull request description states which of these screens shipped                                                                        |
-| Live platform access                                                                                                       | None. Every provider was written from official documentation read on 2026-11-02 and is tested against recorded HTTP shapes, not against live accounts. Section 20 lists everything that is still `UNVERIFIED` |
+| Area                                                                                                                                                               | Status in this branch                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server: accounts, OAuth, vault, twelve providers, specs, publications, targets, scheduling, credits, captions and articles                                         | Built and covered by unit tests; integration tests are written but cannot run on Windows                                                                                                                      |
+| Server: Meta and Threads deauthorization and data-deletion callbacks                                                                                               | Built                                                                                                                                                                                                         |
+| Web: connections page, platform list, key forms, account cards, legal drafts, data-deletion status page                                                            | Built                                                                                                                                                                                                         |
+| Web: publish composer, publication list and detail with live progress, share kit dialog, admin publishing screens (specs editor, publications monitor, statistics) | Built; they call the routes of section 21. The composer mirrors the counting rules of section 7 in TypeScript (`features/publish-composer/counting.ts`), kept equal to the server by parity tests             |
+| Live platform access                                                                                                                                               | None. Every provider was written from official documentation read on 2026-11-02 and is tested against recorded HTTP shapes, not against live accounts. Section 20 lists everything that is still `UNVERIFIED` |
 
 ## 2. Module layout
 
@@ -256,9 +256,9 @@ Platform-reported limits are handled separately: a `rate_limited` classification
 
 Publishing costs credits per target, reserved when the publication is published and settled per target ([ADR 0018](adr/0018-credit-lots-and-reservations.md), [ADR 0031](adr/0031-predictable-charging.md)).
 
-- Amount: `publishing.credits.<platform>` (runtime settings; X defaults to 2 because the X API charges per post, every other platform to 0) plus, for the first target that needs it, the cost of one render-only rendition (the extra-aspect share of the generation formula, `render_pricing.py`).
-- Reference: type `publication_target`, one reservation per target. Reserve, commit and release keys are derived from the target ID, so repeated calls are idempotent. The reservation lives three days, or until the schedule plus a three-day grace.
-- Commit when the target becomes `published`; release when it fails, is cancelled, or an `unknown` target is left to the user; a late resolution as published charges it (`charge_late`). A lost reservation raises the alert `publishing.reservation_lost`.
+- Amount: `publishing.credits.<platform>` (runtime settings; X defaults to 2 because the X API charges per post, every other platform to 0) plus the cost of one render-only rendition (the extra-aspect share of the generation formula, `render_pricing.py`) for a target whose aspect is missing. Every such target holds the render part because any of them may start the render; the target that starts it commits it and the others release it. The estimate returns the expected charge (`totalCredits`) and the amount held (`heldCredits`).
+- Reference: type `publication_target`, one reservation per target. Reserve keys are `publication_target:<targetId>:reserve:<n>` (`n` counts the target's reservations), commit and release keys end with the reservation ID, so repeated calls are idempotent. The reservation lives three days, or until the schedule plus a three-day grace; a target that waits for a platform limit extends it first. `docs/billing.md` describes the full policy.
+- Commit when the target becomes `published`; release when it fails, is cancelled, or an `unknown` target is left to the user; a late resolution as published, or a success after the sweeper released the reservation, charges it (`charge_late`). A late charge the wallet cannot cover is marked uncollected (alert and audit entry `publishing.credits_uncollected`, `creditsUncollected` in the admin statistics). A lost reservation raises the alert `publishing.reservation_lost`.
 - Publishing fails with `PublicationInsufficientCreditsError` (available and required amounts) before anything is queued when the wallet is short.
 
 ## 15. Render-only renditions
@@ -282,11 +282,11 @@ Platforms without an API (Medium, Substack, anything else) and users who prefer 
 
 - download each rendition by aspect (through `MediaDelivery`, so the usual signed delivery rules apply);
 - copy the caption, and copy the article as Markdown or sanitized HTML (`POST /v1/publishing/articles/render` renders edited Markdown to sanitized HTML);
-- composer links prefilled with the caption: X intent, LinkedIn share, Threads intent, Facebook share. LinkedIn's share-offsite address is not on any official page fetched; it is a plain link and may stop working;
+- composer links: X intent and Threads intent prefilled with the caption (and the share page address), LinkedIn share and Facebook share with the share page address only, because those two share a link, not text. The share page is created from the dialog (indexing off) when it does not exist yet. LinkedIn's share-offsite address is not on any official page fetched; it is a plain link and may stop working;
 - the Web Share API with files where `navigator.canShare` allows it;
 - Medium: copy Markdown and link to Medium's import tool pointing at the public share page.
 
-The share kit is a web feature with no server state; it uses existing endpoints.
+The share kit (`apps/web/src/features/share-kit`) is a web feature with no server state of its own; it uses the job renditions, the share-link endpoints and the article render endpoint.
 
 ## 18. Captions and articles
 

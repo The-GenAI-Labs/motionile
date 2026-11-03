@@ -134,7 +134,7 @@ After Community Management Development tier access is granted.
 
 1. Use a TikTok sandbox or tester account. While the app is not audited, posts are private (`SELF_ONLY`).
 2. Connect. Expect the nickname and avatar.
-3. In the composer check every item of the audit UX checklist (platform-applications section 8.6), including that there is no default privacy level. Note the known gap about the creator options endpoint.
+3. In the composer check every item of the audit UX checklist (platform-applications section 8.6), including that there is no default privacy level. Note the known gaps listed there (live creator options are not read by the composer).
 4. Publish a 9:16 video. The target ends `published` or stays `unknown` (the public post ID is empty for private posts, so no link may exist); in that case resolve it manually and check the video in the TikTok app inbox or profile (private view).
 5. Disconnect and confirm the revoke.
 

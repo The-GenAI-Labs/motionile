@@ -17,7 +17,7 @@ import {
   targetFor,
 } from "../../support/publishing.js";
 
-const PLATFORMS: Platform[] = ["youtube", "x", "devto"];
+const PLATFORMS: Platform[] = ["youtube", "x", "devto", "hashnode"];
 const TOKEN_SHAPES = [/fake-access-[A-Za-z0-9_-]+/, /fake-refresh-[A-Za-z0-9_-]+/];
 
 function secret(label: string): string {

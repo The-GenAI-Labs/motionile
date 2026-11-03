@@ -215,10 +215,11 @@ test.describe("OAuth state", () => {
     expect(foreignOrigin.status()).toBe(403);
   });
 
-  test("an unknown variant or a key platform cannot start OAuth", async () => {
-    const unknownVariant = await owner.api.startOAuth("youtube", "admin");
-    const keyPlatform = await owner.api.startOAuth("devto");
-    const badPlatform = await owner.creator.call("POST", "/v1/publishing/oauth/myspace/start", {
+  test("an unknown variant or a key platform cannot start OAuth", async ({ playwright }) => {
+    const fresh = await publishingUser(await playwright.request.newContext(), ["youtube", "devto"]);
+    const unknownVariant = await fresh.api.startOAuth("youtube", "admin");
+    const keyPlatform = await fresh.api.startOAuth("devto");
+    const badPlatform = await fresh.creator.call("POST", "/v1/publishing/oauth/myspace/start", {
       variant: "default",
     });
 

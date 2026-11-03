@@ -76,9 +76,9 @@ def login_script(
     listing: list[dict[str, object]] | None = None,
 ) -> None:
     script.on(
-        "GET", f"{V}/oauth/access_token", {"access_token": SHORT_LIVED_TOKEN.get_secret_value(), "token_type": "bearer"}
+        "POST", f"{V}/oauth/access_token", {"access_token": SHORT_LIVED_TOKEN.get_secret_value(), "token_type": "bearer"}
     )
-    script.on("GET", f"{V}/oauth/access_token", {"access_token": USER_TOKEN, "expires_in": 5_183_944})
+    script.on("POST", f"{V}/oauth/access_token", {"access_token": USER_TOKEN, "expires_in": 5_183_944})
     script.on("GET", f"{V}/me", {"id": "meta-user-9"})
     granted = [{"permission": scope, "status": "granted"} for scope in SCOPES]
     script.on("GET", f"{V}/me/permissions", {"data": permissions if permissions is not None else granted})
@@ -161,13 +161,16 @@ async def test_connecting_upgrades_the_token_and_stores_the_page_token_of_each_p
     assert first.tokens.access_token.get_secret_value() == PAGE_TOKEN
     assert first.tokens.expires_at is None
     assert first.tokens.scopes == SCOPES
-    exchange = script.calls("GET", f"{V}/oauth/access_token")
-    assert exchange[0].query["code"] == "auth-code"
-    assert exchange[0].query["redirect_uri"] == REDIRECT_URI
-    assert exchange[0].query["client_secret"] == CLIENT_SECRET.get_secret_value()
-    assert exchange[1].query["grant_type"] == "fb_exchange_token"
-    assert exchange[1].query["fb_exchange_token"] == SHORT_LIVED_TOKEN.get_secret_value()
-    assert script.calls("GET", f"{V}/me/accounts")[0].query["access_token"] == USER_TOKEN
+    exchange = script.calls("POST", f"{V}/oauth/access_token")
+    assert exchange[0].form["code"] == "auth-code"
+    assert exchange[0].form["redirect_uri"] == REDIRECT_URI
+    assert exchange[0].form["client_secret"] == CLIENT_SECRET.get_secret_value()
+    assert exchange[1].form["grant_type"] == "fb_exchange_token"
+    assert exchange[1].form["fb_exchange_token"] == SHORT_LIVED_TOKEN.get_secret_value()
+    assert all(call.query == {} for call in exchange)
+    accounts = script.calls("GET", f"{V}/me/accounts")[0]
+    assert accounts.headers["authorization"] == f"Bearer {USER_TOKEN}"
+    assert "access_token" not in accounts.query
     assert {item.host for item in script.requests} == {"graph.facebook.com"}
 
 
@@ -233,7 +236,7 @@ async def test_a_missing_authorization_code_is_a_rejection() -> None:
 async def test_an_exchange_failure_carries_the_graph_error_and_never_the_secret() -> None:
     script = GraphScript()
     script.on(
-        "GET",
+        "POST",
         f"{V}/oauth/access_token",
         {"error": {"message": "This authorization code has been used.", "type": "OAuthException", "code": 100}},
         status=400,
@@ -259,7 +262,9 @@ async def test_validating_reads_the_page_with_its_own_token_and_refresh_keeps_th
     assert validated.identity.display_name == "Renamed"
     assert validated.scopes == SCOPES
     assert refreshed.access_token.get_secret_value() == PAGE_TOKEN
-    assert script.calls("GET", f"{V}/page-1")[0].query["access_token"] == PAGE_TOKEN
+    page_read = script.calls("GET", f"{V}/page-1")[0]
+    assert page_read.headers["authorization"] == f"Bearer {PAGE_TOKEN}"
+    assert "access_token" not in page_read.query
 
 
 async def test_a_lost_page_role_while_validating_is_classified_as_an_auth_failure() -> None:

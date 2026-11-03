@@ -1,0 +1,1004 @@
+{
+ "cases": [
+  {
+   "text": "",
+   "characters": 0,
+   "utf16": 0,
+   "graphemes": 0,
+   "bytes": 0,
+   "x_weighted": 0,
+   "urls": []
+  },
+  {
+   "text": "hello",
+   "characters": 5,
+   "utf16": 5,
+   "graphemes": 5,
+   "bytes": 5,
+   "x_weighted": 5,
+   "urls": []
+  },
+  {
+   "text": "\u00e9",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 2,
+   "x_weighted": 1,
+   "urls": []
+  },
+  {
+   "text": "e\u0301",
+   "characters": 2,
+   "utf16": 2,
+   "graphemes": 1,
+   "bytes": 3,
+   "x_weighted": 1,
+   "urls": []
+  },
+  {
+   "text": "\ud83d\ude00",
+   "characters": 1,
+   "utf16": 2,
+   "graphemes": 1,
+   "bytes": 4,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+   "characters": 5,
+   "utf16": 8,
+   "graphemes": 1,
+   "bytes": 18,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\ud83d\udc4d\ud83c\udfff",
+   "characters": 2,
+   "utf16": 4,
+   "graphemes": 1,
+   "bytes": 8,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\ud83c\uddee\ud83c\uddf3",
+   "characters": 2,
+   "utf16": 4,
+   "graphemes": 1,
+   "bytes": 8,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "1\ufe0f\u20e3",
+   "characters": 3,
+   "utf16": 3,
+   "graphemes": 1,
+   "bytes": 7,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\ud83c\udff3\ufe0f\u200d\ud83c\udf08",
+   "characters": 4,
+   "utf16": 6,
+   "graphemes": 1,
+   "bytes": 14,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f",
+   "characters": 7,
+   "utf16": 14,
+   "graphemes": 1,
+   "bytes": 28,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\u4f60\u597d",
+   "characters": 2,
+   "utf16": 2,
+   "graphemes": 2,
+   "bytes": 6,
+   "x_weighted": 4,
+   "urls": []
+  },
+  {
+   "text": "\u1112\u1161\u11ab",
+   "characters": 3,
+   "utf16": 3,
+   "graphemes": 1,
+   "bytes": 9,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\ud55c",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 3,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\u0915\u093f",
+   "characters": 2,
+   "utf16": 2,
+   "graphemes": 1,
+   "bytes": 6,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\u0e01\u0e33",
+   "characters": 2,
+   "utf16": 2,
+   "graphemes": 1,
+   "bytes": 6,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "a\r\nb",
+   "characters": 4,
+   "utf16": 4,
+   "graphemes": 3,
+   "bytes": 4,
+   "x_weighted": 4,
+   "urls": []
+  },
+  {
+   "text": "a\n\nb",
+   "characters": 4,
+   "utf16": 4,
+   "graphemes": 4,
+   "bytes": 4,
+   "x_weighted": 4,
+   "urls": []
+  },
+  {
+   "text": "a\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67b",
+   "characters": 7,
+   "utf16": 10,
+   "graphemes": 3,
+   "bytes": 20,
+   "x_weighted": 4,
+   "urls": []
+  },
+  {
+   "text": "\ud83c\uddee\ud83c\uddf3\ud83c\uddee\ud83c\uddf3",
+   "characters": 4,
+   "utf16": 8,
+   "graphemes": 2,
+   "bytes": 16,
+   "x_weighted": 4,
+   "urls": []
+  },
+  {
+   "text": "a\u0301\u0302\u0303",
+   "characters": 4,
+   "utf16": 4,
+   "graphemes": 1,
+   "bytes": 7,
+   "x_weighted": 3,
+   "urls": []
+  },
+  {
+   "text": "\u0416\u0443\u043a",
+   "characters": 3,
+   "utf16": 3,
+   "graphemes": 3,
+   "bytes": 6,
+   "x_weighted": 3,
+   "urls": []
+  },
+  {
+   "text": "caf\u00e9",
+   "characters": 4,
+   "utf16": 4,
+   "graphemes": 4,
+   "bytes": 5,
+   "x_weighted": 4,
+   "urls": []
+  },
+  {
+   "text": "\u2014",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 3,
+   "x_weighted": 1,
+   "urls": []
+  },
+  {
+   "text": "\u10ff",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 3,
+   "x_weighted": 1,
+   "urls": []
+  },
+  {
+   "text": "\u2019",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 3,
+   "x_weighted": 1,
+   "urls": []
+  },
+  {
+   "text": "\u2038",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 3,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\u200d",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 3,
+   "x_weighted": 1,
+   "urls": []
+  },
+  {
+   "text": "\u200e",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 3,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\u1100",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 3,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\u1200",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 3,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\uff21",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 3,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\u3042\u3044",
+   "characters": 2,
+   "utf16": 2,
+   "graphemes": 2,
+   "bytes": 6,
+   "x_weighted": 4,
+   "urls": []
+  },
+  {
+   "text": "\u00a9",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 2,
+   "x_weighted": 1,
+   "urls": []
+  },
+  {
+   "text": "\u00a9\ufe0f",
+   "characters": 2,
+   "utf16": 2,
+   "graphemes": 1,
+   "bytes": 5,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\u2764\ufe0f",
+   "characters": 2,
+   "utf16": 2,
+   "graphemes": 1,
+   "bytes": 6,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\u2764",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 3,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "a\ud83d\ude00b",
+   "characters": 3,
+   "utf16": 4,
+   "graphemes": 3,
+   "bytes": 6,
+   "x_weighted": 4,
+   "urls": []
+  },
+  {
+   "text": "\n",
+   "characters": 1,
+   "utf16": 1,
+   "graphemes": 1,
+   "bytes": 1,
+   "x_weighted": 1,
+   "urls": []
+  },
+  {
+   "text": "a\u0301\u0302",
+   "characters": 3,
+   "utf16": 3,
+   "graphemes": 1,
+   "bytes": 5,
+   "x_weighted": 2,
+   "urls": []
+  },
+  {
+   "text": "\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+   "characters": 3,
+   "utf16": 6,
+   "graphemes": 3,
+   "bytes": 12,
+   "x_weighted": 6,
+   "urls": []
+  },
+  {
+   "text": "#motionile @someone",
+   "characters": 19,
+   "utf16": 19,
+   "graphemes": 19,
+   "bytes": 19,
+   "x_weighted": 19,
+   "urls": []
+  },
+  {
+   "text": "Great video \ud83d\ude80 #motionile",
+   "characters": 24,
+   "utf16": 25,
+   "graphemes": 24,
+   "bytes": 27,
+   "x_weighted": 25,
+   "urls": []
+  },
+  {
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "characters": 280,
+   "utf16": 280,
+   "graphemes": 280,
+   "bytes": 280,
+   "x_weighted": 280,
+   "urls": []
+  },
+  {
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "characters": 281,
+   "utf16": 281,
+   "graphemes": 281,
+   "bytes": 281,
+   "x_weighted": 281,
+   "urls": []
+  },
+  {
+   "text": "\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60",
+   "characters": 140,
+   "utf16": 140,
+   "graphemes": 140,
+   "bytes": 420,
+   "x_weighted": 280,
+   "urls": []
+  },
+  {
+   "text": "\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60\u4f60",
+   "characters": 141,
+   "utf16": 141,
+   "graphemes": 141,
+   "bytes": 423,
+   "x_weighted": 282,
+   "urls": []
+  },
+  {
+   "text": "https://example.com",
+   "characters": 19,
+   "utf16": 19,
+   "graphemes": 19,
+   "bytes": 19,
+   "x_weighted": 23,
+   "urls": [
+    "https://example.com"
+   ]
+  },
+  {
+   "text": "http://example.com/",
+   "characters": 19,
+   "utf16": 19,
+   "graphemes": 19,
+   "bytes": 19,
+   "x_weighted": 23,
+   "urls": [
+    "http://example.com/"
+   ]
+  },
+  {
+   "text": "HTTPS://EXAMPLE.COM/Path",
+   "characters": 24,
+   "utf16": 24,
+   "graphemes": 24,
+   "bytes": 24,
+   "x_weighted": 23,
+   "urls": [
+    "HTTPS://EXAMPLE.COM/Path"
+   ]
+  },
+  {
+   "text": "https://sub.domain.example.co.uk/a/b?c=d&e=f#frag",
+   "characters": 49,
+   "utf16": 49,
+   "graphemes": 49,
+   "bytes": 49,
+   "x_weighted": 23,
+   "urls": [
+    "https://sub.domain.example.co.uk/a/b?c=d&e=f#frag"
+   ]
+  },
+  {
+   "text": "https://example.com:8080/x",
+   "characters": 26,
+   "utf16": 26,
+   "graphemes": 26,
+   "bytes": 26,
+   "x_weighted": 23,
+   "urls": [
+    "https://example.com:8080/x"
+   ]
+  },
+  {
+   "text": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "characters": 220,
+   "utf16": 220,
+   "graphemes": 220,
+   "bytes": 220,
+   "x_weighted": 23,
+   "urls": [
+    "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  },
+  {
+   "text": "example.com",
+   "characters": 11,
+   "utf16": 11,
+   "graphemes": 11,
+   "bytes": 11,
+   "x_weighted": 23,
+   "urls": [
+    "example.com"
+   ]
+  },
+  {
+   "text": "www.example.com",
+   "characters": 15,
+   "utf16": 15,
+   "graphemes": 15,
+   "bytes": 15,
+   "x_weighted": 23,
+   "urls": [
+    "www.example.com"
+   ]
+  },
+  {
+   "text": "example.com/path",
+   "characters": 16,
+   "utf16": 16,
+   "graphemes": 16,
+   "bytes": 16,
+   "x_weighted": 23,
+   "urls": [
+    "example.com/path"
+   ]
+  },
+  {
+   "text": "example.io",
+   "characters": 10,
+   "utf16": 10,
+   "graphemes": 10,
+   "bytes": 10,
+   "x_weighted": 23,
+   "urls": [
+    "example.io"
+   ]
+  },
+  {
+   "text": "example.dev/docs",
+   "characters": 16,
+   "utf16": 16,
+   "graphemes": 16,
+   "bytes": 16,
+   "x_weighted": 23,
+   "urls": [
+    "example.dev/docs"
+   ]
+  },
+  {
+   "text": "example.co/path",
+   "characters": 15,
+   "utf16": 15,
+   "graphemes": 15,
+   "bytes": 15,
+   "x_weighted": 23,
+   "urls": [
+    "example.co/path"
+   ]
+  },
+  {
+   "text": "example.tv/watch",
+   "characters": 16,
+   "utf16": 16,
+   "graphemes": 16,
+   "bytes": 16,
+   "x_weighted": 23,
+   "urls": [
+    "example.tv/watch"
+   ]
+  },
+  {
+   "text": "readme.md",
+   "characters": 9,
+   "utf16": 9,
+   "graphemes": 9,
+   "bytes": 9,
+   "x_weighted": 23,
+   "urls": [
+    "readme.md"
+   ]
+  },
+  {
+   "text": "https://example.technology/x",
+   "characters": 28,
+   "utf16": 28,
+   "graphemes": 28,
+   "bytes": 28,
+   "x_weighted": 23,
+   "urls": [
+    "https://example.technology/x"
+   ]
+  },
+  {
+   "text": "https://b\u00fccher.example.com/",
+   "characters": 27,
+   "utf16": 27,
+   "graphemes": 27,
+   "bytes": 28,
+   "x_weighted": 23,
+   "urls": [
+    "https://b\u00fccher.example.com/"
+   ]
+  },
+  {
+   "text": "b\u00fccher.de",
+   "characters": 9,
+   "utf16": 9,
+   "graphemes": 9,
+   "bytes": 10,
+   "x_weighted": 23,
+   "urls": [
+    "b\u00fccher.de"
+   ]
+  },
+  {
+   "text": "https://example.com/wiki/Foo_(bar)",
+   "characters": 34,
+   "utf16": 34,
+   "graphemes": 34,
+   "bytes": 34,
+   "x_weighted": 23,
+   "urls": [
+    "https://example.com/wiki/Foo_(bar)"
+   ]
+  },
+  {
+   "text": "https://example.xn--p1ai",
+   "characters": 24,
+   "utf16": 24,
+   "graphemes": 24,
+   "bytes": 24,
+   "x_weighted": 23,
+   "urls": [
+    "https://example.xn--p1ai"
+   ]
+  },
+  {
+   "text": "look https://example.com now",
+   "characters": 28,
+   "utf16": 28,
+   "graphemes": 28,
+   "bytes": 28,
+   "x_weighted": 32,
+   "urls": [
+    "https://example.com"
+   ]
+  },
+  {
+   "text": "example.co",
+   "characters": 10,
+   "utf16": 10,
+   "graphemes": 10,
+   "bytes": 10,
+   "x_weighted": 10,
+   "urls": []
+  },
+  {
+   "text": "example.tv",
+   "characters": 10,
+   "utf16": 10,
+   "graphemes": 10,
+   "bytes": 10,
+   "x_weighted": 10,
+   "urls": []
+  },
+  {
+   "text": "e.g",
+   "characters": 3,
+   "utf16": 3,
+   "graphemes": 3,
+   "bytes": 3,
+   "x_weighted": 3,
+   "urls": []
+  },
+  {
+   "text": "i.e. this",
+   "characters": 9,
+   "utf16": 9,
+   "graphemes": 9,
+   "bytes": 9,
+   "x_weighted": 9,
+   "urls": []
+  },
+  {
+   "text": "Dr.Smith",
+   "characters": 8,
+   "utf16": 8,
+   "graphemes": 8,
+   "bytes": 8,
+   "x_weighted": 8,
+   "urls": []
+  },
+  {
+   "text": "foo.notatld",
+   "characters": 11,
+   "utf16": 11,
+   "graphemes": 11,
+   "bytes": 11,
+   "x_weighted": 11,
+   "urls": []
+  },
+  {
+   "text": "user@example.com",
+   "characters": 16,
+   "utf16": 16,
+   "graphemes": 16,
+   "bytes": 16,
+   "x_weighted": 16,
+   "urls": []
+  },
+  {
+   "text": "@example.com",
+   "characters": 12,
+   "utf16": 12,
+   "graphemes": 12,
+   "bytes": 12,
+   "x_weighted": 12,
+   "urls": []
+  },
+  {
+   "text": "#example.com",
+   "characters": 12,
+   "utf16": 12,
+   "graphemes": 12,
+   "bytes": 12,
+   "x_weighted": 12,
+   "urls": []
+  },
+  {
+   "text": "$example.com",
+   "characters": 12,
+   "utf16": 12,
+   "graphemes": 12,
+   "bytes": 12,
+   "x_weighted": 12,
+   "urls": []
+  },
+  {
+   "text": "version 1.2",
+   "characters": 11,
+   "utf16": 11,
+   "graphemes": 11,
+   "bytes": 11,
+   "x_weighted": 11,
+   "urls": []
+  },
+  {
+   "text": "3.14",
+   "characters": 4,
+   "utf16": 4,
+   "graphemes": 4,
+   "bytes": 4,
+   "x_weighted": 4,
+   "urls": []
+  },
+  {
+   "text": "http://",
+   "characters": 7,
+   "utf16": 7,
+   "graphemes": 7,
+   "bytes": 7,
+   "x_weighted": 7,
+   "urls": []
+  },
+  {
+   "text": "hello.",
+   "characters": 6,
+   "utf16": 6,
+   "graphemes": 6,
+   "bytes": 6,
+   "x_weighted": 6,
+   "urls": []
+  },
+  {
+   "text": "...",
+   "characters": 3,
+   "utf16": 3,
+   "graphemes": 3,
+   "bytes": 3,
+   "x_weighted": 3,
+   "urls": []
+  },
+  {
+   "text": "see https://example.com.",
+   "characters": 24,
+   "utf16": 24,
+   "graphemes": 24,
+   "bytes": 24,
+   "x_weighted": 28,
+   "urls": [
+    "https://example.com"
+   ]
+  },
+  {
+   "text": "see https://example.com, ok",
+   "characters": 27,
+   "utf16": 27,
+   "graphemes": 27,
+   "bytes": 27,
+   "x_weighted": 31,
+   "urls": [
+    "https://example.com"
+   ]
+  },
+  {
+   "text": "(https://example.com)",
+   "characters": 21,
+   "utf16": 21,
+   "graphemes": 21,
+   "bytes": 21,
+   "x_weighted": 25,
+   "urls": [
+    "https://example.com"
+   ]
+  },
+  {
+   "text": "(see https://example.com/a)",
+   "characters": 27,
+   "utf16": 27,
+   "graphemes": 27,
+   "bytes": 27,
+   "x_weighted": 29,
+   "urls": [
+    "https://example.com/a"
+   ]
+  },
+  {
+   "text": "https://example.com/a?",
+   "characters": 22,
+   "utf16": 22,
+   "graphemes": 22,
+   "bytes": 22,
+   "x_weighted": 24,
+   "urls": [
+    "https://example.com/a"
+   ]
+  },
+  {
+   "text": "https://example.com/a!",
+   "characters": 22,
+   "utf16": 22,
+   "graphemes": 22,
+   "bytes": 22,
+   "x_weighted": 24,
+   "urls": [
+    "https://example.com/a"
+   ]
+  },
+  {
+   "text": "\"https://example.com/a\"",
+   "characters": 23,
+   "utf16": 23,
+   "graphemes": 23,
+   "bytes": 23,
+   "x_weighted": 25,
+   "urls": [
+    "https://example.com/a"
+   ]
+  },
+  {
+   "text": "https://example.com/a;",
+   "characters": 22,
+   "utf16": 22,
+   "graphemes": 22,
+   "bytes": 22,
+   "x_weighted": 24,
+   "urls": [
+    "https://example.com/a"
+   ]
+  },
+  {
+   "text": "(https://example.com/wiki/Foo_(bar))",
+   "characters": 36,
+   "utf16": 36,
+   "graphemes": 36,
+   "bytes": 36,
+   "x_weighted": 25,
+   "urls": [
+    "https://example.com/wiki/Foo_(bar)"
+   ]
+  },
+  {
+   "text": "https://example.com/a?b=c&d=e",
+   "characters": 29,
+   "utf16": 29,
+   "graphemes": 29,
+   "bytes": 29,
+   "x_weighted": 23,
+   "urls": [
+    "https://example.com/a?b=c&d=e"
+   ]
+  },
+  {
+   "text": "https://example.com/a#top",
+   "characters": 25,
+   "utf16": 25,
+   "graphemes": 25,
+   "bytes": 25,
+   "x_weighted": 23,
+   "urls": [
+    "https://example.com/a#top"
+   ]
+  },
+  {
+   "text": "\u3053\u308c\u306fhttps://example.com\u3002",
+   "characters": 23,
+   "utf16": 23,
+   "graphemes": 23,
+   "bytes": 31,
+   "x_weighted": 31,
+   "urls": [
+    "https://example.com"
+   ]
+  },
+  {
+   "text": "example.com/path.",
+   "characters": 17,
+   "utf16": 17,
+   "graphemes": 17,
+   "bytes": 17,
+   "x_weighted": 24,
+   "urls": [
+    "example.com/path"
+   ]
+  },
+  {
+   "text": "https://example.com:123456/x",
+   "characters": 28,
+   "utf16": 28,
+   "graphemes": 28,
+   "bytes": 28,
+   "x_weighted": 32,
+   "urls": [
+    "https://example.com"
+   ]
+  },
+  {
+   "text": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa and example.org plus https://x.co/y",
+   "characters": 88,
+   "utf16": 88,
+   "graphemes": 88,
+   "bytes": 88,
+   "x_weighted": 80,
+   "urls": [
+    "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "example.org",
+    "https://x.co/y"
+   ]
+  },
+  {
+   "text": "a.io",
+   "characters": 4,
+   "utf16": 4,
+   "graphemes": 4,
+   "bytes": 4,
+   "x_weighted": 23,
+   "urls": [
+    "a.io"
+   ]
+  },
+  {
+   "text": "\ud83d\ude00https://example.com\ud83d\ude00",
+   "characters": 21,
+   "utf16": 23,
+   "graphemes": 21,
+   "bytes": 27,
+   "x_weighted": 27,
+   "urls": [
+    "https://example.com"
+   ]
+  },
+  {
+   "text": "\u4f60\u597d example.com \u4f60\u597d",
+   "characters": 17,
+   "utf16": 17,
+   "graphemes": 17,
+   "bytes": 25,
+   "x_weighted": 33,
+   "urls": [
+    "example.com"
+   ]
+  },
+  {
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa https://example.com/pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+   "characters": 677,
+   "utf16": 677,
+   "graphemes": 677,
+   "bytes": 677,
+   "x_weighted": 280,
+   "urls": [
+    "https://example.com/pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+   ]
+  },
+  {
+   "text": "Watch the full explainer on how tides work: https://motionile.com/v/abc123 #science #tides",
+   "characters": 90,
+   "utf16": 90,
+   "graphemes": 90,
+   "bytes": 90,
+   "x_weighted": 83,
+   "urls": [
+    "https://motionile.com/v/abc123"
+   ]
+  }
+ ]
+}

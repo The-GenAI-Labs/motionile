@@ -8,7 +8,9 @@ from motionile.modules.publishing.providers.base import ProviderConfig, Provider
 
 REDACTED = b"[redacted]"
 MIN_SECRET_CHARS = 8
-SENSITIVE_FORM_KEYS = frozenset({"client_secret", "refresh_token", "access_token", "code", "code_verifier", "token"})
+SENSITIVE_FORM_KEYS = frozenset(
+    {"client_secret", "refresh_token", "access_token", "fb_exchange_token", "code", "code_verifier", "token"}
+)
 
 
 class RedactingHttp:
@@ -28,9 +30,12 @@ class RedactingHttp:
         headers: Mapping[str, str] | None = None,
         content: bytes | None = None,
         max_bytes: int | None = None,
+        pin_host: str | None = None,
     ) -> SafeResponse:
         self._learn_headers(headers)
-        response = await self._inner.request(method, url, headers=headers, content=content, max_bytes=max_bytes)
+        response = await self._inner.request(
+            method, url, headers=headers, content=content, max_bytes=max_bytes, pin_host=pin_host
+        )
         return self._clean(response)
 
     async def post_form(

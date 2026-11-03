@@ -341,8 +341,10 @@ class GraphClient:
     async def get[ModelT: BaseModel](
         self, path: str, model: type[ModelT], values: Mapping[str, str] | None = None
     ) -> ModelT:
-        query = urlencode(self._parameters(values or {}))
-        response = await self._http.request("GET", f"{self.url(path)}?{query}")
+        query = urlencode(values or {})
+        url = f"{self.url(path)}?{query}" if query else self.url(path)
+        headers = {"Authorization": f"Bearer {self._token.get_secret_value()}"} if self._token is not None else None
+        response = await self._http.request("GET", url, headers=headers)
         return read_model(response, model)
 
     async def post[ModelT: BaseModel](

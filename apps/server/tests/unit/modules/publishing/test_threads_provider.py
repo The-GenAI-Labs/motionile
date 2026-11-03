@@ -108,7 +108,9 @@ async def test_connecting_exchanges_the_code_for_a_long_lived_token_and_reads_th
         "client_secret": CLIENT_SECRET.get_secret_value(),
         "access_token": SHORT_TOKEN,
     }
-    assert script.calls("GET", f"{API}/me")[0].query["access_token"] == LONG_TOKEN
+    profile_read = script.calls("GET", f"{API}/me")[0]
+    assert profile_read.headers["authorization"] == f"Bearer {LONG_TOKEN}"
+    assert "access_token" not in profile_read.query
     assert {item.host for item in script.requests} == {"graph.threads.com"}
 
 

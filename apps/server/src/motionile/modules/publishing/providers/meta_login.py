@@ -121,7 +121,7 @@ async def facebook_login(http: ProviderHttp, config: ProviderConfig, request: Co
     client = require_client(config)
     code, redirect_uri = authorization_inputs(request)
     graph = GraphClient(http, graph_base(config))
-    short = await graph.get(
+    short = await graph.post(
         "oauth/access_token",
         TokenResponse,
         {
@@ -131,7 +131,7 @@ async def facebook_login(http: ProviderHttp, config: ProviderConfig, request: Co
             "code": code,
         },
     )
-    long_lived = await graph.get(
+    long_lived = await graph.post(
         "oauth/access_token",
         TokenResponse,
         {

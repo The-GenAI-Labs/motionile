@@ -81,8 +81,8 @@ def linked_page(page_id: str, instagram_id: str | None) -> dict[str, object]:
 
 
 def login_script(script: GraphScript, accounts: dict[str, object]) -> None:
-    script.on("GET", f"{V}/oauth/access_token", {"access_token": SHORT_LIVED_TOKEN.get_secret_value()})
-    script.on("GET", f"{V}/oauth/access_token", {"access_token": USER_TOKEN, "expires_in": 5_000_000})
+    script.on("POST", f"{V}/oauth/access_token", {"access_token": SHORT_LIVED_TOKEN.get_secret_value()})
+    script.on("POST", f"{V}/oauth/access_token", {"access_token": USER_TOKEN, "expires_in": 5_000_000})
     script.on("GET", f"{V}/me", {"id": "meta-user-9"})
     script.on("GET", f"{V}/me/permissions", {"data": [{"permission": scope, "status": "granted"} for scope in SCOPES]})
     script.on("GET", f"{V}/me/accounts", accounts)
@@ -540,7 +540,9 @@ async def test_validating_reads_the_professional_account_with_the_page_token() -
 
     assert validated.identity.handle == "motionile"
     assert refreshed.access_token.get_secret_value() == PAGE_TOKEN
-    assert script.calls("GET", f"{V}/ig-100")[0].query["access_token"] == PAGE_TOKEN
+    page_read = script.calls("GET", f"{V}/ig-100")[0]
+    assert page_read.headers["authorization"] == f"Bearer {PAGE_TOKEN}"
+    assert "access_token" not in page_read.query
 
 
 async def test_the_provider_can_only_reach_the_graph_host() -> None:

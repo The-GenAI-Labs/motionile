@@ -21,15 +21,12 @@ NO_STORE: Final = {"Cache-Control": "no-store"}
 CALLBACK_LIMIT = [Depends(rate_limit("publishing.callbacks"))]
 STATUS_LIMIT = [Depends(rate_limit("publishing.callback_status"))]
 
-callbacks_router = APIRouter(
-    prefix="/publishing/callbacks",
-    tags=["callbacks"],
-    responses=problem_responses(
-        status.HTTP_400_BAD_REQUEST,
-        status.HTTP_401_UNAUTHORIZED,
-        status.HTTP_413_CONTENT_TOO_LARGE,
-        status.HTTP_503_SERVICE_UNAVAILABLE,
-    ),
+callbacks_router = APIRouter(prefix="/publishing/callbacks", tags=["callbacks"])
+SIGNED_REQUEST_RESPONSES = problem_responses(
+    status.HTTP_400_BAD_REQUEST,
+    status.HTTP_401_UNAUTHORIZED,
+    status.HTTP_413_CONTENT_TOO_LARGE,
+    status.HTTP_503_SERVICE_UNAVAILABLE,
 )
 
 
@@ -58,6 +55,7 @@ async def read_signed_request(request: Request) -> str:
     status_code=status.HTTP_200_OK,
     summary="Receive the Meta deauthorize callback and revoke the matching connected accounts",
     dependencies=CALLBACK_LIMIT,
+    responses=SIGNED_REQUEST_RESPONSES,
 )
 async def receive_meta_deauthorization(request: Request, service: CallbacksServiceDep) -> DeauthorizationReceipt:
     await service.deauthorize(CallbackSource.META, await read_signed_request(request), context_from_request(request))
@@ -70,6 +68,7 @@ async def receive_meta_deauthorization(request: Request, service: CallbacksServi
     status_code=status.HTTP_200_OK,
     summary="Receive the Meta data deletion request and answer with a confirmation code and status page",
     dependencies=CALLBACK_LIMIT,
+    responses=SIGNED_REQUEST_RESPONSES,
 )
 async def receive_meta_data_deletion(request: Request, service: CallbacksServiceDep) -> DeletionReceiptView:
     receipt = await service.delete_data(
@@ -84,6 +83,7 @@ async def receive_meta_data_deletion(request: Request, service: CallbacksService
     status_code=status.HTTP_200_OK,
     summary="Receive the Threads uninstall callback and revoke the matching connected accounts",
     dependencies=CALLBACK_LIMIT,
+    responses=SIGNED_REQUEST_RESPONSES,
 )
 async def receive_threads_uninstall(request: Request, service: CallbacksServiceDep) -> DeauthorizationReceipt:
     await service.deauthorize(CallbackSource.THREADS, await read_signed_request(request), context_from_request(request))
@@ -96,6 +96,7 @@ async def receive_threads_uninstall(request: Request, service: CallbacksServiceD
     status_code=status.HTTP_200_OK,
     summary="Receive the Threads delete callback and answer with a confirmation code and status page",
     dependencies=CALLBACK_LIMIT,
+    responses=SIGNED_REQUEST_RESPONSES,
 )
 async def receive_threads_delete(request: Request, service: CallbacksServiceDep) -> DeletionReceiptView:
     receipt = await service.delete_data(

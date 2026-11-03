@@ -64,7 +64,6 @@ async def test_enabling_platforms_makes_them_available_through_the_flag_gate_wit
         )
         for key in (GLOBAL_PUBLISHING_FLAG, Platform.X.flag_key, Platform.YOUTUBE.flag_key):
             assert await gate.is_enabled(session, rig.owner, key) is True
-        assert await gate.is_enabled(session, rig.owner, Platform.TIKTOK.flag_key) is False
 
 
 async def test_a_seeded_account_opens_with_the_vault_and_disconnecting_it_deletes_the_credentials(

@@ -1,3 +1,4 @@
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -15,6 +16,7 @@ from tests.fakes.publications import (
     StaticPublicationRuntime,
 )
 from tests.fakes.publishing import StaticFlagGate
+from tests.integration.publishing.support import FlagSnapshot, persist_renditions, purge_publishing_data
 
 from motionile.core.db import Database
 from motionile.core.ids import new_id
@@ -88,8 +90,10 @@ class Stack:
 
 
 @pytest.fixture
-async def stack(resources: Resources, redis_client: Redis) -> Stack:
+async def stack(resources: Resources, redis_client: Redis) -> AsyncIterator[Stack]:
     database = resources.database
+    snapshot = await FlagSnapshot.take(database)
+    await purge_publishing_data(database, [])
     registry = ProviderRegistry()
     script = FakeScript(now=resources.clock.now())
     register_fake_provider(registry, Platform.DEVTO, script)
@@ -106,8 +110,8 @@ async def stack(resources: Resources, redis_client: Redis) -> Stack:
         )
         await session.execute(
             text(
-                "INSERT INTO jobs (id, user_id, source, query, status) VALUES "
-                "(:id, :user, 'query', 'How does TCP work?', 'completed')"
+                "INSERT INTO jobs (id, user_id, source, query, status, completed_at) VALUES "
+                "(:id, :user, 'query', 'How does TCP work?', 'completed', now())"
             ),
             {"id": (job_id := new_id()), "user": owner},
         )
@@ -128,6 +132,7 @@ async def stack(resources: Resources, redis_client: Redis) -> Stack:
         await ledger.grant(session, GrantCommand(owner, FUNDS, "promo", f"fund:{owner}"))
     media = FakeMedia()
     render_id = media.add_render(owner, (Aspect.LANDSCAPE,))
+    await persist_renditions(database, media)
     job = PublishableJob(job_id, render_id, "How does TCP work?", 60_000, (Aspect.LANDSCAPE,))
     jobs = FakeJobs()
     jobs.add(owner, job)
@@ -158,7 +163,7 @@ async def stack(resources: Resources, redis_client: Redis) -> Stack:
     )
     concluder = Concluder(SqlPublicationRepository, dispatch, feed, notifier, resources.clock)
     service = PublicationsService(deps)
-    return Stack(
+    built = Stack(
         database,
         owner,
         connected.id,
@@ -173,6 +178,9 @@ async def stack(resources: Resources, redis_client: Redis) -> Stack:
         TargetRunner(runner_deps, concluder),
         Reconciler(runner_deps, concluder),
     )
+    yield built
+    await purge_publishing_data(database, [owner])
+    await snapshot.restore(database)
 
 
 async def test_a_publication_runs_end_to_end_and_settles_its_credits(stack: Stack) -> None:

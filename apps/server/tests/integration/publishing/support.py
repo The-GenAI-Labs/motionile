@@ -393,7 +393,7 @@ class FlagSnapshot:
                 )
 
 
-async def persist_renditions(database: Database, media: SizedMedia) -> None:
+async def persist_renditions(database: Database, media: FakeMedia) -> None:
     async with database.transaction() as session:
         for render_id, render in media.renders.items():
             prefix = render_media_prefix(render.owner, render_id)

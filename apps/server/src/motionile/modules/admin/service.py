@@ -29,7 +29,7 @@ class AdminInsightsService:
         self.clock = clock
         self.cursor_codec = cursor_codec
 
-    def _audit_response(self, row: AuditLogEntry) -> AuditEntryResponse:
+    def audit_response(self, row: AuditLogEntry) -> AuditEntryResponse:
         return AuditEntryResponse(
             id=row.id,
             actor_user_id=row.actor_user_id,
@@ -37,7 +37,7 @@ class AdminInsightsService:
             action=row.action,
             target_type=row.target_type,
             target_id=row.target_id,
-            ip=row.ip,
+            ip=str(row.ip) if row.ip is not None else None,
             user_agent=row.user_agent,
             request_id=row.request_id,
             metadata=row.metadata_,
@@ -72,13 +72,13 @@ class AdminInsightsService:
             codec=self.cursor_codec,
             key=lambda row: Cursor(row.created_at, row.id),
         )
-        return AuditListResponse(items=[self._audit_response(row) for row in items], next_cursor=next_cursor)
+        return AuditListResponse(items=[self.audit_response(row) for row in items], next_cursor=next_cursor)
 
     async def audit_entry(self, entry_id: UUID) -> AuditEntryResponse:
         row = await self.session.get(AuditLogEntry, entry_id)
         if row is None:
             raise NotFoundError(code="audit_entry_not_found")
-        return self._audit_response(row)
+        return self.audit_response(row)
 
     async def analytics(self) -> AnalyticsResponse:
         key = self.redis.keys.key("admin.analytics")

@@ -81,7 +81,7 @@ In models, give check constraints only the `<name>` part (`CheckConstraint(..., 
   - `CASCADE` for owned children.
   - `RESTRICT` for references that must outlive the parent, including every billing reference to `users`.
   - `SET NULL` only for optional links.
-  - `NO ACTION` where a reference must block deleting its target on its own, but both rows may be removed by the same cascading delete (for example a user deletion that reaches an asset and the row using it through two paths).
+  - `NO ACTION` where a reference must block deleting its target on its own, but both rows may be removed by the same cascading delete (for example a user deletion that reaches an asset and the row using it through two paths). Postgres checks a plain `NO ACTION` at the end of the statement that deleted the referenced row, which can be a cascaded statement that runs before the other path removes the referencing row; where that order is not guaranteed, declare the key `DEFERRABLE INITIALLY DEFERRED` (as the publishing target keys are) so the check runs at commit.
 - Circular foreign keys (`skills.current_version_id`, `prompt_templates.active_version_id`) are created with `use_alter=True` and are `DEFERRABLE INITIALLY DEFERRED`.
 - A foreign key to a table created by a later phase is added by that phase's migration; until then the column exists without the constraint.
 - Every index in `schema.md` names the query it serves.

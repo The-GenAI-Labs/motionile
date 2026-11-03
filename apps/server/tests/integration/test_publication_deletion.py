@@ -54,6 +54,11 @@ def connection(migrated_database_url: str) -> Iterator[Connection]:
     engine.dispose()
 
 
+def delete_render_and_check(connection: Connection, render_id: UUID) -> None:
+    connection.execute(text("DELETE FROM renders WHERE id = :id"), {"id": render_id})
+    connection.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+
+
 def test_a_render_cannot_be_deleted_while_a_target_points_at_its_rendition_and_can_once_publications_are_gone(
     connection: Connection,
 ) -> None:
@@ -68,7 +73,7 @@ def test_a_render_cannot_be_deleted_while_a_target_points_at_its_rendition_and_c
 
     savepoint = connection.begin_nested()
     with pytest.raises(IntegrityError):
-        connection.execute(text("DELETE FROM renders WHERE id = :id"), {"id": render_id})
+        delete_render_and_check(connection, render_id)
     savepoint.rollback()
     connection.execute(text("DELETE FROM publications WHERE job_id = :id"), {"id": job_id})
     connection.execute(text("DELETE FROM renders WHERE id = :id"), {"id": render_id})
@@ -89,7 +94,7 @@ async def test_cleanup_releases_reservations_and_deletes_the_publications_of_the
     ledger = CreditsService(clock, make_settings().billing)
     wallet = TargetCredits(ledger, clock)
     await ledger.grant(rolled_back_session, GrantCommand(world.owner, 50, "promo", f"fund:{world.owner}"))
-    publication = new_publication(world.owner, world.job, status="failed")
+    publication = new_publication(world.owner, world.job, status="failed", completed_at=clock.now())
     target = new_target(publication.id, world.account.id, status="unknown", unknown_since=clock.now())
     await world.repository.add_publication(publication, [target])
     hold = await wallet.hold(rolled_back_session, world.owner, target.id, {}, CreditSplit(4), timedelta(days=3))

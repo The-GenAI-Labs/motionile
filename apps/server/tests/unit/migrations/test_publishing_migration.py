@@ -163,6 +163,39 @@ def test_the_delete_actions_follow_the_blueprint(upgraded: RecordingOp) -> None:
     }
 
 
+DEFERRED_FOREIGN_KEYS = {
+    "fk_publication_targets_connected_account_id_connected_accounts",
+    "fk_publication_targets_rendition_id_renditions",
+}
+
+
+def test_the_no_action_foreign_keys_are_checked_at_commit_so_a_user_cascade_can_remove_both_sides(
+    upgraded: RecordingOp,
+) -> None:
+    constraints = {
+        str(item.name): item
+        for table in PUBLISHING_TABLES
+        for item in upgraded.metadata.tables[table].constraints
+        if isinstance(item, sa.ForeignKeyConstraint)
+    }
+    deferred = {name for name, item in constraints.items() if item.deferrable}
+
+    assert deferred == DEFERRED_FOREIGN_KEYS
+    assert {constraints[name].initially for name in deferred} == {"DEFERRED"}
+    assert {name for name, item in constraints.items() if item.ondelete == "NO ACTION"} == DEFERRED_FOREIGN_KEYS
+
+
+def test_the_models_declare_the_same_deferred_foreign_keys() -> None:
+    modeled = {
+        str(item.name): (item.deferrable, item.initially)
+        for table in PUBLISHING_TABLES
+        for item in metadata.tables[table].constraints
+        if isinstance(item, sa.ForeignKeyConstraint) and item.deferrable
+    }
+
+    assert modeled == dict.fromkeys(DEFERRED_FOREIGN_KEYS, (True, "DEFERRED"))
+
+
 @pytest.mark.parametrize("table", PUBLISHING_TABLES)
 def test_every_table_has_utc_timestamps(upgraded: RecordingOp, table: str) -> None:
     for name in ("created_at", "updated_at"):

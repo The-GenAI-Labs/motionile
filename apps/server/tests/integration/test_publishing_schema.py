@@ -544,10 +544,26 @@ def test_an_account_with_history_cannot_be_deleted_on_its_own_but_goes_with_its_
 
     with rejected(connection, "fk_publication_targets_connected_account_id_connected_accounts"):
         connection.execute(text("DELETE FROM connected_accounts WHERE id = :id"), {"id": account_id})
+        connection.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
     delete_user(connection, user_id)
+    connection.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
 
     assert count(connection, "publication_targets", target_id) == 0
     assert count(connection, "connected_accounts", account_id) == 0
+
+
+def test_a_user_whose_target_uses_a_rendition_is_deleted_with_every_row_that_references_the_other(
+    connection: Connection, world: tuple[UUID, UUID, UUID]
+) -> None:
+    user_id, account_id, publication_id = world
+    rendition_id = make_rendition(connection, make_render(connection, user_id), aspect="9:16", width=1080, height=1920)
+    target_id = make_target(connection, publication_id, account_id, rendition_id=rendition_id)
+
+    delete_user(connection, user_id)
+    connection.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+
+    assert count(connection, "publication_targets", target_id) == 0
+    assert count(connection, "renditions", rendition_id) == 0
 
 
 def test_deleting_a_publication_removes_its_targets(connection: Connection, world: tuple[UUID, UUID, UUID]) -> None:
@@ -570,6 +586,7 @@ def test_a_rendition_in_use_cannot_be_deleted_and_a_target_may_wait_for_one(
 
     with rejected(connection, "fk_publication_targets_rendition_id_renditions"):
         connection.execute(text("DELETE FROM renditions WHERE id = :id"), {"id": rendition_id})
+        connection.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
 
     assert count(connection, "publication_targets", waiting) == 1
     assert count(connection, "publication_targets", rendered) == 1

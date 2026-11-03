@@ -2068,9 +2068,9 @@ Module `publishing` · Phase 11 · Mutable
 
 - `pk_publication_targets` primary key (`id`).
 - `fk_publication_targets_publication_id_publications` → `publications.id` **ON DELETE CASCADE**.
-- `fk_publication_targets_connected_account_id_connected_accounts` → `connected_accounts.id` **ON DELETE NO ACTION**: an account with publishing history cannot be removed on its own, but user deletion cascades through both.
+- `fk_publication_targets_connected_account_id_connected_accounts` → `connected_accounts.id` **ON DELETE NO ACTION**, `DEFERRABLE INITIALLY DEFERRED`: an account with publishing history cannot be removed on its own (the check fails at commit), but user deletion cascades through both paths and the check passes once both sides are gone.
 - `fk_publication_targets_platform_platform_specs` → `platform_specs.platform` **ON DELETE RESTRICT**.
-- `fk_publication_targets_rendition_id_renditions` → `renditions.id` **ON DELETE NO ACTION**.
+- `fk_publication_targets_rendition_id_renditions` → `renditions.id` **ON DELETE NO ACTION**, `DEFERRABLE INITIALLY DEFERRED` for the same reason.
 - `uq_publication_targets_publication_id_connected_account_id` unique (`publication_id`, `connected_account_id`); supports the publication foreign key.
 - `ck_publication_targets_status`: `status IN ('pending', 'uploading', 'publishing', 'published', 'unknown', 'failed', 'cancelled')`.
 - `ck_publication_targets_published_consistent`: `(status = 'published') = (published_at IS NOT NULL)`.

@@ -62,6 +62,7 @@ from motionile.modules.publishing.fake_controls import (
     SeededAccount,
     SpecOverrides,
 )
+from motionile.modules.publishing.hooks import register_hooks
 from motionile.modules.publishing.models import (
     AccountCredential,
     ConnectedAccount,
@@ -103,6 +104,7 @@ from motionile.modules.publishing.subscribers import register_subscribers
 from motionile.modules.publishing.vault import CredentialVault, SealedCredentials
 
 register_subscribers()
+register_hooks()
 
 __all__ = [
     "API_KEY_PLATFORMS",

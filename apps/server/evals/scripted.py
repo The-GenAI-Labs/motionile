@@ -16,8 +16,10 @@ from evals.judge import (
     VisionVerdict,
 )
 from evals.matching import content_tokens, phrase_matches
+from evals.post_datasets import load_post_datasets
 from evals.reference_datasets import load_reference_datasets
 from evals.scripted_plan import PlanRequest, generic_storyboard, scripted_storyboard
+from evals.scripted_posts import ScriptedPosts
 from evals.scripted_reference import ScriptedReferences
 from motionile.engine.ai.guardrails.decision import GuardDecision
 from motionile.engine.ai.job_options import AspectName
@@ -91,9 +93,11 @@ class ScriptedLlm:
         ledger: UsageLedger,
         datasets: Datasets,
         references: ScriptedReferences | None = None,
+        posts: ScriptedPosts | None = None,
     ) -> None:
         self._ledger = ledger
         self._references = references or ScriptedReferences(load_reference_datasets())
+        self._posts = posts or ScriptedPosts(load_post_datasets())
         self._fake = FakeLlm(fixtures_root=fixtures_root, ledger=ledger, budget=StaticBudget(JOB_TOKEN_BUDGET))
         self._golden = {case.query: case for case in datasets.golden.cases}
         self._golden_by_id = {case.id: case for case in datasets.golden.cases}
@@ -103,6 +107,9 @@ class ScriptedLlm:
         }
 
     def _special(self, call: LlmCall) -> BaseModel | None:
+        scripted_post = self._posts.answer(call)
+        if scripted_post is not None:
+            return scripted_post
         referenced = self._references.answer(call)
         if referenced is not None:
             return referenced

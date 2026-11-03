@@ -47,6 +47,114 @@
         "title": "AccountDeletionConfirmRequest",
         "type": "object"
       },
+      "AccountLimitsView": {
+        "properties": {
+          "accountId": {
+            "format": "uuid",
+            "title": "Accountid",
+            "type": "string"
+          },
+          "audited": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audited"
+          },
+          "creator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TikTokCreatorView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fetchedAt": {
+            "format": "date-time",
+            "title": "Fetchedat",
+            "type": "string"
+          },
+          "maxDurationMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxdurationms"
+          },
+          "maxSizeBytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxsizebytes"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/Platform"
+          },
+          "privacyOptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Privacyoptions",
+            "type": "array"
+          },
+          "quota": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstagramQuotaView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remainingPosts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remainingposts"
+          },
+          "resetsAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resetsat"
+          }
+        },
+        "required": [
+          "accountId",
+          "platform",
+          "privacyOptions",
+          "fetchedAt"
+        ],
+        "title": "AccountLimitsView",
+        "type": "object"
+      },
       "AccountPage": {
         "properties": {
           "items": {
@@ -6913,6 +7021,67 @@
         "title": "EstimateRequest",
         "type": "object"
       },
+      "EstimateView": {
+        "properties": {
+          "affordable": {
+            "title": "Affordable",
+            "type": "boolean"
+          },
+          "aspectCount": {
+            "title": "Aspectcount",
+            "type": "integer"
+          },
+          "availableCredits": {
+            "title": "Availablecredits",
+            "type": "integer"
+          },
+          "clonedVoice": {
+            "title": "Clonedvoice",
+            "type": "boolean"
+          },
+          "credits": {
+            "title": "Credits",
+            "type": "integer"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/ChargingParametersView"
+          },
+          "preview": {
+            "title": "Preview",
+            "type": "boolean"
+          },
+          "previewCredits": {
+            "title": "Previewcredits",
+            "type": "integer"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          },
+          "webSearch": {
+            "$ref": "#/components/schemas/WebSearchMode"
+          },
+          "webSearchCredits": {
+            "title": "Websearchcredits",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "credits",
+          "availableCredits",
+          "affordable",
+          "seconds",
+          "aspectCount",
+          "clonedVoice",
+          "webSearch",
+          "webSearchCredits",
+          "preview",
+          "previewCredits",
+          "parameters"
+        ],
+        "title": "EstimateView",
+        "type": "object"
+      },
       "EvalRunPage": {
         "properties": {
           "items": {
@@ -8043,6 +8212,29 @@
           "warnings"
         ],
         "title": "ImportResultView",
+        "type": "object"
+      },
+      "InstagramQuotaView": {
+        "properties": {
+          "durationSeconds": {
+            "title": "Durationseconds",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "usage": {
+            "title": "Usage",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "usage",
+          "total",
+          "durationSeconds"
+        ],
+        "title": "InstagramQuotaView",
         "type": "object"
       },
       "IntervalName": {
@@ -10858,9 +11050,27 @@
       },
       "PlatformView": {
         "properties": {
+          "aspects": {
+            "items": {
+              "$ref": "#/components/schemas/Aspect"
+            },
+            "title": "Aspects",
+            "type": "array"
+          },
           "available": {
             "title": "Available",
             "type": "boolean"
+          },
+          "captionMaxChars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captionmaxchars"
           },
           "connection": {
             "enum": [
@@ -10870,19 +11080,91 @@
             "title": "Connection",
             "type": "string"
           },
+          "countingMethod": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CountingMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "displayName": {
             "title": "Displayname",
             "type": "string"
           },
+          "hashtagMax": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hashtagmax"
+          },
           "kind": {
             "$ref": "#/components/schemas/ContentKind"
+          },
+          "maxDurationMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxdurationms"
+          },
+          "maxSizeBytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxsizebytes"
+          },
+          "minDurationMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mindurationms"
           },
           "platform": {
             "$ref": "#/components/schemas/Platform"
           },
+          "requiredSettings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Requiredsettings",
+            "type": "array"
+          },
           "selectsAccount": {
             "title": "Selectsaccount",
             "type": "boolean"
+          },
+          "titleMaxChars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Titlemaxchars"
           },
           "variants": {
             "items": {
@@ -10911,7 +11193,9 @@
           "kind",
           "connection",
           "variants",
-          "selectsAccount"
+          "selectsAccount",
+          "aspects",
+          "requiredSettings"
         ],
         "title": "PlatformView",
         "type": "object"
@@ -11198,6 +11482,42 @@
           "targets"
         ],
         "title": "PublicationCreateRequest",
+        "type": "object"
+      },
+      "PublicationEstimateView": {
+        "properties": {
+          "affordable": {
+            "title": "Affordable",
+            "type": "boolean"
+          },
+          "availableCredits": {
+            "title": "Availablecredits",
+            "type": "integer"
+          },
+          "heldCredits": {
+            "title": "Heldcredits",
+            "type": "integer"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/TargetEstimateView"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "totalCredits": {
+            "title": "Totalcredits",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "totalCredits",
+          "heldCredits",
+          "availableCredits",
+          "affordable",
+          "targets"
+        ],
+        "title": "PublicationEstimateView",
         "type": "object"
       },
       "PublicationItemView": {
@@ -15186,6 +15506,81 @@
         "title": "TemplateView",
         "type": "object"
       },
+      "TikTokCreatorView": {
+        "properties": {
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          },
+          "commentDisabled": {
+            "title": "Commentdisabled",
+            "type": "boolean"
+          },
+          "duetDisabled": {
+            "title": "Duetdisabled",
+            "type": "boolean"
+          },
+          "maxVideoPostDurationSec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxvideopostdurationsec"
+          },
+          "nickname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nickname"
+          },
+          "privacyLevelOptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Privacyleveloptions",
+            "type": "array"
+          },
+          "stitchDisabled": {
+            "title": "Stitchdisabled",
+            "type": "boolean"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "privacyLevelOptions",
+          "commentDisabled",
+          "duetDisabled",
+          "stitchDisabled"
+        ],
+        "title": "TikTokCreatorView",
+        "type": "object"
+      },
       "TimeZoneName": {
         "maxLength": 64,
         "minLength": 1,
@@ -17444,67 +17839,6 @@
         ],
         "type": "string"
       },
-      "motionile__modules__generation__schemas__EstimateView": {
-        "properties": {
-          "affordable": {
-            "title": "Affordable",
-            "type": "boolean"
-          },
-          "aspectCount": {
-            "title": "Aspectcount",
-            "type": "integer"
-          },
-          "availableCredits": {
-            "title": "Availablecredits",
-            "type": "integer"
-          },
-          "clonedVoice": {
-            "title": "Clonedvoice",
-            "type": "boolean"
-          },
-          "credits": {
-            "title": "Credits",
-            "type": "integer"
-          },
-          "parameters": {
-            "$ref": "#/components/schemas/ChargingParametersView"
-          },
-          "preview": {
-            "title": "Preview",
-            "type": "boolean"
-          },
-          "previewCredits": {
-            "title": "Previewcredits",
-            "type": "integer"
-          },
-          "seconds": {
-            "title": "Seconds",
-            "type": "integer"
-          },
-          "webSearch": {
-            "$ref": "#/components/schemas/WebSearchMode"
-          },
-          "webSearchCredits": {
-            "title": "Websearchcredits",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "credits",
-          "availableCredits",
-          "affordable",
-          "seconds",
-          "aspectCount",
-          "clonedVoice",
-          "webSearch",
-          "webSearchCredits",
-          "preview",
-          "previewCredits",
-          "parameters"
-        ],
-        "title": "EstimateView",
-        "type": "object"
-      },
       "motionile__modules__generation__schemas__Instructions": {
         "maxLength": 2000,
         "minLength": 1,
@@ -17519,42 +17853,6 @@
         "maxLength": 1000,
         "minLength": 1,
         "type": "string"
-      },
-      "motionile__modules__publishing__publication_schemas__EstimateView": {
-        "properties": {
-          "affordable": {
-            "title": "Affordable",
-            "type": "boolean"
-          },
-          "availableCredits": {
-            "title": "Availablecredits",
-            "type": "integer"
-          },
-          "heldCredits": {
-            "title": "Heldcredits",
-            "type": "integer"
-          },
-          "targets": {
-            "items": {
-              "$ref": "#/components/schemas/TargetEstimateView"
-            },
-            "title": "Targets",
-            "type": "array"
-          },
-          "totalCredits": {
-            "title": "Totalcredits",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "totalCredits",
-          "heldCredits",
-          "availableCredits",
-          "affordable",
-          "targets"
-        ],
-        "title": "EstimateView",
-        "type": "object"
       },
       "motionile__modules__publishing__spec_model__SourceUrl": {
         "maxLength": 2048,
@@ -26421,6 +26719,7 @@
     },
     "/v1/admin/publishing/specs/{platform}": {
       "patch": {
+        "description": "Fields left out stay unchanged. Send null to clear an optional limit: titleMaxChars, hashtagMax, rateLimitPerDay, accountLimitPerDay or apiVersion. The version must match the current one.",
         "operationId": "admin_publishing_update_platform_spec",
         "parameters": [
           {
@@ -35913,7 +36212,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/motionile__modules__generation__schemas__EstimateView"
+                  "$ref": "#/components/schemas/EstimateView"
                 }
               }
             },
@@ -39940,7 +40239,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/motionile__modules__publishing__publication_schemas__EstimateView"
+                  "$ref": "#/components/schemas/PublicationEstimateView"
                 }
               }
             },
@@ -40922,6 +41221,124 @@
           }
         ],
         "summary": "Disconnect an account: revoke at the platform where possible and delete the stored credentials",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
+    "/v1/publishing/accounts/{account_id}/limits": {
+      "get": {
+        "operationId": "publishing_read_account_limits",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLimitsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Read what this account may post right now, such as TikTok creator options or the Instagram quota",
         "tags": [
           "publishing"
         ]

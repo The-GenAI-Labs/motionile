@@ -1176,6 +1176,15 @@ export const zIdentifierRequest = z.object({
     identifier: z.string().min(3).max(254)
 });
 
+/**
+ * InstagramQuotaView
+ */
+export const zInstagramQuotaView = z.object({
+    durationSeconds: z.int(),
+    total: z.int(),
+    usage: z.int()
+});
+
 export const zIntervalName = z.enum(['month', 'year']);
 
 /**
@@ -1373,7 +1382,7 @@ export const zExpiringLotResponse = z.object({
     source: zLotSourceName
 });
 
-export const zMarkdownBody = z.string().min(1).max(100000);
+export const zMarkdownBody = z.string().min(1).max(20000);
 
 /**
  * ArticleRenderRequest
@@ -1888,6 +1897,7 @@ export const zPlatformStatistics = z.object({
     averageSecondsToPublish: z.number().nullish(),
     cancelled: z.int(),
     creditsCharged: z.int(),
+    creditsUncollected: z.int(),
     failed: z.int(),
     platform: zPlatform,
     published: z.int(),
@@ -1900,12 +1910,21 @@ export const zPlatformStatistics = z.object({
  * PlatformView
  */
 export const zPlatformView = z.object({
+    aspects: z.array(zAspect),
     available: z.boolean(),
+    captionMaxChars: z.int().nullish(),
     connection: z.enum(['oauth', 'key']),
+    countingMethod: zCountingMethod.nullish(),
     displayName: z.string(),
+    hashtagMax: z.int().nullish(),
     kind: zContentKind,
+    maxDurationMs: z.int().nullish(),
+    maxSizeBytes: z.int().nullish(),
+    minDurationMs: z.int().nullish(),
     platform: zPlatform,
+    requiredSettings: z.array(z.string()),
     selectsAccount: z.boolean(),
+    titleMaxChars: z.int().nullish(),
     variants: z.array(z.string()),
     verifiedOn: z.iso.date().nullish()
 });
@@ -2943,6 +2962,7 @@ export const zStatisticsView = z.object({
     platforms: z.array(zPlatformStatistics),
     since: z.iso.datetime(),
     totalCreditsCharged: z.int(),
+    totalCreditsUncollected: z.int(),
     totalTargets: z.int()
 });
 
@@ -3246,11 +3266,23 @@ export const zTargetCaption = z.string().max(20000);
  */
 export const zTargetEstimateView = z.object({
     aspect: zAspect,
+    heldCredits: z.int(),
     needsRender: z.boolean(),
     platform: zPlatform,
     platformCredits: z.int(),
     renditionCredits: z.int(),
     targetId: z.uuid(),
+    totalCredits: z.int()
+});
+
+/**
+ * PublicationEstimateView
+ */
+export const zPublicationEstimateView = z.object({
+    affordable: z.boolean(),
+    availableCredits: z.int(),
+    heldCredits: z.int(),
+    targets: z.array(zTargetEstimateView),
     totalCredits: z.int()
 });
 
@@ -3416,6 +3448,37 @@ export const zTemplateView = z.object({
  */
 export const zTemplateList = z.object({
     items: z.array(zTemplateView)
+});
+
+/**
+ * TikTokCreatorView
+ */
+export const zTikTokCreatorView = z.object({
+    avatarUrl: z.string().nullish(),
+    commentDisabled: z.boolean(),
+    duetDisabled: z.boolean(),
+    maxVideoPostDurationSec: z.int().nullish(),
+    nickname: z.string().nullish(),
+    privacyLevelOptions: z.array(z.string()),
+    stitchDisabled: z.boolean(),
+    username: z.string().nullish()
+});
+
+/**
+ * AccountLimitsView
+ */
+export const zAccountLimitsView = z.object({
+    accountId: z.uuid(),
+    audited: z.boolean().nullish(),
+    creator: zTikTokCreatorView.nullish(),
+    fetchedAt: z.iso.datetime(),
+    maxDurationMs: z.int().nullish(),
+    maxSizeBytes: z.int().nullish(),
+    platform: zPlatform,
+    privacyOptions: z.array(z.string()),
+    quota: zInstagramQuotaView.nullish(),
+    remainingPosts: z.int().nullish(),
+    resetsAt: z.iso.datetime().nullish()
 });
 
 export const zTimeZoneName = z.string().min(1).max(64);
@@ -4160,6 +4223,23 @@ export const zWebSearchMode = z.enum([
 ]);
 
 /**
+ * EstimateView
+ */
+export const zEstimateView = z.object({
+    affordable: z.boolean(),
+    aspectCount: z.int(),
+    availableCredits: z.int(),
+    clonedVoice: z.boolean(),
+    credits: z.int(),
+    parameters: zChargingParametersView,
+    preview: z.boolean(),
+    previewCredits: z.int(),
+    seconds: z.int(),
+    webSearch: zWebSearchMode,
+    webSearchCredits: z.int()
+});
+
+/**
  * JobOptionsOverrides
  */
 export const zJobOptionsOverrides = z.object({
@@ -4395,23 +4475,6 @@ export const zWebhookReprocessResponse = z.object({
     queued: z.boolean()
 });
 
-/**
- * EstimateView
- */
-export const zMotionileModulesGenerationSchemasEstimateView = z.object({
-    affordable: z.boolean(),
-    aspectCount: z.int(),
-    availableCredits: z.int(),
-    clonedVoice: z.boolean(),
-    credits: z.int(),
-    parameters: zChargingParametersView,
-    preview: z.boolean(),
-    previewCredits: z.int(),
-    seconds: z.int(),
-    webSearch: zWebSearchMode,
-    webSearchCredits: z.int()
-});
-
 export const zMotionileModulesGenerationSchemasInstructions = z.string().min(1).max(2000);
 
 /**
@@ -4448,6 +4511,7 @@ export const zArticleGenerateRequest = z.object({
     instructions: zMotionileModulesPublishingCaptionsSchemasInstructions.nullish(),
     jobId: z.uuid(),
     platform: zPlatform,
+    publicationId: z.uuid().nullish(),
     tone: zTone.nullish()
 });
 
@@ -4458,17 +4522,8 @@ export const zCaptionGenerateRequest = z.object({
     instructions: zMotionileModulesPublishingCaptionsSchemasInstructions.nullish(),
     jobId: z.uuid(),
     platform: zPlatform,
+    publicationId: z.uuid().nullish(),
     tone: zTone.nullish()
-});
-
-/**
- * EstimateView
- */
-export const zMotionileModulesPublishingPublicationSchemasEstimateView = z.object({
-    affordable: z.boolean(),
-    availableCredits: z.int(),
-    targets: z.array(zTargetEstimateView),
-    totalCredits: z.int()
 });
 
 export const zMotionileModulesPublishingSpecModelSourceUrl = z.string().min(12).max(2048);
@@ -5935,7 +5990,7 @@ export const zJobsEstimateJobBody = zEstimateRequest;
 /**
  * Successful Response
  */
-export const zJobsEstimateJobResponse = zMotionileModulesGenerationSchemasEstimateView;
+export const zJobsEstimateJobResponse = zEstimateView;
 
 export const zJobsDeleteJobPath = z.object({
     job_id: z.uuid()
@@ -6294,7 +6349,7 @@ export const zPublicationsEstimatePublicationPath = z.object({
 /**
  * Successful Response
  */
-export const zPublicationsEstimatePublicationResponse = zMotionileModulesPublishingPublicationSchemasEstimateView;
+export const zPublicationsEstimatePublicationResponse = zPublicationEstimateView;
 
 export const zPublicationsFollowPublicationEventsHeaders = z.object({
     'Last-Event-ID': z.string().max(64).nullish()
@@ -6375,6 +6430,15 @@ export const zPublishingDisconnectAccountPath = z.object({
  * Successful Response
  */
 export const zPublishingDisconnectAccountResponse = z.void();
+
+export const zPublishingReadAccountLimitsPath = z.object({
+    account_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublishingReadAccountLimitsResponse = zAccountLimitsView;
 
 export const zPublishingValidateAccountPath = z.object({
     account_id: z.uuid()

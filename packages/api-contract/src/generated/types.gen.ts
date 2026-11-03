@@ -33,6 +33,47 @@ export type AccountDeletionConfirmRequest = {
 };
 
 /**
+ * AccountLimitsView
+ */
+export type AccountLimitsView = {
+    /**
+     * Accountid
+     */
+    accountId: string;
+    /**
+     * Audited
+     */
+    audited?: boolean | null;
+    creator?: TikTokCreatorView | null;
+    /**
+     * Fetchedat
+     */
+    fetchedAt: string;
+    /**
+     * Maxdurationms
+     */
+    maxDurationMs?: number | null;
+    /**
+     * Maxsizebytes
+     */
+    maxSizeBytes?: number | null;
+    platform: Platform;
+    /**
+     * Privacyoptions
+     */
+    privacyOptions: Array<string>;
+    quota?: InstagramQuotaView | null;
+    /**
+     * Remainingposts
+     */
+    remainingPosts?: number | null;
+    /**
+     * Resetsat
+     */
+    resetsAt?: string | null;
+};
+
+/**
  * AccountPage
  */
 export type AccountPage = {
@@ -2028,6 +2069,10 @@ export type ArticleGenerateRequest = {
      */
     jobId: string;
     platform: Platform;
+    /**
+     * Publicationid
+     */
+    publicationId?: string | null;
     tone?: Tone | null;
 };
 
@@ -2310,6 +2355,10 @@ export type CaptionGenerateRequest = {
      */
     jobId: string;
     platform: Platform;
+    /**
+     * Publicationid
+     */
+    publicationId?: string | null;
     tone?: Tone | null;
 };
 
@@ -3691,6 +3740,50 @@ export type EstimateRequest = {
 };
 
 /**
+ * EstimateView
+ */
+export type EstimateView = {
+    /**
+     * Affordable
+     */
+    affordable: boolean;
+    /**
+     * Aspectcount
+     */
+    aspectCount: number;
+    /**
+     * Availablecredits
+     */
+    availableCredits: number;
+    /**
+     * Clonedvoice
+     */
+    clonedVoice: boolean;
+    /**
+     * Credits
+     */
+    credits: number;
+    parameters: ChargingParametersView;
+    /**
+     * Preview
+     */
+    preview: boolean;
+    /**
+     * Previewcredits
+     */
+    previewCredits: number;
+    /**
+     * Seconds
+     */
+    seconds: number;
+    webSearch: WebSearchMode;
+    /**
+     * Websearchcredits
+     */
+    webSearchCredits: number;
+};
+
+/**
  * EvalRunPage
  */
 export type EvalRunPage = {
@@ -4331,6 +4424,24 @@ export type ImportResultView = {
      * Warnings
      */
     warnings: Array<FindingView>;
+};
+
+/**
+ * InstagramQuotaView
+ */
+export type InstagramQuotaView = {
+    /**
+     * Durationseconds
+     */
+    durationSeconds: number;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Usage
+     */
+    usage: number;
 };
 
 export type IntervalName = 'month' | 'year';
@@ -5610,6 +5721,10 @@ export type PlatformStatistics = {
      */
     creditsCharged: number;
     /**
+     * Creditsuncollected
+     */
+    creditsUncollected: number;
+    /**
      * Failed
      */
     failed: number;
@@ -5637,23 +5752,56 @@ export type PlatformStatistics = {
  */
 export type PlatformView = {
     /**
+     * Aspects
+     */
+    aspects: Array<Aspect>;
+    /**
      * Available
      */
     available: boolean;
     /**
+     * Captionmaxchars
+     */
+    captionMaxChars?: number | null;
+    /**
      * Connection
      */
     connection: 'oauth' | 'key';
+    countingMethod?: CountingMethod | null;
     /**
      * Displayname
      */
     displayName: string;
+    /**
+     * Hashtagmax
+     */
+    hashtagMax?: number | null;
     kind: ContentKind;
+    /**
+     * Maxdurationms
+     */
+    maxDurationMs?: number | null;
+    /**
+     * Maxsizebytes
+     */
+    maxSizeBytes?: number | null;
+    /**
+     * Mindurationms
+     */
+    minDurationMs?: number | null;
     platform: Platform;
+    /**
+     * Requiredsettings
+     */
+    requiredSettings: Array<string>;
     /**
      * Selectsaccount
      */
     selectsAccount: boolean;
+    /**
+     * Titlemaxchars
+     */
+    titleMaxChars?: number | null;
     /**
      * Variants
      */
@@ -5813,6 +5961,32 @@ export type PublicationCreateRequest = {
      */
     targets: Array<TargetInput>;
     timezone?: TimeZoneName;
+};
+
+/**
+ * PublicationEstimateView
+ */
+export type PublicationEstimateView = {
+    /**
+     * Affordable
+     */
+    affordable: boolean;
+    /**
+     * Availablecredits
+     */
+    availableCredits: number;
+    /**
+     * Heldcredits
+     */
+    heldCredits: number;
+    /**
+     * Targets
+     */
+    targets: Array<TargetEstimateView>;
+    /**
+     * Totalcredits
+     */
+    totalCredits: number;
 };
 
 /**
@@ -7259,6 +7433,10 @@ export type StatisticsView = {
      */
     totalCreditsCharged: number;
     /**
+     * Totalcreditsuncollected
+     */
+    totalCreditsUncollected: number;
+    /**
      * Totaltargets
      */
     totalTargets: number;
@@ -7663,6 +7841,10 @@ export type TargetCaption = string;
 export type TargetEstimateView = {
     aspect: Aspect;
     /**
+     * Heldcredits
+     */
+    heldCredits: number;
+    /**
      * Needsrender
      */
     needsRender: boolean;
@@ -7888,6 +8070,44 @@ export type TemplateView = {
      * Versioncount
      */
     versionCount: number;
+};
+
+/**
+ * TikTokCreatorView
+ */
+export type TikTokCreatorView = {
+    /**
+     * Avatarurl
+     */
+    avatarUrl?: string | null;
+    /**
+     * Commentdisabled
+     */
+    commentDisabled: boolean;
+    /**
+     * Duetdisabled
+     */
+    duetDisabled: boolean;
+    /**
+     * Maxvideopostdurationsec
+     */
+    maxVideoPostDurationSec?: number | null;
+    /**
+     * Nickname
+     */
+    nickname?: string | null;
+    /**
+     * Privacyleveloptions
+     */
+    privacyLevelOptions: Array<string>;
+    /**
+     * Stitchdisabled
+     */
+    stitchDisabled: boolean;
+    /**
+     * Username
+     */
+    username?: string | null;
 };
 
 export type TimeZoneName = string;
@@ -9082,77 +9302,11 @@ export type WebhookReprocessResponse = {
 
 export type WebhookStatusName = 'received' | 'processing' | 'processed' | 'failed' | 'ignored';
 
-/**
- * EstimateView
- */
-export type MotionileModulesGenerationSchemasEstimateView = {
-    /**
-     * Affordable
-     */
-    affordable: boolean;
-    /**
-     * Aspectcount
-     */
-    aspectCount: number;
-    /**
-     * Availablecredits
-     */
-    availableCredits: number;
-    /**
-     * Clonedvoice
-     */
-    clonedVoice: boolean;
-    /**
-     * Credits
-     */
-    credits: number;
-    parameters: ChargingParametersView;
-    /**
-     * Preview
-     */
-    preview: boolean;
-    /**
-     * Previewcredits
-     */
-    previewCredits: number;
-    /**
-     * Seconds
-     */
-    seconds: number;
-    webSearch: WebSearchMode;
-    /**
-     * Websearchcredits
-     */
-    webSearchCredits: number;
-};
-
 export type MotionileModulesGenerationSchemasInstructions = string;
 
 export type MotionileModulesKnowledgeSchemasSourceUrl = string;
 
 export type MotionileModulesPublishingCaptionsSchemasInstructions = string;
-
-/**
- * EstimateView
- */
-export type MotionileModulesPublishingPublicationSchemasEstimateView = {
-    /**
-     * Affordable
-     */
-    affordable: boolean;
-    /**
-     * Availablecredits
-     */
-    availableCredits: number;
-    /**
-     * Targets
-     */
-    targets: Array<TargetEstimateView>;
-    /**
-     * Totalcredits
-     */
-    totalCredits: number;
-};
 
 export type MotionileModulesPublishingSpecModelSourceUrl = string;
 
@@ -17767,7 +17921,7 @@ export type JobsEstimateJobResponses = {
     /**
      * Successful Response
      */
-    200: MotionileModulesGenerationSchemasEstimateView;
+    200: EstimateView;
 };
 
 export type JobsEstimateJobResponse = JobsEstimateJobResponses[keyof JobsEstimateJobResponses];
@@ -19709,7 +19863,7 @@ export type PublicationsEstimatePublicationResponses = {
     /**
      * Successful Response
      */
-    200: MotionileModulesPublishingPublicationSchemasEstimateView;
+    200: PublicationEstimateView;
 };
 
 export type PublicationsEstimatePublicationResponse = PublicationsEstimatePublicationResponses[keyof PublicationsEstimatePublicationResponses];
@@ -20154,6 +20308,64 @@ export type PublishingDisconnectAccountResponses = {
 };
 
 export type PublishingDisconnectAccountResponse = PublishingDisconnectAccountResponses[keyof PublishingDisconnectAccountResponses];
+
+export type PublishingReadAccountLimitsData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/v1/publishing/accounts/{account_id}/limits';
+};
+
+export type PublishingReadAccountLimitsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Bad Gateway
+     */
+    502: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingReadAccountLimitsError = PublishingReadAccountLimitsErrors[keyof PublishingReadAccountLimitsErrors];
+
+export type PublishingReadAccountLimitsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AccountLimitsView;
+};
+
+export type PublishingReadAccountLimitsResponse = PublishingReadAccountLimitsResponses[keyof PublishingReadAccountLimitsResponses];
 
 export type PublishingValidateAccountData = {
     body?: never;

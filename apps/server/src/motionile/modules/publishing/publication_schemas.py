@@ -269,7 +269,7 @@ class TargetEstimateView(ResponseModel):
     needs_render: bool
 
 
-class EstimateView(ResponseModel):
+class PublicationEstimateView(ResponseModel):
     total_credits: int
     held_credits: int
     available_credits: int

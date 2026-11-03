@@ -31,8 +31,8 @@ from motionile.modules.publishing.models import ConnectedAccount, PlatformSpec, 
 from motionile.modules.publishing.ports import PublishableJob
 from motionile.modules.publishing.publication_repository import PublicationStore
 from motionile.modules.publishing.publication_schemas import (
-    EstimateView,
     PublicationCreateRequest,
+    PublicationEstimateView,
     PublicationItemView,
     PublicationUpdateRequest,
     PublicationView,
@@ -276,7 +276,7 @@ class PublicationsService:
         live = await self.live_limits(user_id, gathered)
         return self.report(gathered, live)
 
-    async def estimate(self, user_id: UUID, publication_id: UUID) -> EstimateView:
+    async def estimate(self, user_id: UUID, publication_id: UUID) -> PublicationEstimateView:
         async with self._deps.transaction() as session:
             store = self._deps.store_factory(session)
             publication = await self._require(store, user_id, publication_id)
@@ -298,7 +298,7 @@ class PublicationsService:
         ]
         total = sum(line.total_credits for line in lines)
         held = sum(line.held_credits for line in lines)
-        return EstimateView(
+        return PublicationEstimateView(
             total_credits=total,
             held_credits=held,
             available_credits=available,

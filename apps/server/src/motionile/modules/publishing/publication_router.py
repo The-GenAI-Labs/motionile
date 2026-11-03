@@ -19,8 +19,8 @@ from motionile.modules.publishing.publication_dependencies import (
     PublishFlowDep,
 )
 from motionile.modules.publishing.publication_schemas import (
-    EstimateView,
     PublicationCreateRequest,
+    PublicationEstimateView,
     PublicationListQuery,
     PublicationPage,
     PublicationUpdateRequest,
@@ -135,7 +135,7 @@ async def validate_publication(
 
 @publications_router.get(
     "/{publication_id}/estimate",
-    response_model=EstimateView,
+    response_model=PublicationEstimateView,
     status_code=status.HTTP_200_OK,
     summary="Estimate the credits publishing would cost per target",
     dependencies=DEFAULT_LIMIT,
@@ -143,7 +143,7 @@ async def validate_publication(
 )
 async def estimate_publication(
     publication_id: UUID, user_id: CurrentUserIdDep, service: PublicationsServiceDep
-) -> EstimateView:
+) -> PublicationEstimateView:
     return await service.estimate(user_id, publication_id)
 
 

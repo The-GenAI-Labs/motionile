@@ -75,6 +75,8 @@ export const platformsResponse = (available: readonly Platform[] = AVAILABLE) =>
     variants: ["default"],
     available: available.includes(platform),
     verifiedOn: "2026-11-02",
+    aspects: ["16:9"],
+    requiredSettings: [],
   })),
 });
 
@@ -158,6 +160,7 @@ export const estimateFor = (
   affordable: true,
   availableCredits: 500,
   totalCredits: platforms.length * 12,
+  heldCredits: platforms.length * 12,
   targets: platforms.map((platform) => ({
     targetId: targetIdFor(platform),
     platform,
@@ -166,6 +169,7 @@ export const estimateFor = (
     platformCredits: 12,
     renditionCredits: 0,
     totalCredits: 12,
+    heldCredits: 12,
   })),
   ...overrides,
 });

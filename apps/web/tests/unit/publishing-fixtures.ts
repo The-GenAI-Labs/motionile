@@ -97,5 +97,7 @@ export const platformsView = (available: readonly Platform[] = AVAILABLE_PLATFOR
     variants: platform.variants.map((variant) => variant.id),
     available: available.includes(platform.id),
     verifiedOn: "2026-11-02",
+    aspects: ["16:9"],
+    requiredSettings: [],
   })),
 });

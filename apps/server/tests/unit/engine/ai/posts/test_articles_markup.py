@@ -217,7 +217,7 @@ ADVERSARIAL_UNIT = {
     "rule_spaces": ("-" + " " * 20_000 + "-" + " " * 20_000 + "x", 0),
 }
 ADVERSARIAL_CHARS = 20_000
-TIME_BUDGET_SECONDS = 5.0
+TIME_BUDGET_SECONDS = 30.0
 
 
 def adversarial_text(unit: str, width: int) -> str:

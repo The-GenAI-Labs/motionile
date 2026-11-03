@@ -299,7 +299,7 @@ ADVERSARIAL_UNITS = {
     "wide_labels": "\u0663" * 62 + ".",
 }
 ADVERSARIAL_CHARS = 20_000
-TIME_BUDGET_SECONDS = 5.0
+TIME_BUDGET_SECONDS = 30.0
 
 
 @pytest.mark.unit

@@ -7,17 +7,28 @@ from typing import Final
 from motionile.engine.ai.articles.placeholder import VIDEO_PLACEHOLDER, VIDEO_PLACEHOLDER_HTML
 from motionile.engine.ai.articles.sanitize import safe_url, sanitize_html
 
-TAG: Final = re.compile(r"</?[A-Za-z][^>\n]*>|<!--.*?-->", re.DOTALL)
-IMAGE: Final = re.compile(r"!\[[^\]\n]*\]\([^)\n]*\)")
-LINK: Final = re.compile(r"\[(?P<text>[^\]\n]+)\]\((?P<target>(?:[^()\s]|\([^()\s]*\))+)(?:\s+\"[^\"\n]*\")?\)")
+TAG_START: Final = re.compile(r"</?[A-Za-z]|<!--")
+TAG_STOP: Final = re.compile(r"[>\n]")
+COMMENT_END: Final = "-->"
+MAX_ALT_CHARS: Final = 300
+MAX_LINK_TEXT_CHARS: Final = 300
+MAX_TARGET_CHARS: Final = 2_000
+MAX_TITLE_CHARS: Final = 300
+MAX_BOLD_CHARS: Final = 500
+IMAGE: Final = re.compile(rf"!\[[^\]\n]{{0,{MAX_ALT_CHARS}}}\]\([^)\n]{{0,{MAX_TARGET_CHARS}}}\)")
+LINK: Final = re.compile(
+    rf"\[(?P<text>[^\]\n]{{1,{MAX_LINK_TEXT_CHARS}}})\]"
+    rf"\((?P<target>(?:[^()\s]|\([^()\s]{{0,{MAX_TARGET_CHARS}}}\)){{1,{MAX_TARGET_CHARS}}})"
+    rf"(?:\s{{1,10}}\"[^\"\n]{{0,{MAX_TITLE_CHARS}}}\")?\)"
+)
 SPACE_RUN: Final = re.compile(r"[ \t]{2,}")
 CODE_SPAN: Final = re.compile(r"`([^`\n]+)`")
-BOLD: Final = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*")
+BOLD: Final = re.compile(rf"\*\*(?=\S)(.{{1,{MAX_BOLD_CHARS}}}?)(?<=\S)\*\*")
 ITALIC: Final = re.compile(
     r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])|(?<![\w_])_(?=\S)([^_\n]+?)(?<=\S)_(?![\w_])"
 )
-HEADING: Final = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
-FENCE: Final = re.compile(r"^(```|~~~)[ \t]*([A-Za-z0-9+#-]{0,20})[ \t]*$")
+HEADING: Final = re.compile(r"^(#{1,6})[ \t]+(.+)$")
+FENCE: Final = re.compile(r"^(```|~~~)[ \t]*+([A-Za-z0-9+#-]{0,20})[ \t]*+$")
 BULLET: Final = re.compile(r"^[ \t]{0,3}[-*+][ \t]+(.*)$")
 ORDERED: Final = re.compile(r"^[ \t]{0,3}\d{1,3}[.)][ \t]+(.*)$")
 QUOTE: Final = re.compile(r"^[ \t]{0,3}>[ \t]?(.*)$")
@@ -28,7 +39,32 @@ HEADING_LEVELS: Final = {1: "h2", 2: "h2", 3: "h3", 4: "h4", 5: "h4", 6: "h4"}
 
 
 def strip_markup(text: str) -> str:
-    return TAG.sub("", text)
+    pieces: list[str] = []
+    cursor = 0
+    scan = 0
+    stop = -1
+    comments_left = True
+    while (opening := TAG_START.search(text, scan)) is not None:
+        start = opening.start()
+        if opening.group() == "<!--":
+            end = text.find(COMMENT_END, opening.end()) if comments_left else -1
+            if end == -1:
+                comments_left = False
+                scan = start + 1
+                continue
+            finish = end + len(COMMENT_END)
+        else:
+            if stop < opening.end():
+                found = TAG_STOP.search(text, opening.end())
+                stop = found.start() if found else len(text)
+            if stop >= len(text) or text[stop] != ">":
+                scan = start + 1
+                continue
+            finish = stop + 1
+        pieces.append(text[cursor:start])
+        cursor = scan = finish
+    pieces.append(text[cursor:])
+    return "".join(pieces)
 
 
 def keep_safe_links(text: str) -> str:
@@ -162,10 +198,15 @@ def classify_line(builder: BlockBuilder, line: str) -> None:
     builder.paragraph.append(line.strip())
 
 
+def heading_text(raw: str) -> str:
+    trimmed = raw.rstrip(" 	").rstrip("#").rstrip(" 	")
+    return trimmed or raw[:1]
+
+
 def add_heading(builder: BlockBuilder, match: re.Match[str]) -> None:
     builder.flush()
     tag = HEADING_LEVELS[len(match.group(1))]
-    builder.parts.append(f"<{tag}>{render_inline(match.group(2))}</{tag}>")
+    builder.parts.append(f"<{tag}>{render_inline(heading_text(match.group(2)))}</{tag}>")
 
 
 def add_quote(builder: BlockBuilder, text: str) -> None:

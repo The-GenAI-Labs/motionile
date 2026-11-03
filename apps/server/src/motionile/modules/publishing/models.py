@@ -247,7 +247,7 @@ class PublicationTarget(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     caption: Mapped[str | None]
     hashtags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
-    article: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    article: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     depends_on: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid()), server_default=text("'{}'"))
     state: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     status: Mapped[str] = mapped_column(server_default="pending")

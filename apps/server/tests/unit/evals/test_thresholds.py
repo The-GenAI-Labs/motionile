@@ -110,6 +110,8 @@ def test_the_committed_file_loads_and_covers_every_suite() -> None:
         "web",
         "skills",
         "isolation",
+        "captions",
+        "articles",
     }
 
 

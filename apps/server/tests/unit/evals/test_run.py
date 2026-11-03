@@ -91,6 +91,8 @@ def test_discovery_finds_every_package_that_exposes_a_suite(tmp_path: Path, monk
 
 def test_the_real_package_registers_every_suite() -> None:
     assert [suite.name for suite in discover_suites(evals)] == [
+        "articles",
+        "captions",
         "cost",
         "isolation",
         "memory",

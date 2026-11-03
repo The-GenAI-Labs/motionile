@@ -27,6 +27,7 @@ import {
   PUBLICATION_TIMEOUT_MS,
   publicationIdFromUrl,
   seedLabelled,
+  settingsSection,
   targetCard,
   writeArticle,
 } from "../../support/publishing-ui.js";
@@ -79,6 +80,26 @@ test.describe("composing one publication for every platform", () => {
       ).toBeEnabled();
     }
     await expect(page.getByRole("button", { name: "Publish now" })).toBeDisabled();
+  });
+
+  test("the TikTok panel names the creator and offers only the privacy options the creator allows", async ({
+    page,
+  }) => {
+    await openAs(page, creator);
+    await page.goto(`/publish/${jobId}`);
+    await pickAccounts(page, ["tiktok"]);
+
+    const settings = settingsSection(page, "tiktok");
+    await expect(settings.getByText(/Posting to/)).toContainText("Motionile");
+    const privacy = settings.getByLabel("Who can view this video");
+    await expect(privacy).toBeEnabled();
+    await expect(privacy).toHaveValue("");
+    await expect(privacy.getByRole("option")).toHaveText([
+      "Choose who can view this video",
+      "Everyone",
+      "Friends",
+      "Only me",
+    ]);
   });
 
   test("a publication to every platform with edited captions goes live with a link on each", async ({

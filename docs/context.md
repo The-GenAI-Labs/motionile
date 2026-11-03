@@ -436,7 +436,8 @@ Password login uses argon2id and a dummy verification for unknown accounts. Ten 
 | `publishing.write` | 60/hour per user (connect with a key, validate, disconnect and publication writes) |
 | `publishing.oauth` | 20/hour per user (OAuth start, callback and account selection) |
 | `publishing.generate` | 120/hour per user (caption and article generation) |
-| `publishing.callbacks` | 600/min globally (signed Meta and Threads callbacks) |
+| `publishing.render` | 30/min per user (article Markdown rendering) |
+| `publishing.callbacks` | 120/min per IP and 3000/min globally (signed Meta and Threads callbacks) |
 | `publishing.callback_status` | 60/min per IP (public data-deletion status) |
 | `mcp.submit` | 10/hour per API key |
 | `webhooks.razorpay` | 600/min |

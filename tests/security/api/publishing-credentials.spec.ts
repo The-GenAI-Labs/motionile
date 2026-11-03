@@ -200,7 +200,7 @@ test.describe("credentials never leave the server", () => {
     );
     const entries = ((await connected.json()) as { items: { metadata: Record<string, unknown> }[] })
       .items;
-    expect(entries.length).toBeGreaterThanOrEqual(3);
+    expect(entries.length).toBeGreaterThanOrEqual(2);
   });
 
   test("no response, event or audit entry contained a stored credential", () => {

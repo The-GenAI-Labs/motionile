@@ -1,6 +1,5 @@
 import type {
   zAspectName,
-  zEstimateView,
   zFeedbackRequest,
   zFeedbackTag,
   zFeedbackView,
@@ -8,6 +7,7 @@ import type {
   zJobPage,
   zJobStatus,
   zJobView,
+  zMotionileModulesGenerationSchemasEstimateView,
   zShareLinkView,
   zStoryboard,
   zStoryboardIssue,
@@ -36,7 +36,7 @@ export type Feedback = z.output<typeof zFeedbackView>;
 export type FeedbackTag = z.output<typeof zFeedbackTag>;
 export type FeedbackInput = z.input<typeof zFeedbackRequest>;
 export type JobStatus = z.output<typeof zJobStatus>;
-export type Estimate = z.output<typeof zEstimateView>;
+export type Estimate = z.output<typeof zMotionileModulesGenerationSchemasEstimateView>;
 export type Storyboard = z.output<typeof zStoryboard>;
 export type StoryboardScene = z.output<typeof zStoryboardScene>;
 export type StoryboardView = z.output<typeof zStoryboardView>;

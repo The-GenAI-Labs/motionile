@@ -44,7 +44,9 @@ from motionile.modules.publishing.providers.errors import (
     ProviderRejectedError,
     Stage,
     failure_from_response,
+    safe_detail,
 )
+from motionile.modules.publishing.providers.external_urls import safe_external_url
 from motionile.modules.publishing.providers.redaction import RedactingHttp, client_secrets
 from motionile.modules.publishing.providers.registry import provider_registry
 from motionile.modules.publishing.providers.transfer import Sleeper, bearer_header, pause, read_range
@@ -378,7 +380,7 @@ def identity_of(open_id: str, creator: CreatorInfo | None, profile: UserProfile 
         external_id=open_id,
         handle=creator.creator_username if creator else None,
         display_name=name,
-        avatar_url=avatar if avatar is not None and avatar.startswith("https://") else None,
+        avatar_url=safe_external_url(avatar),
         account_type="creator",
     )
 
@@ -765,10 +767,11 @@ class TikTokProvider(OAuthPublisherProvider):
 
     def _result_of(self, status: StatusData, state: Mapping[str, JsonValue], publish_id: str) -> PublishResult | None:
         if status.status == "FAILED":
+            reason = safe_detail(status.fail_reason)
             raise ProviderCallError(
-                f"TikTok could not publish the video ({status.fail_reason or 'unknown reason'}).",
+                f"TikTok could not publish the video ({reason or 'unknown reason'}).",
                 status_code=HTTP_OK,
-                platform_code=status.fail_reason or "publish_failed",
+                platform_code=reason or "publish_failed",
             )
         if status.status != "PUBLISH_COMPLETE":
             return None
@@ -796,12 +799,12 @@ class TikTokProvider(OAuthPublisherProvider):
                 return StatusResult(PostState.NOT_FOUND, detail="invalid_publish_id")
             raise
         if status.status == "FAILED":
-            return StatusResult(PostState.FAILED, publish_id, detail=status.fail_reason)
+            return StatusResult(PostState.FAILED, publish_id, detail=safe_detail(status.fail_reason))
         if status.status == "PUBLISH_COMPLETE":
             result = self._result_of(status, state, publish_id)
             if result is not None:
                 return StatusResult(PostState.PUBLISHED, result.external_post_id, result.external_url)
-        return StatusResult(PostState.PROCESSING, publish_id, detail=(status.status or "").lower() or None)
+        return StatusResult(PostState.PROCESSING, publish_id, detail=safe_detail((status.status or "").lower()))
 
     async def _search_videos(self, context: AccountContext, query: StatusQuery) -> StatusResult:
         fields = urlencode({"fields": "id,title,create_time,share_url"})
@@ -819,5 +822,5 @@ class TikTokProvider(OAuthPublisherProvider):
             and (video.title or "").startswith(expected)
         ]
         if len(matches) == 1:
-            return StatusResult(PostState.PUBLISHED, matches[0].id, matches[0].share_url)
+            return StatusResult(PostState.PUBLISHED, matches[0].id, safe_external_url(matches[0].share_url))
         return StatusResult(PostState.NOT_FOUND, detail="ambiguous_match" if matches else None)

@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import AfterValidator, Field, JsonValue, StringConstraints, field_validator, model_validator
 
 from motionile.core.schemas import CursorPage, PageQuery, ResponseModel, StrictModel
+from motionile.engine.ai.articles import sanitize_html
 from motionile.modules.media import Aspect
 from motionile.modules.publishing.domain import (
     AccountStatus,
@@ -28,6 +29,7 @@ MAX_SETTINGS_KEYS = 20
 MAX_SETTINGS_BYTES = 8_192
 MAX_SETTING_NAME_CHARS = 40
 MAX_ARTICLE_BYTES = 200_000
+ARTICLE_HTML_KEY = "html"
 MAX_URL_CHARS = 2_048
 MAX_TIMEZONE_CHARS = 64
 SETTING_KEY_PATTERN = r"^[a-zA-Z][a-zA-Z0-9_]{0,39}$"
@@ -56,9 +58,17 @@ def bound_settings(value: dict[str, JsonValue]) -> dict[str, JsonValue]:
 
 
 def bound_article(value: dict[str, JsonValue] | None) -> dict[str, JsonValue] | None:
-    if value is not None and encoded_size(value) > MAX_ARTICLE_BYTES:
+    if value is None:
+        return None
+    if encoded_size(value) > MAX_ARTICLE_BYTES:
         raise ValueError("the article is too large")
-    return value
+    markup = value.get(ARTICLE_HTML_KEY)
+    if not isinstance(markup, str):
+        return value
+    cleaned = {**value, ARTICLE_HTML_KEY: sanitize_html(markup)}
+    if encoded_size(cleaned) > MAX_ARTICLE_BYTES:
+        raise ValueError("the article is too large")
+    return cleaned
 
 
 def known_timezone(value: str) -> str:
@@ -255,11 +265,13 @@ class TargetEstimateView(ResponseModel):
     platform_credits: int
     rendition_credits: int
     total_credits: int
+    held_credits: int
     needs_render: bool
 
 
 class EstimateView(ResponseModel):
     total_credits: int
+    held_credits: int
     available_credits: int
     affordable: bool
     targets: list[TargetEstimateView]

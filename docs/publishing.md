@@ -97,7 +97,7 @@ Dev.to, Hashnode, WordPress and Ghost use `POST /v1/publishing/accounts` with th
 
 ### Site URLs (WordPress, Ghost)
 
-The address is user supplied and therefore hostile input. `normalize_site_url` accepts only `https`, port 443, no credentials, query, fragment or IP literal, no internal host names, and a normalized path. `site_guard.py` revalidates every redirect hop, never sends credentials to a different host, and for WordPress requires the REST root advertised in the `Link` header to stay on the same host. `SafeHttpClient` additionally refuses private, loopback, link-local and metadata addresses after DNS resolution. The CI stack reaches fake platforms through `PUBLISHING_TEST_ORIGINS`, which is accepted only in `local` and `ci` with fake providers.
+The address is user supplied and therefore hostile input. `normalize_site_url` accepts only `https`, port 443, no credentials, query, fragment or IP literal, no internal host names, and a normalized path. Every request to the site goes through a client pinned to the site host (`SafeHttpClient.pinned`, wrapped by `providers/site_http.py`): a redirect to another host is refused before it is sent, so neither credentials nor the request body ever reach it, and is reported as `site_url_redirected` with the address to enter. `site_guard.py` still checks where each response ended, and for WordPress requires the REST root advertised in the `Link` header to stay on the same host. `SafeHttpClient` additionally refuses private, loopback, link-local and metadata addresses after DNS resolution. The CI stack reaches fake platforms through `PUBLISHING_TEST_ORIGINS`, which is accepted only in `local` and `ci` with fake providers.
 
 ### Token refresh
 
@@ -111,7 +111,7 @@ LinkedIn is special: self-serve applications get no refresh token, so the accoun
 
 ### Platform callbacks
 
-Meta (Facebook Pages and Instagram) and Threads call the API when a user removes Motionile or asks for deletion. They are authenticated only by the HMAC-SHA256 `signed_request` signature, verified with the app secret (`PUBLISHING_FACEBOOK_APP_SECRET`, `PUBLISHING_THREADS_APP_SECRET`) with a five-minute clock skew and a 24-hour maximum age; they are exempt from the Origin guard through `CORS_ORIGIN_GUARD_EXEMPT_PREFIXES`.
+Meta (Facebook Pages and Instagram) and Threads call the API when a user removes Motionile or asks for deletion. They are authenticated only by the HMAC-SHA256 `signed_request` signature, verified with the app secret (`PUBLISHING_FACEBOOK_APP_SECRET`, `PUBLISHING_THREADS_APP_SECRET`) with a five-minute clock skew and a fifteen-minute maximum age; a request without `issued_at` is refused, and an account that was validated or reconnected more than a minute after `issued_at` is skipped so a replay cannot revoke or erase a fresh connection; they are exempt from the Origin guard through `CORS_ORIGIN_GUARD_EXEMPT_PREFIXES`.
 
 | Route                                               | Effect                                                                                                                                                                        |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -121,7 +121,7 @@ Meta (Facebook Pages and Instagram) and Threads call the API when a user removes
 | `POST /v1/publishing/callbacks/threads/delete`      | As the Meta data deletion for Threads                                                                                                                                         |
 | `GET /v1/publishing/callbacks/data-deletion/{code}` | Status of a deletion request for the public page `(public)/legal/data-deletion`                                                                                               |
 
-Rate-limit policies `publishing.callbacks` (600 per minute, global) and `publishing.callback_status` (60 per minute per IP) apply. Invalid signatures answer a problem response and are logged without the payload.
+Rate-limit policies `publishing.callbacks` (120 per minute per IP and 3000 per minute globally, applied before the signature is checked) and `publishing.callback_status` (60 per minute per IP) apply. Invalid signatures answer a problem response and are logged without the payload.
 
 ## 6. Platform availability, specs and flags
 
@@ -292,7 +292,7 @@ The share kit (`apps/web/src/features/share-kit`) is a web feature with no serve
 
 ## 18. Captions and articles
 
-`POST /v1/publishing/captions` and `POST /v1/publishing/articles` (rate limit `publishing.generate`, 120 per hour per user) generate text for one platform of one finished job the caller owns, optionally with `tone` and free `instructions`. `POST /v1/publishing/articles/render` renders edited Markdown to sanitized HTML.
+`POST /v1/publishing/captions` and `POST /v1/publishing/articles` (rate limit `publishing.generate`, 120 per hour per user) generate text for one platform of one finished job the caller owns, optionally with `tone` and free `instructions`. `POST /v1/publishing/articles/render` (rate limit `publishing.render`, 30 per minute per user, Markdown up to 20,000 characters) renders edited Markdown to sanitized HTML with a linear-time scanner and length-bounded patterns.
 
 Captions (`engine/ai/captions`, prompt `captions.generate`):
 

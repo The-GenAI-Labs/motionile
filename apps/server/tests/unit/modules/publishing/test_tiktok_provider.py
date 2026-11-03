@@ -1011,6 +1011,20 @@ async def test_the_publish_id_is_the_authoritative_way_to_resolve_an_unknown_out
     assert (unknown.state, unknown.detail) == (PostState.NOT_FOUND, "invalid_publish_id")
 
 
+async def test_a_failure_reason_that_echoes_a_credential_is_scrubbed_before_it_leaves_the_provider() -> None:
+    fake = FakeHttp()
+    echoed = "rejected for Bearer act.abcdefghijklmnopqrstuvwxyz123456"
+    fake.on("POST", f"{API}/post/publish/status/fetch/", status_reply("FAILED", fail_reason=echoed))
+    provider, _ = build(fake)
+
+    failed = await provider.fetch_status(account(), window())
+
+    assert failed.state is PostState.FAILED
+    assert failed.detail is not None
+    assert "abcdefghijklmnopqrstuvwxyz" not in failed.detail
+    assert "[redacted]" in failed.detail
+
+
 async def test_a_known_publish_id_can_be_passed_without_the_handle() -> None:
     fake = FakeHttp()
     fake.on(

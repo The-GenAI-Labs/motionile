@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.fakes.publications import PublicationRig, make_rig
 from tests.fakes.publishing import USER
 
@@ -53,3 +54,31 @@ async def single_target(
     account = rig.add_account(platform)
     view = await create(rig, job, [account], aspect="16:9")
     return rig, view
+
+
+async def started(
+    platforms: tuple[Platform, ...] = (Platform.YOUTUBE,),
+    *,
+    prices: dict[Platform, int] | None = None,
+    aspects: tuple[Aspect, ...] = (Aspect.LANDSCAPE,),
+    aspect: str = "16:9",
+    **fields: Any,
+) -> tuple[PublicationRig, PublicationView]:
+    rig = await funded_rig(platforms, 1_000)
+    rig.runtime.credits.update(prices or {})
+    job = rig.add_job(aspects=aspects)
+    accounts = [rig.add_account(platform) for platform in platforms]
+    view = await create(rig, job, accounts, aspect=aspect, **fields)
+    published = await rig.flow.publish(USER, view.id)
+    rig.script.calls.clear()
+    return rig, published
+
+
+class ScopedOwnership:
+    def __init__(self, owned: set[tuple[UUID, UUID, UUID]] | None = None, *, allow_all: bool = False) -> None:
+        self.owned = owned or set()
+        self.allow_all = allow_all
+
+    async def owns(self, session: AsyncSession, user_id: UUID, job_id: UUID, publication_id: UUID) -> bool:
+        del session
+        return self.allow_all or (user_id, job_id, publication_id) in self.owned

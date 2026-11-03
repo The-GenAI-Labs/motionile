@@ -29,6 +29,7 @@ from motionile.core.ids import new_id
 from motionile.engine.ai.job_options import JobOptions
 from motionile.engine.ai.storyboard import Storyboard
 from motionile.modules.credits import CreditRef, CreditsService, GrantCommand
+from motionile.modules.generation import JobDeletionHooks
 from motionile.modules.generation.models import Job
 from motionile.modules.generation.models import Storyboard as StoryboardRow
 from motionile.modules.generation.options import OptionResolver
@@ -84,6 +85,7 @@ class Harness:
         self.world = GenerationWorld()
         self.credit_store = FakeCreditsStore(self.clock)
         self.credit_audit = FakeAudit()
+        self.deletion = JobDeletionHooks()
         self.credits = CreditsService(
             self.clock, make_settings().billing, store_factory=self.credit_store, audit=self.credit_audit
         )
@@ -119,6 +121,7 @@ class Harness:
         self.service = GenerationService(
             GenerationDeps(
                 credits=self.credits,
+                deletion=self.deletion,
                 settings=self.runtime,
                 options=self.resolver,
                 topics=self.topics,

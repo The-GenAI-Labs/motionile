@@ -80,6 +80,8 @@ async def settle_publication(
     if current in NOT_STARTED or not targets:
         return publication
     derived = derive_publication_status(TargetStatus(target.status) for target in targets)
+    if derived is PublicationStatus.CANCELLED and current is PublicationStatus.PUBLISHING:
+        derived = PublicationStatus.FAILED
     if derived is current or not can_move_publication(current, derived):
         return publication
     moved = await move_publication(store, user_id, publication, derived, now)

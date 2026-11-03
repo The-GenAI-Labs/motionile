@@ -29,6 +29,7 @@ from motionile.modules.publishing.providers import (
 )
 from motionile.modules.publishing.publication_repository import PublicationStore
 from motionile.modules.publishing.publication_support import announce
+from motionile.modules.publishing.target_credits import RELEASED_VALUES
 from motionile.modules.publishing.target_runner import MAX_ERROR_CHARS, STATUS_WINDOW, RunnerDeps, safe_code
 from motionile.modules.publishing.transitions import move_target, patch_target
 
@@ -141,13 +142,8 @@ class Reconciler:
         )
         if found is None:
             return None
-        charged = await base.credits.settle(session, user_id, found)
-        return (
-            await patch_target(
-                store, user_id, found, {TargetStatus.PUBLISHED}, credits_charged=charged, reservation_id=None
-            )
-            or found
-        )
+        settlement = await base.credits.settle(session, user_id, found)
+        return await patch_target(store, user_id, found, {TargetStatus.PUBLISHED}, **settlement.values(found)) or found
 
     async def _refused(  # noqa: PLR0913, PLR0917
         self,
@@ -168,7 +164,7 @@ class Reconciler:
             last_error=(result.detail or FAILED_MESSAGE)[:MAX_ERROR_CHARS],
             last_error_code=FAILED_BY_PLATFORM,
             error_class=ErrorClass.REJECTED.value,
-            reservation_id=None,
+            **RELEASED_VALUES,
         )
 
     async def _inconclusive(  # noqa: PLR0913, PLR0917
@@ -189,5 +185,5 @@ class Reconciler:
             announce(base, session, publication, "target.unknown", updated)
             return
         await base.credits.release(session, user_id, updated)
-        released = await patch_target(store, user_id, updated, {TargetStatus.UNKNOWN}, reservation_id=None)
+        released = await patch_target(store, user_id, updated, {TargetStatus.UNKNOWN}, **RELEASED_VALUES)
         await self._concluder.conclude(session, user_id, publication, released or updated, from_reconcile=True)

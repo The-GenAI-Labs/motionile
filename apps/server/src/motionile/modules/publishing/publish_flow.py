@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.core.errors import FieldError
 from motionile.modules.audit import AuditContext
 from motionile.modules.credits import InsufficientCreditsError
+from motionile.modules.publishing.checkpoints import RENDER_KEY, RESERVE_GENERATION_KEY, CreditSplit
 from motionile.modules.publishing.domain import (
     Platform,
     PublicationStatus,
@@ -35,12 +36,13 @@ from motionile.modules.publishing.publication_support import (
     gather,
 )
 from motionile.modules.publishing.publication_views import publication_view
+from motionile.modules.publishing.target_credits import RELEASED_VALUES
 from motionile.modules.publishing.transitions import move_publication, move_target, patch_target, settle_publication
 from motionile.modules.publishing.validation import SCHEDULE_LEAD
 
 logger = structlog.get_logger(__name__)
 
-RETAINED_STATE_KEYS: Final = frozenset({"render"})
+RETAINED_STATE_KEYS: Final = frozenset({RENDER_KEY, RESERVE_GENERATION_KEY})
 RETRYABLE_PUBLICATION_STATUSES: Final = frozenset(
     {PublicationStatus.PUBLISHING, PublicationStatus.FAILED, PublicationStatus.PARTIALLY_FAILED}
 )
@@ -101,25 +103,21 @@ class PublishFlow:
             now = self._deps.clock.now()
             later = publication.scheduled_at is not None and publication.scheduled_at > now + SCHEDULE_LEAD
             amounts = await self._publications.amounts(session, gathered)
-            required = sum(amounts.total(target.id) for target in gathered.targets)
+            required = sum(amounts.held(target.id) for target in gathered.targets)
             available = await self._deps.credits.available(session, user_id)
             if available < required:
                 raise PublicationInsufficientCreditsError(available=available, required=required)
             ttl = self._deps.credits.reservation_ttl(publication.scheduled_at if later else None)
             targets: list[PublicationTarget] = []
             for target in gathered.targets:
-                amount = amounts.total(target.id)
                 try:
-                    reservation_id = await self._deps.credits.reserve(session, user_id, target.id, amount, ttl)
+                    hold = await self._deps.credits.hold(
+                        session, user_id, target.id, target.state, amounts.split(target.id), ttl
+                    )
                 except InsufficientCreditsError as error:
                     raise PublicationInsufficientCreditsError(available=error.available, required=required) from None
                 updated = await patch_target(
-                    store,
-                    user_id,
-                    target,
-                    {TargetStatus.PENDING},
-                    credits_reserved=amount,
-                    reservation_id=reservation_id,
+                    store, user_id, target, {TargetStatus.PENDING}, **hold.values(amounts.held(target.id))
                 )
                 targets.append(updated or target)
             if later:
@@ -150,22 +148,44 @@ class PublishFlow:
             publication = await self._lock(store, user_id, publication_id)
             if publication.status not in {PublicationStatus.DRAFT.value, PublicationStatus.SCHEDULED.value}:
                 raise PublicationNotCancellableError
-            now = self._deps.clock.now()
-            targets = await store.targets_of(user_id, publication.id)
-            settled: list[PublicationTarget] = []
-            for target in targets:
-                if target.status != TargetStatus.PENDING.value:
-                    settled.append(target)
-                    continue
+            return await self.cancel_locked(session, store, user_id, publication, context)
+
+    async def cancel_pending(
+        self, session: AsyncSession, store: PublicationStore, user_id: UUID, publication: Publication
+    ) -> Publication:
+        for target in await store.targets_of(user_id, publication.id):
+            if target.status == TargetStatus.PENDING.value:
                 await self._deps.credits.release(session, user_id, target)
-                cancelled = await move_target(store, user_id, target, TargetStatus.CANCELLED)
-                settled.append(cancelled or target)
-            moved = await move_publication(store, user_id, publication, PublicationStatus.CANCELLED, now)
-            publication = moved or publication
-            accounts = await store.accounts_by_ids(user_id, {target.connected_account_id for target in settled})
-            await audit_publication(self._deps, session, user_id, "publication.cancelled", publication.id, {}, context)
-            announce(self._deps, session, publication, "publication.cancelled")
-            return publication_view(publication, settled, accounts)
+                await move_target(store, user_id, target, TargetStatus.CANCELLED, **RELEASED_VALUES)
+        targets = await store.targets_of(user_id, publication.id)
+        settled = await settle_publication(store, user_id, publication, targets, self._deps.clock.now())
+        announce(self._deps, session, settled, f"publication.{settled.status}")
+        return settled
+
+    async def cancel_locked(
+        self,
+        session: AsyncSession,
+        store: PublicationStore,
+        user_id: UUID,
+        publication: Publication,
+        context: AuditContext | None,
+    ) -> PublicationView:
+        now = self._deps.clock.now()
+        targets = await store.targets_of(user_id, publication.id)
+        settled: list[PublicationTarget] = []
+        for target in targets:
+            if target.status != TargetStatus.PENDING.value:
+                settled.append(target)
+                continue
+            await self._deps.credits.release(session, user_id, target)
+            cancelled = await move_target(store, user_id, target, TargetStatus.CANCELLED, **RELEASED_VALUES)
+            settled.append(cancelled or target)
+        moved = await move_publication(store, user_id, publication, PublicationStatus.CANCELLED, now)
+        publication = moved or publication
+        accounts = await store.accounts_by_ids(user_id, {target.connected_account_id for target in settled})
+        await audit_publication(self._deps, session, user_id, "publication.cancelled", publication.id, {}, context)
+        announce(self._deps, session, publication, "publication.cancelled")
+        return publication_view(publication, settled, accounts)
 
     async def retry_target(
         self, user_id: UUID, publication_id: UUID, target_id: UUID, context: AuditContext | None = None
@@ -210,10 +230,23 @@ class PublishFlow:
                 or publication.scheduled_at > now
             ):
                 return False
+            if not await store.user_is_active(user_id):
+                await self.cancel_locked(session, store, user_id, publication, None)
+                return False
             targets = await store.targets_of(user_id, publication.id)
             runnable: list[PublicationTarget] = []
             for target in targets:
-                if await self._deps.credits.ensure(session, user_id, target):
+                ensured = await self._deps.credits.ensure(session, user_id, target)
+                if ensured.ok:
+                    if ensured.hold is not None:
+                        refreshed = await patch_target(
+                            store,
+                            user_id,
+                            target,
+                            {TargetStatus.PENDING},
+                            **ensured.hold.values(target.credits_reserved),
+                        )
+                        target = refreshed or target  # noqa: PLW2901
                     runnable.append(target)
                     continue
                 failed = await move_target(
@@ -223,6 +256,7 @@ class PublishFlow:
                     TargetStatus.FAILED,
                     last_error="The wallet no longer holds the credits reserved for this target.",
                     last_error_code="insufficient_credits",
+                    **RELEASED_VALUES,
                 )
                 announce(self._deps, session, publication, "target.failed", failed or target)
             moved = await move_publication(store, user_id, publication, PublicationStatus.PUBLISHING, now)
@@ -258,29 +292,26 @@ class PublishFlow:
         check = next((item for item in report.targets if item.target_id == target.id), None)
         if check is not None and not check.valid:
             raise PublicationInvalidError(errors=invalid_errors(report))
-        amount = await self._requeue_amount(session, gathered, target)
-        available = await self._deps.credits.available(session, user_id)
-        if available < amount:
-            raise PublicationInsufficientCreditsError(available=available, required=amount)
+        split = await self._requeue_split(session, gathered, target)
         await self._deps.credits.release(session, user_id, target)
+        available = await self._deps.credits.available(session, user_id)
+        if available < split.total:
+            raise PublicationInsufficientCreditsError(available=available, required=split.total)
+        kept = {key: value for key, value in target.state.items() if key in RETAINED_STATE_KEYS}
         try:
-            reservation_id = await self._deps.credits.reserve(
-                session, user_id, target.id, amount, self._deps.credits.reservation_ttl(None)
+            hold = await self._deps.credits.hold(
+                session, user_id, target.id, kept, split, self._deps.credits.reservation_ttl(None)
             )
         except InsufficientCreditsError as error:
-            raise PublicationInsufficientCreditsError(available=error.available, required=amount) from None
+            raise PublicationInsufficientCreditsError(available=error.available, required=split.total) from None
         now = self._deps.clock.now()
-        kept = {key: value for key, value in target.state.items() if key in RETAINED_STATE_KEYS}
         updated = await move_target(
             store,
             user_id,
             target,
             TargetStatus.PENDING,
-            state=kept,
-            credits_reserved=amount,
-            reservation_id=reservation_id,
             resolution=resolution.value if resolution is not None else None,
-            **RESETTABLE_FIELDS,
+            **{**RESETTABLE_FIELDS, **hold.values(split.total)},
         )
         if updated is None:
             raise TargetNotRetryableError
@@ -304,13 +335,13 @@ class PublishFlow:
         accounts = await store.accounts_by_ids(user_id, {item.connected_account_id for item in targets})
         return publication_view(moved, targets, accounts)
 
-    async def _requeue_amount(self, session: AsyncSession, gathered: Gathered, target: PublicationTarget) -> int:
+    async def _requeue_split(self, session: AsyncSession, gathered: Gathered, target: PublicationTarget) -> CreditSplit:
         prices = await self._deps.runtime.credits_for(session, [Platform(target.platform)])
         needs_render = gathered.file_for(target.aspect) is None and target.rendition_id is None
         extra = (
             await self._deps.pricing.extra_aspect_credits(session, gathered.known_duration_ms()) if needs_render else 0
         )
-        return prices[Platform(target.platform)] + extra
+        return CreditSplit(prices[Platform(target.platform)], extra)
 
     async def _mark_published(  # noqa: PLR0913, PLR0917
         self,
@@ -337,9 +368,10 @@ class PublishFlow:
         )
         if updated is None:
             raise TargetNotResolvableError
-        charged = await self._deps.credits.charge_late(session, user_id, updated)
+        settlement = await self._deps.credits.settle(session, user_id, updated)
         updated = (
-            await patch_target(store, user_id, updated, {TargetStatus.PUBLISHED}, credits_charged=charged) or updated
+            await patch_target(store, user_id, updated, {TargetStatus.PUBLISHED}, **settlement.values(updated))
+            or updated
         )
         targets = await store.targets_of(user_id, publication.id)
         publication = await settle_publication(store, user_id, publication, targets, now)

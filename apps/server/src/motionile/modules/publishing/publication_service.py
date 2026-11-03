@@ -13,6 +13,7 @@ from motionile.core.ids import new_id
 from motionile.core.pagination import Cursor
 from motionile.modules.audit import AuditContext
 from motionile.modules.media import Aspect
+from motionile.modules.publishing.checkpoints import CreditSplit
 from motionile.modules.publishing.domain import (
     AccountStatus,
     Platform,
@@ -74,10 +75,17 @@ class PublicationListing:
 class TargetAmounts:
     platform: dict[UUID, int]
     rendition: dict[UUID, int]
+    held_render: dict[UUID, int]
     needs_render: dict[UUID, bool]
 
     def total(self, target_id: UUID) -> int:
         return self.platform[target_id] + self.rendition[target_id]
+
+    def held(self, target_id: UUID) -> int:
+        return self.platform[target_id] + self.held_render[target_id]
+
+    def split(self, target_id: UUID) -> CreditSplit:
+        return CreditSplit(self.platform[target_id], self.held_render[target_id])
 
 
 def resolve_schedule(value: datetime | None, timezone: str) -> datetime | None:
@@ -283,13 +291,19 @@ class PublicationsService:
                 platform_credits=amounts.platform[target.id],
                 rendition_credits=amounts.rendition[target.id],
                 total_credits=amounts.total(target.id),
+                held_credits=amounts.held(target.id),
                 needs_render=amounts.needs_render[target.id],
             )
             for target in gathered.targets
         ]
         total = sum(line.total_credits for line in lines)
+        held = sum(line.held_credits for line in lines)
         return EstimateView(
-            total_credits=total, available_credits=available, affordable=available >= total, targets=lines
+            total_credits=total,
+            held_credits=held,
+            available_credits=available,
+            affordable=available >= held,
+            targets=lines,
         )
 
     async def gathered(self, user_id: UUID, publication_id: UUID) -> Gathered:
@@ -304,12 +318,14 @@ class PublicationsService:
         each = await self._deps.pricing.extra_aspect_credits(session, gathered.known_duration_ms()) if owners else 0
         platform: dict[UUID, int] = {}
         rendition: dict[UUID, int] = {}
+        held_render: dict[UUID, int] = {}
         needs: dict[UUID, bool] = {}
         for target in gathered.targets:
             platform[target.id] = prices[Platform(target.platform)]
             needs[target.id] = gathered.file_for(target.aspect) is None and target.rendition_id is None
             rendition[target.id] = each if owners.get(target.aspect) == target.id else 0
-        return TargetAmounts(platform, rendition, needs)
+            held_render[target.id] = each if needs[target.id] else 0
+        return TargetAmounts(platform, rendition, held_render, needs)
 
     def report(self, gathered: Gathered, live: dict[UUID, LiveLimits]) -> ValidationView:
         checks: list[TargetCheck] = []

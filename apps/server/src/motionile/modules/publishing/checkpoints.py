@@ -76,3 +76,45 @@ def upload_handle_of(state: Mapping[str, Any]) -> UploadHandle | None:
     if values is None:
         return None
     return UploadHandle.from_state(cast("dict[str, JsonValue]", values))
+
+
+CREDITS_KEY = "credits"
+RESERVE_GENERATION_KEY = "reserveGen"
+UNCOLLECTED_KEY = "uncollected"
+
+
+@dataclass(frozen=True, slots=True)
+class CreditSplit:
+    platform: int
+    render: int = 0
+
+    @property
+    def total(self) -> int:
+        return self.platform + self.render
+
+
+def int_of(values: dict[str, object] | None, key: str) -> int:
+    value = values.get(key) if values is not None else None
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
+def split_of(state: Mapping[str, Any], reserved: int) -> CreditSplit:
+    values = section(state, CREDITS_KEY)
+    if values is None:
+        return CreditSplit(reserved)
+    return CreditSplit(int_of(values, "platform"), int_of(values, "render"))
+
+
+def render_started(state: Mapping[str, Any]) -> bool:
+    values = section(state, RENDER_KEY)
+    return values is not None and values.get("started") is True
+
+
+def next_generation(state: Mapping[str, Any]) -> int:
+    raw: object = state.get(RESERVE_GENERATION_KEY)
+    return (raw if isinstance(raw, int) and not isinstance(raw, bool) and raw >= 0 else 0) + 1
+
+
+def uncollected_of(state: Mapping[str, Any]) -> int:
+    raw: object = state.get(UNCOLLECTED_KEY)
+    return raw if isinstance(raw, int) and not isinstance(raw, bool) and raw > 0 else 0

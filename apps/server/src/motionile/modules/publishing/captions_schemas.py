@@ -9,7 +9,7 @@ from motionile.engine.ai.captions import Adjustment, CaptionDraft
 from motionile.modules.publishing.captions_limits import MAX_INSTRUCTION_CHARS, MAX_TONE_CHARS
 from motionile.modules.publishing.domain import Platform
 
-MAX_MARKDOWN_CHARS: Final = 100_000
+MAX_MARKDOWN_CHARS: Final = 20_000
 
 type Instructions = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_INSTRUCTION_CHARS)
@@ -20,6 +20,7 @@ type MarkdownBody = Annotated[str, StringConstraints(min_length=1, max_length=MA
 
 class CaptionGenerateRequest(StrictModel):
     job_id: UUID
+    publication_id: UUID | None = None
     platform: Platform
     tone: Tone | None = None
     instructions: Instructions | None = None
@@ -27,6 +28,7 @@ class CaptionGenerateRequest(StrictModel):
 
 class ArticleGenerateRequest(StrictModel):
     job_id: UUID
+    publication_id: UUID | None = None
     platform: Platform
     tone: Tone | None = None
     instructions: Instructions | None = None

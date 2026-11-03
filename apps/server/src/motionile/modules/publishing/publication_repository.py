@@ -10,6 +10,7 @@ from motionile.core.pagination import Cursor, keyset_page
 from motionile.modules.publishing.domain import MAX_AUTO_RECONCILES, PublicationStatus, TargetStatus
 from motionile.modules.publishing.models import ConnectedAccount, Publication, PublicationTarget
 from motionile.modules.publishing.repository import FRESH_ROWS, PublishingStore, SqlPublishingRepository
+from motionile.modules.users import User
 
 REUSE_SCAN_LIMIT = 25
 
@@ -80,6 +81,14 @@ class PublicationStore(PublishingStore, Protocol):
     async def reusable_renders(self, user_id: UUID, job_id: UUID, aspect: str) -> list[UUID]: ...
 
     async def accounts_by_ids(self, user_id: UUID, account_ids: Collection[UUID]) -> dict[UUID, ConnectedAccount]: ...
+
+    async def user_is_active(self, user_id: UUID) -> bool: ...
+
+    async def open_publications(self, user_id: UUID) -> list[Publication]: ...
+
+    async def publications_of_job(self, user_id: UUID, job_id: UUID) -> list[Publication]: ...
+
+    async def delete_publication(self, user_id: UUID, publication_id: UUID) -> None: ...
 
 
 class SqlPublicationRepository(SqlPublishingRepository):
@@ -220,7 +229,12 @@ class SqlPublicationRepository(SqlPublishingRepository):
     async def due_scheduled(self, now: datetime, limit: int) -> list[DuePublication]:
         statement = (
             select(Publication.user_id, Publication.id)
-            .where(Publication.status == PublicationStatus.SCHEDULED.value, Publication.scheduled_at <= now)
+            .join(User, User.id == Publication.user_id)
+            .where(
+                Publication.status == PublicationStatus.SCHEDULED.value,
+                Publication.scheduled_at <= now,
+                User.deleted_at.is_(None),
+            )
             .order_by(Publication.scheduled_at, Publication.id)
             .limit(limit)
         )
@@ -241,7 +255,10 @@ class SqlPublicationRepository(SqlPublishingRepository):
                     and_(
                         running,
                         PublicationTarget.status == TargetStatus.PENDING.value,
-                        PublicationTarget.next_attempt_at < before,
+                        or_(
+                            PublicationTarget.next_attempt_at < before,
+                            and_(PublicationTarget.next_attempt_at.is_(None), PublicationTarget.updated_at < before),
+                        ),
                     ),
                     and_(
                         PublicationTarget.status == TargetStatus.UNKNOWN.value,
@@ -292,3 +309,37 @@ class SqlPublicationRepository(SqlPublishingRepository):
             .execution_options(**FRESH_ROWS)
         )
         return {account.id: account for account in await self._session.scalars(statement)}
+
+    async def user_is_active(self, user_id: UUID) -> bool:
+        statement = select(User.id).where(User.id == user_id, User.deleted_at.is_(None))
+        return await self._session.scalar(statement) is not None
+
+    async def open_publications(self, user_id: UUID) -> list[Publication]:
+        open_statuses = (
+            PublicationStatus.DRAFT.value,
+            PublicationStatus.SCHEDULED.value,
+            PublicationStatus.PUBLISHING.value,
+        )
+        statement = (
+            select(Publication)
+            .where(Publication.user_id == user_id, Publication.status.in_(open_statuses))
+            .order_by(Publication.created_at, Publication.id)
+            .execution_options(**FRESH_ROWS)
+        )
+        return list(await self._session.scalars(statement))
+
+    async def publications_of_job(self, user_id: UUID, job_id: UUID) -> list[Publication]:
+        statement = (
+            select(Publication)
+            .where(Publication.user_id == user_id, Publication.job_id == job_id)
+            .order_by(Publication.created_at, Publication.id)
+            .with_for_update()
+            .execution_options(**FRESH_ROWS)
+        )
+        return list(await self._session.scalars(statement))
+
+    async def delete_publication(self, user_id: UUID, publication_id: UUID) -> None:
+        await self._session.execute(
+            delete(Publication).where(Publication.id == publication_id, Publication.user_id == user_id)
+        )
+        await self._session.flush()

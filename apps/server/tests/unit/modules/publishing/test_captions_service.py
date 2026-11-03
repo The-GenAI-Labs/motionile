@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 import pytest
 from tests.fakes.captions import FakeEngine, FakeMaterials, scripted
 from tests.fakes.publishing import OTHER, USER, PublishingWorld, make_spec
+from tests.unit.modules.publishing.engine_support import ScopedOwnership
 
 from motionile.engine.ai.articles import VIDEO_PLACEHOLDER, VIDEO_PLACEHOLDER_HTML, ArticleOutput
 from motionile.engine.ai.captions import CaptionOutput
@@ -57,7 +58,7 @@ def world_with(*specs: Platform) -> PublishingWorld:
 
 def build(world: PublishingWorld, engine: FakeEngine) -> tuple[CaptionService, ArticleService, FakeMaterials]:
     materials = FakeMaterials(owner=USER)
-    deps = PostDeps(world.transaction, world.store, materials, engine)
+    deps = PostDeps(world.transaction, world.store, materials, engine, ScopedOwnership(allow_all=True))
     return CaptionService(deps), ArticleService(deps), materials
 
 

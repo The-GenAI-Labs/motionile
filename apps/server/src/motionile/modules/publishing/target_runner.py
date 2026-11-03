@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.errors import AppError
 from motionile.modules.media import Aspect, RenditionFile
+from motionile.modules.publishing.article_embed import place_video
 from motionile.modules.publishing.checkpoints import (
     STARTED_KEY,
     UPLOAD_KEY,
@@ -16,6 +17,7 @@ from motionile.modules.publishing.checkpoints import (
     Embed,
     embed_of,
     render_id_of,
+    render_started,
     started_at_of,
     upload_handle_of,
     warning_codes,
@@ -59,6 +61,7 @@ from motionile.modules.publishing.providers import (
 from motionile.modules.publishing.publication_repository import PublicationStore
 from motionile.modules.publishing.publication_support import PublicationDeps, announce
 from motionile.modules.publishing.runtime import PublishingLimits
+from motionile.modules.publishing.target_credits import RELEASED_VALUES
 from motionile.modules.publishing.transitions import move_target, patch_target
 
 logger = structlog.get_logger(__name__)
@@ -66,11 +69,13 @@ logger = structlog.get_logger(__name__)
 MAX_BACKOFF: Final = timedelta(hours=1)
 RENDER_POLL: Final = timedelta(seconds=10)
 MAX_DEFERS: Final = 48
+MAX_DEFER_WAIT: Final = timedelta(days=1)
 MAX_ERROR_CHARS: Final = 2_000
 FALLBACK_WAIT: Final = timedelta(minutes=15)
 CODE_PATTERN: Final = re.compile(r"^[a-z][a-z0-9_]{1,59}$")
 UNEXPECTED_CODE: Final = "publishing_failed"
 SESSION_EXPIRED_CODE: Final = "upload_session_expired"
+USER_DELETED_CODE: Final = "user_deleted"
 INTERRUPTED: Final = ClassifiedError(
     ErrorClass.TRANSIENT,
     "worker_interrupted",
@@ -92,6 +97,7 @@ class RunnerDeps:
 @dataclass(frozen=True, slots=True)
 class Waiting:
     render_id: UUID
+    started: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,11 +186,7 @@ class TargetRunner:
             if loaded is None:
                 return None
             publication, target = loaded
-            status = TargetStatus(target.status)
-            if status is TargetStatus.PUBLISHING:
-                await self._mark_unknown(session, store, user_id, publication, target, INTERRUPTED)
-                return None
-            if status not in {TargetStatus.PENDING, TargetStatus.UPLOADING}:
+            if not await self._admit(session, store, user_id, publication, target):
                 return None
             spec = await store.get_spec(target.platform)
             if spec is None:
@@ -194,6 +196,36 @@ class TargetRunner:
             if dependencies is None:
                 return None
             return await self._plan(session, store, user_id, publication, target, spec, dependencies)
+
+    async def _admit(
+        self,
+        session: AsyncSession,
+        store: PublicationStore,
+        user_id: UUID,
+        publication: Publication,
+        target: PublicationTarget,
+    ) -> bool:
+        status = TargetStatus(target.status)
+        if status is TargetStatus.PUBLISHING:
+            await self._mark_unknown(session, store, user_id, publication, target, INTERRUPTED)
+            return False
+        if status not in {TargetStatus.PENDING, TargetStatus.UPLOADING}:
+            return False
+        if await store.user_is_active(user_id):
+            return True
+        await self._deps.base.credits.release(session, user_id, target)
+        stopped = await move_target(
+            store,
+            user_id,
+            target,
+            TargetStatus.CANCELLED if status is TargetStatus.PENDING else TargetStatus.FAILED,
+            last_error_code=USER_DELETED_CODE,
+            error_class=ErrorClass.REJECTED.value,
+            **RELEASED_VALUES,
+        )
+        if stopped is not None:
+            await self._concluder.conclude(session, user_id, publication, stopped)
+        return False
 
     @staticmethod
     async def _load_running(
@@ -320,7 +352,7 @@ class TargetRunner:
             started = await media.start_aspect_render(session, user_id, job_render_id, Aspect(target.aspect))
         except AppError as error:
             return Rejected(safe_code(error.code), str(error.detail or error.title))
-        return Waiting(started)
+        return Waiting(started, started=True)
 
     async def _wait_for_render(  # noqa: PLR0913, PLR0917
         self,
@@ -336,7 +368,11 @@ class TargetRunner:
         state = {
             **target.state,
             "stage": "rendering",
-            "render": {"renderId": str(waiting.render_id), "aspect": target.aspect},
+            "render": {
+                "renderId": str(waiting.render_id),
+                "aspect": target.aspect,
+                "started": waiting.started or render_started(target.state),
+            },
         }
         updated = await patch_target(
             store,
@@ -510,6 +546,11 @@ class TargetRunner:
             pull_ttl=provider.config.pull_url_ttl if platform in PULL_URL_PLATFORMS else None,
             with_video=is_video,
         )
+        article = dict(target.article) if target.article is not None else None
+        embed_url = plan.embed.url
+        if article is not None:
+            article, placed = place_video(article, platform, embed_url, target.settings)
+            embed_url = None if placed else embed_url
         return PublishRequest(
             target_id=target.id,
             title=target.title,
@@ -519,8 +560,8 @@ class TargetRunner:
             thumbnail=bundle.thumbnail,
             subtitles=bundle.subtitles,
             settings=dict(target.settings),
-            article=dict(target.article) if target.article is not None else None,
-            embed_url=plan.embed.url,
+            article=article,
+            embed_url=embed_url,
             canonical_url=plan.embed.canonical_url,
         )
 
@@ -595,15 +636,10 @@ class TargetRunner:
             )
             if published is None:
                 return
-            charged = await base.credits.commit(session, plan.user_id, published)
+            settlement = await base.credits.settle(session, plan.user_id, published)
             settled = (
                 await patch_target(
-                    store,
-                    plan.user_id,
-                    published,
-                    {TargetStatus.PUBLISHED},
-                    credits_charged=charged,
-                    reservation_id=None,
+                    store, plan.user_id, published, {TargetStatus.PUBLISHED}, **settlement.values(published)
                 )
                 or published
             )
@@ -647,7 +683,7 @@ class TargetRunner:
                 last_error_code=safe_code(classified.code),
                 error_class=classified.error_class.value,
                 next_attempt_at=None,
-                reservation_id=None,
+                **RELEASED_VALUES,
             )
             if failed is None:
                 return
@@ -679,13 +715,16 @@ class TargetRunner:
                     last_error=classified.message[:MAX_ERROR_CHARS],
                     last_error_code=safe_code(classified.code),
                     error_class=classified.error_class.value,
-                    reservation_id=None,
+                    **RELEASED_VALUES,
                 )
                 if failed is not None:
                     await self._concluder.conclude(session, plan.user_id, publication, failed)
                 return
             now = base.clock.now()
+            wait = min(wait, MAX_DEFER_WAIT)
             retry_at = now + wait
+            extension = await base.credits.extend(session, plan.user_id, target, wait)
+            kept = extension.state if extension is not None else target.state
             moved = await move_target(
                 store,
                 plan.user_id,
@@ -697,10 +736,11 @@ class TargetRunner:
                 last_error_code=safe_code(classified.code),
                 error_class=classified.error_class.value,
                 state={
-                    **{key: value for key, value in target.state.items() if key not in drop},
+                    **{key: value for key, value in kept.items() if key not in drop},
                     "defers": defers,
                     "stage": "waiting",
                 },
+                **({"reservation_id": extension.reservation_id} if extension is not None else {}),
             )
             if moved is None:
                 return
@@ -766,9 +806,9 @@ class TargetRunner:
             error_class=ErrorClass.TRANSIENT.value
             if rejected.code == "rendition_failed"
             else ErrorClass.REJECTED.value,
-            reservation_id=None,
             next_attempt_at=None,
             state=kept,
+            **RELEASED_VALUES,
         )
         if failed is not None:
             await self._concluder.conclude(session, user_id, publication, failed)

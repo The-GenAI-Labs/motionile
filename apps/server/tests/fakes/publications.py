@@ -79,6 +79,7 @@ class PublicationsWorld(PublishingWorld):
     clock: FrozenClock = field(default_factory=lambda: FrozenClock(EPOCH))
     publications: dict[UUID, Publication] = field(default_factory=dict[UUID, Publication])
     targets: dict[UUID, PublicationTarget] = field(default_factory=dict[UUID, PublicationTarget])
+    deleted_users: set[UUID] = field(default_factory=set[UUID])
 
     def publication_store(self, session: AsyncSession) -> "InMemoryPublicationStore":
         return InMemoryPublicationStore(self, session)
@@ -191,7 +192,10 @@ class InMemoryPublicationStore(InMemoryPublishingStore):
         due = [
             p
             for p in self._w.publications.values()
-            if p.status == PublicationStatus.SCHEDULED.value and p.scheduled_at is not None and p.scheduled_at <= now
+            if p.status == PublicationStatus.SCHEDULED.value
+            and p.scheduled_at is not None
+            and p.scheduled_at <= now
+            and p.user_id not in self._w.deleted_users
         ]
         due.sort(key=lambda p: (p.scheduled_at or now, p.id))
         return [DuePublication(p.user_id, p.id) for p in due[:limit]]
@@ -205,10 +209,9 @@ class InMemoryPublicationStore(InMemoryPublishingStore):
             late_work = status in {TargetStatus.UPLOADING, TargetStatus.PUBLISHING} and (
                 target.last_attempt_at is not None and target.last_attempt_at < before
             )
-            late_wait = (
-                status is TargetStatus.PENDING
-                and target.next_attempt_at is not None
-                and target.next_attempt_at < before
+            idle = target.next_attempt_at is None and target.updated_at < before
+            late_wait = status is TargetStatus.PENDING and (
+                idle or (target.next_attempt_at is not None and target.next_attempt_at < before)
             )
             late_unknown = (
                 status is TargetStatus.UNKNOWN
@@ -230,6 +233,25 @@ class InMemoryPublicationStore(InMemoryPublishingStore):
             if render_id is not None and render_id not in found:
                 found.append(render_id)
         return found
+
+    async def user_is_active(self, user_id: UUID) -> bool:
+        return user_id not in self._w.deleted_users
+
+    async def open_publications(self, user_id: UUID) -> list[Publication]:
+        wanted = {"draft", "scheduled", "publishing"}
+        rows = [p for p in self._w.publications.values() if p.user_id == user_id and p.status in wanted]
+        return sorted(rows, key=lambda p: (p.created_at, p.id))
+
+    async def publications_of_job(self, user_id: UUID, job_id: UUID) -> list[Publication]:
+        rows = [p for p in self._w.publications.values() if p.user_id == user_id and p.job_id == job_id]
+        return sorted(rows, key=lambda p: (p.created_at, p.id))
+
+    async def delete_publication(self, user_id: UUID, publication_id: UUID) -> None:
+        if self._owned(user_id, publication_id) is None:
+            return
+        del self._w.publications[publication_id]
+        for target_id in [t.id for t in self._w.targets.values() if t.publication_id == publication_id]:
+            del self._w.targets[target_id]
 
     async def accounts_by_ids(self, user_id: UUID, account_ids: Collection[UUID]) -> dict[UUID, ConnectedAccount]:
         return {

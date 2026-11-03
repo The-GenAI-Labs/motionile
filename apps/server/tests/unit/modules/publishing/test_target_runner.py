@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 from tests.fakes.publications import OTHER_USER, PublicationRig, make_rig
 from tests.fakes.publishing import USER, provider_config_for
-from tests.unit.modules.publishing.engine_support import create, funded_rig
+from tests.unit.modules.publishing.engine_support import create, funded_rig, started
 
 from motionile.core.errors import AppError
 from motionile.modules.media import Aspect, RenderOptionsInvalidError
@@ -31,24 +31,6 @@ SESSION_LOST = ProviderCallError("session gone", status_code=404)
 
 class WorkerKilled(BaseException):
     pass
-
-
-async def started(
-    platforms: tuple[Platform, ...] = (Platform.YOUTUBE,),
-    *,
-    prices: dict[Platform, int] | None = None,
-    aspects: tuple[Aspect, ...] = (Aspect.LANDSCAPE,),
-    aspect: str = "16:9",
-    **fields: Any,
-) -> tuple[PublicationRig, PublicationView]:
-    rig = await funded_rig(platforms, 1_000)
-    rig.runtime.credits.update(prices or {})
-    job = rig.add_job(aspects=aspects)
-    accounts = [rig.add_account(platform) for platform in platforms]
-    view = await create(rig, job, accounts, aspect=aspect, **fields)
-    published = await rig.flow.publish(USER, view.id)
-    rig.script.calls.clear()
-    return rig, published
 
 
 def target_of(view: PublicationView, platform: Platform = Platform.YOUTUBE) -> UUID:
@@ -443,7 +425,7 @@ async def test_a_missing_aspect_is_rendered_once_for_every_target_that_needs_it(
         aspect="9:16",
     )
     reserved = sorted(target.credits_reserved for target in view.targets)
-    assert reserved == [1, 6]
+    assert reserved == [6, 6]
 
     await rig.pump()
 

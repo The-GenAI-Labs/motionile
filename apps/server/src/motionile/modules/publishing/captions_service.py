@@ -2,7 +2,8 @@ import asyncio
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Protocol
+from uuid import UUID
 
 from pydantic import JsonValue
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,8 +25,9 @@ from motionile.modules.publishing.captions_limits import instructions_of, limits
 from motionile.modules.publishing.captions_llm import PostEngine
 from motionile.modules.publishing.captions_material import JobRef, MaterialSource
 from motionile.modules.publishing.domain import ContentKind, Platform
-from motionile.modules.publishing.exceptions import PlatformSpecNotFoundError
+from motionile.modules.publishing.exceptions import PlatformSpecNotFoundError, PublicationNotFoundError
 from motionile.modules.publishing.models import PlatformSpec
+from motionile.modules.publishing.publication_repository import PublicationStore
 from motionile.modules.publishing.repository import PublishingStore
 
 CAPTION_CALL: Final = "captions"
@@ -35,12 +37,26 @@ type Transaction = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 type StoreFactory = Callable[[AsyncSession], PublishingStore]
 
 
+class PublicationOwnership(Protocol):
+    async def owns(self, session: AsyncSession, user_id: UUID, job_id: UUID, publication_id: UUID) -> bool: ...
+
+
+class RepositoryOwnership:
+    def __init__(self, store_factory: Callable[[AsyncSession], PublicationStore]) -> None:
+        self._store_factory = store_factory
+
+    async def owns(self, session: AsyncSession, user_id: UUID, job_id: UUID, publication_id: UUID) -> bool:
+        publication = await self._store_factory(session).get_publication(user_id, publication_id)
+        return publication is not None and publication.job_id == job_id
+
+
 @dataclass(frozen=True, slots=True)
 class PostDeps:
     transaction: Transaction
     store_factory: StoreFactory
     materials: MaterialSource
     engine: PostEngine
+    publications: PublicationOwnership | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +77,11 @@ def call_context(job: JobRef, kind: str, stage: str, platform: Platform) -> Call
 
 async def load_inputs(deps: PostDeps, job: JobRef, platform: Platform) -> PostInputs:
     async with deps.transaction() as session:
+        if job.publication_id is not None and not (
+            deps.publications is not None
+            and await deps.publications.owns(session, job.user_id, job.job_id, job.publication_id)
+        ):
+            raise PublicationNotFoundError
         material = await deps.materials.load(session, job)
         spec = await deps.store_factory(session).get_spec(platform.value)
     if spec is None:

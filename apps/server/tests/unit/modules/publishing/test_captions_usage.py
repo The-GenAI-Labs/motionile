@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -74,10 +74,12 @@ def test_the_key_is_stable_per_call_and_different_between_calls() -> None:
     assert len(usage_key("a")) <= 120
 
 
-async def test_the_ledger_does_not_charge_credits_or_count_against_the_job_budget(
-    recorded: list[UsageEntry],
-) -> None:
-    ledger = PostUsageLedger(transaction, uuid4())
+async def test_the_ledger_does_not_charge_credits(recorded: list[UsageEntry]) -> None:
+    async def none_used(session: AsyncSession, job_id: UUID) -> int:
+        del session, job_id
+        return 0
+
+    ledger = PostUsageLedger(transaction, uuid4(), none_used)
 
     assert await ledger.tokens_used(uuid4()) == 0
     await ledger.record(CallContext(uuid4(), uuid4(), CAPTION_STAGE, "k"), LlmTask.CAPTION, USAGE)

@@ -205,7 +205,7 @@ async def retry_publication_target(  # noqa: PLR0913, PLR0917
     response_model=PublicationView,
     status_code=status.HTTP_200_OK,
     summary="Settle a target with an unknown outcome: mark it published with its link, or retry it",
-    dependencies=WRITE_LIMIT,
+    dependencies=PUBLISH_LIMIT,
     responses=problem_responses(402, 404, 409, 422),
 )
 async def resolve_publication_target(  # noqa: PLR0913, PLR0917

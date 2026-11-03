@@ -52,6 +52,10 @@ def as_integer(key: str, value: SettingValue) -> int:
     return value
 
 
+def credits_value(platform: Platform, raw: SettingValue) -> int:
+    return max(as_integer(credits_key(platform), raw), 0)
+
+
 def as_boolean(key: str, value: SettingValue) -> bool:
     if not isinstance(value, bool):
         raise TypeError(f"setting {key} is not a boolean")
@@ -98,6 +102,6 @@ class PlatformPublishingRuntime:
     async def credits_for(self, session: AsyncSession, platforms: Iterable[Platform]) -> dict[Platform, int]:
         settings = PlatformService(session, self._redis)
         return {
-            platform: as_integer(credits_key(platform), await settings.setting_value(credits_key(platform)))
+            platform: credits_value(platform, await settings.setting_value(credits_key(platform)))
             for platform in set(platforms)
         }

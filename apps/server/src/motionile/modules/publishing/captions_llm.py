@@ -4,6 +4,7 @@ from contextlib import AbstractAsyncContextManager
 from typing import Final, Protocol
 from uuid import UUID
 
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.engine.ai.articles import ArticleGenerator
@@ -12,7 +13,7 @@ from motionile.engine.ai.guardrails import InputGuard
 from motionile.engine.ai.llm.models import CallContext, LlmClient, LlmTask, LlmUsage, RoutingConfig, UsageLedger
 from motionile.engine.ai.llm.routing import parse_routing
 from motionile.engine.ai.ports import PromptStore
-from motionile.modules.credits import UsageEntry, record_usage
+from motionile.modules.credits import UsageEntry, UsageRecord, record_usage
 from motionile.modules.platform import SettingValue
 
 KEY_PREFIX: Final = "post:"
@@ -20,6 +21,7 @@ KEY_PREFIX: Final = "post:"
 type SettingRead = Callable[[str], Awaitable[SettingValue]]
 type Transaction = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 type ClientBuilder = Callable[[UsageLedger], LlmClient]
+type TokenCounter = Callable[[AsyncSession, UUID], Awaitable[int]]
 
 
 class PostEngine(Protocol):
@@ -50,14 +52,22 @@ class SettingsBudgetProvider:
         return value
 
 
+async def post_tokens_used(session: AsyncSession, job_id: UUID) -> int:
+    statement = select(func.coalesce(func.sum(UsageRecord.input_tokens + UsageRecord.output_tokens), 0)).where(
+        UsageRecord.job_id == job_id, UsageRecord.idempotency_key.like(f"{KEY_PREFIX}%")
+    )
+    return int(await session.scalar(statement) or 0)
+
+
 def usage_key(call_key: str) -> str:
     return KEY_PREFIX + hashlib.sha256(call_key.encode("utf-8")).hexdigest()
 
 
 class PostUsageLedger:
-    def __init__(self, transaction: Transaction, publication_id: UUID | None) -> None:
+    def __init__(self, transaction: Transaction, publication_id: UUID | None, used: TokenCounter | None = None) -> None:
         self._transaction = transaction
         self._publication_id = publication_id
+        self._used = used or post_tokens_used
 
     async def record(self, context: CallContext, task: LlmTask, usage: LlmUsage) -> None:
         del task
@@ -77,8 +87,8 @@ class PostUsageLedger:
             await record_usage(session, entry)
 
     async def tokens_used(self, job_id: UUID) -> int:
-        del job_id
-        return 0
+        async with self._transaction() as session:
+            return await self._used(session, job_id)
 
 
 class LlmPostEngine:

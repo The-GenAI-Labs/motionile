@@ -72,7 +72,7 @@ EXPECTED: dict[tuple[str, str], tuple[str, int, str, bool]] = {
     ("POST", "/publications/{publication_id}/targets/{target_id}/resolve"): (
         "publications_resolve_publication_target",
         200,
-        "rate_limit_publishing_write",
+        "rate_limit_publishing_publish",
         True,
     ),
     ("GET", "/publications/{publication_id}/events"): (

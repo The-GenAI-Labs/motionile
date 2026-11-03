@@ -12,8 +12,9 @@ from motionile.modules.generation import (
 from motionile.modules.knowledge import knowledge_service_for
 from motionile.modules.publishing.captions_llm import LlmPostEngine, SettingsBudgetProvider, SettingsRoutingProvider
 from motionile.modules.publishing.captions_material import GenerationMaterialSource
-from motionile.modules.publishing.captions_service import ArticleService, CaptionService, PostDeps
+from motionile.modules.publishing.captions_service import ArticleService, CaptionService, PostDeps, RepositoryOwnership
 from motionile.modules.publishing.job_catalog import GenerationJobCatalog
+from motionile.modules.publishing.publication_repository import SqlPublicationRepository
 from motionile.modules.publishing.repository import SqlPublishingRepository
 
 DEPS_KEY = "publishing.post_deps"
@@ -53,6 +54,7 @@ def post_deps_for(resources: Resources) -> PostDeps:
                 GenerationJobCatalog(generation), generation, knowledge_service_for(resources)
             ),
             engine=post_engine_for(resources),
+            publications=RepositoryOwnership(SqlPublicationRepository),
         )
 
     return resources.shared_instance(DEPS_KEY, build)

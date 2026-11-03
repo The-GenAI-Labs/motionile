@@ -176,6 +176,14 @@ class PublicationInsufficientCreditsError(AppError):
         )
 
 
+class JobHasActivePublicationError(ConflictError):
+    default_code = "job_has_active_publication"
+    title = "The video is being published"
+
+    def __init__(self) -> None:
+        super().__init__("Cancel or wait for the scheduled or running publication before deleting this video.")
+
+
 class TargetNotRetryableError(ConflictError):
     default_code = "target_not_retryable"
     title = "This target cannot be retried now"

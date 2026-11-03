@@ -22,6 +22,7 @@ captions_router = APIRouter(
     responses=problem_responses(status.HTTP_401_UNAUTHORIZED),
 )
 GENERATE_LIMIT = [Depends(rate_limit("publishing.generate"))]
+RENDER_LIMIT = [Depends(rate_limit("publishing.render"))]
 
 
 @captions_router.post(
@@ -36,7 +37,10 @@ async def generate_caption(
     body: CaptionGenerateRequest, user_id: CurrentUserIdDep, service: CaptionServiceDep
 ) -> CaptionDraftView:
     draft = await service.generate(
-        JobRef(user_id, body.job_id), body.platform, {"tone": body.tone} if body.tone else None, body.instructions
+        JobRef(user_id, body.job_id, body.publication_id),
+        body.platform,
+        {"tone": body.tone} if body.tone else None,
+        body.instructions,
     )
     return CaptionDraftView.of(draft)
 
@@ -52,7 +56,9 @@ async def generate_caption(
 async def generate_article(
     body: ArticleGenerateRequest, user_id: CurrentUserIdDep, service: ArticleServiceDep
 ) -> ArticleDraftView:
-    draft = await service.generate(JobRef(user_id, body.job_id), body.platform, body.instructions, tone=body.tone)
+    draft = await service.generate(
+        JobRef(user_id, body.job_id, body.publication_id), body.platform, body.instructions, tone=body.tone
+    )
     return ArticleDraftView.of(draft)
 
 
@@ -61,6 +67,7 @@ async def generate_article(
     response_model=ArticleHtmlView,
     status_code=status.HTTP_200_OK,
     summary="Render edited article Markdown to sanitized HTML",
+    dependencies=RENDER_LIMIT,
     responses=problem_responses(422),
 )
 async def render_article(

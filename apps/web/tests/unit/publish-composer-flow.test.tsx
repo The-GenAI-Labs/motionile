@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { configure, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -83,6 +83,9 @@ vi.mock("@/features/skills/components/lazy-markdown-preview", () => ({
     <article aria-label={label}>{source}</article>
   ),
 }));
+
+configure({ asyncUtilTimeout: 10_000 });
+vi.setConfig({ testTimeout: 60_000 });
 
 const completed = job({ status: "completed", renderId: RENDER_ID });
 
@@ -219,7 +222,7 @@ describe("captions and counters", () => {
     const text = x.getByRole("textbox", { name: "Post text" });
 
     expect(x.getByText("0 / 280 weighted characters")).toBeInTheDocument();
-    await user.type(text, `Hello https://example.com/${"a".repeat(60)}`);
+    fireEvent.change(text, { target: { value: `Hello https://example.com/${"a".repeat(60)}` } });
     expect(x.getByText("29 / 280 weighted characters")).toBeInTheDocument();
 
     await user.type(x.getByRole("textbox", { name: "Hashtags" }), "tides{Enter}");

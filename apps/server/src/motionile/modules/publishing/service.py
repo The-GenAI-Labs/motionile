@@ -1,7 +1,7 @@
 import re
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
-from datetime import timedelta
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
 
@@ -253,7 +253,7 @@ class AccountsService:
     async def validate_account(self, user_id: UUID, account_id: UUID) -> AccountView:
         loaded = await self._load(user_id, account_id)
         if self._token_expired(loaded.context.tokens):
-            await self.refresh_account(user_id, account_id)
+            await self.refresh_account(user_id, account_id, observed_expiry=loaded.context.tokens.expires_at)
             loaded = await self._load(user_id, account_id)
         provider = self._provider_for(loaded.platform, loaded.variant)
         try:
@@ -279,7 +279,7 @@ class AccountsService:
             raise AccountNeedsReconnectError
         if not self._token_expiring(loaded.context.tokens):
             return loaded
-        outcome = await self.refresh_account(user_id, account_id)
+        outcome = await self.refresh_account(user_id, account_id, observed_expiry=loaded.context.tokens.expires_at)
         if outcome == "expired":
             raise AccountNeedsReconnectError
         reloaded = await self._load(user_id, account_id)
@@ -340,20 +340,39 @@ class AccountsService:
             expired += outcome == "expired"
         return RefreshReport(refreshed=refreshed, failed=failed, expired=expired)
 
-    async def refresh_account(self, user_id: UUID, account_id: UUID) -> Literal["refreshed", "failed", "expired"]:
-        loaded = await self._load(user_id, account_id)
-        provider = self._provider_for(loaded.platform, loaded.variant)
-        try:
-            tokens = await provider.refresh(loaded.context)
-        except Exception as error:
-            classified = provider.classify_error(error, Stage.REFRESH)
-            if classified.error_class in {ErrorClass.AUTH, ErrorClass.REJECTED, ErrorClass.VALIDATION}:
-                await self._mark_unusable(user_id, account_id, AccountStatus.EXPIRED, classified.code)
-                return "expired"
-            await self._note_refresh_failure(user_id, account_id, classified.code)
-            return "failed"
-        await self._store_tokens(user_id, account_id, tokens)
-        return "refreshed"
+    async def refresh_account(
+        self, user_id: UUID, account_id: UUID, *, observed_expiry: datetime | None = None
+    ) -> Literal["refreshed", "failed", "expired"]:
+        async with self._transaction() as session:
+            store = self._store_factory(session)
+            account = await self._require_live(store, user_id, account_id)
+            loaded = await self._open(store, user_id, account)
+            current = loaded.context.tokens
+            if observed_expiry is not None and current.expires_at != observed_expiry:
+                return "refreshed"
+            provider = self._provider_for(loaded.platform, loaded.variant)
+            try:
+                renewed = await provider.refresh(loaded.context)
+            except Exception as error:
+                classified = provider.classify_error(error, Stage.REFRESH)
+                if classified.error_class in {ErrorClass.AUTH, ErrorClass.REJECTED, ErrorClass.VALIDATION}:
+                    await self._flag_unusable(session, store, account, AccountStatus.EXPIRED, classified.code)
+                    return "expired"
+                account.refresh_failures += 1
+                account.last_error = classified.code[:MAX_LAST_ERROR_CHARS]
+                await store.save_account(account)
+                return "failed"
+            kept = (
+                renewed if renewed.refresh_token is not None else replace(renewed, refresh_token=current.refresh_token)
+            )
+            await store.put_credentials(account.id, self._vault.seal(account.id, kept))
+            account.token_expires_at = kept.expires_at
+            account.refresh_failures = 0
+            account.last_error = None
+            if kept.scopes:
+                account.scopes = list(kept.scopes)
+            await store.save_account(account)
+            return "refreshed"
 
     async def _prepare(
         self, user_id: UUID, platform: Platform, variant: str, kind: ConnectionKind
@@ -473,31 +492,33 @@ class AccountsService:
         async with self._transaction() as session:
             store = self._store_factory(session)
             account = await self._require_live(store, user_id, account_id)
-            row = await store.get_credentials(account.id)
-            if row is None:
-                raise CredentialsUnreadableError
-            sealed = sealed_of(row)
-            tokens = self._vault.open(account.id, sealed)
-            if self._vault.needs_rotation(sealed):
-                await store.put_credentials(account.id, self._vault.seal(account.id, tokens))
-            platform = Platform(account.platform)
-            context = AccountContext(
-                account_id=account.id,
-                external_account_id=account.external_account_id,
-                tokens=tokens,
-                account_type=account.account_type,
-                handle=account.handle,
-                scopes=tuple(account.scopes),
-                metadata=dict(account.metadata_),
-            )
-            return LoadedAccount(
-                account.id,
-                user_id,
-                platform,
-                context,
-                str(account.metadata_.get("variant", DEFAULT_VARIANT)),
-                AccountStatus(account.status),
-            )
+            return await self._open(store, user_id, account)
+
+    async def _open(self, store: PublishingStore, user_id: UUID, account: ConnectedAccount) -> LoadedAccount:
+        row = await store.get_credentials(account.id)
+        if row is None:
+            raise CredentialsUnreadableError
+        sealed = sealed_of(row)
+        tokens = self._vault.open(account.id, sealed)
+        if self._vault.needs_rotation(sealed):
+            await store.put_credentials(account.id, self._vault.seal(account.id, tokens))
+        context = AccountContext(
+            account_id=account.id,
+            external_account_id=account.external_account_id,
+            tokens=tokens,
+            account_type=account.account_type,
+            handle=account.handle,
+            scopes=tuple(account.scopes),
+            metadata=dict(account.metadata_),
+        )
+        return LoadedAccount(
+            account.id,
+            user_id,
+            Platform(account.platform),
+            context,
+            str(account.metadata_.get("variant", DEFAULT_VARIANT)),
+            AccountStatus(account.status),
+        )
 
     async def _require_known(self, store: PublishingStore, user_id: UUID, account_id: UUID) -> ConnectedAccount:
         account = await store.get_account(user_id, account_id, lock=True)
@@ -544,38 +565,23 @@ class AccountsService:
         async with self._transaction() as session:
             store = self._store_factory(session)
             account = await self._require_known(store, user_id, account_id)
-            if account.status == AccountStatus.DISCONNECTED.value:
-                return
-            account.status = status.value
-            account.last_error = code[:MAX_LAST_ERROR_CHARS]
-            account.last_validated_at = self._clock.now()
-            await store.save_account(account)
-            self._publish_event(
-                session,
-                AccountNeedsReconnect(
-                    user_id=user_id, account_id=account.id, platform=account.platform, status=status.value
-                ),
-            )
+            await self._flag_unusable(session, store, account, status, code)
 
-    async def _note_refresh_failure(self, user_id: UUID, account_id: UUID, code: str) -> None:
-        async with self._transaction() as session:
-            store = self._store_factory(session)
-            account = await self._require_known(store, user_id, account_id)
-            account.refresh_failures += 1
-            account.last_error = code[:MAX_LAST_ERROR_CHARS]
-            await store.save_account(account)
-
-    async def _store_tokens(self, user_id: UUID, account_id: UUID, tokens: TokenSet) -> None:
-        async with self._transaction() as session:
-            store = self._store_factory(session)
-            account = await self._require_live(store, user_id, account_id)
-            await store.put_credentials(account.id, self._vault.seal(account.id, tokens))
-            account.token_expires_at = tokens.expires_at
-            account.refresh_failures = 0
-            account.last_error = None
-            if tokens.scopes:
-                account.scopes = list(tokens.scopes)
-            await store.save_account(account)
+    async def _flag_unusable(
+        self, session: AsyncSession, store: PublishingStore, account: ConnectedAccount, status: AccountStatus, code: str
+    ) -> None:
+        if account.status == AccountStatus.DISCONNECTED.value:
+            return
+        account.status = status.value
+        account.last_error = code[:MAX_LAST_ERROR_CHARS]
+        account.last_validated_at = self._clock.now()
+        await store.save_account(account)
+        self._publish_event(
+            session,
+            AccountNeedsReconnect(
+                user_id=account.user_id, account_id=account.id, platform=account.platform, status=status.value
+            ),
+        )
 
     async def _revoke_best_effort(self, user_id: UUID, account_id: UUID) -> bool:
         try:

@@ -43,15 +43,18 @@ INVALID_KEY = "invalid"
 @dataclass(slots=True)
 class FakeScript:
     identities: list[AccountIdentity] = field(default_factory=list[AccountIdentity])
-    failures: dict[Stage, deque[Exception]] = field(default_factory=dict[Stage, deque[Exception]])
+    failures: dict[Stage, deque[BaseException]] = field(default_factory=dict[Stage, deque[BaseException]])
     status: StatusResult = field(default_factory=lambda: StatusResult(PostState.NOT_FOUND))
     limits: ProviderLimits = field(default_factory=ProviderLimits)
     now: datetime = FAKE_NOW
     selects_account: bool = False
     calls: list[Stage] = field(default_factory=list[Stage])
     revoked: list[str] = field(default_factory=list[str])
+    requests: list[PublishRequest] = field(default_factory=list[PublishRequest])
+    handles: list[UploadHandle] = field(default_factory=list[UploadHandle])
+    queries: list[StatusQuery] = field(default_factory=list[StatusQuery])
 
-    def fail_next(self, stage: Stage, error: Exception) -> None:
+    def fail_next(self, stage: Stage, error: BaseException) -> None:
         self.failures.setdefault(stage, deque()).append(error)
 
     def enter(self, stage: Stage) -> None:
@@ -144,6 +147,7 @@ class FakeProvider(OAuthPublisherProvider):
     ) -> UploadHandle:
         del context
         self.script.enter(Stage.UPLOAD)
+        self.script.handles.append(handle)
         size = request.video.size_bytes if request.video is not None else 0
         finished = UploadHandle(state=handle.state, bytes_sent=size, completed=True)
         await sink.save(finished)
@@ -151,6 +155,7 @@ class FakeProvider(OAuthPublisherProvider):
 
     async def publish(self, context: AccountContext, handle: UploadHandle, request: PublishRequest) -> PublishResult:
         del handle
+        self.script.requests.append(request)
         self.script.enter(Stage.PUBLISH)
         post_id = f"fake-{request.target_id}"
         return PublishResult(
@@ -158,7 +163,8 @@ class FakeProvider(OAuthPublisherProvider):
         )
 
     async def fetch_status(self, context: AccountContext, query: StatusQuery) -> StatusResult:
-        del context, query
+        del context
+        self.script.queries.append(query)
         self.script.enter(Stage.FETCH_STATUS)
         return self.script.status
 

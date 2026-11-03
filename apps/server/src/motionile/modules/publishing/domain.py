@@ -100,6 +100,13 @@ API_KEY_PLATFORMS: frozenset[Platform] = frozenset(
 ARTICLE_PLATFORMS: frozenset[Platform] = frozenset(
     {Platform.BLOGGER, Platform.DEVTO, Platform.HASHNODE, Platform.WORDPRESS, Platform.GHOST}
 )
+PULL_URL_PLATFORMS: frozenset[Platform] = frozenset(
+    {Platform.INSTAGRAM, Platform.THREADS, Platform.FACEBOOK, Platform.TIKTOK}
+)
+EMBEDDABLE_VIDEO_PLATFORMS: frozenset[Platform] = frozenset({Platform.YOUTUBE})
+DEFAULT_EMBED_PLATFORM = Platform.YOUTUBE
+TARGET_CREDIT_REF_TYPE = "publication_target"
+MAX_AUTO_RECONCILES = 2
 PLATFORM_FLAG_PREFIX = "publishing."
 GLOBAL_PUBLISHING_FLAG = "publishing.enabled"
 RECONNECT_STATUSES: frozenset[AccountStatus] = frozenset(

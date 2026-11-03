@@ -1,3 +1,5 @@
+from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Protocol
 from uuid import UUID
@@ -6,9 +8,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.redis import RedisStore
 from motionile.modules.access import resolve_access
-from motionile.modules.platform import PlatformService
+from motionile.modules.platform import PlatformService, SettingValue
+from motionile.modules.publishing.domain import Platform
 
 REFRESH_LEAD_KEY = "publishing.token_refresh_lead_minutes"
+MAX_ATTEMPTS_KEY = "publishing.max_attempts"
+RETRY_BACKOFF_KEY = "publishing.retry_backoff_seconds"
+RECONCILE_DELAY_KEY = "publishing.reconcile_delay_seconds"
+SCHEDULER_ENABLED_KEY = "publishing.scheduler_enabled"
+MAX_SCHEDULE_DAYS_KEY = "publishing.max_schedule_days"
+
+
+def credits_key(platform: Platform) -> str:
+    return f"publishing.credits.{platform.value}"
+
+
+@dataclass(frozen=True, slots=True)
+class PublishingLimits:
+    max_attempts: int
+    retry_backoff: timedelta
+    reconcile_delay: timedelta
+    max_schedule: timedelta
+    scheduler_enabled: bool
 
 
 class FlagGate(Protocol):
@@ -17,6 +38,24 @@ class FlagGate(Protocol):
 
 class PublishingRuntime(Protocol):
     async def refresh_lead(self, session: AsyncSession) -> timedelta: ...
+
+
+class PublicationRuntime(Protocol):
+    async def limits(self, session: AsyncSession) -> PublishingLimits: ...
+
+    async def credits_for(self, session: AsyncSession, platforms: Iterable[Platform]) -> dict[Platform, int]: ...
+
+
+def as_integer(key: str, value: SettingValue) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"setting {key} is not an integer")
+    return value
+
+
+def as_boolean(key: str, value: SettingValue) -> bool:
+    if not isinstance(value, bool):
+        raise TypeError(f"setting {key} is not a boolean")
+    return value
 
 
 class PlatformFlagGate:
@@ -38,6 +77,27 @@ class PlatformPublishingRuntime:
 
     async def refresh_lead(self, session: AsyncSession) -> timedelta:
         value = await PlatformService(session, self._redis).setting_value(REFRESH_LEAD_KEY)
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise TypeError(f"setting {REFRESH_LEAD_KEY} is not an integer")
-        return timedelta(minutes=value)
+        return timedelta(minutes=as_integer(REFRESH_LEAD_KEY, value))
+
+    async def limits(self, session: AsyncSession) -> PublishingLimits:
+        settings = PlatformService(session, self._redis)
+        return PublishingLimits(
+            max_attempts=as_integer(MAX_ATTEMPTS_KEY, await settings.setting_value(MAX_ATTEMPTS_KEY)),
+            retry_backoff=timedelta(
+                seconds=as_integer(RETRY_BACKOFF_KEY, await settings.setting_value(RETRY_BACKOFF_KEY))
+            ),
+            reconcile_delay=timedelta(
+                seconds=as_integer(RECONCILE_DELAY_KEY, await settings.setting_value(RECONCILE_DELAY_KEY))
+            ),
+            max_schedule=timedelta(
+                days=as_integer(MAX_SCHEDULE_DAYS_KEY, await settings.setting_value(MAX_SCHEDULE_DAYS_KEY))
+            ),
+            scheduler_enabled=as_boolean(SCHEDULER_ENABLED_KEY, await settings.setting_value(SCHEDULER_ENABLED_KEY)),
+        )
+
+    async def credits_for(self, session: AsyncSession, platforms: Iterable[Platform]) -> dict[Platform, int]:
+        settings = PlatformService(session, self._redis)
+        return {
+            platform: as_integer(credits_key(platform), await settings.setting_value(credits_key(platform)))
+            for platform in set(platforms)
+        }

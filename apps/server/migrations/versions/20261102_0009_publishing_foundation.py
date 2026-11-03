@@ -65,7 +65,7 @@ def create_platform_specs() -> None:
             "metadata", postgresql.JSONB(astext_type=sa.Text()), server_default=sa.text("'{}'::jsonb"), nullable=False
         ),
         *timestamps(),
-        sa.CheckConstraint("platform ~ '^[a-z][a-z0-9_]{1,39}$'", name=op.f("ck_platform_specs_platform_format")),
+        sa.CheckConstraint("platform ~ '^[a-z][a-z0-9_]{0,39}$'", name=op.f("ck_platform_specs_platform_format")),
         sa.CheckConstraint("char_length(display_name) BETWEEN 1 AND 80", name=op.f("ck_platform_specs_display_name")),
         sa.CheckConstraint("kind IN ('oauth', 'api_key')", name=op.f("ck_platform_specs_kind")),
         sa.CheckConstraint("content_kind IN ('video', 'article')", name=op.f("ck_platform_specs_content_kind")),

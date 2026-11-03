@@ -225,7 +225,7 @@ def test_the_models_agree_with_the_migrated_columns(connection: Connection, tabl
     ("overrides", "constraint"),
     [
         ({"platform": "YouTube"}, "ck_platform_specs_platform_format"),
-        ({"platform": "y"}, "ck_platform_specs_platform_format"),
+        ({"platform": "1x"}, "ck_platform_specs_platform_format"),
         ({"display_name": ""}, "ck_platform_specs_display_name"),
         ({"kind": "password"}, "ck_platform_specs_kind"),
         ({"content_kind": "audio"}, "ck_platform_specs_content_kind"),

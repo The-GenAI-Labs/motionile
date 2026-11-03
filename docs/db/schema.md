@@ -1921,7 +1921,7 @@ Module `publishing` · Phase 11 · Mutable · Seeded, admin-editable
 | `updated_at`            | `timestamptz` | no   | `now()`        |                                                                                                                                             |
 
 - `pk_platform_specs` primary key (`platform`).
-- `ck_platform_specs_platform_format`: `platform ~ '^[a-z][a-z0-9_]{1,39}$'`.
+- `ck_platform_specs_platform_format`: `platform ~ '^[a-z][a-z0-9_]{0,39}$'`.
 - `ck_platform_specs_display_name`: `char_length(display_name) BETWEEN 1 AND 80`.
 - `ck_platform_specs_kind`: `kind IN ('oauth', 'api_key')`; `ck_platform_specs_content_kind`: `content_kind IN ('video', 'article')`.
 - `ck_platform_specs_aspects_valid`: `aspects <@ ARRAY['16:9', '9:16', '1:1']::text[] AND cardinality(aspects) >= 1`.
@@ -1938,27 +1938,27 @@ Module `publishing` · Phase 11 · Mutable · Seeded, admin-editable
 
 Module `publishing` · Phase 11 · Mutable
 
-| Column                | Type          | Null | Default    | Notes                                                                                                              |
-| --------------------- | ------------- | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------ |
-| `id`                  | `uuid`        | no   | -          | UUIDv7                                                                                                             |
-| `user_id`             | `uuid`        | no   | -          |                                                                                                                    |
-| `platform`            | `text`        | no   | -          |                                                                                                                    |
-| `external_account_id` | `text`        | no   | -          | The identifier at the platform; for LinkedIn Pages the organisation URN, for self-hosted blogs the site and author |
+| Column                | Type          | Null | Default    | Notes                                                                                                                                                                                                                                         |
+| --------------------- | ------------- | ---- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | `uuid`        | no   | -          | UUIDv7                                                                                                                                                                                                                                        |
+| `user_id`             | `uuid`        | no   | -          |                                                                                                                                                                                                                                               |
+| `platform`            | `text`        | no   | -          |                                                                                                                                                                                                                                               |
+| `external_account_id` | `text`        | no   | -          | The identifier at the platform; for LinkedIn Pages the organisation URN, for self-hosted blogs the site and author                                                                                                                            |
 | `provider_user_id`    | `text`        | yes  | -          | Added: the platform user who authorized the connection when it differs from the account, for example the Facebook app-scoped user ID behind a Page or Instagram account; Meta deauthorization and data deletion callbacks find accounts by it |
-| `account_type`        | `text`        | yes  | -          | Added: `channel`, `member`, `organization`, `page`, `blog` and so on, so a connector knows which author to post as |
-| `handle`              | `text`        | yes  | -          |                                                                                                                    |
-| `display_name`        | `text`        | yes  | -          |                                                                                                                    |
-| `avatar_url`          | `text`        | yes  | -          | Added: shown on the connections page                                                                               |
-| `scopes`              | `text[]`      | no   | `'{}'`     | Granted scopes                                                                                                     |
-| `status`              | `text`        | no   | `'active'` | `active`, `expired`, `revoked`, `error` or `disconnected` (added, see `state-machines.md`)                         |
-| `token_expires_at`    | `timestamptz` | yes  | -          |                                                                                                                    |
-| `last_validated_at`   | `timestamptz` | yes  | -          |                                                                                                                    |
-| `last_error`          | `text`        | yes  | -          | A stable code such as `platform_auth`, never a platform message or a token                                         |
-| `refresh_failures`    | `integer`     | no   | `0`        | Added: consecutive transient refresh failures                                                                      |
-| `disconnected_at`     | `timestamptz` | yes  | -          | Added: set exactly when `status = 'disconnected'`                                                                  |
-| `metadata`            | `jsonb`       | no   | `'{}'`     | Added: non-secret connection facts such as the connect `variant`, site URL, blog or publication ID                 |
-| `created_at`          | `timestamptz` | no   | `now()`    |                                                                                                                    |
-| `updated_at`          | `timestamptz` | no   | `now()`    |                                                                                                                    |
+| `account_type`        | `text`        | yes  | -          | Added: `channel`, `member`, `organization`, `page`, `blog` and so on, so a connector knows which author to post as                                                                                                                            |
+| `handle`              | `text`        | yes  | -          |                                                                                                                                                                                                                                               |
+| `display_name`        | `text`        | yes  | -          |                                                                                                                                                                                                                                               |
+| `avatar_url`          | `text`        | yes  | -          | Added: shown on the connections page                                                                                                                                                                                                          |
+| `scopes`              | `text[]`      | no   | `'{}'`     | Granted scopes                                                                                                                                                                                                                                |
+| `status`              | `text`        | no   | `'active'` | `active`, `expired`, `revoked`, `error` or `disconnected` (added, see `state-machines.md`)                                                                                                                                                    |
+| `token_expires_at`    | `timestamptz` | yes  | -          |                                                                                                                                                                                                                                               |
+| `last_validated_at`   | `timestamptz` | yes  | -          |                                                                                                                                                                                                                                               |
+| `last_error`          | `text`        | yes  | -          | A stable code such as `platform_auth`, never a platform message or a token                                                                                                                                                                    |
+| `refresh_failures`    | `integer`     | no   | `0`        | Added: consecutive transient refresh failures                                                                                                                                                                                                 |
+| `disconnected_at`     | `timestamptz` | yes  | -          | Added: set exactly when `status = 'disconnected'`                                                                                                                                                                                             |
+| `metadata`            | `jsonb`       | no   | `'{}'`     | Added: non-secret connection facts such as the connect `variant`, site URL, blog or publication ID                                                                                                                                            |
+| `created_at`          | `timestamptz` | no   | `now()`    |                                                                                                                                                                                                                                               |
+| `updated_at`          | `timestamptz` | no   | `now()`    |                                                                                                                                                                                                                                               |
 
 - `pk_connected_accounts` primary key (`id`).
 - `fk_connected_accounts_user_id_users` → `users.id` **ON DELETE CASCADE**.

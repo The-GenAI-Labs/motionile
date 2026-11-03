@@ -23,7 +23,7 @@ from motionile.core.db import Base, TimestampMixin, UUIDPrimaryKeyMixin
 class PlatformSpec(TimestampMixin, Base):
     __tablename__ = "platform_specs"
     __table_args__ = (
-        CheckConstraint("platform ~ '^[a-z][a-z0-9_]{1,39}$'", name="platform_format"),
+        CheckConstraint("platform ~ '^[a-z][a-z0-9_]{0,39}$'", name="platform_format"),
         CheckConstraint("char_length(display_name) BETWEEN 1 AND 80", name="display_name"),
         CheckConstraint("kind IN ('oauth', 'api_key')", name="kind"),
         CheckConstraint("content_kind IN ('video', 'article')", name="content_kind"),
@@ -85,7 +85,8 @@ class ConnectedAccount(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("status IN ('active', 'expired', 'revoked', 'error', 'disconnected')", name="status"),
         CheckConstraint("char_length(external_account_id) BETWEEN 1 AND 255", name="external_id_length"),
         CheckConstraint(
-            "provider_user_id IS NULL OR char_length(provider_user_id) BETWEEN 1 AND 255", name="provider_user_id_length"
+            "provider_user_id IS NULL OR char_length(provider_user_id) BETWEEN 1 AND 255",
+            name="provider_user_id_length",
         ),
         CheckConstraint("account_type IS NULL OR account_type ~ '^[a-z][a-z0-9_]{1,39}$'", name="account_type_format"),
         CheckConstraint(

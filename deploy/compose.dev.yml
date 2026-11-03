@@ -48,6 +48,7 @@ services:
       - --reload-dir
       - /app/src
       - --no-server-header
+      - --no-access-log
     environment:
       <<: [*dev-storage, *dev-publishing]
       FORWARDED_ALLOW_IPS: "*"

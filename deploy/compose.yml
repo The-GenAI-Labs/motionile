@@ -196,6 +196,7 @@ services:
       - "8000"
       - --proxy-headers
       - --no-server-header
+      - --no-access-log
     environment:
       <<: *server-environment
       FORWARDED_ALLOW_IPS: ${PROXY_IP:-172.30.0.10}

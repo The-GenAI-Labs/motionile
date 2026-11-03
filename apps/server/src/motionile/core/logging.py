@@ -55,6 +55,10 @@ QUIET_LOGGERS = (
     "litellm",
     "langfuse",
 )
+ACCESS_LOGGER = "uvicorn.access"
+CALLBACK_PATH_PATTERN = re.compile(r"^/v1/(?:publishing|auth)/oauth/[^/?#]+/callback$")
+ACCESS_TARGET_INDEX = 2
+ACCESS_ARGUMENT_COUNT = 5
 SENSITIVE_SUFFIXES = ("_token", "_secret", "_password", "_key_id", "_api_key", "_signature")
 TOKEN_PATTERNS = (
     re.compile(r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"),
@@ -70,6 +74,28 @@ TOKEN_PATTERNS = (
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     re.compile(r"(?i)\b(?:access|refresh|id|api)[_-]?(?:token|key)(\"?\s*[:=]\s*\"?)[^\s\",}&]{8,}"),
 )
+
+
+def redact_callback_query(target: str) -> str:
+    path, separator, _ = target.partition("?")
+    if separator and CALLBACK_PATH_PATTERN.fullmatch(path):
+        return f"{path}?{REDACTED}"
+    return target
+
+
+class CallbackQueryFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        arguments = record.args
+        if not isinstance(arguments, tuple) or len(arguments) != ACCESS_ARGUMENT_COUNT:
+            return True
+        target = arguments[ACCESS_TARGET_INDEX]
+        if isinstance(target, str):
+            record.args = (
+                *arguments[:ACCESS_TARGET_INDEX],
+                redact_callback_query(target),
+                *arguments[ACCESS_TARGET_INDEX + 1 :],
+            )
+        return True
 
 
 def normalize_key(key: str) -> str:
@@ -144,6 +170,9 @@ def configure_logging(settings: Settings) -> None:
     logging.basicConfig(level=level, stream=sys.stdout, format="%(message)s", force=True)
     for name in QUIET_LOGGERS:
         logging.getLogger(name).setLevel(logging.WARNING)
+    access = logging.getLogger(ACCESS_LOGGER)
+    if not any(isinstance(item, CallbackQueryFilter) for item in access.filters):
+        access.addFilter(CallbackQueryFilter())
     if settings.is_local:
         structlog.configure(
             processors=[

@@ -234,6 +234,8 @@ Checkpoint keys in `state`: `stage`, `startedAt`, `render`, `embed`, `upload`, `
 
 The publication becomes `completed`, `partially_failed` or `failed` once no target is in flight; the owner gets one email (not while a reconciliation is still pending).
 
+Deleting a video is refused with `409 job_has_active_publication` while one of its publications is scheduled or publishing; otherwise its publications are deleted and their reservations released first (`job_hooks.py`). Deleting an account cancels the user's draft and scheduled publications and the pending targets of running ones, and the dispatcher and the runner skip deleted users (`user_deletion.py`).
+
 ## 12. Uncertain outcomes
 
 A timeout, reset or 5xx after the post-creation call may have created the post. Retrying could duplicate it, so the call is never repeated ([ADR 0047](adr/0047-uncertain-outcome-resolution.md)).

@@ -124,12 +124,31 @@ def test_an_expired_request_is_refused_but_a_zero_expiry_is_ignored() -> None:
     assert verify(unlimited).user_id == ASID
 
 
-def test_a_request_without_an_issue_time_is_accepted_when_the_signature_is_valid() -> None:
-    payload = {"algorithm": "HMAC-SHA256", "user_id": ASID}
+def test_a_request_without_an_issue_time_is_refused_even_when_the_signature_is_valid() -> None:
+    payload = {"algorithm": "HMAC-SHA256", "user_id": ASID, "expires": int(NOW.timestamp()) + 600}
 
-    verified = verify(sign_request(payload, META_SECRET))
+    assert reason_of(sign_request(payload, META_SECRET)) == "missing_issued_at"
 
-    assert verified.issued_at is None
+
+def test_the_default_replay_window_is_fifteen_minutes() -> None:
+    inside = int((NOW - timedelta(minutes=14)).timestamp())
+    outside = int((NOW - timedelta(minutes=16)).timestamp())
+
+    accepted = verify_signed_request(sign_request(payload_for(issued_at=inside), META_SECRET), SECRETS, now=NOW)
+    with pytest.raises(SignedRequestError) as raised:
+        verify_signed_request(sign_request(payload_for(issued_at=outside), META_SECRET), SECRETS, now=NOW)
+
+    assert accepted.user_id == ASID
+    assert raised.value.reason == "replay_window_exceeded"
+
+
+@pytest.mark.parametrize("timestamp", [10**18, -(10**18), 2**63, 99_999_999_999_999])
+def test_timestamps_outside_the_representable_range_are_refused_not_raised(timestamp: int) -> None:
+    issued = sign_request(payload_for(issued_at=timestamp), META_SECRET)
+    expiring = sign_request(payload_for(issued_at=int(NOW.timestamp()), expires=timestamp), META_SECRET)
+
+    assert reason_of(issued) == "timestamp_out_of_range"
+    assert reason_of(expiring) == "timestamp_out_of_range"
 
 
 @pytest.mark.parametrize("user_id", ["", "../etc", "a b", "x" * 65, "1;DROP"])

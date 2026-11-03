@@ -43,13 +43,7 @@ export type Stage =
   | "fetch_status"
   | "revoke";
 export type TargetStatus =
-  | "pending"
-  | "uploading"
-  | "publishing"
-  | "published"
-  | "failed"
-  | "unknown"
-  | "cancelled";
+  "pending" | "uploading" | "publishing" | "published" | "failed" | "unknown" | "cancelled";
 
 export interface Problem {
   type: string;

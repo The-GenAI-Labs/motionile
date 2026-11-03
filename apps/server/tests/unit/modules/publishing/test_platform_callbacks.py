@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from pydantic import SecretStr
@@ -203,6 +203,37 @@ async def test_an_old_signed_request_is_a_replay(harness: CallbackHarness) -> No
 
     with pytest.raises(SignedRequestInvalidError):
         await harness.service.delete_data(CallbackSource.META, stale, None)
+
+
+async def test_a_replayed_request_cannot_revoke_an_account_reconnected_after_it_was_issued(
+    harness: CallbackHarness,
+) -> None:
+    reconnected = add_account(harness.world, "facebook")
+    reconnected.last_validated_at = EPOCH + timedelta(minutes=5)
+    untouched = add_account(harness.world, "instagram")
+    untouched.last_validated_at = EPOCH + timedelta(seconds=30)
+
+    revoked = await harness.service.deauthorize(CallbackSource.META, META_REQUEST, None)
+
+    assert revoked == 1
+    assert reconnected.status == "active"
+    assert reconnected.id in harness.world.credentials
+    assert untouched.status == "revoked"
+
+
+async def test_a_replayed_deletion_request_does_not_erase_an_account_reconnected_after_it_was_issued(
+    harness: CallbackHarness,
+) -> None:
+    reconnected = add_account(harness.world, "facebook")
+    reconnected.last_validated_at = EPOCH + timedelta(minutes=5)
+
+    receipt = await harness.service.delete_data(CallbackSource.META, META_REQUEST, None)
+
+    assert reconnected.status == "active"
+    assert reconnected.id in harness.world.credentials
+    assert reconnected.handle == "@facebook"
+    status = await harness.service.deletion_status(receipt.confirmation_code)
+    assert status.accounts_removed == 0
 
 
 async def test_a_platform_without_a_configured_secret_answers_not_configured() -> None:

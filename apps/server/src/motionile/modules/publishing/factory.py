@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from motionile.core.http.safe_client import SafeHttpClient
 from motionile.core.resources import Resources
+from motionile.modules.publishing.account_limits import AccountLimitsService
 from motionile.modules.publishing.domain import ConnectionKind, Platform
 from motionile.modules.publishing.fake_controls import PublishingTestControls, SqlFlagEnabler
 from motionile.modules.publishing.oauth import OAuthStateService, RedisStateStore, redirect_uri_for
@@ -108,6 +109,15 @@ def accounts_service_for(resources: Resources, registry: ProviderRegistry | None
         publish_event=resources.events.publish_after_commit,
         clock=resources.clock,
         redirect_base=resources.settings.publishing_redirect_base,
+    )
+
+
+def account_limits_service_for(resources: Resources) -> AccountLimitsService:
+    return AccountLimitsService(
+        accounts_service_for(resources),
+        RedisStateStore(resources.redis_store),
+        resources.redis_store.keys,
+        resources.clock,
     )
 
 

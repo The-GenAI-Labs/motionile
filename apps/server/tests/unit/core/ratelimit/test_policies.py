@@ -37,6 +37,7 @@ CONTEXT_POLICIES = {
     "publishing.publish": [(30, HOUR, RateLimitScope.USER)],
     "publishing.write": [(60, HOUR, RateLimitScope.USER)],
     "publishing.oauth": [(20, HOUR, RateLimitScope.USER)],
+    "publishing.limits": [(120, HOUR, RateLimitScope.USER)],
     "publishing.generate": [(120, HOUR, RateLimitScope.USER)],
     "publishing.render": [(30, MINUTE, RateLimitScope.USER)],
     "publishing.callbacks": [(120, MINUTE, RateLimitScope.IP), (3000, MINUTE, RateLimitScope.GLOBAL)],

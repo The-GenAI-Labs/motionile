@@ -519,6 +519,7 @@ Everything below was not confirmed on an official page on 2026-11-02 and must be
 | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `GET /v1/publishing/platforms`, `GET /v1/publishing/connection-forms`                                         | Availability per caller; key-form fields and help                 |
 | `GET`/`POST /v1/publishing/accounts`, `POST .../{id}/validate`, `DELETE .../{id}`                             | List, connect with a key, validate now, disconnect                |
+| `GET /v1/publishing/accounts/{id}/limits`                                                                     | Live limits: TikTok creator options, Instagram quota, `audited`   |
 | `POST /v1/publishing/oauth/{platform}/start`, `GET .../callback`, `GET`/`POST /v1/publishing/selections/{id}` | OAuth linking and account selection                               |
 | `POST /v1/publishing/captions`, `/articles`, `/articles/render`                                               | Caption and article generation and rendering                      |
 | `POST`/`GET /v1/publications`, `GET`/`PATCH .../{id}`                                                         | Create, list with a cursor, read, edit a draft                    |
@@ -528,7 +529,7 @@ Everything below was not confirmed on an official page on 2026-11-02 and must be
 | `GET /v1/admin/publishing/publications`, `.../{id}`, `POST .../targets/{id}/reprocess`, `GET .../statistics`  | Monitor and statistics (`publishing.read_all`)                    |
 | `POST /v1/publishing/callbacks/...`                                                                           | Meta and Threads callbacks (section 5)                            |
 
-Authorization happens in the service and every lookup takes the owner, so another user's account, publication or target answers `404`. Rate-limit policies: `publishing.publish` (30 per hour per user), `publishing.write` (60 per hour), `publishing.oauth` (20 per hour), `publishing.generate` (120 per hour), `publishing.callbacks` and `publishing.callback_status`.
+Authorization happens in the service and every lookup takes the owner, so another user's account, publication or target answers `404`. Rate-limit policies: `publishing.publish` (30 per hour per user), `publishing.write` (60 per hour), `publishing.oauth` (20 per hour), `publishing.limits` (120 per hour), `publishing.generate` (120 per hour), `publishing.callbacks` and `publishing.callback_status`.
 
 ## 22. Settings and parameters
 

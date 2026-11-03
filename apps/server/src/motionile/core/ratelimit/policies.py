@@ -89,6 +89,7 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
     RateLimitPolicy("publishing.publish", (RateLimitRule(30, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("publishing.write", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("publishing.oauth", (RateLimitRule(20, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("publishing.limits", (RateLimitRule(120, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("publishing.generate", (RateLimitRule(120, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("publishing.render", (RateLimitRule(30, MINUTE, RateLimitScope.USER),)),
     RateLimitPolicy(

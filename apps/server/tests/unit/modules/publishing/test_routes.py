@@ -22,13 +22,23 @@ from motionile.modules.access import RequirePermission
 from motionile.modules.auth import enforce_csrf
 from motionile.modules.auth.dependencies import oauth_principal
 from motionile.modules.publishing import publishing_admin_router, publishing_router
-from motionile.modules.publishing.dependencies import get_accounts_service, get_current_user_id
-from motionile.modules.publishing.providers import AccountIdentity
+from motionile.modules.publishing.account_limits import AccountLimitsService
+from motionile.modules.publishing.dependencies import (
+    get_account_limits_service,
+    get_accounts_service,
+    get_current_user_id,
+)
+from motionile.modules.publishing.providers import AccountIdentity, ProviderCallError, Stage
 
 EXPECTED = {
     ("GET", "/publishing/connection-forms"): ("publishing_list_connection_forms", 200, None),
     ("GET", "/publishing/accounts"): ("publishing_list_accounts", 200, None),
     ("POST", "/publishing/accounts"): ("publishing_connect_account_with_key", 201, "rate_limit_publishing_write"),
+    ("GET", "/publishing/accounts/{account_id}/limits"): (
+        "publishing_read_account_limits",
+        200,
+        "rate_limit_publishing_limits",
+    ),
     ("POST", "/publishing/accounts/{account_id}/validate"): (
         "publishing_validate_account",
         200,
@@ -104,7 +114,7 @@ def test_every_route_declares_its_operation_status_response_and_rate_limits() ->
         assert (route.response_model is None) is (status_code in {204, 302})
         assert enforce_csrf in dependency_calls(route.dependant)
         assert "rate_limit_api_default" in names
-        for policy in ("rate_limit_publishing_write", "rate_limit_publishing_oauth"):
+        for policy in ("rate_limit_publishing_write", "rate_limit_publishing_oauth", "rate_limit_publishing_limits"):
             assert (policy in names) is (policy == limit), key
 
 
@@ -134,6 +144,8 @@ def build_app(harness: PublishingHarness) -> FastAPI:
     register_exception_handlers(app)
     app.include_router(publishing_router, prefix="/v1")
     app.dependency_overrides[get_accounts_service] = lambda: harness.service
+    limits = AccountLimitsService(harness.service, harness.states_store, harness.keys, harness.clock)
+    app.dependency_overrides[get_account_limits_service] = lambda: limits
     app.dependency_overrides[get_cursor_codec] = lambda: CursorCodec(b"test-secret")
     app.dependency_overrides[get_settings_dependency] = make_settings
 
@@ -263,6 +275,63 @@ async def test_listing_validating_and_disconnecting_are_owner_scoped(client: Asy
     assert disconnected.status_code == 204
     assert disconnected.content == b""
     assert after.json()["items"] == []
+
+
+async def test_account_limits_are_camel_case_owner_scoped_and_carry_no_credentials(
+    client: AsyncClient, harness: PublishingHarness
+) -> None:
+    start = await client.post("/v1/publishing/oauth/youtube/start", json={}, headers=as_user(USER))
+    await client.get(
+        "/v1/publishing/oauth/youtube/callback",
+        params={"code": "auth-code", "state": state_of(start)},
+        headers=as_user(USER),
+    )
+    (account,) = harness.world.accounts.values()
+    path = f"/v1/publishing/accounts/{account.id}/limits"
+
+    mine = await client.get(path, headers=as_user(USER))
+    stranger = await client.get(path, headers=as_user(OTHER))
+    missing = await client.get(f"/v1/publishing/accounts/{UUID(int=1)}/limits", headers=as_user(USER))
+
+    assert mine.status_code == 200
+    body = mine.json()
+    assert set(body) == {
+        "accountId",
+        "platform",
+        "audited",
+        "maxDurationMs",
+        "maxSizeBytes",
+        "remainingPosts",
+        "resetsAt",
+        "privacyOptions",
+        "creator",
+        "quota",
+        "fetchedAt",
+    }
+    assert body["audited"] is False
+    assert "fake-access" not in json.dumps(body)
+    assert stranger.status_code == 404
+    assert stranger.json()["code"] == "account_not_found"
+    assert missing.status_code == 404
+
+
+async def test_a_platform_failure_while_reading_limits_is_a_problem_with_a_stable_code(
+    client: AsyncClient, harness: PublishingHarness
+) -> None:
+    start = await client.post("/v1/publishing/oauth/youtube/start", json={}, headers=as_user(USER))
+    await client.get(
+        "/v1/publishing/oauth/youtube/callback",
+        params={"code": "auth-code", "state": state_of(start)},
+        headers=as_user(USER),
+    )
+    (account,) = harness.world.accounts.values()
+    harness.script.fail_next(Stage.LIMITS, ProviderCallError("down", status_code=503))
+
+    response = await client.get(f"/v1/publishing/accounts/{account.id}/limits", headers=as_user(USER))
+
+    assert response.status_code == 502
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["code"] == "platform_unavailable"
 
 
 async def test_starting_oauth_returns_the_authorization_address(client: AsyncClient) -> None:

@@ -273,6 +273,14 @@ class AccountsService:
             await self._store_factory(session).save_account(account)
             return view_of(account)
 
+    async def require_live_account(self, user_id: UUID, account_id: UUID) -> None:
+        async with self._transaction() as session:
+            account = await self._store_factory(session).get_account(user_id, account_id)
+            if account is None:
+                raise AccountNotFoundError
+            if account.status == AccountStatus.DISCONNECTED.value:
+                raise AccountNotConnectedError
+
     async def runtime_context(self, user_id: UUID, account_id: UUID) -> LoadedAccount:
         loaded = await self._load(user_id, account_id)
         if loaded.status is not AccountStatus.ACTIVE:

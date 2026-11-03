@@ -9,8 +9,9 @@ from motionile.core.errors import AppError, problem_responses
 from motionile.core.ratelimit.limiter import rate_limit
 from motionile.modules.audit import context_from_request
 from motionile.modules.auth import OAuthPrincipalDep, enforce_csrf
+from motionile.modules.publishing.account_limits import AccountLimitsView
 from motionile.modules.publishing.connection_catalog import connection_views
-from motionile.modules.publishing.dependencies import AccountsServiceDep, CurrentUserIdDep
+from motionile.modules.publishing.dependencies import AccountLimitsServiceDep, AccountsServiceDep, CurrentUserIdDep
 from motionile.modules.publishing.domain import Platform
 from motionile.modules.publishing.factory import registry_for
 from motionile.modules.publishing.oauth import result_url
@@ -36,6 +37,7 @@ publishing_router = APIRouter(
 )
 WRITE_LIMIT = [Depends(rate_limit("publishing.write"))]
 OAUTH_LIMIT = [Depends(rate_limit("publishing.oauth"))]
+LIMITS_LIMIT = [Depends(rate_limit("publishing.limits"))]
 NO_STORE = {"Cache-Control": "no-store"}
 CALLBACK_PARAMETER_CHARS = 2048
 STATE_PARAMETER_CHARS = 256
@@ -96,6 +98,20 @@ async def connect_account_with_key(
 )
 async def validate_account(account_id: UUID, user_id: CurrentUserIdDep, service: AccountsServiceDep) -> AccountView:
     return await service.validate_account(user_id, account_id)
+
+
+@publishing_router.get(
+    "/accounts/{account_id}/limits",
+    response_model=AccountLimitsView,
+    status_code=status.HTTP_200_OK,
+    summary="Read what this account may post right now, such as TikTok creator options or the Instagram quota",
+    dependencies=LIMITS_LIMIT,
+    responses=problem_responses(404, 409, 429, 502),
+)
+async def read_account_limits(
+    account_id: UUID, user_id: CurrentUserIdDep, service: AccountLimitsServiceDep
+) -> AccountLimitsView:
+    return await service.read(user_id, account_id)
 
 
 @publishing_router.delete(

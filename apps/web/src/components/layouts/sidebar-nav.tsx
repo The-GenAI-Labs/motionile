@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { type AppArea, appNavigation, isActivePath } from "@/config/navigation";
+import {
+  type AppArea,
+  appNavigation,
+  isActivePath,
+  resolveNavigationItem,
+} from "@/config/navigation";
 import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
 import { cn } from "@/lib/utils/cn";
 
@@ -17,10 +22,13 @@ export function SidebarNav({ area, onNavigate }: SidebarNavProps) {
   const navigation = appNavigation[area];
   const currentUser = useCurrentUser();
   const permissions = currentUser.data?.permissions ?? [];
-  const items = navigation.items.filter(
-    (item) =>
-      area !== "admin" || item.permission === undefined || permissions.includes(item.permission),
-  );
+  const items = navigation.items.flatMap((item) => {
+    if (area !== "admin") {
+      return [item];
+    }
+    const resolved = resolveNavigationItem(item, permissions);
+    return resolved === null ? [] : [resolved];
+  });
   return (
     <nav aria-label={navigation.label}>
       <ul className="flex flex-col gap-1">

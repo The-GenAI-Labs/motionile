@@ -355,6 +355,63 @@ describe("platform specifications", () => {
     });
   });
 
+  it("clears optional limits only when the admin asks for it and sends null", async () => {
+    api.updatePlatformSpec.mockResolvedValue(spec({ version: 4, titleMaxChars: null }));
+    const dialog = await openEditor();
+
+    expect(within(dialog).getByLabelText("Title limit (characters)")).toHaveValue("100");
+    await userEvent.click(
+      within(dialog).getByRole("checkbox", { name: "Remove Title limit (characters)" }),
+    );
+    expect(within(dialog).getByLabelText("Title limit (characters)")).toBeDisabled();
+    expect(within(dialog).getByLabelText("Title limit (characters)")).toHaveValue("");
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "Remove API version" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => {
+      expect(api.updatePlatformSpec).toHaveBeenCalledWith({
+        platform: "youtube",
+        update: { version: 3, titleMaxChars: null, apiVersion: null },
+      });
+    });
+  });
+
+  it("restores the value when the removal is undone and offers no removal for required limits", async () => {
+    const dialog = await openEditor();
+    const remove = within(dialog).getByRole("checkbox", { name: "Remove Hashtag limit" });
+
+    await userEvent.click(remove);
+    await userEvent.click(remove);
+
+    expect(within(dialog).getByLabelText("Hashtag limit")).toBeEnabled();
+    expect(within(dialog).getByLabelText("Hashtag limit")).toHaveValue("15");
+    expect(
+      within(dialog).queryByRole("checkbox", { name: "Remove Posts per account per day" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("checkbox", { name: /Remove Caption limit/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("checkbox", { name: /Remove Posts per hour/ }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    expect(
+      await within(dialog).findByText("Change at least one value before saving."),
+    ).toBeVisible();
+  });
+
+  it("does not clear a limit the platform never had", async () => {
+    api.listPlatformSpecs.mockResolvedValue({ items: [spec({ rateLimitPerDay: null })] });
+    const dialog = await openEditor();
+
+    expect(
+      within(dialog).queryByRole("checkbox", { name: "Remove Posts per day" }),
+    ).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Posts per day")).toHaveValue("");
+  });
+
   it("refuses values that are not valid before calling the server", async () => {
     const dialog = await openEditor();
 

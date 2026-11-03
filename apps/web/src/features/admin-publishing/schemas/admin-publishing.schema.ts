@@ -83,7 +83,7 @@ export const specNumberFields = {
   },
   titleMaxChars: {
     label: "Title limit (characters)",
-    hint: "Only set for platforms that have titles. Emptying the field keeps the current value.",
+    hint: "Only set for platforms that have titles.",
     optional: true,
     decimal: false,
     min: 1,
@@ -92,7 +92,7 @@ export const specNumberFields = {
   },
   hashtagMax: {
     label: "Hashtag limit",
-    hint: "Only set for platforms with a hashtag limit. Emptying the field keeps the current value.",
+    hint: "Only set for platforms with a hashtag limit.",
     optional: true,
     decimal: false,
     min: 0,
@@ -137,7 +137,7 @@ export const specNumberFields = {
   },
   rateLimitPerDay: {
     label: "Posts per day",
-    hint: "Emptying the field keeps the current value.",
+    hint: "Leave unset when the platform publishes no daily limit.",
     optional: true,
     decimal: false,
     min: 1,
@@ -146,7 +146,7 @@ export const specNumberFields = {
   },
   accountLimitPerDay: {
     label: "Posts per account per day",
-    hint: "Emptying the field keeps the current value.",
+    hint: "Leave unset when the platform publishes no per-account daily limit.",
     optional: true,
     decimal: false,
     min: 1,
@@ -155,10 +155,40 @@ export const specNumberFields = {
   },
 } as const satisfies Record<SpecNumberName, SpecNumberField>;
 
+export const clearableNames = [
+  "titleMaxChars",
+  "hashtagMax",
+  "rateLimitPerDay",
+  "accountLimitPerDay",
+  "apiVersion",
+] as const;
+
+export type ClearableName = (typeof clearableNames)[number];
+
+export const clearableLabels = {
+  titleMaxChars: specNumberFields.titleMaxChars.label,
+  hashtagMax: specNumberFields.hashtagMax.label,
+  rateLimitPerDay: specNumberFields.rateLimitPerDay.label,
+  accountLimitPerDay: specNumberFields.accountLimitPerDay.label,
+  apiVersion: "API version",
+} as const satisfies Record<ClearableName, string>;
+
+const clearUpdates = {
+  titleMaxChars: { titleMaxChars: null },
+  hashtagMax: { hashtagMax: null },
+  rateLimitPerDay: { rateLimitPerDay: null },
+  accountLimitPerDay: { accountLimitPerDay: null },
+  apiVersion: { apiVersion: null },
+} as const satisfies Record<ClearableName, Partial<PlatformSpecUpdate>>;
+
+export const isClearable = (name: string): name is ClearableName =>
+  (clearableNames as readonly string[]).includes(name);
+
 export type SpecFormValues = Record<SpecNumberName, string> & {
   isEnabled: boolean;
   apiVersion: string;
   verifiedOn: string;
+  clear: Record<ClearableName, boolean>;
 };
 
 const numberText = (value: number | null): string =>
@@ -173,6 +203,13 @@ export const specFormValues = (spec: PlatformSpec): SpecFormValues => ({
   isEnabled: spec.isEnabled,
   apiVersion: spec.apiVersion ?? "",
   verifiedOn: existingMetadata(spec)?.verifiedOn ?? "",
+  clear: {
+    titleMaxChars: false,
+    hashtagMax: false,
+    rateLimitPerDay: false,
+    accountLimitPerDay: false,
+    apiVersion: false,
+  },
   captionMaxChars: numberText(specNumberFields.captionMaxChars.read(spec)),
   titleMaxChars: numberText(specNumberFields.titleMaxChars.read(spec)),
   hashtagMax: numberText(specNumberFields.hashtagMax.read(spec)),
@@ -213,6 +250,13 @@ export const specFormSchema = z
       .string()
       .trim()
       .refine((value) => value === "" || ISO_DATE.test(value), "Enter a valid date."),
+    clear: z.object({
+      titleMaxChars: z.boolean(),
+      hashtagMax: z.boolean(),
+      rateLimitPerDay: z.boolean(),
+      accountLimitPerDay: z.boolean(),
+      apiVersion: z.boolean(),
+    }),
     captionMaxChars: numberSchema(specNumberFields.captionMaxChars),
     titleMaxChars: numberSchema(specNumberFields.titleMaxChars),
     hashtagMax: numberSchema(specNumberFields.hashtagMax),
@@ -228,6 +272,12 @@ export const specFormSchema = z
     path: ["minDurationSeconds"],
   });
 
+const clearsExistingValue = (
+  name: ClearableName,
+  values: SpecFormValues,
+  initial: SpecFormValues,
+): boolean => values.clear[name] && initial[name] !== "";
+
 export const buildSpecUpdate = (
   spec: PlatformSpec,
   values: SpecFormValues,
@@ -237,7 +287,10 @@ export const buildSpecUpdate = (
   let changed = false;
   for (const name of specNumberNames) {
     const value = values[name].trim();
-    if (value !== "" && value !== initial[name]) {
+    if (isClearable(name) && clearsExistingValue(name, values, initial)) {
+      update = { ...update, ...clearUpdates[name] };
+      changed = true;
+    } else if (value !== "" && value !== initial[name]) {
       update = { ...update, ...specNumberFields[name].write(Number(value)) };
       changed = true;
     }
@@ -247,7 +300,10 @@ export const buildSpecUpdate = (
     changed = true;
   }
   const apiVersion = values.apiVersion.trim();
-  if (apiVersion !== "" && apiVersion !== initial.apiVersion) {
+  if (clearsExistingValue("apiVersion", values, initial)) {
+    update = { ...update, ...clearUpdates.apiVersion };
+    changed = true;
+  } else if (apiVersion !== "" && apiVersion !== initial.apiVersion) {
     update = { ...update, apiVersion };
     changed = true;
   }

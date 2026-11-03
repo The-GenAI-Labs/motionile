@@ -40,11 +40,17 @@ export interface FooterLinkGroup {
   links: readonly PublicLink[];
 }
 
+export interface AppNavigationAlternative {
+  permission: string;
+  href: AppPath;
+}
+
 export interface AppNavigationItem {
   title: string;
   href: AppPath;
   icon: LucideIcon;
   permission?: string;
+  alternatives?: readonly AppNavigationAlternative[];
 }
 
 export interface AppNavigationArea {
@@ -70,6 +76,21 @@ export interface AdminBillingLink {
 }
 
 export type AppArea = "user" | "admin";
+
+export const resolveNavigationItem = (
+  item: AppNavigationItem,
+  permissions: readonly string[],
+): AppNavigationItem | null => {
+  if (item.permission === undefined || permissions.includes(item.permission)) {
+    return item;
+  }
+  const alternative = item.alternatives?.find((candidate) =>
+    permissions.includes(candidate.permission),
+  );
+  return alternative === undefined
+    ? null
+    : { ...item, href: alternative.href, permission: alternative.permission };
+};
 
 export interface PublicPage {
   path: Route;
@@ -197,6 +218,7 @@ export const adminNavigation = {
       href: "/admin/publishing",
       icon: Send,
       permission: "publishing.read_all",
+      alternatives: [{ permission: "publishing.specs.manage", href: "/admin/publishing/specs" }],
     },
     {
       title: "Usage statistics",

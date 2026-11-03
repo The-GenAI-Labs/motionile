@@ -2,10 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2Icon, PencilIcon } from "lucide-react";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useId, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogClose,
@@ -26,6 +27,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
   adminPublishingErrorMessage,
@@ -35,6 +37,8 @@ import {
 import { useUpdatePlatformSpec } from "@/features/admin-publishing/hooks/use-admin-publishing";
 import {
   buildSpecUpdate,
+  clearableLabels,
+  isClearable,
   MAX_API_VERSION_CHARS,
   sourceUrlsOf,
   specFormSchema,
@@ -53,6 +57,30 @@ interface SpecFormProps {
   onConflict: () => void;
 }
 
+interface RemoveLimitProps {
+  name: keyof typeof clearableLabels;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}
+
+function RemoveLimit({ name, checked, onChange }: RemoveLimitProps) {
+  const id = useId();
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox
+        id={id}
+        checked={checked}
+        onCheckedChange={(next) => {
+          onChange(next === true);
+        }}
+      />
+      <Label htmlFor={id} className="text-sm font-normal">
+        {`Remove ${clearableLabels[name]}`}
+      </Label>
+    </div>
+  );
+}
+
 function SpecForm({ spec, onSaved, onConflict }: SpecFormProps) {
   const update = useUpdatePlatformSpec();
   const [failure, setFailure] = useState<unknown>(null);
@@ -62,6 +90,8 @@ function SpecForm({ spec, onSaved, onConflict }: SpecFormProps) {
     defaultValues: specFormValues(spec),
   });
   const sources = sourceUrlsOf(spec);
+  const initial = specFormValues(spec);
+  const cleared = useWatch({ control: form.control, name: "clear" });
 
   const submit = form.handleSubmit(async (values) => {
     setFailure(null);
@@ -109,23 +139,42 @@ function SpecForm({ spec, onSaved, onConflict }: SpecFormProps) {
           )}
         />
         <div className="grid gap-4 sm:grid-cols-2">
-          {specNumberNames.map((name) => (
-            <FormField
-              key={name}
-              control={form.control}
-              name={name}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{specNumberFields[name].label}</FormLabel>
-                  <FormControl>
-                    <Input inputMode="decimal" autoComplete="off" {...field} />
-                  </FormControl>
-                  <FormDescription>{specNumberFields[name].hint}</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          ))}
+          {specNumberNames.map((name) => {
+            const removable = isClearable(name) && initial[name] !== "";
+            const removed = isClearable(name) && cleared[name];
+            return (
+              <FormField
+                key={name}
+                control={form.control}
+                name={name}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{specNumberFields[name].label}</FormLabel>
+                    <FormControl>
+                      <Input inputMode="decimal" autoComplete="off" disabled={removed} {...field} />
+                    </FormControl>
+                    <FormDescription>
+                      {removed
+                        ? "This limit is removed when you save."
+                        : specNumberFields[name].hint}
+                    </FormDescription>
+                    {removable ? (
+                      <RemoveLimit
+                        name={name}
+                        checked={removed}
+                        onChange={(next) => {
+                          form.setValue(`clear.${name}`, next, { shouldDirty: true });
+                          form.setValue(name, next ? "" : initial[name]);
+                          form.clearErrors(name);
+                        }}
+                      />
+                    ) : null}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            );
+          })}
           <FormField
             control={form.control}
             name="apiVersion"
@@ -133,9 +182,28 @@ function SpecForm({ spec, onSaved, onConflict }: SpecFormProps) {
               <FormItem>
                 <FormLabel>API version</FormLabel>
                 <FormControl>
-                  <Input autoComplete="off" maxLength={MAX_API_VERSION_CHARS} {...field} />
+                  <Input
+                    autoComplete="off"
+                    maxLength={MAX_API_VERSION_CHARS}
+                    disabled={cleared.apiVersion}
+                    {...field}
+                  />
                 </FormControl>
-                <FormDescription>The platform API version Motionile sends.</FormDescription>
+                <FormDescription>
+                  {cleared.apiVersion
+                    ? "The API version is removed when you save."
+                    : "The platform API version Motionile sends."}
+                </FormDescription>
+                {initial.apiVersion === "" ? null : (
+                  <RemoveLimit
+                    name="apiVersion"
+                    checked={cleared.apiVersion}
+                    onChange={(next) => {
+                      form.setValue("clear.apiVersion", next, { shouldDirty: true });
+                      form.setValue("apiVersion", next ? "" : initial.apiVersion);
+                    }}
+                  />
+                )}
                 <FormMessage />
               </FormItem>
             )}

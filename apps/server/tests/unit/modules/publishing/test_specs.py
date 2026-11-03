@@ -238,6 +238,72 @@ async def test_the_admin_can_list_and_edit_a_spec_with_an_audit_entry() -> None:
     assert set(audit.metadata["changes"]) == {"caption_max_chars", "is_enabled", "hashtag_max", "required_settings"}
 
 
+CLEARABLE = {
+    "title_max_chars": "titleMaxChars",
+    "hashtag_max": "hashtagMax",
+    "rate_limit_per_day": "rateLimitPerDay",
+    "account_limit_per_day": "accountLimitPerDay",
+    "api_version": "apiVersion",
+}
+
+
+@pytest.mark.parametrize(("column", "alias"), list(CLEARABLE.items()))
+async def test_an_explicit_null_clears_an_optional_limit_and_leaves_the_others_alone(column: str, alias: str) -> None:
+    world = PublishingWorld()
+    optional: dict[str, Any] = {
+        "title_max_chars": 100,
+        "hashtag_max": 30,
+        "rate_limit_per_day": 50,
+        "account_limit_per_day": 10,
+        "api_version": "v1",
+    }
+    world.specs["x"] = make_spec(Platform.X, **optional)
+
+    updated = await make_service(world).update_spec(Platform.X, update_request(**{alias: None}), USER)
+
+    stored = world.specs["x"]
+    assert getattr(stored, column) is None
+    assert getattr(updated, column) is None
+    for name, value in optional.items():
+        if name != column:
+            assert getattr(stored, name) == value
+    assert stored.caption_max_chars == 2_000
+    assert updated.version == 2
+    (audit,) = world.audits
+    assert audit.metadata["changes"] == {column: None}
+
+
+async def test_leaving_an_optional_limit_out_keeps_it() -> None:
+    world = PublishingWorld()
+    world.specs["x"] = make_spec(Platform.X, title_max_chars=100, hashtag_max=30)
+
+    await make_service(world).update_spec(Platform.X, update_request(captionMaxChars=300), USER)
+
+    assert world.specs["x"].title_max_chars == 100
+    assert world.specs["x"].hashtag_max == 30
+
+
+async def test_clearing_with_a_stale_version_is_refused_and_changes_nothing() -> None:
+    world = PublishingWorld()
+    world.specs["x"] = make_spec(Platform.X, title_max_chars=100)
+    service = make_service(world)
+    await service.update_spec(Platform.X, update_request(captionMaxChars=300), USER)
+
+    with pytest.raises(PlatformSpecVersionConflictError):
+        await service.update_spec(Platform.X, update_request(titleMaxChars=None), USER)
+
+    assert world.specs["x"].title_max_chars == 100
+
+
+def test_the_update_request_tells_an_absent_field_from_a_null_one() -> None:
+    absent = update_request(captionMaxChars=300)
+    cleared = update_request(titleMaxChars=None)
+
+    assert "title_max_chars" not in absent.model_fields_set
+    assert "title_max_chars" in cleared.model_fields_set
+    assert cleared.title_max_chars is None
+
+
 async def test_a_stale_version_or_unknown_platform_is_refused() -> None:
     world = PublishingWorld()
     world.specs["x"] = make_spec(Platform.X)
@@ -282,6 +348,10 @@ async def test_replacing_the_metadata_keeps_the_sources_and_the_verification_dat
         {"version": 1},
         {"version": 0, "captionMaxChars": 10},
         {"version": 1, "isEnabled": None},
+        {"version": 1, "captionMaxChars": None},
+        {"version": 1, "maxDurationMs": None},
+        {"version": 1, "rateLimitPerHour": None},
+        {"version": 1, "minDurationMs": None},
         {"version": 1, "aspects": []},
         {"version": 1, "captionMaxChars": 0},
         {"version": 1, "unknown": 1},

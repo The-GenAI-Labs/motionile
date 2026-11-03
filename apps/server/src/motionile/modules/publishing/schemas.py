@@ -16,6 +16,21 @@ from motionile.modules.publishing.domain import (
 from motionile.modules.publishing.scopes import DEFAULT_VARIANT
 from motionile.modules.publishing.spec_model import SettingName, SpecMetadata
 
+NON_CLEARABLE_FIELDS = frozenset(
+    {
+        "display_name",
+        "is_enabled",
+        "aspects",
+        "min_duration_ms",
+        "max_duration_ms",
+        "max_size_bytes",
+        "caption_max_chars",
+        "counting_method",
+        "rate_limit_per_hour",
+        "required_settings",
+        "metadata",
+    }
+)
 FIELD_NAME_PATTERN = r"^[a-z][a-z0-9_]{0,39}$"
 MAX_CREDENTIAL_FIELDS = 8
 MAX_CREDENTIAL_CHARS = 4096
@@ -177,9 +192,8 @@ class PlatformSpecUpdateRequest(StrictModel):
         changed = self.model_fields_set - {"version"}
         if not changed:
             raise ValueError("at least one field besides version must be set")
-        required = {"display_name", "is_enabled", "aspects", "counting_method", "required_settings", "metadata"}
-        if any(getattr(self, name) is None for name in changed & required):
-            raise ValueError("these fields must not be null")
+        if any(getattr(self, name) is None for name in changed & NON_CLEARABLE_FIELDS):
+            raise ValueError("these fields must not be null; only optional limits can be cleared with null")
         return self
 
 

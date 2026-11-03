@@ -51,6 +51,10 @@ async def list_platform_specs(_: PublishingSpecsManageDep, service: SpecsService
     response_model=PlatformSpecView,
     status_code=status.HTTP_200_OK,
     summary="Edit one platform specification with optimistic concurrency",
+    description=(
+        "Fields left out stay unchanged. Send null to clear an optional limit: titleMaxChars, hashtagMax, "
+        "rateLimitPerDay, accountLimitPerDay or apiVersion. The version must match the current one."
+    ),
     responses=problem_responses(409),
 )
 async def update_platform_spec(

@@ -22,6 +22,17 @@ export const zAccountStatus = z.enum([
 ]);
 
 /**
+ * AccountSummaryView
+ */
+export const zAccountSummaryView = z.object({
+    avatarUrl: z.string().nullish(),
+    displayName: z.string().nullish(),
+    handle: z.string().nullish(),
+    id: z.uuid(),
+    status: zAccountStatus
+});
+
+/**
  * AdjustCreditsRequest
  */
 export const zAdjustCreditsRequest = z.object({
@@ -40,6 +51,22 @@ export const zAdjustCreditsResponse = z.object({
     lotId: z.uuid().nullable(),
     userId: z.uuid()
 });
+
+/**
+ * Adjustment
+ */
+export const zAdjustment = z.enum([
+    'hashtags_cleaned',
+    'hashtags_trimmed',
+    'title_trimmed',
+    'caption_trimmed',
+    'claims_removed',
+    'links_removed',
+    'caption_replaced',
+    'chapters_added',
+    'chapters_omitted',
+    'regenerated'
+]);
 
 /**
  * AdminCostView
@@ -158,6 +185,30 @@ export const zAdminUserSummary = z.object({
 export const zAdminUserListResponse = z.object({
     items: z.array(zAdminUserSummary),
     nextCursor: z.string().nullish()
+});
+
+/**
+ * ArticleAdjustment
+ */
+export const zArticleAdjustment = z.enum([
+    'title_trimmed',
+    'excerpt_trimmed',
+    'tags_cleaned',
+    'tags_trimmed',
+    'sections_filled',
+    'sections_dropped',
+    'source_text_removed',
+    'claims_removed',
+    'markup_removed',
+    'takeaways_filled',
+    'regenerated'
+]);
+
+/**
+ * ArticleHtmlView
+ */
+export const zArticleHtmlView = z.object({
+    html: z.string()
 });
 
 /**
@@ -685,6 +736,19 @@ export const zCreateSubscriptionRequest = z.object({
     productCode: z.string().min(1).max(60).regex(/^[a-z0-9]+(_[a-z0-9]+)*$/)
 });
 
+/**
+ * CredentialFieldView
+ */
+export const zCredentialFieldView = z.object({
+    help: z.string().nullish(),
+    helpUrl: z.string().nullish(),
+    label: z.string(),
+    maxLength: z.int(),
+    name: z.string(),
+    required: z.boolean(),
+    secret: z.boolean()
+});
+
 export const zCredentialName = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
 
 export const zCredentialValue = z.string().min(1).max(4096);
@@ -792,6 +856,32 @@ export const zDayOutcomeView = z.object({
 });
 
 /**
+ * DeauthorizationReceipt
+ */
+export const zDeauthorizationReceipt = z.object({
+    status: z.literal('processed').optional().default('processed')
+});
+
+/**
+ * DeletionReceiptView
+ */
+export const zDeletionReceiptView = z.object({
+    confirmation_code: z.string(),
+    url: z.string()
+});
+
+/**
+ * DeletionStatusView
+ */
+export const zDeletionStatusView = z.object({
+    accountsRemoved: z.int().gte(0),
+    completedAt: z.iso.datetime(),
+    confirmationCode: z.string(),
+    source: z.enum(['meta', 'threads']),
+    status: z.literal('completed')
+});
+
+/**
  * DependencyStatus
  */
 export const zDependencyStatus = z.enum(['ok', 'unavailable']);
@@ -819,6 +909,17 @@ export const zEmbeddingStatus = z.enum([
     'ready',
     'stale',
     'missing'
+]);
+
+/**
+ * ErrorClass
+ */
+export const zErrorClass = z.enum([
+    'auth',
+    'rate_limited',
+    'validation',
+    'transient',
+    'rejected'
 ]);
 
 /**
@@ -1034,6 +1135,8 @@ export const zGoldenCatalogView = z.object({
     items: z.array(zGoldenCompositionView)
 });
 
+export const zHashtag = z.string().min(1).max(100);
+
 export const zHistoryTypeName = z.enum([
     'order',
     'payment',
@@ -1072,8 +1175,6 @@ export const zHttpsUrl = z.string().min(9).max(2000);
 export const zIdentifierRequest = z.object({
     identifier: z.string().min(3).max(254)
 });
-
-export const zInstructions = z.string().min(1).max(2000);
 
 export const zIntervalName = z.enum(['month', 'year']);
 
@@ -1179,6 +1280,8 @@ export const zAdminSceneView = z.object({
     status: z.string()
 });
 
+export const zArticleBody = z.record(z.string(), zJsonValue).nullable();
+
 /**
  * JwksResponse
  */
@@ -1269,6 +1372,17 @@ export const zExpiringLotResponse = z.object({
     remaining: z.int(),
     source: zLotSourceName
 });
+
+export const zMarkdownBody = z.string().min(1).max(100000);
+
+/**
+ * ArticleRenderRequest
+ */
+export const zArticleRenderRequest = z.object({
+    markdown: zMarkdownBody
+});
+
+export const zMasterCaption = z.string().max(5000);
 
 /**
  * MediaDeliveryMode
@@ -1677,11 +1791,58 @@ export const zAccountPage = z.object({
 });
 
 /**
+ * ArticleDraftView
+ */
+export const zArticleDraftView = z.object({
+    adjustments: z.array(zArticleAdjustment),
+    html: z.string(),
+    markdown: z.string(),
+    platform: zPlatform,
+    summary: z.string(),
+    tags: z.array(z.string()),
+    title: z.string(),
+    wordCount: z.int()
+});
+
+/**
+ * CaptionDraftView
+ */
+export const zCaptionDraftView = z.object({
+    adjustments: z.array(zAdjustment),
+    caption: z.string(),
+    hashtags: z.array(z.string()),
+    length: z.int(),
+    limit: z.int(),
+    platform: zPlatform,
+    text: z.string(),
+    title: z.string().nullable()
+});
+
+/**
  * ConnectWithKeyRequest
  */
 export const zConnectWithKeyRequest = z.object({
     credentials: z.record(z.string(), zCredentialValue),
     platform: zPlatform
+});
+
+/**
+ * PlatformConnectionView
+ */
+export const zPlatformConnectionView = z.object({
+    contentKind: zContentKind,
+    credentialFields: z.array(zCredentialFieldView),
+    kind: zConnectionKind,
+    platform: zPlatform,
+    selectsAccount: z.boolean(),
+    variants: z.array(z.string())
+});
+
+/**
+ * PlatformConnectionList
+ */
+export const zPlatformConnectionList = z.object({
+    items: z.array(zPlatformConnectionView)
 });
 
 /**
@@ -1718,6 +1879,42 @@ export const zPlatformSpecView = z.object({
  */
 export const zPlatformSpecList = z.object({
     items: z.array(zPlatformSpecView)
+});
+
+/**
+ * PlatformStatistics
+ */
+export const zPlatformStatistics = z.object({
+    averageSecondsToPublish: z.number().nullish(),
+    cancelled: z.int(),
+    creditsCharged: z.int(),
+    failed: z.int(),
+    platform: zPlatform,
+    published: z.int(),
+    successRate: z.number().nullish(),
+    total: z.int(),
+    unknown: z.int()
+});
+
+/**
+ * PlatformView
+ */
+export const zPlatformView = z.object({
+    available: z.boolean(),
+    connection: z.enum(['oauth', 'key']),
+    displayName: z.string(),
+    kind: zContentKind,
+    platform: zPlatform,
+    selectsAccount: z.boolean(),
+    variants: z.array(z.string()),
+    verifiedOn: z.iso.date().nullish()
+});
+
+/**
+ * PlatformListView
+ */
+export const zPlatformListView = z.object({
+    items: z.array(zPlatformView)
 });
 
 /**
@@ -1851,6 +2048,80 @@ export const zProductsResponse = z.object({
 });
 
 /**
+ * PublicationStatus
+ */
+export const zPublicationStatus = z.enum([
+    'draft',
+    'scheduled',
+    'publishing',
+    'completed',
+    'partially_failed',
+    'failed',
+    'cancelled'
+]);
+
+/**
+ * PublicationSummaryView
+ */
+export const zPublicationSummaryView = z.object({
+    cancelled: z.int(),
+    creditsCharged: z.int(),
+    creditsReserved: z.int(),
+    failed: z.int(),
+    inFlight: z.int(),
+    pending: z.int(),
+    published: z.int(),
+    total: z.int(),
+    unknown: z.int()
+});
+
+/**
+ * AdminPublicationItem
+ */
+export const zAdminPublicationItem = z.object({
+    completedAt: z.iso.datetime().nullish(),
+    createdAt: z.iso.datetime(),
+    id: z.uuid(),
+    jobId: z.uuid(),
+    platforms: z.array(zPlatform),
+    startedAt: z.iso.datetime().nullish(),
+    status: zPublicationStatus,
+    summary: zPublicationSummaryView,
+    userId: z.uuid()
+});
+
+/**
+ * AdminPublicationPage
+ */
+export const zAdminPublicationPage = z.object({
+    items: z.array(zAdminPublicationItem),
+    nextCursor: z.string().nullish()
+});
+
+/**
+ * PublicationItemView
+ */
+export const zPublicationItemView = z.object({
+    completedAt: z.iso.datetime().nullish(),
+    createdAt: z.iso.datetime(),
+    id: z.uuid(),
+    jobId: z.uuid(),
+    platforms: z.array(zPlatform),
+    scheduledAt: z.iso.datetime().nullish(),
+    status: zPublicationStatus,
+    summary: zPublicationSummaryView,
+    timezone: z.string()
+});
+
+/**
+ * PublicationPage
+ */
+export const zPublicationPage = z.object({
+    items: z.array(zPublicationItemView),
+    nextCursor: z.string().nullish()
+});
+
+/**
  * RatingBucketView
  */
 export const zRatingBucketView = z.object({
@@ -1939,13 +2210,6 @@ export const zRefundResponse = z.object({
     razorpayRefundId: z.string().nullable(),
     reason: z.string(),
     status: zRefundStatusName
-});
-
-/**
- * RegenerateRequest
- */
-export const zRegenerateRequest = z.object({
-    instructions: zInstructions
 });
 
 /**
@@ -2672,6 +2936,17 @@ export const zCloneStartRequest = z.object({
 });
 
 /**
+ * StatisticsView
+ */
+export const zStatisticsView = z.object({
+    days: z.int(),
+    platforms: z.array(zPlatformStatistics),
+    since: z.iso.datetime(),
+    totalCreditsCharged: z.int(),
+    totalTargets: z.int()
+});
+
+/**
  * StoryboardIssueCode
  */
 export const zStoryboardIssueCode = z.enum([
@@ -2964,6 +3239,167 @@ export const zFeedbackOverviewView = z.object({
     total: z.int()
 });
 
+export const zTargetCaption = z.string().max(20000);
+
+/**
+ * TargetEstimateView
+ */
+export const zTargetEstimateView = z.object({
+    aspect: zAspect,
+    needsRender: z.boolean(),
+    platform: zPlatform,
+    platformCredits: z.int(),
+    renditionCredits: z.int(),
+    targetId: z.uuid(),
+    totalCredits: z.int()
+});
+
+/**
+ * TargetResolution
+ */
+export const zTargetResolution = z.enum([
+    'fetch_status',
+    'user_marked_published',
+    'user_retried'
+]);
+
+/**
+ * TargetResolveRequest
+ */
+export const zTargetResolveRequest = z.object({
+    outcome: z.enum(['published', 'retry']),
+    url: z.string().min(12).max(2048).nullish()
+});
+
+export const zTargetSettings = z.record(z.string(), zJsonValue);
+
+/**
+ * TargetStatus
+ */
+export const zTargetStatus = z.enum([
+    'pending',
+    'uploading',
+    'publishing',
+    'published',
+    'unknown',
+    'failed',
+    'cancelled'
+]);
+
+/**
+ * AdminTargetView
+ */
+export const zAdminTargetView = z.object({
+    accountId: z.uuid(),
+    aspect: zAspect,
+    attempts: z.int(),
+    creditsCharged: z.int(),
+    creditsReserved: z.int(),
+    dependsOn: z.array(z.uuid()),
+    errorClass: zErrorClass.nullish(),
+    externalPostId: z.string().nullish(),
+    externalUrl: z.string().nullish(),
+    id: z.uuid(),
+    lastAttemptAt: z.iso.datetime().nullish(),
+    lastError: z.string().nullish(),
+    lastErrorCode: z.string().nullish(),
+    nextAttemptAt: z.iso.datetime().nullish(),
+    platform: zPlatform,
+    publishedAt: z.iso.datetime().nullish(),
+    reconcileAttempts: z.int(),
+    resolution: zTargetResolution.nullish(),
+    stage: z.string().nullish(),
+    status: zTargetStatus,
+    unknownSince: z.iso.datetime().nullish(),
+    warnings: z.array(z.string())
+});
+
+/**
+ * AdminPublicationView
+ */
+export const zAdminPublicationView = z.object({
+    cancelledAt: z.iso.datetime().nullish(),
+    completedAt: z.iso.datetime().nullish(),
+    createdAt: z.iso.datetime(),
+    id: z.uuid(),
+    jobId: z.uuid(),
+    scheduledAt: z.iso.datetime().nullish(),
+    startedAt: z.iso.datetime().nullish(),
+    status: zPublicationStatus,
+    summary: zPublicationSummaryView,
+    targets: z.array(zAdminTargetView),
+    timezone: z.string(),
+    userId: z.uuid()
+});
+
+export const zTargetTitle = z.string().max(300);
+
+/**
+ * TargetInput
+ */
+export const zTargetInput = z.object({
+    accountId: z.uuid(),
+    article: zArticleBody.optional(),
+    aspect: zAspect.nullish(),
+    caption: zTargetCaption.nullish(),
+    hashtags: z.array(zHashtag).max(100).optional(),
+    settings: zTargetSettings.optional(),
+    title: zTargetTitle.nullish()
+});
+
+/**
+ * TargetView
+ */
+export const zTargetView = z.object({
+    account: zAccountSummaryView.nullish(),
+    accountId: z.uuid(),
+    article: z.record(z.string(), zJsonValue).nullish(),
+    aspect: zAspect,
+    attempts: z.int(),
+    caption: z.string().nullish(),
+    creditsCharged: z.int(),
+    creditsReserved: z.int(),
+    dependsOn: z.array(z.uuid()),
+    errorClass: zErrorClass.nullish(),
+    externalPostId: z.string().nullish(),
+    externalUrl: z.string().nullish(),
+    hashtags: z.array(z.string()),
+    id: z.uuid(),
+    lastError: z.string().nullish(),
+    lastErrorCode: z.string().nullish(),
+    nextAttemptAt: z.iso.datetime().nullish(),
+    platform: zPlatform,
+    publishedAt: z.iso.datetime().nullish(),
+    reconcileAttempts: z.int(),
+    renditionId: z.uuid().nullish(),
+    resolution: zTargetResolution.nullish(),
+    settings: z.record(z.string(), zJsonValue),
+    stage: z.string().nullish(),
+    status: zTargetStatus,
+    title: z.string().nullish(),
+    unknownSince: z.iso.datetime().nullish(),
+    warnings: z.array(z.string())
+});
+
+/**
+ * PublicationView
+ */
+export const zPublicationView = z.object({
+    cancelledAt: z.iso.datetime().nullish(),
+    completedAt: z.iso.datetime().nullish(),
+    createdAt: z.iso.datetime(),
+    id: z.uuid(),
+    jobId: z.uuid(),
+    masterCaption: z.string().nullish(),
+    scheduledAt: z.iso.datetime().nullish(),
+    startedAt: z.iso.datetime().nullish(),
+    status: zPublicationStatus,
+    summary: zPublicationSummaryView,
+    targets: z.array(zTargetView),
+    timezone: z.string(),
+    updatedAt: z.iso.datetime()
+});
+
 /**
  * TemplateView
  */
@@ -2980,6 +3416,29 @@ export const zTemplateView = z.object({
  */
 export const zTemplateList = z.object({
     items: z.array(zTemplateView)
+});
+
+export const zTimeZoneName = z.string().min(1).max(64);
+
+/**
+ * PublicationCreateRequest
+ */
+export const zPublicationCreateRequest = z.object({
+    jobId: z.uuid(),
+    masterCaption: zMasterCaption.nullish(),
+    scheduledAt: z.iso.datetime().nullish(),
+    targets: z.array(zTargetInput).min(1).max(20),
+    timezone: zTimeZoneName.optional().default('UTC')
+});
+
+/**
+ * PublicationUpdateRequest
+ */
+export const zPublicationUpdateRequest = z.object({
+    masterCaption: zMasterCaption.nullish(),
+    scheduledAt: z.iso.datetime().nullish(),
+    targets: z.array(zTargetInput).min(1).max(20).nullish(),
+    timezone: zTimeZoneName.nullish()
 });
 
 export const zTitle = z.string().min(1).max(120);
@@ -3009,6 +3468,8 @@ export const zMusicUpdateRequest = z.object({
     mood: zMood.nullish(),
     title: zTitle.nullish()
 });
+
+export const zTone = z.string().min(1).max(120);
 
 /**
  * TopicDetailResponse
@@ -3358,6 +3819,26 @@ export const zHttpValidationError = z.object({
 });
 
 /**
+ * ValidationIssueView
+ */
+export const zValidationIssueView = z.object({
+    code: z.string(),
+    field: z.string().nullish(),
+    message: z.string(),
+    severity: z.enum(['error', 'warning']).optional().default('error')
+});
+
+/**
+ * TargetValidationView
+ */
+export const zTargetValidationView = z.object({
+    issues: z.array(zValidationIssueView),
+    platform: zPlatform,
+    targetId: z.uuid(),
+    valid: z.boolean()
+});
+
+/**
  * ValidationReportView
  */
 export const zValidationReportView = z.object({
@@ -3367,6 +3848,15 @@ export const zValidationReportView = z.object({
     name: z.string().nullish(),
     valid: z.boolean(),
     warnings: z.array(zFindingView)
+});
+
+/**
+ * ValidationView
+ */
+export const zValidationView = z.object({
+    issues: z.array(zValidationIssueView),
+    targets: z.array(zTargetValidationView),
+    valid: z.boolean()
 });
 
 export const zVariableName = z.string().max(64).regex(/^[a-z][a-z0-9_]*$/);
@@ -3670,23 +4160,6 @@ export const zWebSearchMode = z.enum([
 ]);
 
 /**
- * EstimateView
- */
-export const zEstimateView = z.object({
-    affordable: z.boolean(),
-    aspectCount: z.int(),
-    availableCredits: z.int(),
-    clonedVoice: z.boolean(),
-    credits: z.int(),
-    parameters: zChargingParametersView,
-    preview: z.boolean(),
-    previewCredits: z.int(),
-    seconds: z.int(),
-    webSearch: zWebSearchMode,
-    webSearchCredits: z.int()
-});
-
-/**
  * JobOptionsOverrides
  */
 export const zJobOptionsOverrides = z.object({
@@ -3812,15 +4285,6 @@ export const zJobPage = z.object({
 });
 
 /**
- * ReviseRequest
- */
-export const zReviseRequest = z.object({
-    instructions: zInstructions,
-    options: zJobOptionsOverrides.nullish(),
-    sceneIds: z.array(zSceneIdentifier).max(12).optional()
-});
-
-/**
  * WebSearchSummaryView
  */
 export const zWebSearchSummaryView = z.object({
@@ -3931,6 +4395,41 @@ export const zWebhookReprocessResponse = z.object({
     queued: z.boolean()
 });
 
+/**
+ * EstimateView
+ */
+export const zMotionileModulesGenerationSchemasEstimateView = z.object({
+    affordable: z.boolean(),
+    aspectCount: z.int(),
+    availableCredits: z.int(),
+    clonedVoice: z.boolean(),
+    credits: z.int(),
+    parameters: zChargingParametersView,
+    preview: z.boolean(),
+    previewCredits: z.int(),
+    seconds: z.int(),
+    webSearch: zWebSearchMode,
+    webSearchCredits: z.int()
+});
+
+export const zMotionileModulesGenerationSchemasInstructions = z.string().min(1).max(2000);
+
+/**
+ * RegenerateRequest
+ */
+export const zRegenerateRequest = z.object({
+    instructions: zMotionileModulesGenerationSchemasInstructions
+});
+
+/**
+ * ReviseRequest
+ */
+export const zReviseRequest = z.object({
+    instructions: zMotionileModulesGenerationSchemasInstructions,
+    options: zJobOptionsOverrides.nullish(),
+    sceneIds: z.array(zSceneIdentifier).max(12).optional()
+});
+
 export const zMotionileModulesKnowledgeSchemasSourceUrl = z.string().min(8).max(2048);
 
 /**
@@ -3938,6 +4437,38 @@ export const zMotionileModulesKnowledgeSchemasSourceUrl = z.string().min(8).max(
  */
 export const zAddUrlRequest = z.object({
     url: zMotionileModulesKnowledgeSchemasSourceUrl
+});
+
+export const zMotionileModulesPublishingCaptionsSchemasInstructions = z.string().min(1).max(1000);
+
+/**
+ * ArticleGenerateRequest
+ */
+export const zArticleGenerateRequest = z.object({
+    instructions: zMotionileModulesPublishingCaptionsSchemasInstructions.nullish(),
+    jobId: z.uuid(),
+    platform: zPlatform,
+    tone: zTone.nullish()
+});
+
+/**
+ * CaptionGenerateRequest
+ */
+export const zCaptionGenerateRequest = z.object({
+    instructions: zMotionileModulesPublishingCaptionsSchemasInstructions.nullish(),
+    jobId: z.uuid(),
+    platform: zPlatform,
+    tone: zTone.nullish()
+});
+
+/**
+ * EstimateView
+ */
+export const zMotionileModulesPublishingPublicationSchemasEstimateView = z.object({
+    affordable: z.boolean(),
+    availableCredits: z.int(),
+    targets: z.array(zTargetEstimateView),
+    totalCredits: z.int()
 });
 
 export const zMotionileModulesPublishingSpecModelSourceUrl = z.string().min(12).max(2048);
@@ -3973,6 +4504,8 @@ export const zPlatformSpecUpdateRequest = z.object({
     titleMaxChars: z.int().gt(0).nullish(),
     version: z.int().gte(1)
 });
+
+export const zArticleBodyWritable = z.record(z.string(), zJsonValue).nullable();
 
 export const zAspectChoiceWritable = z.array(zAspectName).min(1).max(3);
 
@@ -4014,6 +4547,8 @@ export const zResetPasswordRequestWritable = z.object({
     code: z.string().regex(/^[0-9]{6}$/),
     newPassword: z.string().min(10).max(128)
 });
+
+export const zTargetSettingsWritable = z.record(z.string(), zJsonValue);
 
 /**
  * VerificationProblem
@@ -4681,6 +5216,29 @@ export const zAdminPromptsActivatePromptVersionPath = z.object({
  */
 export const zAdminPromptsActivatePromptVersionResponse = zVersionView;
 
+export const zAdminPublishingListMonitoredPublicationsQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    status: zPublicationStatus.nullish(),
+    platform: zPlatform.nullish(),
+    problem: z.enum(['failed', 'unknown']).nullish(),
+    userId: z.uuid().nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminPublishingListMonitoredPublicationsResponse = zAdminPublicationPage;
+
+export const zAdminPublishingGetMonitoredPublicationPath = z.object({
+    publication_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminPublishingGetMonitoredPublicationResponse = zAdminPublicationView;
+
 /**
  * Successful Response
  */
@@ -4696,6 +5254,24 @@ export const zAdminPublishingUpdatePlatformSpecPath = z.object({
  * Successful Response
  */
 export const zAdminPublishingUpdatePlatformSpecResponse = zPlatformSpecView;
+
+export const zAdminPublishingPublishingStatisticsQuery = z.object({
+    days: z.int().gte(1).lte(365).optional().default(30)
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminPublishingPublishingStatisticsResponse = zStatisticsView;
+
+export const zAdminPublishingReprocessPublicationTargetPath = z.object({
+    target_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminPublishingReprocessPublicationTargetResponse = zAdminTargetView;
 
 export const zAdminRenderTestbedCreateTestbedRenderBody = z.object({
     composition: z.string(),
@@ -5359,7 +5935,7 @@ export const zJobsEstimateJobBody = zEstimateRequest;
 /**
  * Successful Response
  */
-export const zJobsEstimateJobResponse = zEstimateView;
+export const zJobsEstimateJobResponse = zMotionileModulesGenerationSchemasEstimateView;
 
 export const zJobsDeleteJobPath = z.object({
     job_id: z.uuid()
@@ -5663,6 +6239,116 @@ export const zMemoryRejectMemoryPath = z.object({
  */
 export const zMemoryRejectMemoryResponse = zMemoryView;
 
+export const zPublicationsListPublicationsQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    status: zPublicationStatus.nullish(),
+    jobId: z.uuid().nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicationsListPublicationsResponse = zPublicationPage;
+
+export const zPublicationsCreatePublicationBody = zPublicationCreateRequest;
+
+/**
+ * Successful Response
+ */
+export const zPublicationsCreatePublicationResponse = zPublicationView;
+
+export const zPublicationsGetPublicationPath = z.object({
+    publication_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicationsGetPublicationResponse = zPublicationView;
+
+export const zPublicationsUpdatePublicationBody = zPublicationUpdateRequest;
+
+export const zPublicationsUpdatePublicationPath = z.object({
+    publication_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicationsUpdatePublicationResponse = zPublicationView;
+
+export const zPublicationsCancelPublicationPath = z.object({
+    publication_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicationsCancelPublicationResponse = zPublicationView;
+
+export const zPublicationsEstimatePublicationPath = z.object({
+    publication_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicationsEstimatePublicationResponse = zMotionileModulesPublishingPublicationSchemasEstimateView;
+
+export const zPublicationsFollowPublicationEventsHeaders = z.object({
+    'Last-Event-ID': z.string().max(64).nullish()
+});
+
+export const zPublicationsFollowPublicationEventsPath = z.object({
+    publication_id: z.uuid()
+});
+
+/**
+ * Server-sent events
+ */
+export const zPublicationsFollowPublicationEventsResponse = z.string();
+
+export const zPublicationsPublishPublicationPath = z.object({
+    publication_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicationsPublishPublicationResponse = zPublicationView;
+
+export const zPublicationsResolvePublicationTargetBody = zTargetResolveRequest;
+
+export const zPublicationsResolvePublicationTargetPath = z.object({
+    publication_id: z.uuid(),
+    target_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicationsResolvePublicationTargetResponse = zPublicationView;
+
+export const zPublicationsRetryPublicationTargetPath = z.object({
+    publication_id: z.uuid(),
+    target_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicationsRetryPublicationTargetResponse = zPublicationView;
+
+export const zPublicationsValidatePublicationPath = z.object({
+    publication_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicationsValidatePublicationResponse = zValidationView;
+
 export const zPublishingListAccountsQuery = z.object({
     cursor: z.string().max(512).nullish(),
     limit: z.int().gte(1).lte(100).optional().default(20),
@@ -5699,6 +6385,61 @@ export const zPublishingValidateAccountPath = z.object({
  */
 export const zPublishingValidateAccountResponse = zAccountView;
 
+export const zPublishingGenerateArticleBody = zArticleGenerateRequest;
+
+/**
+ * Successful Response
+ */
+export const zPublishingGenerateArticleResponse = zArticleDraftView;
+
+export const zPublishingRenderArticleBody = zArticleRenderRequest;
+
+/**
+ * Successful Response
+ */
+export const zPublishingRenderArticleResponse = zArticleHtmlView;
+
+export const zCallbacksReadDeletionStatusPath = z.object({
+    confirmation_code: z.string().min(6).max(128).regex(/^[A-Za-z0-9_-]+$/)
+});
+
+/**
+ * Successful Response
+ */
+export const zCallbacksReadDeletionStatusResponse = zDeletionStatusView;
+
+/**
+ * Successful Response
+ */
+export const zCallbacksReceiveMetaDataDeletionResponse = zDeletionReceiptView;
+
+/**
+ * Successful Response
+ */
+export const zCallbacksReceiveMetaDeauthorizationResponse = zDeauthorizationReceipt;
+
+/**
+ * Successful Response
+ */
+export const zCallbacksReceiveThreadsDeleteResponse = zDeletionReceiptView;
+
+/**
+ * Successful Response
+ */
+export const zCallbacksReceiveThreadsUninstallResponse = zDeauthorizationReceipt;
+
+export const zPublishingGenerateCaptionBody = zCaptionGenerateRequest;
+
+/**
+ * Successful Response
+ */
+export const zPublishingGenerateCaptionResponse = zCaptionDraftView;
+
+/**
+ * Successful Response
+ */
+export const zPublishingListConnectionFormsResponse = zPlatformConnectionList;
+
 export const zPublishingFinishOauthConnectionPath = z.object({
     platform: zPlatform
 });
@@ -5719,6 +6460,11 @@ export const zPublishingStartOauthConnectionPath = z.object({
  * Successful Response
  */
 export const zPublishingStartOauthConnectionResponse = zOAuthStartView;
+
+/**
+ * Successful Response
+ */
+export const zPublishingListPlatformsResponse = zPlatformListView;
 
 export const zPublishingGetConnectionSelectionPath = z.object({
     selection_id: z.string()

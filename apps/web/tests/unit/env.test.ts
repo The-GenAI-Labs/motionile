@@ -152,6 +152,108 @@ describe("providers mode", () => {
   });
 });
 
+describe("error tracking and analytics", () => {
+  const site = { NEXT_PUBLIC_SITE_URL: "https://motionile.com" };
+  const dsn = "https://publickey@o123.ingest.sentry.io/456";
+  const analytics = {
+    NEXT_PUBLIC_ANALYTICS_SRC: "https://stats.motionile.com/script.js",
+    NEXT_PUBLIC_ANALYTICS_WEBSITE_ID: "4f8b2c1e-6d3a-4b7f-9e2d-1a5c8f3b7d90",
+  };
+
+  it("leaves every optional value unset by default and treats empty values as unset", () => {
+    const parsed = parsePublicEnv({
+      ...site,
+      NEXT_PUBLIC_SENTRY_DSN: "",
+      NEXT_PUBLIC_ANALYTICS_SRC: "",
+      NEXT_PUBLIC_ANALYTICS_WEBSITE_ID: "",
+      NEXT_PUBLIC_RELEASE_VERSION: "",
+      VERCEL_ENV: "",
+      VERCEL_GIT_COMMIT_SHA: "",
+    });
+
+    expect(parsed.NEXT_PUBLIC_SENTRY_DSN).toBeUndefined();
+    expect(parsed.NEXT_PUBLIC_ANALYTICS_SRC).toBeUndefined();
+    expect(parsed.NEXT_PUBLIC_ANALYTICS_WEBSITE_ID).toBeUndefined();
+    expect(parsed.NEXT_PUBLIC_RELEASE_VERSION).toBeUndefined();
+    expect(parsed.VERCEL_ENV).toBeUndefined();
+    expect(parsed.VERCEL_GIT_COMMIT_SHA).toBeUndefined();
+  });
+
+  it("accepts an https DSN with a public key", () => {
+    expect(parsePublicEnv({ ...site, NEXT_PUBLIC_SENTRY_DSN: dsn }).NEXT_PUBLIC_SENTRY_DSN).toBe(
+      dsn,
+    );
+  });
+
+  it.each([
+    "http://publickey@o123.ingest.sentry.io/456",
+    "https://o123.ingest.sentry.io/456",
+    "https://publickey:secret@o123.ingest.sentry.io/456",
+    "https://publickey@o123.ingest.sentry.io/456?x=1",
+    "not a dsn",
+  ])("rejects the DSN %s", (value) => {
+    expect(() => parsePublicEnv({ ...site, NEXT_PUBLIC_SENTRY_DSN: value })).toThrow(
+      /NEXT_PUBLIC_SENTRY_DSN/,
+    );
+  });
+
+  it("accepts the analytics script and website id together", () => {
+    const parsed = parsePublicEnv({ ...site, ...analytics });
+
+    expect(parsed.NEXT_PUBLIC_ANALYTICS_SRC).toBe(analytics.NEXT_PUBLIC_ANALYTICS_SRC);
+    expect(parsed.NEXT_PUBLIC_ANALYTICS_WEBSITE_ID).toBe(
+      analytics.NEXT_PUBLIC_ANALYTICS_WEBSITE_ID,
+    );
+  });
+
+  it("requires the analytics script and website id to be set together", () => {
+    expect(() =>
+      parsePublicEnv({ ...site, NEXT_PUBLIC_ANALYTICS_SRC: analytics.NEXT_PUBLIC_ANALYTICS_SRC }),
+    ).toThrow(/NEXT_PUBLIC_ANALYTICS_WEBSITE_ID/);
+    expect(() =>
+      parsePublicEnv({
+        ...site,
+        NEXT_PUBLIC_ANALYTICS_WEBSITE_ID: analytics.NEXT_PUBLIC_ANALYTICS_WEBSITE_ID,
+      }),
+    ).toThrow(/NEXT_PUBLIC_ANALYTICS_SRC/);
+  });
+
+  it.each([
+    { NEXT_PUBLIC_ANALYTICS_SRC: "http://stats.motionile.com/script.js" },
+    { NEXT_PUBLIC_ANALYTICS_SRC: "https://user:pass@stats.motionile.com/script.js" },
+    { NEXT_PUBLIC_ANALYTICS_SRC: "javascript:alert(1)" },
+    { NEXT_PUBLIC_ANALYTICS_WEBSITE_ID: "not-a-uuid" },
+  ])("rejects invalid analytics settings %o", (override) => {
+    expect(() => parsePublicEnv({ ...site, ...analytics, ...override })).toThrow(
+      /NEXT_PUBLIC_ANALYTICS_(SRC|WEBSITE_ID)/,
+    );
+  });
+
+  it("accepts a bounded release version and rejects anything else", () => {
+    expect(
+      parsePublicEnv({ ...site, NEXT_PUBLIC_RELEASE_VERSION: "web@1.4.0+build.7" })
+        .NEXT_PUBLIC_RELEASE_VERSION,
+    ).toBe("web@1.4.0+build.7");
+    for (const value of ["a".repeat(201), "-leading", "has space", "line\nbreak", "a/b"]) {
+      expect(() => parsePublicEnv({ ...site, NEXT_PUBLIC_RELEASE_VERSION: value })).toThrow(
+        /NEXT_PUBLIC_RELEASE_VERSION/,
+      );
+    }
+  });
+
+  it("accepts the Vercel environment names and commit SHA", () => {
+    const sha = "0123456789abcdef0123456789abcdef01234567";
+    for (const name of ["production", "preview", "development"]) {
+      expect(parsePublicEnv({ ...site, VERCEL_ENV: name }).VERCEL_ENV).toBe(name);
+    }
+    expect(parsePublicEnv({ ...site, VERCEL_GIT_COMMIT_SHA: sha }).VERCEL_GIT_COMMIT_SHA).toBe(sha);
+    expect(() => parsePublicEnv({ ...site, VERCEL_ENV: "staging" })).toThrow(/VERCEL_ENV/);
+    expect(() => parsePublicEnv({ ...site, VERCEL_GIT_COMMIT_SHA: "main" })).toThrow(
+      /VERCEL_GIT_COMMIT_SHA/,
+    );
+  });
+});
+
 describe("server env", () => {
   it("prefers the internal API url", () => {
     expect(parseServerEnv({ API_INTERNAL_URL: "http://api:8000/" }, env)).toEqual({

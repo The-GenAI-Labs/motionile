@@ -7,6 +7,7 @@ import {
   buildHeaderRules,
   buildPermissionsPolicy,
   buildSecurityHeaders,
+  NO_INDEX_ROBOTS_TAG,
   PERMISSIONS_POLICY,
   serializeCsp,
   STRICT_TRANSPORT_SECURITY,
@@ -194,6 +195,93 @@ describe("content security policy", () => {
     expect(buildContentSecurityPolicy(production)).toMatch(
       /^default-src 'self'; script-src .+; form-action 'self'; upgrade-insecure-requests$/,
     );
+  });
+});
+
+describe("error tracking and analytics origins", () => {
+  const errorTrackingDsn = "https://publickey@o123.ingest.sentry.io/456";
+  const analyticsScriptUrl = "https://stats.motionile.com/script.js";
+
+  it("adds the DSN ingest origin to connect-src only, without the key or project", () => {
+    const directives = buildCspDirectives({ ...production, errorTrackingDsn });
+
+    expect(directives["connect-src"]).toEqual([
+      "'self'",
+      "https://api.motionile.com",
+      "https://api.razorpay.com",
+      "https://o123.ingest.sentry.io",
+    ]);
+    const policy = buildContentSecurityPolicy({ ...production, errorTrackingDsn });
+    expect(policy).not.toContain("publickey");
+    expect(policy).not.toContain("/456");
+    expect(
+      Object.entries(directives)
+        .filter(([, sources]) => sources.includes("https://o123.ingest.sentry.io"))
+        .map(([name]) => name),
+    ).toEqual(["connect-src"]);
+  });
+
+  it("adds the analytics origin to script-src and connect-src only", () => {
+    const directives = buildCspDirectives({ ...production, analyticsScriptUrl });
+
+    expect(directives["script-src"]).toEqual([
+      "'self'",
+      "'unsafe-inline'",
+      "https://challenges.cloudflare.com",
+      "https://checkout.razorpay.com",
+      "https://stats.motionile.com",
+    ]);
+    expect(directives["connect-src"]).toContain("https://stats.motionile.com");
+    expect(
+      Object.entries(directives)
+        .filter(([, sources]) => sources.includes("https://stats.motionile.com"))
+        .map(([name]) => name),
+    ).toEqual(["script-src", "connect-src"]);
+    expect(buildContentSecurityPolicy({ ...production, analyticsScriptUrl })).not.toContain(
+      "script.js",
+    );
+  });
+
+  it("deduplicates an analytics host that also receives error reports", () => {
+    const directives = buildCspDirectives({
+      ...production,
+      errorTrackingDsn: "https://publickey@stats.motionile.com/1",
+      analyticsScriptUrl,
+    });
+
+    expect(
+      directives["connect-src"]?.filter((source) => source === "https://stats.motionile.com"),
+    ).toHaveLength(1);
+  });
+
+  it("changes nothing when neither is configured", () => {
+    expect(
+      buildContentSecurityPolicy({
+        ...production,
+        errorTrackingDsn: undefined,
+        analyticsScriptUrl: undefined,
+      }),
+    ).toBe(buildContentSecurityPolicy(production));
+  });
+});
+
+describe("indexing header", () => {
+  it("sends X-Robots-Tag on every route when indexing is off", () => {
+    for (const options of [production, development]) {
+      const [global] = buildHeaderRules({ ...options, noIndex: true });
+
+      expect(global?.source).toBe(ALL_ROUTES_SOURCE);
+      expect(headerValue(global?.headers ?? [], "X-Robots-Tag")).toBe("noindex, nofollow");
+    }
+    expect(NO_INDEX_ROBOTS_TAG).toBe("noindex, nofollow");
+  });
+
+  it("omits X-Robots-Tag when indexing is allowed or not specified", () => {
+    for (const noIndex of [false, undefined]) {
+      for (const rule of buildHeaderRules({ ...production, noIndex })) {
+        expect(rule.headers.some((header) => header.key === "X-Robots-Tag")).toBe(false);
+      }
+    }
   });
 });
 

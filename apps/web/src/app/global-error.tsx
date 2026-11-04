@@ -8,6 +8,7 @@ import Link from "next/link";
 
 import { StatusPage } from "@/components/shared/status-page";
 import { Button } from "@/components/ui/button";
+import { useReportError } from "@/lib/error-tracking/use-report-error";
 
 interface GlobalErrorProps {
   error: Error & { digest?: string };
@@ -15,6 +16,7 @@ interface GlobalErrorProps {
 }
 
 export default function GlobalError({ error, reset }: GlobalErrorProps) {
+  useReportError(error);
   return (
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <head>

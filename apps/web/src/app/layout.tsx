@@ -6,8 +6,10 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 import { Providers } from "@/app/providers";
+import { env } from "@/config/env";
 import { siteConfig } from "@/config/site";
 import { buildMetadata, TITLE_TEMPLATE } from "@/lib/seo/metadata";
+import { buildSiteVerification } from "@/lib/seo/verification";
 
 const defaultMetadata = buildMetadata({ description: siteConfig.description, path: "/" });
 
@@ -19,6 +21,7 @@ export const metadata: Metadata = {
     template: TITLE_TEMPLATE,
   },
   applicationName: siteConfig.name,
+  ...buildSiteVerification(env),
 };
 
 export const viewport: Viewport = {

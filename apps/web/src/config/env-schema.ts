@@ -31,6 +31,57 @@ export const mediaOriginSchema = httpUrlSchema
   .refine(isOriginOnly, "must be an origin without a path, query or fragment")
   .refine(isSecureOrLoopback, "must use https unless it is a local address");
 
+export const VERCEL_ENVIRONMENTS = ["production", "preview", "development"] as const;
+
+export type VercelEnvironment = (typeof VERCEL_ENVIRONMENTS)[number];
+
+const MAX_URL_LENGTH = 2048;
+
+const satisfiesWhenParsable =
+  (condition: (url: URL) => boolean) =>
+  (value: string): boolean =>
+    !URL.canParse(value) || condition(new URL(value));
+
+const hasNoQueryOrFragment = satisfiesWhenParsable((url) => url.search === "" && url.hash === "");
+
+const hasNoPassword = satisfiesWhenParsable((url) => url.password === "");
+
+const hasPublicKey = satisfiesWhenParsable((url) => url.username !== "");
+
+const hasNoCredentials = satisfiesWhenParsable((url) => url.username === "" && url.password === "");
+
+export const httpsUrlSchema = z
+  .url({ protocol: /^https$/ })
+  .max(MAX_URL_LENGTH)
+  .refine(hasNoQueryOrFragment, "must not contain a query or fragment");
+
+export const sentryDsnSchema = httpsUrlSchema
+  .refine(hasPublicKey, "must contain the public key before the host")
+  .refine(hasNoPassword, "must not contain a secret key");
+
+export const analyticsScriptSchema = httpsUrlSchema.refine(
+  hasNoCredentials,
+  "must not contain credentials",
+);
+
+export const mcpServerUrlSchema = httpsUrlSchema.refine(
+  hasNoCredentials,
+  "must not contain credentials",
+);
+
+export const releaseVersionSchema = z
+  .string()
+  .regex(
+    /^[A-Za-z0-9][A-Za-z0-9._+@-]{0,199}$/,
+    "must be 1 to 200 letters, digits or . _ + @ - and start with a letter or digit",
+  );
+
+export const commitShaSchema = z.string().regex(/^[0-9a-f]{40}$/, "must be a full git commit SHA");
+
+export const siteVerificationSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{10,100}$/, "must be the content value of the verification meta tag");
+
 export const publicEnvSchema = z
   .object({
     NEXT_PUBLIC_SITE_URL: httpUrlSchema,
@@ -43,6 +94,17 @@ export const publicEnvSchema = z
       emptyToUndefined,
       z.enum(PROVIDERS_MODES).default("live"),
     ),
+    NEXT_PUBLIC_SENTRY_DSN: z.preprocess(emptyToUndefined, sentryDsnSchema.optional()),
+    NEXT_PUBLIC_ANALYTICS_SRC: z.preprocess(emptyToUndefined, analyticsScriptSchema.optional()),
+    NEXT_PUBLIC_ANALYTICS_WEBSITE_ID: z.preprocess(emptyToUndefined, z.uuid().optional()),
+    NEXT_PUBLIC_RELEASE_VERSION: z.preprocess(emptyToUndefined, releaseVersionSchema.optional()),
+    NEXT_PUBLIC_MCP_URL: z.preprocess(emptyToUndefined, mcpServerUrlSchema.optional()),
+    NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: z.preprocess(
+      emptyToUndefined,
+      siteVerificationSchema.optional(),
+    ),
+    VERCEL_ENV: z.preprocess(emptyToUndefined, z.enum(VERCEL_ENVIRONMENTS).optional()),
+    VERCEL_GIT_COMMIT_SHA: z.preprocess(emptyToUndefined, commitShaSchema.optional()),
   })
   .check((context) => {
     const { NEXT_PUBLIC_SITE_URL: siteUrl, NEXT_PUBLIC_PROVIDERS_MODE: mode } = context.value;
@@ -52,6 +114,26 @@ export const publicEnvSchema = z
         message: "fake providers are only allowed when NEXT_PUBLIC_SITE_URL is a local address",
         path: ["NEXT_PUBLIC_PROVIDERS_MODE"],
         input: mode,
+      });
+    }
+  })
+  .check((context) => {
+    const { NEXT_PUBLIC_ANALYTICS_SRC: src, NEXT_PUBLIC_ANALYTICS_WEBSITE_ID: websiteId } =
+      context.value;
+    if (src !== undefined && websiteId === undefined) {
+      context.issues.push({
+        code: "custom",
+        message: "must be set together with NEXT_PUBLIC_ANALYTICS_SRC",
+        path: ["NEXT_PUBLIC_ANALYTICS_WEBSITE_ID"],
+        input: websiteId,
+      });
+    }
+    if (src === undefined && websiteId !== undefined) {
+      context.issues.push({
+        code: "custom",
+        message: "must be set together with NEXT_PUBLIC_ANALYTICS_WEBSITE_ID",
+        path: ["NEXT_PUBLIC_ANALYTICS_SRC"],
+        input: src,
       });
     }
   });
@@ -75,6 +157,14 @@ export const readPublicEnv = (): PublicEnv =>
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
     NEXT_PUBLIC_JWKS_URL: process.env.NEXT_PUBLIC_JWKS_URL,
     NEXT_PUBLIC_PROVIDERS_MODE: process.env.NEXT_PUBLIC_PROVIDERS_MODE,
+    NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    NEXT_PUBLIC_ANALYTICS_SRC: process.env.NEXT_PUBLIC_ANALYTICS_SRC,
+    NEXT_PUBLIC_ANALYTICS_WEBSITE_ID: process.env.NEXT_PUBLIC_ANALYTICS_WEBSITE_ID,
+    NEXT_PUBLIC_RELEASE_VERSION: process.env.NEXT_PUBLIC_RELEASE_VERSION,
+    NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+    NEXT_PUBLIC_MCP_URL: process.env.NEXT_PUBLIC_MCP_URL,
+    VERCEL_ENV: process.env.VERCEL_ENV,
+    VERCEL_GIT_COMMIT_SHA: process.env.VERCEL_GIT_COMMIT_SHA,
   });
 
 export const serverEnvSchema = z.object({

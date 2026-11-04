@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { StatusPage } from "@/components/shared/status-page";
 import { Button } from "@/components/ui/button";
+import { useReportError } from "@/lib/error-tracking/use-report-error";
 
 interface ErrorPageProps {
   error: Error & { digest?: string };
@@ -11,6 +12,7 @@ interface ErrorPageProps {
 }
 
 export default function ErrorPage({ error, reset }: ErrorPageProps) {
+  useReportError(error);
   return (
     <StatusPage
       code={error.digest ? `Error reference ${error.digest}` : "Error"}

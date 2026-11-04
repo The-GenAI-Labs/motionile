@@ -8,6 +8,9 @@ export interface SecurityHeaderOptions {
   apiUrl: string;
   cdnUrl?: string | undefined;
   mediaOrigin?: string | undefined;
+  errorTrackingDsn?: string | undefined;
+  analyticsScriptUrl?: string | undefined;
+  noIndex?: boolean | undefined;
 }
 
 export interface HeaderRule {
@@ -37,20 +40,29 @@ export const buildCspDirectives = (options: SecurityHeaderOptions): CspDirective
     ...optionalOrigin(options.mediaOrigin),
   ]);
   const developmentScriptSources = options.isDevelopment ? ["'unsafe-eval'"] : [];
+  const analyticsOrigins = optionalOrigin(options.analyticsScriptUrl);
+  const errorTrackingOrigins = optionalOrigin(options.errorTrackingDsn);
   const directives: CspDirectives = {
     "default-src": ["'self'"],
-    "script-src": [
+    "script-src": unique([
       "'self'",
       "'unsafe-inline'",
       ...developmentScriptSources,
       TURNSTILE_ORIGIN,
       RAZORPAY_CHECKOUT_ORIGIN,
-    ],
+      ...analyticsOrigins,
+    ]),
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", ...mediaOrigins],
     "media-src": ["'self'", "blob:", ...mediaOrigins],
     "font-src": ["'self'"],
-    "connect-src": unique(["'self'", originOf(options.apiUrl), RAZORPAY_API_ORIGIN]),
+    "connect-src": unique([
+      "'self'",
+      originOf(options.apiUrl),
+      RAZORPAY_API_ORIGIN,
+      ...errorTrackingOrigins,
+      ...analyticsOrigins,
+    ]),
     "frame-src": [TURNSTILE_ORIGIN, RAZORPAY_API_ORIGIN, RAZORPAY_CHECKOUT_ORIGIN],
     "frame-ancestors": ["'none'"],
     "object-src": ["'none'"],
@@ -101,6 +113,8 @@ export const VOICES_ROUTE_SOURCE = "/settings/voices/:path*";
 
 export const STRICT_TRANSPORT_SECURITY = "max-age=63072000; includeSubDomains; preload";
 
+export const NO_INDEX_ROBOTS_TAG = "noindex, nofollow";
+
 export const buildSecurityHeaders = (options: SecurityHeaderOptions): SecurityHeader[] => {
   const headers: SecurityHeader[] = [
     { key: "Content-Security-Policy", value: buildContentSecurityPolicy(options) },
@@ -108,6 +122,7 @@ export const buildSecurityHeaders = (options: SecurityHeaderOptions): SecurityHe
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "X-Frame-Options", value: "DENY" },
     { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
+    ...(options.noIndex === true ? [{ key: "X-Robots-Tag", value: NO_INDEX_ROBOTS_TAG }] : []),
   ];
   if (options.isDevelopment) {
     return headers;

@@ -172,8 +172,14 @@ class ShareLink(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UniqueConstraint("slug", name="uq_share_links_slug"),
         CheckConstraint("slug ~ '^[A-Za-z0-9_-]{10,32}$'", name="slug_format"),
         CheckConstraint("view_count >= 0", name="view_count_non_negative"),
+        CheckConstraint("(blocked_at IS NULL) = (block_reason IS NULL)", name="block_consistent"),
+        CheckConstraint(
+            "block_reason IS NULL OR char_length(block_reason) BETWEEN 1 AND 500", name="block_reason_length"
+        ),
+        CheckConstraint("blocked_by IS NULL OR blocked_at IS NOT NULL", name="blocked_by_consistent"),
         Index("ix_share_links_job_id", "job_id"),
         Index("ix_share_links_rendition_id", "rendition_id"),
+        Index("ix_share_links_blocked_by", "blocked_by"),
     )
 
     job_id: Mapped[UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"))
@@ -183,6 +189,9 @@ class ShareLink(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     expires_at: Mapped[datetime | None]
     view_count: Mapped[int] = mapped_column(BigInteger, server_default="0")
     revoked_at: Mapped[datetime | None]
+    blocked_at: Mapped[datetime | None]
+    blocked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    block_reason: Mapped[str | None]
 
 
 class JobFeedback(UUIDPrimaryKeyMixin, TimestampMixin, Base):

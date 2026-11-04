@@ -71,8 +71,18 @@ class SkillVersion(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("overridden_by IS NULL OR override_reason IS NOT NULL", name="override_has_reason"),
         CheckConstraint("override_reason IS NULL OR scan_status = 'passed'", name="override_only_when_passed"),
         CheckConstraint("jsonb_typeof(warnings) = 'array'", name="warnings_array"),
+        CheckConstraint(
+            "public_summary_md IS NULL OR char_length(public_summary_md) BETWEEN 1 AND 4000",
+            name="public_summary_md_length",
+        ),
+        CheckConstraint(
+            "(public_summary_reviewed_at IS NULL OR public_summary_md IS NOT NULL) "
+            "AND (public_summary_reviewed_by IS NULL OR public_summary_reviewed_at IS NOT NULL)",
+            name="public_summary_review_consistent",
+        ),
         Index("ix_skill_versions_created_by", "created_by"),
         Index("ix_skill_versions_overridden_by", "overridden_by"),
+        Index("ix_skill_versions_public_summary_reviewed_by", "public_summary_reviewed_by"),
         Index(
             "ix_skill_versions_scan_status_created_at",
             "scan_status",
@@ -94,6 +104,9 @@ class SkillVersion(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     override_reason: Mapped[str | None]
     overridden_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     warnings: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    public_summary_md: Mapped[str | None]
+    public_summary_reviewed_at: Mapped[datetime | None]
+    public_summary_reviewed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 

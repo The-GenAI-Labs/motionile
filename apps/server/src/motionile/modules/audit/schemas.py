@@ -14,6 +14,7 @@ class ActorType(StrEnum):
     ADMIN = "admin"
     SYSTEM = "system"
     API_KEY = "api_key"
+    MCP_CLIENT = "mcp_client"
 
 
 class AuditContext(BaseModel):

@@ -33,6 +33,9 @@ PERMISSIONS = (
     PermissionDefinition("evals.run", "Start evaluation runs"),
     PermissionDefinition("publishing.read_all", "Read the publications and platform connections of every user"),
     PermissionDefinition("publishing.specs.manage", "Edit the platform specifications that limit publishing"),
+    PermissionDefinition("moderation.manage", "Review content reports and disable shared videos, voices or accounts"),
+    PermissionDefinition("support.read", "Read and resolve contact form messages"),
+    PermissionDefinition("integrations.manage", "Review, verify and block MCP clients"),
 )
 
 PERMISSION_KEYS = frozenset(definition.key for definition in PERMISSIONS)

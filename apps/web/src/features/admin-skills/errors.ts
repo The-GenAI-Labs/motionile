@@ -10,7 +10,11 @@ export const adminSkillsGuidance: Readonly<Record<string, string>> = {
   skill_embedding_dimensions:
     "The embedding model returned vectors of an unexpected size. Check the embedding settings.",
   forbidden: "Your account is not allowed to manage system skills.",
-  rate_limited: "Too many reseeds in a short time. Wait a moment and try again.",
+  rate_limited: "Too many requests in a short time. Wait a moment and try again.",
+  skill_version_not_found: "This version does not exist. Return to the skill.",
+  public_summary_not_found: "This version has no public summary yet. Run the summary seed step first.",
+  public_summary_invalid:
+    "The summary repeats too much of the skill instructions or breaks the format. Rewrite it in your own words.",
 };
 
 export const adminSkillsErrorMessage = (error: unknown): string => {

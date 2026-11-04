@@ -552,6 +552,53 @@ jobs:
           WEB_BASE_URL: http://localhost:3000
           LOAD_PROFILE: smoke
         run: bash tests/load/run-smoke.sh publishing-fanout
+      - name: k6 launch smoke for public browsing and signed-in reads
+        env:
+          API_BASE_URL: http://127.0.0.1:8000
+          WEB_BASE_URL: http://localhost:3000
+          LOAD_PROFILE: smoke
+          LAUNCH_SCENARIOS: browse,app
+        run: bash tests/load/run-smoke.sh launch
+
+  lighthouse:
+    name: lighthouse
+    needs: changes
+    if: needs.changes.outputs.stack == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          python: "false"
+      - uses: ./.github/actions/start-stack
+        with:
+          services: api
+      - name: Bundle-size budgets
+        run: pnpm --filter @motionile/web run size
+      - name: Allow the Chrome sandbox on the runner
+        run: sudo sysctl --ignore --write kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Lighthouse on mobile
+        working-directory: apps/web
+        run: pnpm dlx @lhci/cli@0.15.1 autorun --config=lighthouserc.json
+      - name: Lighthouse on desktop
+        if: success() || failure()
+        working-directory: apps/web
+        run: pnpm dlx @lhci/cli@0.15.1 autorun --config=lighthouserc.desktop.json
+      - name: Stack logs
+        if: failure()
+        run: |
+          docker compose -f deploy/compose.yml -f deploy/compose.dev.yml logs --no-color api
+          cat web-server.log || true
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: lighthouse-reports
+          path: apps/web/lighthouse-reports/
+          if-no-files-found: warn
+          retention-days: 14
 
   ci-ok:
     name: ci-ok
@@ -572,6 +619,7 @@ jobs:
         e2e,
         security,
         load,
+        lighthouse,
       ]
     if: always()
     runs-on: ubuntu-24.04

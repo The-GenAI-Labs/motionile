@@ -65,3 +65,97 @@ variable "task_failure_threshold" {
   type        = number
   default     = 5
 }
+
+variable "runbook_base_url" {
+  description = "URL of docs/runbooks in the repository; every alarm description links to an anchor in alarms.md below it."
+  type        = string
+  default     = "https://github.com/The-GenAI-Labs/motionile/blob/develop/docs/runbooks"
+}
+
+variable "monthly_budget_usd" {
+  description = "Monthly AWS cost budget of the environment in US dollars."
+  type        = number
+}
+
+variable "budget_email" {
+  description = "Address that receives budget notifications next to the alert topic; not a secret."
+  type        = string
+}
+
+variable "api_p95_latency_threshold_ms" {
+  description = "API p95 latency in milliseconds that raises an alarm after five consecutive minutes."
+  type        = number
+  default     = 1000
+}
+
+variable "queue_depth_thresholds" {
+  description = "Jobs waiting in each procrastinate queue for 15 minutes that raise an alarm."
+  type        = map(number)
+  default = {
+    default    = 200
+    billing    = 50
+    publishing = 100
+    generation = 40
+    render     = 20
+  }
+}
+
+variable "job_failure_rate_threshold_percent" {
+  description = "Share of finished video jobs that failed in 30 minutes that raises an alarm."
+  type        = number
+  default     = 20
+}
+
+variable "job_minimum_outcomes" {
+  description = "Finished jobs needed in 30 minutes before the failure rate is evaluated."
+  type        = number
+  default     = 5
+}
+
+variable "render_failure_threshold" {
+  description = "Failed renders in 30 minutes that raise an alarm."
+  type        = number
+  default     = 3
+}
+
+variable "render_seconds_per_video_minute_threshold" {
+  description = "Render seconds per minute of finished video over one hour that raise an alarm."
+  type        = number
+  default     = 600
+}
+
+variable "payment_failure_threshold" {
+  description = "Failed payment attempts in one hour that raise an alarm."
+  type        = number
+  default     = 10
+}
+
+variable "webhook_failure_threshold" {
+  description = "Razorpay webhook events that failed processing in 15 minutes that raise an alarm."
+  type        = number
+  default     = 1
+}
+
+variable "publishing_failure_threshold" {
+  description = "Publication targets that failed in one hour that raise an alarm."
+  type        = number
+  default     = 5
+}
+
+variable "llm_daily_spend_alarm_usd" {
+  description = "LLM provider spend in US dollars over 24 hours that raises an alarm; keep it at or below the limits.llm_daily_spend_micros_usd runtime cap; 0 disables the alarm."
+  type        = number
+  default     = 0
+}
+
+variable "mcp_error_rate_threshold_percent" {
+  description = "Share of MCP tool calls that returned an error in two consecutive 5-minute periods that raises an alarm."
+  type        = number
+  default     = 25
+}
+
+variable "mcp_minimum_requests" {
+  description = "MCP tool calls needed in a 5-minute period before the error rate is evaluated."
+  type        = number
+  default     = 10
+}

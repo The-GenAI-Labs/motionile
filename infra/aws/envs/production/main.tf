@@ -33,6 +33,11 @@ module "environment" {
   enable_rds                       = var.enable_rds
   rds_instance_class               = var.rds_instance_class
   rds_multi_az                     = var.rds_multi_az
+  rds_backup_retention_days        = var.rds_backup_retention_days
+  monthly_budget_usd               = var.monthly_budget_usd
+  budget_email                     = var.budget_email
+  llm_daily_spend_alarm_usd        = var.llm_daily_spend_alarm_usd
+  ses_feedback_webhook_enabled     = var.ses_feedback_webhook_enabled
   parameter_catalog_path           = "${path.root}/../../../../deploy/parameters.csv"
   systemd_unit_directory           = "${path.root}/../../../../deploy/systemd"
 }

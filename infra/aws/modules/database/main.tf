@@ -41,6 +41,17 @@ resource "aws_db_parameter_group" "this" {
     value = "1000"
   }
 
+  parameter {
+    name         = "shared_preload_libraries"
+    value        = "pg_stat_statements"
+    apply_method = "pending-reboot"
+  }
+
+  parameter {
+    name  = "pg_stat_statements.track"
+    value = "top"
+  }
+
   lifecycle {
     create_before_destroy = true
   }

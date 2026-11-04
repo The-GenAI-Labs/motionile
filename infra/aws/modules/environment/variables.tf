@@ -183,6 +183,51 @@ variable "rds_allocated_storage_gb" {
   default     = 50
 }
 
+variable "rds_backup_retention_days" {
+  description = "Days of RDS automated backups and point-in-time recovery when enable_rds is true."
+  type        = number
+  default     = 14
+
+  validation {
+    condition     = var.rds_backup_retention_days >= 7 && var.rds_backup_retention_days <= 35
+    error_message = "rds_backup_retention_days must be between 7 and 35."
+  }
+}
+
+variable "monthly_budget_usd" {
+  description = "Monthly AWS cost budget in US dollars; notifications go out at 50, 80 and 100 percent actual and 100 percent forecasted."
+  type        = number
+
+  validation {
+    condition     = var.monthly_budget_usd > 0
+    error_message = "monthly_budget_usd must be positive."
+  }
+}
+
+variable "budget_email" {
+  description = "Address that receives budget notifications; defaults to alert_email. Not a secret."
+  type        = string
+  default     = null
+}
+
+variable "llm_daily_spend_alarm_usd" {
+  description = "LLM spend in US dollars over 24 hours that raises an alarm; 0 disables it. Keep it at or below the limits.llm_daily_spend_micros_usd runtime cap."
+  type        = number
+  default     = 0
+}
+
+variable "runbook_base_url" {
+  description = "URL of docs/runbooks that alarm descriptions link to."
+  type        = string
+  default     = "https://github.com/The-GenAI-Labs/motionile/blob/develop/docs/runbooks"
+}
+
+variable "ses_feedback_webhook_enabled" {
+  description = "Subscribe https://api.<domain>/v1/webhooks/ses to the SES feedback topic; set to true after the first deploy with SES_NOTIFICATIONS_TOPIC_ARN."
+  type        = bool
+  default     = false
+}
+
 variable "parameter_catalog_path" {
   description = "Path of deploy/parameters.csv, the shared list of environment parameters."
   type        = string

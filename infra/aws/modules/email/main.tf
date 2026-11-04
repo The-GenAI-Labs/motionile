@@ -1,5 +1,7 @@
 data "aws_region" "current" {}
 
+data "aws_caller_identity" "current" {}
+
 locals {
   mail_from_domain = "${var.mail_from_subdomain}.${var.domain}"
 }
@@ -42,6 +44,7 @@ resource "aws_sesv2_configuration_set" "this" {
 resource "aws_sns_topic" "feedback" {
   name              = "${var.name}-ses-feedback"
   kms_master_key_id = var.kms_key_arn
+  signature_version = 2
 }
 
 resource "aws_sesv2_configuration_set_event_destination" "feedback" {
@@ -70,6 +73,12 @@ data "aws_iam_policy_document" "feedback" {
 
     condition {
       test     = "StringEquals"
+      variable = "AWS:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+
+    condition {
+      test     = "StringEquals"
       variable = "AWS:SourceArn"
       values   = [aws_sesv2_configuration_set.this.arn]
     }
@@ -79,4 +88,15 @@ data "aws_iam_policy_document" "feedback" {
 resource "aws_sns_topic_policy" "feedback" {
   arn    = aws_sns_topic.feedback.arn
   policy = data.aws_iam_policy_document.feedback.json
+}
+
+resource "aws_sns_topic_subscription" "feedback_webhook" {
+  count = var.feedback_webhook_enabled ? 1 : 0
+
+  topic_arn                       = aws_sns_topic.feedback.arn
+  protocol                        = "https"
+  endpoint                        = var.feedback_webhook_url
+  endpoint_auto_confirms          = true
+  confirmation_timeout_in_minutes = 5
+  raw_message_delivery            = false
 }

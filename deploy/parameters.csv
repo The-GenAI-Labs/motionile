@@ -19,8 +19,11 @@ IMAGE_REPOSITORY_WORKER,infra,yes,ECR repository URL of motionile-worker
 ECR_REGISTRY,infra,yes,ECR registry host used for docker login
 CLOUDWATCH_LOG_GROUP,infra,yes,Log group the awslogs driver writes container logs to
 SES_CONFIGURATION_SET,infra,yes,SES configuration set used for every message
+SES_NOTIFICATIONS_TOPIC_ARN,infra,yes,SNS topic that delivers SES bounces and complaints to /v1/webhooks/ses; notifications from any other topic are rejected
 EMAIL_FROM_DOMAIN,infra,yes,Verified SES sending domain
 DATABASE_STATEMENT_CACHE_SIZE,infra,yes,0 behind a transaction-mode pooler such as Neon's
+METRICS_EMF_ENABLED,infra,yes,true to write CloudWatch embedded metric format lines to stdout for the dashboard and alarms
+MCP_RESOURCE_URL,infra,yes,Canonical URL of the MCP endpoint https://mcp.<domain>/mcp that tokens are bound to
 CLOUDFRONT_KEY_PAIR_ID,infra,no,ID of the CloudFront public key; present once the CDN is enabled; used from Phase 8 and required when MEDIA_DELIVERY_MODE=cloudfront
 DATABASE_URL,owner,yes,"Pooled PostgreSQL URL used by the application, postgresql://..."
 DATABASE_DIRECT_URL,owner,yes,"Direct PostgreSQL URL used by migrations and workers, postgresql://..."
@@ -144,3 +147,10 @@ PUBLISHING_X_CLIENT_ID,owner,no,X OAuth 2.0 client ID; set together with its sec
 PUBLISHING_X_CLIENT_SECRET,owner,no,X OAuth 2.0 client secret
 PUBLISHING_TIKTOK_CLIENT_KEY,owner,no,TikTok client key; set together with its secret
 PUBLISHING_TIKTOK_CLIENT_SECRET,owner,no,TikTok client secret
+MCP_REQUEST_STATE_KEYS,owner,yes,Comma-separated secrets of at least 32 bytes that seal MCP request state; put the newest first and keep the previous one during a rotation
+MCP_ALLOWED_ORIGINS,owner,no,Comma-separated https origins allowed to call the MCP endpoint from a browser; empty allows none
+MCP_ALLOWED_HOSTS,owner,no,Comma-separated Host header values the MCP endpoint accepts; defaults to the host of MCP_RESOURCE_URL
+MCP_MAX_REQUEST_BYTES,owner,no,Largest MCP request body in bytes from 65536 to 16777216; Caddy enforces the same limit; defaults to 2097152
+MCP_VERIFIED_CLIENT_IDS,owner,no,Comma-separated client ID metadata document URLs shown as verified on the consent screen; defaults to the Claude and ChatGPT documents
+SENTRY_DSN,owner,no,Sentry or GlitchTip DSN https://<key>@<host>/<project>; error tracking stays off while it is unset
+SENTRY_TRACES_SAMPLE_RATE,owner,no,Share of requests traced from 0 to 1; defaults to 0 so only errors are sent

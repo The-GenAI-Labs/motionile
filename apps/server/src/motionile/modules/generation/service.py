@@ -9,14 +9,29 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.alerts import raise_alert
 from motionile.core.clock import Clock
+from motionile.core.errors import AppError
 from motionile.core.events import EventBus
 from motionile.core.ids import new_id
 from motionile.core.pagination import Cursor
+from motionile.engine.ai.byom import SubmissionProblem, coverage_problems, estimated_narration, total_rate_warnings
 from motionile.engine.ai.citations import preserve_citations
 from motionile.engine.ai.guardrails import GuardResult
-from motionile.engine.ai.job_options import PREVIEW_DURATION_SECONDS, JobOptions, JobStatus, RevisionRequest
+from motionile.engine.ai.job_options import (
+    PREVIEW_DURATION_SECONDS,
+    AspectName,
+    CustomRender,
+    JobOptions,
+    JobStatus,
+    RevisionRequest,
+)
+from motionile.engine.ai.llm.models import LlmErrorCode
 from motionile.engine.ai.ports import JobSource
+from motionile.engine.ai.scenes.composer import ComposeError, compose
+from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.style_tokens import style_tokens_for
 from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.audio.narration_models import NarrationDocument
+from motionile.engine.render.models import Aspect
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent
 from motionile.modules.audit import record as record_audit
 from motionile.modules.credits import (
@@ -27,13 +42,29 @@ from motionile.modules.credits import (
     ReservationView,
     ReserveCommand,
 )
-from motionile.modules.generation.charging import charge_cap, charge_for
+from motionile.modules.generation.byom_schemas import (
+    AuthoringGuideView,
+    CreateQuoteRequest,
+    CustomChargingParametersView,
+    CustomQuoteRequest,
+    CustomRenderOptions,
+    CustomRenderRequest,
+    QuoteRequest,
+    QuoteView,
+    SceneValidationReport,
+    SceneValidationRequest,
+    StoryboardValidationReport,
+    StoryboardValidationRequest,
+)
+from motionile.modules.generation.charging import ChargingParameters, charge_cap, charge_for, custom_charge_for
+from motionile.modules.generation.check_gateway import CheckTimedOutError
 from motionile.modules.generation.context_repository import JobContextStore, SqlJobContextRepository
 from motionile.modules.generation.deletion import JobDeletionHooks, job_deletion_hooks
 from motionile.modules.generation.edits import changed_texts, instructions_digest
 from motionile.modules.generation.event_payloads import sanitize_payload
 from motionile.modules.generation.events import JobCompleted
 from motionile.modules.generation.exceptions import (
+    AiUnavailableError,
     InputRefusedError,
     JobInsufficientCreditsError,
     JobNotCancellableError,
@@ -41,10 +72,12 @@ from motionile.modules.generation.exceptions import (
     JobNotFoundError,
     JobNotRevisableError,
     JobOptionsInvalidError,
+    MaxCreditsExceededError,
     StoryboardInvalidError,
     StoryboardNotEditableError,
     StoryboardNotFoundError,
     StoryboardVersionConflictError,
+    SubmissionInvalidError,
     TooManyActiveJobsError,
     TopicNotFoundError,
 )
@@ -54,16 +87,21 @@ from motionile.modules.generation.models import Storyboard as StoryboardRow
 from motionile.modules.generation.options import (
     OptionInputs,
     OptionResolver,
+    auto_repair_of,
+    build_options,
+    custom_estimate_for,
     estimate_for,
     web_search_priced,
     with_revision,
 )
 from motionile.modules.generation.ports import (
     CheckpointPurger,
+    CompositionCheckGateway,
     EditGuard,
     JobDispatch,
     RenderCleanup,
     ResumeKind,
+    SubmissionGuard,
     TopicLookup,
 )
 from motionile.modules.generation.repository import (
@@ -71,6 +109,7 @@ from motionile.modules.generation.repository import (
     JobStore,
     NewJob,
     NewJobEvent,
+    NewScene,
     NewStoryboard,
     SqlJobRepository,
     sources_for,
@@ -91,6 +130,25 @@ from motionile.modules.generation.schemas import (
     StoryboardUpdateRequest,
     StoryboardView,
 )
+from motionile.modules.generation.settlement import JobSettlementHooks, ReservationHook, job_settlement_hooks
+from motionile.modules.generation.submissions import (
+    OPTIONS_PATH,
+    SandboxResult,
+    aspect_problems,
+    custom_inputs,
+    custom_key,
+    guide_view,
+    module_static_problems,
+    preflight_scope,
+    problem_for_compose,
+    refusal_problems,
+    scene_report,
+    storyboard_checks,
+    storyboard_report,
+    style_problems,
+    submission_problems,
+    submission_texts,
+)
 from motionile.modules.generation.views import (
     JobContext,
     detail_view,
@@ -101,7 +159,9 @@ from motionile.modules.generation.views import (
     scene_citations,
     storyboard_issues,
     storyboard_view,
+    validation_view,
 )
+from motionile.modules.media import CompositionCheckRequest
 from motionile.modules.memory import defer_propose_from_job
 
 JOB_REF_TYPE = "job"
@@ -111,6 +171,8 @@ ERROR_MESSAGE_LIMIT = 2_000
 CANCELLED_BY_USER = "cancelled_by_user"
 RESERVATION_LOST_ALERT = "generation.reservation_lost"
 IMMEDIATE_CANCEL_SOURCES = frozenset({JobStatus.QUEUED, JobStatus.AWAITING_APPROVAL})
+USER_ORIGIN = "user"
+INTAKE_STAGE = "intake"
 
 type AuditRecorder = Callable[[AsyncSession, AuditEvent, AuditContext | None], Awaitable[UUID]]
 type StoreFactory = Callable[[AsyncSession], JobStore]
@@ -168,12 +230,27 @@ class GenerationDeps:
     feedback_factory: FeedbackFactory = SqlFeedbackRepository
     on_completed: CompletionHook = defer_propose_from_job
     deletion: JobDeletionHooks = job_deletion_hooks
+    settlement: JobSettlementHooks = job_settlement_hooks
+    submission_guard: SubmissionGuard | None = None
+    preflight: CompositionCheckGateway | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class EditPreview:
     unchanged: StoryboardView | None
     texts: list[str]
+
+
+@dataclass(frozen=True, slots=True)
+class SpendControl:
+    max_credits: int | None = None
+    on_reserved: ReservationHook | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Submission:
+    storyboard: Storyboard
+    modules: tuple[SceneModule, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,11 +262,29 @@ class JobDraft:
     query: str
     options: JobOptions
     idempotency_key: str
+    submission: Submission | None = None
 
 
 def require_allowed(result: GuardResult) -> None:
     if not result.allowed and result.code is not None:
         raise InputRefusedError(result.code)
+
+
+def charging_view(parameters: ChargingParameters) -> ChargingParametersView:
+    return ChargingParametersView(
+        base_credits=parameters.base_credits,
+        credits_per_second=parameters.credits_per_second,
+        extra_aspect_percent=parameters.extra_aspect_percent,
+        cloned_voice_premium=parameters.cloned_voice_premium,
+        web_search_credits=parameters.web_search_credits,
+        preview_credits=parameters.preview_credits,
+    )
+
+
+def revision_base(parent: Job) -> JobOptions:
+    return JobOptions.model_validate(parent.options).model_copy(
+        update={"revision": None, "preview": False, "custom_render": None}
+    )
 
 
 class GenerationService:
@@ -215,25 +310,87 @@ class GenerationService:
             web_search_credits=parameters.web_search_credits if web_search_priced(options) else 0,
             preview=options.preview,
             preview_credits=parameters.preview_credits if options.preview else 0,
-            parameters=ChargingParametersView(
-                base_credits=parameters.base_credits,
-                credits_per_second=parameters.credits_per_second,
-                extra_aspect_percent=parameters.extra_aspect_percent,
-                cloned_voice_premium=parameters.cloned_voice_premium,
-                web_search_credits=parameters.web_search_credits,
-                preview_credits=parameters.preview_credits,
-            ),
+            parameters=charging_view(parameters),
         )
 
-    async def create(
+    async def quote(self, session: AsyncSession, user_id: UUID, request: QuoteRequest) -> QuoteView:
+        options = await self._quoted_options(session, user_id, request)
+        parameters = await self._deps.settings.charging(session)
+        wallet = await self._deps.credits.wallet(session, user_id)
+        custom_parameters: CustomChargingParametersView | None = None
+        repair_credits = 0
+        if options.custom_render is None:
+            amount = estimate_for(parameters, options)
+        else:
+            custom = await self._deps.settings.custom_charging(session)
+            amount = custom_estimate_for(parameters, custom, options, auto_repair=auto_repair_of(options))
+            repair_credits = amount - custom_estimate_for(parameters, custom, options, auto_repair=False)
+            custom_parameters = CustomChargingParametersView(
+                base_credits=custom.base_credits,
+                credits_per_second=custom.credits_per_second,
+                repair_percent=custom.repair_percent,
+                extra_aspect_percent=parameters.extra_aspect_percent,
+                cloned_voice_premium=parameters.cloned_voice_premium,
+            )
+        return QuoteView(
+            kind=request.kind,
+            formula="standard" if options.custom_render is None else "custom",
+            credits=amount,
+            available_credits=wallet.available,
+            affordable=wallet.available >= amount,
+            seconds=options.duration_seconds,
+            aspect_count=len(options.aspects),
+            cloned_voice=options.voice_is_cloned,
+            web_search=options.web_search or "off",
+            web_search_credits=parameters.web_search_credits if web_search_priced(options) else 0,
+            auto_repair=auto_repair_of(options),
+            repair_credits=repair_credits,
+            parameters=charging_view(parameters),
+            custom_parameters=custom_parameters,
+        )
+
+    async def _quoted_options(self, session: AsyncSession, user_id: UUID, request: QuoteRequest) -> JobOptions:
+        resolver = self._deps.options
+        if isinstance(request, CreateQuoteRequest):
+            return await resolver.resolve(session, user_id, OptionInputs.from_request(request.options))
+        if isinstance(request, CustomQuoteRequest):
+            quoted = request.options
+            inputs = OptionInputs(
+                duration_seconds=quoted.duration_seconds,
+                aspects=list(quoted.aspects),
+                voice_id=quoted.voice_id,
+                review_storyboard=False,
+                web_search="off",
+                pinned_skill_ids=[],
+                show_sources_card=False,
+            )
+            options = await resolver.resolve(session, user_id, inputs)
+            return build_options({"custom_render": CustomRender(auto_repair=quoted.auto_repair)}, options)
+        parent = await self._owned(self._store(session), user_id, request.parent_job_id)
+        if parent.status != JobStatus.COMPLETED.value:
+            raise JobNotRevisableError
+        overrides = OptionInputs.from_overrides(request.options)
+        return await resolver.resolve(session, user_id, overrides, revision_base(parent))
+
+    async def create(  # noqa: PLR0913
         self,
         session: AsyncSession,
         user_id: UUID,
         request: JobCreateRequest,
         idempotency_key: str,
         context: AuditContext | None = None,
+        *,
+        max_credits: int | None = None,
+        on_reserved: ReservationHook | None = None,
     ) -> JobView:
-        return await self._create_scoped(session, user_id, request, create_key(idempotency_key), context)
+        return await self._create_scoped(
+            session,
+            user_id,
+            request,
+            create_key(idempotency_key),
+            context,
+            spend=SpendControl(max_credits, on_reserved),
+        )
 
     async def try_skill(  # noqa: PLR0913, PLR0917
         self,
@@ -267,6 +424,7 @@ class GenerationService:
         context: AuditContext | None,
         *,
         preview: bool = False,
+        spend: SpendControl | None = None,
     ) -> JobView:
         store = self._store(session)
         replayed = await store.get_by_key(user_id, scoped_key)
@@ -277,7 +435,7 @@ class GenerationService:
             session, user_id, OptionInputs.from_request(request.options, preview=preview)
         )
         draft = JobDraft(user_id, source, topic_id, None, query, options, scoped_key)
-        return await self._admit(session, store, draft, context)
+        return await self._admit(session, store, draft, context, spend or SpendControl())
 
     async def revise(  # noqa: PLR0913, PLR0917
         self,
@@ -287,6 +445,9 @@ class GenerationService:
         request: ReviseRequest,
         idempotency_key: str,
         context: AuditContext | None = None,
+        *,
+        max_credits: int | None = None,
+        on_reserved: ReservationHook | None = None,
     ) -> JobView:
         scoped_key = revise_key(parent_id, idempotency_key)
         async with transaction() as session:
@@ -299,9 +460,8 @@ class GenerationService:
         async with transaction() as session:
             store = self._store(session)
             parent = await self._revisable_parent(store, user_id, parent_id, request)
-            base = JobOptions.model_validate(parent.options).model_copy(update={"revision": None, "preview": False})
             options = await self._deps.options.resolve(
-                session, user_id, OptionInputs.from_overrides(request.options), base
+                session, user_id, OptionInputs.from_overrides(request.options), revision_base(parent)
             )
             revised = with_revision(
                 options, RevisionRequest(instructions=request.instructions, scene_ids=request.scene_ids)
@@ -315,7 +475,122 @@ class GenerationService:
                 options=revised,
                 idempotency_key=scoped_key,
             )
-            return await self._admit(session, store, draft, context)
+            return await self._admit(session, store, draft, context, SpendControl(max_credits, on_reserved))
+
+    async def validate_storyboard(
+        self, transaction: Transaction, user_id: UUID, request: StoryboardValidationRequest
+    ) -> StoryboardValidationReport:
+        storyboard = request.storyboard
+        inputs = custom_inputs(storyboard, CustomRenderOptions(source_ids=request.source_ids))
+        async with transaction() as session:
+            limits = await self._deps.settings.storyboard_limits(session)
+            errors = await self._option_problems(session, user_id, inputs)
+            allowed = await self._deps.context_factory(session).source_chunk_ids(
+                user_id, request.source_ids, storyboard.cited_chunk_ids
+            )
+        errors.extend(storyboard_checks(storyboard, limits, allowed))
+        guard = self._submission_guard()
+        errors.extend(refusal_problems(await guard.check_submission(user_id, submission_texts(storyboard, ()))))
+        return storyboard_report(storyboard, limits, errors, total_rate_warnings(storyboard, limits))
+
+    async def validate_scenes(
+        self, transaction: Transaction, user_id: UUID, request: SceneValidationRequest
+    ) -> SceneValidationReport:
+        storyboard, modules = request.storyboard, list(request.scenes)
+        aspect = request.aspect or storyboard.aspects[0]
+        async with transaction() as session:
+            limits = await self._deps.settings.storyboard_limits(session)
+        problems = [
+            *coverage_problems(storyboard, modules),
+            *aspect_problems(storyboard, aspect),
+            *style_problems(storyboard),
+        ]
+        tokens = style_tokens_for(storyboard.style_skill)
+        if problems or tokens is None or module_static_problems(modules):
+            return scene_report(storyboard, modules, aspect, problems, SandboxResult("not_run"))
+        try:
+            html = compose(modules, storyboard, tokens)
+        except ComposeError as error:
+            problems.append(problem_for_compose(str(error)))
+            return scene_report(storyboard, modules, aspect, problems, SandboxResult("not_run"))
+        sandbox = await self._sandbox(user_id, html, aspect, estimated_narration(storyboard, limits))
+        return scene_report(storyboard, modules, aspect, problems, sandbox)
+
+    async def create_custom_job(  # noqa: PLR0913
+        self,
+        transaction: Transaction,
+        user_id: UUID,
+        request: CustomRenderRequest,
+        *,
+        idempotency_key: str,
+        max_credits: int,
+        on_reserved: ReservationHook | None = None,
+        context: AuditContext | None = None,
+    ) -> JobView:
+        scoped_key = custom_key(idempotency_key)
+        storyboard, modules = request.storyboard, tuple(request.scenes)
+        auto_repair = request.options.auto_repair
+        async with transaction() as session:
+            store = self._store(session)
+            replayed = await store.get_by_key(user_id, scoped_key)
+            if replayed is not None:
+                return await self._view(store, replayed)
+            resolved = await self._deps.options.resolve(session, user_id, custom_inputs(storyboard, request.options))
+            options = build_options({"custom_render": CustomRender(auto_repair=auto_repair)}, resolved)
+            limits = await self._deps.settings.storyboard_limits(session)
+            allowed = await self._deps.context_factory(session).source_chunk_ids(
+                user_id, options.source_ids, storyboard.cited_chunk_ids
+            )
+        problems = submission_problems(storyboard, modules, limits, allowed, auto_repair=auto_repair)
+        if problems:
+            raise SubmissionInvalidError(problems)
+        guard = self._submission_guard()
+        require_allowed(await guard.check_submission(user_id, submission_texts(storyboard, modules)))
+        draft = JobDraft(
+            user_id=user_id,
+            source="mcp",
+            topic_id=None,
+            parent_job_id=None,
+            query=storyboard.title,
+            options=options,
+            idempotency_key=scoped_key,
+            submission=Submission(storyboard, modules),
+        )
+        async with transaction() as session:
+            spend = SpendControl(max_credits, on_reserved)
+            return await self._admit(session, self._store(session), draft, context, spend)
+
+    @staticmethod
+    def authoring_guide() -> AuthoringGuideView:
+        return guide_view()
+
+    async def _option_problems(
+        self, session: AsyncSession, user_id: UUID, inputs: OptionInputs
+    ) -> list[SubmissionProblem]:
+        try:
+            await self._deps.options.resolve(session, user_id, inputs)
+        except AppError as error:
+            return [SubmissionProblem(path=OPTIONS_PATH, code=error.code, message=error.detail or error.title)]
+        return []
+
+    def _submission_guard(self) -> SubmissionGuard:
+        guard = self._deps.submission_guard
+        if guard is None:
+            raise AiUnavailableError(LlmErrorCode.LLM_UNAVAILABLE)
+        return guard
+
+    async def _sandbox(
+        self, user_id: UUID, html: str, aspect: AspectName, narration: NarrationDocument
+    ) -> SandboxResult:
+        gateway = self._deps.preflight
+        if gateway is None:
+            return SandboxResult("unavailable")
+        request = CompositionCheckRequest(html=html, narration=narration, aspects=(Aspect(aspect),))
+        try:
+            outcome = await gateway.run(preflight_scope(user_id), request)
+        except CheckTimedOutError:
+            return SandboxResult("timed_out")
+        return SandboxResult("passed" if outcome.report.valid else "failed", outcome.report)
 
     async def get(self, session: AsyncSession, user_id: UUID, job_id: UUID) -> JobDetailView:
         store = self._store(session)
@@ -336,6 +611,7 @@ class GenerationService:
             citations=scene_citations(storyboard, resolved),
             searched=await context.web_searched(job.id),
             feedback=feedback_view(feedback) if feedback is not None else None,
+            validation=validation_view(job),
         )
 
     async def list_jobs(
@@ -461,6 +737,7 @@ class GenerationService:
         if failed is None:
             return False
         released = await self._release(session, failed)
+        await self._deps.settlement.settle(session, job_id, charged=None, released=True)
         await store.add_event(
             NewJobEvent(
                 job_id,
@@ -490,6 +767,7 @@ class GenerationService:
         )
         if completed is None:
             return None
+        await self._deps.settlement.settle(session, job_id, charged=charged, released=False)
         fallbacks = (await store.fallback_scene_keys([job_id])).get(job_id, [])
         self._deps.on_completed(session, job_id)
         await store.add_event(
@@ -630,7 +908,12 @@ class GenerationService:
             raise JobOptionsInvalidError(f"The video has no scenes {unknown}.")
 
     async def _admit(
-        self, session: AsyncSession, store: JobStore, draft: JobDraft, context: AuditContext | None
+        self,
+        session: AsyncSession,
+        store: JobStore,
+        draft: JobDraft,
+        context: AuditContext | None,
+        spend: SpendControl,
     ) -> JobView:
         await store.lock_creation(draft.user_id)
         replayed = await store.get_by_key(draft.user_id, draft.idempotency_key)
@@ -639,8 +922,9 @@ class GenerationService:
         limit = await self._deps.settings.max_active_jobs(session)
         if await store.count_active(draft.user_id) >= limit:
             raise TooManyActiveJobsError(limit)
-        parameters = await self._deps.settings.charging(session)
-        amount = estimate_for(parameters, draft.options)
+        amount = await self._price(session, draft.options)
+        if spend.max_credits is not None and amount > spend.max_credits:
+            raise MaxCreditsExceededError(estimate=amount, max_credits=spend.max_credits)
         job = await store.insert(
             NewJob(
                 id=new_id(),
@@ -657,13 +941,59 @@ class GenerationService:
         )
         if amount > 0:
             await self._reserve(session, job, amount)
+        if spend.on_reserved is not None:
+            await spend.on_reserved(session, job.id, amount)
         await store.add_event(NewJobEvent(job.id, "job.created", payload={"creditsReserved": amount}))
+        if draft.submission is not None:
+            await self._seed(store, job, draft.submission)
         metadata: dict[str, Any] = {"source": draft.source, "creditsReserved": amount}
         if draft.parent_job_id is not None:
             metadata["parentJobId"] = str(draft.parent_job_id)
+        if draft.options.custom_render is not None:
+            metadata["customRender"] = True
+            metadata["autoRepair"] = draft.options.custom_render.auto_repair
         await self._audit(session, draft.user_id, "job.created", job.id, metadata, context)
         self._deps.dispatch.run(session, job.id)
         return job_view(job)
+
+    async def _price(self, session: AsyncSession, options: JobOptions) -> int:
+        parameters = await self._deps.settings.charging(session)
+        if options.custom_render is None:
+            return estimate_for(parameters, options)
+        custom = await self._deps.settings.custom_charging(session)
+        return custom_estimate_for(parameters, custom, options, auto_repair=options.custom_render.auto_repair)
+
+    async def _seed(self, store: JobStore, job: Job, submission: Submission) -> None:
+        storyboard = submission.storyboard
+        row = await store.insert_storyboard(
+            NewStoryboard(job.id, 1, USER_ORIGIN, storyboard.model_dump(mode="json", by_alias=True))
+        )
+        if row is None:
+            raise StoryboardVersionConflictError(1)
+        await store.approve_storyboard(row.id, job.user_id, self._deps.clock.now())
+        modules = {module.scene_id: module for module in submission.modules}
+        await store.insert_scenes(
+            row.id,
+            [
+                NewScene(
+                    scene_key=scene.id,
+                    position=scene.position,
+                    narration=scene.narration,
+                    visual_brief=scene.visual_brief,
+                    target_duration_ms=scene.target_duration_ms,
+                    module=modules[scene.id].model_dump(mode="json", by_alias=True),
+                )
+                for scene in storyboard.scenes
+            ],
+        )
+        await store.add_event(
+            NewJobEvent(
+                job.id,
+                "storyboard.ready",
+                stage=INTAKE_STAGE,
+                payload={"version": row.version, "sceneCount": len(storyboard.scenes)},
+            )
+        )
 
     async def _reserve(self, session: AsyncSession, job: Job, amount: int) -> None:
         try:
@@ -694,6 +1024,16 @@ class GenerationService:
             return 0
         parameters = await self._deps.settings.charging(session)
         options = JobOptions.model_validate(job.options)
+        if options.custom_render is not None:
+            return custom_charge_for(
+                parameters,
+                await self._deps.settings.custom_charging(session),
+                final_duration_ms,
+                len(options.aspects),
+                options.voice_is_cloned,
+                reserved=reserved,
+                auto_repair=options.custom_render.auto_repair,
+            )
         priced = web_search_priced(options)
         searched = priced and await self._deps.context_factory(session).web_searched(job.id)
         return charge_for(
@@ -726,6 +1066,7 @@ class GenerationService:
         reason: str = CANCELLED_BY_USER,
     ) -> None:
         released = await self._release(session, job)
+        await self._deps.settlement.settle(session, job.id, charged=None, released=True)
         await store.add_event(
             NewJobEvent(
                 job.id,

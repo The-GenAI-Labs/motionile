@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from http import HTTPStatus
 from uuid import UUID
 
@@ -9,6 +10,7 @@ from motionile.core.errors import (
     ServiceUnavailableError,
     ValidationAppError,
 )
+from motionile.engine.ai.byom import SubmissionProblem
 from motionile.engine.ai.graphs.errors import LLM_FAILURE_MESSAGES
 from motionile.engine.ai.guardrails import PolicyCode, policy_message
 from motionile.engine.ai.llm.models import LlmErrorCode
@@ -184,6 +186,32 @@ class PinnedSkillsUnfitError(ValidationAppError):
             extensions["skillId"] = str(skill_id)
         super().__init__(PIN_MESSAGES.get(reason, PIN_FALLBACK_MESSAGE), extensions=extensions)
         self.reason = reason
+
+
+class MaxCreditsExceededError(ValidationAppError):
+    default_code = "max_credits_exceeded"
+    title = "Estimate above the credit limit"
+
+    def __init__(self, *, estimate: int, max_credits: int) -> None:
+        super().__init__(
+            "The estimate for this video is above the maximum you allowed, so nothing was reserved.",
+            extensions={"estimate": estimate, "maxCredits": max_credits},
+        )
+        self.estimate = estimate
+        self.max_credits = max_credits
+
+
+class SubmissionInvalidError(ValidationAppError):
+    default_code = "submission_invalid"
+    title = "Submission invalid"
+
+    def __init__(self, problems: Sequence[SubmissionProblem]) -> None:
+        super().__init__(
+            "The storyboard or the scene modules have problems that must be fixed before rendering.",
+            errors=[FieldError(field=problem.path, message=problem.message, type=problem.code) for problem in problems],
+            extensions={"problemCount": len(problems)},
+        )
+        self.problems = tuple(problems)
 
 
 class FeedbackNotAllowedError(ConflictError):

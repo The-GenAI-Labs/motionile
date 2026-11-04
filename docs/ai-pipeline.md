@@ -2,7 +2,7 @@
 
 This is the reference for the AI pipeline: the model layer, prompts and guardrails, system and user skills, the `storyboard@1`, `storyboard@2` and `scene-module@1` contracts, the LangGraph pipeline, memory, sources and web search as reference material, repair and degradation, cancellation, charging, the jobs API and the settings that tune all of it. Section 14 describes the Phase 10 additions and the ports that `modules/generation` implements. The render and audio engine it feeds is in [`render.md`](render.md) and [`audio.md`](audio.md); the content policy is [`ai-policy.md`](ai-policy.md); evaluation is [`evals.md`](evals.md).
 
-Decisions behind it: [ADR 0009](adr/0009-narration-first-generation-pipeline.md) (order of work), [0029](adr/0029-scene-builders-assembled-by-code.md) (scene modules), [0030](adr/0030-graceful-degradation-with-fallback-scenes.md) (fallback scenes), [0031](adr/0031-predictable-charging.md) (charging), [0032](adr/0032-revisions-as-child-jobs.md) (revisions), [0033](adr/0033-eval-gated-prompt-activation.md) (eval-gated prompts), [0034](adr/0034-generation-queue-for-long-running-graphs.md) (queue), [0035](adr/0035-composition-checks-run-on-the-render-queue.md) (composition checks on the render queue), [0036](adr/0036-browser-eval-suites-run-on-the-render-queue.md) (browser eval suites on the render queue), [0039](adr/0039-approval-gated-memory.md) (memory), [0040](adr/0040-hybrid-retrieval-with-citations.md) (retrieval and citations), [0041](adr/0041-web-results-as-job-scoped-sources.md) (web search), [0042](adr/0042-user-skills-as-delimited-data.md) (user skills) and [0043](adr/0043-storyboard-version-2-with-citations.md) (`storyboard@2`).
+Decisions behind it: [ADR 0009](adr/0009-narration-first-generation-pipeline.md) (order of work), [0029](adr/0029-scene-builders-assembled-by-code.md) (scene modules), [0030](adr/0030-graceful-degradation-with-fallback-scenes.md) (fallback scenes), [0031](adr/0031-predictable-charging.md) (charging), [0032](adr/0032-revisions-as-child-jobs.md) (revisions), [0033](adr/0033-eval-gated-prompt-activation.md) (eval-gated prompts), [0034](adr/0034-generation-queue-for-long-running-graphs.md) (queue), [0035](adr/0035-composition-checks-run-on-the-render-queue.md) (composition checks on the render queue), [0036](adr/0036-browser-eval-suites-run-on-the-render-queue.md) (browser eval suites on the render queue), [0039](adr/0039-approval-gated-memory.md) (memory), [0040](adr/0040-hybrid-retrieval-with-citations.md) (retrieval and citations), [0041](adr/0041-web-results-as-job-scoped-sources.md) (web search), [0042](adr/0042-user-skills-as-delimited-data.md) (user skills) [0043](adr/0043-storyboard-version-2-with-citations.md) (`storyboard@2`) and [0051](adr/0051-bring-your-own-model-render-path.md) (the bring-your-own-model render path, section 17).
 
 ## 1. Where the code lives
 
@@ -12,6 +12,7 @@ Decisions behind it: [ADR 0009](adr/0009-narration-first-generation-pipeline.md)
 | `engine/ai/citations.py`             | Citation normalisation, edit preservation and the closing sources scene                                                                                                |
 | `engine/ai/references/`              | The memory, knowledge and web-search context providers, reference blocks and the ports they use                                                                        |
 | `engine/ai/job_options.py`           | `JobOptions`, `JobStatus`                                                                                                                                              |
+| `engine/ai/byom/`                    | Submission checks, the estimated narration for scene previews and the authoring guide for external models (section 17)                                                 |
 | `engine/ai/scenes/`                  | `scene-module@1` models, static checks, the composer and the fallback scene                                                                                            |
 | `engine/ai/llm/`                     | The LiteLLM client, routing, structured output, budgets, tracing and the fake client                                                                                   |
 | `engine/ai/prompts/`                 | System prompt sources (`system/<key>.md`), the sandboxed renderer, canaries and the output scanner                                                                     |
@@ -229,7 +230,7 @@ total    = ceil(subtotal × (100 + charging.extra_aspect_percent × (aspects −
 
 ## 11. Settings
 
-Runtime (platform `system_settings`, admin-editable, cached): `ai.model_routing`, `ai.job_token_budget` (600000), `ai.max_repairs` (2), `ai.scene_concurrency` (4), `ai.approval_timeout_hours` (168), `ai.stage_timeout_minutes` (30), `ai.speaking_rate_min_milli_wps` (2000), `ai.speaking_rate_max_milli_wps` (2800), `ai.skill_token_budget` (12000), `ai.visual_review_enabled` (true), `memory.recall_token_budget` (600), `memory.recall_limit` (8), `rag.token_budget` (3000), `rag.top_k` (8), `rag.rerank_enabled` (false), `search.max_results` (5), `charging.base_credits` (20), `charging.credits_per_second` (2), `charging.extra_aspect_percent` (40), `charging.cloned_voice_premium` (10), `jobs.max_active_per_user` (2), `evals.ci_live_budget_micros_usd` (2000000).
+Runtime (platform `system_settings`, admin-editable, cached): `ai.model_routing`, `ai.job_token_budget` (600000), `ai.max_repairs` (2), `ai.scene_concurrency` (4), `ai.approval_timeout_hours` (168), `ai.stage_timeout_minutes` (30), `ai.speaking_rate_min_milli_wps` (2000), `ai.speaking_rate_max_milli_wps` (2800), `ai.skill_token_budget` (12000), `ai.visual_review_enabled` (true), `memory.recall_token_budget` (600), `memory.recall_limit` (8), `rag.token_budget` (3000), `rag.top_k` (8), `rag.rerank_enabled` (false), `search.max_results` (5), `charging.base_credits` (20), `charging.credits_per_second` (2), `charging.extra_aspect_percent` (40), `charging.cloned_voice_premium` (10), `charging.custom_base_credits` (10), `charging.custom_credits_per_second` (1), `charging.custom_repair_percent` (50), `jobs.max_active_per_user` (2), `evals.ci_live_budget_micros_usd` (2000000).
 
 Environment (`Settings.ai`): `AI_ANTHROPIC_API_KEY`, `OPENAI_API_KEY` (embeddings), `AI_LANGFUSE_PUBLIC_KEY`, `AI_LANGFUSE_SECRET_KEY`, `AI_LANGFUSE_HOST`, `AI_LANGFUSE_PROJECT_ID`, `EMBEDDING_MODEL` (`text-embedding-3-small`), `EMBEDDING_DIMENSIONS` (1536, read by the migration). Deployed service processes refuse to start without the first four.
 
@@ -434,3 +435,56 @@ Phase 11 adds two prompts and two tasks that write the post that accompanies a f
 **YouTube chapters** are built by code from the real scene durations (first at `0:00`, at least three, at least ten seconds apart); the model only titles them.
 
 **Articles.** The result is a title, a summary, tags, Markdown with one section per scene, key takeaways and a sources section built from the cited sources, and HTML rendered from that Markdown by a strict allowlist sanitizer (`p`, `h2` to `h4`, lists, `strong`, `em`, `code`, `pre`, `blockquote`, `a` with http, https or mailto only, `hr`, `br`). Raw HTML, images and unsafe links are removed from model and user text alike. The video is a placeholder: the line `[[motionile:video]]` in Markdown and `<div data-motionile-video="placeholder"></div>` in HTML, which a provider replaces with `replace_video_placeholder`. Code blocks come from the code-walkthrough scenes: the model may only restore indentation. Text that repeats twelve or more words of a cited source is asked again once and then removed by sentence.
+
+## 17. MCP and bring-your-own-model entry
+
+Phase 12 lets an MCP client create videos two ways ([ADR 0051](adr/0051-bring-your-own-model-render-path.md)). **Motionile AI** uses the graph of section 2 unchanged through `GenerationService.create`, `revise`, `storyboard`, `update_storyboard`, `regenerate` and `approve`. **Bring your own model** lets the client's model write the `storyboard@2` document and one `scene-module@1` per scene, check both for free and submit them for rendering. The MCP server lives in `apps/server/src/motionile/mcp` and calls only the `GenerationService` façade exported from `motionile.modules.generation`.
+
+### 17.1 Free checks
+
+- `validate_storyboard(transaction, user_id, StoryboardValidationRequest)` resolves the options a render would use (language, aspects, style, sources), runs the deterministic validator with the storyboard's own duration, aspects, language and style as the expectation, checks citations against the chunks of the caller's own ready sources in `sourceIds` (`source_chunk_ids`, owner and source filtered, flagged chunks excluded), rejects the reserved scene ID `sources`, runs the input guard (kind `storyboard_edit`, chunked at 30,000 characters, call key `submission:<userId>:<nonce>`, a usage row without a job) on every text field and returns `valid`, `errors[{path, code, message}]`, `warnings` (the whole-narration rate `total_speaking_rate_low`/`_high`), the target and estimated durations and per-scene estimates at the nominal pace. A refusal is an error with the policy code and message and the path `storyboard`, never the field. Nothing is stored or reserved.
+- `validate_scenes(transaction, user_id, SceneValidationRequest)` checks module coverage (`module_missing`, `module_unexpected`, `module_duplicate`), the aspect, the style and the static checks of every module. When they pass it composes the document with the code composer and submits one composition check for one aspect through the same `CompositionCheckGateway` the pipeline uses ([ADR 0035](adr/0035-composition-checks-run-on-the-render-queue.md)), with narration estimated from the storyboard (`engine/ai/byom/narration.py`: each scene lasts its `targetDurationMs`, words are spread over the spoken window at the nominal pace). The check is keyed by a per-user scope ID (`uuid5` of the user, `work/jobs/<scopeId>/checks/<checkId>/`, see [render.md](render.md) section 11) and waits at most 55 seconds; on timeout the report says `sandboxChecked: false`, outcome `timed_out` and `retryAfterSeconds: 15`, and the same input finds the stored result on the next call. The input guard does not run here: nothing is stored, shown or rendered.
+
+### 17.2 Custom render jobs
+
+`create_custom_job(transaction, user_id, CustomRenderRequest, *, idempotency_key, max_credits, on_reserved=None, context=None)`:
+
+1. Replays the job stored under `custom:<key>` for the same user.
+2. Resolves the options from the storyboard (duration `ceil(targetDurationMs / 1000)`, aspects, language, style) and the request (voice, music, subtitles, burn-in, `sourceIds`), with web search `off`, no pins, no review and `customRender: { autoRepair }`. `JobOptions` refuses a custom render combined with a preview, a revision, a review, pins, web search or the sources card.
+3. Runs the deterministic checks of 17.1 plus module coverage, and the static module checks unless `autoRepair` is on. Any problem raises `422 submission_invalid` with one `FieldError` per problem and the problems on the exception; nothing is reserved and the guard is not called.
+4. Runs the input guard on the storyboard texts and the string literals, CSS strings and SVG text of every module; a refusal raises `422 input_refused` and creates nothing.
+5. Admits the job like `POST /v1/jobs`: per-user creation lock, active-job limit, the custom price (section 17.3), `422 max_credits_exceeded` above `max_credits`, the reservation, then `on_reserved(session, job_id, credits)` in the same transaction. It stores the storyboard as version 1 with origin `user`, approved by the user, and one `scenes` row per scene holding the submitted module (`status` `generated`, attempt log `submitted`), emits `job.created` and `storyboard.ready`, audits `job.created` with `customRender` and `autoRepair`, and defers `generation.run_job`. The job's `source` is `mcp` and its `query` is the storyboard title.
+
+### 17.3 The custom graph
+
+`run_graph` reads the job and builds `build_custom_graph` (`engine/ai/graphs/custom_video.py`) when `options.customRender` is set:
+
+```mermaid
+flowchart TD
+    queued([queued]) --> intake --> voice --> scenes
+    scenes -->|no issues| compose --> validate
+    scenes -->|static issues, autoRepair| repair
+    scenes -->|static issues, no autoRepair| reject
+    validate -->|no issues, no autoRepair| render
+    validate -->|no issues, autoRepair| visual_review
+    validate -->|issues, autoRepair| repair
+    validate -->|issues, no autoRepair| reject
+    visual_review -->|blocking issues| repair
+    visual_review --> render
+    repair --> compose
+    reject --> failed([failed: validation_failed])
+    render --> finalize --> completed([completed])
+```
+
+- `intake` (status `planning`) runs the output guard on the stored storyboard and the output scanner (canaries and prompt overlap) on every submitted module, checks that the modules cover exactly the storyboard scenes, emits `guard.passed` and puts the style slug and `auto_repair` in the state.
+- `scenes` (`run_custom_scenes`) never calls a model: it reads the stored modules and reports their static issues; without `autoRepair` it stores them as the validation report.
+- `voice`, `compose`, `validate`, `visual_review`, `repair`, `render` and `finalize` are the nodes of section 2. The repair loop, `ai.max_repairs` and the fallback scene ([ADR 0030](adr/0030-graceful-degradation-with-fallback-scenes.md)) apply only with `autoRepair`; repair prompts get the job's system style skill.
+- `reject` fails the job with `validation_failed`; the reservation is released in full and the validation report stays in `jobs.reports.validation`, returned by `GET /v1/jobs/{id}` as `validationReport` (`valid`, `errors`, `warnings`, `issues`) for custom jobs only. The job view shows `options.customRender`.
+
+### 17.4 Charging, spend limits and settlement
+
+The custom formula, the repair allowance and the charge are in [billing.md](billing.md) ("Custom renders"). `quote(session, user_id, QuoteRequest)` prices a `create`, `custom` or `revise` request with the same functions as creation and returns the credits, the inputs used (seconds, aspects, cloned voice, web search, `autoRepair`, `repairCredits`), both parameter sets and the available balance; publication estimates belong to `modules/publishing`. `create`, `revise` and `create_custom_job` take `max_credits` and `on_reserved`; `job_settlement_hooks` receives `(session, job_id, charged=..., released=...)` in the transaction that completes, fails or cancels a job. A revision of a custom job is a regular Motionile AI job: `customRender` is cleared.
+
+### 17.5 Authoring guide
+
+`GenerationService.authoring_guide()` (and `engine.ai.byom.authoring_guide()`) returns `runtime@1`, the runtime contract and the authoring guide as Markdown (`engine/ai/byom/contract.md`, `guide.md`) and the JSON Schemas of `storyboard@2` and `scene-module@1` generated from the Pydantic models. The texts are written for external models and contain no system prompt text, no system skill content and no canary; `tests/unit/engine/ai/byom/test_authoring_guide.py` fails on any canary and on any twelve-word run shared with a system prompt, the scene prompt's runtime reference or a system skill.

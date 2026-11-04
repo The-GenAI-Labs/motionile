@@ -59,6 +59,11 @@ KNOWN_FAILURES: Final[dict[str, ErrorDescription]] = {
         "The video took too long",
         "The video stopped making progress and was cancelled. Your credits were returned. Try again.",
     ),
+    "validation_failed": ErrorDescription(
+        "The scenes did not pass validation",
+        "The submitted scenes did not pass validation, so nothing was charged and your credits were returned. "
+        "Read the validation report, fix the scenes and submit them again.",
+    ),
     "approval_expired": ErrorDescription(
         "The storyboard was not approved in time",
         "The storyboard waited too long for your approval. Your credits were returned.",

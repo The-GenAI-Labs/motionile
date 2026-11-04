@@ -11,6 +11,7 @@ from tests.fakes.generation import (
     FakeEditGuard,
     FakeMusic,
     FakePreferences,
+    FakePreflight,
     FakeRenders,
     FakeSettingsReader,
     FakeSkills,
@@ -37,8 +38,15 @@ from motionile.modules.generation.ports import JobDispatch, UserPreferences
 from motionile.modules.generation.runtime_settings import RuntimeSettings
 from motionile.modules.generation.schemas import JobCreateRequest, JobOptionsRequest
 from motionile.modules.generation.service import GenerationDeps, GenerationService
+from motionile.modules.generation.settlement import JobSettlementHooks
+from motionile.modules.platform import SettingValue
 
 START = datetime(2026, 10, 24, 12, 0, tzinfo=UTC)
+CUSTOM_CHARGING: dict[str, SettingValue] = {
+    "charging.custom_base_credits": 10,
+    "charging.custom_credits_per_second": 1,
+    "charging.custom_repair_percent": 50,
+}
 SCENE_COUNT = 4
 SCENE_MS = 15_000
 WORDS_PER_SCENE = 36
@@ -89,7 +97,11 @@ class Harness:
         self.credits = CreditsService(
             self.clock, make_settings().billing, store_factory=self.credit_store, audit=self.credit_audit
         )
-        self.reader = FakeSettingsReader()
+        self.reader = FakeSettingsReader(**CUSTOM_CHARGING)
+        self.preflight = FakePreflight()
+        self.settlements: list[tuple[UUID, int | None, bool]] = []
+        self.settlement = JobSettlementHooks()
+        self.settlement.register("recorder", self.record_settlement)
         self.runtime = RuntimeSettings(self.reader)
         self.preferences = FakePreferences(UserPreferences(web_search_default="off"))
         self.sources = FakeSources()
@@ -136,6 +148,9 @@ class Harness:
                 context_factory=self.context.factory,
                 feedback_factory=self.feedback.factory,
                 on_completed=lambda _session, job_id: self.completed.append(job_id),
+                settlement=self.settlement,
+                submission_guard=self.guard,
+                preflight=self.preflight,
             )
         )
         self.counter = 0
@@ -149,6 +164,12 @@ class Harness:
             yield self.session
         finally:
             self.open_transactions -= 1
+
+    async def record_settlement(
+        self, session: AsyncSession, job_id: UUID, *, charged: int | None, released: bool
+    ) -> None:
+        del session
+        self.settlements.append((job_id, charged, released))
 
     def key(self) -> str:
         self.counter += 1

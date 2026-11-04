@@ -72,6 +72,10 @@ class JobContextStore(Protocol):
 
     async def retrieved_chunk_ids(self, job_id: UUID) -> set[UUID]: ...
 
+    async def source_chunk_ids(
+        self, user_id: UUID, source_ids: Collection[UUID], chunk_ids: Collection[UUID]
+    ) -> set[UUID]: ...
+
 
 class SqlJobContextRepository:
     def __init__(self, session: AsyncSession) -> None:
@@ -153,6 +157,25 @@ class SqlJobContextRepository:
             if isinstance(listed, list):
                 found.update(UUID(item) for item in cast("list[object]", listed) if isinstance(item, str))
         return found
+
+    async def source_chunk_ids(
+        self, user_id: UUID, source_ids: Collection[UUID], chunk_ids: Collection[UUID]
+    ) -> set[UUID]:
+        if not source_ids or not chunk_ids:
+            return set()
+        statement = (
+            select(RagChunk.id)
+            .join(RagSource, RagSource.id == RagChunk.source_id)
+            .where(
+                RagChunk.id.in_(list(chunk_ids)),
+                RagChunk.source_id.in_(list(source_ids)),
+                RagChunk.user_id == user_id,
+                RagSource.user_id == user_id,
+                RagSource.status == SourceStatus.READY.value,
+                RagChunk.flagged.is_(False),
+            )
+        )
+        return set(await self.session.scalars(statement))
 
 
 @dataclass(frozen=True, slots=True)

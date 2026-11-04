@@ -276,6 +276,7 @@ def build_generation_service(api: MediaApi, dispatch: RecordingDispatch, guard: 
             clock=resources.clock,
             events=resources.events,
             dispatch=JobDispatch(run=dispatch.run, resume=dispatch.resume),
+            submission_guard=guard,
         )
     )
 

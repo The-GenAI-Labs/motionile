@@ -10,12 +10,15 @@ from motionile.core.ids import new_id
 from motionile.core.pagination import Cursor
 from motionile.engine.ai.guardrails import GuardResult, PolicyCode
 from motionile.engine.ai.job_options import JobOptions, JobStatus
+from motionile.engine.render.models import ValidationReport
 from motionile.modules.audit import AuditContext, AuditEvent
 from motionile.modules.catalog import TopicBrief
+from motionile.modules.generation.check_gateway import CheckTimedOutError
 from motionile.modules.generation.models import Job, JobEvent, Scene
 from motionile.modules.generation.models import Storyboard as StoryboardRow
-from motionile.modules.generation.ports import ChosenVoice, ResumeKind, UserPreferences
-from motionile.modules.generation.repository import JobFilter, NewJob, NewJobEvent, NewStoryboard
+from motionile.modules.generation.ports import CheckOutcome, ChosenVoice, ResumeKind, UserPreferences
+from motionile.modules.generation.repository import JobFilter, NewJob, NewJobEvent, NewScene, NewStoryboard
+from motionile.modules.media import CompositionCheckRequest
 from motionile.modules.platform import SETTINGS, SettingValue
 from motionile.modules.voices import VoiceNotAvailableError
 
@@ -249,6 +252,27 @@ class InMemoryJobStore:
         row.approved_by = approver_id
         return True
 
+    async def insert_scenes(self, storyboard_id: UUID, rows: Sequence[NewScene]) -> None:
+        for row in rows:
+            self._world.scenes.append(
+                Scene(
+                    id=new_id(),
+                    storyboard_id=storyboard_id,
+                    scene_key=row.scene_key,
+                    position=row.position,
+                    narration=row.narration,
+                    visual_brief=row.visual_brief,
+                    target_duration_ms=row.target_duration_ms,
+                    module=dict(row.module),
+                    status="generated",
+                    repair_attempts=0,
+                    is_fallback=False,
+                    attempt_log=[],
+                    created_at=EPOCH,
+                    updated_at=EPOCH,
+                )
+            )
+
     async def scenes(self, user_id: UUID, job_id: UUID) -> list[Scene]:
         if await self.get_owned(user_id, job_id) is None:
             return []
@@ -278,7 +302,7 @@ class FakeSettingsReader:
 
     async def value(self, session: AsyncSession, key: str) -> SettingValue:
         del session
-        return self.values.get(key, SETTINGS[key].default)
+        return self.values[key] if key in self.values else SETTINGS[key].default
 
 
 class FakePreferences:
@@ -362,6 +386,7 @@ class FakeEditGuard:
         self.fail_with: Exception | None = None
         self.edits: list[list[str]] = []
         self.instructions: list[str] = []
+        self.submissions: list[list[str]] = []
         self.open_transactions: Callable[[], int] = lambda: 0
         self.transactions_open_during_calls: list[int] = []
 
@@ -375,11 +400,29 @@ class FakeEditGuard:
         self.instructions.append(text)
         return await self._result()
 
+    async def check_submission(self, user_id: UUID, texts: Sequence[str]) -> GuardResult:
+        del user_id
+        self.submissions.append(list(texts))
+        return await self._result()
+
     async def _result(self) -> GuardResult:
         self.transactions_open_during_calls.append(self.open_transactions())
         if self.fail_with is not None:
             raise self.fail_with
         return GuardResult.refuse(self.refuse_with) if self.refuse_with else GuardResult.allow()
+
+
+class FakePreflight:
+    def __init__(self) -> None:
+        self.report = ValidationReport()
+        self.timeout = False
+        self.calls: list[tuple[UUID, CompositionCheckRequest]] = []
+
+    async def run(self, job_id: UUID, request: CompositionCheckRequest) -> CheckOutcome:
+        self.calls.append((job_id, request))
+        if self.timeout:
+            raise CheckTimedOutError
+        return CheckOutcome(report=self.report)
 
 
 class FakeCheckpoints:

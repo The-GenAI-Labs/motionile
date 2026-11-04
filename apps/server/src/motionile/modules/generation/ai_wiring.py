@@ -102,6 +102,10 @@ def guard_context(user_id: UUID, job_id: UUID, kind: InputKind) -> CallContext:
     return CallContext(user_id=user_id, job_id=job_id, stage=GUARD_STAGE, call_key=f"edit:{kind}:{job_id}:{new_id()}")
 
 
+def submission_context(user_id: UUID) -> CallContext:
+    return CallContext(user_id=user_id, job_id=None, stage=GUARD_STAGE, call_key=f"submission:{user_id}:{new_id()}")
+
+
 class TextGuard(Protocol):
     async def check(self, text: str, context: CallContext, kind: InputKind) -> GuardResult: ...
 
@@ -120,6 +124,13 @@ class InputGuardEditGuard:
 
     async def check_instructions(self, user_id: UUID, job_id: UUID, text: str) -> GuardResult:
         return await self._check(text, guard_context(user_id, job_id, "instructions"), "instructions")
+
+    async def check_submission(self, user_id: UUID, texts: Sequence[str]) -> GuardResult:
+        for chunk in chunk_texts(texts):
+            result = await self._check(chunk, submission_context(user_id), "storyboard_edit")
+            if not result.allowed:
+                return result
+        return GuardResult.allow()
 
     async def _check(self, text: str, context: CallContext, kind: InputKind) -> GuardResult:
         async with self._slots:

@@ -96,6 +96,7 @@ class FakeContextData:
     citations: dict[UUID, CitationRow] = field(default_factory=dict[UUID, CitationRow])
     searched: set[UUID] = field(default_factory=set[UUID])
     chunks: dict[UUID, set[UUID]] = field(default_factory=dict[UUID, set[UUID]])
+    source_chunks: dict[tuple[UUID, UUID], set[UUID]] = field(default_factory=dict[tuple[UUID, UUID], set[UUID]])
     owners_asked: list[tuple[str, UUID, UUID]] = field(default_factory=list[tuple[str, UUID, UUID]])
 
     def factory(self, session: AsyncSession) -> "FakeContextStore":
@@ -128,6 +129,14 @@ class FakeContextStore:
 
     async def retrieved_chunk_ids(self, job_id: UUID) -> set[UUID]:
         return set(self._data.chunks.get(job_id, set()))
+
+    async def source_chunk_ids(
+        self, user_id: UUID, source_ids: Collection[UUID], chunk_ids: Collection[UUID]
+    ) -> set[UUID]:
+        self._data.owners_asked.append(("source_chunks", user_id, user_id))
+        owned = self._data.source_chunks
+        allowed = {chunk for source_id in source_ids for chunk in owned.get((user_id, source_id), set[UUID]())}
+        return {chunk_id for chunk_id in chunk_ids if chunk_id in allowed}
 
 
 @dataclass

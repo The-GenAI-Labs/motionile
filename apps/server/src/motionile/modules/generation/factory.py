@@ -18,6 +18,7 @@ from motionile.modules.generation.ai_wiring import (
     SettingsBudgetProvider,
     SettingsRoutingProvider,
 )
+from motionile.modules.generation.check_gateway import StorageCheckGateway
 from motionile.modules.generation.checkpoints import PostgresCheckpointPurger
 from motionile.modules.generation.feedback_service import FeedbackDeps, FeedbackService
 from motionile.modules.generation.job_events import JobEvents
@@ -29,12 +30,12 @@ from motionile.modules.generation.lookups import (
 )
 from motionile.modules.generation.options import OptionResolver
 from motionile.modules.generation.pipeline_repository import PublishingJobRepository
-from motionile.modules.generation.ports import EditGuard
+from motionile.modules.generation.ports import CompositionCheckGateway, EditGuard, SubmissionGuard
 from motionile.modules.generation.runtime_settings import PlatformSettingsReader, RuntimeSettings
 from motionile.modules.generation.service import GenerationDeps, GenerationService
 from motionile.modules.generation.share_service import RedisViewCounter, ShareService
 from motionile.modules.generation.tasks import DISPATCH
-from motionile.modules.media import media_service_for, music_service_for
+from motionile.modules.media import defer_composition_check, media_service_for, music_service_for
 from motionile.modules.memory import memory_service_for
 from motionile.modules.platform import SettingValue
 from motionile.modules.voices import VoiceLookupImpl
@@ -48,6 +49,8 @@ TRACER_KEY = "generation.tracer"
 PROMPTS_KEY = "generation.prompts"
 EMBEDDER_KEY = "generation.embedder"
 EDIT_GUARD_KEY = "generation.edit_guard"
+SUBMISSION_GUARD_KEY = "generation.submission_guard"
+PREFLIGHT_TIMEOUT_SECONDS = 55.0
 JOB_EVENTS_KEY = "generation.job_events"
 FEEDBACK_KEY = "generation.feedback"
 
@@ -142,6 +145,17 @@ def edit_guard_for(
     return resources.shared_instance(EDIT_GUARD_KEY, build)
 
 
+def submission_guard_for(resources: Resources) -> SubmissionGuard:
+    def build() -> SubmissionGuard:
+        return InputGuardEditGuard(InputGuard(llm_client_for(resources), prompt_store_for(resources)))
+
+    return resources.shared_instance(SUBMISSION_GUARD_KEY, build)
+
+
+def preflight_gateway_for(resources: Resources) -> CompositionCheckGateway:
+    return StorageCheckGateway(resources.storage, defer_composition_check, timeout_seconds=PREFLIGHT_TIMEOUT_SECONDS)
+
+
 def job_events_for(resources: Resources) -> JobEvents:
     return resources.shared_instance(JOB_EVENTS_KEY, lambda: JobEvents(resources.redis_store))
 
@@ -169,6 +183,8 @@ def generation_service_for(resources: Resources) -> GenerationService:
                 events=resources.events,
                 dispatch=DISPATCH,
                 store_factory=lambda session: PublishingJobRepository(session, events),
+                submission_guard=submission_guard_for(resources),
+                preflight=preflight_gateway_for(resources),
             )
         )
 

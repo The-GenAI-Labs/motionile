@@ -1,9 +1,9 @@
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 from uuid import UUID
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from motionile.core.errors import FieldError
 from motionile.engine.ai.job_options import JobOptions, JobStatus
@@ -26,9 +26,11 @@ from motionile.modules.generation.models import Job, JobFeedback
 from motionile.modules.generation.models import Storyboard as StoryboardRow
 from motionile.modules.generation.schemas import (
     CitationView,
+    CustomRenderView,
     FeedbackView,
     JobDetailView,
     JobOptionsView,
+    JobValidationView,
     JobView,
     OnScreenLimitView,
     RevisionView,
@@ -38,11 +40,14 @@ from motionile.modules.generation.schemas import (
     UsedMemoryView,
     UsedSkillView,
     UsedSourceView,
+    ValidationIssueView,
     WebSearchSummaryView,
 )
 
 CONTENT_FIELD = "content"
 EXCERPT_CHARS = 240
+VALIDATION_REPORT = "validation"
+MAX_REPORTED_ISSUES = 100
 JOB_SOURCES: TypeAdapter[JobSource] = TypeAdapter(JobSource)
 
 
@@ -71,6 +76,9 @@ def options_view(options: JobOptions) -> JobOptionsView:
         pinned_skill_ids=list(options.pinned_skill_ids),
         show_sources_card=options.show_sources_card,
         preview=options.preview,
+        custom_render=CustomRenderView(auto_repair=options.custom_render.auto_repair)
+        if options.custom_render is not None
+        else None,
     )
 
 
@@ -201,6 +209,33 @@ class JobContext:
     citations: Sequence[SceneCitationsView]
     searched: bool
     feedback: FeedbackView | None
+    validation: JobValidationView | None = None
+
+
+def stored_issue(entry: object) -> ValidationIssueView | None:
+    try:
+        return ValidationIssueView.model_validate(entry)
+    except ValidationError:
+        return None
+
+
+def validation_view(job: Job) -> JobValidationView | None:
+    if JobOptions.model_validate(job.options).custom_render is None:
+        return None
+    stored = job.reports.get(VALIDATION_REPORT)
+    if not isinstance(stored, Mapping):
+        return None
+    report = cast("Mapping[str, object]", stored)
+    listed = report.get("issues")
+    entries = cast("list[object]", listed) if isinstance(listed, list) else []
+    issues = [issue for issue in (stored_issue(entry) for entry in entries[:MAX_REPORTED_ISSUES]) if issue is not None]
+    errors = sum(1 for issue in issues if issue.severity == "error")
+    return JobValidationView(
+        valid=report.get("valid") is True,
+        errors=errors,
+        warnings=len(issues) - errors,
+        issues=issues,
+    )
 
 
 def detail_view(view: JobView, context: JobContext) -> JobDetailView:
@@ -226,6 +261,7 @@ def detail_view(view: JobView, context: JobContext) -> JobDetailView:
         citations=list(context.citations),
         web_search=WebSearchSummaryView(mode=view.options.web_search, searched=context.searched, pages=web_pages),
         feedback=context.feedback,
+        validation_report=context.validation,
     )
 
 

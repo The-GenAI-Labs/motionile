@@ -13,6 +13,7 @@ from motionile.core.config import (
     DatabaseSettings,
     ElevenLabsSettings,
     EncryptionSettings,
+    McpSettings,
     MediaDeliveryMode,
     MediaSettings,
     NotificationSettings,
@@ -94,4 +95,5 @@ def deployed_settings(env: AppEnv = AppEnv.PRODUCTION) -> Settings:
         turnstile=TurnstileSettings(secret_key=SecretStr("turnstile-secret")),
         storage=StorageSettings(bucket="motionile-production"),
         rate_limit=RateLimitSettings(enabled=False),
+        mcp=McpSettings(resource_url="https://mcp.motionile.com/mcp"),
     )

@@ -1,0 +1,134 @@
+name: Release
+
+on:
+  workflow_call:
+    inputs:
+      bump:
+        description: Version bump, auto from Conventional Commits or a forced patch, minor or major.
+        type: string
+        required: false
+        default: auto
+      publish:
+        description: Create the annotated tag and the GitHub Release for version instead of computing the version.
+        type: boolean
+        required: false
+        default: false
+      version:
+        description: Version to publish; required when publish is true.
+        type: string
+        required: false
+        default: ""
+    outputs:
+      version:
+        description: Semantic version tag of the commit being released, for example v1.4.0.
+        value: ${{ jobs.version.outputs.version }}
+
+permissions: {}
+
+jobs:
+  version:
+    name: compute the release version
+    if: ${{ !inputs.publish }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      BUMP: ${{ inputs.bump }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate the bump
+        run: |
+          [[ "$BUMP" =~ ^(auto|patch|minor|major)$ ]] || { echo "::error::bump must be auto, patch, minor or major"; exit 1; }
+          existing=$(git tag --points-at "$GITHUB_SHA" --list 'v[0-9]*' | sort -V | tail -n 1)
+          echo "EXISTING_TAG=$existing" >> "$GITHUB_ENV"
+
+      - name: Compute the next version with git-cliff
+        if: env.EXISTING_TAG == ''
+        uses: orhun/git-cliff-action@v4.9.1
+        with:
+          version: v2.14.2
+          config: cliff.toml
+          args: --bumped-version --bump ${{ inputs.bump }}
+        env:
+          OUTPUT: next-version.txt
+
+      - name: Publish the version
+        id: version
+        run: |
+          if [[ -n "$EXISTING_TAG" ]]; then
+            version="$EXISTING_TAG"
+          else
+            version=$(tr -d '[:space:]' < next-version.txt)
+            if git rev-parse --quiet --verify "refs/tags/$version" >/dev/null; then
+              echo "::error::$version already exists on another commit: no releasable commits since it; run Deploy production manually with bump patch"
+              exit 1
+            fi
+          fi
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::git-cliff produced '$version', not a vMAJOR.MINOR.PATCH tag"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Release version: $version" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: tag and publish the release
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Validate the version
+        run: '[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must be vMAJOR.MINOR.PATCH"; exit 1; }'
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check whether the tag exists
+        run: |
+          if git rev-parse --quiet --verify "refs/tags/$VERSION" >/dev/null; then
+            tagged=$(git rev-list -n 1 "refs/tags/$VERSION")
+            [[ "$tagged" == "$GITHUB_SHA" ]] || { echo "::error::$VERSION already tags $tagged, not $GITHUB_SHA"; exit 1; }
+            echo "TAG_EXISTS=true" >> "$GITHUB_ENV"
+          else
+            echo "TAG_EXISTS=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Generate the release notes
+        uses: orhun/git-cliff-action@v4.9.1
+        with:
+          version: v2.14.2
+          config: cliff.toml
+          args: ${{ env.TAG_EXISTS == 'true' && '--current' || '--unreleased' }} --tag ${{ inputs.version }} --strip header
+        env:
+          OUTPUT: release-notes.md
+
+      - name: Create the annotated tag on the released commit
+        if: env.TAG_EXISTS == 'false'
+        run: |
+          tag_object=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" \
+            -f tag="$VERSION" \
+            -f message="Motionile $VERSION" \
+            -f object="$GITHUB_SHA" \
+            -f type=commit \
+            --jq .sha)
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$tag_object" >/dev/null
+          echo "tagged $GITHUB_SHA as $VERSION"
+
+      - name: Create the GitHub Release
+        run: |
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "release $VERSION already exists"
+            exit 0
+          fi
+          gh release create "$VERSION" --verify-tag --title "Motionile $VERSION" --notes-file release-notes.md

@@ -16,6 +16,11 @@ on:
         type: string
         required: false
         default: ""
+      release-version:
+        description: Release version the processes report as RELEASE_VERSION; defaults to sha-<first 12 characters of image-tag>.
+        type: string
+        required: false
+        default: ""
 
 permissions: {}
 
@@ -38,6 +43,7 @@ jobs:
       TARGET_ENVIRONMENT: ${{ inputs.environment }}
       PROMOTE_FROM: ${{ inputs.promote-from }}
       IMAGE_TAG: ${{ inputs.image-tag }}
+      REQUESTED_RELEASE_VERSION: ${{ inputs.release-version }}
       AWS_REGION: ${{ vars.AWS_REGION }}
       ECR_REGISTRY: ${{ vars.ECR_REGISTRY }}
       SECURITY_GROUP_ID: ${{ vars.EC2_SECURITY_GROUP_ID }}
@@ -49,6 +55,9 @@ jobs:
       - name: Validate inputs
         run: |
           [[ "$IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::image-tag must be a full commit SHA"; exit 1; }
+          release_version="${REQUESTED_RELEASE_VERSION:-sha-${IMAGE_TAG:0:12}}"
+          [[ "$release_version" =~ ^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$ ]] || { echo "::error::release-version is not a valid version"; exit 1; }
+          echo "RELEASE_VERSION=$release_version" >> "$GITHUB_ENV"
           for name in AWS_REGION ECR_REGISTRY SECURITY_GROUP_ID DEPLOY_HOST API_URL MCP_URL WEB_URL; do
             [[ -n "${!name}" ]] || { echo "::error::environment variable $name is not set on the $TARGET_ENVIRONMENT GitHub environment"; exit 1; }
           done
@@ -143,12 +152,16 @@ jobs:
         run: rsync --archive --compress --delete --chmod=Du=rwx,Dg=rx,Do=,Fu=rw,Fg=r,Fo= --executability deploy/ motionile-target:/srv/motionile/bundle/
 
       - name: Run deploy.sh
-        run: printf '%s\n' "$IMAGE_TAG" | ssh motionile-target 'read -r tag && /srv/motionile/bundle/scripts/deploy.sh "$tag"'
+        run: printf '%s %s\n' "$IMAGE_TAG" "$RELEASE_VERSION" | ssh motionile-target 'read -r tag release && /srv/motionile/bundle/scripts/deploy.sh "$tag" "$release"'
 
       - name: Check API and MCP health over HTTPS
         run: |
           curl --fail --silent --show-error --retry 10 --retry-delay 6 --retry-all-errors "$API_URL/health/ready"
           curl --fail --silent --show-error --retry 10 --retry-delay 6 --retry-all-errors "$MCP_URL/health/live"
+          for url in "$API_URL" "$MCP_URL"; do
+            reported=$(curl --fail --silent --show-error "$url/health/live" | jq -r .version)
+            [[ "$reported" == "$RELEASE_VERSION" ]] || { echo "::error::$url reports release $reported instead of $RELEASE_VERSION"; exit 1; }
+          done
 
       - uses: ./.github/actions/setup
         with:

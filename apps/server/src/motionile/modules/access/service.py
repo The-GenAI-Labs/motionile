@@ -104,22 +104,24 @@ class AccessService:
         return await resolve_access(self.session, self.redis, user_id)
 
     async def roles(self) -> list[RoleResponse]:
-        result: list[RoleResponse] = []
-        for role in await self.repository.list_roles():
-            result.append(
-                RoleResponse(
-                    id=role.id,
-                    key=role.key,
-                    name=role.name,
-                    description=role.description,
-                    is_system=role.is_system,
-                    permissions=await self.repository.permission_keys(role.id),
-                    user_count=await self.repository.role_user_count(role.id),
-                    created_at=role.created_at,
-                    updated_at=role.updated_at,
-                )
+        roles = await self.repository.list_roles()
+        role_ids = [role.id for role in roles]
+        permissions = await self.repository.permission_keys_by_role(role_ids)
+        user_counts = await self.repository.user_counts_by_role(role_ids)
+        return [
+            RoleResponse(
+                id=role.id,
+                key=role.key,
+                name=role.name,
+                description=role.description,
+                is_system=role.is_system,
+                permissions=permissions[role.id],
+                user_count=user_counts[role.id],
+                created_at=role.created_at,
+                updated_at=role.updated_at,
             )
-        return result
+            for role in roles
+        ]
 
     async def create_role(self, actor: Principal, body: RoleCreateRequest) -> RoleResponse:
         permissions = self.validated_permissions(body.permissions)

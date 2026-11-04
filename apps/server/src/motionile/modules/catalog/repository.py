@@ -145,22 +145,29 @@ class CatalogRepository:
         subcategories = [category for category in categories if category.level == "subcategory"]
         rows: list[tuple[Category, Category | None, Topic | None]] = [(category, None, None) for category in top]
         by_id = {category.id: category for category in top}
-        for subcategory in subcategories:
-            if subcategory.parent_id is None:
-                continue
-            parent = by_id.get(subcategory.parent_id)
-            if parent is None:
-                continue
+        listed = [
+            (parent, subcategory)
+            for subcategory in subcategories
+            if subcategory.parent_id is not None and (parent := by_id.get(subcategory.parent_id)) is not None
+        ]
+        topics_by_category = await self._active_topics_by_category([subcategory.id for _, subcategory in listed])
+        for parent, subcategory in listed:
             rows.append((parent, subcategory, None))
-            topics = list(
-                await self.session.scalars(
-                    select(Topic)
-                    .where(Topic.category_id == subcategory.id, Topic.is_active.is_(True))
-                    .order_by(Topic.sort_order, Topic.id)
-                )
-            )
-            rows.extend((parent, subcategory, topic) for topic in topics)
+            rows.extend((parent, subcategory, topic) for topic in topics_by_category.get(subcategory.id, []))
         return rows
+
+    async def _active_topics_by_category(self, category_ids: list[UUID]) -> dict[UUID, list[Topic]]:
+        if not category_ids:
+            return {}
+        topics = await self.session.scalars(
+            select(Topic)
+            .where(Topic.category_id.in_(category_ids), Topic.is_active.is_(True))
+            .order_by(Topic.category_id, Topic.sort_order, Topic.id)
+        )
+        grouped: dict[UUID, list[Topic]] = {}
+        for topic in topics:
+            grouped.setdefault(topic.category_id, []).append(topic)
+        return grouped
 
     async def add_history(self, row: CatalogSlugHistory) -> None:
         self.session.add(row)

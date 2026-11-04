@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from uuid import UUID
 
 from sqlalchemy import delete, func, select
@@ -55,6 +56,33 @@ class AccessRepository:
             .order_by(Permission.key)
         )
         return list(await self.session.scalars(query))
+
+    async def permission_keys_by_role(self, role_ids: Collection[UUID]) -> dict[UUID, list[str]]:
+        if not role_ids:
+            return {}
+        query = (
+            select(RolePermission.role_id, Permission.key)
+            .join(Permission, Permission.id == RolePermission.permission_id)
+            .where(RolePermission.role_id.in_(list(role_ids)))
+            .order_by(RolePermission.role_id, Permission.key)
+        )
+        keys: dict[UUID, list[str]] = {role_id: [] for role_id in role_ids}
+        for role_id, key in (await self.session.execute(query)).all():
+            keys[role_id].append(key)
+        return keys
+
+    async def user_counts_by_role(self, role_ids: Collection[UUID]) -> dict[UUID, int]:
+        if not role_ids:
+            return {}
+        query = (
+            select(UserRole.role_id, func.count())
+            .where(UserRole.role_id.in_(list(role_ids)))
+            .group_by(UserRole.role_id)
+        )
+        counts: dict[UUID, int] = dict.fromkeys(role_ids, 0)
+        for role_id, count in (await self.session.execute(query)).all():
+            counts[role_id] = int(count)
+        return counts
 
     async def permissions(self) -> list[Permission]:
         return list(await self.session.scalars(select(Permission).order_by(Permission.key)))

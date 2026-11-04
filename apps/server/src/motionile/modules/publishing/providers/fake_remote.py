@@ -195,6 +195,7 @@ class RemoteFakeProvider(FakeProvider):
             embed_url=request.embed_url,
             canonical_url=request.canonical_url,
             has_article=request.article is not None,
+            article_text=article_text(request.article),
             has_thumbnail=request.thumbnail is not None,
             has_subtitles=request.subtitles is not None,
             video_width=video.width if video is not None else None,

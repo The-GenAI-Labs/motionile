@@ -168,6 +168,21 @@ async def test_publishing_without_a_scripted_failure_returns_a_live_link_and_rec
     assert (call.title, call.caption, call.hashtags) == ("Hash maps", "Short", ["python"])
 
 
+async def test_the_recorded_call_carries_the_text_of_the_article_it_received(world: FakeWorld) -> None:
+    provider = provider_for(world, Platform.DEVTO)
+    article = {"markdown": "Watch it at https://example.test/v", "html": "<p>Watch it</p>", "title": "T"}
+
+    await provider.publish(
+        context(external_id="fake-devto-1"),
+        UploadHandle(),
+        PublishRequest(target_id=TARGET, title="T", article=article),
+    )
+
+    [call] = await world.calls(Platform.DEVTO, ACCOUNT)
+    assert call.has_article
+    assert call.article_text == "Watch it at https://example.test/v <p>Watch it</p>"
+
+
 async def test_a_failed_call_is_recorded_as_failed(world: FakeWorld) -> None:
     provider = provider_for(world, Platform.X)
     await world.push_failures(Platform.X, ACCOUNT, Stage.PUBLISH, FailureScript(kind=FailureKind.TIMEOUT), 1)

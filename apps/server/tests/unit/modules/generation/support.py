@@ -25,6 +25,7 @@ from tests.fakes.generation_context import FakeContextData, FakeFeedbackData, Fa
 from tests.fakes.settings import make_settings
 
 from motionile.core.clock import FrozenClock
+from motionile.core.errors import AppError
 from motionile.core.events import EventBus
 from motionile.core.ids import new_id
 from motionile.engine.ai.job_options import JobOptions
@@ -86,6 +87,18 @@ def valid_storyboard() -> Storyboard:
     return Storyboard.model_validate(storyboard_content())
 
 
+class RecordingAdmission:
+    def __init__(self) -> None:
+        self.calls: list[tuple[UUID, int]] = []
+        self.refusal: AppError | None = None
+
+    async def admit(self, session: AsyncSession, user_id: UUID, amount: int) -> None:
+        del session
+        self.calls.append((user_id, amount))
+        if self.refusal is not None:
+            raise self.refusal
+
+
 class Harness:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -99,6 +112,7 @@ class Harness:
         )
         self.reader = FakeSettingsReader(**CUSTOM_CHARGING)
         self.preflight = FakePreflight()
+        self.admission = RecordingAdmission()
         self.settlements: list[tuple[UUID, int | None, bool]] = []
         self.settlement = JobSettlementHooks()
         self.settlement.register("recorder", self.record_settlement)
@@ -151,6 +165,7 @@ class Harness:
                 settlement=self.settlement,
                 submission_guard=self.guard,
                 preflight=self.preflight,
+                admission=self.admission,
             )
         )
         self.counter = 0

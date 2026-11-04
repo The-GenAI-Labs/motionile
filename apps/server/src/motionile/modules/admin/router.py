@@ -75,7 +75,7 @@ async def get_audit_entry(
 )
 async def get_analytics(request: Request, resources: ResourcesDep, principal: AnalyticsReadDep) -> AnalyticsResponse:
     async with resources.database.transaction() as session:
-        result = await AdminInsightsService(
+        snapshot = await AdminInsightsService(
             session, resources.redis_store, resources.clock, resources.cursor_codec
         ).analytics()
         await record(
@@ -88,4 +88,6 @@ async def get_analytics(request: Request, resources: ResourcesDep, principal: An
             ),
             context_from_request(request),
         )
-        return result
+        return AnalyticsResponse(
+            **snapshot.model_dump(by_alias=False), version=resources.settings.observability.release_version
+        )

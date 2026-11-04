@@ -1,20 +1,23 @@
 import hashlib
 from collections.abc import Callable
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Final, Protocol
 from uuid import UUID
 
 import structlog
+from pydantic import ValidationError
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.clock import Clock
 from motionile.core.redis import RedisStore
-from motionile.engine.ai.job_options import AspectName, JobStatus
+from motionile.engine.ai.job_options import AspectName, JobOptions, JobStatus
 from motionile.modules.generation.exceptions import (
     JobNotFoundError,
     JobNotShareableError,
     PreviewNotShareableError,
+    ShareBlockedError,
     ShareNotFoundError,
     ShareRenditionNotFoundError,
 )
@@ -77,6 +80,36 @@ def pick_rendition(renditions: list[RenditionView], request: ShareCreateRequest)
     raise ShareRenditionNotFoundError
 
 
+@dataclass(frozen=True, slots=True)
+class ShareTarget:
+    link_id: UUID
+    job_id: UUID
+    owner_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class ShareSubject:
+    link_id: UUID
+    slug: str
+    url: str
+    job_id: UUID
+    owner_id: UUID
+    title: str
+    voice_id: UUID | None
+    voice_is_cloned: bool
+    revoked_at: datetime | None
+    blocked_at: datetime | None
+    block_reason: str | None
+
+
+def job_voice(job: Job) -> tuple[UUID | None, bool]:
+    try:
+        options = JobOptions.model_validate(job.options)
+    except ValidationError:
+        return None, False
+    return options.voice_id, options.voice_is_cloned
+
+
 def aspect_name(value: str) -> AspectName:
     return next(name for name in ASPECT_NAMES if name == value)
 
@@ -112,6 +145,8 @@ class ShareService:
             raise PreviewNotShareableError
         if job.status != JobStatus.COMPLETED.value or job.render_id is None:
             raise JobNotShareableError
+        if await store.job_blocked(job.id):
+            raise ShareBlockedError
         renditions = await self._media.renditions_for(session, user_id, job.render_id)
         rendition = pick_rendition(renditions, request)
         await store.revoke(job.id, rendition.id, self._clock.now())
@@ -137,6 +172,8 @@ class ShareService:
             raise PreviewNotShareableError
         if job.status != JobStatus.COMPLETED.value or job.render_id is None:
             raise JobNotShareableError
+        if await store.job_blocked(job.id):
+            raise ShareBlockedError
         ready = [
             rendition
             for rendition in await self._media.renditions_for(session, user_id, job.render_id)
@@ -161,6 +198,28 @@ class ShareService:
         return await self.create(
             session, user_id, job_id, ShareCreateRequest(rendition_id=preferred.id, allow_indexing=allow_indexing)
         )
+
+    async def current(self, session: AsyncSession, user_id: UUID, job_id: UUID) -> ShareLinkView | None:
+        store = self._store_factory(session)
+        job = await store.owned_job(user_id, job_id)
+        if job is None:
+            raise JobNotFoundError
+        if job.render_id is None:
+            return None
+        renditions = {item.id: item for item in await self._media.renditions_for(session, user_id, job.render_id)}
+        for link in await store.active_for_job(job.id, self._clock.now()):
+            rendition = renditions.get(link.rendition_id)
+            if rendition is not None:
+                return ShareLinkView(
+                    slug=link.slug,
+                    url=share_url(self._web_origin, link.slug),
+                    rendition_id=rendition.id,
+                    aspect=aspect_name(rendition.aspect.value),
+                    allow_indexing=link.is_public,
+                    view_count=link.view_count,
+                    created_at=link.created_at,
+                )
+        return None
 
     async def revoke(self, session: AsyncSession, user_id: UUID, job_id: UUID) -> int:
         store = self._store_factory(session)
@@ -225,7 +284,42 @@ class ShareService:
 
     def _available(self, link: ShareLink, job: Job) -> bool:
         expired = link.expires_at is not None and link.expires_at <= self._clock.now()
-        return link.revoked_at is None and not expired and job.status == JobStatus.COMPLETED.value
+        live = link.revoked_at is None and link.blocked_at is None and not expired
+        return live and job.status == JobStatus.COMPLETED.value
+
+    async def report_target(self, session: AsyncSession, slug: str) -> ShareTarget | None:
+        found = await self._store_factory(session).find(lookup_slug(slug))
+        if found is None or not self._available(found[0], found[1]):
+            return None
+        link, job = found
+        return ShareTarget(link_id=link.id, job_id=job.id, owner_id=job.user_id)
+
+    async def subject(self, session: AsyncSession, link_id: UUID) -> ShareSubject | None:
+        found = await self._store_factory(session).link_with_job(link_id)
+        if found is None:
+            return None
+        link, job = found
+        content = await self._store_factory(session).approved_content(job.id) or {}
+        voice_id, cloned = job_voice(job)
+        return ShareSubject(
+            link_id=link.id,
+            slug=link.slug,
+            url=share_url(self._web_origin, link.slug),
+            job_id=job.id,
+            owner_id=job.user_id,
+            title=str(content.get("title") or job.query),
+            voice_id=voice_id,
+            voice_is_cloned=cloned,
+            revoked_at=link.revoked_at,
+            blocked_at=link.blocked_at,
+            block_reason=link.block_reason,
+        )
+
+    async def block(self, session: AsyncSession, link_id: UUID, moderator_id: UUID | None, reason: str) -> bool:
+        return await self._store_factory(session).block(link_id, moderator_id, reason, self._clock.now())
+
+    async def unblock(self, session: AsyncSession, link_id: UUID) -> bool:
+        return await self._store_factory(session).unblock(link_id)
 
     async def _insert(self, store: ShareStore, job_id: UUID, rendition_id: UUID, allow_indexing: bool) -> ShareLink:
         for _ in range(SLUG_ATTEMPTS):

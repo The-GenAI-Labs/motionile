@@ -118,7 +118,9 @@ class MemoryService:
             raise MemoryNotFoundError
         return view_of(memory)
 
-    async def create_memory(self, user_id: UUID, request: MemoryCreateRequest) -> MemoryView:
+    async def create_memory(
+        self, user_id: UUID, request: MemoryCreateRequest, *, status: MemoryStatus = MemoryStatus.ACTIVE
+    ) -> MemoryView:
         async with self._transaction() as session:
             store = self._store_factory(session)
             limits = await self._runtime.limits(session)
@@ -132,7 +134,7 @@ class MemoryService:
                     user_id=user_id,
                     kind=request.kind.value,
                     content=content,
-                    status=MemoryStatus.ACTIVE.value,
+                    status=status.value,
                     source=MemorySource.USER.value,
                 )
             )

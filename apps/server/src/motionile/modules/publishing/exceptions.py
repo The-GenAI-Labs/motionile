@@ -176,6 +176,17 @@ class PublicationInsufficientCreditsError(AppError):
         )
 
 
+class PublicationMaxCreditsExceededError(ConflictError):
+    default_code = "max_credits_exceeded"
+    title = "Publishing costs more than allowed"
+
+    def __init__(self, *, estimate: int, max_credits: int) -> None:
+        super().__init__(
+            "Publishing costs more credits than the caller allowed; nothing was reserved.",
+            extensions={"estimate": estimate, "maxCredits": max_credits},
+        )
+
+
 class JobHasActivePublicationError(ConflictError):
     default_code = "job_has_active_publication"
     title = "The video is being published"

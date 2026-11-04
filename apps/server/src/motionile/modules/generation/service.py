@@ -12,6 +12,7 @@ from motionile.core.clock import Clock
 from motionile.core.errors import AppError
 from motionile.core.events import EventBus
 from motionile.core.ids import new_id
+from motionile.core.metrics import emit_after_commit, emit_job_outcome
 from motionile.core.pagination import Cursor
 from motionile.engine.ai.byom import SubmissionProblem, coverage_problems, estimated_narration, total_rate_warnings
 from motionile.engine.ai.citations import preserve_citations
@@ -42,6 +43,7 @@ from motionile.modules.credits import (
     ReservationView,
     ReserveCommand,
 )
+from motionile.modules.generation.admission import JobAdmission
 from motionile.modules.generation.byom_schemas import (
     AuthoringGuideView,
     CreateQuoteRequest,
@@ -233,6 +235,7 @@ class GenerationDeps:
     settlement: JobSettlementHooks = job_settlement_hooks
     submission_guard: SubmissionGuard | None = None
     preflight: CompositionCheckGateway | None = None
+    admission: JobAdmission | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -736,6 +739,7 @@ class GenerationService:
         )
         if failed is None:
             return False
+        emit_after_commit(session, lambda: emit_job_outcome("failed"))
         released = await self._release(session, failed)
         await self._deps.settlement.settle(session, job_id, charged=None, released=True)
         await store.add_event(
@@ -769,6 +773,7 @@ class GenerationService:
             return None
         await self._deps.settlement.settle(session, job_id, charged=charged, released=False)
         fallbacks = (await store.fallback_scene_keys([job_id])).get(job_id, [])
+        emit_after_commit(session, lambda: emit_job_outcome("completed", fallback_scenes=len(fallbacks)))
         self._deps.on_completed(session, job_id)
         await store.add_event(
             NewJobEvent(
@@ -804,6 +809,7 @@ class GenerationService:
         )
         if cancelled is None:
             return False
+        emit_after_commit(session, lambda: emit_job_outcome("cancelled"))
         await self._record_cancellation(session, store, cancelled, cancelled.user_id, None, reason)
         return True
 
@@ -925,6 +931,8 @@ class GenerationService:
         amount = await self._price(session, draft.options)
         if spend.max_credits is not None and amount > spend.max_credits:
             raise MaxCreditsExceededError(estimate=amount, max_credits=spend.max_credits)
+        if self._deps.admission is not None:
+            await self._deps.admission.admit(session, draft.user_id, amount)
         job = await store.insert(
             NewJob(
                 id=new_id(),

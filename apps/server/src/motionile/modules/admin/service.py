@@ -9,7 +9,7 @@ from motionile.core.errors import NotFoundError
 from motionile.core.pagination import Cursor, CursorCodec, build_page, keyset_page
 from motionile.core.redis import RedisStore
 from motionile.modules.admin.schemas import (
-    AnalyticsResponse,
+    AnalyticsSnapshot,
     AuditEntryResponse,
     AuditListResponse,
     AuditQuery,
@@ -80,11 +80,11 @@ class AdminInsightsService:
             raise NotFoundError(code="audit_entry_not_found")
         return self.audit_response(row)
 
-    async def analytics(self) -> AnalyticsResponse:
+    async def analytics(self) -> AnalyticsSnapshot:
         key = self.redis.keys.key("admin.analytics")
         cached = await self.redis.get(key)
         if cached is not None:
-            return AnalyticsResponse.model_validate_json(cached)
+            return AnalyticsSnapshot.model_validate_json(cached)
         now = self.clock.now()
         start = now - timedelta(days=29)
         total_users = int(await self.session.scalar(select(func.count()).select_from(User)) or 0)
@@ -124,7 +124,7 @@ class AdminInsightsService:
                 )
             )
         )
-        result = AnalyticsResponse(
+        result = AnalyticsSnapshot(
             total_users=total_users,
             verified_ratio=verified_users / total_users if total_users else 0,
             active_sessions=active_sessions,

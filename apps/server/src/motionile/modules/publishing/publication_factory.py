@@ -57,7 +57,14 @@ def runner_deps_for(resources: Resources) -> RunnerDeps:
 
 
 def concluder_for(deps: RunnerDeps) -> Concluder:
-    return Concluder(deps.base.store_factory, deps.base.dispatch, deps.base.feed, deps.notifier, deps.base.clock)
+    return Concluder(
+        deps.base.store_factory,
+        deps.base.dispatch,
+        deps.base.feed,
+        deps.notifier,
+        deps.base.clock,
+        settlement=deps.base.settlement,
+    )
 
 
 def publications_service_for(resources: Resources) -> PublicationsService:

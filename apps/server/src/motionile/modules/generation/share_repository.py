@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any, Protocol
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,6 +29,14 @@ class ShareStore(Protocol):
     async def record_view(self, link_id: UUID) -> None: ...
 
     async def approved_content(self, job_id: UUID) -> dict[str, Any] | None: ...
+
+    async def job_blocked(self, job_id: UUID) -> bool: ...
+
+    async def link_with_job(self, link_id: UUID) -> tuple[ShareLink, Job] | None: ...
+
+    async def block(self, link_id: UUID, moderator_id: UUID | None, reason: str, at: datetime) -> bool: ...
+
+    async def unblock(self, link_id: UUID) -> bool: ...
 
 
 class SqlShareRepository:
@@ -78,6 +86,7 @@ class SqlShareRepository:
             .where(
                 ShareLink.job_id == job_id,
                 ShareLink.revoked_at.is_(None),
+                ShareLink.blocked_at.is_(None),
                 or_(ShareLink.expires_at.is_(None), ShareLink.expires_at > at),
             )
             .order_by(ShareLink.created_at.desc(), ShareLink.id.desc())
@@ -98,3 +107,37 @@ class SqlShareRepository:
             .limit(1)
         )
         return await self.session.scalar(statement)
+
+    async def job_blocked(self, job_id: UUID) -> bool:
+        statement = select(
+            exists().where(ShareLink.job_id == job_id, ShareLink.blocked_at.is_not(None))
+        ).execution_options(**FRESH_ROWS)
+        return bool(await self.session.scalar(statement))
+
+    async def link_with_job(self, link_id: UUID) -> tuple[ShareLink, Job] | None:
+        statement = (
+            select(ShareLink, Job)
+            .join(Job, Job.id == ShareLink.job_id)
+            .where(ShareLink.id == link_id)
+            .execution_options(**FRESH_ROWS)
+        )
+        found = (await self.session.execute(statement)).first()
+        return (found[0], found[1]) if found is not None else None
+
+    async def block(self, link_id: UUID, moderator_id: UUID | None, reason: str, at: datetime) -> bool:
+        statement = (
+            update(ShareLink)
+            .where(ShareLink.id == link_id, ShareLink.blocked_at.is_(None))
+            .values(blocked_at=at, blocked_by=moderator_id, block_reason=reason, updated_at=func.now())
+            .returning(ShareLink.id)
+        )
+        return (await self.session.scalar(statement)) is not None
+
+    async def unblock(self, link_id: UUID) -> bool:
+        statement = (
+            update(ShareLink)
+            .where(ShareLink.id == link_id, ShareLink.blocked_at.is_not(None))
+            .values(blocked_at=None, blocked_by=None, block_reason=None, updated_at=func.now())
+            .returning(ShareLink.id)
+        )
+        return (await self.session.scalar(statement)) is not None

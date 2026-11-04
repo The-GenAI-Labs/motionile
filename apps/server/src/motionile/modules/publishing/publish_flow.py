@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from typing import Any, Final
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from motionile.modules.publishing.domain import (
 from motionile.modules.publishing.exceptions import (
     PublicationInsufficientCreditsError,
     PublicationInvalidError,
+    PublicationMaxCreditsExceededError,
     PublicationNotCancellableError,
     PublicationNotFoundError,
     PublicationNotPublishableError,
@@ -41,6 +43,8 @@ from motionile.modules.publishing.transitions import move_publication, move_targ
 from motionile.modules.publishing.validation import SCHEDULE_LEAD
 
 logger = structlog.get_logger(__name__)
+
+type ReservationHook = Callable[[AsyncSession, UUID, int], Awaitable[None]]
 
 RETAINED_STATE_KEYS: Final = frozenset({RENDER_KEY, RESERVE_GENERATION_KEY})
 RETRYABLE_PUBLICATION_STATUSES: Final = frozenset(
@@ -85,7 +89,13 @@ class PublishFlow:
         self._publications = publications
 
     async def publish(
-        self, user_id: UUID, publication_id: UUID, context: AuditContext | None = None
+        self,
+        user_id: UUID,
+        publication_id: UUID,
+        context: AuditContext | None = None,
+        *,
+        max_credits: int | None = None,
+        on_reserved: ReservationHook | None = None,
     ) -> PublicationView:
         pre = await self._publications.gathered(user_id, publication_id)
         if pre.publication.status != PublicationStatus.DRAFT.value:
@@ -104,6 +114,8 @@ class PublishFlow:
             later = publication.scheduled_at is not None and publication.scheduled_at > now + SCHEDULE_LEAD
             amounts = await self._publications.amounts(session, gathered)
             required = sum(amounts.held(target.id) for target in gathered.targets)
+            if max_credits is not None and required > max_credits:
+                raise PublicationMaxCreditsExceededError(estimate=required, max_credits=max_credits)
             available = await self._deps.credits.available(session, user_id)
             if available < required:
                 raise PublicationInsufficientCreditsError(available=available, required=required)
@@ -120,13 +132,24 @@ class PublishFlow:
                     store, user_id, target, {TargetStatus.PENDING}, **hold.values(amounts.held(target.id))
                 )
                 targets.append(updated or target)
+            if on_reserved is not None:
+                await on_reserved(session, publication.id, required)
             if later:
                 moved = await move_publication(
-                    store, user_id, publication, PublicationStatus.SCHEDULED, now, scheduled_at=publication.scheduled_at
+                    session,
+                    store,
+                    user_id,
+                    publication,
+                    PublicationStatus.SCHEDULED,
+                    now,
+                    hooks=self._deps.settlement,
+                    scheduled_at=publication.scheduled_at,
                 )
                 kind = "publication.scheduled"
             else:
-                moved = await move_publication(store, user_id, publication, PublicationStatus.PUBLISHING, now)
+                moved = await move_publication(
+                    session, store, user_id, publication, PublicationStatus.PUBLISHING, now, hooks=self._deps.settlement
+                )
                 kind = "publication.publishing"
                 self._start(session, user_id, moved or publication, targets)
             publication = moved or publication
@@ -158,7 +181,9 @@ class PublishFlow:
                 await self._deps.credits.release(session, user_id, target)
                 await move_target(store, user_id, target, TargetStatus.CANCELLED, **RELEASED_VALUES)
         targets = await store.targets_of(user_id, publication.id)
-        settled = await settle_publication(store, user_id, publication, targets, self._deps.clock.now())
+        settled = await settle_publication(
+            session, store, user_id, publication, targets, self._deps.clock.now(), hooks=self._deps.settlement
+        )
         announce(self._deps, session, settled, f"publication.{settled.status}")
         return settled
 
@@ -180,7 +205,9 @@ class PublishFlow:
             await self._deps.credits.release(session, user_id, target)
             cancelled = await move_target(store, user_id, target, TargetStatus.CANCELLED, **RELEASED_VALUES)
             settled.append(cancelled or target)
-        moved = await move_publication(store, user_id, publication, PublicationStatus.CANCELLED, now)
+        moved = await move_publication(
+            session, store, user_id, publication, PublicationStatus.CANCELLED, now, hooks=self._deps.settlement
+        )
         publication = moved or publication
         accounts = await store.accounts_by_ids(user_id, {target.connected_account_id for target in settled})
         await audit_publication(self._deps, session, user_id, "publication.cancelled", publication.id, {}, context)
@@ -259,12 +286,16 @@ class PublishFlow:
                     **RELEASED_VALUES,
                 )
                 announce(self._deps, session, publication, "target.failed", failed or target)
-            moved = await move_publication(store, user_id, publication, PublicationStatus.PUBLISHING, now)
+            moved = await move_publication(
+                session, store, user_id, publication, PublicationStatus.PUBLISHING, now, hooks=self._deps.settlement
+            )
             publication = moved or publication
             self._start(session, user_id, publication, runnable)
             if not runnable:
                 refreshed = await store.targets_of(user_id, publication.id)
-                publication = await settle_publication(store, user_id, publication, refreshed, now)
+                publication = await settle_publication(
+                    session, store, user_id, publication, refreshed, now, hooks=self._deps.settlement
+                )
             announce(self._deps, session, publication, "publication.publishing")
             return True
 
@@ -318,7 +349,10 @@ class PublishFlow:
         moved = publication
         if PublicationStatus(publication.status) is not PublicationStatus.PUBLISHING:
             moved = (
-                await move_publication(store, user_id, publication, PublicationStatus.PUBLISHING, now) or publication
+                await move_publication(
+                    session, store, user_id, publication, PublicationStatus.PUBLISHING, now, hooks=self._deps.settlement
+                )
+                or publication
             )
         self._deps.dispatch.run(session, user_id, moved.id, updated.id)
         announce(self._deps, session, moved, "target.requeued", updated)
@@ -374,7 +408,9 @@ class PublishFlow:
             or updated
         )
         targets = await store.targets_of(user_id, publication.id)
-        publication = await settle_publication(store, user_id, publication, targets, now)
+        publication = await settle_publication(
+            session, store, user_id, publication, targets, now, hooks=self._deps.settlement
+        )
         announce(self._deps, session, publication, "target.published", updated)
         await audit_publication(
             self._deps,

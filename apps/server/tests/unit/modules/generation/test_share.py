@@ -14,6 +14,7 @@ from motionile.modules.generation.exceptions import (
     JobNotFoundError,
     JobNotShareableError,
     PreviewNotShareableError,
+    ShareBlockedError,
     ShareNotFoundError,
     ShareRenditionNotFoundError,
 )
@@ -95,7 +96,10 @@ class FakeShareStore:
         live = [
             link
             for link in self.links
-            if link.job_id == job_id and link.revoked_at is None and (link.expires_at is None or link.expires_at > at)
+            if link.job_id == job_id
+            and link.revoked_at is None
+            and link.blocked_at is None
+            and (link.expires_at is None or link.expires_at > at)
         ]
         return sorted(live, key=lambda link: (link.created_at, link.id), reverse=True)
 
@@ -111,6 +115,9 @@ class FakeShareStore:
             expires_at=None,
             view_count=0,
             revoked_at=None,
+            blocked_at=None,
+            blocked_by=None,
+            block_reason=None,
             created_at=EPOCH,
             updated_at=EPOCH,
         )
@@ -128,6 +135,27 @@ class FakeShareStore:
     async def approved_content(self, job_id: UUID) -> dict[str, Any] | None:
         del job_id
         return self.content
+
+    async def job_blocked(self, job_id: UUID) -> bool:
+        return any(link.job_id == job_id and link.blocked_at is not None for link in self.links)
+
+    async def link_with_job(self, link_id: UUID) -> tuple[ShareLink, Job] | None:
+        link = next((item for item in self.links if item.id == link_id), None)
+        return (link, self.world.jobs[link.job_id]) if link is not None else None
+
+    async def block(self, link_id: UUID, moderator_id: UUID | None, reason: str, at: datetime) -> bool:
+        link = next((item for item in self.links if item.id == link_id), None)
+        if link is None or link.blocked_at is not None:
+            return False
+        link.blocked_at, link.blocked_by, link.block_reason = at, moderator_id, reason
+        return True
+
+    async def unblock(self, link_id: UUID) -> bool:
+        link = next((item for item in self.links if item.id == link_id), None)
+        if link is None or link.blocked_at is None:
+            return False
+        link.blocked_at, link.blocked_by, link.block_reason = None, None, None
+        return True
 
 
 class FakeViews:
@@ -450,3 +478,36 @@ async def test_every_kind_of_dead_link_looks_the_same_when_recording_a_view(fixt
     assert errors[0][:2] == (404, "share_not_found")
     assert fixture.views.seen == set()
     assert all(link.view_count == 0 for link in fixture.store.links)
+
+
+async def test_a_blocked_link_is_never_served_and_the_job_cannot_be_shared_again(fixture: Fixture) -> None:
+    view = await fixture.service.create(fixture.session, fixture.owner, fixture.job.id, fixture.request())
+    link = fixture.store.links[0]
+    target = await fixture.service.report_target(fixture.session, view.slug)
+    assert target is not None
+    assert (target.link_id, target.owner_id) == (link.id, fixture.owner)
+
+    assert await fixture.service.block(fixture.session, link.id, new_id(), "Copyright")
+    assert not await fixture.service.block(fixture.session, link.id, new_id(), "Again")
+
+    with pytest.raises(ShareNotFoundError):
+        await fixture.service.view(fixture.session, view.slug, "viewer")
+    assert await fixture.service.report_target(fixture.session, view.slug) is None
+    with pytest.raises(ShareBlockedError):
+        await fixture.service.create(fixture.session, fixture.owner, fixture.job.id, fixture.request(aspect="9:16"))
+    with pytest.raises(ShareBlockedError):
+        await fixture.service.ensure_link(fixture.session, fixture.owner, fixture.job.id, allow_indexing=False)
+    subject = await fixture.service.subject(fixture.session, link.id)
+    assert subject is not None
+    assert (subject.slug, subject.title, subject.block_reason) == (view.slug, "How does TCP work?", "Copyright")
+
+
+async def test_lifting_a_block_allows_sharing_again(fixture: Fixture) -> None:
+    await fixture.service.create(fixture.session, fixture.owner, fixture.job.id, fixture.request())
+    link = fixture.store.links[0]
+    await fixture.service.block(fixture.session, link.id, None, "Mistake")
+
+    assert await fixture.service.unblock(fixture.session, link.id)
+
+    shared = await fixture.service.create(fixture.session, fixture.owner, fixture.job.id, fixture.request())
+    assert shared.slug != link.slug

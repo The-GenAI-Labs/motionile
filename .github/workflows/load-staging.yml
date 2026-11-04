@@ -1,0 +1,62 @@
+name: Launch load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Load profile
+        required: true
+        default: full
+        type: choice
+        options:
+          - smoke
+          - full
+      scenarios:
+        description: Comma-separated launch scenarios (browse, app, jobs, mcp)
+        required: true
+        default: browse,app,jobs,mcp
+        type: string
+
+concurrency:
+  group: load-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    name: launch load against staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: staging
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require staging URLs and accounts
+        env:
+          STAGING_WEB_URL: ${{ vars.STAGING_WEB_URL }}
+          STAGING_API_URL: ${{ vars.STAGING_API_URL }}
+          LOAD_ACCOUNTS: ${{ secrets.LOAD_ACCOUNTS }}
+        run: |
+          [[ -n "$STAGING_WEB_URL" && -n "$STAGING_API_URL" ]] || { echo "::error::set the STAGING_WEB_URL and STAGING_API_URL repository variables"; exit 1; }
+          [[ -n "$LOAD_ACCOUNTS" ]] || { echo "::error::set the LOAD_ACCOUNTS secret of the staging environment (see docs/performance.md)"; exit 1; }
+      - name: k6 launch scenarios against staging
+        env:
+          API_BASE_URL: ${{ vars.STAGING_API_URL }}
+          WEB_BASE_URL: ${{ vars.STAGING_WEB_URL }}
+          MCP_URL: ${{ vars.STAGING_MCP_URL }}
+          LOAD_PROFILE: ${{ inputs.profile }}
+          LAUNCH_SCENARIOS: ${{ inputs.scenarios }}
+          LOAD_ACCOUNTS: ${{ secrets.LOAD_ACCOUNTS }}
+          MCP_API_KEYS: ${{ secrets.LOAD_MCP_API_KEYS }}
+          K6_REPORTS_DIR: ${{ github.workspace }}/k6-report-launch
+        run: bash tests/load/run-smoke.sh launch
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: launch-k6
+          path: k6-report-launch/
+          if-no-files-found: warn
+          retention-days: 30

@@ -39,7 +39,7 @@ export function send(session, method, path, body, options = {}) {
   const params = {
     headers: headersOf(session, options.headers),
     redirects: 0,
-    tags: { name: options.name || path },
+    tags: { name: options.name || path, ...options.tags },
   };
   if (options.timeout !== undefined) params.timeout = options.timeout;
   const response = http.request(
@@ -115,6 +115,8 @@ export function provisionUser(runId, index) {
       name: "Load account",
       email,
       password,
+      acceptedTermsVersion: "2026-11-04",
+      acceptedPrivacyVersion: "2026-11-04",
     },
     { name: "seed register" },
   );

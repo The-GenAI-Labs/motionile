@@ -89,6 +89,8 @@ test("registration and destination OTP policies enforce limits", async ({ reques
           name: "Rate test",
           email,
           password: registration.password,
+          acceptedTermsVersion: "2026-11-04",
+          acceptedPrivacyVersion: "2026-11-04",
         })
       ).status(),
     ).toBe(202);
@@ -97,6 +99,8 @@ test("registration and destination OTP policies enforce limits", async ({ reques
     name: "Rate test",
     email: registration.email,
     password: registration.password,
+    acceptedTermsVersion: "2026-11-04",
+    acceptedPrivacyVersion: "2026-11-04",
   });
   expect(exhausted.status()).toBe(429);
 });

@@ -55,7 +55,13 @@ export async function enterCode(page: Page, code: string): Promise<void> {
 export async function registerApi(page: Page, identifier = email()): Promise<string> {
   const result = await page.request.post(`${authOrigin}/v1/auth/register`, {
     headers: { Origin: authOrigin, "X-Turnstile-Token": "fake-pass" },
-    data: { name: "Browser user", email: identifier, password },
+    data: {
+      name: "Browser user",
+      email: identifier,
+      password,
+      acceptedTermsVersion: "2026-11-04",
+      acceptedPrivacyVersion: "2026-11-04",
+    },
   });
   expect(result.status()).toBe(202);
   const verified = await page.request.post(`${authOrigin}/v1/auth/verify`, {

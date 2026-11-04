@@ -111,6 +111,8 @@ export class AuthApi {
       name: "API test",
       email: this.email,
       password: this.password,
+      acceptedTermsVersion: "2026-11-04",
+      acceptedPrivacyVersion: "2026-11-04",
     });
   }
   async signup(): Promise<SessionUser> {

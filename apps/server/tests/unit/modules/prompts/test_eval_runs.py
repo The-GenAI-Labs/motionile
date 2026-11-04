@@ -90,7 +90,11 @@ async def test_starting_a_run_creates_a_running_row_and_defers_the_task_once(har
 
 def test_every_known_suite_has_exactly_one_queue_and_only_the_browser_suites_use_the_render_queue() -> None:
     assert set(EVAL_QUEUE_BY_SUITE) == set(KNOWN_SUITES)
-    assert {suite for suite, queue in EVAL_QUEUE_BY_SUITE.items() if queue is EvalQueue.BROWSER} == {"scenes", "sync"}
+    assert {suite for suite, queue in EVAL_QUEUE_BY_SUITE.items() if queue is EvalQueue.BROWSER} == {
+        "scenes",
+        "sync",
+        "mcp",
+    }
     assert {suite for suite, queue in EVAL_QUEUE_BY_SUITE.items() if queue is EvalQueue.GENERATION} == {
         "planner",
         "safety",
@@ -119,6 +123,7 @@ def test_every_known_suite_has_exactly_one_queue_and_only_the_browser_suites_use
         ("isolation", EvalQueue.GENERATION),
         ("scenes", EvalQueue.BROWSER),
         ("sync", EvalQueue.BROWSER),
+        ("mcp", EvalQueue.BROWSER),
     ],
 )
 async def test_each_suite_is_deferred_to_its_own_queue(harness: Harness, suite: str, queue: EvalQueue) -> None:

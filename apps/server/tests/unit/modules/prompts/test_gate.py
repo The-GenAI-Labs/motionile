@@ -54,6 +54,7 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
         "captions",
         "articles",
         "skill_summaries",
+        "mcp",
     } == KNOWN_SUITES
 
 

@@ -95,6 +95,7 @@ def test_the_real_package_registers_every_suite() -> None:
         "captions",
         "cost",
         "isolation",
+        "mcp",
         "memory",
         "planner",
         "rag",

@@ -1,0 +1,3 @@
+{"version":1,"namespace":"mcp","case":"tool-list-memories","entries":[
+{"request_hash":"b4cc47b22bbb34855ba28c6e7716606ef0fb641f1ccfaa30bf92a1c4ee08da49","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":1087,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

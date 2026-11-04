@@ -81,6 +81,9 @@ jobs:
               - "pnpm-lock.yaml"
             ai:
               - "apps/server/src/motionile/engine/ai/**"
+              - "apps/server/src/motionile/mcp/**"
+              - "apps/server/evals/mcp/**"
+              - "apps/server/evals/datasets/mcp.yaml"
             infra:
               - *workflow
               - "infra/**"
@@ -327,6 +330,22 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  secrets:
+    name: secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks on the pull request commits
+        env:
+          LOG_OPTS: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
+        run: bash scripts/run-gitleaks.sh "$LOG_OPTS"
+      - name: gitleaks on the full history
+        run: bash scripts/run-gitleaks.sh --all
+
   scan:
     name: scan
     needs: changes
@@ -339,10 +358,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: gitleaks
-        env:
-          LOG_OPTS: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
-        run: bash scripts/run-gitleaks.sh "$LOG_OPTS"
       - name: pip-audit
         run: |
           uv export --project apps/server --frozen --all-groups --no-emit-project --format requirements.txt --output-file "$RUNNER_TEMP/requirements.txt"
@@ -614,6 +629,7 @@ jobs:
         integration-publishing,
         contract,
         evals,
+        secrets,
         scan,
         build,
         e2e,

@@ -1,0 +1,3 @@
+{"version":1,"namespace":"mcp","case":"tool-create-video","entries":[
+{"request_hash":"882bf7106fe456454912cb0fe2867a9007c37e91a71b7ac9e541a6161d34e1b3","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":2136,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

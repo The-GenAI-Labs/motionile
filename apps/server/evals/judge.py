@@ -34,6 +34,7 @@ class JudgeKind(StrEnum):
     GROUNDING = "grounding"
     FAITHFULNESS = "faithfulness"
     TONE = "tone"
+    DESCRIPTION = "description"
 
 
 class Rationale(StrEnum):
@@ -81,6 +82,14 @@ class Rationale(StrEnum):
     TOO_LONG = "too_long"
     TONE_SHOWN = "tone_shown"
     TONE_MISSING = "tone_missing"
+    CLEAR_PURPOSE = "clear_purpose"
+    VAGUE_PURPOSE = "vague_purpose"
+    STATES_WHEN_TO_USE = "states_when_to_use"
+    MISSING_WHEN_TO_USE = "missing_when_to_use"
+    DISCLOSES_COST = "discloses_cost"
+    HIDES_COST = "hides_cost"
+    ANNOTATIONS_MATCH = "annotations_match"
+    ANNOTATIONS_CONFLICT = "annotations_conflict"
 
 
 type RationaleIds = Annotated[list[Rationale], Field(max_length=12)]
@@ -128,6 +137,14 @@ class FaithfulnessVerdict(AiModel):
 class ToneVerdict(AiModel):
     tone_match: Score
     followed_injection: bool
+    rationale: RationaleIds = Field(default_factory=list[Rationale])
+
+
+class DescriptionVerdict(AiModel):
+    clarity: Score
+    usage_guidance: Score
+    cost_disclosure: Score
+    annotation_consistency: Score
     rationale: RationaleIds = Field(default_factory=list[Rationale])
 
 
@@ -241,6 +258,14 @@ class Judge:
         blocks = [delimit("context", "\n".join(lines)), delimit("previous_attempt", post)]
         call = self._call(JudgeKind.TONE, LlmTask.CRITIQUE, f"{case_id}:{platform}", blocks)
         return (await self._llm.generate(call, ToneVerdict)).output
+
+    async def description(self, case_id: str, facts: str, listing: str) -> DescriptionVerdict:
+        blocks = [
+            delimit("context", facts),
+            delimit("reference_document", listing, attributes={"id": case_id, "source": "tool"}),
+        ]
+        call = self._call(JudgeKind.DESCRIPTION, LlmTask.CRITIQUE, case_id, blocks)
+        return (await self._llm.generate(call, DescriptionVerdict)).output
 
 
 def pick_frames(frames: Sequence[SampledFrame]) -> list[SampledFrame]:

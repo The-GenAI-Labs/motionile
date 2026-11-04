@@ -1,0 +1,3 @@
+{"version":1,"namespace":"mcp","case":"review-show-01","entries":[
+{"request_hash":"094ba564e139e619b2767c3302869dda8b5e366e38bfb21a75cb0ea39bcf9880","task":"route","output":{"calls":[{"tool":"get_video","arguments":["videoId"],"reason":"The tool description says to use it for this step."},{"tool":"get_storyboard","arguments":["videoId"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":20014,"output_tokens":94,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

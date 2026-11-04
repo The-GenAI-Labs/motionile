@@ -1,0 +1,3 @@
+{"version":1,"namespace":"mcp","case":"tool-publish","entries":[
+{"request_hash":"d99b9df564f6ac3777e2ec8aaacd09759fab687ac188e46c97d67db9a3a6e16c","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":1198,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

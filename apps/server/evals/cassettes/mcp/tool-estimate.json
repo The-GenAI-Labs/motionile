@@ -1,0 +1,3 @@
+{"version":1,"namespace":"mcp","case":"tool-estimate","entries":[
+{"request_hash":"7f7409d0e84cf60493dc3dcc6100a021ecdc8f041c8b3f268019e5956ab9e892","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":2737,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

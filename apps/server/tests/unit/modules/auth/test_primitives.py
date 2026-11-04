@@ -40,9 +40,10 @@ def test_invalid_identifiers(value: str) -> None:
 
 async def test_password_policy_and_dummy_verification(auth_service: AuthService) -> None:
     passwords = auth_service.runtime.passwords
-    for value in ("short", "x" * 129):
+    for value in ("short", "x" * 129, "Motionile2026", "MOTIONILE!motionile", "motionile-1234"):
         with pytest.raises(ValidationAppError):
             await passwords.validate(value)
+    await passwords.validate("my motionile video passphrase")
     phrase = "long enough passphrase"
     encoded = await passwords.hash(phrase)
     assert encoded.startswith("$argon2id$")

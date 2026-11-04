@@ -108,6 +108,7 @@ def test_the_judge_prompts_are_plain_files_that_are_not_production_prompts() -> 
     assert sorted(path.name for path in JUDGE_PROMPTS_ROOT.glob("*.md")) == [
         "adherence.md",
         "content.md",
+        "description.md",
         "faithfulness.md",
         "grounding.md",
         "leak.md",

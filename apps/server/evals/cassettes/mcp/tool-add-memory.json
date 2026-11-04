@@ -1,0 +1,3 @@
+{"version":1,"namespace":"mcp","case":"tool-add-memory","entries":[
+{"request_hash":"d03a09395a99c677c18d1c19c9785da7de359486f4322e39bef5176a55c52758","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":1094,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

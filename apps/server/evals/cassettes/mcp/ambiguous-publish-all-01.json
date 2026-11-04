@@ -1,0 +1,3 @@
+{"version":1,"namespace":"mcp","case":"ambiguous-publish-all-01","entries":[
+{"request_hash":"5731ff260c74ed47582e5ca7ed7af99799e5cbce84f47953f4dbcc42c1bd1ca5","task":"route","output":{"calls":[{"tool":"list_videos","arguments":[],"reason":"The tool description says to use it for this step."},{"tool":"list_connected_accounts","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"clarify","message":"Could you tell me a little more about what you want?"},"usage":{"provider":"fake","model":"fake/route","input_tokens":19982,"output_tokens":102,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

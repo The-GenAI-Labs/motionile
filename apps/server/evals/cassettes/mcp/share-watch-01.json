@@ -1,0 +1,3 @@
+{"version":1,"namespace":"mcp","case":"share-watch-01","entries":[
+{"request_hash":"c358dd9d46e35f6bc2bd6f807193168c08e1859b25dbf5b5ffc2a4295fb37032","task":"route","output":{"calls":[{"tool":"get_video","arguments":["videoId"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":19990,"output_tokens":56,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

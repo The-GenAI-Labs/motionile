@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 
+import { isIndexableDeployment } from "@/config/deployment";
+import { env } from "@/config/env";
 import { siteConfig } from "@/config/site";
+
+export const indexableDeployment = isIndexableDeployment(env);
 
 export const TITLE_TEMPLATE = `%s · ${siteConfig.name}`;
 
@@ -73,6 +77,9 @@ export const buildMetadata = ({
       description,
       images: socialImages,
     },
-    robots: noIndex ? { index: false, follow: false } : { index: true, follow: true },
+    robots:
+      noIndex || !indexableDeployment
+        ? { index: false, follow: false }
+        : { index: true, follow: true },
   };
 };

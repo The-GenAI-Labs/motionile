@@ -25,6 +25,12 @@ export interface SoftwareApplicationJsonLd extends JsonLdBase {
   description: string;
   applicationCategory: string;
   operatingSystem: string;
+  offers: {
+    "@type": "Offer";
+    price: string;
+    priceCurrency: string;
+    description: string;
+  };
   publisher: { "@type": "Organization"; name: string; url: string };
 }
 
@@ -100,12 +106,27 @@ export interface ProductJsonLd extends JsonLdBase {
   offers: OfferJsonLd;
 }
 
+export interface FaqEntry {
+  question: string;
+  answer: string;
+}
+
+export interface FaqPageJsonLd extends JsonLdBase {
+  "@type": "FAQPage";
+  mainEntity: {
+    "@type": "Question";
+    name: string;
+    acceptedAnswer: { "@type": "Answer"; text: string };
+  }[];
+}
+
 export type JsonLdDocument =
   | OrganizationJsonLd
   | SoftwareApplicationJsonLd
   | BreadcrumbListJsonLd
   | VideoObjectJsonLd
-  | ProductJsonLd;
+  | ProductJsonLd
+  | FaqPageJsonLd;
 
 const UNSAFE_JSON_CHARACTERS: Readonly<Record<string, string>> = {
   "<": "\\u003c",
@@ -154,6 +175,12 @@ export const buildSoftwareApplicationJsonLd = (): SoftwareApplicationJsonLd => (
   description: siteConfig.description,
   applicationCategory: "MultimediaApplication",
   operatingSystem: "Web",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "INR",
+    description: `Creating a ${siteConfig.name} account is free; videos are paid for with credits.`,
+  },
   publisher: publisher(),
 });
 
@@ -217,6 +244,16 @@ export const buildProductJsonLd = (product: ProductJsonLdInput): ProductJsonLd =
     },
   };
 };
+
+export const buildFaqPageJsonLd = (entries: readonly FaqEntry[]): FaqPageJsonLd => ({
+  "@context": SCHEMA_CONTEXT,
+  "@type": "FAQPage",
+  mainEntity: entries.map((entry) => ({
+    "@type": "Question",
+    name: entry.question,
+    acceptedAnswer: { "@type": "Answer", text: entry.answer },
+  })),
+});
 
 interface JsonLdProps {
   data: JsonLdDocument | readonly JsonLdDocument[];

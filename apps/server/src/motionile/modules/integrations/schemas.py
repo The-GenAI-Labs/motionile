@@ -1,0 +1,196 @@
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import AwareDatetime, Field, field_validator
+
+from motionile.core.schemas import CursorPage, PageQuery, ResponseModel, StrictModel
+
+MAX_DAILY_CREDIT_LIMIT_VALUE = 1_000_000
+
+type ScopeName = Literal[
+    "catalog:read",
+    "skills:read",
+    "videos:read",
+    "videos:create",
+    "videos:manage",
+    "credits:read",
+    "knowledge:read",
+    "knowledge:write",
+    "memory:read",
+    "memory:write",
+    "publishing:read",
+    "publishing:write",
+]
+type RegistrationTypeName = Literal["dynamic", "metadata_document", "manual"]
+type AuthMethodName = Literal["none", "client_secret_post", "client_secret_basic"]
+DEFAULT_MANUAL_AUTH_METHOD: AuthMethodName = "client_secret_basic"
+type DailyCreditLimit = Annotated[int, Field(ge=0, le=MAX_DAILY_CREDIT_LIMIT_VALUE)]
+type ScopeList = Annotated[list[ScopeName], Field(min_length=1, max_length=12)]
+
+
+def unique_scopes(value: list[ScopeName]) -> list[ScopeName]:
+    if len(set(value)) != len(value):
+        raise ValueError("scopes must be unique")
+    return value
+
+
+class ScopeView(ResponseModel):
+    scope: str
+    label: str
+    description: str
+    spends_credits: bool
+    writes: bool
+    preselected: bool
+
+
+class ConsentClientView(ResponseModel):
+    name: str
+    client_id: str
+    client_host: str | None = Field(description="Host of the client ID when it is a metadata document URL")
+    redirect_host: str
+    redirect_uri: str
+    verified: bool
+    registration_type: RegistrationTypeName
+    client_uri: str | None
+    localhost_only: bool = Field(description="True when the client only redirects to this device")
+
+
+class DailyLimitBounds(ResponseModel):
+    default: int
+    maximum: int
+
+
+class ExistingGrantView(ResponseModel):
+    id: UUID
+    scopes: list[str]
+    daily_credit_limit: int
+    connected_at: datetime
+
+
+class ConsentRequestView(ResponseModel):
+    request_id: str
+    client: ConsentClientView
+    scopes: list[ScopeView]
+    daily_credit_limit: DailyLimitBounds
+    existing_grant: ExistingGrantView | None
+    expires_at: datetime
+
+
+class ConsentApproveRequest(StrictModel):
+    scopes: ScopeList
+    daily_credit_limit: DailyCreditLimit
+
+    @field_validator("scopes")
+    @classmethod
+    def validate_unique(cls, value: list[ScopeName]) -> list[ScopeName]:
+        return unique_scopes(value)
+
+
+class ConsentRedirectView(ResponseModel):
+    redirect_url: str
+
+
+class GrantView(ResponseModel):
+    id: UUID
+    client_name: str
+    client_id: str
+    client_host: str | None
+    verified: bool
+    scopes: list[str]
+    daily_credit_limit: int
+    connected_at: datetime
+    last_used_at: datetime | None
+    expires_at: datetime
+
+
+class GrantPage(CursorPage[GrantView]):
+    pass
+
+
+class GrantUpdateRequest(StrictModel):
+    daily_credit_limit: DailyCreditLimit
+
+
+class ApiKeyView(ResponseModel):
+    id: UUID
+    name: str
+    prefix: str
+    scopes: list[str]
+    daily_credit_limit: int | None = Field(description="Null means the default daily limit applies")
+    last_used_at: datetime | None
+    expires_at: datetime | None
+    expired: bool
+    created_at: datetime
+
+
+class ApiKeyPage(CursorPage[ApiKeyView]):
+    pass
+
+
+class ApiKeyCreateRequest(StrictModel):
+    name: str = Field(min_length=1, max_length=64)
+    scopes: ScopeList
+    expires_at: AwareDatetime | None = None
+    daily_credit_limit: DailyCreditLimit | None = None
+
+    @field_validator("scopes")
+    @classmethod
+    def validate_unique(cls, value: list[ScopeName]) -> list[ScopeName]:
+        return unique_scopes(value)
+
+
+class ApiKeyCreatedView(ResponseModel):
+    api_key: ApiKeyView
+    key: str = Field(description="The full key. It is shown only in this response.")
+
+
+class IntegrationsPageQuery(PageQuery):
+    pass
+
+
+class AdminClientQuery(PageQuery):
+    query: str | None = Field(default=None, min_length=1, max_length=200)
+    registration_type: RegistrationTypeName | None = None
+    verified: bool | None = None
+    blocked: bool | None = None
+
+
+class AdminClientView(ResponseModel):
+    id: UUID
+    client_id: str
+    name: str
+    registration_type: RegistrationTypeName
+    token_endpoint_auth_method: AuthMethodName
+    redirect_uris: list[str]
+    client_uri: str | None
+    verified: bool
+    blocked_at: datetime | None
+    block_reason: str | None
+    live_grants: int
+    last_used_at: datetime | None
+    created_at: datetime
+
+
+class AdminClientPage(CursorPage[AdminClientView]):
+    pass
+
+
+class ClientBlockRequest(StrictModel):
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class ManualClientCreateRequest(StrictModel):
+    name: str = Field(min_length=1, max_length=200)
+    redirect_uris: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=2048)]], Field(min_length=1, max_length=20)
+    ]
+    token_endpoint_auth_method: AuthMethodName = DEFAULT_MANUAL_AUTH_METHOD
+    client_uri: str | None = Field(default=None, min_length=1, max_length=2048)
+    logo_uri: str | None = Field(default=None, min_length=1, max_length=2048)
+    verified: bool = True
+
+
+class ManualClientCreatedView(ResponseModel):
+    client: AdminClientView
+    client_secret: str | None = Field(description="Shown only in this response; null for public clients")

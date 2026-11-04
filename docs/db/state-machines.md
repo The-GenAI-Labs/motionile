@@ -427,6 +427,34 @@ stateDiagram-v2
 - The row is written in the transaction that reserves the credits and follows the reservation of its job or publication: `committed` records `charged` (at most `credits`), `released` counts nothing toward the daily limit.
 - Every transition is a conditional update `WHERE status = 'reserved'`; a repeated commit or release changes nothing.
 
+## `mcp_grants` and `mcp_refresh_tokens` lifecycle
+
+`mcp_grants` has no status column; its state follows from `revoked_at` and `expires_at`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> live: user approves on the consent page
+    live --> live: re-consent updates scopes, limit and expires_at and revokes the old refresh tokens
+    live --> revoked: user, admin, client, reuse_detected, client_blocked, user_suspended or user_deleted
+    live --> expired: expires_at passed (90 days)
+    expired --> live: re-consent to the same client
+    revoked --> [*]
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> active: code exchange or rotation
+    active --> rotated: used once at the token endpoint
+    rotated --> rotated: reuse within 10 seconds is rejected without revocation
+    rotated --> revoked: reuse after 10 seconds revokes the whole grant
+    active --> revoked: grant revoked or re-consented
+    active --> expired: idle_expires_at or absolute_expires_at passed
+```
+
+- Revocation is a conditional update `WHERE revoked_at IS NULL` on the grant plus `revoked_at` on every token of the grant, in one transaction. The Redis deny key for the grant is written before the commit, so the MCP server refuses its access tokens on the next request.
+- A successor token keeps the grant's `absolute_expires_at` and gets `idle_expires_at = min(now + 30 days, absolute_expires_at)`.
+- Only one grant per user and client may be unrevoked (`ix_mcp_grants_user_id_client_id`), so an expired, unrevoked grant is reused by the next consent.
+
 ## `content_reports.status`
 
 ```mermaid

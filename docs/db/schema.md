@@ -42,7 +42,7 @@ Read [`conventions.md`](conventions.md) first; this file assumes it. Diagrams li
 | Integrations               | `api_keys`, `mcp_clients`, `mcp_grants`, `mcp_refresh_tokens`, `integration_usage`                                                                                                                                           | 12    |
 | Trust, support and consent | `content_reports`, `email_suppressions`, `contact_messages`, `user_consents`                                                                                                                                                 | 12    |
 
-`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills`, `job_feedback`, `job_memories` and `job_sources` are additions explained under their tables; `rag_sources` and `rag_chunks` moved from the `memory` module to the new `knowledge` module because retrieval, ingestion and the knowledge API form one aggregate that `memory` has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)); Phase 10 also extends `skills`, `skill_versions`, `user_preferences` and the `assets` kind check, in the same migration (`0008`). Phase 11 migrates the publishing tables in `0009`, adds `usage_records.publication_id`'s foreign key and the two publishing permissions, and adds columns to the blueprint that each table explains. Phase 12 migrates the integration tables, the trust, support and consent tables, the public summary columns of `skill_versions` and the moderation block of `share_links` in `0010`, widens `ck_audit_log_actor_type` with `mcp_client`, together with the permissions `moderation.manage`, `support.read` and `integrations.manage` (granted to `admin`; `super_admin` holds every permission). It refines `api_keys`, `mcp_clients` and `mcp_grants` before their first migration, splits the refresh tokens of `mcp_grants` into `mcp_refresh_tokens`, and adds `integration_usage` and `user_consents`, each explained under its table. `content_reports`, `email_suppressions` and `contact_messages` belong to the new `moderation`, `notifications` (its first table) and `support` modules; `user_consents` belongs to `users`.
+`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills`, `job_feedback`, `job_memories` and `job_sources` are additions explained under their tables; `rag_sources` and `rag_chunks` moved from the `memory` module to the new `knowledge` module because retrieval, ingestion and the knowledge API form one aggregate that `memory` has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)); Phase 10 also extends `skills`, `skill_versions`, `user_preferences` and the `assets` kind check, in the same migration (`0008`). Phase 11 migrates the publishing tables in `0009`, adds `usage_records.publication_id`'s foreign key and the two publishing permissions, and adds columns to the blueprint that each table explains. Phase 12 migrates the integration tables, the trust, support and consent tables, the public summary columns of `skill_versions` and the moderation block of `share_links` in `0010`, widens `ck_audit_log_actor_type` with `mcp_client`, adds nine indexes measured by the performance review on `jobs`, `publications`, `publication_targets` and `usage_records` ([`performance.md`](../performance.md); created in the migration's transaction rather than `CONCURRENTLY` because no production database exists before launch), together with the permissions `moderation.manage`, `support.read` and `integrations.manage` (granted to `admin`; `super_admin` holds every permission). It refines `api_keys`, `mcp_clients` and `mcp_grants` before their first migration, splits the refresh tokens of `mcp_grants` into `mcp_refresh_tokens`, and adds `integration_usage` and `user_consents`, each explained under its table. `content_reports`, `email_suppressions` and `contact_messages` belong to the new `moderation`, `notifications` (its first table) and `support` modules; `user_consents` belongs to `users`.
 
 ---
 
@@ -918,6 +918,7 @@ Module `credits` · Phase 7 · **Append-only** · Will be partitioned monthly
 - `ix_usage_records_user_id_created_at` (`user_id`, `created_at`): user usage history and daily aggregation; supports the foreign key.
 - `ix_usage_records_job_id` (`job_id`), `ix_usage_records_publication_id` (`publication_id`): per-job cost; support foreign keys.
 - `ix_usage_records_provider_created_at` (`provider`, `created_at`): provider cost reports.
+- `ix_usage_records_created_at` (`created_at`) `INCLUDE (cost_micros_usd)` (Phase 12, `0010`): the global daily model-spend cap (`sum(cost_micros_usd) WHERE created_at >= <start of the UTC day>`) as an index-only scan, and the usage retention. The cap query must filter on `created_at` alone to use it.
 
 ### `refunds`
 
@@ -1334,6 +1335,12 @@ Module `generation` · Phase 9 · Mutable
 - `ix_jobs_topic_id` (`topic_id`): supports the foreign key.
 - `ix_jobs_parent_job_id` (`parent_job_id`): revisions of a job; supports the foreign key.
 - `ix_jobs_render_id` (`render_id`): supports the foreign key.
+- `ix_jobs_user_id_status_created_at_id` (`user_id`, `status`, `created_at`, `id`) (Phase 12): job list filtered by status and the library (`status = 'completed'`), keyset pages.
+- `ix_jobs_created_at_id` (`created_at`, `id`) (Phase 12): admin job list without filters, newest first; the job-velocity detector (`created_at >= now() - interval '1 hour'` grouped by user).
+- `ix_jobs_status_created_at_id` (`status`, `created_at`, `id`) (Phase 12): admin job list filtered by status.
+- `ix_jobs_completed_at` (`completed_at`) `WHERE completed_at IS NOT NULL` (Phase 12): admin outcome, scene and cost statistics over a `completed_at` range.
+- `ix_jobs_in_flight_id` (`id`) `WHERE status NOT IN ('completed', 'failed', 'cancelled', 'awaiting_approval')` (Phase 12): the stalled-job sweeper, `ORDER BY id LIMIT n` over running jobs.
+- `ix_jobs_awaiting_approval_id` (`id`) `WHERE status = 'awaiting_approval'` (Phase 12): the expired-approval and unresumed-approval sweepers, which `ix_jobs_status_updated_at` excludes.
 
 The credit reservation of a job is found through `credit_reservations` with `ref_type = 'job'` and `ref_id` equal to the job ID, so `jobs` has no reservation column. `credits_reserved` is a display copy of the reserved amount.
 
@@ -2041,7 +2048,8 @@ Module `publishing` · Phase 11 · Mutable
 - `ck_publications_master_caption_length` (5000) and `ck_publications_timezone_length` (1 to 64).
 - `ck_publications_completed_consistent`: `(completed_at IS NOT NULL) = (status IN ('completed', 'partially_failed', 'failed'))`; a retry that returns the publication to `publishing` clears `completed_at`.
 - `ck_publications_cancelled_consistent`: `(cancelled_at IS NOT NULL) = (status = 'cancelled')`.
-- `ix_publications_user_id_created_at` (`user_id`, `created_at`): publications list; supports the foreign key.
+- `ix_publications_user_id_created_at` (`user_id`, `created_at`): publications list; supports the foreign key. Superseded by `ix_publications_user_id_created_at_id`; a later migration drops it (contract step), the new index then supports the foreign key.
+- `ix_publications_user_id_created_at_id` (`user_id`, `created_at`, `id`) (Phase 12): publications list keyset pages on (`created_at`, `id`) without an incremental sort.
 - `ix_publications_job_id` (`job_id`): supports the foreign key.
 - `ix_publications_status_created_at` (`status`, `created_at`): the admin monitor filters for failed and partially failed publications.
 - `ix_publications_scheduled_at` (`scheduled_at`) `WHERE status = 'scheduled'`: scheduler.
@@ -2101,6 +2109,7 @@ Module `publishing` · Phase 11 · Mutable
 - `ck_publication_targets_unknown_has_time`: `status <> 'unknown' OR unknown_since IS NOT NULL`.
 - `ix_publication_targets_connected_account_id` (`connected_account_id`), `ix_publication_targets_platform` (`platform`), `ix_publication_targets_rendition_id` (`rendition_id`): support foreign keys.
 - `ix_publication_targets_status_last_attempt_at` (`status`, `last_attempt_at`) `WHERE status IN ('uploading', 'publishing', 'unknown')`: `fetch_status` sweeper.
+- `ix_publication_targets_sweep_updated_at_id` (`updated_at`, `id`) `WHERE status IN ('pending', 'uploading', 'publishing', 'unknown')` (Phase 12): the stalled-target sweeper, which also covers `pending` targets.
 
 ---
 

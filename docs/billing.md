@@ -146,6 +146,14 @@ Credits held by an active reservation are never expired or clawed back: expiry, 
 
 A reservation that is never settled is released by `credits.release_stale_reservations` (every 5 minutes) once its TTL has passed. Job reservations use a fixed TTL of 120 days (`JOB_RESERVATION_TTL`) so this sweeper never releases one while its job runs; the job's own sweepers release it on every terminal path.
 
+### Welcome credits
+
+A new account receives `onboarding.welcome_credits` credits (default 0, which disables it) as one `promo` lot when its first contact verification makes it `active`, or when an OAuth sign-up creates it. The grant goes through `CreditsService.grant` in the verification transaction with the idempotency key `welcome:<userId>`, so a user can receive it only once: a re-login, a repeated verification or a later change of the setting never grants a second lot. The lot has no expiry. Details are in [support.md](support.md#5-welcome-credits).
+
+### Per-user caps and the spend cap
+
+Before a job reserves credits, the admission guard refuses it when the user started `limits.user_daily_jobs` jobs since UTC midnight (`429 daily_job_limit_reached`), when the estimates of today's jobs that did not fail or get cancelled plus this estimate exceed `limits.user_daily_credits` (`429 daily_credit_limit_reached`), when the account is temporarily limited (`403 account_limited`), or when the global model spend since UTC midnight reached `limits.llm_daily_spend_micros_usd` (`503 generation_paused`, with an alert once a day). Nothing is reserved when a job is refused, and running jobs are never stopped. A cap of 0 means no cap. The rules apply equally to web jobs, MCP tools and API keys, on top of the per-client daily credit limits of the integrations module. See [ADR 0056](adr/0056-spend-caps-and-admission-control.md) and [trust-and-safety.md](trust-and-safety.md#7-admission-per-user-caps-and-the-spend-cap).
+
 ## 3. Products
 
 Products are rows in `products`: `credit_pack` (a price and a credit amount) or `subscription` (a price, an interval of `month` or `year`, credits per period, a `plan_key` shared by the monthly and yearly product of one plan, and a `razorpay_plan_id`).

@@ -41,6 +41,17 @@ The Razorpay origins are never added to `img-src`, `media-src`, `font-src`, `sty
 
 When `NEXT_PUBLIC_PROVIDERS_MODE=fake`, a simulated checkout dialog replaces Razorpay Checkout and calls the API's test routes, so the Razorpay script is never requested. `NEXT_PUBLIC_PROVIDERS_MODE` is rejected by `env-schema.ts` unless the site URL is a local address, so a deployed build cannot ship it.
 
+### Optional error tracking and analytics origins
+
+Both are off unless their public variables are set, and the policy is unchanged when they are unset:
+
+| Directive                   | Origin                                                      | When                                                                         |
+| --------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `connect-src`               | Origin of `NEXT_PUBLIC_SENTRY_DSN`, without the key or path | Error tracking is configured. The browser SDK posts events to that host.     |
+| `script-src`, `connect-src` | Origin of `NEXT_PUBLIC_ANALYTICS_SRC`                       | Both analytics variables are set. The Umami tracker loads and reports there. |
+
+No Sentry tunnel route, Session Replay or `worker-src` entry is added. `tests/unit/security-headers.test.ts` checks that each origin appears only in these directives and that the DSN key and project never reach the header.
+
 ## Consequences
 
 - Public pages stay static and cacheable.

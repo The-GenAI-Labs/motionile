@@ -97,6 +97,7 @@ In models, give check constraints only the `<name>` part (`CheckConstraint(..., 
   2. Backfill in a task, not in the migration, when the data is large.
   3. Contract in a later pull request: drop what no deployed code reads.
 - Indexes on large existing tables are created `CONCURRENTLY` in their own migration with `autocommit_block()`.
+- Before the first production deploy no table is large, so `0010` creates its performance indexes on `jobs`, `publications`, `publication_targets` and `usage_records` in its own transaction. From launch on, the `CONCURRENTLY` rule applies without exception.
 - Migrations contain no comments and no application imports beyond `motionile.core`.
 - An integration test proves the migration chain upgrades to head and downgrades to base on a fresh container, and checks the created objects against `schema.md`.
 

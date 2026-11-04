@@ -412,3 +412,44 @@ stateDiagram-v2
 - Approving writes the final `content`, clears `embedding` and `model` when the content changed, and queues the embedding task; recall ignores a memory whose `embedding` is null until the task finishes.
 - Editing an `active` memory changes `content` only and never its status. Deleting a memory removes the row and its `job_memories` records.
 - A user with `memory_enabled = false` gets no new proposals and no recall; existing rows keep their status.
+
+## `integration_usage.status`
+
+```mermaid
+stateDiagram-v2
+    [*] --> reserved: spending tool reserved credits
+    reserved --> committed: job completed or publication targets published
+    reserved --> released: rejected, failed, cancelled or nothing published
+    committed --> [*]
+    released --> [*]
+```
+
+- The row is written in the transaction that reserves the credits and follows the reservation of its job or publication: `committed` records `charged` (at most `credits`), `released` counts nothing toward the daily limit.
+- Every transition is a conditional update `WHERE status = 'reserved'`; a repeated commit or release changes nothing.
+
+## `content_reports.status`
+
+```mermaid
+stateDiagram-v2
+    [*] --> open: reported by a user or flagged by the job-velocity detector
+    open --> actioned: share link disabled, owner suspended, voice disabled or limits applied
+    open --> dismissed: no action needed
+    actioned --> [*]
+    dismissed --> [*]
+```
+
+- `handled_at` and `handled_by` are set in the update that leaves `open`; `action` is set exactly when the report is `actioned` and `resolution` holds the admin's note.
+- Closing a report is a conditional update `WHERE status = 'open'`, so two admins cannot act on the same report twice. Every closing is audited and the owner is notified with the reason code.
+
+## `contact_messages.status`
+
+```mermaid
+stateDiagram-v2
+    [*] --> new: submitted through the contact form
+    new --> handled: an admin replied or resolved it
+    new --> spam: an admin marked it as spam
+    handled --> [*]
+    spam --> [*]
+```
+
+- `handled_at` and `handled_by` are set in the update that leaves `new`.

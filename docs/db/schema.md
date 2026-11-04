@@ -27,21 +27,22 @@ Read [`conventions.md`](conventions.md) first; this file assumes it. Diagrams li
 
 ## Domains and phases
 
-| Domain                   | Tables                                                                                                                                                                                                                       | Phase |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| Platform (core)          | `audit_log`, `idempotency_records`                                                                                                                                                                                           | 2     |
-| Identity                 | `users`, `user_contacts`, `credentials`, `oauth_identities`, `sessions`, `roles`, `user_roles`                                                                                                                               | 4     |
-| Platform (configuration) | `permissions`, `role_permissions`, `user_preferences`, `system_settings`, `feature_flags`                                                                                                                                    | 6     |
-| Catalog                  | `categories`, `topics`, `catalog_slug_history`                                                                                                                                                                               | 6     |
-| Billing and credits      | `products`, `billing_customers`, `orders`, `payments`, `subscriptions`, `refunds`, `webhook_events`, `billing_reconciliation_runs`, `credit_wallets`, `credit_lots`, `credit_reservations`, `credit_ledger`, `usage_records` | 7     |
-| Media and voices         | `assets`, `renders`, `renditions`, `tts_cache`, `music_tracks`, `voices`, `voice_consents`                                                                                                                                   | 8     |
-| Generation               | `jobs`, `storyboards`, `scenes`, `job_events`, `share_links`, `prompt_templates`, `prompt_versions`, `eval_runs`                                                                                                             | 9     |
-| Skills                   | `skills`, `skill_versions`, `skill_files`, `skill_embeddings` (system skills in Phase 9; Phase 10 adds user-owned skills and extends the first two tables)                                                                   | 9     |
-| Memory and RAG           | `job_skills`, `job_feedback`, `job_memories`, `job_sources`, `memories`, `rag_sources`, `rag_chunks`                                                                                                                         | 10    |
-| Publishing               | `platform_specs`, `connected_accounts`, `account_credentials`, `publications`, `publication_targets`                                                                                                                         | 11    |
-| Integrations             | `api_keys`, `mcp_clients`, `mcp_grants`                                                                                                                                                                                      | 12    |
+| Domain                     | Tables                                                                                                                                                                                                                       | Phase |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Platform (core)            | `audit_log`, `idempotency_records`                                                                                                                                                                                           | 2     |
+| Identity                   | `users`, `user_contacts`, `credentials`, `oauth_identities`, `sessions`, `roles`, `user_roles`                                                                                                                               | 4     |
+| Platform (configuration)   | `permissions`, `role_permissions`, `user_preferences`, `system_settings`, `feature_flags`                                                                                                                                    | 6     |
+| Catalog                    | `categories`, `topics`, `catalog_slug_history`                                                                                                                                                                               | 6     |
+| Billing and credits        | `products`, `billing_customers`, `orders`, `payments`, `subscriptions`, `refunds`, `webhook_events`, `billing_reconciliation_runs`, `credit_wallets`, `credit_lots`, `credit_reservations`, `credit_ledger`, `usage_records` | 7     |
+| Media and voices           | `assets`, `renders`, `renditions`, `tts_cache`, `music_tracks`, `voices`, `voice_consents`                                                                                                                                   | 8     |
+| Generation                 | `jobs`, `storyboards`, `scenes`, `job_events`, `share_links`, `prompt_templates`, `prompt_versions`, `eval_runs`                                                                                                             | 9     |
+| Skills                     | `skills`, `skill_versions`, `skill_files`, `skill_embeddings` (system skills in Phase 9; Phase 10 adds user-owned skills and extends the first two tables)                                                                   | 9     |
+| Memory and RAG             | `job_skills`, `job_feedback`, `job_memories`, `job_sources`, `memories`, `rag_sources`, `rag_chunks`                                                                                                                         | 10    |
+| Publishing                 | `platform_specs`, `connected_accounts`, `account_credentials`, `publications`, `publication_targets`                                                                                                                         | 11    |
+| Integrations               | `api_keys`, `mcp_clients`, `mcp_grants`, `mcp_refresh_tokens`, `integration_usage`                                                                                                                                           | 12    |
+| Trust, support and consent | `content_reports`, `email_suppressions`, `contact_messages`, `user_consents`                                                                                                                                                 | 12    |
 
-`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills`, `job_feedback`, `job_memories` and `job_sources` are additions explained under their tables; `rag_sources` and `rag_chunks` moved from the `memory` module to the new `knowledge` module because retrieval, ingestion and the knowledge API form one aggregate that `memory` has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)); Phase 10 also extends `skills`, `skill_versions`, `user_preferences` and the `assets` kind check, in the same migration (`0008`). Phase 11 migrates the publishing tables in `0009`, adds `usage_records.publication_id`'s foreign key and the two publishing permissions, and adds columns to the blueprint that each table explains.
+`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills`, `job_feedback`, `job_memories` and `job_sources` are additions explained under their tables; `rag_sources` and `rag_chunks` moved from the `memory` module to the new `knowledge` module because retrieval, ingestion and the knowledge API form one aggregate that `memory` has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)); Phase 10 also extends `skills`, `skill_versions`, `user_preferences` and the `assets` kind check, in the same migration (`0008`). Phase 11 migrates the publishing tables in `0009`, adds `usage_records.publication_id`'s foreign key and the two publishing permissions, and adds columns to the blueprint that each table explains. Phase 12 migrates the integration tables, the trust, support and consent tables, the public summary columns of `skill_versions` and the moderation block of `share_links` in `0010`, widens `ck_audit_log_actor_type` with `mcp_client`, together with the permissions `moderation.manage`, `support.read` and `integrations.manage` (granted to `admin`; `super_admin` holds every permission). It refines `api_keys`, `mcp_clients` and `mcp_grants` before their first migration, splits the refresh tokens of `mcp_grants` into `mcp_refresh_tokens`, and adds `integration_usage` and `user_consents`, each explained under its table. `content_reports`, `email_suppressions` and `contact_messages` belong to the new `moderation`, `notifications` (its first table) and `support` modules; `user_consents` belongs to `users`.
 
 ---
 
@@ -53,25 +54,25 @@ Module `audit` · Phase 2 · **Append-only** · Will be partitioned monthly (see
 
 Records security-relevant and administrative actions. Written only through `motionile.modules.audit.record()`.
 
-| Column          | Type          | Null | Default | Notes                                                                                        |
-| --------------- | ------------- | ---- | ------- | -------------------------------------------------------------------------------------------- |
-| `id`            | `uuid`        | no   | -       | UUIDv7                                                                                       |
-| `actor_user_id` | `uuid`        | yes  | -       | Who acted; null for `system` actors and after the user is purged                             |
-| `actor_type`    | `text`        | no   | -       | `user`, `admin`, `system`, `api_key`                                                         |
-| `action`        | `text`        | no   | -       | Dotted verb such as `auth.login.succeeded`, 3 to 100 characters                              |
-| `target_type`   | `text`        | yes  | -       | Kind of object acted on, such as `user` or `order`, at most 64 characters                    |
-| `target_id`     | `text`        | yes  | -       | Identifier of the target, at most 128 characters; text because some targets have string keys |
-| `ip`            | `inet`        | yes  | -       | Client IP as seen through the trusted proxy                                                  |
-| `user_agent`    | `text`        | yes  | -       | Truncated to 512 characters                                                                  |
-| `request_id`    | `text`        | yes  | -       | Correlates with logs, at most 64 characters                                                  |
-| `metadata`      | `jsonb`       | no   | `'{}'`  | Structured details; never secrets                                                            |
-| `created_at`    | `timestamptz` | no   | `now()` |                                                                                              |
+| Column          | Type          | Null | Default | Notes                                                                                                                               |
+| --------------- | ------------- | ---- | ------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | `uuid`        | no   | -       | UUIDv7                                                                                                                              |
+| `actor_user_id` | `uuid`        | yes  | -       | Who acted; null for `system` actors and after the user is purged                                                                    |
+| `actor_type`    | `text`        | no   | -       | `user`, `admin`, `system`, `api_key` (writes made with an API key), `mcp_client` (Phase 12: writes made through an MCP OAuth grant) |
+| `action`        | `text`        | no   | -       | Dotted verb such as `auth.login.succeeded`, 3 to 100 characters                                                                     |
+| `target_type`   | `text`        | yes  | -       | Kind of object acted on, such as `user` or `order`, at most 64 characters                                                           |
+| `target_id`     | `text`        | yes  | -       | Identifier of the target, at most 128 characters; text because some targets have string keys                                        |
+| `ip`            | `inet`        | yes  | -       | Client IP as seen through the trusted proxy                                                                                         |
+| `user_agent`    | `text`        | yes  | -       | Truncated to 512 characters                                                                                                         |
+| `request_id`    | `text`        | yes  | -       | Correlates with logs, at most 64 characters                                                                                         |
+| `metadata`      | `jsonb`       | no   | `'{}'`  | Structured details; never secrets                                                                                                   |
+| `created_at`    | `timestamptz` | no   | `now()` |                                                                                                                                     |
 
 Keys and constraints:
 
 - `pk_audit_log` primary key (`id`).
 - `fk_audit_log_actor_user_id_users` → `users.id` **ON DELETE SET NULL**, added by Phase 4.
-- `ck_audit_log_actor_type`: `actor_type IN ('user', 'admin', 'system', 'api_key')`.
+- `ck_audit_log_actor_type`: `actor_type IN ('user', 'admin', 'system', 'api_key', 'mcp_client')`. Phase 12 widened it in `0010`; an `mcp_client` entry keeps the acting user in `actor_user_id` and the client and grant IDs in `metadata`. Downgrading `0010` restores the earlier list and refuses to run while any `mcp_client` entry exists: the rows are append-only evidence, so the migration neither deletes nor rewrites them.
 - `ck_audit_log_action_format`: `action ~ '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$' AND char_length(action) BETWEEN 3 AND 100`.
 - `ck_audit_log_target_type_length`: `target_type IS NULL OR char_length(target_type) <= 64`.
 - `ck_audit_log_target_id_length`: `target_id IS NULL OR char_length(target_id) <= 128`.
@@ -1529,18 +1530,21 @@ The sources a job used, with a snapshot of the title and address. A purged web s
 
 Module `generation` (moved from `media`) · Phase 9 · Mutable
 
-| Column         | Type          | Null | Default | Notes                                                         |
-| -------------- | ------------- | ---- | ------- | ------------------------------------------------------------- |
-| `id`           | `uuid`        | no   | -       | UUIDv7                                                        |
-| `job_id`       | `uuid`        | no   | -       |                                                               |
-| `slug`         | `text`        | no   | -       | Random URL-safe ID used in `/v/[shareId]`                     |
-| `rendition_id` | `uuid`        | no   | -       |                                                               |
-| `is_public`    | `boolean`     | no   | `false` | Search engines may index the public page (`allowIndexing`)    |
-| `expires_at`   | `timestamptz` | yes  | -       |                                                               |
-| `view_count`   | `bigint`      | no   | `0`     |                                                               |
-| `revoked_at`   | `timestamptz` | yes  | -       | Added so owners can disable a link without losing its counter |
-| `created_at`   | `timestamptz` | no   | `now()` |                                                               |
-| `updated_at`   | `timestamptz` | no   | `now()` |                                                               |
+| Column         | Type          | Null | Default | Notes                                                                                        |
+| -------------- | ------------- | ---- | ------- | -------------------------------------------------------------------------------------------- |
+| `id`           | `uuid`        | no   | -       | UUIDv7                                                                                       |
+| `job_id`       | `uuid`        | no   | -       |                                                                                              |
+| `slug`         | `text`        | no   | -       | Random URL-safe ID used in `/v/[shareId]`                                                    |
+| `rendition_id` | `uuid`        | no   | -       |                                                                                              |
+| `is_public`    | `boolean`     | no   | `false` | Search engines may index the public page (`allowIndexing`)                                   |
+| `expires_at`   | `timestamptz` | yes  | -       |                                                                                              |
+| `view_count`   | `bigint`      | no   | `0`     |                                                                                              |
+| `revoked_at`   | `timestamptz` | yes  | -       | Added so owners can disable a link without losing its counter                                |
+| `blocked_at`   | `timestamptz` | yes  | -       | Phase 12: a moderator blocked the link; set together with `block_reason`                     |
+| `blocked_by`   | `uuid`        | yes  | -       | Phase 12: the moderator; null after that admin is deleted                                    |
+| `block_reason` | `text`        | yes  | -       | Phase 12: 1 to 500 characters, shown to admins; the owner notification carries a reason code |
+| `created_at`   | `timestamptz` | no   | `now()` |                                                                                              |
+| `updated_at`   | `timestamptz` | no   | `now()` |                                                                                              |
 
 - `pk_share_links` primary key (`id`).
 - `fk_share_links_job_id_jobs` → `jobs.id` **ON DELETE CASCADE**.
@@ -1548,7 +1552,14 @@ Module `generation` (moved from `media`) · Phase 9 · Mutable
 - `uq_share_links_slug` unique (`slug`): public page lookup.
 - `ck_share_links_slug_format`: `slug ~ '^[A-Za-z0-9_-]{10,32}$'`.
 - `ck_share_links_view_count_non_negative`: `view_count >= 0`.
-- `ix_share_links_job_id` (`job_id`), `ix_share_links_rendition_id` (`rendition_id`): support foreign keys.
+- `ix_share_links_job_id` (`job_id`), `ix_share_links_rendition_id` (`rendition_id`): support foreign keys; the first also finds a blocked link of a job before a new link is created.
+- `fk_share_links_blocked_by_users` → `users.id` **ON DELETE SET NULL** (Phase 12).
+- `ck_share_links_block_consistent`: `(blocked_at IS NULL) = (block_reason IS NULL)`.
+- `ck_share_links_block_reason_length`: `block_reason IS NULL OR char_length(block_reason) BETWEEN 1 AND 500`.
+- `ck_share_links_blocked_by_consistent`: `blocked_by IS NULL OR blocked_at IS NOT NULL`; the moderator reference alone may be cleared when that admin is deleted.
+- `ix_share_links_blocked_by` (`blocked_by`): supports the foreign key.
+
+**Moderation block (Phase 12).** A block is separate from the owner's revoke: `revoked_at` is the owner's switch, `blocked_at` is the moderator's. A link with `blocked_at` set is never served, whatever `revoked_at`, `expires_at` or `is_public` say. While any link of a job is blocked, the share service refuses to un-revoke that link and refuses to create a new link for the same job (`create_share_link` returns the stable code `share_blocked`), for the owner and for MCP tools alike. Only a holder of `moderation.manage` lifts a block, by clearing all three block columns in one audited update; lifting it does not un-revoke the link. Blocking is the `share_link_disabled` action of a `content_reports` row.
 
 ### `prompt_templates`
 
@@ -1684,27 +1695,30 @@ Module `skills` · Phase 9 · Mutable · **Soft delete**
 
 ### `skill_versions`
 
-Module `skills` · Phase 9 · Mutable (only scan and override fields change)
+Module `skills` · Phase 9 · Mutable (only scan, override and public summary fields change)
 
-| Column            | Type          | Null | Default     | Notes                                                                   |
-| ----------------- | ------------- | ---- | ----------- | ----------------------------------------------------------------------- |
-| `id`              | `uuid`        | no   | -           | UUIDv7                                                                  |
-| `skill_id`        | `uuid`        | no   | -           |                                                                         |
-| `version`         | `integer`     | no   | -           |                                                                         |
-| `body_md`         | `text`        | no   | -           | Markdown body after frontmatter, at most 100000 characters              |
-| `frontmatter`     | `jsonb`       | no   | -           | Parsed and validated frontmatter                                        |
-| `checksum`        | `bytea`       | no   | -           | SHA-256 of the normalized package                                       |
-| `scan_status`     | `text`        | no   | `'pending'` | See `state-machines.md`                                                 |
-| `scan_report`     | `jsonb`       | yes  | -           | Findings from the scanner                                               |
-| `scanned_at`      | `timestamptz` | yes  | -           | Added to show when the verdict was reached                              |
-| `layer`           | `text`        | no   | -           | Phase 10: `style`, `visual`, `domain`; backfilled from the frontmatter  |
-| `activated_at`    | `timestamptz` | yes  | -           | Phase 10: when the version became the skill's current version           |
-| `override_reason` | `text`        | yes  | -           | Phase 10: why an admin released a flagged version, 1 to 1000 characters |
-| `overridden_by`   | `uuid`        | yes  | -           | Phase 10: the admin who released it; null after that admin is deleted   |
-| `warnings`        | `jsonb`       | no   | `'[]'`      | Phase 10: non-blocking findings shown to the author (metadata)          |
-| `created_by`      | `uuid`        | yes  | -           |                                                                         |
-| `created_at`      | `timestamptz` | no   | `now()`     |                                                                         |
-| `updated_at`      | `timestamptz` | no   | `now()`     |                                                                         |
+| Column                       | Type          | Null | Default     | Notes                                                                                                                                                                                                                                           |
+| ---------------------------- | ------------- | ---- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                         | `uuid`        | no   | -           | UUIDv7                                                                                                                                                                                                                                          |
+| `skill_id`                   | `uuid`        | no   | -           |                                                                                                                                                                                                                                                 |
+| `version`                    | `integer`     | no   | -           |                                                                                                                                                                                                                                                 |
+| `body_md`                    | `text`        | no   | -           | Markdown body after frontmatter, at most 100000 characters                                                                                                                                                                                      |
+| `frontmatter`                | `jsonb`       | no   | -           | Parsed and validated frontmatter                                                                                                                                                                                                                |
+| `checksum`                   | `bytea`       | no   | -           | SHA-256 of the normalized package                                                                                                                                                                                                               |
+| `scan_status`                | `text`        | no   | `'pending'` | See `state-machines.md`                                                                                                                                                                                                                         |
+| `scan_report`                | `jsonb`       | yes  | -           | Findings from the scanner                                                                                                                                                                                                                       |
+| `scanned_at`                 | `timestamptz` | yes  | -           | Added to show when the verdict was reached                                                                                                                                                                                                      |
+| `layer`                      | `text`        | no   | -           | Phase 10: `style`, `visual`, `domain`; backfilled from the frontmatter                                                                                                                                                                          |
+| `activated_at`               | `timestamptz` | yes  | -           | Phase 10: when the version became the skill's current version                                                                                                                                                                                   |
+| `override_reason`            | `text`        | yes  | -           | Phase 10: why an admin released a flagged version, 1 to 1000 characters                                                                                                                                                                         |
+| `overridden_by`              | `uuid`        | yes  | -           | Phase 10: the admin who released it; null after that admin is deleted                                                                                                                                                                           |
+| `warnings`                   | `jsonb`       | no   | `'[]'`      | Phase 10: non-blocking findings shown to the author (metadata)                                                                                                                                                                                  |
+| `public_summary_md`          | `text`        | yes  | -           | Phase 12: what a system skill is for and its high-level guidance, never its instructions or examples; at most 4000 characters. Generated by a reviewed prompt at seed time, editable by admins, and the only part of a system skill MCP returns |
+| `public_summary_reviewed_at` | `timestamptz` | yes  | -           | Phase 12: when an admin last reviewed or edited the summary; null for a generated summary nobody reviewed yet                                                                                                                                   |
+| `public_summary_reviewed_by` | `uuid`        | yes  | -           | Phase 12: the admin who reviewed it; null after that admin is deleted                                                                                                                                                                           |
+| `created_by`                 | `uuid`        | yes  | -           |                                                                                                                                                                                                                                                 |
+| `created_at`                 | `timestamptz` | no   | `now()`     |                                                                                                                                                                                                                                                 |
+| `updated_at`                 | `timestamptz` | no   | `now()`     |                                                                                                                                                                                                                                                 |
 
 - `pk_skill_versions` primary key (`id`).
 - `fk_skill_versions_skill_id_skills` → `skills.id` **ON DELETE CASCADE**.
@@ -1724,6 +1738,10 @@ Module `skills` · Phase 9 · Mutable (only scan and override fields change)
 - `ck_skill_versions_warnings_array`: `jsonb_typeof(warnings) = 'array'`.
 - `ix_skill_versions_created_by` (`created_by`): supports the foreign key.
 - `ix_skill_versions_overridden_by` (`overridden_by`): supports the foreign key.
+- `fk_skill_versions_public_summary_reviewed_by_users` → `users.id` **ON DELETE SET NULL** (Phase 12).
+- `ck_skill_versions_public_summary_md_length`: `public_summary_md IS NULL OR char_length(public_summary_md) BETWEEN 1 AND 4000`.
+- `ck_skill_versions_public_summary_review_consistent`: `(public_summary_reviewed_at IS NULL OR public_summary_md IS NOT NULL) AND (public_summary_reviewed_by IS NULL OR public_summary_reviewed_at IS NOT NULL)`. A review needs a summary; the reviewer reference alone may be cleared when that admin is deleted.
+- `ix_skill_versions_public_summary_reviewed_by` (`public_summary_reviewed_by`): supports the foreign key.
 - `ix_skill_versions_scan_status_created_at` (`scan_status`, `created_at`) `WHERE scan_status = 'pending'`: scanner queue recovery.
 
 ### `skill_files`
@@ -2088,76 +2106,358 @@ Module `publishing` · Phase 11 · Mutable
 
 ## Integrations
 
+Phase 12 migrates these five tables in migration `0010`. The API is the OAuth authorization server for the MCP server and the MCP server is the protected resource. The first blueprint of `api_keys`, `mcp_clients` and `mcp_grants` was refined before its first migration, as each table explains. Every token, code and secret is stored only as a SHA-256 hash; nothing here can be turned back into a credential.
+
+The twelve scopes are `catalog:read`, `skills:read`, `videos:read`, `videos:create`, `videos:manage`, `credits:read`, `knowledge:read`, `knowledge:write`, `memory:read`, `memory:write`, `publishing:read` and `publishing:write`. Every `scopes` column below is checked against that list:
+
+```sql
+scopes <@ ARRAY['catalog:read', 'skills:read', 'videos:read', 'videos:create', 'videos:manage', 'credits:read',
+                'knowledge:read', 'knowledge:write', 'memory:read', 'memory:write', 'publishing:read',
+                'publishing:write']::text[]
+```
+
 ### `api_keys`
 
 Module `integrations` · Phase 12 · Mutable
 
-| Column         | Type          | Null | Default | Notes                                    |
-| -------------- | ------------- | ---- | ------- | ---------------------------------------- |
-| `id`           | `uuid`        | no   | -       | UUIDv7                                   |
-| `user_id`      | `uuid`        | no   | -       |                                          |
-| `name`         | `text`        | no   | -       | At most 64 characters                    |
-| `prefix`       | `text`        | no   | -       | Shown to users, such as `mo_live_3f9a2c` |
-| `key_hash`     | `bytea`       | no   | -       | SHA-256 of the full key                  |
-| `scopes`       | `text[]`      | no   | -       |                                          |
-| `last_used_at` | `timestamptz` | yes  | -       |                                          |
-| `expires_at`   | `timestamptz` | yes  | -       |                                          |
-| `revoked_at`   | `timestamptz` | yes  | -       |                                          |
-| `created_at`   | `timestamptz` | no   | `now()` |                                          |
-| `updated_at`   | `timestamptz` | no   | `now()` |                                          |
+A key is shown once as `mtl_<prefix>_<secret>`: `mtl_`, eight lowercase letters or digits, an underscore and a 43-character base64url secret (32 random bytes). The stored `prefix` is `mtl_` plus the eight characters, so the user can recognise a key; the full key is never stored.
+
+| Column               | Type          | Null | Default | Notes                                                                                                                |
+| -------------------- | ------------- | ---- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `id`                 | `uuid`        | no   | -       | UUIDv7                                                                                                               |
+| `user_id`            | `uuid`        | no   | -       |                                                                                                                      |
+| `name`               | `text`        | no   | -       | 1 to 64 characters                                                                                                   |
+| `prefix`             | `text`        | no   | -       | Refined: `mtl_` and 8 lowercase letters or digits, such as `mtl_3f9a2c7b`                                            |
+| `key_hash`           | `bytea`       | no   | -       | SHA-256 of the full key                                                                                              |
+| `scopes`             | `text[]`      | no   | -       | At least one of the twelve scopes                                                                                    |
+| `daily_credit_limit` | `bigint`      | yes  | -       | Added: credits the key may spend in a rolling 24 hours; null means `integrations.default_daily_credit_limit` applies |
+| `last_used_at`       | `timestamptz` | yes  | -       | Updated at most once a minute per key                                                                                |
+| `expires_at`         | `timestamptz` | yes  | -       | Null for a key without expiry                                                                                        |
+| `revoked_at`         | `timestamptz` | yes  | -       |                                                                                                                      |
+| `created_at`         | `timestamptz` | no   | `now()` |                                                                                                                      |
+| `updated_at`         | `timestamptz` | no   | `now()` |                                                                                                                      |
 
 - `pk_api_keys` primary key (`id`).
 - `fk_api_keys_user_id_users` → `users.id` **ON DELETE CASCADE**.
-- `uq_api_keys_prefix` unique (`prefix`); `uq_api_keys_key_hash` unique (`key_hash`): authentication lookup.
+- `uq_api_keys_prefix` unique (`prefix`); `uq_api_keys_key_hash` unique (`key_hash`): authentication lookup by hash.
+- `ck_api_keys_name_length`: `char_length(name) BETWEEN 1 AND 64`.
+- `ck_api_keys_prefix_format`: `prefix ~ '^mtl_[a-z0-9]{8}$'` (refined from `mo_live_` and `mo_test_`: one key format for every environment, recognisable by secret scanners).
 - `ck_api_keys_key_hash_length`: `octet_length(key_hash) = 32`.
-- `ck_api_keys_prefix_format`: `prefix ~ '^mo_(live|test)_[a-z0-9]{6,12}$'`.
 - `ck_api_keys_scopes_not_empty`: `cardinality(scopes) >= 1`.
-- `ix_api_keys_user_id` (`user_id`): key list; supports the foreign key.
+- `ck_api_keys_scopes_valid`: `scopes <@` the twelve scopes.
+- `ck_api_keys_daily_credit_limit_non_negative`: `daily_credit_limit IS NULL OR daily_credit_limit >= 0`.
+- `ix_api_keys_user_id_created_at` (`user_id`, `created_at`): key list in `settings/integrations` and the per-user key count; supports the foreign key (refines `ix_api_keys_user_id`).
+- `ix_api_keys_expires_at` (`expires_at`) `WHERE expires_at IS NOT NULL` and `ix_api_keys_revoked_at` (`revoked_at`) `WHERE revoked_at IS NOT NULL`: retention purge.
 
 ### `mcp_clients`
 
 Module `integrations` · Phase 12 · Mutable
 
-| Column               | Type          | Null | Default | Notes                                   |
-| -------------------- | ------------- | ---- | ------- | --------------------------------------- |
-| `id`                 | `uuid`        | no   | -       | UUIDv7                                  |
-| `client_id`          | `text`        | no   | -       | OAuth client ID                         |
-| `name`               | `text`        | no   | -       |                                         |
-| `redirect_uris`      | `text[]`      | no   | -       | Exact-match allowlist                   |
-| `is_confidential`    | `boolean`     | no   | `false` |                                         |
-| `client_secret_hash` | `bytea`       | yes  | -       | Confidential clients only               |
-| `created_by`         | `uuid`        | yes  | -       | Null for dynamically registered clients |
-| `created_at`         | `timestamptz` | no   | `now()` |                                         |
-| `updated_at`         | `timestamptz` | no   | `now()` |                                         |
+One row per OAuth client: registered dynamically (RFC 7591), described by a Client ID Metadata Document fetched from its `https` `client_id`, or created by an admin.
+
+| Column                       | Type          | Null | Default                                | Notes                                                                                                                                         |
+| ---------------------------- | ------------- | ---- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                         | `uuid`        | no   | -                                      | UUIDv7; grants reference this, never the OAuth `client_id`                                                                                    |
+| `client_id`                  | `text`        | no   | -                                      | The OAuth client ID: an opaque random ID issued at dynamic registration, or the `https` URL of the metadata document; at most 2048 characters |
+| `registration_type`          | `text`        | no   | -                                      | Added: `dynamic`, `metadata_document`, `manual`                                                                                               |
+| `name`                       | `text`        | no   | -                                      | `client_name`, 1 to 200 characters; shown on the consent screen                                                                               |
+| `client_uri`                 | `text`        | yes  | -                                      | Added: the client's home page, at most 2048 characters                                                                                        |
+| `logo_uri`                   | `text`        | yes  | -                                      | Added: at most 2048 characters; the consent screen never loads it from the client's host directly                                             |
+| `redirect_uris`              | `text[]`      | no   | -                                      | Exact-match allowlist, 1 to 20 entries (`https`, or loopback for native clients, validated by the service)                                    |
+| `grant_types`                | `text[]`      | no   | `'{authorization_code,refresh_token}'` | Added: a subset of `authorization_code` and `refresh_token`                                                                                   |
+| `token_endpoint_auth_method` | `text`        | no   | `'none'`                               | Added: `none`, `client_secret_post`, `client_secret_basic`; replaces `is_confidential`                                                        |
+| `client_secret_hash`         | `bytea`       | yes  | -                                      | SHA-256 of the secret of a confidential client                                                                                                |
+| `software_id`                | `text`        | yes  | -                                      | Added: RFC 7591 `software_id`, at most 255 characters                                                                                         |
+| `software_version`           | `text`        | yes  | -                                      | Added: at most 64 characters                                                                                                                  |
+| `metadata`                   | `jsonb`       | no   | `'{}'`                                 | Added: the stored registration request or metadata document, for audit and display; never queried                                             |
+| `metadata_fetched_at`        | `timestamptz` | yes  | -                                      | Added: when the metadata document was last fetched                                                                                            |
+| `metadata_expires_at`        | `timestamptz` | yes  | -                                      | Added: when the cached document must be fetched again (HTTP cache headers, bounded by the service)                                            |
+| `is_verified`                | `boolean`     | no   | `false`                                | Added: an admin marked the client as known; the consent screen warns when false                                                               |
+| `blocked_at`                 | `timestamptz` | yes  | -                                      | Added: an admin blocked the client; set together with `block_reason`                                                                          |
+| `blocked_by`                 | `uuid`        | yes  | -                                      | Added: the admin who blocked it; null after that admin is deleted                                                                             |
+| `block_reason`               | `text`        | yes  | -                                      | Added: 1 to 500 characters                                                                                                                    |
+| `created_by`                 | `uuid`        | yes  | -                                      | The admin who created a `manual` client; null for the other types                                                                             |
+| `registration_ip`            | `inet`        | yes  | -                                      | Added: where a dynamic registration came from, for flood investigations                                                                       |
+| `last_used_at`               | `timestamptz` | yes  | -                                      | Added: last authorization or token request; drives the retention of unused dynamic clients                                                    |
+| `created_at`                 | `timestamptz` | no   | `now()`                                |                                                                                                                                               |
+| `updated_at`                 | `timestamptz` | no   | `now()`                                |                                                                                                                                               |
+
+`is_confidential` was dropped: `token_endpoint_auth_method` already says whether the client authenticates, and two columns could disagree. A metadata-document client that asks for `private_key_jwt` is rejected; only the three methods above are supported.
 
 - `pk_mcp_clients` primary key (`id`).
-- `uq_mcp_clients_client_id` unique (`client_id`).
+- `uq_mcp_clients_client_id` unique (`client_id`): lookup at authorization and token requests.
+- `fk_mcp_clients_blocked_by_users` → `users.id` **ON DELETE SET NULL**.
 - `fk_mcp_clients_created_by_users` → `users.id` **ON DELETE SET NULL**.
-- `ck_mcp_clients_redirect_uris_not_empty`: `cardinality(redirect_uris) >= 1`.
-- `ck_mcp_clients_secret_matches_type`: `is_confidential = (client_secret_hash IS NOT NULL)`.
-- `ix_mcp_clients_created_by` (`created_by`): supports the foreign key.
+- `ck_mcp_clients_client_id_length`: `char_length(client_id) BETWEEN 1 AND 2048`.
+- `ck_mcp_clients_registration_type`: `registration_type IN ('dynamic', 'metadata_document', 'manual')`.
+- `ck_mcp_clients_metadata_document_url`: `registration_type <> 'metadata_document' OR client_id ~ '^https://[^/\s]+/[^#\s]+$'` (an `https` URL with a path and no fragment).
+- `ck_mcp_clients_name_length`: `char_length(name) BETWEEN 1 AND 200`.
+- `ck_mcp_clients_uri_length`: `client_uri` and `logo_uri` are 1 to 2048 characters when set.
+- `ck_mcp_clients_redirect_uris_size`: `cardinality(redirect_uris) BETWEEN 1 AND 20` (refines `ck_mcp_clients_redirect_uris_not_empty`).
+- `ck_mcp_clients_grant_types_valid`: `cardinality(grant_types) >= 1 AND grant_types <@ ARRAY['authorization_code', 'refresh_token']::text[]`.
+- `ck_mcp_clients_token_endpoint_auth_method`: `token_endpoint_auth_method IN ('none', 'client_secret_post', 'client_secret_basic')`.
+- `ck_mcp_clients_client_secret_hash_length`: `client_secret_hash IS NULL OR octet_length(client_secret_hash) = 32`.
+- `ck_mcp_clients_secret_matches_type`: `(token_endpoint_auth_method = 'none') = (client_secret_hash IS NULL)`.
+- `ck_mcp_clients_software_length`: `software_id` 1 to 255 and `software_version` 1 to 64 characters when set.
+- `ck_mcp_clients_metadata_object`: `jsonb_typeof(metadata) = 'object'`.
+- `ck_mcp_clients_metadata_cache_consistent`: `metadata_expires_at IS NULL OR (metadata_fetched_at IS NOT NULL AND metadata_expires_at >= metadata_fetched_at)`.
+- `ck_mcp_clients_block_consistent`: `(blocked_at IS NULL) = (block_reason IS NULL) AND (blocked_by IS NULL OR blocked_at IS NOT NULL)`.
+- `ck_mcp_clients_block_reason_length`: `block_reason IS NULL OR char_length(block_reason) BETWEEN 1 AND 500`.
+- `ix_mcp_clients_created_at` (`created_at`): admin client list, newest first.
+- `ix_mcp_clients_blocked_by` (`blocked_by`), `ix_mcp_clients_created_by` (`created_by`): support the foreign keys.
+- `ix_mcp_clients_registration_type_last_used_at` (`registration_type`, `last_used_at`): retention purge of dynamic clients that were never used or not used for 90 days.
 
 ### `mcp_grants`
 
 Module `integrations` · Phase 12 · Mutable
 
-| Column               | Type          | Null | Default | Notes                       |
-| -------------------- | ------------- | ---- | ------- | --------------------------- |
-| `id`                 | `uuid`        | no   | -       | UUIDv7                      |
-| `user_id`            | `uuid`        | no   | -       |                             |
-| `client_id`          | `uuid`        | no   | -       | References `mcp_clients.id` |
-| `scopes`             | `text[]`      | no   | -       |                             |
-| `refresh_token_hash` | `bytea`       | no   | -       | SHA-256                     |
-| `expires_at`         | `timestamptz` | no   | -       |                             |
-| `revoked_at`         | `timestamptz` | yes  | -       |                             |
-| `created_at`         | `timestamptz` | no   | `now()` |                             |
-| `updated_at`         | `timestamptz` | no   | `now()` |                             |
+One row per authorization of a client by a user: the refresh-token family. Re-consenting to a client that already has a live grant updates that grant.
+
+| Column               | Type          | Null | Default | Notes                                                                                                                        |
+| -------------------- | ------------- | ---- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `id`                 | `uuid`        | no   | -       | UUIDv7; the `grant_id` claim of the access tokens                                                                            |
+| `user_id`            | `uuid`        | no   | -       |                                                                                                                              |
+| `client_id`          | `uuid`        | no   | -       | References `mcp_clients.id`                                                                                                  |
+| `scopes`             | `text[]`      | no   | -       | Only the scopes the user approved                                                                                            |
+| `resource`           | `text`        | no   | -       | Added: the RFC 8707 resource the tokens are bound to (the MCP server URL), at most 2048 characters                           |
+| `daily_credit_limit` | `bigint`      | no   | -       | Added: credits the client may spend in a rolling 24 hours, set on the consent screen and editable in `settings/integrations` |
+| `last_used_at`       | `timestamptz` | yes  | -       | Added: last token refresh or MCP request                                                                                     |
+| `revoked_at`         | `timestamptz` | yes  | -       |                                                                                                                              |
+| `revoke_reason`      | `text`        | yes  | -       | Added: `user`, `admin`, `client`, `reuse_detected`, `client_blocked`, `user_suspended`, `user_deleted`                       |
+| `expires_at`         | `timestamptz` | no   | -       | Absolute lifetime of the family (90 days by default), copied to every refresh token                                          |
+| `created_at`         | `timestamptz` | no   | `now()` |                                                                                                                              |
+| `updated_at`         | `timestamptz` | no   | `now()` |                                                                                                                              |
+
+`refresh_token_hash` moved to `mcp_refresh_tokens`: refresh tokens rotate, and reuse detection needs every token the family ever issued, exactly as `sessions` keeps one row per refresh token. Presenting an already rotated token outside the grace window revokes the whole grant with `reuse_detected`.
 
 - `pk_mcp_grants` primary key (`id`).
 - `fk_mcp_grants_user_id_users` → `users.id` **ON DELETE CASCADE**.
 - `fk_mcp_grants_client_id_mcp_clients` → `mcp_clients.id` **ON DELETE CASCADE**.
-- `uq_mcp_grants_refresh_token_hash` unique (`refresh_token_hash`): token exchange lookup.
-- `ck_mcp_grants_refresh_token_hash_length`: `octet_length(refresh_token_hash) = 32`.
-- `ix_mcp_grants_user_id` (`user_id`): connected apps list; supports the foreign key.
-- `ix_mcp_grants_client_id` (`client_id`): supports the foreign key.
-- `ix_mcp_grants_expires_at` (`expires_at`): retention purge.
+- `ck_mcp_grants_scopes_not_empty`: `cardinality(scopes) >= 1`.
+- `ck_mcp_grants_scopes_valid`: `scopes <@` the twelve scopes.
+- `ck_mcp_grants_resource_format`: `char_length(resource) BETWEEN 1 AND 2048 AND resource ~ '^https?://[^#\s]+$'` (`http` only for local development; the service requires the configured MCP URL).
+- `ck_mcp_grants_daily_credit_limit_non_negative`: `daily_credit_limit >= 0`.
+- `ck_mcp_grants_revoke_reason`: `revoke_reason IS NULL OR revoke_reason IN ('user', 'admin', 'client', 'reuse_detected', 'client_blocked', 'user_suspended', 'user_deleted')`.
+- `ck_mcp_grants_revocation_consistent`: `(revoked_at IS NULL) = (revoke_reason IS NULL)`.
+- `ix_mcp_grants_user_id_client_id` unique (`user_id`, `client_id`) `WHERE revoked_at IS NULL`: one live grant per user and client; the consent screen finds it to update. Named `ix_` like every other partial unique index, because Postgres cannot express it as a constraint.
+- `ix_mcp_grants_user_id_created_at` (`user_id`, `created_at`): connected clients list; supports the foreign key.
+- `ix_mcp_grants_client_id` (`client_id`): revoking every grant of a blocked client; supports the foreign key.
+- `ix_mcp_grants_expires_at` (`expires_at`) and `ix_mcp_grants_revoked_at` (`revoked_at`) `WHERE revoked_at IS NOT NULL`: retention purge.
+
+### `mcp_refresh_tokens`
+
+Module `integrations` · Phase 12 · Mutable · **Addition**
+
+One row per refresh token of a grant, mirroring `sessions`. Rotation inserts a child with `parent_id` set and marks the parent `rotated_at`.
+
+| Column                | Type          | Null | Default | Notes                                                     |
+| --------------------- | ------------- | ---- | ------- | --------------------------------------------------------- |
+| `id`                  | `uuid`        | no   | -       | UUIDv7                                                    |
+| `grant_id`            | `uuid`        | no   | -       | The family                                                |
+| `token_hash`          | `bytea`       | no   | -       | SHA-256 of the opaque refresh token                       |
+| `parent_id`           | `uuid`        | yes  | -       | Token this one rotated from                               |
+| `rotated_at`          | `timestamptz` | yes  | -       | When this token was exchanged for a child                 |
+| `revoked_at`          | `timestamptz` | yes  | -       | Set on every token of the grant when the grant is revoked |
+| `idle_expires_at`     | `timestamptz` | no   | -       | `min(now + idle lifetime, absolute_expires_at)`           |
+| `absolute_expires_at` | `timestamptz` | no   | -       | The grant's `expires_at`                                  |
+| `created_at`          | `timestamptz` | no   | `now()` |                                                           |
+| `updated_at`          | `timestamptz` | no   | `now()` |                                                           |
+
+- `pk_mcp_refresh_tokens` primary key (`id`).
+- `fk_mcp_refresh_tokens_grant_id_mcp_grants` → `mcp_grants.id` **ON DELETE CASCADE**.
+- `fk_mcp_refresh_tokens_parent_id_mcp_refresh_tokens` → `mcp_refresh_tokens.id` **ON DELETE SET NULL**.
+- `uq_mcp_refresh_tokens_token_hash` unique (`token_hash`): refresh lookup.
+- `ck_mcp_refresh_tokens_token_hash_length`: `octet_length(token_hash) = 32`.
+- `ck_mcp_refresh_tokens_expiry_order`: `idle_expires_at <= absolute_expires_at`.
+- `ck_mcp_refresh_tokens_not_own_parent`: `parent_id IS NULL OR parent_id <> id`.
+- `ix_mcp_refresh_tokens_grant_id` (`grant_id`): revoke every token of a grant; supports the foreign key.
+- `ix_mcp_refresh_tokens_parent_id` (`parent_id`): supports the foreign key.
+- `ix_mcp_refresh_tokens_absolute_expires_at` (`absolute_expires_at`): retention purge.
+
+### `integration_usage`
+
+Module `integrations` · Phase 12 · Mutable · **Addition**
+
+Credits spent through one MCP grant or one API key, so the per-client daily credit limit can be checked before a reservation. One row per spending call, written in the transaction that reserves the credits; the ledger stays the record of the money.
+
+| Column           | Type          | Null | Default      | Notes                                                                                                 |
+| ---------------- | ------------- | ---- | ------------ | ----------------------------------------------------------------------------------------------------- |
+| `id`             | `uuid`        | no   | -            | UUIDv7                                                                                                |
+| `user_id`        | `uuid`        | no   | -            |                                                                                                       |
+| `mcp_grant_id`   | `uuid`        | yes  | -            | Set for calls made with an MCP access token                                                           |
+| `api_key_id`     | `uuid`        | yes  | -            | Set for calls made with an API key                                                                    |
+| `tool`           | `text`        | no   | -            | The MCP tool, such as `create_video`, `render_custom_video`, `revise_video` or `publish`              |
+| `reference_type` | `text`        | no   | -            | `job`, `publication`                                                                                  |
+| `reference_id`   | `uuid`        | no   | -            | The job or publication the reservation belongs to, without a foreign key like every credits reference |
+| `credits`        | `bigint`      | no   | -            | The reserved estimate                                                                                 |
+| `status`         | `text`        | no   | `'reserved'` | `reserved`, `committed`, `released`                                                                   |
+| `charged`        | `bigint`      | yes  | -            | Credits finally committed; set exactly when `committed`                                               |
+| `created_at`     | `timestamptz` | no   | `now()`      |                                                                                                       |
+| `updated_at`     | `timestamptz` | no   | `now()`      |                                                                                                       |
+
+The rolling 24-hour spend of a principal is the sum of `credits` over its `reserved` rows plus `charged` over its `committed` rows created in the window; `released` rows count nothing.
+
+- `pk_integration_usage` primary key (`id`).
+- `fk_integration_usage_user_id_users` → `users.id` **ON DELETE CASCADE**.
+- `fk_integration_usage_mcp_grant_id_mcp_grants` → `mcp_grants.id` **ON DELETE CASCADE**.
+- `fk_integration_usage_api_key_id_api_keys` → `api_keys.id` **ON DELETE CASCADE**.
+- `uq_integration_usage_reference_type_reference_id` unique (`reference_type`, `reference_id`): one usage row per job or publication; an idempotent replay finds it.
+- `ck_integration_usage_principal`: `num_nonnulls(mcp_grant_id, api_key_id) = 1`.
+- `ck_integration_usage_tool_format`: `tool ~ '^[a-z][a-z0-9_]{0,63}$'`.
+- `ck_integration_usage_reference_type`: `reference_type IN ('job', 'publication')`.
+- `ck_integration_usage_status`: `status IN ('reserved', 'committed', 'released')`.
+- `ck_integration_usage_credits_range`: `credits >= 0 AND (charged IS NULL OR charged BETWEEN 0 AND credits)`.
+- `ck_integration_usage_charged_consistent`: `(status = 'committed') = (charged IS NOT NULL)`.
+- `ix_integration_usage_mcp_grant_id_created_at` (`mcp_grant_id`, `created_at`) and `ix_integration_usage_api_key_id_created_at` (`api_key_id`, `created_at`): the rolling daily sum per principal; support the foreign keys.
+- `ix_integration_usage_user_id` (`user_id`): supports the foreign key.
+- `ix_integration_usage_created_at` (`created_at`): retention purge.
+
+---
+
+## Trust, support and consent
+
+Phase 12 migrates these four tables in `0010`. `content_reports` belongs to the new `moderation` module, `email_suppressions` is the first table of `notifications`, `contact_messages` belongs to the new `support` module and `user_consents` to `users`.
+
+### `content_reports`
+
+Module `moderation` · Phase 12 · Mutable
+
+A report about a public share page, a cloned voice or an account, from a user, a signed-out visitor or the job-velocity detector. Admins with `moderation.manage` work the queue.
+
+| Column            | Type          | Null | Default  | Notes                                                                                                                                                 |
+| ----------------- | ------------- | ---- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | `uuid`        | no   | -        | UUIDv7                                                                                                                                                |
+| `subject_type`    | `text`        | no   | -        | `share_link`, `voice`, `account`                                                                                                                      |
+| `share_link_id`   | `uuid`        | yes  | -        | The reported share link; null for other subjects and after the link is deleted                                                                        |
+| `job_id`          | `uuid`        | yes  | -        | The video behind a reported share link, kept so the report still names it after the link is gone                                                      |
+| `voice_id`        | `uuid`        | yes  | -        | The reported cloned voice                                                                                                                             |
+| `subject_user_id` | `uuid`        | no   | -        | The owner of the reported content, or the reported account                                                                                            |
+| `reporter_id`     | `uuid`        | yes  | -        | Null for signed-out reporters, system reports and after the reporter is deleted                                                                       |
+| `source`          | `text`        | no   | -        | `user`, `system` (the job-velocity detector)                                                                                                          |
+| `reason`          | `text`        | no   | -        | `sexual_content`, `violence`, `hate_or_harassment`, `misinformation`, `copyright`, `privacy`, `spam_or_scam`, `voice_misuse`, `job_velocity`, `other` |
+| `details`         | `text`        | yes  | -        | The reporter's words, 1 to 2000 characters                                                                                                            |
+| `reporter_email`  | `citext`      | yes  | -        | Optional reply address of a signed-out reporter, at most 320 characters                                                                               |
+| `reporter_ip`     | `inet`        | yes  | -        | For abuse of the report form                                                                                                                          |
+| `status`          | `text`        | no   | `'open'` | `open`, `actioned`, `dismissed`; see `state-machines.md`                                                                                              |
+| `action`          | `text`        | yes  | -        | Set exactly when `actioned`: `share_link_disabled`, `owner_suspended`, `voice_disabled`, `limits_applied`                                             |
+| `handled_by`      | `uuid`        | yes  | -        | The admin who closed the report; null after that admin is deleted                                                                                     |
+| `handled_at`      | `timestamptz` | yes  | -        | Set exactly when the report is no longer `open`                                                                                                       |
+| `resolution`      | `text`        | yes  | -        | The admin's note, 1 to 2000 characters; the owner notification carries the reason code, never this note                                               |
+| `created_at`      | `timestamptz` | no   | `now()`  |                                                                                                                                                       |
+| `updated_at`      | `timestamptz` | no   | `now()`  |                                                                                                                                                       |
+
+The subject columns are optional links (`SET NULL`): an owner may delete a reported video or voice while its report is open, and that delete must not fail. So the database checks only that a report never points at a subject of another type; the service requires `share_link_id` (with `job_id`) for a new `share_link` report and `voice_id` for a new `voice` report.
+
+- `pk_content_reports` primary key (`id`).
+- `fk_content_reports_share_link_id_share_links` → `share_links.id` **ON DELETE SET NULL**.
+- `fk_content_reports_job_id_jobs` → `jobs.id` **ON DELETE SET NULL**.
+- `fk_content_reports_voice_id_voices` → `voices.id` **ON DELETE SET NULL**.
+- `fk_content_reports_subject_user_id_users` → `users.id` **ON DELETE CASCADE**: reports about a deleted user go with the user.
+- `fk_content_reports_reporter_id_users` → `users.id` **ON DELETE SET NULL**.
+- `fk_content_reports_handled_by_users` → `users.id` **ON DELETE SET NULL**.
+- `ck_content_reports_subject_type`: `subject_type IN ('share_link', 'voice', 'account')`.
+- `ck_content_reports_subject_columns`: `(subject_type <> 'share_link' OR voice_id IS NULL) AND (subject_type <> 'voice' OR (share_link_id IS NULL AND job_id IS NULL)) AND (subject_type <> 'account' OR (share_link_id IS NULL AND voice_id IS NULL))`; an unknown type fails only `ck_content_reports_subject_type`.
+- `ck_content_reports_source`: `source IN ('user', 'system')`.
+- `ck_content_reports_reason`: `reason IN ('sexual_content', 'violence', 'hate_or_harassment', 'misinformation', 'copyright', 'privacy', 'spam_or_scam', 'voice_misuse', 'job_velocity', 'other')`.
+- `ck_content_reports_source_consistent`: `(source = 'system') = (reason = 'job_velocity') AND (source = 'user' OR (subject_type = 'account' AND reporter_id IS NULL AND reporter_email IS NULL AND reporter_ip IS NULL))`.
+- `ck_content_reports_details_length`: `details IS NULL OR char_length(details) BETWEEN 1 AND 2000`.
+- `ck_content_reports_reporter_email_format`: `reporter_email IS NULL OR (reporter_email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' AND char_length(reporter_email) <= 320)`.
+- `ck_content_reports_status`: `status IN ('open', 'actioned', 'dismissed')`.
+- `ck_content_reports_action`: `action IS NULL OR action IN ('share_link_disabled', 'owner_suspended', 'voice_disabled', 'limits_applied')`.
+- `ck_content_reports_action_consistent`: `(status = 'actioned') = (action IS NOT NULL)`.
+- `ck_content_reports_handled_consistent`: `(status = 'open') = (handled_at IS NULL) AND (handled_by IS NULL OR handled_at IS NOT NULL)`.
+- `ck_content_reports_resolution_length`: `resolution IS NULL OR char_length(resolution) BETWEEN 1 AND 2000`.
+- `ix_content_reports_status_created_at` (`status`, `created_at`): the moderation queue, oldest open first.
+- `ix_content_reports_subject_user_id_created_at` (`subject_user_id`, `created_at`): earlier reports about the same owner; supports the foreign key.
+- `ix_content_reports_share_link_id` (`share_link_id`), `ix_content_reports_job_id` (`job_id`), `ix_content_reports_voice_id` (`voice_id`), `ix_content_reports_reporter_id` (`reporter_id`), `ix_content_reports_handled_by` (`handled_by`): support the foreign keys; the first three also find the open reports of one subject.
+- `ix_content_reports_handled_at` (`handled_at`) `WHERE handled_at IS NOT NULL`: retention purge of handled reports.
+
+### `email_suppressions`
+
+Module `notifications` · Phase 12 · Mutable · The module's first table
+
+Addresses the notifications module never sends to: hard bounces and complaints from SES (delivered through SNS) and manual entries.
+
+| Column         | Type          | Null | Default | Notes                                                                                |
+| -------------- | ------------- | ---- | ------- | ------------------------------------------------------------------------------------ |
+| `id`           | `uuid`        | no   | -       | UUIDv7                                                                               |
+| `email`        | `citext`      | no   | -       | At most 320 characters                                                               |
+| `reason`       | `text`        | no   | -       | `bounce`, `complaint`, `manual`                                                      |
+| `source_event` | `text`        | yes  | -       | The SNS `MessageId` or SES feedback ID that caused the entry, at most 255 characters |
+| `details`      | `jsonb`       | no   | `'{}'`  | Bounce type and subtype, diagnostic code, complaint feedback type; never queried     |
+| `created_by`   | `uuid`        | yes  | -       | The admin who added a manual entry                                                   |
+| `created_at`   | `timestamptz` | no   | `now()` |                                                                                      |
+| `updated_at`   | `timestamptz` | no   | `now()` |                                                                                      |
+
+- `pk_email_suppressions` primary key (`id`).
+- `uq_email_suppressions_email` unique (`email`): the send-time check and the upsert of a repeated bounce.
+- `fk_email_suppressions_created_by_users` → `users.id` **ON DELETE SET NULL**.
+- `ck_email_suppressions_email_format`: `email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' AND char_length(email) <= 320`.
+- `ck_email_suppressions_reason`: `reason IN ('bounce', 'complaint', 'manual')`.
+- `ck_email_suppressions_source_event_length`: `source_event IS NULL OR char_length(source_event) BETWEEN 1 AND 255`.
+- `ck_email_suppressions_details_object`: `jsonb_typeof(details) = 'object'`.
+- `ix_email_suppressions_created_at` (`created_at`): admin list, newest first.
+- `ix_email_suppressions_created_by` (`created_by`): supports the foreign key.
+
+### `contact_messages`
+
+Module `support` · Phase 12 · Mutable
+
+Messages from the `/contact` form. They are stored, emailed to `support.email`, and read by admins with `support.read`.
+
+| Column       | Type          | Null | Default | Notes                                                     |
+| ------------ | ------------- | ---- | ------- | --------------------------------------------------------- |
+| `id`         | `uuid`        | no   | -       | UUIDv7                                                    |
+| `user_id`    | `uuid`        | yes  | -       | The signed-in sender; null for signed-out senders         |
+| `name`       | `text`        | no   | -       | 1 to 120 characters                                       |
+| `email`      | `citext`      | no   | -       | Reply address, at most 320 characters                     |
+| `subject`    | `text`        | no   | -       | 1 to 200 characters                                       |
+| `body`       | `text`        | no   | -       | 1 to 5000 characters                                      |
+| `status`     | `text`        | no   | `'new'` | `new`, `handled`, `spam`; see `state-machines.md`         |
+| `handled_by` | `uuid`        | yes  | -       | The admin who closed it; null after that admin is deleted |
+| `handled_at` | `timestamptz` | yes  | -       | Set exactly when the status is not `new`                  |
+| `ip`         | `inet`        | yes  | -       |                                                           |
+| `user_agent` | `text`        | yes  | -       | At most 512 characters                                    |
+| `created_at` | `timestamptz` | no   | `now()` |                                                           |
+| `updated_at` | `timestamptz` | no   | `now()` |                                                           |
+
+- `pk_contact_messages` primary key (`id`).
+- `fk_contact_messages_user_id_users` → `users.id` **ON DELETE SET NULL**.
+- `fk_contact_messages_handled_by_users` → `users.id` **ON DELETE SET NULL**.
+- `ck_contact_messages_status`: `status IN ('new', 'handled', 'spam')`.
+- `ck_contact_messages_handled_consistent`: `(status = 'new') = (handled_at IS NULL) AND (handled_by IS NULL OR handled_at IS NOT NULL)`.
+- `ck_contact_messages_name_length`: `char_length(name) BETWEEN 1 AND 120`.
+- `ck_contact_messages_email_format`: `email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' AND char_length(email) <= 320`.
+- `ck_contact_messages_subject_length`: `char_length(subject) BETWEEN 1 AND 200`.
+- `ck_contact_messages_body_length`: `char_length(body) BETWEEN 1 AND 5000`.
+- `ck_contact_messages_user_agent_length`: `user_agent IS NULL OR char_length(user_agent) <= 512`.
+- `ix_contact_messages_status_created_at` (`status`, `created_at`): the support inbox filtered by status.
+- `ix_contact_messages_created_at` (`created_at`): retention purge.
+- `ix_contact_messages_user_id` (`user_id`), `ix_contact_messages_handled_by` (`handled_by`): support the foreign keys; the first also serves the user purge.
+
+### `user_consents`
+
+Module `users` · Phase 12 · **Append-only** · **Addition** (DPDP Act consent record)
+
+One row each time a user accepts a version of the terms or the privacy policy. Rows are never changed; a new version accepted later is a new row. Like every append-only table it has `created_at` only, guarded by `forbid_append_only_mutation()`.
+
+| Column        | Type          | Null | Default | Notes                                                      |
+| ------------- | ------------- | ---- | ------- | ---------------------------------------------------------- |
+| `id`          | `uuid`        | no   | -       | UUIDv7                                                     |
+| `user_id`     | `uuid`        | no   | -       |                                                            |
+| `document`    | `text`        | no   | -       | `terms`, `privacy`                                         |
+| `version`     | `text`        | no   | -       | The `legal.terms_version` or `legal.privacy_version` shown |
+| `accepted_at` | `timestamptz` | no   | -       | When the user accepted                                     |
+| `ip`          | `inet`        | yes  | -       |                                                            |
+| `user_agent`  | `text`        | yes  | -       | At most 512 characters                                     |
+| `context`     | `text`        | no   | -       | `registration`, `oauth_registration`, `reacceptance`       |
+| `created_at`  | `timestamptz` | no   | `now()` |                                                            |
+
+- `pk_user_consents` primary key (`id`).
+- `fk_user_consents_user_id_users` → `users.id` **ON DELETE CASCADE**: the trigger allows the referential delete.
+- `ck_user_consents_document`: `document IN ('terms', 'privacy')`.
+- `ck_user_consents_version_format`: `version ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$'`, the same format as the settings that hold the versions.
+- `ck_user_consents_context`: `context IN ('registration', 'oauth_registration', 'reacceptance')`.
+- `ck_user_consents_user_agent_length`: `user_agent IS NULL OR char_length(user_agent) <= 512`.
+- Trigger `trg_user_consents_append_only` `BEFORE UPDATE OR DELETE` → `forbid_append_only_mutation()`.
+- `ix_user_consents_user_id_document_accepted_at` (`user_id`, `document`, `accepted_at`): the latest accepted version per document, the data export; supports the foreign key.

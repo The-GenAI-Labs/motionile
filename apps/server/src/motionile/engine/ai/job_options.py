@@ -50,6 +50,10 @@ class RevisionRequest(AiModel):
     scene_ids: Annotated[list[SceneIdentifier], Field(max_length=12)] = Field(default_factory=list)
 
 
+class CustomRender(AiModel):
+    auto_repair: bool = False
+
+
 class JobOptions(AiModel):
     duration_seconds: Annotated[int, Field(ge=MIN_DURATION_SECONDS, le=MAX_DURATION_SECONDS)]
     aspects: Annotated[list[AspectName], Field(min_length=1, max_length=MAX_ASPECTS)]
@@ -67,6 +71,7 @@ class JobOptions(AiModel):
     pinned_skill_ids: Annotated[list[UUID], Field(max_length=MAX_PINNED_SKILLS)] = Field(default_factory=list[UUID])
     show_sources_card: bool = False
     preview: bool = False
+    custom_render: CustomRender | None = None
 
     @field_validator("aspects")
     @classmethod
@@ -107,6 +112,26 @@ class JobOptions(AiModel):
                 (self.review_storyboard, "a preview skips the storyboard review"),
                 (len(self.pinned_skill_ids) != PREVIEW_PINNED_SKILLS, "a preview pins exactly one skill"),
                 (self.revision is not None, "a preview is not a revision"),
+            )
+            if broken
+        ]
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
+
+    @model_validator(mode="after")
+    def custom_render_keeps_its_shape(self) -> "JobOptions":
+        if self.custom_render is None:
+            return self
+        problems = [
+            message
+            for broken, message in (
+                (self.preview, "a custom render is not a preview"),
+                (self.review_storyboard, "a custom render brings an approved storyboard"),
+                (self.revision is not None, "a custom render is not a revision"),
+                (bool(self.pinned_skill_ids), "a custom render pins no skills"),
+                (self.web_search not in (None, "off"), "a custom render does not search the web"),
+                (self.show_sources_card, "a custom render brings its own scenes"),
             )
             if broken
         ]

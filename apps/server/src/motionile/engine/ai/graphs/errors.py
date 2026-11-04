@@ -17,6 +17,7 @@ class PipelineErrorCode(StrEnum):
     PINNED_SKILL_UNAVAILABLE = "pinned_skill_unavailable"
     PINNED_SKILLS_UNFIT = "pinned_skills_unfit"
     CONTEXT_ISOLATION_VIOLATION = "context_isolation_violation"
+    VALIDATION_FAILED = "validation_failed"
 
 
 class PipelineError(Exception):
@@ -68,6 +69,9 @@ PIPELINE_MESSAGES: Final[dict[PipelineErrorCode, str]] = {
     ),
     PipelineErrorCode.CONTEXT_ISOLATION_VIOLATION: (
         "The video was stopped because its reference material was not valid."
+    ),
+    PipelineErrorCode.VALIDATION_FAILED: (
+        "The submitted scenes did not pass validation. Read the validation report, fix the scenes and submit again."
     ),
 }
 

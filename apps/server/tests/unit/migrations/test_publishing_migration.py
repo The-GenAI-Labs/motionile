@@ -17,6 +17,7 @@ PUBLISHING_TABLES = (
     "publications",
     "publication_targets",
 )
+INDEXES_ADDED_LATER = {"ix_publications_user_id_created_at_id", "ix_publication_targets_sweep_updated_at_id"}
 
 
 def load_migration() -> ModuleType:
@@ -123,6 +124,7 @@ def test_the_migrated_indexes_match_the_models(upgraded: RecordingOp) -> None:
         )
         for table in PUBLISHING_TABLES
         for index in metadata.tables[table].indexes
+        if index.name not in INDEXES_ADDED_LATER
     }
 
     assert migrated == modeled

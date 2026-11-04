@@ -43,6 +43,17 @@ SHARE_LINK_CONSTRAINTS = {
     "ck_share_links_blocked_by_consistent",
 }
 EARLIER_ACTOR_TYPES = ("user", "admin", "system", "api_key")
+PERFORMANCE_INDEXES = {
+    ("jobs", "ix_jobs_user_id_status_created_at_id"),
+    ("jobs", "ix_jobs_created_at_id"),
+    ("jobs", "ix_jobs_status_created_at_id"),
+    ("jobs", "ix_jobs_completed_at"),
+    ("jobs", "ix_jobs_in_flight_id"),
+    ("jobs", "ix_jobs_awaiting_approval_id"),
+    ("publication_targets", "ix_publication_targets_sweep_updated_at_id"),
+    ("usage_records", "ix_usage_records_created_at"),
+    ("publications", "ix_publications_user_id_created_at_id"),
+}
 EXPECTED_DELETE_ACTIONS = {
     "fk_api_keys_user_id_users": "CASCADE",
     "fk_mcp_clients_blocked_by_users": "SET NULL",
@@ -222,8 +233,51 @@ def test_the_migrated_indexes_match_the_models(upgraded: RecordingOp) -> None:
         False,
     )
     expected["share_links", "ix_share_links_blocked_by"] = (("blocked_by",), False, False)
+    modeled_existing = modeled_indexes(("jobs", "publications", "publication_targets", "usage_records"))
+    expected |= {key: modeled_existing[key] for key in PERFORMANCE_INDEXES}
 
     assert migrated == expected
+
+
+def modeled_index(table: str, name: str) -> sa.Index:
+    return next(index for index in metadata.tables[table].indexes if index.name == name)
+
+
+@pytest.mark.parametrize(("table", "name"), sorted(PERFORMANCE_INDEXES))
+def test_each_performance_index_matches_its_model_predicate_and_included_columns(
+    upgraded: RecordingOp, table: str, name: str
+) -> None:
+    migrated = next(item for item in upgraded.indexes if item[0] == name)
+    modeled = modeled_index(table, name)
+    where = modeled.dialect_options["postgresql"]["where"]
+    include = modeled.dialect_options["postgresql"]["include"]
+
+    assert migrated[1] == table
+    assert migrated[2] == [column.name for column in modeled.columns]
+    assert str(migrated[3].get("postgresql_where", "")) == ("" if where is None else str(where))
+    assert list(migrated[3].get("postgresql_include", [])) == list(include or [])
+
+
+def test_the_existing_publications_index_stays_until_a_later_contract_step(upgraded: RecordingOp) -> None:
+    names = {str(index.name) for index in metadata.tables["publications"].indexes}
+
+    assert {"ix_publications_user_id_created_at", "ix_publications_user_id_created_at_id"} <= names
+    assert all(item[0] != "ix_publications_user_id_created_at" for item in upgraded.indexes)
+    assert not call_arguments(upgraded, "drop_index")
+
+
+def test_the_downgrade_drops_every_performance_index(migration: ModuleType, downgraded: RecordingOp) -> None:
+    dropped = {
+        (str(cast("dict[str, object]", arguments[1])["table_name"]), str(arguments[0]))
+        for arguments in call_arguments(downgraded, "drop_index")
+    }
+
+    assert dropped >= PERFORMANCE_INDEXES
+    assert {(table, name) for name, table in migration.PERFORMANCE_INDEXES} == PERFORMANCE_INDEXES
+    assert dropped - PERFORMANCE_INDEXES == {
+        ("share_links", "ix_share_links_blocked_by"),
+        ("skill_versions", "ix_skill_versions_public_summary_reviewed_by"),
+    }
 
 
 def test_one_live_grant_per_user_and_client_is_a_partial_unique_index(upgraded: RecordingOp) -> None:

@@ -60,6 +60,16 @@ class Job(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Index("ix_jobs_topic_id", "topic_id"),
         Index("ix_jobs_parent_job_id", "parent_job_id"),
         Index("ix_jobs_render_id", "render_id"),
+        Index("ix_jobs_user_id_status_created_at_id", "user_id", "status", "created_at", "id"),
+        Index("ix_jobs_created_at_id", "created_at", "id"),
+        Index("ix_jobs_status_created_at_id", "status", "created_at", "id"),
+        Index("ix_jobs_completed_at", "completed_at", postgresql_where=text("completed_at IS NOT NULL")),
+        Index(
+            "ix_jobs_in_flight_id",
+            "id",
+            postgresql_where=text("status NOT IN ('completed', 'failed', 'cancelled', 'awaiting_approval')"),
+        ),
+        Index("ix_jobs_awaiting_approval_id", "id", postgresql_where=text("status = 'awaiting_approval'")),
     )
 
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))

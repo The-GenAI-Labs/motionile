@@ -58,6 +58,19 @@ SHARE_LINK_CHECKS = (
 SHARE_LINK_COLUMNS = ("block_reason", "blocked_by", "blocked_at")
 EARLIER_ACTOR_TYPES = "actor_type IN ('user', 'admin', 'system', 'api_key')"
 LAUNCH_ACTOR_TYPES = "actor_type IN ('user', 'admin', 'system', 'api_key', 'mcp_client')"
+IN_FLIGHT_JOB_STATUSES = "status NOT IN ('completed', 'failed', 'cancelled', 'awaiting_approval')"
+SWEPT_TARGET_STATUSES = "status IN ('pending', 'uploading', 'publishing', 'unknown')"
+PERFORMANCE_INDEXES = (
+    ("ix_jobs_user_id_status_created_at_id", "jobs"),
+    ("ix_jobs_created_at_id", "jobs"),
+    ("ix_jobs_status_created_at_id", "jobs"),
+    ("ix_jobs_completed_at", "jobs"),
+    ("ix_jobs_in_flight_id", "jobs"),
+    ("ix_jobs_awaiting_approval_id", "jobs"),
+    ("ix_publication_targets_sweep_updated_at_id", "publication_targets"),
+    ("ix_usage_records_created_at", "usage_records"),
+    ("ix_publications_user_id_created_at_id", "publications"),
+)
 REFUSE_DOWNGRADE_WITH_MCP_AUDIT_ENTRIES = """DO $guard$
 BEGIN
     IF EXISTS (SELECT 1 FROM audit_log WHERE actor_type = 'mcp_client') THEN
@@ -655,6 +668,34 @@ def narrow_audit_actor_types() -> None:
     op.create_check_constraint(op.f("ck_audit_log_actor_type"), "audit_log", EARLIER_ACTOR_TYPES)
 
 
+def create_performance_indexes() -> None:
+    op.create_index(op.f("ix_jobs_user_id_status_created_at_id"), "jobs", ["user_id", "status", "created_at", "id"])
+    op.create_index(op.f("ix_jobs_created_at_id"), "jobs", ["created_at", "id"])
+    op.create_index(op.f("ix_jobs_status_created_at_id"), "jobs", ["status", "created_at", "id"])
+    op.create_index(
+        op.f("ix_jobs_completed_at"), "jobs", ["completed_at"], postgresql_where=sa.text("completed_at IS NOT NULL")
+    )
+    op.create_index(op.f("ix_jobs_in_flight_id"), "jobs", ["id"], postgresql_where=sa.text(IN_FLIGHT_JOB_STATUSES))
+    op.create_index(
+        op.f("ix_jobs_awaiting_approval_id"), "jobs", ["id"], postgresql_where=sa.text("status = 'awaiting_approval'")
+    )
+    op.create_index(
+        op.f("ix_publication_targets_sweep_updated_at_id"),
+        "publication_targets",
+        ["updated_at", "id"],
+        postgresql_where=sa.text(SWEPT_TARGET_STATUSES),
+    )
+    op.create_index(
+        op.f("ix_usage_records_created_at"), "usage_records", ["created_at"], postgresql_include=["cost_micros_usd"]
+    )
+    op.create_index(op.f("ix_publications_user_id_created_at_id"), "publications", ["user_id", "created_at", "id"])
+
+
+def drop_performance_indexes() -> None:
+    for name, table in reversed(PERFORMANCE_INDEXES):
+        op.drop_index(op.f(name), table_name=table)
+
+
 def seed_permissions() -> None:
     permission_table = sa.table(
         "permissions",
@@ -689,12 +730,14 @@ def upgrade() -> None:
     expand_skill_versions()
     expand_share_links()
     widen_audit_actor_types()
+    create_performance_indexes()
     seed_permissions()
 
 
 def downgrade() -> None:
     op.execute(REFUSE_DOWNGRADE_WITH_MCP_AUDIT_ENTRIES)
     op.execute(DELETE_LAUNCH_PERMISSIONS)
+    drop_performance_indexes()
     narrow_audit_actor_types()
     contract_share_links()
     contract_skill_versions()

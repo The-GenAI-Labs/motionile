@@ -110,6 +110,17 @@ LAUNCH_TABLES = {
 LAUNCH_PERMISSIONS = {"moderation.manage", "support.read", "integrations.manage"}
 LAUNCH_SKILL_VERSION_COLUMNS = {"public_summary_md", "public_summary_reviewed_at", "public_summary_reviewed_by"}
 LAUNCH_SHARE_LINK_COLUMNS = {"blocked_at", "blocked_by", "block_reason"}
+LAUNCH_PERFORMANCE_INDEXES = {
+    "ix_jobs_user_id_status_created_at_id",
+    "ix_jobs_created_at_id",
+    "ix_jobs_status_created_at_id",
+    "ix_jobs_completed_at",
+    "ix_jobs_in_flight_id",
+    "ix_jobs_awaiting_approval_id",
+    "ix_publication_targets_sweep_updated_at_id",
+    "ix_usage_records_created_at",
+    "ix_publications_user_id_created_at_id",
+}
 CHECKPOINT_TABLES = {"checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"}
 APPLICATION_TABLES = (
     EARLIER_TABLES
@@ -563,6 +574,12 @@ def append_only_triggers(engine: Engine) -> set[str]:
         return set(connection.execute(query).scalars())
 
 
+def performance_indexes(engine: Engine) -> set[str]:
+    query = text("SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname = ANY(:names)")
+    with engine.connect() as connection:
+        return set(connection.execute(query, {"names": sorted(LAUNCH_PERFORMANCE_INDEXES)}).scalars())
+
+
 def actor_type_check(engine: Engine) -> str:
     query = text("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_audit_log_actor_type'")
     with engine.connect() as connection:
@@ -603,6 +620,7 @@ def test_the_launch_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     assert admin_launch_permissions(engine) == LAUNCH_PERMISSIONS
     assert table_columns(engine, "skill_versions") >= LAUNCH_SKILL_VERSION_COLUMNS
     assert table_columns(engine, "share_links") >= LAUNCH_SHARE_LINK_COLUMNS
+    assert performance_indexes(engine) == LAUNCH_PERFORMANCE_INDEXES
     assert "'mcp_client'" in actor_type_check(engine)
     assert append_only_triggers(engine) == {"trg_user_consents_append_only"}
 
@@ -613,6 +631,7 @@ def test_the_launch_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     assert launch_permissions(engine) == set()
     assert not LAUNCH_SKILL_VERSION_COLUMNS & table_columns(engine, "skill_versions")
     assert not LAUNCH_SHARE_LINK_COLUMNS & table_columns(engine, "share_links")
+    assert performance_indexes(engine) == set()
     assert "'mcp_client'" not in actor_type_check(engine)
     assert "'api_key'" in actor_type_check(engine)
     assert append_only_triggers(engine) == set()

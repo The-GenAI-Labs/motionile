@@ -879,6 +879,26 @@ def test_an_unknown_audit_actor_type_is_rejected(connection: Connection) -> None
         insert(connection, "audit_log", actor_type="mcp_grant", action="tests.actor.recorded")
 
 
+PERFORMANCE_INDEX_DEFINITIONS = [
+    ("ix_jobs_user_id_status_created_at_id", "(user_id, status, created_at, id)"),
+    ("ix_jobs_created_at_id", "(created_at, id)"),
+    ("ix_jobs_status_created_at_id", "(status, created_at, id)"),
+    ("ix_jobs_completed_at", "WHERE (completed_at IS NOT NULL)"),
+    ("ix_jobs_in_flight_id", "'awaiting_approval'"),
+    ("ix_jobs_awaiting_approval_id", "WHERE (status = 'awaiting_approval'::text)"),
+    ("ix_publication_targets_sweep_updated_at_id", "(updated_at, id)"),
+    ("ix_publication_targets_sweep_updated_at_id", "'pending'"),
+    ("ix_usage_records_created_at", "(created_at) INCLUDE (cost_micros_usd)"),
+    ("ix_publications_user_id_created_at_id", "(user_id, created_at, id)"),
+    ("ix_publications_user_id_created_at", "(user_id, created_at)"),
+]
+
+
+@pytest.mark.parametrize(("name", "fragment"), PERFORMANCE_INDEX_DEFINITIONS)
+def test_the_performance_indexes_have_their_measured_shape(connection: Connection, name: str, fragment: str) -> None:
+    assert fragment in index_definition(connection, name)
+
+
 def test_the_launch_permissions_exist_and_go_to_the_admin_role(connection: Connection) -> None:
     keys = set(connection.execute(text("SELECT key FROM permissions")).scalars())
     query = text(

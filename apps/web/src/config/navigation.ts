@@ -15,6 +15,7 @@ import {
   PlusCircle,
   Receipt,
   ScrollText,
+  Send,
   Settings,
   Share2,
   Shield,
@@ -39,11 +40,17 @@ export interface FooterLinkGroup {
   links: readonly PublicLink[];
 }
 
+export interface AppNavigationAlternative {
+  permission: string;
+  href: AppPath;
+}
+
 export interface AppNavigationItem {
   title: string;
   href: AppPath;
   icon: LucideIcon;
   permission?: string;
+  alternatives?: readonly AppNavigationAlternative[];
 }
 
 export interface AppNavigationArea {
@@ -69,6 +76,21 @@ export interface AdminBillingLink {
 }
 
 export type AppArea = "user" | "admin";
+
+export const resolveNavigationItem = (
+  item: AppNavigationItem,
+  permissions: readonly string[],
+): AppNavigationItem | null => {
+  if (item.permission === undefined || permissions.includes(item.permission)) {
+    return item;
+  }
+  const alternative = item.alternatives?.find((candidate) =>
+    permissions.includes(candidate.permission),
+  );
+  return alternative === undefined
+    ? null
+    : { ...item, href: alternative.href, permission: alternative.permission };
+};
 
 export interface PublicPage {
   path: Route;
@@ -140,6 +162,7 @@ export const settingsNavigation = [
   { title: "Profile", href: "/settings/profile" },
   { title: "Voices", href: "/settings/voices" },
   { title: "Memory", href: "/settings/memory" },
+  { title: "Connections", href: "/settings/connections" },
   { title: "Security", href: "/settings/security" },
 ] as const satisfies readonly SettingsLink[];
 
@@ -161,6 +184,16 @@ export const adminBillingNavigation = [
   { title: "Webhooks", href: "/admin/billing/webhooks", permission: "billing.webhooks.manage" },
 ] as const satisfies readonly AdminBillingLink[];
 
+export const adminPublishingNavigation = [
+  { title: "Monitor", href: "/admin/publishing", permission: "publishing.read_all" },
+  { title: "Statistics", href: "/admin/publishing/statistics", permission: "publishing.read_all" },
+  {
+    title: "Specifications",
+    href: "/admin/publishing/specs",
+    permission: "publishing.specs.manage",
+  },
+] as const satisfies readonly AdminBillingLink[];
+
 export const adminNavigation = {
   label: "Admin",
   homeHref: "/admin",
@@ -180,6 +213,13 @@ export const adminNavigation = {
     },
     { title: "Voices", href: "/admin/voices", icon: AudioLines, permission: "voices.manage" },
     { title: "Jobs", href: "/admin/jobs", icon: Workflow, permission: "jobs.read_all" },
+    {
+      title: "Publishing",
+      href: "/admin/publishing",
+      icon: Send,
+      permission: "publishing.read_all",
+      alternatives: [{ permission: "publishing.specs.manage", href: "/admin/publishing/specs" }],
+    },
     {
       title: "Usage statistics",
       href: "/admin/analytics/context",

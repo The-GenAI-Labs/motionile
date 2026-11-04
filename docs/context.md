@@ -224,11 +224,11 @@ apps/server/
 │   │   ├── knowledge/        router.py  schemas.py  service.py  repository.py  search_repository.py  models.py  ingest.py  fetcher.py  retrieval.py  tasks.py
 │   │   ├── billing/          router.py  admin_router.py  webhook_router.py  schemas.py  models.py  repository.py  exceptions.py  tasks.py  services/  razorpay/
 │   │   ├── credits/          router.py  schemas.py  service.py  repository.py  models.py  domain.py  dependencies.py  exceptions.py  tasks.py
-│   │   ├── publishing/       router.py  schemas.py  service.py  repository.py  models.py  tasks.py  captions.py  providers/
+│   │   ├── publishing/       router.py  schemas.py  service.py  repository.py  models.py  tasks.py  vault.py  oauth.py  scopes.py  spec_service.py  publication_router.py  publication_service.py  publish_flow.py  target_runner.py  reconciler.py  conclusion.py  scheduler.py  throttle.py  graph.py  counting.py  validation.py  engine_tasks.py  callbacks_router.py  captions_router.py  admin_router.py  monitor_router.py  providers/
 │   │   ├── integrations/
 │   │   └── audit/
 │   ├── engine/
-│   │   ├── ai/               graphs/  nodes/  llm/  guardrails/  prompts/  skills/  rag/  search/  memory/  references/  scenes/  storyboard.py  citations.py
+│   │   ├── ai/               graphs/  nodes/  llm/  guardrails/  prompts/  skills/  rag/  search/  memory/  references/  scenes/  captions/  articles/  storyboard.py  citations.py
 │   │   ├── audio/            providers/  voice_clone.py
 │   │   └── render/           runtime/  sanitize.py  capture.py  encode.py  mux.py
 │   └── mcp/                  server.py  auth.py  tools/
@@ -238,7 +238,8 @@ apps/server/
 │   ├── fakes/
 │   ├── unit/                 core/  modules/  engine/
 │   └── integration/          conftest.py  api/  repositories/  tasks/  webhooks/  engine/
-├── evals/                    datasets/  planner/  visual/  safety/  captions/  run.py  thresholds.yaml
+├── evals/                    datasets/  planner/  visual/  safety/  captions/  articles/  run.py  thresholds.yaml
+├── seeds/                    platform_specs/
 ├── migrations/
 ├── alembic.ini  pyproject.toml  uv.lock  Dockerfile  package.json
 ```
@@ -432,6 +433,13 @@ Password login uses argon2id and a dummy verification for unknown accounts. Ten 
 | `voices.clone` | 10/hour per user (opening a cloning attempt) |
 | `voices.upload` | 60/hour per user (consent recording and sample uploads) |
 | `publishing.publish` | 30/hour per user |
+| `publishing.write` | 60/hour per user (connect with a key, validate, disconnect and publication writes) |
+| `publishing.oauth` | 20/hour per user (OAuth start, callback and account selection) |
+| `publishing.limits` | 120/hour per user (live account limits, cached for 45 seconds) |
+| `publishing.generate` | 120/hour per user (caption and article generation) |
+| `publishing.render` | 30/min per user (article Markdown rendering) |
+| `publishing.callbacks` | 120/min per IP and 3000/min globally (signed Meta and Threads callbacks) |
+| `publishing.callback_status` | 60/min per IP (public data-deletion status) |
 | `mcp.submit` | 10/hour per API key |
 | `webhooks.razorpay` | 600/min |
 
@@ -550,12 +558,58 @@ The render and audio engine is specified in [`render.md`](render.md) (compositio
 
 ## 10. Publishing
 
-- `modules/publishing` with a `PublisherProvider` interface: `connect`, `refresh`, `validate`, `upload`, `publish`, `fetch_status`.
-- Tables: `platform_specs`, `connected_accounts`, `account_credentials` (AES-GCM encrypted, key versioned), `publications`, `publication_targets`. `renditions` lives in the media module.
-- Captions are generated per platform within each platform's limits.
+The full reference, including the per-platform matrix (auth, scopes, upload method, limits, counting rules, API versions, documentation links, verification dates and everything unverified), is [`publishing.md`](publishing.md). Decisions: [ADR 0007](adr/0007-official-apis-only-for-publishing.md) and [ADR 0044](adr/0044-per-platform-feature-flags.md) to [ADR 0050](adr/0050-provider-contract-and-credential-vault.md). Runbooks: [`publishing-operations.md`](runbooks/publishing-operations.md), [`publishing-smoke.md`](runbooks/publishing-smoke.md) and [`platform-applications.md`](runbooks/platform-applications.md).
+
+- `modules/publishing` with a `PublisherProvider` interface ([ADR 0007](adr/0007-official-apis-only-for-publishing.md)): `connect`, `refresh`, `validate`, `limits`, `prepare`, `upload`, `publish`, `fetch_status`, `revoke` and `classify_error`. OAuth providers add `authorization_url`.
+- Tables: `platform_specs`, `connected_accounts`, `account_credentials` (AES-GCM encrypted, key versioned), `publications`, `publication_targets`. `renditions` lives in the media module. Every added column is explained in `db/schema.md`.
+- Captions and articles are generated per platform within each platform's limits and counting rules (section below); platforms without an API get the share kit.
 - Publish flow: credits check → publication and targets → one task per target on the `publishing` queue with per-provider rate limits → refresh token → ensure rendition → upload → create post → store URL.
 - A post-creation call is never retried blindly. After a timeout the target is marked `unknown` and `fetch_status` decides.
 - Revocation and data-deletion callbacks are handled. Tokens never appear in logs or responses.
+
+### Connections and credentials (Phase 11 foundation)
+
+- **Ownership**: `publishing` owns the five tables above and imports other modules only through their packages; `credits` never imports it. It reaches the wallet through `motionile.modules.credits`, the media service through `motionile.modules.media` and flags through `motionile.modules.platform`.
+- **Platforms**: OAuth for YouTube, Blogger, LinkedIn, Instagram, Facebook Pages, Threads, X and TikTok (Instagram goes through Facebook Login and the Page-linked professional account because Meta no longer admits new apps to Instagram Login; personal accounts are refused); API keys for Dev.to, Hashnode, WordPress and Ghost. Medium, Substack and any platform without an API use the share kit.
+- **Availability**: a platform can be connected or published to only when its `platform_specs` row is `is_enabled` and both feature flags `publishing.enabled` and `publishing.<platform>` are on for the user; otherwise the endpoints answer `409 platform_not_enabled` and the UI shows "coming soon". A platform whose client ID and secret are not configured answers `503 platform_not_configured`. `seed_platform_specs` creates every `publishing.<platform>` flag disabled and never enables one.
+- **Accounts API** (`/v1/publishing`, tag `publishing`): `GET /accounts`, `POST /accounts` (connect an API-key platform after a read-only identity call), `POST /accounts/{id}/validate`, `DELETE /accounts/{id}` (revokes at the platform where an API exists, deletes the credentials, keeps the history), `POST /oauth/{platform}/start`, `GET /oauth/{platform}/callback` and `GET`/`POST /selections/{id}` for platforms that return several accounts (Facebook Pages, LinkedIn Pages). No response, log, trace or audit entry carries a credential.
+- **OAuth** follows the linking rule of section 7: the start is a CSRF-protected `POST` that returns the authorization address. The state is random, stored hashed in Redis for ten minutes, bound to the user and the platform, and consumed exactly once; PKCE (S256) is used where the provider requires or supports it. The callback needs the user's session, exchanges the code through the provider, stores the encrypted tokens and redirects the browser to `/settings/connections?result=connected|selection|denied|failed&platform=...` (with `selection` or `code` when relevant). The redirect URI is `https://api.<domain>/v1/publishing/oauth/<platform>/callback`, built from `PUBLISHING_OAUTH_REDIRECT_BASE` or `AUTH_API_ORIGIN`. Scope sets live in code (`modules/publishing/scopes.py`); YouTube and Blogger use separate sets, so connecting one never grants the other; LinkedIn has a `default` (member) and a `pages` variant with its own app.
+- **Credentials**: the `CredentialVault` seals the tokens (JSON) with AES-GCM through the Phase 2 key ring, using the account ID as associated data, records the key version and re-encrypts a row the first time it is used after a rotation. Tokens are `SecretStr` values whose `repr` is redacted. `core/logging` scrubs token-shaped values (bearer headers, JWTs, Google, Meta, LinkedIn, TikTok and vendor key shapes, `access_token=` assignments) from every log field and exception, and the audit log scrubs them from metadata.
+- **Outbound HTTP**: every provider gets its own `SafeHttpClient` built from the provider descriptor's host allowlist (exact hosts or `*.suffix` entries, re-checked on every redirect and still refused for private addresses). A user-supplied site URL (WordPress, Ghost) is validated by `normalize_site_url` (https, port 443 only, no credentials, query or IP literal, no internal names) before anything is sent. The CI stack reaches fake platforms through `PUBLISHING_TEST_ORIGINS`, accepted only in local and CI with fake providers.
+- **Token refresh**: `publishing.refresh_tokens` (every 10 minutes, `publishing` queue) renews active accounts whose token expires within `publishing.token_refresh_lead_minutes`. A rejected refresh marks the account `expired` and publishes the domain event `publishing.account_needs_reconnect`; a transient failure only counts in `refresh_failures`.
+- **Platform specs**: seeded from reviewed files in `apps/server/seeds/platform_specs/` and editable by holders of `publishing.specs.manage` through `GET /v1/admin/publishing/specs` and `PATCH /v1/admin/publishing/specs/{platform}` (optimistic `version`, audited). Each spec records its source URLs and verification date.
+- **Permissions**: `publishing.read_all` (admin and super_admin) and `publishing.specs.manage` (super_admin by default).
+- **Settings**: runtime `publishing.credits.<platform>` (credits charged per target; X is non-zero by default), `publishing.max_attempts`, `publishing.retry_backoff_seconds`, `publishing.reconcile_delay_seconds`, `publishing.scheduler_enabled`, `publishing.max_schedule_days` and `publishing.token_refresh_lead_minutes`; environment `PUBLISHING_*` (client IDs and secrets per platform, `PUBLISHING_GRAPH_API_VERSION`, `PUBLISHING_YOUTUBE_API_AUDITED`, `PUBLISHING_TIKTOK_API_AUDITED`, `PUBLISHING_PULL_URL_TTL_SECONDS`, `PUBLISHING_OAUTH_REDIRECT_BASE`, `PUBLISHING_FACEBOOK_LOGIN_CONFIG_ID`, and `PUBLISHING_TEST_ORIGINS` in local and CI only). A half-configured client (ID without secret) is a deployment problem; an unconfigured platform is simply unavailable.
+- **Rate-limit policies** `publishing.publish`, `publishing.write` and `publishing.oauth` are in section 7.
+
+### Publications engine (Phase 11)
+
+- **API** (`/v1/publications`, tag `publications`): `POST` creates a draft from a completed job the caller owns, `GET` lists with a cursor, `GET`/`PATCH /{id}` read and edit a draft, `POST /{id}/validate` checks every target against its spec and the live limits of its account, `GET /{id}/estimate` prices it, `POST /{id}/publish` (with `Idempotency-Key`) reserves credits and starts or schedules it, `POST /{id}/cancel`, `POST /{id}/targets/{targetId}/retry` and `/resolve` (both idempotent), and `GET /{id}/events` (server-sent events, capped per user with the render stream slots). `GET /v1/publishing/platforms` lists every platform with its real availability for the caller. Authorization happens in the service and every lookup takes the owner, so another user's publication answers `404`.
+- **Credits**: each target reserves `publishing.credits.<platform>` plus, for the first target that needs it, the cost of one render-only rendition (the extra-aspect share of the generation formula), under the reference type `publication_target`. A target commits its reservation when it becomes `published`, releases it when it fails or is cancelled and when an `unknown` target is left to the user; resolving an unknown target as published charges it late.
+- **Execution**: the dispatcher (`publishing.dispatch_due`, every minute) starts due scheduled publications and re-queues stalled targets; `publishing.run_target` runs one target and `publishing.reconcile_target` checks an unknown one. A target waits for its dependencies (a blog embedding the video waits for the YouTube target and uses its live URL, or the public share page created with the owner's indexing choice when that target fails or is not selected), refreshes the token through the serialized refresh path, ensures its rendition (creating a render-only rendition from the job's composition and narration when the aspect is missing), checks the Redis sliding-window limits of the platform and the account, then prepares, uploads, publishes and fetches the URL, checkpointing the provider handle in `publication_targets.state` after every step so a restarted task resumes. `state` and every provider checkpoint stay server-side: no response, event, admin view, log or audit entry carries them.
+- **Outcomes**: success commits; a transient failure retries with exponential backoff up to `publishing.max_attempts`; a rate limit reschedules at the platform's retry time without using an attempt; an authentication failure expires the account, fails the target and emails the owner a reconnect link; validation and rejection fail with the platform message; an ambiguous failure while creating the post makes the target `unknown`, which is reconciled with `fetch_status` immediately and once more after `publishing.reconcile_delay_seconds` before the user decides. A lost upload session (`upload_session_expired`) is answered with `fetch_status` first and prepared again only when nothing is found. The publication is `completed`, `partially_failed` or `failed` once no target is in flight, the owner gets one summary email, and progress is published to the Redis channel `publication:<id>`.
+- **Admin** (`publishing.read_all`): `GET /v1/admin/publishing/publications` (filters `status`, `platform`, `problem=failed|unknown`, `userId`), `GET /v1/admin/publishing/publications/{id}`, `POST /v1/admin/publishing/targets/{id}/reprocess` and `GET /v1/admin/publishing/statistics`.
+
+### Providers, captions and sharing (Phase 11)
+
+- **Twelve providers**: YouTube, Blogger, LinkedIn, Instagram (Reels), Facebook Pages (Reels), Threads, X, TikTok, Dev.to, Hashnode, WordPress and Ghost, each a `PublisherProvider` with a host allowlist and table-driven error classification ([ADR 0050](adr/0050-provider-contract-and-credential-vault.md)). Instagram connects through Facebook Login and the Page-linked professional account, because Meta closed Instagram Login to new apps ([ADR 0049](adr/0049-instagram-on-facebook-login.md)); Facebook Pages and Instagram share one Meta app, Threads has its own, and LinkedIn Pages uses a second LinkedIn app.
+- **Pull-based platforms** (Instagram, Threads, Facebook, TikTok) receive a short-lived CloudFront signed URL of the rendition, never a public object ([ADR 0045](adr/0045-signed-urls-for-pull-based-platforms.md)). `PUBLISHING_PULL_URL_TTL_SECONDS` defaults to 3600 and must be 7200 for Meta.
+- **Dependency ordering** ([ADR 0046](adr/0046-dependency-ordering-for-embeds.md)): a blog target that embeds the video waits for the YouTube target and uses its live URL, or the public share page when that target fails or is not selected.
+- **Uncertain outcomes** ([ADR 0047](adr/0047-uncertain-outcome-resolution.md)): ambiguous failures during the post-creation call make the target `unknown`; `fetch_status` reconciles twice, then the user marks it published (with a link) or retries.
+- **Render-only renditions** ([ADR 0048](adr/0048-render-only-renditions.md)): a missing aspect is rendered from the job's composition, priced in the estimate, without running the AI pipeline.
+- **Rate limiting**: the platform and account windows of the spec (`rate_limit_per_hour`, `rate_limit_per_day`, `account_limit_per_day`) are Redis sliding windows (the same Lua script as the API limits, not token buckets); a refusal reschedules the target at the time the window frees a slot, and a platform-reported limit reschedules at its retry time.
+- **Captions and articles**: `POST /v1/publishing/captions` and `/articles` use the prompts `captions.generate` and `article.generate` (eval-gated by the `captions` and `articles` suites, [`evals.md`](evals.md)). Output is fitted to each platform's limits and counting rule in code; YouTube chapters are built from scene boundaries; article Markdown is sanitized to HTML and checked for verbatim overlap with cited sources. User tone and instructions enter prompts only as delimited data after the input guard.
+- **Share kit**: for every platform, including Medium and Substack: download per aspect through media delivery, copy the caption or the article (Markdown or HTML), prefilled composer links, the Web Share API with files where supported, and Medium's import tool pointed at the public share page. It has no server state.
+- **Callbacks**: `POST /v1/publishing/callbacks/meta/deauthorize`, `.../meta/data-deletion`, `.../threads/uninstall` and `.../threads/delete` verify the HMAC `signed_request` with the app secret; deletions return a confirmation code served by `(public)/legal/data-deletion`.
+
+Phase 11 done-when criteria and where each is verified:
+
+| Criterion (`roadmap.md`) | Verified by |
+|---|---|
+| Every listed platform publishes through its official API against fakes | Unit tests with recorded HTTP shapes per provider; integration tests against the fake platform server; root e2e with fake platforms (CI) |
+| A post-creation timeout marks the target `unknown` and `fetch_status` resolves it without duplicate posts | Unit tests of the runner and reconciler; integration test of timeout after upload (CI) |
+| Tokens never appear in logs or responses | Unit tests of log, audit and response scrubbing; root security credential-leak scan (CI) |
+| Live platform behaviour | Not automated; the manual smoke runbook (Dev.to first for staging) |
 
 ---
 

@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any, Protocol
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,6 +23,8 @@ class ShareStore(Protocol):
     ) -> ShareLink | None: ...
 
     async def find(self, slug: str) -> tuple[ShareLink, Job] | None: ...
+
+    async def active_for_job(self, job_id: UUID, at: datetime) -> list[ShareLink]: ...
 
     async def record_view(self, link_id: UUID) -> None: ...
 
@@ -69,6 +71,19 @@ class SqlShareRepository:
         )
         found = (await self.session.execute(statement)).first()
         return (found[0], found[1]) if found is not None else None
+
+    async def active_for_job(self, job_id: UUID, at: datetime) -> list[ShareLink]:
+        statement = (
+            select(ShareLink)
+            .where(
+                ShareLink.job_id == job_id,
+                ShareLink.revoked_at.is_(None),
+                or_(ShareLink.expires_at.is_(None), ShareLink.expires_at > at),
+            )
+            .order_by(ShareLink.created_at.desc(), ShareLink.id.desc())
+            .execution_options(**FRESH_ROWS)
+        )
+        return list(await self.session.scalars(statement))
 
     async def record_view(self, link_id: UUID) -> None:
         await self.session.execute(

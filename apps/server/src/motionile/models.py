@@ -31,6 +31,13 @@ from motionile.modules.media import Asset, MusicTrack, Render, Rendition, TtsCac
 from motionile.modules.memory import Memory
 from motionile.modules.platform import FeatureFlag, SystemSetting
 from motionile.modules.prompts import EvalRun, PromptTemplate, PromptVersion
+from motionile.modules.publishing import (
+    AccountCredential,
+    ConnectedAccount,
+    PlatformSpec,
+    Publication,
+    PublicationTarget,
+)
 from motionile.modules.skills import Skill, SkillEmbedding, SkillFile, SkillVersion
 from motionile.modules.users import User, UserContact, UserPreference
 from motionile.modules.voices import Voice, VoiceConsent
@@ -38,11 +45,13 @@ from motionile.modules.voices import Voice, VoiceConsent
 metadata = Base.metadata
 
 __all__ = [
+    "AccountCredential",
     "Asset",
     "AuditLogEntry",
     "BillingCustomer",
     "CatalogSlugHistory",
     "Category",
+    "ConnectedAccount",
     "Credential",
     "CreditLedgerEntry",
     "CreditLot",
@@ -63,9 +72,12 @@ __all__ = [
     "Order",
     "Payment",
     "Permission",
+    "PlatformSpec",
     "Product",
     "PromptTemplate",
     "PromptVersion",
+    "Publication",
+    "PublicationTarget",
     "RagChunk",
     "RagSource",
     "ReconciliationRun",

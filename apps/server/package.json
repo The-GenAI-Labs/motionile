@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "uv run uvicorn motionile.entrypoints.api:app --reload --port 8000 --no-server-header",
+    "dev": "uv run uvicorn motionile.entrypoints.api:app --reload --port 8000 --no-server-header --no-access-log",
     "lint": "uv run ruff check . && uv run ruff format --check .",
     "lint:imports": "uv run lint-imports",
     "typecheck": "uv run pyright -p .",

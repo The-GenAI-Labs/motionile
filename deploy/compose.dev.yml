@@ -12,6 +12,23 @@ x-dev-storage: &dev-storage
   NOTIFICATIONS_SMTP_HOST: mailpit
   MEDIA_DELIVERY_MODE: presigned
 
+x-dev-publishing: &dev-publishing
+  PUBLISHING_FAKE_PROVIDERS: ${PUBLISHING_FAKE_PROVIDERS:-true}
+  PUBLISHING_GOOGLE_CLIENT_ID: ${PUBLISHING_GOOGLE_CLIENT_ID:-motionile-dev-google-client}
+  PUBLISHING_GOOGLE_CLIENT_SECRET: ${PUBLISHING_GOOGLE_CLIENT_SECRET:-motionile-dev-google-secret}
+  PUBLISHING_LINKEDIN_CLIENT_ID: ${PUBLISHING_LINKEDIN_CLIENT_ID:-motionile-dev-linkedin-client}
+  PUBLISHING_LINKEDIN_CLIENT_SECRET: ${PUBLISHING_LINKEDIN_CLIENT_SECRET:-motionile-dev-linkedin-secret}
+  PUBLISHING_LINKEDIN_PAGES_CLIENT_ID: ${PUBLISHING_LINKEDIN_PAGES_CLIENT_ID:-motionile-dev-linkedin-pages-client}
+  PUBLISHING_LINKEDIN_PAGES_CLIENT_SECRET: ${PUBLISHING_LINKEDIN_PAGES_CLIENT_SECRET:-motionile-dev-linkedin-pages-secret}
+  PUBLISHING_FACEBOOK_APP_ID: ${PUBLISHING_FACEBOOK_APP_ID:-motionile-dev-facebook-app}
+  PUBLISHING_FACEBOOK_APP_SECRET: ${PUBLISHING_FACEBOOK_APP_SECRET:-motionile-dev-facebook-app-secret}
+  PUBLISHING_THREADS_APP_ID: ${PUBLISHING_THREADS_APP_ID:-motionile-dev-threads-app}
+  PUBLISHING_THREADS_APP_SECRET: ${PUBLISHING_THREADS_APP_SECRET:-motionile-dev-threads-app-secret}
+  PUBLISHING_X_CLIENT_ID: ${PUBLISHING_X_CLIENT_ID:-motionile-dev-x-client}
+  PUBLISHING_X_CLIENT_SECRET: ${PUBLISHING_X_CLIENT_SECRET:-motionile-dev-x-secret}
+  PUBLISHING_TIKTOK_CLIENT_KEY: ${PUBLISHING_TIKTOK_CLIENT_KEY:-motionile-dev-tiktok-key}
+  PUBLISHING_TIKTOK_CLIENT_SECRET: ${PUBLISHING_TIKTOK_CLIENT_SECRET:-motionile-dev-tiktok-secret}
+
 services:
   proxy:
     profiles:
@@ -31,8 +48,9 @@ services:
       - --reload-dir
       - /app/src
       - --no-server-header
+      - --no-access-log
     environment:
-      <<: *dev-storage
+      <<: [*dev-storage, *dev-publishing]
       FORWARDED_ALLOW_IPS: "*"
       PYTHONPATH: /app/src
       AUTH_WEB_ORIGIN: ${AUTH_WEB_ORIGIN:-http://localhost:3000}
@@ -65,7 +83,8 @@ services:
   worker-default:
     build: *server-build
     image: motionile-api:local
-    environment: *dev-storage
+    environment:
+      <<: [*dev-storage, *dev-publishing]
     depends_on:
       postgres:
         condition: service_healthy

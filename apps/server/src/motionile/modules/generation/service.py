@@ -29,6 +29,7 @@ from motionile.modules.credits import (
 )
 from motionile.modules.generation.charging import charge_cap, charge_for
 from motionile.modules.generation.context_repository import JobContextStore, SqlJobContextRepository
+from motionile.modules.generation.deletion import JobDeletionHooks, job_deletion_hooks
 from motionile.modules.generation.edits import changed_texts, instructions_digest
 from motionile.modules.generation.event_payloads import sanitize_payload
 from motionile.modules.generation.events import JobCompleted
@@ -166,6 +167,7 @@ class GenerationDeps:
     context_factory: ContextFactory = SqlJobContextRepository
     feedback_factory: FeedbackFactory = SqlFeedbackRepository
     on_completed: CompletionHook = defer_propose_from_job
+    deletion: JobDeletionHooks = job_deletion_hooks
 
 
 @dataclass(frozen=True, slots=True)
@@ -431,6 +433,8 @@ class GenerationService:
         job = await self._locked(store, user_id, job_id)
         if not JobStatus(job.status).is_terminal:
             raise JobNotDeletableError
+        await self._deps.deletion.check(session, user_id, job_id)
+        await self._deps.deletion.cleanup(session, user_id, job_id)
         if job.render_id is not None:
             await self._deps.renders.delete_render(session, user_id, job.render_id)
         await store.delete(user_id, job_id)

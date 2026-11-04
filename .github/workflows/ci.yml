@@ -211,7 +211,7 @@ jobs:
           render: "true"
       - name: pytest integration
         env:
-          PYTEST_ADDOPTS: --ignore=tests/integration/pipeline -v --durations=30
+          PYTEST_ADDOPTS: --ignore=tests/integration/pipeline --ignore=tests/integration/publishing -v --durations=30
         run: pnpm run test:integration --log-order=stream
       - uses: actions/upload-artifact@v7.0.2
         if: always()
@@ -242,6 +242,31 @@ jobs:
         if: always()
         with:
           name: integration-pipeline-coverage
+          path: apps/server/coverage/
+          if-no-files-found: warn
+          retention-days: 14
+
+  integration-publishing:
+    name: integration-publishing
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          render: "true"
+      - name: pytest integration
+        env:
+          PYTEST_ADDOPTS: tests/integration/publishing -v --durations=30
+        run: pnpm run test:integration --log-order=stream
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: integration-publishing-coverage
           path: apps/server/coverage/
           if-no-files-found: warn
           retention-days: 14
@@ -381,7 +406,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.stack == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -433,7 +458,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.stack == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -497,7 +522,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.stack == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       RATE_LIMIT_ENABLED: "false"
     steps:
@@ -521,6 +546,12 @@ jobs:
           WEB_BASE_URL: http://localhost:3000
           LOAD_PROFILE: smoke
         run: bash tests/load/run-smoke.sh knowledge-ingest knowledge-retrieval
+      - name: k6 publishing fan-out against the fake platforms
+        env:
+          API_BASE_URL: http://127.0.0.1:8000
+          WEB_BASE_URL: http://localhost:3000
+          LOAD_PROFILE: smoke
+        run: bash tests/load/run-smoke.sh publishing-fanout
 
   ci-ok:
     name: ci-ok
@@ -533,6 +564,7 @@ jobs:
         unit,
         integration,
         integration-pipeline,
+        integration-publishing,
         contract,
         evals,
         scan,

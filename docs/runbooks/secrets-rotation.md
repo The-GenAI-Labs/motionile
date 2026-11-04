@@ -14,19 +14,20 @@ Placeholders:
 
 ## Schedule
 
-| Secret                                                                      | Where it lives                                                                                   | Rotate every | Downtime                                       |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------ | ---------------------------------------------- |
-| Neon `motionile` role password                                              | SSM `DATABASE_URL`, `DATABASE_DIRECT_URL`                                                        | 180 days     | Minutes, between reset and redeploy            |
-| `REDIS_PASSWORD`                                                            | SSM                                                                                              | 365 days     | Seconds, while containers are recreated        |
-| JWT signing key (from Phase 4)                                              | SSM, parameter added to `deploy/parameters.csv` in Phase 4                                       | 180 days     | None with the overlap procedure                |
-| `ENCRYPTION_KEYS`                                                           | SSM                                                                                              | 365 days     | None                                           |
-| CloudFront signing key pair                                                 | Public key in OpenTofu, private key in SSM `CLOUDFRONT_PRIVATE_KEY`                              | 365 days     | None with the overlap procedure                |
-| SSH deploy key                                                              | `ci_ssh_public_key`, `/home/deploy/.ssh/authorized_keys`, GitHub secret `DEPLOY_SSH_PRIVATE_KEY` | 180 days     | None                                           |
-| `TURNSTILE_SECRET_KEY`                                                      | SSM and Cloudflare                                                                               | 365 days     | None if done within 2 hours                    |
-| `SECURITY_PAGINATION_SECRET`                                                | SSM                                                                                              | 365 days     | None; open cursors become invalid              |
-| Razorpay API key (`BILLING_RAZORPAY_KEY_ID`, `BILLING_RAZORPAY_KEY_SECRET`) | SSM and the Razorpay dashboard                                                                   | 365 days     | Minutes of failed checkouts at most            |
-| Razorpay webhook secret (`BILLING_RAZORPAY_WEBHOOK_SECRET`)                 | SSM and the Razorpay dashboard                                                                   | 365 days     | None with the two-webhook procedure            |
-| Speech provider keys (`ELEVENLABS_API_KEY`, `OPENAI_API_KEY`)               | SSM and the provider dashboards                                                                  | 180 days     | None; both providers allow several active keys |
+| Secret                                                                               | Where it lives                                                                                   | Rotate every | Downtime                                       |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ------------ | ---------------------------------------------- |
+| Neon `motionile` role password                                                       | SSM `DATABASE_URL`, `DATABASE_DIRECT_URL`                                                        | 180 days     | Minutes, between reset and redeploy            |
+| `REDIS_PASSWORD`                                                                     | SSM                                                                                              | 365 days     | Seconds, while containers are recreated        |
+| JWT signing key (from Phase 4)                                                       | SSM, parameter added to `deploy/parameters.csv` in Phase 4                                       | 180 days     | None with the overlap procedure                |
+| `ENCRYPTION_KEYS`                                                                    | SSM                                                                                              | 365 days     | None                                           |
+| CloudFront signing key pair                                                          | Public key in OpenTofu, private key in SSM `CLOUDFRONT_PRIVATE_KEY`                              | 365 days     | None with the overlap procedure                |
+| SSH deploy key                                                                       | `ci_ssh_public_key`, `/home/deploy/.ssh/authorized_keys`, GitHub secret `DEPLOY_SSH_PRIVATE_KEY` | 180 days     | None                                           |
+| `TURNSTILE_SECRET_KEY`                                                               | SSM and Cloudflare                                                                               | 365 days     | None if done within 2 hours                    |
+| `SECURITY_PAGINATION_SECRET`                                                         | SSM                                                                                              | 365 days     | None; open cursors become invalid              |
+| Razorpay API key (`BILLING_RAZORPAY_KEY_ID`, `BILLING_RAZORPAY_KEY_SECRET`)          | SSM and the Razorpay dashboard                                                                   | 365 days     | Minutes of failed checkouts at most            |
+| Razorpay webhook secret (`BILLING_RAZORPAY_WEBHOOK_SECRET`)                          | SSM and the Razorpay dashboard                                                                   | 365 days     | None with the two-webhook procedure            |
+| Speech provider keys (`ELEVENLABS_API_KEY`, `OPENAI_API_KEY`)                        | SSM and the provider dashboards                                                                  | 180 days     | None; both providers allow several active keys |
+| Publishing client secrets (`PUBLISHING_*_SECRET`, `PUBLISHING_TIKTOK_CLIENT_SECRET`) | SSM and each platform console                                                                    | 365 days     | None to minutes, see section 11                |
 
 Rotate any secret immediately when it may have leaked, when someone with access leaves, or when a laptop holding a copy is lost. After each rotation, update the password manager entry and record the date in the operations log.
 
@@ -188,8 +189,8 @@ Delete the old private key file and update the password manager.
 
    Expected result: for example `[1, 2]`. New values are encrypted with the highest version.
 
-3. Re-encrypt existing values in the background. `KeyRing.needs_reencryption(value)` tells whether a stored value uses an older version and `KeyRing.reencrypt(value, associated_data=...)` returns it encrypted with the active version. No table stores encrypted values yet and no re-encryption task exists; the first module that stores encrypted values must ship a procrastinate task that walks its rows in small batches with `key_version < <ACTIVE_VERSION>`, re-encrypts them and commits per batch. Run that task after step 2.
-4. Check progress on every table that holds encrypted values:
+3. Re-encrypt existing values in the background. `KeyRing.needs_reencryption(value)` tells whether a stored value uses an older version and `KeyRing.reencrypt(value, associated_data=...)` returns it encrypted with the active version. `account_credentials` (publishing) re-encrypts lazily: a row is rewritten with the active version whenever the account is opened for a publish, a validation or a token refresh, so active accounts migrate on their own; idle accounts keep their old version, and so do API-key accounts nobody uses. Force them by asking users to use "Validate now", or wait for the next publish, before removing the old version. No sweeper task exists; one must be written before an old version can be retired on a schedule.
+4. Check progress on every table that holds encrypted values (`account_credentials`):
 
    ```sql
    SELECT key_version, count(*) FROM <TABLE> GROUP BY key_version ORDER BY key_version;
@@ -413,3 +414,35 @@ Keep the new values in the password manager under `Motionile / Speech providers 
 6. Delete the rotation file: `rm infra/parameters/<ENV>-rotation.env`.
 
 Rotate immediately if a key appears in a log, a screenshot or a repository. After the provider has revoked the key, review its usage page for calls you did not make and compare with `usage_records` in the admin console.
+
+## 11. Publishing client secrets
+
+Each environment has its own developer apps and therefore its own values ([platform-applications.md](platform-applications.md) section 8.0): `PUBLISHING_GOOGLE_CLIENT_SECRET`, `PUBLISHING_LINKEDIN_CLIENT_SECRET`, `PUBLISHING_LINKEDIN_PAGES_CLIENT_SECRET`, `PUBLISHING_FACEBOOK_APP_SECRET`, `PUBLISHING_THREADS_APP_SECRET`, `PUBLISHING_X_CLIENT_SECRET` and `PUBLISHING_TIKTOK_CLIENT_SECRET`, all SecureString parameters (`owner`, optional). Keep the new values in the password manager under `Motionile / <platform> / <ENV>` before touching anything. Rotate staging first.
+
+The secrets are used to exchange OAuth codes, to refresh tokens, to revoke grants and, for `PUBLISHING_FACEBOOK_APP_SECRET` and `PUBLISHING_THREADS_APP_SECRET`, to verify the signature of the deauthorization and data-deletion callbacks. Only one secret per platform is accepted at a time, so the Meta and Threads callbacks that arrive between the reset in the console and the end of the redeploy fail verification; a user may have to repeat the removal or deletion request, so do the steps back to back.
+
+1. In the platform console create the new secret (Google, LinkedIn, X and TikTok consoles show the exact behaviour of the old secret in their dialog: read it, because some invalidate the old secret at once and some keep both for a while). Copy it; many consoles show it once.
+2. Write it to the rotation file and upload ([Upload owner parameters](#upload-owner-parameters)):
+
+   ```bash
+   umask 077
+   printf 'PUBLISHING_X_CLIENT_SECRET=%s\n' '<NEW_SECRET>' > infra/parameters/<ENV>-rotation.env
+   ```
+
+3. Redeploy ([Redeploy with the current tag](#redeploy-with-the-current-tag)). Compose recreates `api` and `worker-default`.
+4. Verify with the smoke test of the platform ([publishing-smoke.md](publishing-smoke.md)): connect a test account (exchange with the new secret) and publish once. Then check the refresh path: in CloudWatch Logs Insights confirm that `publishing.tokens_refreshed` reports `failed=0` after the next 10-minute run, and that no account turned `expired` unexpectedly:
+
+   ```text
+   fields @timestamp, event, refreshed, failed, expired
+   | filter event = "publishing.tokens_refreshed"
+   | sort @timestamp desc
+   | limit 12
+   ```
+
+   Existing tokens are issued to the app, not to the secret, and normally survive a secret rotation. If a platform invalidated them, the accounts turn `expired` and their owners get a reconnect email.
+
+5. Revoke or delete the old secret in the console, update the password manager and delete the rotation file: `rm infra/parameters/<ENV>-rotation.env`.
+
+Rotate immediately if a secret appears in a log, a screenshot or a repository; also revoke affected tokens in the platform console when it offers a way to do so. The audit switches `PUBLISHING_YOUTUBE_API_AUDITED` and `PUBLISHING_TIKTOK_API_AUDITED` are settings, not secrets, and are not rotated.
+
+User-supplied credentials (Dev.to keys, Hashnode tokens, WordPress application passwords, Ghost Admin keys) are rotated by their owners at the platform and re-entered in Settings › Connections; operators cannot read or replace them.

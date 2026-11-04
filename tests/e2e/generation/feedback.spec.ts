@@ -43,7 +43,8 @@ test("a viewer rates a finished video, tags it and comments, then sees it again 
   await form.getByRole("button", { name: "Send feedback" }).click();
   await expect(form.getByText("Choose a rating from 1 to 5.")).toBeVisible();
 
-  await form.getByRole("radio", { name: "5 out of 5" }).check({ force: true });
+  await form.locator("label").filter({ hasText: "5 out of 5" }).click();
+  await expect(form.getByRole("radio", { name: "5 out of 5" })).toBeChecked();
   await form.getByRole("button", { name: "Clear", exact: true }).click();
   await form.getByRole("button", { name: "Well paced", exact: true }).click();
   await form.getByRole("textbox", { name: "Comment (optional)" }).fill("Clear and well paced.");
@@ -72,7 +73,9 @@ test("the rating can be changed and the update replaces the earlier feedback", a
   await page.goto(`/jobs/${video.id}`);
 
   const form = page.getByRole("form", { name: "Video feedback" });
-  await form.getByRole("radio", { name: "3 out of 5" }).check({ force: true });
+  await expect(form.getByRole("radio", { name: "5 out of 5" })).toBeChecked();
+  await form.locator("label").filter({ hasText: "3 out of 5" }).click();
+  await expect(form.getByRole("radio", { name: "3 out of 5" })).toBeChecked();
   await form.getByRole("button", { name: "Update feedback" }).click();
   await expect(form.getByText("Thanks, your feedback was saved.")).toBeVisible();
 

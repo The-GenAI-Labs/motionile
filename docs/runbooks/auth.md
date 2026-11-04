@@ -60,7 +60,7 @@ OTP pepper rotation invalidates outstanding codes. CSRF secret rotation invalida
 
 ## Troubleshooting and staging acceptance
 
-Use request IDs and auth audit events. Never paste codes, tokens or passwords into logs. Access logs omit queries and use route templates; verbose third-party HTTP logging is suppressed. refresh_conflict indicates competing refresh calls; refresh_reused revokes the entire family and requires sign-in. Redis failures fail closed for auth protections.
+Use request IDs and auth audit events. Never paste codes, tokens or passwords into logs. Access logs omit queries and use route templates; uvicorn runs with `--no-access-log`, and a filter on `uvicorn.access` replaces the query of the OAuth callback paths (`/v1/auth/oauth/*/callback`, `/v1/publishing/oauth/*/callback`) with `[REDACTED]` should it ever be enabled; verbose third-party HTTP logging is suppressed. refresh_conflict indicates competing refresh calls; refresh_reused revokes the entire family and requires sign-in. Redis failures fail closed for auth protections.
 
 Observe notification retries on the default queue. After-commit enqueue has the crash window described in ADR 0014; resend is the recovery path. Do not manually replay captured OTP payloads.
 

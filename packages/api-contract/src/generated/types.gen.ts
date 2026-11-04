@@ -33,10 +33,151 @@ export type AccountDeletionConfirmRequest = {
 };
 
 /**
+ * AccountLimitsView
+ */
+export type AccountLimitsView = {
+    /**
+     * Accountid
+     */
+    accountId: string;
+    /**
+     * Audited
+     */
+    audited?: boolean | null;
+    creator?: TikTokCreatorView | null;
+    /**
+     * Fetchedat
+     */
+    fetchedAt: string;
+    /**
+     * Maxdurationms
+     */
+    maxDurationMs?: number | null;
+    /**
+     * Maxsizebytes
+     */
+    maxSizeBytes?: number | null;
+    platform: Platform;
+    /**
+     * Privacyoptions
+     */
+    privacyOptions: Array<string>;
+    quota?: InstagramQuotaView | null;
+    /**
+     * Remainingposts
+     */
+    remainingPosts?: number | null;
+    /**
+     * Resetsat
+     */
+    resetsAt?: string | null;
+};
+
+/**
+ * AccountPage
+ */
+export type AccountPage = {
+    /**
+     * Items
+     */
+    items: Array<AccountView>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * AccountStatus
+ */
+export type AccountStatus = 'active' | 'expired' | 'revoked' | 'error' | 'disconnected';
+
+/**
+ * AccountSummaryView
+ */
+export type AccountSummaryView = {
+    /**
+     * Avatarurl
+     */
+    avatarUrl?: string | null;
+    /**
+     * Displayname
+     */
+    displayName?: string | null;
+    /**
+     * Handle
+     */
+    handle?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    status: AccountStatus;
+};
+
+/**
+ * AccountView
+ */
+export type AccountView = {
+    /**
+     * Accounttype
+     */
+    accountType?: string | null;
+    /**
+     * Avatarurl
+     */
+    avatarUrl?: string | null;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Displayname
+     */
+    displayName?: string | null;
+    /**
+     * Externalaccountid
+     */
+    externalAccountId: string;
+    /**
+     * Handle
+     */
+    handle?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Lasterror
+     */
+    lastError?: string | null;
+    /**
+     * Lastvalidatedat
+     */
+    lastValidatedAt?: string | null;
+    platform: Platform;
+    /**
+     * Scopes
+     */
+    scopes: Array<string>;
+    status: AccountStatus;
+    /**
+     * Tokenexpiresat
+     */
+    tokenExpiresAt?: string | null;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+};
+
+/**
  * AddUrlRequest
  */
 export type AddUrlRequest = {
-    url: SourceUrl;
+    url: MotionileModulesKnowledgeSchemasSourceUrl;
 };
 
 /**
@@ -82,6 +223,11 @@ export type AdjustCreditsResponse = {
      */
     userId: string;
 };
+
+/**
+ * Adjustment
+ */
+export type Adjustment = 'hashtags_cleaned' | 'hashtags_trimmed' | 'title_trimmed' | 'caption_trimmed' | 'claims_removed' | 'links_removed' | 'caption_replaced' | 'chapters_added' | 'chapters_omitted' | 'regenerated';
 
 /**
  * AdminCatalogTreeResponse
@@ -922,6 +1068,106 @@ export type AdminProductResponse = {
 };
 
 /**
+ * AdminPublicationItem
+ */
+export type AdminPublicationItem = {
+    /**
+     * Completedat
+     */
+    completedAt?: string | null;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Jobid
+     */
+    jobId: string;
+    /**
+     * Platforms
+     */
+    platforms: Array<Platform>;
+    /**
+     * Startedat
+     */
+    startedAt?: string | null;
+    status: PublicationStatus;
+    summary: PublicationSummaryView;
+    /**
+     * Userid
+     */
+    userId: string;
+};
+
+/**
+ * AdminPublicationPage
+ */
+export type AdminPublicationPage = {
+    /**
+     * Items
+     */
+    items: Array<AdminPublicationItem>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * AdminPublicationView
+ */
+export type AdminPublicationView = {
+    /**
+     * Cancelledat
+     */
+    cancelledAt?: string | null;
+    /**
+     * Completedat
+     */
+    completedAt?: string | null;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Jobid
+     */
+    jobId: string;
+    /**
+     * Scheduledat
+     */
+    scheduledAt?: string | null;
+    /**
+     * Startedat
+     */
+    startedAt?: string | null;
+    status: PublicationStatus;
+    summary: PublicationSummaryView;
+    /**
+     * Targets
+     */
+    targets: Array<AdminTargetView>;
+    /**
+     * Timezone
+     */
+    timezone: string;
+    /**
+     * Userid
+     */
+    userId: string;
+};
+
+/**
  * AdminRefundPageResponse
  */
 export type AdminRefundPageResponse = {
@@ -1316,6 +1562,85 @@ export type AdminSubscriptionResponse = {
 };
 
 /**
+ * AdminTargetView
+ */
+export type AdminTargetView = {
+    /**
+     * Accountid
+     */
+    accountId: string;
+    aspect: Aspect;
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Creditscharged
+     */
+    creditsCharged: number;
+    /**
+     * Creditsreserved
+     */
+    creditsReserved: number;
+    /**
+     * Dependson
+     */
+    dependsOn: Array<string>;
+    errorClass?: ErrorClass | null;
+    /**
+     * Externalpostid
+     */
+    externalPostId?: string | null;
+    /**
+     * Externalurl
+     */
+    externalUrl?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Lastattemptat
+     */
+    lastAttemptAt?: string | null;
+    /**
+     * Lasterror
+     */
+    lastError?: string | null;
+    /**
+     * Lasterrorcode
+     */
+    lastErrorCode?: string | null;
+    /**
+     * Nextattemptat
+     */
+    nextAttemptAt?: string | null;
+    platform: Platform;
+    /**
+     * Publishedat
+     */
+    publishedAt?: string | null;
+    /**
+     * Reconcileattempts
+     */
+    reconcileAttempts: number;
+    resolution?: TargetResolution | null;
+    /**
+     * Stage
+     */
+    stage?: string | null;
+    status: TargetStatus;
+    /**
+     * Unknownsince
+     */
+    unknownSince?: string | null;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
+};
+
+/**
  * AdminUserAuditEntry
  */
 export type AdminUserAuditEntry = {
@@ -1691,6 +2016,84 @@ export type ApproveRequest = {
 };
 
 /**
+ * ArticleAdjustment
+ */
+export type ArticleAdjustment = 'title_trimmed' | 'excerpt_trimmed' | 'tags_cleaned' | 'tags_trimmed' | 'sections_filled' | 'sections_dropped' | 'source_text_removed' | 'claims_removed' | 'markup_removed' | 'takeaways_filled' | 'regenerated';
+
+export type ArticleBody = {
+    [key: string]: JsonValue;
+} | null;
+
+/**
+ * ArticleDraftView
+ */
+export type ArticleDraftView = {
+    /**
+     * Adjustments
+     */
+    adjustments: Array<ArticleAdjustment>;
+    /**
+     * Html
+     */
+    html: string;
+    /**
+     * Markdown
+     */
+    markdown: string;
+    platform: Platform;
+    /**
+     * Summary
+     */
+    summary: string;
+    /**
+     * Tags
+     */
+    tags: Array<string>;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Wordcount
+     */
+    wordCount: number;
+};
+
+/**
+ * ArticleGenerateRequest
+ */
+export type ArticleGenerateRequest = {
+    instructions?: MotionileModulesPublishingCaptionsSchemasInstructions | null;
+    /**
+     * Jobid
+     */
+    jobId: string;
+    platform: Platform;
+    /**
+     * Publicationid
+     */
+    publicationId?: string | null;
+    tone?: Tone | null;
+};
+
+/**
+ * ArticleHtmlView
+ */
+export type ArticleHtmlView = {
+    /**
+     * Html
+     */
+    html: string;
+};
+
+/**
+ * ArticleRenderRequest
+ */
+export type ArticleRenderRequest = {
+    markdown: MarkdownBody;
+};
+
+/**
  * Aspect
  */
 export type Aspect = '16:9' | '9:16' | '1:1';
@@ -1906,6 +2309,58 @@ export type BodyVoicesReplaceConsentRecording = {
 };
 
 export type Bpm = number;
+
+/**
+ * CaptionDraftView
+ */
+export type CaptionDraftView = {
+    /**
+     * Adjustments
+     */
+    adjustments: Array<Adjustment>;
+    /**
+     * Caption
+     */
+    caption: string;
+    /**
+     * Hashtags
+     */
+    hashtags: Array<string>;
+    /**
+     * Length
+     */
+    length: number;
+    /**
+     * Limit
+     */
+    limit: number;
+    platform: Platform;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Title
+     */
+    title: string | null;
+};
+
+/**
+ * CaptionGenerateRequest
+ */
+export type CaptionGenerateRequest = {
+    instructions?: MotionileModulesPublishingCaptionsSchemasInstructions | null;
+    /**
+     * Jobid
+     */
+    jobId: string;
+    platform: Platform;
+    /**
+     * Publicationid
+     */
+    publicationId?: string | null;
+    tone?: Tone | null;
+};
 
 /**
  * CatalogCategoryResponse
@@ -2612,6 +3067,24 @@ export type CodeRequest = {
 export type Comment = string;
 
 /**
+ * ConnectWithKeyRequest
+ */
+export type ConnectWithKeyRequest = {
+    /**
+     * Credentials
+     */
+    credentials: {
+        [key in CredentialName]?: CredentialValue;
+    };
+    platform: Platform;
+};
+
+/**
+ * ConnectionKind
+ */
+export type ConnectionKind = 'oauth' | 'api_key';
+
+/**
  * ConsentRecordingView
  */
 export type ConsentRecordingView = {
@@ -2698,6 +3171,11 @@ export type ContactVerifyRequest = {
 };
 
 /**
+ * ContentKind
+ */
+export type ContentKind = 'video' | 'article';
+
+/**
  * ContextUsageView
  */
 export type ContextUsageView = {
@@ -2774,6 +3252,11 @@ export type ContextUsageView = {
      */
     webSearchRate: number | null;
 };
+
+/**
+ * CountingMethod
+ */
+export type CountingMethod = 'characters' | 'utf16' | 'graphemes' | 'bytes' | 'x_weighted';
 
 /**
  * CreateOrderRequest
@@ -2858,6 +3341,44 @@ export type CreateSubscriptionRequest = {
      */
     productCode: string;
 };
+
+/**
+ * CredentialFieldView
+ */
+export type CredentialFieldView = {
+    /**
+     * Help
+     */
+    help?: string | null;
+    /**
+     * Helpurl
+     */
+    helpUrl?: string | null;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Maxlength
+     */
+    maxLength: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Required
+     */
+    required: boolean;
+    /**
+     * Secret
+     */
+    secret: boolean;
+};
+
+export type CredentialName = string;
+
+export type CredentialValue = string;
 
 /**
  * CreditsAnalyticsResponse
@@ -3062,6 +3583,58 @@ export type DayOutcomeView = {
 };
 
 /**
+ * DeauthorizationReceipt
+ */
+export type DeauthorizationReceipt = {
+    /**
+     * Status
+     */
+    status?: 'processed';
+};
+
+/**
+ * DeletionReceiptView
+ */
+export type DeletionReceiptView = {
+    /**
+     * Confirmation Code
+     */
+    confirmation_code: string;
+    /**
+     * Url
+     *
+     * Public page that shows the status of the deletion request
+     */
+    url: string;
+};
+
+/**
+ * DeletionStatusView
+ */
+export type DeletionStatusView = {
+    /**
+     * Accountsremoved
+     */
+    accountsRemoved: number;
+    /**
+     * Completedat
+     */
+    completedAt: string;
+    /**
+     * Confirmationcode
+     */
+    confirmationCode: string;
+    /**
+     * Source
+     */
+    source: 'meta' | 'threads';
+    /**
+     * Status
+     */
+    status: 'completed';
+};
+
+/**
  * DependencyStatus
  */
 export type DependencyStatus = 'ok' | 'unavailable';
@@ -3095,6 +3668,8 @@ export type DiffView = {
      */
     toVersion: number;
 };
+
+export type DisplayName = string;
 
 /**
  * DraftFile
@@ -3151,6 +3726,11 @@ export type Duration = number;
  * EmbeddingStatus
  */
 export type EmbeddingStatus = 'ready' | 'stale' | 'missing';
+
+/**
+ * ErrorClass
+ */
+export type ErrorClass = 'auth' | 'rate_limited' | 'validation' | 'transient' | 'rejected';
 
 /**
  * EstimateRequest
@@ -3327,6 +3907,8 @@ export type ExportResponse = {
      */
     status?: 'queued';
 };
+
+export type ExternalAccountId = string;
 
 /**
  * FeatureFlagDeleteRequest
@@ -3758,6 +4340,8 @@ export type HttpValidationError = {
     detail?: Array<ValidationError>;
 };
 
+export type Hashtag = string;
+
 /**
  * HistoryItemResponse
  */
@@ -3842,7 +4426,23 @@ export type ImportResultView = {
     warnings: Array<FindingView>;
 };
 
-export type Instructions = string;
+/**
+ * InstagramQuotaView
+ */
+export type InstagramQuotaView = {
+    /**
+     * Durationseconds
+     */
+    durationSeconds: number;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Usage
+     */
+    usage: number;
+};
 
 export type IntervalName = 'month' | 'year';
 
@@ -4413,6 +5013,10 @@ export type LoginRequest = {
 
 export type LotSourceName = 'purchase' | 'subscription' | 'admin' | 'promo';
 
+export type MarkdownBody = string;
+
+export type MasterCaption = string;
+
 /**
  * MediaDeliveryMode
  */
@@ -4700,6 +5304,13 @@ export type OAuthStartQuery = {
 };
 
 /**
+ * OAuthStartRequest
+ */
+export type OAuthStartRequest = {
+    variant?: Variant;
+};
+
+/**
  * OAuthStartResponse
  */
 export type OAuthStartResponse = {
@@ -4707,6 +5318,16 @@ export type OAuthStartResponse = {
      * Url
      */
     url: string;
+};
+
+/**
+ * OAuthStartView
+ */
+export type OAuthStartView = {
+    /**
+     * Authorizationurl
+     */
+    authorizationUrl: string;
 };
 
 /**
@@ -4875,6 +5496,323 @@ export type PlanCountResponse = {
 };
 
 /**
+ * Platform
+ */
+export type Platform = 'youtube' | 'blogger' | 'linkedin' | 'instagram' | 'facebook' | 'threads' | 'x' | 'tiktok' | 'devto' | 'hashnode' | 'wordpress' | 'ghost';
+
+/**
+ * PlatformConnectionList
+ */
+export type PlatformConnectionList = {
+    /**
+     * Items
+     */
+    items: Array<PlatformConnectionView>;
+};
+
+/**
+ * PlatformConnectionView
+ */
+export type PlatformConnectionView = {
+    contentKind: ContentKind;
+    /**
+     * Credentialfields
+     */
+    credentialFields: Array<CredentialFieldView>;
+    kind: ConnectionKind;
+    platform: Platform;
+    /**
+     * Selectsaccount
+     */
+    selectsAccount: boolean;
+    /**
+     * Variants
+     */
+    variants: Array<string>;
+};
+
+/**
+ * PlatformListView
+ */
+export type PlatformListView = {
+    /**
+     * Items
+     */
+    items: Array<PlatformView>;
+};
+
+/**
+ * PlatformSpecList
+ */
+export type PlatformSpecList = {
+    /**
+     * Items
+     */
+    items: Array<PlatformSpecView>;
+};
+
+/**
+ * PlatformSpecUpdateRequest
+ */
+export type PlatformSpecUpdateRequest = {
+    /**
+     * Accountlimitperday
+     */
+    accountLimitPerDay?: number | null;
+    /**
+     * Apiversion
+     */
+    apiVersion?: string | null;
+    /**
+     * Aspects
+     */
+    aspects?: Array<Aspect> | null;
+    /**
+     * Captionmaxchars
+     */
+    captionMaxChars?: number | null;
+    countingMethod?: CountingMethod | null;
+    displayName?: DisplayName | null;
+    /**
+     * Hashtagmax
+     */
+    hashtagMax?: number | null;
+    /**
+     * Isenabled
+     */
+    isEnabled?: boolean | null;
+    /**
+     * Maxdurationms
+     */
+    maxDurationMs?: number | null;
+    /**
+     * Maxsizebytes
+     */
+    maxSizeBytes?: number | null;
+    metadata?: SpecMetadata | null;
+    /**
+     * Mindurationms
+     */
+    minDurationMs?: number | null;
+    /**
+     * Ratelimitperday
+     */
+    rateLimitPerDay?: number | null;
+    /**
+     * Ratelimitperhour
+     */
+    rateLimitPerHour?: number | null;
+    /**
+     * Requiredsettings
+     */
+    requiredSettings?: Array<SettingName> | null;
+    /**
+     * Titlemaxchars
+     */
+    titleMaxChars?: number | null;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * PlatformSpecView
+ */
+export type PlatformSpecView = {
+    /**
+     * Accountlimitperday
+     */
+    accountLimitPerDay?: number | null;
+    /**
+     * Apiversion
+     */
+    apiVersion?: string | null;
+    /**
+     * Aspects
+     */
+    aspects: Array<Aspect>;
+    /**
+     * Captionmaxchars
+     */
+    captionMaxChars: number;
+    contentKind: ContentKind;
+    countingMethod: CountingMethod;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Displayname
+     */
+    displayName: string;
+    /**
+     * Hashtagmax
+     */
+    hashtagMax?: number | null;
+    /**
+     * Isenabled
+     */
+    isEnabled: boolean;
+    kind: ConnectionKind;
+    /**
+     * Maxdurationms
+     */
+    maxDurationMs: number;
+    /**
+     * Maxsizebytes
+     */
+    maxSizeBytes: number;
+    /**
+     * Metadata
+     */
+    metadata: {
+        [key: string]: unknown;
+    };
+    /**
+     * Mindurationms
+     */
+    minDurationMs: number;
+    platform: Platform;
+    /**
+     * Ratelimitperday
+     */
+    rateLimitPerDay?: number | null;
+    /**
+     * Ratelimitperhour
+     */
+    rateLimitPerHour: number;
+    /**
+     * Requiredsettings
+     */
+    requiredSettings: Array<string>;
+    /**
+     * Seedrevision
+     */
+    seedRevision: number;
+    /**
+     * Titlemaxchars
+     */
+    titleMaxChars?: number | null;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * PlatformStatistics
+ */
+export type PlatformStatistics = {
+    /**
+     * Averagesecondstopublish
+     */
+    averageSecondsToPublish?: number | null;
+    /**
+     * Cancelled
+     */
+    cancelled: number;
+    /**
+     * Creditscharged
+     */
+    creditsCharged: number;
+    /**
+     * Creditsuncollected
+     */
+    creditsUncollected: number;
+    /**
+     * Failed
+     */
+    failed: number;
+    platform: Platform;
+    /**
+     * Published
+     */
+    published: number;
+    /**
+     * Successrate
+     */
+    successRate?: number | null;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Unknown
+     */
+    unknown: number;
+};
+
+/**
+ * PlatformView
+ */
+export type PlatformView = {
+    /**
+     * Aspects
+     */
+    aspects: Array<Aspect>;
+    /**
+     * Available
+     */
+    available: boolean;
+    /**
+     * Captionmaxchars
+     */
+    captionMaxChars?: number | null;
+    /**
+     * Connection
+     */
+    connection: 'oauth' | 'key';
+    countingMethod?: CountingMethod | null;
+    /**
+     * Displayname
+     */
+    displayName: string;
+    /**
+     * Hashtagmax
+     */
+    hashtagMax?: number | null;
+    kind: ContentKind;
+    /**
+     * Maxdurationms
+     */
+    maxDurationMs?: number | null;
+    /**
+     * Maxsizebytes
+     */
+    maxSizeBytes?: number | null;
+    /**
+     * Mindurationms
+     */
+    minDurationMs?: number | null;
+    platform: Platform;
+    /**
+     * Requiredsettings
+     */
+    requiredSettings: Array<string>;
+    /**
+     * Selectsaccount
+     */
+    selectsAccount: boolean;
+    /**
+     * Titlemaxchars
+     */
+    titleMaxChars?: number | null;
+    /**
+     * Variants
+     */
+    variants: Array<string>;
+    /**
+     * Verifiedon
+     */
+    verifiedOn?: string | null;
+};
+
+/**
  * ProblemDetails
  */
 export type ProblemDetails = {
@@ -5006,6 +5944,219 @@ export type PublicSettingsResponse = {
 };
 
 /**
+ * PublicationCreateRequest
+ */
+export type PublicationCreateRequest = {
+    /**
+     * Jobid
+     */
+    jobId: string;
+    masterCaption?: MasterCaption | null;
+    /**
+     * Scheduledat
+     */
+    scheduledAt?: string | null;
+    /**
+     * Targets
+     */
+    targets: Array<TargetInput>;
+    timezone?: TimeZoneName;
+};
+
+/**
+ * PublicationEstimateView
+ */
+export type PublicationEstimateView = {
+    /**
+     * Affordable
+     */
+    affordable: boolean;
+    /**
+     * Availablecredits
+     */
+    availableCredits: number;
+    /**
+     * Heldcredits
+     */
+    heldCredits: number;
+    /**
+     * Targets
+     */
+    targets: Array<TargetEstimateView>;
+    /**
+     * Totalcredits
+     */
+    totalCredits: number;
+};
+
+/**
+ * PublicationItemView
+ */
+export type PublicationItemView = {
+    /**
+     * Completedat
+     */
+    completedAt?: string | null;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Jobid
+     */
+    jobId: string;
+    /**
+     * Platforms
+     */
+    platforms: Array<Platform>;
+    /**
+     * Scheduledat
+     */
+    scheduledAt?: string | null;
+    status: PublicationStatus;
+    summary: PublicationSummaryView;
+    /**
+     * Timezone
+     */
+    timezone: string;
+};
+
+/**
+ * PublicationPage
+ */
+export type PublicationPage = {
+    /**
+     * Items
+     */
+    items: Array<PublicationItemView>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * PublicationStatus
+ */
+export type PublicationStatus = 'draft' | 'scheduled' | 'publishing' | 'completed' | 'partially_failed' | 'failed' | 'cancelled';
+
+/**
+ * PublicationSummaryView
+ */
+export type PublicationSummaryView = {
+    /**
+     * Cancelled
+     */
+    cancelled: number;
+    /**
+     * Creditscharged
+     */
+    creditsCharged: number;
+    /**
+     * Creditsreserved
+     */
+    creditsReserved: number;
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * Inflight
+     */
+    inFlight: number;
+    /**
+     * Pending
+     */
+    pending: number;
+    /**
+     * Published
+     */
+    published: number;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Unknown
+     */
+    unknown: number;
+};
+
+/**
+ * PublicationUpdateRequest
+ */
+export type PublicationUpdateRequest = {
+    masterCaption?: MasterCaption | null;
+    /**
+     * Scheduledat
+     */
+    scheduledAt?: string | null;
+    /**
+     * Targets
+     */
+    targets?: Array<TargetInput> | null;
+    timezone?: TimeZoneName | null;
+};
+
+/**
+ * PublicationView
+ */
+export type PublicationView = {
+    /**
+     * Cancelledat
+     */
+    cancelledAt?: string | null;
+    /**
+     * Completedat
+     */
+    completedAt?: string | null;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Jobid
+     */
+    jobId: string;
+    /**
+     * Mastercaption
+     */
+    masterCaption?: string | null;
+    /**
+     * Scheduledat
+     */
+    scheduledAt?: string | null;
+    /**
+     * Startedat
+     */
+    startedAt?: string | null;
+    status: PublicationStatus;
+    summary: PublicationSummaryView;
+    /**
+     * Targets
+     */
+    targets: Array<TargetView>;
+    /**
+     * Timezone
+     */
+    timezone: string;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+};
+
+/**
  * RatingBucketView
  */
 export type RatingBucketView = {
@@ -5119,7 +6270,7 @@ export type RefundStatusName = 'pending' | 'processed' | 'failed';
  * RegenerateRequest
  */
 export type RegenerateRequest = {
-    instructions: Instructions;
+    instructions: MotionileModulesGenerationSchemasInstructions;
 };
 
 /**
@@ -5482,7 +6633,7 @@ export type RevenueDayTotalsResponse = {
  * ReviseRequest
  */
 export type ReviseRequest = {
-    instructions: Instructions;
+    instructions: MotionileModulesGenerationSchemasInstructions;
     options?: JobOptionsOverrides | null;
     /**
      * Sceneids
@@ -5634,6 +6785,67 @@ export type SceneIdentifier = string;
 export type SearchText = string;
 
 /**
+ * SelectionCandidateView
+ */
+export type SelectionCandidateView = {
+    /**
+     * Accounttype
+     */
+    accountType?: string | null;
+    /**
+     * Avatarurl
+     */
+    avatarUrl?: string | null;
+    /**
+     * Displayname
+     */
+    displayName?: string | null;
+    /**
+     * Externalaccountid
+     */
+    externalAccountId: string;
+    /**
+     * Handle
+     */
+    handle?: string | null;
+};
+
+/**
+ * SelectionChoiceRequest
+ */
+export type SelectionChoiceRequest = {
+    /**
+     * Externalaccountids
+     */
+    externalAccountIds: Array<ExternalAccountId>;
+};
+
+/**
+ * SelectionResultView
+ */
+export type SelectionResultView = {
+    /**
+     * Accounts
+     */
+    accounts: Array<AccountView>;
+};
+
+/**
+ * SelectionView
+ */
+export type SelectionView = {
+    /**
+     * Candidates
+     */
+    candidates: Array<SelectionCandidateView>;
+    platform: Platform;
+    /**
+     * Selectionid
+     */
+    selectionId: string;
+};
+
+/**
  * SessionResponse
  */
 export type SessionResponse = {
@@ -5714,6 +6926,8 @@ export type SessionsResponse = {
      */
     nextCursor?: string | null;
 };
+
+export type SettingName = string;
 
 /**
  * SettingResponse
@@ -6102,8 +7316,6 @@ export type SourcePreview = {
  */
 export type SourceStatus = 'pending' | 'ingesting' | 'ready' | 'failed';
 
-export type SourceUrl = string;
-
 /**
  * SourceView
  */
@@ -6163,6 +7375,24 @@ export type SourceView = {
     uri: string | null;
 };
 
+/**
+ * SpecMetadata
+ */
+export type SpecMetadata = {
+    /**
+     * Notes
+     */
+    notes?: Array<string>;
+    /**
+     * Sourceurls
+     */
+    sourceUrls: Array<MotionileModulesPublishingSpecModelSourceUrl>;
+    /**
+     * Verifiedon
+     */
+    verifiedOn: string;
+};
+
 export type Stage = string;
 
 /**
@@ -6181,6 +7411,36 @@ export type StageDurationView = {
 };
 
 export type StatementVersion = string;
+
+/**
+ * StatisticsView
+ */
+export type StatisticsView = {
+    /**
+     * Days
+     */
+    days: number;
+    /**
+     * Platforms
+     */
+    platforms: Array<PlatformStatistics>;
+    /**
+     * Since
+     */
+    since: string;
+    /**
+     * Totalcreditscharged
+     */
+    totalCreditsCharged: number;
+    /**
+     * Totalcreditsuncollected
+     */
+    totalCreditsUncollected: number;
+    /**
+     * Totaltargets
+     */
+    totalTargets: number;
+};
 
 /**
  * Storyboard
@@ -6573,6 +7833,212 @@ export type TagCountView = {
     tag: string;
 };
 
+export type TargetCaption = string;
+
+/**
+ * TargetEstimateView
+ */
+export type TargetEstimateView = {
+    aspect: Aspect;
+    /**
+     * Heldcredits
+     */
+    heldCredits: number;
+    /**
+     * Needsrender
+     */
+    needsRender: boolean;
+    platform: Platform;
+    /**
+     * Platformcredits
+     */
+    platformCredits: number;
+    /**
+     * Renditioncredits
+     */
+    renditionCredits: number;
+    /**
+     * Targetid
+     */
+    targetId: string;
+    /**
+     * Totalcredits
+     */
+    totalCredits: number;
+};
+
+/**
+ * TargetInput
+ */
+export type TargetInput = {
+    /**
+     * Accountid
+     */
+    accountId: string;
+    article?: ArticleBody;
+    aspect?: Aspect | null;
+    caption?: TargetCaption | null;
+    /**
+     * Hashtags
+     */
+    hashtags?: Array<Hashtag>;
+    settings?: TargetSettings;
+    title?: TargetTitle | null;
+};
+
+/**
+ * TargetResolution
+ */
+export type TargetResolution = 'fetch_status' | 'user_marked_published' | 'user_retried';
+
+/**
+ * TargetResolveRequest
+ */
+export type TargetResolveRequest = {
+    /**
+     * Outcome
+     */
+    outcome: 'published' | 'retry';
+    /**
+     * Url
+     */
+    url?: string | null;
+};
+
+export type TargetSettings = {
+    [key: string]: JsonValue;
+};
+
+/**
+ * TargetStatus
+ */
+export type TargetStatus = 'pending' | 'uploading' | 'publishing' | 'published' | 'unknown' | 'failed' | 'cancelled';
+
+export type TargetTitle = string;
+
+/**
+ * TargetValidationView
+ */
+export type TargetValidationView = {
+    /**
+     * Issues
+     */
+    issues: Array<ValidationIssueView>;
+    platform: Platform;
+    /**
+     * Targetid
+     */
+    targetId: string;
+    /**
+     * Valid
+     */
+    valid: boolean;
+};
+
+/**
+ * TargetView
+ */
+export type TargetView = {
+    account?: AccountSummaryView | null;
+    /**
+     * Accountid
+     */
+    accountId: string;
+    /**
+     * Article
+     */
+    article?: {
+        [key: string]: JsonValue;
+    } | null;
+    aspect: Aspect;
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Caption
+     */
+    caption?: string | null;
+    /**
+     * Creditscharged
+     */
+    creditsCharged: number;
+    /**
+     * Creditsreserved
+     */
+    creditsReserved: number;
+    /**
+     * Dependson
+     */
+    dependsOn: Array<string>;
+    errorClass?: ErrorClass | null;
+    /**
+     * Externalpostid
+     */
+    externalPostId?: string | null;
+    /**
+     * Externalurl
+     */
+    externalUrl?: string | null;
+    /**
+     * Hashtags
+     */
+    hashtags: Array<string>;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Lasterror
+     */
+    lastError?: string | null;
+    /**
+     * Lasterrorcode
+     */
+    lastErrorCode?: string | null;
+    /**
+     * Nextattemptat
+     */
+    nextAttemptAt?: string | null;
+    platform: Platform;
+    /**
+     * Publishedat
+     */
+    publishedAt?: string | null;
+    /**
+     * Reconcileattempts
+     */
+    reconcileAttempts: number;
+    /**
+     * Renditionid
+     */
+    renditionId?: string | null;
+    resolution?: TargetResolution | null;
+    /**
+     * Settings
+     */
+    settings: {
+        [key: string]: JsonValue;
+    };
+    /**
+     * Stage
+     */
+    stage?: string | null;
+    status: TargetStatus;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Unknownsince
+     */
+    unknownSince?: string | null;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
+};
+
 /**
  * TemplateList
  */
@@ -6606,7 +8072,49 @@ export type TemplateView = {
     versionCount: number;
 };
 
+/**
+ * TikTokCreatorView
+ */
+export type TikTokCreatorView = {
+    /**
+     * Avatarurl
+     */
+    avatarUrl?: string | null;
+    /**
+     * Commentdisabled
+     */
+    commentDisabled: boolean;
+    /**
+     * Duetdisabled
+     */
+    duetDisabled: boolean;
+    /**
+     * Maxvideopostdurationsec
+     */
+    maxVideoPostDurationSec?: number | null;
+    /**
+     * Nickname
+     */
+    nickname?: string | null;
+    /**
+     * Privacyleveloptions
+     */
+    privacyLevelOptions: Array<string>;
+    /**
+     * Stitchdisabled
+     */
+    stitchDisabled: boolean;
+    /**
+     * Username
+     */
+    username?: string | null;
+};
+
+export type TimeZoneName = string;
+
 export type Title = string;
+
+export type Tone = string;
 
 /**
  * TopicDetailResponse
@@ -7392,6 +8900,28 @@ export type ValidationError = {
 };
 
 /**
+ * ValidationIssueView
+ */
+export type ValidationIssueView = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Field
+     */
+    field?: string | null;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Severity
+     */
+    severity?: 'error' | 'warning';
+};
+
+/**
  * ValidationReportView
  */
 export type ValidationReportView = {
@@ -7418,7 +8948,27 @@ export type ValidationReportView = {
     warnings: Array<FindingView>;
 };
 
+/**
+ * ValidationView
+ */
+export type ValidationView = {
+    /**
+     * Issues
+     */
+    issues: Array<ValidationIssueView>;
+    /**
+     * Targets
+     */
+    targets: Array<TargetValidationView>;
+    /**
+     * Valid
+     */
+    valid: boolean;
+};
+
 export type VariableName = string;
+
+export type Variant = string;
 
 /**
  * VerificationProblem
@@ -7752,6 +9302,18 @@ export type WebhookReprocessResponse = {
 
 export type WebhookStatusName = 'received' | 'processing' | 'processed' | 'failed' | 'ignored';
 
+export type MotionileModulesGenerationSchemasInstructions = string;
+
+export type MotionileModulesKnowledgeSchemasSourceUrl = string;
+
+export type MotionileModulesPublishingCaptionsSchemasInstructions = string;
+
+export type MotionileModulesPublishingSpecModelSourceUrl = string;
+
+export type ArticleBodyWritable = {
+    [key: string]: JsonValue;
+} | null;
+
 export type AspectChoiceWritable = Array<AspectName>;
 
 /**
@@ -7836,6 +9398,10 @@ export type ResetPasswordRequestWritable = {
      * Newpassword
      */
     newPassword: string;
+};
+
+export type TargetSettingsWritable = {
+    [key: string]: JsonValue;
 };
 
 /**
@@ -11824,6 +13390,350 @@ export type AdminPromptsActivatePromptVersionResponses = {
 };
 
 export type AdminPromptsActivatePromptVersionResponse = AdminPromptsActivatePromptVersionResponses[keyof AdminPromptsActivatePromptVersionResponses];
+
+export type AdminPublishingListMonitoredPublicationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Status
+         */
+        status?: PublicationStatus | null;
+        /**
+         * Platform
+         */
+        platform?: Platform | null;
+        /**
+         * Problem
+         */
+        problem?: 'failed' | 'unknown' | null;
+        /**
+         * Userid
+         */
+        userId?: string | null;
+    };
+    url: '/v1/admin/publishing/publications';
+};
+
+export type AdminPublishingListMonitoredPublicationsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminPublishingListMonitoredPublicationsError = AdminPublishingListMonitoredPublicationsErrors[keyof AdminPublishingListMonitoredPublicationsErrors];
+
+export type AdminPublishingListMonitoredPublicationsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminPublicationPage;
+};
+
+export type AdminPublishingListMonitoredPublicationsResponse = AdminPublishingListMonitoredPublicationsResponses[keyof AdminPublishingListMonitoredPublicationsResponses];
+
+export type AdminPublishingGetMonitoredPublicationData = {
+    body?: never;
+    path: {
+        /**
+         * Publication Id
+         */
+        publication_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/publishing/publications/{publication_id}';
+};
+
+export type AdminPublishingGetMonitoredPublicationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminPublishingGetMonitoredPublicationError = AdminPublishingGetMonitoredPublicationErrors[keyof AdminPublishingGetMonitoredPublicationErrors];
+
+export type AdminPublishingGetMonitoredPublicationResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminPublicationView;
+};
+
+export type AdminPublishingGetMonitoredPublicationResponse = AdminPublishingGetMonitoredPublicationResponses[keyof AdminPublishingGetMonitoredPublicationResponses];
+
+export type AdminPublishingListPlatformSpecsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/publishing/specs';
+};
+
+export type AdminPublishingListPlatformSpecsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminPublishingListPlatformSpecsError = AdminPublishingListPlatformSpecsErrors[keyof AdminPublishingListPlatformSpecsErrors];
+
+export type AdminPublishingListPlatformSpecsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformSpecList;
+};
+
+export type AdminPublishingListPlatformSpecsResponse = AdminPublishingListPlatformSpecsResponses[keyof AdminPublishingListPlatformSpecsResponses];
+
+export type AdminPublishingUpdatePlatformSpecData = {
+    body: PlatformSpecUpdateRequest;
+    path: {
+        platform: Platform;
+    };
+    query?: never;
+    url: '/v1/admin/publishing/specs/{platform}';
+};
+
+export type AdminPublishingUpdatePlatformSpecErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminPublishingUpdatePlatformSpecError = AdminPublishingUpdatePlatformSpecErrors[keyof AdminPublishingUpdatePlatformSpecErrors];
+
+export type AdminPublishingUpdatePlatformSpecResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformSpecView;
+};
+
+export type AdminPublishingUpdatePlatformSpecResponse = AdminPublishingUpdatePlatformSpecResponses[keyof AdminPublishingUpdatePlatformSpecResponses];
+
+export type AdminPublishingPublishingStatisticsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Days
+         */
+        days?: number;
+    };
+    url: '/v1/admin/publishing/statistics';
+};
+
+export type AdminPublishingPublishingStatisticsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminPublishingPublishingStatisticsError = AdminPublishingPublishingStatisticsErrors[keyof AdminPublishingPublishingStatisticsErrors];
+
+export type AdminPublishingPublishingStatisticsResponses = {
+    /**
+     * Successful Response
+     */
+    200: StatisticsView;
+};
+
+export type AdminPublishingPublishingStatisticsResponse = AdminPublishingPublishingStatisticsResponses[keyof AdminPublishingPublishingStatisticsResponses];
+
+export type AdminPublishingReprocessPublicationTargetData = {
+    body?: never;
+    path: {
+        /**
+         * Target Id
+         */
+        target_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/publishing/targets/{target_id}/reprocess';
+};
+
+export type AdminPublishingReprocessPublicationTargetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminPublishingReprocessPublicationTargetError = AdminPublishingReprocessPublicationTargetErrors[keyof AdminPublishingReprocessPublicationTargetErrors];
+
+export type AdminPublishingReprocessPublicationTargetResponses = {
+    /**
+     * Successful Response
+     */
+    202: AdminTargetView;
+};
+
+export type AdminPublishingReprocessPublicationTargetResponse = AdminPublishingReprocessPublicationTargetResponses[keyof AdminPublishingReprocessPublicationTargetResponses];
 
 export type AdminRenderTestbedCreateTestbedRenderData = {
     body: {
@@ -17642,6 +19552,1511 @@ export type MemoryRejectMemoryResponses = {
 };
 
 export type MemoryRejectMemoryResponse = MemoryRejectMemoryResponses[keyof MemoryRejectMemoryResponses];
+
+export type PublicationsListPublicationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Status
+         */
+        status?: PublicationStatus | null;
+        /**
+         * Jobid
+         */
+        jobId?: string | null;
+    };
+    url: '/v1/publications';
+};
+
+export type PublicationsListPublicationsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublicationsListPublicationsError = PublicationsListPublicationsErrors[keyof PublicationsListPublicationsErrors];
+
+export type PublicationsListPublicationsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PublicationPage;
+};
+
+export type PublicationsListPublicationsResponse = PublicationsListPublicationsResponses[keyof PublicationsListPublicationsResponses];
+
+export type PublicationsCreatePublicationData = {
+    body: PublicationCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/publications';
+};
+
+export type PublicationsCreatePublicationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublicationsCreatePublicationError = PublicationsCreatePublicationErrors[keyof PublicationsCreatePublicationErrors];
+
+export type PublicationsCreatePublicationResponses = {
+    /**
+     * Successful Response
+     */
+    201: PublicationView;
+};
+
+export type PublicationsCreatePublicationResponse = PublicationsCreatePublicationResponses[keyof PublicationsCreatePublicationResponses];
+
+export type PublicationsGetPublicationData = {
+    body?: never;
+    path: {
+        /**
+         * Publication Id
+         */
+        publication_id: string;
+    };
+    query?: never;
+    url: '/v1/publications/{publication_id}';
+};
+
+export type PublicationsGetPublicationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublicationsGetPublicationError = PublicationsGetPublicationErrors[keyof PublicationsGetPublicationErrors];
+
+export type PublicationsGetPublicationResponses = {
+    /**
+     * Successful Response
+     */
+    200: PublicationView;
+};
+
+export type PublicationsGetPublicationResponse = PublicationsGetPublicationResponses[keyof PublicationsGetPublicationResponses];
+
+export type PublicationsUpdatePublicationData = {
+    body: PublicationUpdateRequest;
+    path: {
+        /**
+         * Publication Id
+         */
+        publication_id: string;
+    };
+    query?: never;
+    url: '/v1/publications/{publication_id}';
+};
+
+export type PublicationsUpdatePublicationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublicationsUpdatePublicationError = PublicationsUpdatePublicationErrors[keyof PublicationsUpdatePublicationErrors];
+
+export type PublicationsUpdatePublicationResponses = {
+    /**
+     * Successful Response
+     */
+    200: PublicationView;
+};
+
+export type PublicationsUpdatePublicationResponse = PublicationsUpdatePublicationResponses[keyof PublicationsUpdatePublicationResponses];
+
+export type PublicationsCancelPublicationData = {
+    body?: never;
+    path: {
+        /**
+         * Publication Id
+         */
+        publication_id: string;
+    };
+    query?: never;
+    url: '/v1/publications/{publication_id}/cancel';
+};
+
+export type PublicationsCancelPublicationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublicationsCancelPublicationError = PublicationsCancelPublicationErrors[keyof PublicationsCancelPublicationErrors];
+
+export type PublicationsCancelPublicationResponses = {
+    /**
+     * Successful Response
+     */
+    200: PublicationView;
+};
+
+export type PublicationsCancelPublicationResponse = PublicationsCancelPublicationResponses[keyof PublicationsCancelPublicationResponses];
+
+export type PublicationsEstimatePublicationData = {
+    body?: never;
+    path: {
+        /**
+         * Publication Id
+         */
+        publication_id: string;
+    };
+    query?: never;
+    url: '/v1/publications/{publication_id}/estimate';
+};
+
+export type PublicationsEstimatePublicationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublicationsEstimatePublicationError = PublicationsEstimatePublicationErrors[keyof PublicationsEstimatePublicationErrors];
+
+export type PublicationsEstimatePublicationResponses = {
+    /**
+     * Successful Response
+     */
+    200: PublicationEstimateView;
+};
+
+export type PublicationsEstimatePublicationResponse = PublicationsEstimatePublicationResponses[keyof PublicationsEstimatePublicationResponses];
+
+export type PublicationsFollowPublicationEventsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Last-Event-Id
+         */
+        'Last-Event-ID'?: string | null;
+    };
+    path: {
+        /**
+         * Publication Id
+         */
+        publication_id: string;
+    };
+    query?: never;
+    url: '/v1/publications/{publication_id}/events';
+};
+
+export type PublicationsFollowPublicationEventsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublicationsFollowPublicationEventsError = PublicationsFollowPublicationEventsErrors[keyof PublicationsFollowPublicationEventsErrors];
+
+export type PublicationsFollowPublicationEventsResponses = {
+    /**
+     * Server-sent events
+     */
+    200: string;
+};
+
+export type PublicationsFollowPublicationEventsResponse = PublicationsFollowPublicationEventsResponses[keyof PublicationsFollowPublicationEventsResponses];
+
+export type PublicationsPublishPublicationData = {
+    body?: never;
+    path: {
+        /**
+         * Publication Id
+         */
+        publication_id: string;
+    };
+    query?: never;
+    url: '/v1/publications/{publication_id}/publish';
+};
+
+export type PublicationsPublishPublicationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Payment Required
+     */
+    402: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublicationsPublishPublicationError = PublicationsPublishPublicationErrors[keyof PublicationsPublishPublicationErrors];
+
+export type PublicationsPublishPublicationResponses = {
+    /**
+     * Successful Response
+     */
+    202: PublicationView;
+};
+
+export type PublicationsPublishPublicationResponse = PublicationsPublishPublicationResponses[keyof PublicationsPublishPublicationResponses];
+
+export type PublicationsResolvePublicationTargetData = {
+    body: TargetResolveRequest;
+    path: {
+        /**
+         * Publication Id
+         */
+        publication_id: string;
+        /**
+         * Target Id
+         */
+        target_id: string;
+    };
+    query?: never;
+    url: '/v1/publications/{publication_id}/targets/{target_id}/resolve';
+};
+
+export type PublicationsResolvePublicationTargetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Payment Required
+     */
+    402: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublicationsResolvePublicationTargetError = PublicationsResolvePublicationTargetErrors[keyof PublicationsResolvePublicationTargetErrors];
+
+export type PublicationsResolvePublicationTargetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PublicationView;
+};
+
+export type PublicationsResolvePublicationTargetResponse = PublicationsResolvePublicationTargetResponses[keyof PublicationsResolvePublicationTargetResponses];
+
+export type PublicationsRetryPublicationTargetData = {
+    body?: never;
+    path: {
+        /**
+         * Publication Id
+         */
+        publication_id: string;
+        /**
+         * Target Id
+         */
+        target_id: string;
+    };
+    query?: never;
+    url: '/v1/publications/{publication_id}/targets/{target_id}/retry';
+};
+
+export type PublicationsRetryPublicationTargetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Payment Required
+     */
+    402: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublicationsRetryPublicationTargetError = PublicationsRetryPublicationTargetErrors[keyof PublicationsRetryPublicationTargetErrors];
+
+export type PublicationsRetryPublicationTargetResponses = {
+    /**
+     * Successful Response
+     */
+    202: PublicationView;
+};
+
+export type PublicationsRetryPublicationTargetResponse = PublicationsRetryPublicationTargetResponses[keyof PublicationsRetryPublicationTargetResponses];
+
+export type PublicationsValidatePublicationData = {
+    body?: never;
+    path: {
+        /**
+         * Publication Id
+         */
+        publication_id: string;
+    };
+    query?: never;
+    url: '/v1/publications/{publication_id}/validate';
+};
+
+export type PublicationsValidatePublicationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublicationsValidatePublicationError = PublicationsValidatePublicationErrors[keyof PublicationsValidatePublicationErrors];
+
+export type PublicationsValidatePublicationResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValidationView;
+};
+
+export type PublicationsValidatePublicationResponse = PublicationsValidatePublicationResponses[keyof PublicationsValidatePublicationResponses];
+
+export type PublishingListAccountsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Includedisconnected
+         */
+        includeDisconnected?: boolean;
+    };
+    url: '/v1/publishing/accounts';
+};
+
+export type PublishingListAccountsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingListAccountsError = PublishingListAccountsErrors[keyof PublishingListAccountsErrors];
+
+export type PublishingListAccountsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AccountPage;
+};
+
+export type PublishingListAccountsResponse = PublishingListAccountsResponses[keyof PublishingListAccountsResponses];
+
+export type PublishingConnectAccountWithKeyData = {
+    body: ConnectWithKeyRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/publishing/accounts';
+};
+
+export type PublishingConnectAccountWithKeyErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Bad Gateway
+     */
+    502: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingConnectAccountWithKeyError = PublishingConnectAccountWithKeyErrors[keyof PublishingConnectAccountWithKeyErrors];
+
+export type PublishingConnectAccountWithKeyResponses = {
+    /**
+     * Successful Response
+     */
+    201: AccountView;
+};
+
+export type PublishingConnectAccountWithKeyResponse = PublishingConnectAccountWithKeyResponses[keyof PublishingConnectAccountWithKeyResponses];
+
+export type PublishingDisconnectAccountData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/v1/publishing/accounts/{account_id}';
+};
+
+export type PublishingDisconnectAccountErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingDisconnectAccountError = PublishingDisconnectAccountErrors[keyof PublishingDisconnectAccountErrors];
+
+export type PublishingDisconnectAccountResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type PublishingDisconnectAccountResponse = PublishingDisconnectAccountResponses[keyof PublishingDisconnectAccountResponses];
+
+export type PublishingReadAccountLimitsData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/v1/publishing/accounts/{account_id}/limits';
+};
+
+export type PublishingReadAccountLimitsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Bad Gateway
+     */
+    502: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingReadAccountLimitsError = PublishingReadAccountLimitsErrors[keyof PublishingReadAccountLimitsErrors];
+
+export type PublishingReadAccountLimitsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AccountLimitsView;
+};
+
+export type PublishingReadAccountLimitsResponse = PublishingReadAccountLimitsResponses[keyof PublishingReadAccountLimitsResponses];
+
+export type PublishingValidateAccountData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/v1/publishing/accounts/{account_id}/validate';
+};
+
+export type PublishingValidateAccountErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Bad Gateway
+     */
+    502: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingValidateAccountError = PublishingValidateAccountErrors[keyof PublishingValidateAccountErrors];
+
+export type PublishingValidateAccountResponses = {
+    /**
+     * Successful Response
+     */
+    200: AccountView;
+};
+
+export type PublishingValidateAccountResponse = PublishingValidateAccountResponses[keyof PublishingValidateAccountResponses];
+
+export type PublishingGenerateArticleData = {
+    body: ArticleGenerateRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/publishing/articles';
+};
+
+export type PublishingGenerateArticleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingGenerateArticleError = PublishingGenerateArticleErrors[keyof PublishingGenerateArticleErrors];
+
+export type PublishingGenerateArticleResponses = {
+    /**
+     * Successful Response
+     */
+    200: ArticleDraftView;
+};
+
+export type PublishingGenerateArticleResponse = PublishingGenerateArticleResponses[keyof PublishingGenerateArticleResponses];
+
+export type PublishingRenderArticleData = {
+    body: ArticleRenderRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/publishing/articles/render';
+};
+
+export type PublishingRenderArticleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingRenderArticleError = PublishingRenderArticleErrors[keyof PublishingRenderArticleErrors];
+
+export type PublishingRenderArticleResponses = {
+    /**
+     * Successful Response
+     */
+    200: ArticleHtmlView;
+};
+
+export type PublishingRenderArticleResponse = PublishingRenderArticleResponses[keyof PublishingRenderArticleResponses];
+
+export type CallbacksReadDeletionStatusData = {
+    body?: never;
+    path: {
+        /**
+         * Confirmation Code
+         */
+        confirmation_code: string;
+    };
+    query?: never;
+    url: '/v1/publishing/callbacks/data-deletion/{confirmation_code}';
+};
+
+export type CallbacksReadDeletionStatusErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type CallbacksReadDeletionStatusError = CallbacksReadDeletionStatusErrors[keyof CallbacksReadDeletionStatusErrors];
+
+export type CallbacksReadDeletionStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeletionStatusView;
+};
+
+export type CallbacksReadDeletionStatusResponse = CallbacksReadDeletionStatusResponses[keyof CallbacksReadDeletionStatusResponses];
+
+export type CallbacksReceiveMetaDataDeletionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/publishing/callbacks/meta/data-deletion';
+};
+
+export type CallbacksReceiveMetaDataDeletionErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type CallbacksReceiveMetaDataDeletionError = CallbacksReceiveMetaDataDeletionErrors[keyof CallbacksReceiveMetaDataDeletionErrors];
+
+export type CallbacksReceiveMetaDataDeletionResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeletionReceiptView;
+};
+
+export type CallbacksReceiveMetaDataDeletionResponse = CallbacksReceiveMetaDataDeletionResponses[keyof CallbacksReceiveMetaDataDeletionResponses];
+
+export type CallbacksReceiveMetaDeauthorizationData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/publishing/callbacks/meta/deauthorize';
+};
+
+export type CallbacksReceiveMetaDeauthorizationErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type CallbacksReceiveMetaDeauthorizationError = CallbacksReceiveMetaDeauthorizationErrors[keyof CallbacksReceiveMetaDeauthorizationErrors];
+
+export type CallbacksReceiveMetaDeauthorizationResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeauthorizationReceipt;
+};
+
+export type CallbacksReceiveMetaDeauthorizationResponse = CallbacksReceiveMetaDeauthorizationResponses[keyof CallbacksReceiveMetaDeauthorizationResponses];
+
+export type CallbacksReceiveThreadsDeleteData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/publishing/callbacks/threads/delete';
+};
+
+export type CallbacksReceiveThreadsDeleteErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type CallbacksReceiveThreadsDeleteError = CallbacksReceiveThreadsDeleteErrors[keyof CallbacksReceiveThreadsDeleteErrors];
+
+export type CallbacksReceiveThreadsDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeletionReceiptView;
+};
+
+export type CallbacksReceiveThreadsDeleteResponse = CallbacksReceiveThreadsDeleteResponses[keyof CallbacksReceiveThreadsDeleteResponses];
+
+export type CallbacksReceiveThreadsUninstallData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/publishing/callbacks/threads/uninstall';
+};
+
+export type CallbacksReceiveThreadsUninstallErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type CallbacksReceiveThreadsUninstallError = CallbacksReceiveThreadsUninstallErrors[keyof CallbacksReceiveThreadsUninstallErrors];
+
+export type CallbacksReceiveThreadsUninstallResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeauthorizationReceipt;
+};
+
+export type CallbacksReceiveThreadsUninstallResponse = CallbacksReceiveThreadsUninstallResponses[keyof CallbacksReceiveThreadsUninstallResponses];
+
+export type PublishingGenerateCaptionData = {
+    body: CaptionGenerateRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/publishing/captions';
+};
+
+export type PublishingGenerateCaptionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingGenerateCaptionError = PublishingGenerateCaptionErrors[keyof PublishingGenerateCaptionErrors];
+
+export type PublishingGenerateCaptionResponses = {
+    /**
+     * Successful Response
+     */
+    200: CaptionDraftView;
+};
+
+export type PublishingGenerateCaptionResponse = PublishingGenerateCaptionResponses[keyof PublishingGenerateCaptionResponses];
+
+export type PublishingListConnectionFormsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/publishing/connection-forms';
+};
+
+export type PublishingListConnectionFormsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingListConnectionFormsError = PublishingListConnectionFormsErrors[keyof PublishingListConnectionFormsErrors];
+
+export type PublishingListConnectionFormsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformConnectionList;
+};
+
+export type PublishingListConnectionFormsResponse = PublishingListConnectionFormsResponses[keyof PublishingListConnectionFormsResponses];
+
+export type PublishingFinishOauthConnectionData = {
+    body?: never;
+    path: {
+        platform: Platform;
+    };
+    query?: {
+        /**
+         * Code
+         */
+        code?: string | null;
+        /**
+         * State
+         */
+        state?: string | null;
+        /**
+         * Error
+         */
+        error?: string | null;
+    };
+    url: '/v1/publishing/oauth/{platform}/callback';
+};
+
+export type PublishingFinishOauthConnectionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingFinishOauthConnectionError = PublishingFinishOauthConnectionErrors[keyof PublishingFinishOauthConnectionErrors];
+
+export type PublishingStartOauthConnectionData = {
+    body: OAuthStartRequest;
+    path: {
+        platform: Platform;
+    };
+    query?: never;
+    url: '/v1/publishing/oauth/{platform}/start';
+};
+
+export type PublishingStartOauthConnectionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingStartOauthConnectionError = PublishingStartOauthConnectionErrors[keyof PublishingStartOauthConnectionErrors];
+
+export type PublishingStartOauthConnectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: OAuthStartView;
+};
+
+export type PublishingStartOauthConnectionResponse = PublishingStartOauthConnectionResponses[keyof PublishingStartOauthConnectionResponses];
+
+export type PublishingListPlatformsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/publishing/platforms';
+};
+
+export type PublishingListPlatformsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingListPlatformsError = PublishingListPlatformsErrors[keyof PublishingListPlatformsErrors];
+
+export type PublishingListPlatformsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformListView;
+};
+
+export type PublishingListPlatformsResponse = PublishingListPlatformsResponses[keyof PublishingListPlatformsResponses];
+
+export type PublishingGetConnectionSelectionData = {
+    body?: never;
+    path: {
+        /**
+         * Selection Id
+         */
+        selection_id: string;
+    };
+    query?: never;
+    url: '/v1/publishing/selections/{selection_id}';
+};
+
+export type PublishingGetConnectionSelectionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingGetConnectionSelectionError = PublishingGetConnectionSelectionErrors[keyof PublishingGetConnectionSelectionErrors];
+
+export type PublishingGetConnectionSelectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: SelectionView;
+};
+
+export type PublishingGetConnectionSelectionResponse = PublishingGetConnectionSelectionResponses[keyof PublishingGetConnectionSelectionResponses];
+
+export type PublishingChooseConnectionAccountsData = {
+    body: SelectionChoiceRequest;
+    path: {
+        /**
+         * Selection Id
+         */
+        selection_id: string;
+    };
+    query?: never;
+    url: '/v1/publishing/selections/{selection_id}';
+};
+
+export type PublishingChooseConnectionAccountsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type PublishingChooseConnectionAccountsError = PublishingChooseConnectionAccountsErrors[keyof PublishingChooseConnectionAccountsErrors];
+
+export type PublishingChooseConnectionAccountsResponses = {
+    /**
+     * Successful Response
+     */
+    201: SelectionResultView;
+};
+
+export type PublishingChooseConnectionAccountsResponse = PublishingChooseConnectionAccountsResponses[keyof PublishingChooseConnectionAccountsResponses];
 
 export type RendersGetRenderData = {
     body?: never;

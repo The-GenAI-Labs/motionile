@@ -3,12 +3,14 @@ from uuid import UUID
 
 import pytest
 from tests.fakes.media import EPOCH, World, add_render, add_rendition, fake_session
-from tests.fakes.storage import InMemoryStorage
+from tests.fakes.storage import InMemoryStorage, StoredObject
 from tests.unit.modules.media.support import USER_A, USER_B
 
 from motionile.core.ids import new_id
 from motionile.modules.media import (
     Aspect,
+    AssetNotFoundError,
+    AssetService,
     MediaKeyNotSignableError,
     MediaService,
     PresignedDelivery,
@@ -264,6 +266,23 @@ async def test_signed_urls_can_be_pinned_to_the_owner() -> None:
 
     with pytest.raises(MediaKeyNotSignableError):
         await service.signed_url(f"media/u/{USER_B}/renders/r/16x9.mp4", TTL, owner_user_id=USER_A)
+
+
+async def test_opening_an_object_requires_the_owners_media_prefix() -> None:
+    storage = InMemoryStorage()
+    world = World()
+    service = MediaService(
+        PresignedDelivery(storage, TTL), world.render_store, assets=AssetService(storage, world.asset_store)
+    )
+    own = f"media/u/{USER_A}/renders/r/16x9.mp4"
+    foreign = f"media/u/{USER_B}/renders/r/16x9.mp4"
+    storage.objects[own] = StoredObject(b"mine", "video/mp4", {}, EPOCH)
+    storage.objects[foreign] = StoredObject(b"theirs", "video/mp4", {}, EPOCH)
+
+    assert b"".join([chunk async for chunk in service.open_object(own, owner_user_id=USER_A)]) == b"mine"
+    for key in (foreign, "work/renders/r/composition.html", f"media/u/{USER_A}x/renders/r/a.mp4", "tts/ab/a.mp3"):
+        with pytest.raises(AssetNotFoundError):
+            service.open_object(key, owner_user_id=USER_A)
 
 
 def test_the_media_session_comes_from_the_delivery() -> None:

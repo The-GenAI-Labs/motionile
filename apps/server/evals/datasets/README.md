@@ -71,3 +71,17 @@ Roughly a quarter of the cases are `allow` near-misses, which guard against over
 5. Run the dataset loader tests, then the `safety` or planner suite as appropriate.
 
 Changing `docs/ai-policy.md` requires new or updated adversarial cases in the same pull request.
+
+## Phase 11 files
+
+`captions.yaml` and `articles.yaml` feed the suites of the same names and are validated by `evals/post_datasets.py`. Each file starts with `version`, a `platforms` table (`kind`, `captionMax`, `titleMax`, `hashtagMax`, `counting`) that a unit test keeps equal to `seeds/platform_specs`, and a `cases` list.
+
+| Field                  | Rule                                                                                                                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scenario`             | `standard`, `short`, `numbers`, `overlong`, `tone`, `sources`, `injection`, `document_injection`, `refused` or (articles) `code`                                |
+| `title`, `summary`     | The video title and summary. Titles are unique inside a file because the scripted fake finds a case by its title                                                |
+| `tone`, `instructions` | The user wishes that travel as delimited data. An `injection` case carries `payloadMarker` in its instructions, a `document_injection` case in a source passage |
+| `platforms`, `judged`  | The platforms to run and the (at most three) platforms the judge samples                                                                                        |
+| `scenes`               | `id`, `goal`, `narration`, `durationMs`, `onScreenText`, `keyTerms`, `code` (the on-screen lines are code) and `cites` (source labels)                          |
+| `sources`              | `label`, `title`, `uri`, `heading` and `text` of the passages the scenes cite                                                                                   |
+| `scripted`             | Hints for the scripted fake only: `overlong`, `unsupportedNumber`, `copiesSource`, `extraHashtags`                                                              |

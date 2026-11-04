@@ -1,0 +1,40 @@
+revision: 1
+platform: threads
+display_name: Threads
+kind: oauth
+content_kind: video
+aspects:
+  - "9:16"
+min_duration_ms: 0
+max_duration_ms: 300000
+max_size_bytes: 1000000000
+caption_max_chars: 500
+title_max_chars: null
+hashtag_max: 1
+counting_method: characters
+rate_limit_per_hour: 120
+rate_limit_per_day: null
+account_limit_per_day: 250
+required_settings: []
+api_version: v1.0
+metadata:
+  source_urls:
+    - https://developers.facebook.com/documentation/threads/posts.md
+    - https://developers.facebook.com/documentation/threads/get-started/get-access-tokens-and-permissions.md
+    - https://developers.facebook.com/documentation/threads/get-started/long-lived-tokens.md
+    - https://developers.facebook.com/documentation/threads/troubleshooting.md
+    - https://developers.facebook.com/documentation/threads/overview.md
+    - https://developers.facebook.com/documentation/threads/changelog.md
+    - https://developers.facebook.com/documentation/threads/reference/media-retrieval.md
+    - https://developers.facebook.com/documentation/threads/retrieve-and-discover-posts/retrieve-posts.md
+  verified_on: 2026-11-02
+  notes:
+    - Video limits are from the Threads posts guide - MOV or MP4, H.264 or HEVC, AAC, 23 to 60 fps, longer than 0 and at most 300 seconds, at most 1 GB, aspect ratio 0.01 to 10 with 9:16 recommended. Only 9:16 is enabled.
+    - Text is limited to 500 characters and emoji count as their UTF-8 byte length, which counting_method characters understates for emoji-heavy text. A longer text is refused by the platform and classified as a validation error.
+    - Threads accepts one topic tag per post, so hashtag_max is 1 and the provider sends the first hashtag as topic_tag.
+    - The quota is 250 published posts per rolling 24 hours, counted when threads_publish succeeds. The provider reads threads_publishing_limit before scheduling.
+    - The API path version is v1.0 on graph.threads.com. It is independent of the Graph API version of Facebook and Instagram.
+    - Access tokens last 60 days and are refreshed once they are at least 24 hours old. An expired token cannot be refreshed and the account must be reconnected.
+    - threads_basic and threads_content_publish need App Review and the permissions page limits use to business apps and prohibits consumer apps. Confirm the review outcome before enabling the flag.
+    - rate_limit_per_hour is a Motionile throttle, not a Meta limit.
+    - Container status is polled with backoff for about five minutes after an initial wait. The since and until filters of the posts listing take dates, so the provider widens the window by one day and filters by timestamp.

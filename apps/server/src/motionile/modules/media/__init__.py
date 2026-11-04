@@ -150,7 +150,7 @@ from motionile.modules.media.schemas import (
     RenditionListView,
     RenditionView,
 )
-from motionile.modules.media.service import MediaService, SignedRendition
+from motionile.modules.media.service import MediaService, RenditionFile, SignedRendition
 from motionile.modules.media.speech import SpeechResult, SpeechService
 from motionile.modules.media.tasks import defer_composition_check
 from motionile.modules.media.testbed_router import testbed_router as render_testbed_router
@@ -228,6 +228,7 @@ __all__ = [
     "RenderUploadTooLargeError",
     "RenderView",
     "Rendition",
+    "RenditionFile",
     "RenditionListView",
     "RenditionStatus",
     "RenditionView",

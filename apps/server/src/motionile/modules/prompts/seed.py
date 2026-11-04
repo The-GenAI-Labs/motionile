@@ -24,6 +24,8 @@ DESCRIPTIONS: Final[Mapping[str, str]] = {
     "memory.extract": "Proposes durable memories from the text a user wrote while making a video",
     "skills.scan": "Classifies a user-written skill for attempts to hijack the pipeline before it can be used",
     "search.decide": "Decides whether a request needs a web search to be answered with current facts",
+    "captions.generate": "Writes the title, caption and hashtags of a video post for one platform",
+    "article.generate": "Writes the article that accompanies a video for a blogging platform",
 }
 
 

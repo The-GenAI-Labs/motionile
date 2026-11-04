@@ -19,6 +19,23 @@ VOICE_CONSENT_STATEMENT = (
 )
 
 
+PUBLISHING_PLATFORMS = (
+    "youtube",
+    "blogger",
+    "linkedin",
+    "instagram",
+    "facebook",
+    "threads",
+    "x",
+    "tiktok",
+    "devto",
+    "hashnode",
+    "wordpress",
+    "ghost",
+)
+DEFAULT_PUBLISHING_CREDITS = {"x": 2}
+
+
 DOMAIN_PATTERN = r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
 
 
@@ -37,6 +54,19 @@ class SettingDefinition:
     description: str
     public: bool
     check: Callable[[str], None] | None = None
+
+
+def publishing_credit_definitions() -> tuple[SettingDefinition, ...]:
+    return tuple(
+        SettingDefinition(
+            f"publishing.credits.{platform}",
+            {"type": "integer", "minimum": 0, "maximum": 10000},
+            DEFAULT_PUBLISHING_CREDITS.get(platform, 0),
+            f"Credits charged for publishing one video or article to {platform}",
+            True,
+        )
+        for platform in PUBLISHING_PLATFORMS
+    )
 
 
 SETTING_DEFINITIONS = (
@@ -444,6 +474,49 @@ SETTING_DEFINITIONS = (
         {"type": "integer", "minimum": 0, "maximum": 100000000},
         2000000,
         "Spending cap in millionths of a US dollar for the live eval subset that runs on pull requests",
+        False,
+    ),
+    *publishing_credit_definitions(),
+    SettingDefinition(
+        "publishing.max_attempts",
+        {"type": "integer", "minimum": 1, "maximum": 10},
+        4,
+        "Attempts one publication target makes before it fails on transient errors",
+        False,
+    ),
+    SettingDefinition(
+        "publishing.retry_backoff_seconds",
+        {"type": "integer", "minimum": 5, "maximum": 3600},
+        30,
+        "Base delay in seconds of the exponential backoff between transient publishing retries",
+        False,
+    ),
+    SettingDefinition(
+        "publishing.reconcile_delay_seconds",
+        {"type": "integer", "minimum": 30, "maximum": 86400},
+        300,
+        "Seconds between the immediate status check of an unknown target and its second and last automatic check",
+        False,
+    ),
+    SettingDefinition(
+        "publishing.scheduler_enabled",
+        {"type": "boolean"},
+        True,
+        "Whether the dispatcher starts due scheduled publications",
+        False,
+    ),
+    SettingDefinition(
+        "publishing.max_schedule_days",
+        {"type": "integer", "minimum": 1, "maximum": 90},
+        30,
+        "How far ahead a publication may be scheduled",
+        True,
+    ),
+    SettingDefinition(
+        "publishing.token_refresh_lead_minutes",
+        {"type": "integer", "minimum": 5, "maximum": 1440},
+        60,
+        "Minutes before expiry at which the periodic task refreshes an account token",
         False,
     ),
 )

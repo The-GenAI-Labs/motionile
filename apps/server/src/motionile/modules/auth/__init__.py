@@ -1,5 +1,6 @@
 from motionile.modules.auth.dependencies import (
     CurrentPrincipalDep,
+    OAuthPrincipalDep,
     OptionalPrincipalDep,
     RequireRolesDep,
     enforce_csrf,
@@ -20,6 +21,7 @@ __all__ = [
     "FakeGrant",
     "FakeOAuthProvider",
     "OAuthIdentity",
+    "OAuthPrincipalDep",
     "OptionalPrincipalDep",
     "OtpService",
     "ProviderIdentity",

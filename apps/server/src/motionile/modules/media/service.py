@@ -1,4 +1,4 @@
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
@@ -10,11 +10,16 @@ from motionile.modules.audit import AuditContext
 from motionile.modules.media.assets import AssetService
 from motionile.modules.media.delivery import MediaDelivery, MediaSessionGrant
 from motionile.modules.media.domain import Aspect, AssetStatus, RenderSource, RenderStatus, RenditionStatus, is_terminal
-from motionile.modules.media.exceptions import RenderNotFinishedError, RenderNotFoundError
-from motionile.modules.media.keys import render_media_prefix
+from motionile.modules.media.exceptions import (
+    AssetNotFoundError,
+    RenderNotFinishedError,
+    RenderNotFoundError,
+    RenderOptionsInvalidError,
+)
+from motionile.modules.media.keys import render_media_prefix, user_media_prefix
 from motionile.modules.media.models import Asset, Render, Rendition
 from motionile.modules.media.render_commands import RenderCommands
-from motionile.modules.media.render_options import RenderOptions, ResolvedVoice, SceneScript
+from motionile.modules.media.render_options import RenderOptions, ResolvedVoice, SceneScript, UploadNarration
 from motionile.modules.media.render_view import music_track_id, render_view
 from motionile.modules.media.repository import RenderStore, SqlRenderRepository
 from motionile.modules.media.schemas import MusicAttributionView, MusicTrackView, RenderView, RenditionView
@@ -34,6 +39,24 @@ class SignedRendition:
     url: str
     poster_url: str | None
     expires_in: timedelta
+
+
+@dataclass(frozen=True, slots=True)
+class RenditionFile:
+    rendition_id: UUID
+    render_id: UUID
+    aspect: Aspect
+    width: int
+    height: int
+    duration_ms: int | None
+    storage_key: str
+    size_bytes: int
+    content_type: str
+    burned_in_subtitles: bool
+    poster_key: str | None
+    poster_size_bytes: int
+    poster_content_type: str | None
+    subtitles_srt_key: str | None
 
 
 class MediaService:
@@ -168,6 +191,73 @@ class MediaService:
             ),
             expires_in=ttl,
         )
+
+    async def rendition_files(self, session: AsyncSession, user_id: UUID, render_id: UUID) -> list[RenditionFile]:
+        render = await self._owned_render(session, user_id, render_id)
+        store = self._store_factory(session)
+        ready = [item for item in await store.renditions(render.id) if item.status == RenditionStatus.READY.value]
+        asset_ids = {
+            asset_id
+            for asset_id in (
+                render.subtitles_srt_asset_id,
+                *(item.asset_id for item in ready),
+                *(item.poster_jpeg_asset_id for item in ready),
+            )
+            if asset_id is not None
+        }
+        assets = await store.assets_by_ids(user_id, asset_ids)
+        subtitles = assets.get(render.subtitles_srt_asset_id) if render.subtitles_srt_asset_id is not None else None
+        files: list[RenditionFile] = []
+        for item in sorted(ready, key=lambda entry: ASPECT_ORDER.get(Aspect(entry.aspect), len(ASPECT_ORDER))):
+            video = assets.get(item.asset_id) if item.asset_id is not None else None
+            if video is None or video.status != AssetStatus.READY.value:
+                continue
+            poster = assets.get(item.poster_jpeg_asset_id) if item.poster_jpeg_asset_id is not None else None
+            poster_ready = poster is not None and poster.status == AssetStatus.READY.value
+            files.append(
+                RenditionFile(
+                    rendition_id=item.id,
+                    render_id=render.id,
+                    aspect=Aspect(item.aspect),
+                    width=item.width,
+                    height=item.height,
+                    duration_ms=item.duration_ms,
+                    storage_key=video.storage_key,
+                    size_bytes=video.size_bytes,
+                    content_type=video.content_type,
+                    burned_in_subtitles=item.burned_in_subtitles,
+                    poster_key=poster.storage_key if poster is not None and poster_ready else None,
+                    poster_size_bytes=poster.size_bytes if poster is not None and poster_ready else 0,
+                    poster_content_type=poster.content_type if poster is not None and poster_ready else None,
+                    subtitles_srt_key=subtitles.storage_key
+                    if subtitles is not None and subtitles.status == AssetStatus.READY.value
+                    else None,
+                )
+            )
+        return files
+
+    async def render_aspect_variant(
+        self, session: AsyncSession, user_id: UUID, render_id: UUID, aspect: Aspect
+    ) -> RenderView:
+        if self._assets is None:
+            raise RuntimeError("this MediaService was built without an asset service")
+        source = await self._owned_render(session, user_id, render_id)
+        options = RenderOptions.model_validate(source.options)
+        if isinstance(options.narration, UploadNarration):
+            raise RenderOptionsInvalidError(
+                "A render with uploaded narration cannot be rendered again.", code="render_not_repeatable"
+            )
+        composition = await self._assets.get(session, user_id, source.composition_asset_id)
+        html = (await self._assets.read_bytes(composition)).decode("utf-8")
+        variant = options.model_copy(update={"aspects": [aspect]})
+        return await self.create_render(session, user_id, html, variant, RenderSource.JOB)
+
+    def open_object(self, key: str, *, owner_user_id: UUID) -> AsyncIterator[bytes]:
+        if self._assets is None:
+            raise RuntimeError("this MediaService was built without an asset service")
+        if not key.startswith(user_media_prefix(owner_user_id)):
+            raise AssetNotFoundError
+        return self._assets.read_key(key)
 
     async def delete_render(self, session: AsyncSession, user_id: UUID, render_id: UUID) -> None:
         if self._assets is None:

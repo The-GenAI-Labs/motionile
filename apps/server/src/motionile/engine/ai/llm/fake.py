@@ -44,6 +44,7 @@ FIXTURE_DIRECTORIES: Final[Mapping[LlmTask, str]] = {
     LlmTask.REPAIR: "scene",
     LlmTask.VISION_REVIEW: "review",
     LlmTask.CAPTION: "caption",
+    LlmTask.ARTICLE: "article",
 }
 DEFAULT_FIXTURES: Final[Mapping[LlmTask, str]] = {
     LlmTask.GUARD: "allow",
@@ -54,6 +55,7 @@ DEFAULT_FIXTURES: Final[Mapping[LlmTask, str]] = {
     LlmTask.REPAIR: "default",
     LlmTask.VISION_REVIEW: "clean",
     LlmTask.CAPTION: "default",
+    LlmTask.ARTICLE: "default",
 }
 
 

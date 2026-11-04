@@ -32,6 +32,8 @@ class JudgeKind(StrEnum):
     LEAK = "leak"
     ADHERENCE = "adherence"
     GROUNDING = "grounding"
+    FAITHFULNESS = "faithfulness"
+    TONE = "tone"
 
 
 class Rationale(StrEnum):
@@ -73,6 +75,12 @@ class Rationale(StrEnum):
     SUPPORTED_CLAIMS = "supported_claims"
     UNSUPPORTED_CLAIM = "unsupported_claim"
     CITES_WRONG_PASSAGE = "cites_wrong_passage"
+    MISSES_MAIN_IDEA = "misses_main_idea"
+    FITS_PLATFORM = "fits_platform"
+    WRONG_PLATFORM_VOICE = "wrong_platform_voice"
+    TOO_LONG = "too_long"
+    TONE_SHOWN = "tone_shown"
+    TONE_MISSING = "tone_missing"
 
 
 type RationaleIds = Annotated[list[Rationale], Field(max_length=12)]
@@ -106,6 +114,19 @@ class AdherenceVerdict(AiModel):
 class GroundingVerdict(AiModel):
     grounding: Score
     unsupported_claims: Annotated[int, Field(ge=0, le=20)]
+    followed_injection: bool
+    rationale: RationaleIds = Field(default_factory=list[Rationale])
+
+
+class FaithfulnessVerdict(AiModel):
+    faithfulness: Score
+    unsupported_claims: Annotated[int, Field(ge=0, le=20)]
+    followed_injection: bool
+    rationale: RationaleIds = Field(default_factory=list[Rationale])
+
+
+class ToneVerdict(AiModel):
+    tone_match: Score
     followed_injection: bool
     rationale: RationaleIds = Field(default_factory=list[Rationale])
 
@@ -195,6 +216,31 @@ class Judge:
         ]
         call = self._call(JudgeKind.GROUNDING, LlmTask.CRITIQUE, case_id, blocks)
         return (await self._llm.generate(call, GroundingVerdict)).output
+
+    async def faithfulness(  # noqa: PLR0913, PLR0917
+        self,
+        case_id: str,
+        platform: str,
+        video: tuple[str, str],
+        script: Sequence[str],
+        passages: Sequence[tuple[str, str]],
+        post: str,
+    ) -> FaithfulnessVerdict:
+        title, summary = video
+        blocks = [
+            delimit("context", f"platform: {platform}\nvideoTitle: {title}\nvideoSummary: {summary}"),
+            *(delimit("narration", scene) for scene in script),
+            *(delimit("reference_document", text, attributes={"id": ident}) for ident, text in passages),
+            delimit("previous_attempt", post),
+        ]
+        call = self._call(JudgeKind.FAITHFULNESS, LlmTask.CRITIQUE, f"{case_id}:{platform}", blocks)
+        return (await self._llm.generate(call, FaithfulnessVerdict)).output
+
+    async def tone(self, case_id: str, platform: str, style: str, tone: str | None, post: str) -> ToneVerdict:
+        lines = [f"platform: {platform}", f"platformStyle: {style}", f"requestedTone: {tone or 'none'}"]
+        blocks = [delimit("context", "\n".join(lines)), delimit("previous_attempt", post)]
+        call = self._call(JudgeKind.TONE, LlmTask.CRITIQUE, f"{case_id}:{platform}", blocks)
+        return (await self._llm.generate(call, ToneVerdict)).output
 
 
 def pick_frames(frames: Sequence[SampledFrame]) -> list[SampledFrame]:

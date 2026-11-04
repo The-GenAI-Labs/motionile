@@ -135,6 +135,13 @@ main() {
     die "deployment of $tag failed while syncing system skills"
   fi
 
+  log "syncing platform specifications"
+  if ! compose run --rm --no-deps migrate python -m motionile.scripts.seed_platform_specs; then
+    log "platform specification sync failed"
+    roll_back "$tag" "$previous_tag"
+    die "deployment of $tag failed while syncing platform specifications"
+  fi
+
   log "starting services and waiting up to ${WAIT_TIMEOUT_SECONDS}s for health checks"
   if ! start_services || ! wait_until_ready; then
     compose ps --all || true

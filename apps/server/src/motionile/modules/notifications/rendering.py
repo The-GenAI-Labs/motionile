@@ -2,7 +2,13 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
-from motionile.modules.notifications.schemas import BILLING_TEMPLATES, Notification, RenderedEmail, TemplateName
+from motionile.modules.notifications.schemas import (
+    BILLING_TEMPLATES,
+    PUBLISHING_TEMPLATES,
+    Notification,
+    RenderedEmail,
+    TemplateName,
+)
 
 TEMPLATES: dict[TemplateName, tuple[str, str]] = {
     "verify_contact": ("Verify your contact", "Use this code to activate your Motionile account."),
@@ -23,6 +29,14 @@ TEMPLATES: dict[TemplateName, tuple[str, str]] = {
     "account_deletion": ("Confirm account deletion", "Use this code to confirm deletion of your Motionile account."),
     "account_restored": ("Account restored", "Your Motionile account was restored."),
     "data_export_ready": ("Your data export is ready", "Your Motionile data export is ready for 24 hours."),
+    "publication_summary": (
+        "Your publication finished",
+        "Motionile finished publishing your video. The outcome of each platform is listed below.",
+    ),
+    "account_reconnect": (
+        "Reconnect your account",
+        "A connected publishing account needs to be reconnected before Motionile can post to it again.",
+    ),
     "payment_receipt": ("Payment received", "Thank you. We received your payment and added your credits."),
     "subscription_activated": (
         "Subscription active",
@@ -78,7 +92,7 @@ def render_email(notification: Notification) -> RenderedEmail:
         "code": notification.code,
         "link": notification.link,
         "details": detail_rows(notification),
-        "security_notice": notification.template not in BILLING_TEMPLATES,
+        "security_notice": notification.template not in BILLING_TEMPLATES | PUBLISHING_TEMPLATES,
     }
     return RenderedEmail(
         subject=f"{subject} · Motionile",

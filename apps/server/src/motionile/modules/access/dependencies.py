@@ -51,3 +51,5 @@ MusicManageDep = Annotated[Principal, Depends(RequirePermission("music.manage"))
 PromptsManageDep = Annotated[Principal, Depends(RequirePermission("prompts.manage"))]
 EvalsRunDep = Annotated[Principal, Depends(RequirePermission("evals.run"))]
 SkillsManageDep = Annotated[Principal, Depends(RequirePermission("skills.manage"))]
+PublishingReadAllDep = Annotated[Principal, Depends(RequirePermission("publishing.read_all"))]
+PublishingSpecsManageDep = Annotated[Principal, Depends(RequirePermission("publishing.specs.manage"))]

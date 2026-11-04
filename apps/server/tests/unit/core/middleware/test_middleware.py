@@ -215,6 +215,32 @@ async def test_access_log_records_route_status_and_latency(capfd: pytest.Capture
     structlog.reset_defaults()
 
 
+async def test_access_log_keeps_the_route_and_status_but_never_the_callback_query(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    structlog.configure(processors=[structlog.processors.JSONRenderer()])
+    app = build_app()
+
+    @app.get("/v1/publishing/oauth/{platform}/callback")
+    async def callback(platform: str) -> dict[str, str]:
+        return {"platform": platform}
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
+        await http.get("/v1/publishing/oauth/youtube/callback", params={"code": "SECRETCODE", "state": "STATE1"})
+        await http.get("/v1/publishing/oauth/youtube/unknown", params={"code": "SECRETCODE"})
+
+    output = capfd.readouterr().out
+    lines = [json.loads(line) for line in output.strip().splitlines() if line.startswith("{")]
+    records = [line for line in lines if line.get("event") == "http.request"]
+    assert "SECRETCODE" not in output
+    assert "STATE1" not in output
+    assert records[0]["route"] == "/v1/publishing/oauth/{platform}/callback"
+    assert records[0]["status"] == 200
+    assert records[1]["path"] == "/v1/publishing/oauth/youtube/unknown"
+    assert records[1]["status"] == 404
+    structlog.reset_defaults()
+
+
 async def test_non_http_scopes_pass_through() -> None:
     seen: list[str] = []
 

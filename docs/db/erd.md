@@ -598,13 +598,19 @@ erDiagram
 
     platform_specs {
         text platform PK
+        text kind
+        text content_kind
+        text counting_method
+        integer version
     }
     connected_accounts {
         uuid id PK
         uuid user_id FK
         text platform FK
         text external_account_id
+        text account_type
         text status
+        timestamptz token_expires_at
     }
     account_credentials {
         uuid connected_account_id PK, FK
@@ -616,15 +622,24 @@ erDiagram
         uuid id PK
         uuid user_id FK
         uuid job_id FK
+        text timezone
         text status
+        timestamptz scheduled_at
     }
     publication_targets {
         uuid id PK
         uuid publication_id FK
         uuid connected_account_id FK
         text platform FK
+        text aspect
         uuid rendition_id FK
+        uuid[] depends_on
+        jsonb state
         text status
+        text error_class
+        timestamptz unknown_since
+        bigint credits_reserved
+        uuid reservation_id
     }
     users {
         uuid id PK

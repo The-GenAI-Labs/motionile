@@ -172,3 +172,11 @@ type = "forbidden"
 source_modules = ["motionile.modules.generation"]
 forbidden_modules = ["motionile.modules.prompts.*", "motionile.modules.skills.*"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "credits-is-independent-of-publishing"
+name = "credits imports nothing from publishing"
+type = "forbidden"
+source_modules = ["motionile.modules.credits"]
+forbidden_modules = ["motionile.modules.publishing"]
+allow_indirect_imports = false

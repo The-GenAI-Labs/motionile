@@ -1,0 +1,44 @@
+revision: 1
+platform: ghost
+display_name: Ghost
+kind: api_key
+content_kind: article
+aspects:
+  - "16:9"
+min_duration_ms: 0
+max_duration_ms: 120000
+max_size_bytes: 1048576
+caption_max_chars: 300
+title_max_chars: 120
+hashtag_max: 10
+counting_method: characters
+rate_limit_per_hour: 60
+rate_limit_per_day: null
+account_limit_per_day: 20
+required_settings:
+  - status
+api_version: null
+metadata:
+  source_urls:
+    - https://docs.ghost.org/admin-api
+    - https://docs.ghost.org/admin-api/posts/creating-a-post
+    - https://docs.ghost.org/admin-api/images/uploading-an-image
+    - https://docs.ghost.org/admin-api/site/
+    - https://docs.ghost.org/admin-api/users/
+    - https://docs.ghost.org/faq/api-versioning
+    - https://docs.ghost.org/content-api/errors
+    - https://docs.ghost.org/themes/content
+    - https://ghost.org/help/cards/
+    - https://ghost.org/integrations/custom-integrations/
+  verified_on: 2026-11-02
+  notes:
+    - Admin API only. The key is id:secret from a custom integration. Each request carries a fresh HS256 token with kid, audience /admin/, iat backdated 30 seconds and a lifetime of 270 seconds, signed with the hex decoded secret.
+    - The Accept-Version header is the major version the site reports at /ghost/api/admin/site/ with minor 0, stored when the account connects. Ghost 5 and newer are accepted; api_version is therefore left empty.
+    - Bad credentials answer 403 NoPermissionError, not 401; both are classified as auth. Errors carry a type key although the documentation says errorType, so both are read.
+    - Connecting proves the key with an authenticated posts read, not only that the site is Ghost.
+    - The site address is user supplied and validated like WordPress; credentials never follow a redirect to another host.
+    - Ghost documents no title, body, tag or rate limit. title_max_chars, caption_max_chars, hashtag_max, max_size_bytes and the rate limits are conservative Motionile limits; the excerpt is cut to 300 characters and tag names to 191.
+    - source=html converts HTML to Lexical and is lossy, and plain video addresses are not turned into embeds. The video is therefore wrapped in an HTML card with the kg-card-begin and kg-card-end comments around a youtube-nocookie iframe.
+    - The cover is uploaded to images/upload as multipart and used as feature_image; the upload answer shape is not documented, so a missing address skips the cover.
+    - canonical_url, custom_excerpt and tags by name are sent as documented; unknown tags are created by Ghost.
+    - Lookups use the unfiltered posts browse sorted by creation date and match title and time on the client because the NQL filter syntax was not confirmed.

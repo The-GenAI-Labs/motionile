@@ -18,6 +18,7 @@ import { ShareLinkDialog } from "@/features/library/components/share-link-dialog
 import { useRenditions } from "@/features/library/hooks/use-renditions";
 import type { LibraryItem } from "@/features/library/types/library.types";
 import { useFlag } from "@/features/platform/hooks/use-flags";
+import { ShareKitDialog } from "@/features/share-kit/components/share-kit-dialog";
 import { formatCredits } from "@/lib/utils/format";
 
 export const PUBLISHING_FLAG = "publishing.enabled";
@@ -29,7 +30,7 @@ function PublishCallToAction({ job }: { job: Job }) {
   }
   return (
     <Button asChild>
-      <Link href={`/publish?job=${job.id}` as Route}>Publish</Link>
+      <Link href={`/publish/${job.id}` as Route}>Publish</Link>
     </Button>
   );
 }
@@ -87,6 +88,9 @@ export function CompletedPanel({ job }: { job: CachedJob }) {
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Video actions">
         {job.renderId === null ? null : (
           <ShareAction job={job} renderId={job.renderId} title={title} />
+        )}
+        {job.renderId === null ? null : (
+          <ShareKitDialog jobId={job.id} renderId={job.renderId} title={title} />
         )}
         <ReviseDialog job={job} />
         <DeleteJobButton job={job} title={title} />

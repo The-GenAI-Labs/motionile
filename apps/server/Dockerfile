@@ -50,7 +50,7 @@ COPY --chown=app:app evals /app/evals
 ENV PYTHONPATH=/app
 USER app
 EXPOSE 8000
-CMD ["uvicorn", "motionile.entrypoints.api:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--no-server-header"]
+CMD ["uvicorn", "motionile.entrypoints.api:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--no-server-header", "--no-access-log"]
 
 FROM base AS worker
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright

@@ -3,6 +3,7 @@ import binascii
 import json
 import os
 import re
+from dataclasses import dataclass
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
@@ -38,6 +39,18 @@ PEM_MARKER = "-----BEGIN"
 DEFAULT_BOT_USER_AGENT = "MotionileBot/1.0 (+https://motionile.com/bot)"
 BOT_USER_AGENT_PATTERN = re.compile(r"^[\x21-\x7E][\x20-\x7E]{0,199}$")
 BOT_CONTACT_PATTERN = re.compile(r"\(\+https?://[^\s)]+\)")
+GRAPH_API_VERSION_PATTERN = r"^v[0-9]{1,2}\.[0-9]{1,2}$"
+PUBLISHING_CLIENT_GROUPS: dict[str, str] = {
+    "youtube": "google",
+    "blogger": "google",
+    "linkedin": "linkedin",
+    "linkedin_pages": "linkedin_pages",
+    "facebook": "facebook",
+    "instagram": "facebook",
+    "threads": "threads",
+    "x": "x",
+    "tiktok": "tiktok",
+}
 
 type X264Preset = Literal["veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow"]
 type AudioProviderName = Literal["elevenlabs", "openai"]
@@ -243,7 +256,7 @@ class CorsSettings(GroupSettings):
 
     allowed_origins: Annotated[tuple[str, ...], NoDecode] = ("http://localhost:3000",)
     max_age_seconds: int = Field(default=600, ge=0, le=86_400)
-    origin_guard_exempt_prefixes: Annotated[tuple[str, ...], NoDecode] = ("/v1/webhooks",)
+    origin_guard_exempt_prefixes: Annotated[tuple[str, ...], NoDecode] = ("/v1/webhooks", "/v1/publishing/callbacks")
 
     @field_validator("allowed_origins", "origin_guard_exempt_prefixes", mode="before")
     @classmethod
@@ -707,6 +720,116 @@ class NotificationSettings(GroupSettings):
     whatsapp_api_version: str = "v23.0"
 
 
+@dataclass(frozen=True, slots=True)
+class ClientPair:
+    id_name: str
+    secret_name: str
+    client_id: str | None
+    client_secret: SecretStr | None
+
+
+@dataclass(frozen=True, slots=True)
+class OAuthClientCredentials:
+    client_id: str
+    client_secret: SecretStr
+
+
+class PublishingSettings(GroupSettings):
+    model_config = SettingsConfigDict(env_prefix="PUBLISHING_", env_ignore_empty=True, hide_input_in_errors=True)
+
+    oauth_redirect_base: OptionalText = None
+    test_origins: Annotated[tuple[str, ...], NoDecode] = ()
+    fake_providers: bool = False
+    graph_api_version: str = Field(default="v26.0", pattern=GRAPH_API_VERSION_PATTERN)
+    youtube_api_audited: bool = False
+    tiktok_api_audited: bool = False
+    pull_url_ttl_seconds: int = Field(default=3_600, ge=300, le=21_600)
+    google_client_id: OptionalText = None
+    google_client_secret: OptionalSecret = None
+    linkedin_client_id: OptionalText = None
+    linkedin_client_secret: OptionalSecret = None
+    linkedin_pages_client_id: OptionalText = None
+    linkedin_pages_client_secret: OptionalSecret = None
+    facebook_app_id: OptionalText = None
+    facebook_app_secret: OptionalSecret = None
+    facebook_login_config_id: OptionalText = None
+    threads_app_id: OptionalText = None
+    threads_app_secret: OptionalSecret = None
+    x_client_id: OptionalText = None
+    x_client_secret: OptionalSecret = None
+    tiktok_client_key: OptionalText = None
+    tiktok_client_secret: OptionalSecret = None
+
+    @field_validator("test_origins", mode="before")
+    @classmethod
+    def parse_test_origins(cls, value: object) -> object:
+        return split_csv(value)
+
+    @field_validator("oauth_redirect_base")
+    @classmethod
+    def validate_redirect_base(cls, value: str | None) -> str | None:
+        return require_https_origin(value) if value is not None else None
+
+    def client_pairs(self) -> dict[str, ClientPair]:
+        return {
+            "google": ClientPair(
+                "PUBLISHING_GOOGLE_CLIENT_ID",
+                "PUBLISHING_GOOGLE_CLIENT_SECRET",
+                self.google_client_id,
+                self.google_client_secret,
+            ),
+            "linkedin": ClientPair(
+                "PUBLISHING_LINKEDIN_CLIENT_ID",
+                "PUBLISHING_LINKEDIN_CLIENT_SECRET",
+                self.linkedin_client_id,
+                self.linkedin_client_secret,
+            ),
+            "linkedin_pages": ClientPair(
+                "PUBLISHING_LINKEDIN_PAGES_CLIENT_ID",
+                "PUBLISHING_LINKEDIN_PAGES_CLIENT_SECRET",
+                self.linkedin_pages_client_id,
+                self.linkedin_pages_client_secret,
+            ),
+            "facebook": ClientPair(
+                "PUBLISHING_FACEBOOK_APP_ID",
+                "PUBLISHING_FACEBOOK_APP_SECRET",
+                self.facebook_app_id,
+                self.facebook_app_secret,
+            ),
+            "threads": ClientPair(
+                "PUBLISHING_THREADS_APP_ID",
+                "PUBLISHING_THREADS_APP_SECRET",
+                self.threads_app_id,
+                self.threads_app_secret,
+            ),
+            "x": ClientPair(
+                "PUBLISHING_X_CLIENT_ID", "PUBLISHING_X_CLIENT_SECRET", self.x_client_id, self.x_client_secret
+            ),
+            "tiktok": ClientPair(
+                "PUBLISHING_TIKTOK_CLIENT_KEY",
+                "PUBLISHING_TIKTOK_CLIENT_SECRET",
+                self.tiktok_client_key,
+                self.tiktok_client_secret,
+            ),
+        }
+
+    def credentials_for(self, platform: str) -> OAuthClientCredentials | None:
+        group = PUBLISHING_CLIENT_GROUPS.get(platform)
+        if group is None:
+            return None
+        pair = self.client_pairs()[group]
+        if pair.client_id is None or pair.client_secret is None:
+            return None
+        return OAuthClientCredentials(client_id=pair.client_id, client_secret=pair.client_secret)
+
+    def incomplete_clients(self) -> list[str]:
+        problems: list[str] = []
+        for pair in self.client_pairs().values():
+            if (pair.client_id is None) != (pair.client_secret is None):
+                problems.append(f"{pair.id_name} and {pair.secret_name} must be set together")
+        return problems
+
+
 class ProcessEnvironment(GroupSettings):
     model_config = SettingsConfigDict(env_ignore_empty=True, hide_input_in_errors=True)
 
@@ -746,6 +869,7 @@ class Settings(BaseModel):
     ai: AiSettings = Field(default_factory=AiSettings)
     search: SearchSettings = Field(default_factory=SearchSettings)
     knowledge: KnowledgeSettings = Field(default_factory=KnowledgeSettings)
+    publishing: PublishingSettings = Field(default_factory=PublishingSettings)
     process_environment: ProcessEnvironment = Field(default_factory=ProcessEnvironment)
 
     @model_validator(mode="after")
@@ -758,6 +882,14 @@ class Settings(BaseModel):
             self.app.env not in TEST_ROUTE_ENVIRONMENTS or self.app.providers_mode is not ProvidersMode.FAKE
         ):
             raise ValueError("KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS requires local or CI with fake providers")
+        if self.publishing.test_origins and (
+            self.app.env not in TEST_ROUTE_ENVIRONMENTS or self.app.providers_mode is not ProvidersMode.FAKE
+        ):
+            raise ValueError("PUBLISHING_TEST_ORIGINS requires local or CI with fake providers")
+        if self.publishing.fake_providers and (
+            self.app.env not in TEST_ROUTE_ENVIRONMENTS or self.app.providers_mode is not ProvidersMode.FAKE
+        ):
+            raise ValueError("PUBLISHING_FAKE_PROVIDERS requires local or CI with fake providers")
         if (
             "provider" in self.search.model_fields_set
             and self.search.provider == "fake"
@@ -791,7 +923,11 @@ class Settings(BaseModel):
         if self.app.role is AppRole.SERVICE:
             problems.extend(self.ai_deployment_problems())
             problems.extend(self.search_deployment_problems())
+            problems.extend(self.publishing_deployment_problems())
         return problems
+
+    def publishing_deployment_problems(self) -> list[str]:
+        return self.publishing.incomplete_clients()
 
     def search_deployment_problems(self) -> list[str]:
         if "provider" not in self.search.model_fields_set or self.search.provider == "fake":
@@ -897,6 +1033,10 @@ class Settings(BaseModel):
     @property
     def test_routes_enabled(self) -> bool:
         return self.app.env in TEST_ROUTE_ENVIRONMENTS
+
+    @property
+    def publishing_redirect_base(self) -> str:
+        return self.publishing.oauth_redirect_base or self.auth.api_origin
 
     @property
     def media_cookie_domain(self) -> str | None:

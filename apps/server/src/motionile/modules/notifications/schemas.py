@@ -14,6 +14,7 @@ BillingTemplateName = Literal[
     "credits_expiring",
 ]
 BILLING_TEMPLATES: frozenset[str] = frozenset(get_args(BillingTemplateName))
+PUBLISHING_TEMPLATES: frozenset[str] = frozenset({"publication_summary", "account_reconnect"})
 CONTEXT_KEY_LIMIT = 40
 CONTEXT_VALUE_LIMIT = 200
 CONTEXT_ROW_LIMIT = 12
@@ -38,6 +39,8 @@ TemplateName = (
         "account_deletion",
         "account_restored",
         "data_export_ready",
+        "publication_summary",
+        "account_reconnect",
     ]
     | BillingTemplateName
 )

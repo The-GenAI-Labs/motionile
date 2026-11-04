@@ -31,6 +31,8 @@ PERMISSIONS = (
     PermissionDefinition("skills.manage", "Curate system skills"),
     PermissionDefinition("jobs.read_all", "Read the generation jobs of every user"),
     PermissionDefinition("evals.run", "Start evaluation runs"),
+    PermissionDefinition("publishing.read_all", "Read the publications and platform connections of every user"),
+    PermissionDefinition("publishing.specs.manage", "Edit the platform specifications that limit publishing"),
 )
 
 PERMISSION_KEYS = frozenset(definition.key for definition in PERMISSIONS)

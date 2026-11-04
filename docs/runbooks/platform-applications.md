@@ -4,7 +4,7 @@ This runbook lists every external account, app registration and review that Moti
 
 Branches: `develop` deploys to staging and `prod` deploys to production. Everything below is registered twice, once per environment, with separate client IDs and secrets.
 
-Requirements on these platforms change often. Every section links the official page; when this runbook and the console disagree, follow the console and update this file. Facts were checked on 2026-10-14.
+Requirements on these platforms change often. Every section links the official page; when this runbook and the console disagree, follow the console and update this file. Facts were checked on 2026-10-14; sections 8 and 9 were re-checked against the code and the official pages on 2026-11-02 for Phase 11.
 
 ## Contents
 
@@ -39,31 +39,31 @@ Reviewers open the site, read the legal pages and email the contact addresses. F
 
 Use `<domain>` = `<PRODUCTION_DOMAIN>` for the production app and `<STAGING_DOMAIN>` for the staging app. The production domain is `motionile.com` until confirmed (`docs/context.md` section 11).
 
-| Field                             | Value                                                                                                                                                    |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App name (production)             | `Motionile`                                                                                                                                              |
-| App name (staging)                | `Motionile Staging`                                                                                                                                      |
-| Website / home page               | `https://<domain>`                                                                                                                                       |
-| Privacy policy                    | `https://<domain>/legal/privacy`                                                                                                                         |
-| Terms of service                  | `https://<domain>/legal/terms`                                                                                                                           |
-| Refund and cancellation policy    | `https://<domain>/legal/refund-policy`                                                                                                                   |
-| Data deletion instructions        | `https://<domain>/legal/data-deletion`                                                                                                                   |
-| Pricing                           | `https://<domain>/pricing`                                                                                                                               |
-| Contact                           | `https://<domain>/contact`                                                                                                                               |
-| About                             | `https://<domain>/about`                                                                                                                                 |
-| Login OAuth redirect URI          | `https://api.<domain>/v1/auth/oauth/<provider>/callback`, `<provider>` in `google`, `github`, `microsoft`                                                |
-| Publishing OAuth redirect URI     | `https://api.<domain>/v1/publishing/oauth/<platform>/callback`, `<platform>` in `youtube`, `instagram`, `facebook`, `threads`, `linkedin`, `x`, `tiktok` |
-| Razorpay webhook URL              | `https://api.<domain>/v1/webhooks/razorpay`                                                                                                              |
-| Support email                     | `support@motionile.com`                                                                                                                                  |
-| Privacy / data protection email   | `privacy@motionile.com`                                                                                                                                  |
-| Billing email                     | `billing@motionile.com`                                                                                                                                  |
-| Grievance email                   | `grievance@motionile.com`                                                                                                                                |
-| Legal email                       | `legal@motionile.com`                                                                                                                                    |
-| Developer contact email           | `<OWNER_EMAIL>` on the company domain (not a personal Gmail; several platforms reject free-mail addresses)                                               |
-| Category                          | Productivity / Education / Video creation (pick the closest each console offers)                                                                         |
-| Legal entity, address, GSTIN      | Values from `siteConfig.legal` once filled in                                                                                                            |
-| Short description (80 characters) | `Motionile turns any topic into a narrated, animated explainer video.`                                                                                   |
-| Long description                  | See below                                                                                                                                                |
+| Field                             | Value                                                                                                                                                               |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App name (production)             | `Motionile`                                                                                                                                                         |
+| App name (staging)                | `Motionile Staging`                                                                                                                                                 |
+| Website / home page               | `https://<domain>`                                                                                                                                                  |
+| Privacy policy                    | `https://<domain>/legal/privacy`                                                                                                                                    |
+| Terms of service                  | `https://<domain>/legal/terms`                                                                                                                                      |
+| Refund and cancellation policy    | `https://<domain>/legal/refund-policy`                                                                                                                              |
+| Data deletion instructions        | `https://<domain>/legal/data-deletion`                                                                                                                              |
+| Pricing                           | `https://<domain>/pricing`                                                                                                                                          |
+| Contact                           | `https://<domain>/contact`                                                                                                                                          |
+| About                             | `https://<domain>/about`                                                                                                                                            |
+| Login OAuth redirect URI          | `https://api.<domain>/v1/auth/oauth/<provider>/callback`, `<provider>` in `google`, `github`, `microsoft`                                                           |
+| Publishing OAuth redirect URI     | `https://api.<domain>/v1/publishing/oauth/<platform>/callback`, `<platform>` in `youtube`, `blogger`, `instagram`, `facebook`, `threads`, `linkedin`, `x`, `tiktok` |
+| Razorpay webhook URL              | `https://api.<domain>/v1/webhooks/razorpay`                                                                                                                         |
+| Support email                     | `support@motionile.com`                                                                                                                                             |
+| Privacy / data protection email   | `privacy@motionile.com`                                                                                                                                             |
+| Billing email                     | `billing@motionile.com`                                                                                                                                             |
+| Grievance email                   | `grievance@motionile.com`                                                                                                                                           |
+| Legal email                       | `legal@motionile.com`                                                                                                                                               |
+| Developer contact email           | `<OWNER_EMAIL>` on the company domain (not a personal Gmail; several platforms reject free-mail addresses)                                                          |
+| Category                          | Productivity / Education / Video creation (pick the closest each console offers)                                                                                    |
+| Legal entity, address, GSTIN      | Values from `siteConfig.legal` once filled in                                                                                                                       |
+| Short description (80 characters) | `Motionile turns any topic into a narrated, animated explainer video.`                                                                                              |
+| Long description                  | See below                                                                                                                                                           |
 
 Long description (paste as is):
 
@@ -340,16 +340,46 @@ Needed by Phase 11 (publishing connectors). Phase 3 creates the developer accoun
 
 The staging app on every platform stays in development or testing mode with the team added as testers; only the production app goes through review. Reviewers need to see the app they are reviewing, so record demo videos against the production deployment with publishing enabled only for the reviewer test account (a feature flag), not against staging.
 
+### 8.0 Final scopes and configuration
+
+These are the scopes the code requests (`apps/server/src/motionile/modules/publishing/scopes.py`). Request exactly these in each console: reviewers reject a scope the product does not use, and a missing scope makes a connected account fail validation with `scopes_missing` until the member reconnects.
+
+| Platform                           | App or project                                    | Scopes in code                                                                             | Settings                                                                                                         | Review                                                                   |
+| ---------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| YouTube                            | Google Cloud project, one web client              | `youtube.upload`, `youtube.readonly`                                                       | `PUBLISHING_GOOGLE_CLIENT_ID`, `PUBLISHING_GOOGLE_CLIENT_SECRET`, `PUBLISHING_YOUTUBE_API_AUDITED`               | Sensitive-scope verification, then the compliance audit                  |
+| Blogger                            | Same Google client as YouTube                     | `blogger`                                                                                  | Same client                                                                                                      | Google OAuth verification (classification of the scope is not confirmed) |
+| LinkedIn (member)                  | LinkedIn app A                                    | `openid`, `profile`, `w_member_social`                                                     | `PUBLISHING_LINKEDIN_CLIENT_ID`, `PUBLISHING_LINKEDIN_CLIENT_SECRET`                                             | None (self-serve products)                                               |
+| LinkedIn (Pages)                   | LinkedIn app B `Motionile Pages`                  | `rw_organization_admin`, `w_organization_social`, `r_organization_social`                  | `PUBLISHING_LINKEDIN_PAGES_CLIENT_ID`, `PUBLISHING_LINKEDIN_PAGES_CLIENT_SECRET`                                 | Community Management API, Development then Standard tier                 |
+| Facebook Pages                     | Meta app `Motionile`                              | `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`                           | `PUBLISHING_FACEBOOK_APP_ID`, `PUBLISHING_FACEBOOK_APP_SECRET`, `PUBLISHING_FACEBOOK_LOGIN_CONFIG_ID` (optional) | App Review, Advanced Access                                              |
+| Instagram                          | Same Meta app (Facebook Login)                    | `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement` | Same app                                                                                                         | App Review, Advanced Access                                              |
+| Threads                            | Meta app `Motionile Threads`                      | `threads_basic`, `threads_content_publish`                                                 | `PUBLISHING_THREADS_APP_ID`, `PUBLISHING_THREADS_APP_SECRET`                                                     | App Review                                                               |
+| X                                  | X app, OAuth 2.0 confidential client              | `tweet.read`, `tweet.write`, `users.read`, `media.write`, `offline.access`                 | `PUBLISHING_X_CLIENT_ID`, `PUBLISHING_X_CLIENT_SECRET`                                                           | None; prepaid credits                                                    |
+| TikTok                             | TikTok app with Login Kit and Content Posting API | `user.info.basic`, `video.publish`                                                         | `PUBLISHING_TIKTOK_CLIENT_KEY`, `PUBLISHING_TIKTOK_CLIENT_SECRET`, `PUBLISHING_TIKTOK_API_AUDITED`               | App review, then the Direct Post audit                                   |
+| Dev.to, Hashnode, WordPress, Ghost | None (each user pastes their own key)             | none                                                                                       | none                                                                                                             | None                                                                     |
+
+All client values are optional in `deploy/parameters.csv`: a platform without them answers `503 platform_not_configured`, and an ID without its secret stops a deployed service from starting. Callback addresses to register in the consoles (substitute `<domain>`):
+
+| Console                     | Address                                                                                                                                                                                                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google client               | Redirect URIs `https://api.<domain>/v1/publishing/oauth/youtube/callback` and `https://api.<domain>/v1/publishing/oauth/blogger/callback`                                                                                                                                               |
+| LinkedIn apps A and B       | Redirect URL `https://api.<domain>/v1/publishing/oauth/linkedin/callback`                                                                                                                                                                                                               |
+| Meta app (Pages, Instagram) | Valid OAuth redirect URIs `https://api.<domain>/v1/publishing/oauth/facebook/callback` and `.../oauth/instagram/callback`; deauthorize `https://api.<domain>/v1/publishing/callbacks/meta/deauthorize`; data deletion `https://api.<domain>/v1/publishing/callbacks/meta/data-deletion` |
+| Threads app                 | Redirect `https://api.<domain>/v1/publishing/oauth/threads/callback`; uninstall `https://api.<domain>/v1/publishing/callbacks/threads/uninstall`; delete `https://api.<domain>/v1/publishing/callbacks/threads/delete`                                                                  |
+| X app                       | Callback URI `https://api.<domain>/v1/publishing/oauth/x/callback`                                                                                                                                                                                                                      |
+| TikTok app                  | Redirect URI `https://api.<domain>/v1/publishing/oauth/tiktok/callback`                                                                                                                                                                                                                 |
+
+A platform behind a console is enabled only after approval: set its spec and both feature flags as described in [`publishing-operations.md`](publishing-operations.md#4-enabling-a-platform-after-approval). The per-platform limits and quirks are in [`../publishing.md`](../publishing.md#19-per-platform-matrix).
+
 ### 8.1 YouTube (Google)
 
 Official pages: [YouTube Data API overview](https://developers.google.com/youtube/v3/getting-started), [quota and compliance audits](https://developers.google.com/youtube/v3/guides/quota_and_compliance_audits), [quota costs](https://developers.google.com/youtube/v3/determine_quota_cost), [videos.insert](https://developers.google.com/youtube/v3/docs/videos/insert), [YouTube API Services Terms](https://developers.google.com/youtube/terms/api-services-terms-of-service), [Developer Policies](https://developers.google.com/youtube/terms/developer-policies), [sensitive scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification), [Audit and Quota Extension Form](https://support.google.com/youtube/contact/yt_api_form).
 
-Scopes (minimal):
+Scopes (final, as requested by the code):
 
 - `https://www.googleapis.com/auth/youtube.upload` to upload videos and set thumbnails.
 - `https://www.googleapis.com/auth/youtube.readonly` to identify the connected channel (`channels.list?mine=true`) and to read upload processing status for `fetch_status` (`videos.list` with `status` and `processingDetails`), which `youtube.upload` does not allow.
 
-Both are sensitive (not restricted), so verification needs a demo video but no third-party security assessment. Do not request `youtube` or `youtube.force-ssl`; they are broader than needed.
+The Google pages read on 2026-11-02 do not name the sensitivity of these scopes (the console labels each one under Data access), so confirm there whether they are sensitive or restricted. Do not request `youtube` or `youtube.force-ssl`; they are broader than needed. Consequence of leaving out `youtube.force-ssl`: Motionile cannot upload the job's subtitles as a YouTube caption track (`captions.insert` needs that scope), so the target reports the warning `captions_scope_missing`. Add the scope later only with a new justification and a reconnect.
 
 Quota: as of the June 2026 change, each project gets 100 `videos.insert` calls per day in a separate Video Uploads bucket (1 unit per call), 100 `search.list` calls, and 10,000 units per day for all other methods (`videos.list` and `channels.list` cost 1 unit each). Quota belongs to the project, so every Motionile user shares the 100 uploads a day. More quota requires the compliance audit. Google has changed these numbers twice since December 2025; check the quota cost page before planning capacity.
 
@@ -358,11 +388,11 @@ Unverified projects: historically, videos uploaded by unaudited API projects cre
 1. Create projects `motionile-youtube-staging` and `motionile-youtube-production` and enable YouTube Data API v3 in each ([API library](https://console.cloud.google.com/apis/library/youtube.googleapis.com)).
 2. Branding, audience and authorized domains exactly as in 4.1, with app name `Motionile`. Staging can stay in Testing with up to 100 test users (refresh tokens of testing apps with sensitive scopes expire after 7 days, which is acceptable for staging).
 3. Data access: add the two scopes above.
-4. Client: Web application, redirect URI `https://api.<domain>/v1/publishing/oauth/youtube/callback`.
+4. Client: Web application, redirect URIs `https://api.<domain>/v1/publishing/oauth/youtube/callback` and `https://api.<domain>/v1/publishing/oauth/blogger/callback` (the same client serves Blogger, section 8.7). Store the values as `PUBLISHING_GOOGLE_CLIENT_ID` and `PUBLISHING_GOOGLE_CLIENT_SECRET`.
 5. Before submitting, make the legal pages satisfy the YouTube Developer Policies; the audit checks them:
    - The privacy policy must say Motionile uses YouTube API Services, link the [Google Privacy Policy](https://policies.google.com/privacy), explain what YouTube data is accessed, stored and shared, and explain how to revoke access through [Google security settings](https://myaccount.google.com/connections).
    - The terms must tell users that by connecting YouTube they agree to the [YouTube Terms of Service](https://www.youtube.com/t/terms).
-   - Phase 11 must delete stored YouTube data within the policy's limits after revocation. These additions are a web task for whoever owns the legal pages.
+   - Motionile deletes the stored YouTube credentials when the user disconnects (after a revoke call to Google) and marks the account for reconnection when Google reports the token revoked. The legal drafts describe this and need the owner's legal review.
 6. Phase 3: submit brand verification for the production project.
 7. After Phase 11 is deployed: submit data-access verification with the scope justifications in section 9 and the demo video in section 10.
 8. After data-access verification: submit the [Audit and Quota Extension Form](https://support.google.com/youtube/contact/yt_api_form) for the production project. It asks for the organisation, project number, the API client's purpose and user flow, links to the site and legal pages, screenshots or a video of every screen that uses YouTube data, expected upload volume and the requested quota. Ask for a modest increase (for example 500 uploads per day) with a usage forecast.
@@ -371,11 +401,19 @@ Timeline: sensitive-scope verification is usually a few business days to a few w
 
 Verify: Verification Center shows Data access "Verified"; the Google Cloud console [quotas page](https://console.cloud.google.com/apis/api/youtube.googleapis.com/quotas) shows the increased limits; the audit team confirms by email.
 
+YouTube audit notes (what the audit team looks at, with the Motionile behaviour):
+
+- Until the audit passes, keep `PUBLISHING_YOUTUBE_API_AUDITED` off. The provider then forces `privacy_status` to `private` for every upload, the composer tells the user, and nothing public is published from the project. Set the value to `true` only after the audit email arrives; staging and production have separate values.
+- Upload volume: the project default is 100 `videos.insert` calls a day shared by every user, which is why the platform spec has `rate_limit_per_day` 100. Ask for a modest increase with a forecast and raise the spec afterwards through the admin editor.
+- Screens to show: Settings › Connections (connect, channel name, validate, disconnect), the YouTube target in the composer (title, description, privacy, made for kids, category, tags), the publication page (progress, link, warnings such as `thumbnail_unavailable`), the privacy policy section on YouTube API Services and the data-deletion page.
+- Made for kids is a mandatory choice with no default. Custom thumbnails need a verified channel; a rejection is shown as a warning, not a failure.
+- Disconnect revokes the token at Google and deletes the stored credentials.
+
 ### 8.2 Meta: Facebook Pages and Instagram
 
 Official pages: [app creation](https://developers.facebook.com/apps/creation/), [App Review](https://developers.facebook.com/documentation/resp-plat-initiatives/individual-processes/app-review), [Instagram content publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing), [Instagram App Review](https://developers.facebook.com/documentation/instagram-platform/app-review), [Instagram Platform overview](https://developers.facebook.com/documentation/instagram-platform/overview), [permissions reference](https://developers.facebook.com/docs/permissions/), [data deletion callback](https://developers.facebook.com/docs/development/create-an-app/app-dashboard/data-deletion-callback).
 
-Recommended design: one Meta app `Motionile` (staging: `Motionile Staging`) that uses Facebook Login for Business for both Facebook Pages and Instagram (Instagram API with Facebook Login), so the user connects once and one review covers both. Meta's Instagram API with Instagram Login is the alternative; it supports Instagram professional accounts without a linked Facebook Page but cannot be combined with Facebook Login in the same app for Instagram. That choice is an owner decision (see the final note).
+Design (decided): one Meta app `Motionile` (staging: `Motionile Staging`) that uses Facebook Login for both Facebook Pages and Instagram (Instagram API with Facebook Login), so the user connects once and one review covers both. Meta's migration guide (read on 2026-11-02) says newly created apps cannot use Instagram API with Instagram Login, so Motionile never uses `graph.instagram.com` or the Instagram app ID. Instagram publishing goes through `graph.facebook.com` with the Page access token and the Instagram professional account (Business or Creator) linked to that Page; a personal account, or a Page without a linked professional account, is refused with the code `instagram_professional_required`. Instagram uses the same app ID and secret as Facebook (`PUBLISHING_FACEBOOK_APP_ID`, `PUBLISHING_FACEBOOK_APP_SECRET`). The Graph API version is pinned to `v26.0` through `PUBLISHING_GRAPH_API_VERSION`; change it only after re-reading the changelog.
 
 Permissions (Advanced Access, because Motionile serves many businesses):
 
@@ -389,12 +427,13 @@ Permissions (Advanced Access, because Motionile serves many businesses):
 | `business_management`       | Only if testing shows Pages owned through a business portfolio are missing from `pages_show_list`; otherwise do not request |
 
 1. Create the app: type Business, business portfolio = verified company portfolio, use cases "Manage everything on your Page" and "Manage messaging & content on Instagram" (Facebook Login for Business).
-2. App Settings › Basic: display name, contact email `support@motionile.com`, privacy URL, terms URL, app icon 1024 px, category, app domains `<domain>`, and "User data deletion": choose "Data deletion instructions URL" = `https://<domain>/legal/data-deletion` now. Phase 11 replaces it with a data deletion callback URL when the callback endpoint exists.
+2. App Settings › Basic: display name, contact email `support@motionile.com`, privacy URL, terms URL, app icon 1024 px, category, app domains `<domain>`, and "User data deletion": choose "Data deletion request URL" = `https://api.<domain>/v1/publishing/callbacks/meta/data-deletion`. Meta POSTs a `signed_request` there when someone removes Motionile and asks for deletion; Motionile verifies it with the app secret, erases the stored profile fields and credentials of the matching accounts, and answers `{"url", "confirmation_code"}` where `url` is `https://<domain>/legal/data-deletion?code=<confirmation code>`. The status can also be read at `GET https://api.<domain>/v1/publishing/callbacks/data-deletion/<confirmation code>`.
 3. Facebook Login for Business › Settings: Valid OAuth Redirect URIs `https://api.<domain>/v1/publishing/oauth/facebook/callback` and `https://api.<domain>/v1/publishing/oauth/instagram/callback`; Enforce HTTPS on; Use Strict Mode for redirect URIs on.
-4. Create a Facebook Login for Business configuration with the permissions above and token type User access token.
-5. App Roles: add the team as developers and testers; create a test Facebook Page and link a test Instagram professional account for the reviewer.
-6. Phase 3: complete business verification (5.1) and App Settings; leave the app in Development mode.
-7. After Phase 11: App Review › Permissions and features › request Advanced Access for each permission, with the justification from section 9, step-by-step reviewer instructions, test credentials, and a screencast per permission (section 10). Then switch the app to Live.
+4. Deauthorize Callback URL (Facebook Login › Settings): `https://api.<domain>/v1/publishing/callbacks/meta/deauthorize`. Motionile marks the matching Facebook and Instagram accounts `revoked`, deletes their stored tokens and emails the owner to reconnect. These callbacks are exempt from the Origin guard (`CORS_ORIGIN_GUARD_EXEMPT_PREFIXES` contains `/v1/publishing/callbacks`) and are authenticated only by the signature.
+5. If the app uses the Facebook Login for Business product, create a configuration with the permissions above and token type User access token, and put its ID in `PUBLISHING_FACEBOOK_LOGIN_CONFIG_ID`; the login dialog then sends `config_id` instead of the scopes. Without it the dialog requests the scopes listed above.
+6. App Roles: add the team as developers and testers; create a test Facebook Page and link a test Instagram professional account for the reviewer.
+7. Phase 3: complete business verification (5.1) and App Settings; leave the app in Development mode.
+8. After Phase 11: App Review › Permissions and features › request Advanced Access for each permission, with the justification from section 9, step-by-step reviewer instructions, test credentials, and a screencast per permission (section 10). Then switch the app to Live.
 
 Reviewer requires: business verification, a working privacy policy URL, a data deletion URL or callback, an app icon, a screencast for every permission showing the Meta login, the permission being granted and the exact feature that uses it, and test credentials that work.
 
@@ -411,7 +450,7 @@ Official pages: [Threads API get started](https://developers.facebook.com/docume
 Create a separate Meta app `Motionile Threads` (staging `Motionile Threads Staging`) with the use case "Access the Threads API"; Meta does not let the Threads use case share an app with other use cases in most configurations.
 
 1. Permissions: `threads_basic` (identify the connected Threads profile) and `threads_content_publish` (publish the video post).
-2. Threads use case settings: Redirect callback URL `https://api.<domain>/v1/publishing/oauth/threads/callback`. Uninstall and delete callback URLs are required; Phase 11 owns the endpoints. If the console requires them before Phase 11, use `https://api.<domain>/v1/publishing/callbacks/threads/uninstall` and `https://api.<domain>/v1/publishing/callbacks/threads/delete` and record that Phase 11 must implement exactly these paths.
+2. Threads use case settings: Redirect callback URL `https://api.<domain>/v1/publishing/oauth/threads/callback`. Uninstall callback URL `https://api.<domain>/v1/publishing/callbacks/threads/uninstall` and delete callback URL `https://api.<domain>/v1/publishing/callbacks/threads/delete`. Both receive a `signed_request` signed with the Threads app secret (`PUBLISHING_THREADS_APP_SECRET`). Uninstall revokes the matching Threads accounts and deletes their tokens; delete also erases the stored profile fields and answers `{"url", "confirmation_code"}` like the Meta data deletion callback. The API path version is `v1.0` and does not follow `PUBLISHING_GRAPH_API_VERSION`.
 3. App Settings › Basic as in 8.2.
 4. Add Threads testers (the tester accepts the invitation in the Threads app under Settings › Account › Website permissions).
 5. After Phase 11: App Review for both permissions with a screencast; then publish the app.
@@ -439,6 +478,14 @@ App B, organisation Pages (vetted):
 
 Reviewer requires: a registered legal entity (individuals are rejected), a verified Company Page, a business email, a website describing the product, and for Standard tier a recording that matches the use cases in the form.
 
+Final scopes: app A `openid`, `profile`, `w_member_social`; app B `rw_organization_admin`, `w_organization_social`, `r_organization_social`. Client values: `PUBLISHING_LINKEDIN_CLIENT_ID` and `_SECRET` for app A, `PUBLISHING_LINKEDIN_PAGES_CLIENT_ID` and `_SECRET` for app B.
+
+60-day reconnect: LinkedIn access tokens last 60 days and refresh tokens exist only for approved partner applications, so a self-serve Share on LinkedIn app cannot refresh. Motionile marks the account `expired` before the token ends, emails the member a reconnect link, and the member signs in to LinkedIn again from Settings › Connections. Tell support to expect this; it is not a bug. Changing the scope set invalidates earlier tokens.
+
+API version: every call sends `Linkedin-Version: 202610`; version 202511 sunsets on 2026-11-16, and a missing or deprecated header makes the API answer an error or HTTP 426. Re-read the versioning page and raise `api_version` in `apps/server/seeds/platform_specs/linkedin.yaml` (and its `revision`) well before the pinned version leaves its support window.
+
+Unverified until a live post: that the OpenID `sub` is the person ID in `urn:li:person:<sub>`, and what the Community Management approval grants for the Organization Lookup call used to name Pages.
+
 Timeline: Development tier vetting usually takes days to a few weeks; Standard tier review several weeks.
 
 Verify: the Products tab lists "Community Management API" with "Development tier" and later "Standard tier"; the Auth tab lists the granted scopes.
@@ -465,6 +512,10 @@ Cost at the 2026-10-14 rate card: `Post: Create` $0.015 per request, but $0.20 w
 
 Scopes at runtime: `tweet.read`, `tweet.write`, `users.read` (all three are required by `POST /2/tweets`), `media.write` (v2 media upload) and `offline.access` (refresh token, so scheduled and retried publishes work after the two-hour access token expires).
 
+Pay-per-use cost, re-read on 2026-11-02 (the pricing page shows no effective date): `Post: Create` 0.015 USD, 0.20 USD when the post contains a URL, 0.001 USD per owned post read. Motionile reads posts only to find a lost post after an ambiguous failure (`GET /2/users/{id}/tweets`), so reads are rare. Media upload shows no price line; check the usage page after the first test. Motionile charges the user `publishing.credits.x` credits per post (default 2, editable in the admin settings). A user who puts a link in the caption makes the post about 13 times dearer for Motionile, so keep links out of generated X captions and decide whether to raise the setting. Credits must exist in the console or calls fail with a usage-capped error, so set a spend cap and a low-balance alert.
+
+The scope chart on the X developer pages does not list the media endpoints, so confirm with the first live upload that `media.write` together with the other four scopes is enough.
+
 Timeline: immediate; there is no app review. Verify: the app's Keys and tokens page shows the OAuth 2.0 client, and a test post with a video from a tester account succeeds and appears in the usage dashboard.
 
 ### 8.6 TikTok
@@ -485,13 +536,47 @@ Content posted by an unaudited client is restricted to private (`SELF_ONLY`) vie
 7. Submit the production app for review after Phase 11 with a demo video (section 10). TikTok rejects demos that are not recorded on the registered website domain.
 8. After the app is approved, submit the Direct Post audit from the app's Content Posting API page. The audit checks that the posting screen follows the content sharing guidelines: it shows the creator's TikTok nickname and avatar from `creator_info`, lets the user pick the privacy level from the allowed options with no default, shows the comment, duet and stitch toggles allowed for the creator, offers the commercial content disclosure toggles, shows the music usage and branded content declarations, previews the video, and posts only after an explicit user action. Phase 11 must build the TikTok publish screen to match these points.
 
+Final scopes and settings: `user.info.basic` and `video.publish`; `PUBLISHING_TIKTOK_CLIENT_KEY` and `PUBLISHING_TIKTOK_CLIENT_SECRET`. While `PUBLISHING_TIKTOK_API_AUDITED` is off Motionile forces `SELF_ONLY` (private) posting, records the warning `privacy_forced_self_only`, tells the user, and refuses commercial content. Set it to `true` only after the Direct Post audit passes. The code uploads the file in chunks (`FILE_UPLOAD`); `PULL_FROM_URL` is not used, so no URL prefix has to be verified.
+
+TikTok's developer site answered HTTP 503 to every direct fetch on 2026-11-02, so the limits in the code come from excerpts of the official pages. Re-read the Direct Post reference and the content sharing guidelines in the console before recording the demo and compare them with the checklist below.
+
+Audit UX checklist mapped to the composer (Publish page, TikTok target; `apps/web/src/features/publish-composer/components/settings/tiktok-settings.tsx`):
+
+| TikTok requirement                                                                    | Where it lives in Motionile                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Show the nickname (and avatar) of the account that will post                          | The TikTok settings open with "Posting to <display name> (<handle>)" and the avatar of the connected account, stored from creator info when connecting and validating                                                                                         |
+| Privacy level chosen by the user among the creator's allowed options, with no default | A select with the placeholder "Choose who can view this video" and no preselected value (`privacy_level` is a required setting). The select lists the four TikTok values; the server refuses a value outside the live creator options (`privacy_not_allowed`) |
+| Comment, duet and stitch toggles, disabled when the creator turned them off           | Three switches under "Allow viewers to" (`disable_comment`, `disable_duet`, `disable_stitch`) and a note that a setting turned off in TikTok stays off                                                                                                        |
+| Commercial content disclosure off by default, with "Your brand" and "Branded content" | A "Disclose commercial content" switch that starts off, then the checkboxes "Your brand" (`brand_organic_toggle`) and "Branded content" (`brand_content_toggle`); the server refuses both until the app is audited                                            |
+| Branded content cannot be private                                                     | "Only me" is disabled when Branded content is selected, and the server refuses branded content with `SELF_ONLY`                                                                                                                                               |
+| Music Usage Confirmation (and the Branded Content Policy when branded) consent        | The consent sentence with links to both policies is shown under the settings ("By posting, you agree to TikTok's Music Usage Confirmation")                                                                                                                   |
+| Preview of the content to be posted                                                   | The target preview card shows the chosen aspect and the caption as it will be sent                                                                                                                                                                            |
+| Post only after express consent; no automatic posting                                 | Publishing starts only from the explicit Publish button (or a schedule the user set); nothing posts on its own                                                                                                                                                |
+| Caption within 2200 UTF-16 units, hashtags and mentions included                      | Live counter with the `utf16` rule and the validation `caption_too_long`                                                                                                                                                                                      |
+| AI-generated content label                                                            | The provider sends `is_aigc` true by default and the composer says so                                                                                                                                                                                         |
+| Maximum duration from creator info                                                    | Server validation `duration_too_long` against the live limit                                                                                                                                                                                                  |
+
+Known gaps against the audit text, to close or explain before submitting: the composer lists all four privacy values and does not read the creator's allowed options, interaction restrictions or maximum duration from creator info (the provider fetches them in `limits()`, but no HTTP endpoint hands them to the web app), so the server is what refuses a privacy level the creator does not allow. The switches for comments, duets and stitches are not greyed out when the creator disabled them in TikTok. Add a live creator-info endpoint for the composer and show these states before recording the audit demo.
+
 Timeline: app review commonly takes several days to two weeks; the Direct Post audit commonly takes several weeks and is often rejected on the first attempt for UX gaps.
 
 Verify: the app shows Live in production; the Content Posting API product shows the audit as passed; a post from a non-team account with privacy "Everyone" is publicly visible.
 
+### 8.7 Blogger (Google)
+
+Official pages: [Blogger API getting started](https://developers.google.com/blogger/docs/3.0/getting_started), [posts.insert](https://developers.google.com/blogger/docs/3.0/reference/posts/insert), [OAuth 2.0 for web server applications](https://developers.google.com/identity/protocols/oauth2/web-server).
+
+Blogger reuses the Google Cloud project and web client of the YouTube connector (section 8.1) with a separate scope set, so connecting Blogger never grants YouTube access and the reverse. Enable the Blogger API v3 in the project, add the scope `https://www.googleapis.com/auth/blogger` under Data access, and register the redirect URI `https://api.<domain>/v1/publishing/oauth/blogger/callback` on the client.
+
+The scope lists the user's blogs (the user picks one) and creates a post or draft on it. Blogger publishes no quota, rate limit or post size, so Motionile applies conservative limits of its own (see the seed notes). The Google pages read on 2026-11-02 do not say whether `blogger` is sensitive or restricted; the Data access page of the console does, and a sensitive classification needs the same verification and demo video as YouTube. Disconnecting Blogger does not call Google's revoke endpoint, because revoking a Google token removes every scope granted to the project for that user, which would also disconnect YouTube; the credentials are deleted and the user can remove the access in Google security settings.
+
+### 8.8 Dev.to, Hashnode, WordPress and Ghost
+
+No application is registered. Each user pastes their own credential in Settings › Connections: a Dev.to API key, a Hashnode access token (and optionally a publication ID), a WordPress site address with a username and an application password, or a Ghost API URL with an Admin API key. Nothing needs review. Hashnode's GraphQL API needs a Pro plan on the target publication for writes since 2026-05-13; a free publication fails with `hashnode_pro_required`. These are the first platforms to enable in staging and production, and Dev.to is the staging acceptance platform in [`publishing-smoke.md`](publishing-smoke.md).
+
 ## 9. Scope justifications to paste
 
-Each text is written for the reviewer's "How will your app use this permission?" field. Replace `<domain>` before pasting.
+Each text is written for the reviewer's "How will your app use this permission?" field. Replace `<domain>` before pasting. The publishing rows list exactly the scopes in `scopes.py` (section 8.0); Instagram uses Facebook Login, so its `pages_*` permissions are justified once for both Meta products.
 
 | Platform  | Permission                                     | Justification                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | --------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -500,6 +585,7 @@ Each text is written for the reviewer's "How will your app use this permission?"
 | Microsoft | `openid`, `email`, `profile`                   | Motionile offers "Sign in with Microsoft". We read the user's account ID, email address and name from the ID token at sign-in to create or find their Motionile account. We do not call Microsoft Graph and do not request offline access.                                                                                                                                                                                                                              |
 | YouTube   | `youtube.upload`                               | Motionile creates short explainer videos for the user. When the user clicks "Publish to YouTube" on a finished video and confirms the title, description, privacy status and thumbnail, Motionile uploads that one video to the user's channel with videos.insert and sets the thumbnail with thumbnails.set. We never upload without an explicit user action, and we cannot delete or edit other videos, which is why the narrower upload scope is enough for posting. |
 | YouTube   | `youtube.readonly`                             | After the user connects YouTube, we call channels.list (mine=true) to show which channel is connected so they can confirm it before publishing. After an upload we call videos.list for that video only, to show the user whether YouTube has finished processing it and to get its public link. youtube.upload does not allow these read calls, and we read no other channel data, playlists or analytics.                                                             |
+| Blogger   | `blogger`                                      | After the user connects Blogger and picks one of their blogs, Motionile lists the user's blogs once to show the choice. When the user clicks "Publish to Blogger" on a finished video and reviews the article, Motionile creates one post (or a draft, as the user chose) on that blog with the explanation and the video embed. We never edit or delete existing posts.                                                                                                |
 | Meta      | `pages_show_list`                              | When a user connects Facebook, Motionile lists the Pages they manage so they can choose which Page receives their videos, and finds the Instagram professional account linked to that Page. We store only the selected Page's ID and name.                                                                                                                                                                                                                              |
 | Meta      | `pages_read_engagement`                        | Required to obtain the Page access token and Page metadata (name, picture, linked Instagram account) for the Page the user selected, so we can publish their video there and show them the published post's link. We do not read followers, comments or insights.                                                                                                                                                                                                       |
 | Meta      | `pages_manage_posts`                           | When the user clicks "Publish to Facebook" on a finished video and reviews the caption, Motionile uploads the video as a post or reel on the Page they selected. We only post content the user created in Motionile and explicitly chose to publish.                                                                                                                                                                                                                    |
@@ -539,16 +625,75 @@ These reviews cannot be finished in Phase 3, because the flow they show does not
 
 Sign-in demos depend on Phase 4 (auth backend) and Phase 5 (auth frontend); publishing demos depend on Phase 11 (publishing connectors) and a rendered video from Phases 8 and 9.
 
+### 10.1 Demo scripts
+
+Common preparation for every recording:
+
+1. Record on the production domain, in English, at 1080p, with the address bar and the cursor visible. Narrate or caption each step with the permission it demonstrates. Keep each take under five minutes (TikTok and Meta prefer one video per permission or product with on-screen timestamps).
+2. Use the reviewer test account: a Motionile user with credits and the global flag `publishing.enabled` plus the platform flag `publishing.<platform>` enabled for that user only ([`publishing-operations.md`](publishing-operations.md#4-enabling-a-platform-after-approval)), a finished 60-second video in the library, and a test account on the platform that is a tester of the app in development mode.
+3. Before recording, open the privacy policy, terms and data-deletion pages in a tab; the video ends on the legal page that names the platform.
+
+#### YouTube sensitive-scope verification and audit
+
+1. Sign in to Motionile as the reviewer account and open Settings › Connections. Show the YouTube card with the "Connect" button.
+2. Click Connect. On the Google consent screen show the app name `Motionile`, the OAuth client ID in the address bar and the two requested permissions (manage your YouTube videos, view your YouTube account). Grant both.
+3. Back on Settings › Connections show the connected channel name and avatar (this is `channels.list` with `youtube.readonly`). Click "Validate now" and show the status.
+4. Open Library › the finished video › Publish. In the composer select the YouTube target and show the title, description, the privacy choice, the made-for-kids choice (required, no default) and the category. Say that until the audit passes privacy is limited to private and the composer states it.
+5. Click Publish. On the publication page show the progress (uploading, published), the processing check and the link (this is `videos.list` with `youtube.readonly`). Open the link on YouTube to show the uploaded video, and show the thumbnail.
+6. Return to Settings › Connections, click Disconnect and confirm. Open the Google account's third-party connections page and show that Motionile no longer has access.
+7. Close on the privacy policy section about YouTube API Services and the data-deletion page.
+
+#### Blogger (Google verification, if the scope is sensitive)
+
+1. Settings › Connections › Blogger › Connect. Show the Google consent screen with the single Blogger permission, grant it, and pick a blog on the selection panel.
+2. Open the finished video › Publish, select the Blogger target, show the article preview, choose "Draft", publish, and open the draft in Blogger. Disconnect and show the stored access is gone.
+
+#### Meta App Review: Facebook Pages and Instagram
+
+Record one screencast per permission group, each starting from the Motionile sign-in and ending on the live post (Meta rejects screencasts that skip the login or the result).
+
+1. Settings › Connections › Facebook Pages › Connect. Show the Meta dialog with the Page selection and the requested permissions (`pages_show_list`, `pages_read_engagement`, `pages_manage_posts`). Grant them and pick the test Page on the selection panel (this demonstrates `pages_show_list`; the Page name and picture shown afterwards demonstrate `pages_read_engagement`).
+2. Open the finished video › Publish, select the Facebook Page target, review the caption and publish. Show the progress and open the live Reel on the Page (`pages_manage_posts`).
+3. Settings › Connections › Instagram › Connect. Show the Meta dialog with `instagram_basic` and `instagram_content_publish`, the Page that links the Instagram professional account, and the connected Instagram username and picture (`instagram_basic`).
+4. Publish a 9:16 video to the Instagram target: show the caption, the share-to-feed choice, the progress and the live Reel opened from the permalink (`instagram_content_publish`).
+5. Show Settings › Connections › Disconnect and the Meta data-deletion page. Mention that a personal Instagram account is refused with an explanation.
+
+#### Meta App Review: Threads
+
+1. Settings › Connections › Threads › Connect. Show the Threads permission dialog (`threads_basic`, `threads_content_publish`), grant it and show the connected profile name and picture.
+2. Publish a video to the Threads target with the caption reviewed, show the progress and open the live post.
+3. Disconnect, and show the Threads uninstall and data-deletion handling on the data-deletion page.
+
+#### LinkedIn Community Management Standard tier
+
+1. Settings › Connections › LinkedIn Pages › Connect. Show the LinkedIn consent screen for the Pages app (`rw_organization_admin`, `w_organization_social`, `r_organization_social`) and the Page selection panel listing only Pages the member administers.
+2. Publish the finished video to the chosen Page with the visibility choice and a reviewed caption. Show the progress, then the post on the Page.
+3. Show that the publication page reads the post back to confirm its status and shows the link (`r_organization_social`).
+4. Disconnect the account.
+
+The member (profile) connection needs no review; record the same flow with `w_member_social` only if LinkedIn asks.
+
+#### TikTok app review and Direct Post audit
+
+1. Open Settings › Connections › TikTok › Connect on `https://<domain>` (TikTok rejects demos recorded elsewhere). Show the TikTok login and consent for `user.info.basic` and `video.publish`.
+2. Open the finished video › Publish and select the TikTok target. Walk through every item of the checklist in section 8.6: the creator nickname and avatar, the privacy select with no default (and, once the creator-info endpoint exists, only the creator's allowed options), the comment, duet and stitch toggles, the commercial content disclosure (off by default), the Music Usage Confirmation consent, and the preview.
+3. Choose a privacy level, tick the consent and click Publish. Show the progress and the result. State clearly that an unaudited client posts privately.
+4. For the audit, repeat with a second account and a commercial content disclosure example, record the publish IDs the audit form asks for, and show the disconnect flow.
+
+#### X, GitHub, Razorpay, SES, WhatsApp, Turnstile
+
+No review or demo video exists for these; skip them.
+
 ## 11. Where credentials go
 
-| Credential                                                  | Until its phase lands | Destination once the code reads it                                                                                                                                                                         |
-| ----------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Turnstile secret key                                        | Now                   | SSM `/motionile/<env>/TURNSTILE_SECRET_KEY` via `infra/scripts/put-parameters.sh`                                                                                                                          |
-| Turnstile site key                                          | Password manager      | Vercel `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (Phase 5)                                                                                                                                                          |
-| Google, GitHub, Microsoft client IDs and secrets            | Password manager      | SSM SecureString parameters added to `deploy/parameters.csv` in Phase 4                                                                                                                                    |
-| WhatsApp token, phone number ID, business account ID        | Password manager      | SSM parameters added in Phase 4                                                                                                                                                                            |
-| Razorpay key ID, key secret, webhook secret (test and live) | Password manager      | SSM `/motionile/<env>/BILLING_RAZORPAY_KEY_ID`, `BILLING_RAZORPAY_KEY_SECRET` and `BILLING_RAZORPAY_WEBHOOK_SECRET` via `infra/scripts/put-parameters.sh`; test keys for staging, live keys for production |
-| Publishing client IDs and secrets (all platforms)           | Password manager      | SSM parameters added in Phase 11                                                                                                                                                                           |
+| Credential                                                  | Until its phase lands | Destination once the code reads it                                                                                                                                                                                                                                                                        |
+| ----------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Turnstile secret key                                        | Now                   | SSM `/motionile/<env>/TURNSTILE_SECRET_KEY` via `infra/scripts/put-parameters.sh`                                                                                                                                                                                                                         |
+| Turnstile site key                                          | Password manager      | Vercel `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (Phase 5)                                                                                                                                                                                                                                                         |
+| Google, GitHub, Microsoft client IDs and secrets            | Password manager      | SSM SecureString parameters added to `deploy/parameters.csv` in Phase 4                                                                                                                                                                                                                                   |
+| WhatsApp token, phone number ID, business account ID        | Password manager      | SSM parameters added in Phase 4                                                                                                                                                                                                                                                                           |
+| Razorpay key ID, key secret, webhook secret (test and live) | Password manager      | SSM `/motionile/<env>/BILLING_RAZORPAY_KEY_ID`, `BILLING_RAZORPAY_KEY_SECRET` and `BILLING_RAZORPAY_WEBHOOK_SECRET` via `infra/scripts/put-parameters.sh`; test keys for staging, live keys for production                                                                                                |
+| Publishing client IDs and secrets (all platforms)           | Password manager      | SSM `/motionile/<env>/PUBLISHING_*` parameters listed in section 8.0 and `deploy/parameters.csv` (all `owner`, optional), uploaded with `infra/scripts/put-parameters.sh`; the two audit switches `PUBLISHING_YOUTUBE_API_AUDITED` and `PUBLISHING_TIKTOK_API_AUDITED` stay `false` until the audits pass |
 
 Every new owner parameter must be added to `deploy/parameters.csv` and to `Settings.deployment_problems()` in the phase that introduces it.
 
@@ -556,47 +701,49 @@ Every new owner parameter must be added to `deploy/parameters.csv` and to `Setti
 
 Fill in one row per environment where the item is per environment. Status values: Not started, Submitted, Changes requested, Approved, Blocked.
 
-| Item                                             | Environment | Owner action                                                       | Needed by phase | Submitted on | Status      | Approved on |
-| ------------------------------------------------ | ----------- | ------------------------------------------------------------------ | --------------- | ------------ | ----------- | ----------- |
-| Legal placeholders, phone, delivery policy       | Both        | Fill `siteConfig.legal`, add phone and delivery section, deploy    | 3               |              | Not started |             |
-| Search Console domain verification               | Both        | Add DNS TXT, verify                                                | 3               |              | Not started |             |
-| Meta domain verification                         | Production  | Add DNS TXT in Business settings                                   | 3               |              | Not started |             |
-| Meta business verification                       | Production  | Upload documents in Security Center                                | 3               |              | Not started |             |
-| Cloudflare Turnstile widget                      | Staging     | Create widget, upload secret to SSM                                | 3               |              | Not started |             |
-| Cloudflare Turnstile widget                      | Production  | Create widget, upload secret to SSM                                | 3               |              | Not started |             |
-| SES production access                            | Production  | Submit request in ap-south-1                                       | 4               |              | Not started |             |
-| SES production access (if separate account)      | Staging     | Submit request in ap-south-1                                       | 4               |              | Not started |             |
-| Google sign-in client and brand verification     | Staging     | Create project and client                                          | 4               |              | Not started |             |
-| Google sign-in client and brand verification     | Production  | Create project and client, submit branding                         | 4               |              | Not started |             |
-| GitHub OAuth app                                 | Staging     | Register app                                                       | 4               |              | Not started |             |
-| GitHub OAuth app                                 | Production  | Register app                                                       | 4               |              | Not started |             |
-| Microsoft Entra app                              | Staging     | Register app                                                       | 4               |              | Not started |             |
-| Microsoft Entra app and publisher verification   | Production  | Register app, Partner ID, verify publisher                         | 4               |              | Not started |             |
-| WhatsApp number and display name                 | Staging     | Add number, submit display name                                    | 4               |              | Not started |             |
-| WhatsApp number and display name                 | Production  | Add number, submit display name                                    | 4               |              | Not started |             |
-| WhatsApp `motionile_otp` template                | Both        | Create AUTHENTICATION template                                     | 4               |              | Not started |             |
-| Razorpay account and KYC                         | Production  | Sign up, upload KYC, bank account, website details                 | 7               |              | Not started |             |
-| Razorpay Subscriptions enablement                | Production  | Request enablement in live mode                                    | 7               |              | Not started |             |
-| Razorpay webhooks                                | Both        | Create test and live webhooks with the 16 events (razorpay-setup)  | 7               |              | Not started |             |
-| YouTube projects and clients                     | Both        | Create projects, enable API, create clients                        | 11              |              | Not started |             |
-| YouTube brand verification                       | Production  | Submit branding                                                    | 11              |              | Not started |             |
-| YouTube sensitive scope verification             | Production  | Submit with demo video                                             | 11              |              | Not started |             |
-| YouTube audit and quota extension                | Production  | Submit the audit form                                              | 11              |              | Not started |             |
-| Meta app (Pages and Instagram)                   | Staging     | Create app, add testers                                            | 11              |              | Not started |             |
-| Meta app (Pages and Instagram) App Review        | Production  | Create app now; submit permissions with screencasts after Phase 11 | 11              |              | Not started |             |
-| Meta Threads app                                 | Staging     | Create app, add testers                                            | 11              |              | Not started |             |
-| Meta Threads app App Review                      | Production  | Create app now; submit after Phase 11                              | 11              |              | Not started |             |
-| LinkedIn app A (Share on LinkedIn)               | Both        | Create app, add products                                           | 11              |              | Not started |             |
-| LinkedIn app B Community Management, Development | Production  | Create app, request Development tier                               | 11              |              | Not started |             |
-| LinkedIn app B Community Management, Standard    | Production  | Request Standard tier with recording                               | 11              |              | Not started |             |
-| X developer account, credits and apps            | Both        | Sign up, set spend cap, create apps                                | 11              |              | Not started |             |
-| TikTok apps                                      | Both        | Create apps, configure products                                    | 11              |              | Not started |             |
-| TikTok app review                                | Production  | Submit with demo video                                             | 11              |              | Not started |             |
-| TikTok Direct Post audit                         | Production  | Submit after app approval                                          | 11              |              | Not started |             |
+| Item                                              | Environment | Owner action                                                       | Needed by phase | Submitted on | Status      | Approved on |
+| ------------------------------------------------- | ----------- | ------------------------------------------------------------------ | --------------- | ------------ | ----------- | ----------- |
+| Legal placeholders, phone, delivery policy        | Both        | Fill `siteConfig.legal`, add phone and delivery section, deploy    | 3               |              | Not started |             |
+| Search Console domain verification                | Both        | Add DNS TXT, verify                                                | 3               |              | Not started |             |
+| Meta domain verification                          | Production  | Add DNS TXT in Business settings                                   | 3               |              | Not started |             |
+| Meta business verification                        | Production  | Upload documents in Security Center                                | 3               |              | Not started |             |
+| Cloudflare Turnstile widget                       | Staging     | Create widget, upload secret to SSM                                | 3               |              | Not started |             |
+| Cloudflare Turnstile widget                       | Production  | Create widget, upload secret to SSM                                | 3               |              | Not started |             |
+| SES production access                             | Production  | Submit request in ap-south-1                                       | 4               |              | Not started |             |
+| SES production access (if separate account)       | Staging     | Submit request in ap-south-1                                       | 4               |              | Not started |             |
+| Google sign-in client and brand verification      | Staging     | Create project and client                                          | 4               |              | Not started |             |
+| Google sign-in client and brand verification      | Production  | Create project and client, submit branding                         | 4               |              | Not started |             |
+| GitHub OAuth app                                  | Staging     | Register app                                                       | 4               |              | Not started |             |
+| GitHub OAuth app                                  | Production  | Register app                                                       | 4               |              | Not started |             |
+| Microsoft Entra app                               | Staging     | Register app                                                       | 4               |              | Not started |             |
+| Microsoft Entra app and publisher verification    | Production  | Register app, Partner ID, verify publisher                         | 4               |              | Not started |             |
+| WhatsApp number and display name                  | Staging     | Add number, submit display name                                    | 4               |              | Not started |             |
+| WhatsApp number and display name                  | Production  | Add number, submit display name                                    | 4               |              | Not started |             |
+| WhatsApp `motionile_otp` template                 | Both        | Create AUTHENTICATION template                                     | 4               |              | Not started |             |
+| Razorpay account and KYC                          | Production  | Sign up, upload KYC, bank account, website details                 | 7               |              | Not started |             |
+| Razorpay Subscriptions enablement                 | Production  | Request enablement in live mode                                    | 7               |              | Not started |             |
+| Razorpay webhooks                                 | Both        | Create test and live webhooks with the 16 events (razorpay-setup)  | 7               |              | Not started |             |
+| YouTube projects and clients                      | Both        | Create projects, enable API, create clients                        | 11              |              | Not started |             |
+| Blogger API enabled and scope verification        | Production  | Enable the API, add the scope, verify if sensitive                 | 11              |              | Not started |             |
+| YouTube brand verification                        | Production  | Submit branding                                                    | 11              |              | Not started |             |
+| YouTube sensitive scope verification              | Production  | Submit with demo video                                             | 11              |              | Not started |             |
+| YouTube audit and quota extension                 | Production  | Submit the audit form                                              | 11              |              | Not started |             |
+| Meta app (Pages and Instagram)                    | Staging     | Create app, add testers                                            | 11              |              | Not started |             |
+| Meta app (Pages and Instagram) App Review         | Production  | Create app now; submit permissions with screencasts after Phase 11 | 11              |              | Not started |             |
+| Meta callbacks configured (deauthorize, deletion) | Both        | Register the callback addresses of section 8.0                     | 11              |              | Not started |             |
+| Meta Threads app                                  | Staging     | Create app, add testers                                            | 11              |              | Not started |             |
+| Meta Threads app App Review                       | Production  | Create app now; submit after Phase 11                              | 11              |              | Not started |             |
+| LinkedIn app A (Share on LinkedIn)                | Both        | Create app, add products                                           | 11              |              | Not started |             |
+| LinkedIn app B Community Management, Development  | Production  | Create app, request Development tier                               | 11              |              | Not started |             |
+| LinkedIn app B Community Management, Standard     | Production  | Request Standard tier with recording                               | 11              |              | Not started |             |
+| X developer account, credits and apps             | Both        | Sign up, set spend cap, create apps                                | 11              |              | Not started |             |
+| TikTok apps                                       | Both        | Create apps, configure products                                    | 11              |              | Not started |             |
+| TikTok app review                                 | Production  | Submit with demo video                                             | 11              |              | Not started |             |
+| TikTok Direct Post audit                          | Production  | Submit after app approval                                          | 11              |              | Not started |             |
 
 ## Decisions for the owner
 
-1. Instagram connection method: Facebook Login for Business (recommended here: one app and one review for Facebook Pages and Instagram, but the user's Instagram professional account must be linked to a Facebook Page) or Instagram Login (no Page needed, better for solo creators, but a separate app and review).
+1. Instagram connection method: decided. Meta no longer lets new apps use Instagram Login, so Instagram runs on Facebook Login with the Page-linked professional account (section 8.2). Solo creators need to link their Instagram professional account to a Facebook Page before connecting.
 2. Whether to request `business_management` up front (fewer review rounds) or only if testing shows missing Pages (smaller permission set, which Meta prefers).
 3. X links: keep URLs out of X captions to stay at $0.015 per post, or accept $0.20 per post with a link.
 4. The production domain, which every application above embeds; changing it later means re-verifying domains and re-submitting several reviews.

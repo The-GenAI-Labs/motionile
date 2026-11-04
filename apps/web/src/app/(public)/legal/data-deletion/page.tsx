@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { LegalDocument, type LegalSection } from "@/components/shared/legal-document";
 import { siteConfig } from "@/config/site";
+import { DeletionRequestStatus } from "@/features/publishing/components/deletion-request-status";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 export const metadata: Metadata = buildMetadata({
   title: "Data Deletion",
   description:
-    "How to delete your Motionile account and data, remove Motionile from connected Google, Meta, LinkedIn, X and TikTok accounts, and what records we must retain.",
+    "How to delete your Motionile account and data, disconnect YouTube, Instagram, Facebook, Threads, LinkedIn, X, TikTok and blog accounts, ask Meta or Google to remove Motionile, and check a deletion request with its confirmation code.",
   path: "/legal/data-deletion",
 });
 
@@ -41,9 +43,10 @@ const sections: readonly LegalSection[] = [
           <li>generated videos, storyboards, scripts and narration;</li>
           <li>voice samples, consent recordings and cloned voices;</li>
           <li>
-            connected social accounts, including the OAuth access and refresh tokens we store for
-            them, which we revoke where the platform allows it;
+            connected accounts, including the OAuth access and refresh tokens, API keys and
+            application passwords we store for them, which we revoke where the platform allows it;
           </li>
+          <li>captions and articles generated for publishing, and your publishing history;</li>
           <li>custom skills and the memory you asked us to keep;</li>
           <li>documents and other files you uploaded.</li>
         </ul>
@@ -87,27 +90,74 @@ const sections: readonly LegalSection[] = [
     ),
   },
   {
+    id: "disconnect-accounts",
+    title: "Disconnecting an account in Motionile",
+    content: (
+      <>
+        <p>
+          Open <Link href="/settings/connections">Settings → Connections</Link>, find the account
+          and choose <strong>Disconnect</strong>, then confirm. Disconnecting does the following
+          straight away:
+        </p>
+        <ul>
+          <li>where the platform offers a way to do it, {name} revokes the access it was given;</li>
+          <li>
+            {name} deletes the encrypted access tokens or API keys it stored for the account, so it
+            can no longer read from or publish to it;
+          </li>
+          <li>
+            the account stops being offered when you publish. A short record that a publication was
+            sent to that platform stays in your publishing history, without any access, until you
+            delete your {name} account.
+          </li>
+        </ul>
+        <p>
+          Posts that {name} already published stay on the platform, because they belong to your
+          account there. Delete them on the platform itself if you want them gone.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "connected-platforms",
     title: "Removing Motionile from a connected platform",
     content: (
       <>
         <p>
-          You can disconnect a platform from your {name} settings, or revoke {name}&apos;s access
-          directly in the platform&apos;s own settings. Once access is revoked, {name} can no longer
-          read from or publish to that account, and we delete the stored tokens for it.
+          You can also remove {name}&apos;s access directly in the platform&apos;s own settings.
+          Once access is revoked, {name} can no longer read from or publish to that account and
+          shows it as needing to be reconnected. Disconnect it in{" "}
+          <Link href="/settings/connections">Settings → Connections</Link> to delete what we stored.
         </p>
         <ul>
           <li>
-            <strong>Google and YouTube:</strong> open your Google Account, go to Security, then
-            Third-party apps and services, select {name} and remove its access.
+            <strong>Google, YouTube and Blogger:</strong> open your{" "}
+            <a
+              href="https://myaccount.google.com/connections"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Google security settings
+            </a>
+            , select {name} under third-party apps and services, and remove its access. Read the{" "}
+            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">
+              Google Privacy Policy
+            </a>{" "}
+            to see how Google handles your data.
           </li>
           <li>
             <strong>Facebook:</strong> go to Settings and privacy, Settings, Apps and websites,
-            select {name} and choose Remove.
+            select {name} and choose Remove. You can also tick the option to delete the posts and
+            videos {name} published for you, which asks Facebook to send us a data deletion request.
           </li>
           <li>
-            <strong>Instagram and Threads:</strong> remove {name} under Apps and websites in your
-            account settings, or through the Meta Accounts Centre for the linked Facebook account.
+            <strong>Instagram:</strong> go to Settings, Website permissions, Apps and websites,
+            select {name} and remove it, or remove it through the Meta Accounts Centre.
+          </li>
+          <li>
+            <strong>Threads:</strong> go to Settings, Account, Website permissions, select {name}{" "}
+            and remove it. Threads can also send us an uninstall or delete notice, which we handle
+            in the same way.
           </li>
           <li>
             <strong>LinkedIn:</strong> go to Settings, Data privacy, Permitted services, and remove{" "}
@@ -121,17 +171,71 @@ const sections: readonly LegalSection[] = [
             <strong>TikTok:</strong> go to Settings and privacy, Security and permissions, Apps and
             services permissions, select {name} and remove access.
           </li>
+          <li>
+            <strong>DEV Community, Hashnode, WordPress and Ghost:</strong> delete the API key,
+            access token or application password you created for {name} in that service&apos;s own
+            settings.
+          </li>
         </ul>
         <p>
-          When you remove {name} from Facebook and ask for your data to be deleted, Facebook sends
-          us a data deletion request. You receive a confirmation code and a link where you can check
-          the status of that request. Quote the confirmation code if you contact us about it.
+          Revoking access on a platform does not delete posts already published there, and it does
+          not close your {name} account. To delete your account, follow the steps in{" "}
+          <a href="#how-to-request">How to request deletion</a>.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "platform-deletion-requests",
+    title: "Deletion requests from Meta, TikTok and Google",
+    content: (
+      <>
+        <p>
+          <strong>Meta (Facebook, Instagram and Threads).</strong> When you remove {name} from
+          Facebook, Instagram or Threads and ask Meta to delete your data, Meta sends us a signed
+          data deletion request. We check the signature, delete or anonymise the personal data we
+          hold for that connected account within 30 days, and give Meta a confirmation code and a
+          link to this page so you can follow the request. Quote the confirmation code if you
+          contact us about it. If you only remove {name} without asking for deletion, Meta tells us
+          the app was deauthorised, and we stop using the access we stored for that account.
         </p>
         <p>
-          Revoking access on a platform does not delete videos already published there; delete those
-          on the platform itself. It also does not close your {name} account; to delete your
-          account, follow the steps in <a href="#how-to-request">How to request deletion</a>.
+          <strong>TikTok.</strong> When you remove {name} in TikTok, TikTok stops accepting the
+          access we stored. Disconnect the account in {name} to delete the stored tokens. To ask us
+          to delete the rest of your data linked to TikTok, follow{" "}
+          <a href="#how-to-request">How to request deletion</a>.
         </p>
+        <p>
+          <strong>Google and YouTube.</strong> If you remove {name}&apos;s access in the Google
+          security settings, {name} can no longer use YouTube or Blogger data for your account. We
+          delete the YouTube and Blogger data we stored, including access tokens, when you
+          disconnect the account, revoke access or ask us to delete it, within the time the{" "}
+          <a
+            href="https://developers.google.com/youtube/terms/developer-policies"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            YouTube API Services Developer Policies
+          </a>{" "}
+          require. You can also email <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a> to ask
+          us to delete YouTube data.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "deletion-status",
+    title: "Checking a deletion request",
+    content: (
+      <>
+        <p>
+          A data deletion request from a platform comes with a confirmation code. The link the
+          platform shows you opens this page with that code, and the code appears below. Keep it: it
+          identifies your request if you need to contact us.
+        </p>
+        <Suspense fallback={null}>
+          <DeletionRequestStatus />
+        </Suspense>
       </>
     ),
   },

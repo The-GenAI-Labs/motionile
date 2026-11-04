@@ -126,6 +126,42 @@ class ShareService:
             created_at=link.created_at,
         )
 
+    async def ensure_link(
+        self, session: AsyncSession, user_id: UUID, job_id: UUID, *, allow_indexing: bool
+    ) -> ShareLinkView:
+        store = self._store_factory(session)
+        job = await store.owned_job(user_id, job_id)
+        if job is None:
+            raise JobNotFoundError
+        if job.options.get(PREVIEW_OPTION) is True:
+            raise PreviewNotShareableError
+        if job.status != JobStatus.COMPLETED.value or job.render_id is None:
+            raise JobNotShareableError
+        ready = [
+            rendition
+            for rendition in await self._media.renditions_for(session, user_id, job.render_id)
+            if rendition.status is RenditionStatus.READY
+        ]
+        if not ready:
+            raise ShareRenditionNotFoundError
+        by_id = {rendition.id: rendition for rendition in ready}
+        for link in await store.active_for_job(job.id, self._clock.now()):
+            existing = by_id.get(link.rendition_id)
+            if existing is not None:
+                return ShareLinkView(
+                    slug=link.slug,
+                    url=share_url(self._web_origin, link.slug),
+                    rendition_id=existing.id,
+                    aspect=aspect_name(existing.aspect.value),
+                    allow_indexing=link.is_public,
+                    view_count=link.view_count,
+                    created_at=link.created_at,
+                )
+        preferred = next((rendition for rendition in ready if rendition.aspect.value == "16:9"), ready[0])
+        return await self.create(
+            session, user_id, job_id, ShareCreateRequest(rendition_id=preferred.id, allow_indexing=allow_indexing)
+        )
+
     async def revoke(self, session: AsyncSession, user_id: UUID, job_id: UUID) -> int:
         store = self._store_factory(session)
         job = await store.owned_job(user_id, job_id)

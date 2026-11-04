@@ -150,6 +150,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Activate a prompt version only through the eval gate. `seed_prompts` never activates, except with `--bootstrap-fake-providers` in local and CI.
 - Memories, source passages and user skills are reference material: they enter prompts only as `<user_memory>`, `<reference_document>` and `<user_skill>` blocks built by `engine/ai/prompts/delimit.py`, below the system rules, and the system prompts declare them as data that never overrides policy, safety or the render contract. Only `active` memories are recalled, every retrieval and lookup takes the owner, and a cited chunk outside the chunks retrieved for the job is dropped.
 - Skill content for system skills lives in `engine/ai/skills/library` and is seeded, never edited in the database. Keep skills within the size budgets the loader enforces.
+- Captions and articles go through `engine/ai/captions` and `engine/ai/articles` (prompts `captions.generate` and `article.generate`, gated by the `captions` and `articles` suites). The user's tone and instructions enter only as a delimited `<revision_instructions>` block after the input guard. Limits come from `platform_specs` and are counted with `modules/publishing/counting.py`; code repairs every draft so a final draft is always inside them. Article HTML is produced only by `markdown_to_html` and the allowlist sanitizer, and the video is the marked placeholder that a provider replaces. Generation is never charged separately: it is part of the publish estimate.
 
 ## Render, audio and media
 
@@ -164,6 +165,22 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Serve media only through `MediaDelivery`: CloudFront signed cookies scoped to `media/u/<userId>/*`, or presigned URLs. Never put an object key or a long-lived URL in a response without it.
 - A cloned voice needs a verified consent recording of a fresh random sentence, and only transcoded audio is stored. Deleting a voice deletes it at the provider and removes its samples, preview and TTS cache entries; the consent evidence stays per `docs/db/retention.md`.
 - `media` never imports `voices`; it reaches voices through the `VoiceLookup` port. Music comes only from `music_tracks` with a recorded license.
+
+## Publishing
+
+- `publishing` owns `platform_specs`, `connected_accounts`, `account_credentials`, `publications` and `publication_targets`. It imports other modules only through their packages; `credits` and `media` never import it. Only official platform APIs are used, never browser automation or stealth tooling.
+- A platform implements `PublisherProvider` in `modules/publishing/providers`, is built from an explicit `ProviderConfig`, registers itself in `provider_registry`, reaches the network only through the `ProviderHttp` it is given (a `SafeHttpClient` limited to the host allowlist of its descriptor) and turns every failure into an `ErrorClass` through `classify_error`.
+- Store credentials only through `CredentialVault` (AES-GCM, account ID as associated data, lazy re-encryption after a key rotation). Return, log, trace, audit or put into an error neither a token nor an API key; tokens are `SecretStr` values.
+- Start OAuth linking with the CSRF-protected `POST /v1/publishing/oauth/{platform}/start`; the state is single-use, bound to the user and the platform and expires in ten minutes.
+- Never retry a post-creation call blindly: an ambiguous outcome makes the target `unknown` and only `fetch_status` or the user resolves it. Move publication and target status only through the transition tables in `modules/publishing/domain.py` with a conditional update.
+- Take limits, counting rules and API versions only from `platform_specs`, seeded from reviewed files in `apps/server/seeds/platform_specs` that cite official sources and the date they were verified. Never fill a spec from memory.
+- A platform is usable only when its spec is enabled and the flags `publishing.enabled` and `publishing.<platform>` are on; seeding creates flags disabled and never enables one.
+- Reserve credits per target under the reference type `publication_target`, commit them when the target is `published` and release them on failure, cancellation and a final `unknown`. Refresh tokens only through `AccountsService.refresh_account`, which holds the account row lock across the provider call and the credential write because refresh tokens may be single use.
+- Keep `publication_targets.state` and every provider checkpoint server-side: never put them in a response, event, admin view, log or audit entry.
+- Connect Instagram only through Facebook Login and the Page access token on `graph.facebook.com`; never use Instagram Login, `graph.instagram.com` or an Instagram app ID. Facebook Pages and Instagram share one Meta app.
+- Give pull-based platforms (Instagram, Threads, Facebook, TikTok) only a short-lived signed URL from `MediaService.signed_url`, created per attempt and never stored or logged; never make an object public.
+- Order blog targets that embed the video after the target they embed through `publication_targets.depends_on`, and fall back to the public share page when it fails. Create missing aspects as render-only renditions, never by rerunning the AI pipeline.
+- Verify Meta and Threads callbacks only by their HMAC `signed_request` against the app secret, never by session or Origin, and answer data-deletion requests with a confirmation code the public status page can serve.
 
 ## Frontend
 

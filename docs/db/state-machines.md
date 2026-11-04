@@ -284,6 +284,28 @@ stateDiagram-v2
 - Deterministic failures (`network_violation`, `timeout`, `validation_failed`, `page_error`, `unsupported_composition`) end in `failed` immediately. Infrastructure failures raise, the task retries and resumes; the sweeper fails a render whose `updated_at` has not moved for the stall limit.
 - Cancellation sets `cancel_requested_at`; the worker stops between frames and moves the render to `cancelled`.
 
+## `connected_accounts.status`
+
+```mermaid
+stateDiagram-v2
+    [*] --> active: connected
+    active --> expired: refresh or validation rejected by the platform
+    active --> revoked: platform reports the grant removed
+    active --> error: unclassified platform failure
+    expired --> active: reconnected or validated again
+    revoked --> active: reconnected
+    error --> active: reconnected or validated again
+    active --> disconnected: user disconnects
+    expired --> disconnected: user disconnects
+    revoked --> disconnected: user disconnects
+    error --> disconnected: user disconnects
+    disconnected --> active: reconnected
+```
+
+- A successful connect for an external account that already has a row reuses the row, sets it `active` and clears `last_error`, `refresh_failures` and `disconnected_at`.
+- A transient refresh failure only increments `refresh_failures` and keeps the account `active`; a failure the platform answers as authentication or rejection moves it to `expired` and publishes `publishing.account_needs_reconnect` so the user can be told.
+- `disconnected` deletes the credentials row in the same transaction and never returns the account to a usable state without a new authorization.
+
 ## `publications.status`
 
 ```mermaid
@@ -293,18 +315,23 @@ stateDiagram-v2
     scheduled --> draft: schedule removed
     draft --> publishing: publish now
     scheduled --> publishing: schedule reached
-    publishing --> completed: every target published
-    publishing --> partially_failed: some targets failed
-    publishing --> failed: every target failed
+    publishing --> completed: every planned target published
+    publishing --> partially_failed: some targets published
+    publishing --> failed: no target published
     partially_failed --> publishing: retry failed targets
     failed --> publishing: retry
+    partially_failed --> completed: an unknown target is resolved as published
+    failed --> completed: an unknown target is resolved as published
+    failed --> partially_failed: an unknown target is resolved as published
     draft --> cancelled
     scheduled --> cancelled
     completed --> [*]
     cancelled --> [*]
 ```
 
-A publication's status is derived from its targets once publishing starts; it is recomputed whenever a target reaches a final state.
+- Once publishing starts the status is derived from the targets by `derive_publication_status`: any `pending`, `uploading` or `publishing` target keeps it `publishing`; otherwise it is `cancelled` when every target is cancelled, `completed` when every non-cancelled target is `published`, `failed` when none is, and `partially_failed` in between. An `unknown` target counts as not published, so the publication shows `partially_failed` or `failed` while the user decides, and moves forward when the target resolves.
+- `completed_at` is set while the status is `completed`, `partially_failed` or `failed` and cleared when a retry moves the publication back to `publishing`; `cancelled_at` is set exactly when it is `cancelled`.
+- Only `draft` and `scheduled` publications can be cancelled; cancellation sets every pending target to `cancelled` and releases their reservations.
 
 ## `publication_targets.status`
 
@@ -312,19 +339,27 @@ A publication's status is derived from its targets once publishing starts; it is
 stateDiagram-v2
     [*] --> pending
     pending --> uploading: task starts
+    pending --> failed: validation or dependency failure before any upload
     uploading --> publishing: media uploaded
+    uploading --> pending: transient failure or rate limit, resumed from the checkpoint
     uploading --> failed: upload rejected
     publishing --> published: post created
     publishing --> unknown: timeout or ambiguous error
-    unknown --> published: fetch_status finds the post
+    publishing --> failed: platform refused the post
+    publishing --> pending: refused before anything was created (rate limit or expired token)
+    unknown --> published: fetch_status finds the post or the user supplies its link
     unknown --> failed: fetch_status confirms no post
+    unknown --> pending: user chooses to retry
     failed --> pending: user retries
     pending --> cancelled: publication cancelled
     published --> [*]
     cancelled --> [*]
 ```
 
-- The post-creation call is never retried from `publishing` or `unknown`; only `fetch_status` resolves `unknown`, which prevents duplicate posts.
+- The post-creation call is never retried blindly. A `publishing` target may return to `pending` only when the platform answered with a rate limit or an authentication failure, which prove that nothing was created. A timeout or an ambiguous error moves it to `unknown`, and only `fetch_status` or the user resolves `unknown`: the automatic reconciliation runs immediately and once more after `publishing.reconcile_delay_seconds`, increments `reconcile_attempts` and records `resolution = 'fetch_status'` when it finds the post. The user either supplies the link (`user_marked_published`) or retries (`user_retried`), accepting the risk of a duplicate.
+- Reservations follow the status: reserved when the publication is published or scheduled, committed for the target when it becomes `published`, released when it becomes `failed` or `cancelled` and when it stays `unknown`; an `unknown` target later resolved as published commits.
+- A target with `depends_on` stays `pending` until every dependency is `published`; a failed dependency lets the dependent target fall back to the public share page instead of failing.
+- `state` holds the checkpoints (upload session, container ID, media ID); a task that restarts reads it and continues at the first incomplete stage.
 
 ## `skill_versions.scan_status`
 

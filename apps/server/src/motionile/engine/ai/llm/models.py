@@ -17,6 +17,7 @@ class LlmTask(StrEnum):
     REPAIR = "repair"
     VISION_REVIEW = "vision_review"
     CAPTION = "caption"
+    ARTICLE = "article"
 
 
 class LlmErrorCode(StrEnum):

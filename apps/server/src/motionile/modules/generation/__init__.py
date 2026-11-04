@@ -2,6 +2,7 @@ from motionile.modules.generation.admin_router import admin_jobs_router
 from motionile.modules.generation.admin_service import AdminJobsService
 from motionile.modules.generation.charging import ChargingParameters, charge_cap, charge_for, estimate_credits
 from motionile.modules.generation.check_gateway import StorageCheckGateway
+from motionile.modules.generation.deletion import JobDeletionHook, JobDeletionHooks, job_deletion_hooks
 from motionile.modules.generation.dependencies import GenerationServiceDep
 from motionile.modules.generation.domain import (
     ACTIVE_JOB_STATUSES,
@@ -47,6 +48,7 @@ from motionile.modules.generation.factory import (
     llm_client_for,
     prompt_store_for,
     settings_read_for,
+    share_service_for,
     tracer_for,
     usage_ledger_for,
 )
@@ -135,6 +137,8 @@ __all__ = [
     "Job",
     "JobCompleted",
     "JobCreateRequest",
+    "JobDeletionHook",
+    "JobDeletionHooks",
     "JobDetailView",
     "JobDispatch",
     "JobEvent",
@@ -197,6 +201,7 @@ __all__ = [
     "install_runner",
     "is_terminal",
     "job_channel",
+    "job_deletion_hooks",
     "jobs_router",
     "library_router",
     "llm_client_for",
@@ -206,6 +211,7 @@ __all__ = [
     "runner_for",
     "settings_read_for",
     "share_router",
+    "share_service_for",
     "skills_try_router",
     "tracer_for",
     "usage_ledger_for",

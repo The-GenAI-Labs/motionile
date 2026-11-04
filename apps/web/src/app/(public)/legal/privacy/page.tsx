@@ -58,9 +58,10 @@ const sections: readonly LegalSection[] = [
             recorded consent statement and the resulting voice model.
           </li>
           <li>
-            <strong>Connected accounts:</strong> the identifiers, display names and access tokens
-            issued by platforms you connect, such as YouTube, Instagram, Facebook, LinkedIn,
-            Threads, X, TikTok and blogging platforms, and the status of posts we publish for you.
+            <strong>Connected accounts:</strong> the identifiers, display names, handles, profile
+            picture addresses and access tokens or API keys issued by platforms you connect, such as
+            YouTube, Instagram, Facebook, LinkedIn, Threads, X, TikTok and blogging platforms, and
+            the status and links of posts we publish for you.
           </li>
           <li>
             <strong>Billing data:</strong> order, payment, subscription and refund records, invoice
@@ -131,14 +132,89 @@ const sections: readonly LegalSection[] = [
     id: "connected-accounts",
     title: "Connected social accounts",
     content: (
-      <p>
-        When you connect a platform, we receive access tokens through that platform&apos;s official
-        authorisation flow, limited to the permissions you approve. Tokens are encrypted at rest
-        with AES-256-GCM, are never shown in logs or responses, and are used only to upload and
-        publish content you choose and to check its status. Disconnecting an account, or revoking
-        access from the platform, deletes the stored tokens. We also honour data deletion callbacks
-        sent by platforms.
-      </p>
+      <>
+        <p>
+          When you connect a platform, we receive access tokens through that platform&apos;s
+          official authorisation flow, limited to the permissions you approve. For DEV Community,
+          Hashnode, WordPress and Ghost we instead receive an API key, token or application password
+          that you create for {name}, and the address of your site. We never receive the password
+          you use to sign in to a platform.
+        </p>
+        <ul>
+          <li>
+            <strong>What we store.</strong> The platform account identifier, display name, handle
+            and profile picture address, the permissions granted, when the connection was last
+            checked, and the access credentials. Credentials are encrypted at rest with AES-256-GCM,
+            are never shown in logs, responses or to other users, and are used only to publish
+            content you choose and to check its status.
+          </li>
+          <li>
+            <strong>What we post, and when.</strong> We publish a video, caption or article to a
+            connected account only after you review it and press publish, or at the time you
+            schedule. We never post automatically, never read your feed, timeline, followers,
+            comments, messages or analytics, and never use connected-account data for advertising,
+            profiling or to train AI models.
+          </li>
+          <li>
+            <strong>Revocation and deletion.</strong> You can disconnect an account in{" "}
+            <Link href="/settings/connections">Settings → Connections</Link> or revoke access on the
+            platform itself. We then stop using the access and delete the stored credentials, as
+            described on our <Link href="/legal/data-deletion">Data Deletion</Link> page, which also
+            explains the deletion requests sent to us by Meta and other platforms.
+          </li>
+        </ul>
+        <p>
+          <strong>YouTube API Services.</strong> {name} uses YouTube API Services to upload the
+          videos you choose to publish, to set their thumbnails and to read your channel name and
+          the processing status of those uploads. By using {name} to publish to YouTube you also
+          agree to be bound by the{" "}
+          <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">
+            YouTube Terms of Service
+          </a>
+          , and the{" "}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">
+            Google Privacy Policy
+          </a>{" "}
+          applies to the data Google handles. We access only the data needed for those purposes,
+          store it only while the account is connected, and do not share it with anyone except the
+          processors named in this policy, and only to provide the features you ask for. You can
+          revoke {name}&apos;s access to your Google data at any time in the{" "}
+          <a
+            href="https://myaccount.google.com/connections"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Google security settings
+          </a>
+          . After you revoke access, disconnect the account or ask us to delete your data, we delete
+          the YouTube data we stored, including access tokens, within the time required by the{" "}
+          <a
+            href="https://developers.google.com/youtube/terms/developer-policies"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            YouTube API Services Developer Policies
+          </a>
+          . {name}&apos;s use and transfer of information received from Google APIs adheres to the{" "}
+          <a
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Google API Services User Data Policy
+          </a>
+          , including the Limited Use requirements.
+        </p>
+        <p>
+          <strong>Meta, TikTok, LinkedIn and X.</strong> Data from Facebook Pages, Instagram and
+          Threads is used only to show which account is connected and to publish what you choose,
+          under Meta&apos;s Platform Terms. We honour deauthorisation and data deletion requests
+          that Meta sends us, and give you a confirmation code you can check on our{" "}
+          <Link href="/legal/data-deletion">Data Deletion</Link> page. Data from TikTok, LinkedIn
+          and X is used the same way under those platforms&apos; developer terms. Each platform
+          remains the controller of the data you give it, under its own privacy policy.
+        </p>
+      </>
     ),
   },
   {
@@ -195,6 +271,10 @@ const sections: readonly LegalSection[] = [
             Prompts, storyboards and videos are kept until you delete them or close your account.
           </li>
           <li>Voice data is kept until you delete the voice or close your account.</li>
+          <li>
+            Connected-account credentials are kept until you disconnect the account, revoke access
+            or close your account, and are then deleted.
+          </li>
           <li>
             Billing, invoice and credit ledger records are kept for 8 years to meet tax and
             accounting obligations under the Central Goods and Services Tax Act, 2017 and the

@@ -35,6 +35,17 @@ export const knowledgeRetrievalThresholds = {
   checks: ["rate>0.99"],
 };
 
+export const publishingFanoutThresholds = {
+  "http_req_duration{name:publish}": ["p(95)<1500"],
+  "http_req_duration{name:get publication}": ["p(95)<500"],
+  "http_req_duration{name:create publication}": ["p(95)<1500"],
+  publishing_fanout_seconds: ["max<240"],
+  publishing_unexpected_target_failures: ["count==0"],
+  publishing_limit_violations: ["count==0"],
+  publishing_fanout_errors: ["rate==0"],
+  checks: ["rate>0.99"],
+};
+
 const SMOKE_VIRTUAL_USERS = 5;
 const FULL_PEAK_VIRTUAL_USERS = 50;
 
@@ -124,4 +135,62 @@ export function knowledgeRetrievalOptions() {
 export function peakVirtualUsers() {
   const profile = selectedProfile();
   return profile.stages ? FULL_PEAK_VIRTUAL_USERS : profile.vus;
+}
+
+const FANOUT_SETUP_TIMEOUT = "900s";
+const FANOUT_MAX_DURATION = "15m";
+const STRICT_PLATFORM_LIMIT = 9;
+const STRICT_PLATFORMS = ["youtube", "x", "linkedin", "tiktok"];
+const THROTTLED_PLATFORM_LIMIT = 12;
+const THROTTLED_PLATFORM_ACCOUNTS = 14;
+
+const publishingProfiles = {
+  smoke: { readers: 3, readDuration: "60s" },
+  full: { readers: 20, readDuration: "180s" },
+};
+
+export function publishingProfile() {
+  const name = __ENV.LOAD_PROFILE || "smoke";
+  const profile = publishingProfiles[name];
+  if (!profile) {
+    throw new Error(
+      `Unknown LOAD_PROFILE ${name}; use one of ${Object.keys(publishingProfiles).join(", ")}`,
+    );
+  }
+  return {
+    ...profile,
+    limits: [
+      { platforms: STRICT_PLATFORMS, limit: STRICT_PLATFORM_LIMIT },
+      { platforms: ["threads"], limit: THROTTLED_PLATFORM_LIMIT },
+    ],
+    plan: [
+      ...STRICT_PLATFORMS.map((platform) => ({ platform, accounts: STRICT_PLATFORM_LIMIT })),
+      { platform: "threads", accounts: THROTTLED_PLATFORM_ACCOUNTS },
+    ],
+    expectedThrottled: THROTTLED_PLATFORM_ACCOUNTS - THROTTLED_PLATFORM_LIMIT,
+  };
+}
+
+export function publishingFanoutOptions() {
+  const profile = publishingProfile();
+  return {
+    scenarios: {
+      fanout: {
+        executor: "shared-iterations",
+        vus: 1,
+        iterations: 1,
+        maxDuration: FANOUT_MAX_DURATION,
+        exec: "fanout",
+      },
+      readers: {
+        executor: "constant-vus",
+        vus: profile.readers,
+        duration: profile.readDuration,
+        exec: "readers",
+      },
+    },
+    thresholds: publishingFanoutThresholds,
+    setupTimeout: FANOUT_SETUP_TIMEOUT,
+    noCookiesReset: true,
+  };
 }

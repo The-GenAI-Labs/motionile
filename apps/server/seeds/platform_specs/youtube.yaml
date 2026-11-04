@@ -1,0 +1,55 @@
+revision: 1
+platform: youtube
+display_name: YouTube
+kind: oauth
+content_kind: video
+aspects:
+  - "16:9"
+  - "9:16"
+  - "1:1"
+min_duration_ms: 0
+max_duration_ms: 900000
+max_size_bytes: 274877906944
+caption_max_chars: 5000
+title_max_chars: 100
+hashtag_max: 60
+counting_method: bytes
+rate_limit_per_hour: 100
+rate_limit_per_day: 100
+account_limit_per_day: null
+required_settings:
+  - privacy_status
+  - made_for_kids
+  - category_id
+api_version: v3
+metadata:
+  source_urls:
+    - https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol
+    - https://developers.google.com/youtube/v3/docs/videos/insert
+    - https://developers.google.com/youtube/v3/docs/videos
+    - https://developers.google.com/youtube/v3/docs/thumbnails/set
+    - https://developers.google.com/youtube/v3/docs/captions/insert
+    - https://developers.google.com/youtube/v3/docs/channels
+    - https://developers.google.com/youtube/v3/docs/playlistItems/list
+    - https://developers.google.com/youtube/v3/determine_quota_cost
+    - https://developers.google.com/youtube/v3/guides/quota_and_compliance_audits
+    - https://developers.google.com/youtube/v3/revision_history
+    - https://developers.google.com/youtube/v3/docs/core_errors
+    - https://developers.google.com/youtube/terms/developer-policies
+    - https://developers.google.com/identity/protocols/oauth2/web-server
+    - https://support.google.com/youtube/answer/71673
+    - https://support.google.com/youtube/answer/7300965
+    - https://support.google.com/youtube/answer/15424877
+    - https://support.google.com/youtube/answer/6390658
+  verified_on: 2026-11-02
+  notes:
+    - Description limit is 5000 bytes, so counting_method is bytes and caption_max_chars is the byte limit. The title limit of 100 counts characters.
+    - A hashtag count above 60 makes YouTube ignore every hashtag. The 15 hashtag figure circulating elsewhere was not found on an official page.
+    - Default quota is 100 videos.insert calls per day for the whole project, which is why rate_limit_per_day is 100. The per-channel upload cap behind uploadLimitExceeded is not published, so account_limit_per_day stays empty.
+    - max_duration_ms is the 15 minute limit for channels that are not phone verified. Verified channels may upload up to 12 hours. Motionile videos last at most 2 minutes.
+    - max_size_bytes is 256 GiB, the documented maximum for videos.insert.
+    - Uploads from an unaudited API project may be locked private. The videos.insert reference says they are not and the 2020-07-28 revision history entry says they are, so the provider forces private until the audited setting is on.
+    - Shorts are videos of at most 3 minutes that are square or vertical. A 16:9 video is never a Short.
+    - Custom thumbnails need a verified channel (up to 50 MB). A rejected thumbnail is reported as a warning, never as a failure.
+    - Captions need the youtube.force-ssl scope and cost 400 quota units, so they are uploaded only when that scope was granted.
+    - Resumable upload chunks must be a multiple of 256 KiB except the last one.

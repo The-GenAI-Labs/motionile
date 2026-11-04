@@ -286,14 +286,62 @@ const sections: readonly LegalSection[] = [
         <p>
           When you connect a third-party account, you authorise {name} to act on your behalf only
           within the permissions you grant through that platform&apos;s official authorisation
-          screen, such as uploading videos and creating posts. We never ask for your platform
-          passwords and never automate your accounts with hidden browsers.
+          screen or through an API key, token or application password that you create for {name},
+          such as uploading videos and creating posts. We never ask for the password you use to sign
+          in to a platform and never automate your accounts with hidden browsers.
         </p>
-        <p>
-          You can disconnect an account at any time from your settings or from the platform itself.
-          Platforms may change or withdraw their APIs, rate limits or policies; we are not
-          responsible for a platform&apos;s decision to reject, remove or limit your content.
-        </p>
+        <ul>
+          <li>
+            <strong>Only when you ask.</strong> {name} publishes to a connected account only after
+            you review the post and press publish, or at a time you schedule. We never post
+            automatically, and you can cancel a scheduled publication until it starts.
+          </li>
+          <li>
+            <strong>Your responsibility.</strong> You confirm that you own or may use the account,
+            that the content you publish complies with the law and with each platform&apos;s own
+            terms and community rules, and that you made any disclosures a platform requires, such
+            as paid promotion or made-for-kids declarations.
+          </li>
+          <li>
+            <strong>Platform terms.</strong> By connecting YouTube or Blogger you agree to be bound
+            by the{" "}
+            <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">
+              YouTube Terms of Service
+            </a>{" "}
+            and the{" "}
+            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">
+              Google Privacy Policy
+            </a>
+            . By connecting Facebook, Instagram or Threads you agree to Meta&apos;s terms and
+            policies, by connecting TikTok to TikTok&apos;s terms and guidelines, and likewise for
+            LinkedIn, X and the blogging services you connect.
+          </li>
+          <li>
+            <strong>Storage and revocation.</strong> {name} stores the access it receives encrypted
+            and uses it only to publish what you choose and to check its status. You can disconnect
+            an account at any time from{" "}
+            <Link href="/settings/connections">Settings → Connections</Link>, and you can revoke
+            access from the platform itself, including through the{" "}
+            <a
+              href="https://myaccount.google.com/connections"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Google security settings
+            </a>
+            . See <Link href="/legal/data-deletion">Data Deletion</Link> for what happens next.
+          </li>
+          <li>
+            <strong>Platform limits.</strong> Platforms may change or withdraw their APIs, rate
+            limits, review requirements or policies. For example, videos may be restricted to
+            private until a platform has reviewed {name}&apos;s integration. We are not responsible
+            for a platform&apos;s decision to reject, remove or limit your content.
+          </li>
+          <li>
+            <strong>No affiliation.</strong> {name} is not affiliated with, sponsored or endorsed by
+            any platform it connects to. Platform names and logos belong to their owners.
+          </li>
+        </ul>
       </>
     ),
   },

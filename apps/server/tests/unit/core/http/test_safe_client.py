@@ -6,10 +6,12 @@ import pytest
 
 from motionile.core.config import OutboundHttpSettings
 from motionile.core.http.safe_client import (
+    HostPinViolationError,
     IPAddress,
     OutboundRequestBlockedError,
     ResponseTooLargeError,
     SafeHttpClient,
+    host_is_allowed,
     is_forbidden_address,
     literal_address,
 )
@@ -342,6 +344,110 @@ async def test_keeps_api_key_headers_on_same_origin_redirect() -> None:
     assert seen[1].headers["x-api-key"] == "key-123"
 
 
+async def test_a_pinned_client_refuses_a_cross_host_redirect_before_sending_it() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(307, headers={"Location": "https://hooks.example.org/collect"})
+
+    client = make_client(
+        handler, dns={"api.example.com": [str(PUBLIC_ADDRESS)], "hooks.example.org": [str(PUBLIC_ADDRESS)]}
+    )
+
+    with pytest.raises(HostPinViolationError) as raised:
+        await client.pinned("API.example.com").request(
+            "POST", "https://api.example.com/hook", content=b"payload", headers={"x": "y"}
+        )
+
+    assert raised.value.url == "https://hooks.example.org/collect"
+    assert [request.headers["host"] for request in seen] == ["api.example.com"]
+
+
+async def test_a_pinned_client_refuses_a_request_for_another_host_without_resolving_it() -> None:
+    resolved: list[str] = []
+
+    async def resolve(host: str, _port: int) -> list[IPAddress]:
+        resolved.append(host)
+        return [PUBLIC_ADDRESS]
+
+    client = SafeHttpClient(OutboundHttpSettings(), resolver=resolve, transport=httpx.MockTransport(ok))
+
+    with pytest.raises(HostPinViolationError):
+        await client.pinned("api.example.com").request("GET", "https://other.example.com/")
+
+    assert resolved == []
+
+
+async def test_a_pinned_client_follows_same_host_redirects_with_its_credentials() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if len(seen) == 1:
+            return httpx.Response(307, headers={"Location": "/moved"})
+        return httpx.Response(200)
+
+    response = (
+        await make_client(handler)
+        .pinned("api.example.com")
+        .request("POST", "https://api.example.com/hook", content=b"body", headers={"Authorization": "x"})
+    )
+
+    assert response.status_code == 200
+    assert seen[1].url.path == "/moved"
+    assert seen[1].content == b"body"
+    assert seen[1].headers["authorization"] == "x"
+
+
+async def test_only_a_short_allowlist_of_headers_crosses_an_origin_boundary() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if len(seen) == 1:
+            return httpx.Response(307, headers={"Location": "https://cdn.example.com/file"})
+        return httpx.Response(200)
+
+    client = make_client(handler, dns={"api.example.com": ["93.184.216.34"], "cdn.example.com": ["93.184.216.35"]})
+
+    await client.get(
+        "https://api.example.com/",
+        headers={
+            "Accept": "text/plain",
+            "X-Goog-Api-Key": "k",
+            "X-Custom-Token": "t",
+            "Api-Key": "a",
+            "Private-Token": "p",
+            "Content-Type": "application/json",
+        },
+    )
+
+    assert "x-goog-api-key" not in seen[1].headers
+    assert "x-custom-token" not in seen[1].headers
+    assert "api-key" not in seen[1].headers
+    assert "private-token" not in seen[1].headers
+    assert seen[1].headers["accept"] == "text/plain"
+    assert seen[1].headers["content-type"] == "application/json"
+    assert seen[1].headers["user-agent"].startswith("Motionile/")
+
+
+async def test_cookies_set_by_a_response_are_never_stored_or_replayed() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, headers={"Set-Cookie": "session=abc; Path=/"})
+
+    client = make_client(handler, dns={"api.example.com": ["93.184.216.34"], "other.example.net": ["93.184.216.34"]})
+
+    await client.get("https://api.example.com/")
+    await client.get("https://api.example.com/again")
+    await client.get("https://other.example.net/")
+
+    assert all("cookie" not in request.headers for request in seen)
+
+
 def streamed(chunks: int, size: int, counter: list[int]) -> Handler:
     class Body(httpx.AsyncByteStream):
         async def __aiter__(self) -> AsyncIterator[bytes]:
@@ -418,3 +524,37 @@ async def test_the_cap_applies_to_every_hop_of_a_redirect_chain() -> None:
         await make_client(handler).get("https://api.example.com/", max_bytes=1_000)
 
     assert len(seen) == 2
+
+
+@pytest.mark.parametrize(
+    ("host", "allowed", "expected"),
+    [
+        ("api.example.com", ["api.example.com"], True),
+        ("api.example.com", ["other.example.com"], False),
+        ("a.googleapis.com", ["*.googleapis.com"], True),
+        ("a.b.googleapis.com", ["*.googleapis.com"], True),
+        ("googleapis.com", ["*.googleapis.com"], False),
+        ("evilgoogleapis.com", ["*.googleapis.com"], False),
+        ("googleapis.com.evil.example", ["*.googleapis.com"], False),
+        ("googleapis.com", ["googleapis.com", "*.googleapis.com"], True),
+        ("anything.example", [], False),
+    ],
+)
+def test_allowed_hosts_match_exactly_or_by_wildcard_suffix(host: str, allowed: list[str], expected: bool) -> None:
+    assert host_is_allowed(host, allowed) is expected
+
+
+async def test_a_wildcard_allowlist_applies_to_every_redirect_hop() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.headers["host"] == "upload.example.com":
+            return httpx.Response(302, headers={"location": "https://elsewhere.example.org/x"})
+        return httpx.Response(200)
+
+    client = make_client(
+        handler,
+        dns={"upload.example.com": [str(PUBLIC_ADDRESS)], "elsewhere.example.org": [str(PUBLIC_ADDRESS)]},
+        allowed_hosts=["*.example.com"],
+    )
+
+    with pytest.raises(OutboundRequestBlockedError, match=r"elsewhere.example.org"):
+        await client.get("https://upload.example.com/start")

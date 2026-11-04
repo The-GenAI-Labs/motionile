@@ -120,13 +120,16 @@ Motionile is built in twelve phases. Each phase lands as one or more pull reques
 
 ## Phase 11 — Publishing connectors
 
-**Scope:** the `PublisherProvider` interface, connected accounts with encrypted credentials, per-platform captions, publishing tasks with per-provider rate limits, status reconciliation for unknown outcomes, revocation and data-deletion callbacks, the share kit for platforms without an API.
+**Scope:** the `PublisherProvider` interface, connected accounts with encrypted credentials, per-platform captions and articles, publishing tasks with per-provider rate limits and per-target credits, scheduling, dependency ordering for blog embeds, render-only renditions, signed URLs for pull-based platforms, status reconciliation for unknown outcomes, per-platform feature flags, revocation and data-deletion callbacks, the share kit for platforms without an API. The reference is [`publishing.md`](publishing.md).
 
 **Done when:**
 
 - Every listed platform publishes through its official API against fakes.
 - A post-creation timeout marks the target `unknown` and `fetch_status` resolves it without duplicate posts.
 - Tokens never appear in logs or responses, proven by tests.
+- Interrupted uploads resume from their checkpoints, and rate limits, scheduling, cancellation and per-target credits behave as specified, proven by integration tests against the fake platform server.
+- The `captions` and `articles` eval suites pass their thresholds in CI and nightly.
+- After deployment Dev.to publishes from staging (and any approved platform), recorded in [`runbooks/publishing-smoke.md`](runbooks/publishing-smoke.md).
 
 ## Phase 12 — MCP server, launch and hardening
 

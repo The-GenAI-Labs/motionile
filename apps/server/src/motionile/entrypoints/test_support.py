@@ -12,6 +12,7 @@ from motionile.core.ids import new_id
 from motionile.core.ratelimit.limiter import rate_limit
 from motionile.core.schemas import ResponseModel, StrictModel
 from motionile.entrypoints.test_support_knowledge import knowledge_test_router
+from motionile.entrypoints.test_support_publishing import publishing_test_router
 from motionile.modules.audit import ActorType, AuditEvent, context_from_request, record
 from motionile.modules.auth import (
     CurrentPrincipalDep,
@@ -32,6 +33,7 @@ test_support_router = APIRouter(
 )
 test_support_router.include_router(fake_razorpay_router)
 test_support_router.include_router(knowledge_test_router)
+test_support_router.include_router(publishing_test_router)
 
 
 class EchoRequest(StrictModel):

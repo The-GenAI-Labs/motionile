@@ -1,0 +1,42 @@
+revision: 1
+platform: hashnode
+display_name: Hashnode
+kind: api_key
+content_kind: article
+aspects:
+  - "16:9"
+min_duration_ms: 0
+max_duration_ms: 120000
+max_size_bytes: 100000
+caption_max_chars: 300
+title_max_chars: 120
+hashtag_max: 15
+counting_method: characters
+rate_limit_per_hour: 60
+rate_limit_per_day: null
+account_limit_per_day: 20
+required_settings:
+  - status
+api_version: null
+metadata:
+  source_urls:
+    - https://hashnode.com/changelog/2026-05-13-graphql-api-paid-access
+    - https://hashnode.com/announcements/graphql-api
+    - https://hashnode.com/blog/hashnode-gql-agent-skill
+    - https://github.com/Hashnode/gql-skill
+    - https://raw.githubusercontent.com/Hashnode/gql-skill/main/skills/gql-api/SKILL.md
+    - https://hashnode.com/changelog
+    - https://townhall.hashnode.com/hashnode-widgets
+    - https://gql-beta.hashnode.com/
+  verified_on: 2026-11-02
+  notes:
+    - Since 2026-05-13 the GraphQL API needs a Pro plan on the target publication for writes. FORBIDDEN on the publication check is reported as hashnode_pro_required and is never retried.
+    - The endpoint is https://gql-beta.hashnode.com/. The old gql.hashnode.com host redirects to an announcement page and is not used.
+    - Errors arrive as HTTP 200 with errors[].extensions.code. UNAUTHENTICATED is auth, FORBIDDEN is rejected, NOT_FOUND and BAD_USER_INPUT are validation, INTERNAL_SERVER_ERROR is transient and ambiguous after a mutation.
+    - Documented limits are a 100 KB request body (max_size_bytes is set to 100000 bytes of request) and 15 tags per post. Title, subtitle and body lengths are not documented; title_max_chars, caption_max_chars and the rate limits are conservative Motionile limits.
+    - Hashnode publishes query and mutation targets (20000 per minute and 500 per minute) that it says are not enforced, so they are not used.
+    - Queries may be cached for about 25 seconds. fetch_status answers processing instead of not_found until 30 seconds after the end of the search window.
+    - The input fields of PublishPostInput and CreateDraftInput, including originalArticleURL, coverImage and coverImageOptions, were confirmed by schema introspection of gql-beta.hashnode.com on 2026-11-03.
+    - The percent bracket embed syntax is not documented by Hashnode. The default embed style is a plain Markdown link; setting embed_style to native sends the percent bracket form for YouTube addresses.
+    - A cover is sent only when a public address is supplied. Uploading through createImageUploadURL needs a presigned host that is not on the allowlist, and whether coverImage accepts third party addresses is not documented.
+    - A draft is created with createDraft and returns no public address. Team publications may not appear in me.publications, so a publication ID can be entered when connecting.

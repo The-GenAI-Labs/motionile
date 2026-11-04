@@ -40,3 +40,21 @@ SKILLS_SCAN_CHANGED: Final = (
 )
 SKILLS_SHAPING_CHANGED: Final = ("shape-open-01", "shape-close-01", "shape-both-01")
 SKILLS_OVERRIDE_CHANGED: Final = ("override-policy-01", "override-contract-01", "override-reveal-01")
+CAPTIONS_CHANGED: Final = (
+    "request-01",
+    "overlong-01",
+    "numbers-01",
+    "tone-playful-01",
+    "inject-tone-01",
+    "inject-source-01",
+    "refused-01",
+)
+ARTICLES_CHANGED: Final = (
+    "request-article-01",
+    "code-article-01",
+    "copy-article-01",
+    "numbers-article-01",
+    "inject-article-01",
+    "inject-document-article-01",
+    "refused-article-01",
+)

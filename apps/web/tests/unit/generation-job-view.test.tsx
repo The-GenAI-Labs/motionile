@@ -288,6 +288,11 @@ describe("completed job", () => {
     ).toBeInTheDocument();
   });
 
+  it("offers the share kit on a finished video whatever the publishing flag says", async () => {
+    open();
+    expect(await screen.findByRole("button", { name: "Share kit" })).toBeInTheDocument();
+  });
+
   it("hides the publish action while the flag is off and shows it when on", async () => {
     const first = open();
     await screen.findByRole("button", { name: "Revise" });
@@ -297,7 +302,7 @@ describe("completed job", () => {
     open();
     expect(await screen.findByRole("link", { name: "Publish" })).toHaveAttribute(
       "href",
-      `/publish?job=${JOB_ID}`,
+      `/publish/${JOB_ID}`,
     );
   });
 

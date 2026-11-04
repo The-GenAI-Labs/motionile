@@ -8,11 +8,41 @@ It assumes [bootstrap-aws.md](bootstrap-aws.md) and [github-setup.md](github-set
 
 ### Triggers
 
-| Event                        | Workflow                | What happens                                                                                                                                                                                                |
-| ---------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Push to `develop`            | `deploy-staging.yml`    | Builds `motionile-api` and `motionile-worker`, scans them with Trivy, pushes `staging/<image>:<commit SHA>` to ECR, then runs `_deploy.yml` for `staging`. A build is skipped when that tag already exists. |
-| Push to `prod`               | `deploy-production.yml` | Waits for a reviewer to approve the `production` environment, then runs `_deploy.yml` for `production` with `promote-from: staging`. Nothing is rebuilt.                                                    |
-| Manual (`workflow_dispatch`) | Either workflow         | Same as a push, for the tip of `develop` or `prod`. The environments refuse other branches.                                                                                                                 |
+| Event                        | Workflow                | What happens                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Push to `develop`            | `deploy-staging.yml`    | Builds `motionile-api` and `motionile-worker`, scans them with Trivy, pushes `staging/<image>:<commit SHA>` to ECR, then runs `_deploy.yml` for `staging`. A build is skipped when that tag already exists.                                                                                                                                                                |
+| Push to `prod`               | `deploy-production.yml` | Checks that the commit is on `develop` and that "Deploy staging" succeeded for it, computes the release version with git-cliff (`release.yml`), waits for a reviewer to approve the `production` environment, runs `_deploy.yml` for `production` with `promote-from: staging` and the version, then creates the annotated tag and the GitHub Release. Nothing is rebuilt. |
+| Manual (`workflow_dispatch`) | Either workflow         | Same as a push, for the tip of `develop` or `prod`. The environments refuse other branches, and "Deploy production" refuses any ref but `prod`. "Deploy production" takes a `bump` input (`auto`, `patch`, `minor`, `major`).                                                                                                                                              |
+
+`prod` is only ever fast-forwarded to a commit that is already on `develop` and already deployed to staging:
+
+```bash
+git fetch origin
+git push origin <COMMIT_SHA>:prod
+```
+
+`git push` refuses anything that is not a fast-forward because branch protection forbids force pushes on `prod`.
+
+### Releases and versions
+
+Every production deployment is a semantic version. The workflow `release.yml` runs twice inside "Deploy production":
+
+1. **Before the deploy** it computes the version. If the commit already carries a `v*` tag (a re-run), it reuses it. Otherwise `git-cliff --bumped-version` (configuration `cliff.toml`) reads the Conventional Commits since the last `v*` tag: a breaking change bumps the major version, a `feat` the minor version and anything else the patch version. The first release is `v1.0.0`. If nothing releasable was merged since the last tag, the job fails and asks for a manual run with `bump: patch`.
+2. **After a successful deploy** it creates the annotated tag `v<MAJOR>.<MINOR>.<PATCH>` on the deployed `prod` commit through the GitHub API (no commit is added to any branch) and a GitHub Release titled `Motionile <version>` whose notes git-cliff generates, grouped into Features, Bug fixes, Performance, Refactoring and Documentation. `build`, `ci`, `chore`, `test` and `style` commits are left out.
+
+The version reaches the servers as `RELEASE_VERSION`: `_deploy.yml` passes it to `deploy.sh`, which writes it to `/srv/motionile/state/images.env` next to the image references. Staging has no tag and reports `sha-<first 12 characters of the commit>`. Every process reports it:
+
+```bash
+curl -fsS https://api.<DOMAIN>/health/live
+```
+
+Expected result: `{"status":"ok","version":"v1.4.0"}`. The step **Check API and MCP health over HTTPS** fails the deployment if the API or the MCP server reports another version. The admin console overview shows the same value (`GET /v1/admin/analytics`, field `version`), and Sentry events carry it as the release.
+
+To cut a release by hand with a forced bump (for example the first `v1.0.0`, or a release of only `chore` commits):
+
+```bash
+gh workflow run deploy-production.yml --repo "$repo" --ref prod -f bump=patch
+```
 
 Only one deployment per environment runs at a time (`concurrency` groups `deploy-staging-pipeline`, `deploy-production-pipeline` and `deploy-<environment>`); a second one queues.
 
@@ -28,8 +58,8 @@ The job `deploy <environment>` runs these steps in order:
 6. **Allow this runner on port 22:** adds an ingress rule for the runner's IP with the description `github-run-<run id>`.
 7. **Configure SSH with the pinned host key** from `DEPLOY_SSH_KNOWN_HOSTS` and wait up to a minute for SSH.
 8. **Upload the deploy bundle:** `rsync --delete` of the repository's `deploy/` directory to `/srv/motionile/bundle/`.
-9. **Run deploy.sh** on the instance as `deploy` with the commit SHA as the tag.
-10. **Check API and MCP health over HTTPS:** `API_URL/health/ready` and `MCP_URL/health/live`, with retries.
+9. **Run deploy.sh** on the instance as `deploy` with the commit SHA as the tag and the release version (`sha-<12 characters>` on staging).
+10. **Check API and MCP health over HTTPS:** `API_URL/health/ready` and `MCP_URL/health/live`, with retries, and both `/health/live` responses must report the release version.
 11. **Playwright smoke test** against `WEB_URL`.
 12. **Revoke port 22** for this runner, always, even when an earlier step failed or the run was cancelled.
 13. **Remove SSH credentials** from the runner, and upload the Playwright report when something failed.
@@ -38,18 +68,20 @@ GitHub records a deployment for the environment, with `WEB_URL` as its link.
 
 ### What `deploy.sh` does
 
-`/srv/motionile/bundle/scripts/deploy.sh <tag>` runs on the instance:
+`/srv/motionile/bundle/scripts/deploy.sh <tag> [release-version]` runs on the instance:
 
-1. Checks that the tag matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`.
+1. Checks that the tag matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$` and the release version (default `sha-<first 12 characters of the tag>`) matches `^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$`.
 2. Appends all output to `/srv/motionile/logs/deploy.log` and takes the lock `/srv/motionile/state/deploy.lock`. A second run fails at once with `another deployment holds ... deploy.lock`.
 3. Runs `render-env.sh`: reads `/motionile/<env>/*` from SSM and writes `/srv/motionile/.env` (mode 600). It stops if a required parameter is missing.
 4. Logs in to ECR and reads the current tag from `/srv/motionile/state/current-tag`.
 5. Pulls `motionile-api:<tag>` and `motionile-worker:<tag>`. **If a pull fails, it stops and changes nothing**: the running containers, `images.env` and the state files stay as they were (only `.env` has been re-rendered from SSM).
-6. Writes `/srv/motionile/state/images.env` with the new image references.
+6. Writes `/srv/motionile/state/images.env` with the new image references and `RELEASE_VERSION`.
 7. Runs migrations: `migrate` (`alembic upgrade head` against `DATABASE_DIRECT_URL`).
 8. Runs `docker compose up --detach --remove-orphans --wait --wait-timeout 180`, which waits for every container health check, then calls `/health/ready` inside the `api` container up to 12 times, 5 seconds apart, so a wrong database or Redis credential fails the deployment.
-9. **If step 7 or 8 fails, it rolls back automatically**: it writes the previous tag (the one that was in `current-tag`) back to `images.env`, pulls it and starts the services again with `--wait`, then exits with status 1. Migrations are not reverted. If there is no previous tag, it leaves the services as they are.
-10. On success, moves the old tag into `previous-tag`, writes the new tag into `current-tag`, and prunes images unused for more than 24 hours.
+9. **If step 7 or 8 fails, it rolls back automatically**: it writes the previous tag (the one that was in `current-tag`) and its release (`current-release`) back to `images.env`, pulls it and starts the services again with `--wait`, then exits with status 1. Migrations are not reverted. If there is no previous tag, it leaves the services as they are.
+10. On success, moves the old tag and release into `previous-tag` and `previous-release`, writes the new ones into `current-tag` and `current-release`, and prunes images unused for more than 24 hours.
+
+`docker compose up` replaces containers one by one. Each container gets its stop period to finish in-flight work before Docker kills it (API and MCP 30 s, `worker-default` 60 s, `worker-generation` 5 min, `worker-render` 10 min); [reliability.md](../reliability.md#graceful-shutdown) explains what finishes and what resumes.
 
 `worker-render` has no health check, so a deployment cannot prove that Chromium's sandbox works on the host. After the first deployment that contains it, and after every Docker Engine upgrade, run [Check the render sandbox](access-and-operations.md#7-check-the-render-sandbox).
 
@@ -185,10 +217,10 @@ aws ssm start-session --region ap-south-1 --target <INSTANCE_ID>
 
 ```bash
 sudo -iu deploy
-/srv/motionile/bundle/scripts/deploy.sh <TAG>
+/srv/motionile/bundle/scripts/deploy.sh <TAG> <RELEASE_VERSION_OF_TAG>
 ```
 
-Expected result: the log ends with `deployed <TAG>`, the exit status is 0, and `cat /srv/motionile/state/current-tag` prints `<TAG>`.
+Expected result: the log ends with `deployed <TAG> as release <RELEASE_VERSION_OF_TAG>`, the exit status is 0, `cat /srv/motionile/state/current-tag` prints `<TAG>`, and `curl -fsS https://api.<DOMAIN>/health/live` reports `<RELEASE_VERSION_OF_TAG>`. `<RELEASE_VERSION_OF_TAG>` is the `v*` tag of that commit (`git tag --points-at <TAG>`); leave it out on staging.
 
 `deploy.sh` re-renders `.env` from SSM and uses the bundle (`compose.yml`, `compose.prod.yml`, `Caddyfile`, scripts) from the **last deployment**, not from `<TAG>`. That is normally fine. If the last deployment changed those files in a way the older images cannot run with, roll forward with a revert instead.
 
@@ -197,7 +229,7 @@ Expected result: the log ends with `deployed <TAG>`, the exit status is 0, and `
 This starts the older images against the current schema without running migrations, the same way `deploy.sh` does its automatic rollback. As `deploy` on the instance:
 
 ```bash
-export TAG=<TAG>
+export TAG=<TAG> RELEASE=<RELEASE_VERSION_OF_TAG>
 flock --nonblock /srv/motionile/state/deploy.lock bash -euo pipefail <<'SCRIPT'
 env_value() { grep -E "^$1=" /srv/motionile/.env | tail -n 1 | cut -d "'" -f 2; }
 api_image="$(env_value IMAGE_REPOSITORY_API):$TAG"
@@ -205,12 +237,16 @@ worker_image="$(env_value IMAGE_REPOSITORY_WORKER):$TAG"
 aws ecr get-login-password --region ap-south-1 | docker login --username AWS --password-stdin "$(env_value ECR_REGISTRY)"
 docker pull --quiet "$api_image"
 docker pull --quiet "$worker_image"
-printf "MOTIONILE_API_IMAGE='%s'\nMOTIONILE_WORKER_IMAGE='%s'\n" "$api_image" "$worker_image" > /srv/motionile/state/images.env
+printf "MOTIONILE_API_IMAGE='%s'\nMOTIONILE_WORKER_IMAGE='%s'\nRELEASE_VERSION='%s'\n" "$api_image" "$worker_image" "$RELEASE" > /srv/motionile/state/images.env
 /srv/motionile/bundle/scripts/compose.sh up --detach --remove-orphans --wait --wait-timeout 180
 cp /srv/motionile/state/current-tag /srv/motionile/state/previous-tag
+cp /srv/motionile/state/current-release /srv/motionile/state/previous-release
 printf '%s\n' "$TAG" > /srv/motionile/state/current-tag
+printf '%s\n' "$RELEASE" > /srv/motionile/state/current-release
 SCRIPT
 ```
+
+`<RELEASE_VERSION_OF_TAG>` is the `v*` tag of that commit (`git tag --points-at <TAG>`) or, on staging, `sha-<first 12 characters of TAG>`. Compose refuses to start without `RELEASE_VERSION`.
 
 Expected result: Compose reports every container as `Healthy` or `Started`, and `cat /srv/motionile/state/current-tag` prints `<TAG>`. If the lock is held, a deployment is running; wait for it and try again.
 
@@ -320,3 +356,36 @@ You need Docker with Buildx on your machine (`docker buildx version`).
 6. Confirm the normal path still works: start "Deploy staging" with `gh workflow run deploy-staging.yml --repo "$repo" --ref develop` and watch it finish green.
 
 In a real failed deployment from GitHub, the same `rolling back` and `rollback to ... succeeded` lines appear in the **Run deploy.sh** step, the job fails, and the GitHub deployment is marked as failed.
+
+## Drill: roll back a production-like release by hand
+
+The drill above proves the automatic rollback. This one proves that the owner can return a healthy release to the one before it, by hand, within the recovery target, and that the version every surface reports follows. Run it on staging after two releases have been deployed there, at a quiet time; the staging API restarts twice. Target: back on the previous release within **15 minutes** of starting step 2.
+
+1. Record the starting point. In a Session Manager shell on the staging instance, as `deploy`:
+
+   ```bash
+   cat /srv/motionile/state/current-tag /srv/motionile/state/current-release
+   cat /srv/motionile/state/previous-tag /srv/motionile/state/previous-release
+   ```
+
+   Expected result: `<CURRENT_TAG>`, `<CURRENT_RELEASE>`, `<PREVIOUS_TAG>` and `<PREVIOUS_RELEASE>`. On your machine run [step 2 of the manual rollback](#2-check-the-migrations-between-the-two-tags) for the two tags and note whether 3a or 3b applies.
+
+2. Note the time (`date -u +%H:%M:%S`) and roll back with step 3a (`deploy.sh <PREVIOUS_TAG> <PREVIOUS_RELEASE>`) or 3b.
+
+3. Verify, and note the time when every check passes:
+
+   ```bash
+   curl -fsS https://api.<STAGING_DOMAIN>/health/live
+   curl -fsS https://mcp.<STAGING_DOMAIN>/health/live
+   curl -fsS https://api.<STAGING_DOMAIN>/health/ready
+   ```
+
+   Expected result: both `/health/live` responses report `<PREVIOUS_RELEASE>`, `/health/ready` reports `ok` for Postgres and Redis, the admin console overview shows `<PREVIOUS_RELEASE>`, and the CloudWatch dashboard `motionile-staging-overview` shows no 5xx spike. Sign in on the staging web app and open the library: it loads.
+
+4. Return to the current release with `deploy.sh <CURRENT_TAG> <CURRENT_RELEASE>` and check the same URLs report `<CURRENT_RELEASE>`.
+
+5. Record the result:
+
+   | Date                   | Environment | From | To  | Path (3a or 3b) | Minutes to healthy | Version followed | Who | Notes |
+   | ---------------------- | ----------- | ---- | --- | --------------- | ------------------ | ---------------- | --- | ----- |
+   | not yet run on staging | staging     |      |     |                 |                    |                  |     |       |

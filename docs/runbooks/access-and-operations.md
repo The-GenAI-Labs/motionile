@@ -305,17 +305,7 @@ Expected result: up to 7 snapshots, the newest from the last 24 hours, all `comp
 
 ## 6. Alarms
 
-All alarms notify SNS topic `motionile-<ENV>-alerts`, which emails `alert_email`.
-
-| Alarm                                    | Fires when                                                                        |
-| ---------------------------------------- | --------------------------------------------------------------------------------- |
-| `motionile-<ENV>-cpu-high`               | CPU above 80 percent for 15 minutes                                               |
-| `motionile-<ENV>-memory-high`            | Memory above 80 percent for 15 minutes                                            |
-| `motionile-<ENV>-disk-root-high`         | `/` above 80 percent for 10 minutes                                               |
-| `motionile-<ENV>-disk-data-high`         | `/srv/motionile/data` above 80 percent for 10 minutes                             |
-| `motionile-<ENV>-api-5xx-rate`           | More than 5 percent 5xx in two consecutive 5-minute periods (20 requests minimum) |
-| `motionile-<ENV>-task-failures`          | 5 or more `task.failed` events in 15 minutes                                      |
-| `motionile-<ENV>-system-status-recovery` | Host system check fails for 2 minutes; EC2 also recovers the instance             |
+All alarms notify SNS topic `motionile-<ENV>-alerts`, which emails `alert_email`; the monthly budget notifies the same topic and `budget_email`. Every alarm description ends with a link to its section in [alarms.md](alarms.md), which lists each alarm, its threshold and the first steps. The dashboard `motionile-<ENV>-overview` (**CloudWatch → Dashboards**) shows every signal the alarms watch.
 
 CPU, memory and disk alarms treat missing data as breaching, so they also fire when the CloudWatch agent stops sending metrics. Check the agent with `sudo systemctl status amazon-cloudwatch-agent` before chasing a phantom memory problem.
 

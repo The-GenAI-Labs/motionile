@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Motionile publish preview</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0e0e10;
+        --surface: #16161a;
+        --elevated: #1e1e23;
+        --border: #2a2a30;
+        --text-muted: #8a8a93;
+        --text-secondary: #b4b4bc;
+        --text: #f2f2f3;
+        --accent: #fafafa;
+        --danger: #e5484d;
+        --success: #3dd68c;
+        --radius: 10px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.5 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      main {
+        padding: 16px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 16px;
+      }
+      ul {
+        margin: 12px 0;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        margin-bottom: 8px;
+        padding: 10px;
+        background: var(--elevated);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+      .platform {
+        font-weight: 600;
+      }
+      .caption {
+        margin-top: 4px;
+        color: var(--text-secondary);
+        white-space: pre-wrap;
+      }
+      .meta {
+        color: var(--text-muted);
+        font-size: 12px;
+      }
+      .issue,
+      .error {
+        color: var(--danger);
+      }
+      .done {
+        color: var(--success);
+      }
+      button {
+        padding: 6px 12px;
+        color: var(--bg);
+        background: var(--accent);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Publish preview</h1>
+      <div class="meta" id="summary">Waiting for the draft</div>
+      <ul id="targets"></ul>
+      <button type="button" id="confirm" disabled>Confirm and publish</button>
+      <p class="meta" id="status" role="status" aria-live="polite"></p>
+    </main>
+    <script>
+      (() => {
+        const pending = new Map();
+        let nextId = 1;
+        let draft = null;
+        const host = window.parent;
+        const byId = (id) => document.getElementById(id);
+        const send = (message) => host.postMessage(Object.assign({ jsonrpc: "2.0" }, message), "*");
+        const request = (method, params) =>
+          new Promise((resolve, reject) => {
+            const id = nextId++;
+            pending.set(id, { resolve, reject });
+            send({ id, method, params });
+          });
+        const notify = (method, params) => send({ method, params });
+        const callTool = (name, args) => {
+          if (window.openai && typeof window.openai.callTool === "function") {
+            return window.openai.callTool(name, args);
+          }
+          return request("tools/call", { name, arguments: args });
+        };
+        const structuredOf = (result) =>
+          result && result.structuredContent ? result.structuredContent : result;
+        const reportSize = () => {
+          const height = document.documentElement.scrollHeight;
+          notify("ui/notifications/size-changed", {
+            width: document.documentElement.scrollWidth,
+            height,
+          });
+          if (window.openai && typeof window.openai.notifyIntrinsicHeight === "function") {
+            window.openai.notifyIntrinsicHeight(height);
+          }
+        };
+        const say = (text, kind) => {
+          const status = byId("status");
+          status.textContent = text;
+          status.className = kind || "meta";
+        };
+        const render = (data) => {
+          if (!data || !Array.isArray(data.targets) || typeof data.publicationId !== "string") {
+            return;
+          }
+          if (data.outcome) {
+            say(`Publication ${data.outcome}.`, "done");
+            return;
+          }
+          draft = data;
+          const credits = data.estimate ? data.estimate.totalCredits : 0;
+          const when = data.scheduledAt ? `scheduled for ${data.scheduledAt}` : "posts now";
+          byId("summary").textContent =
+            `${data.targets.length} targets · ${credits} credits · ${when}`;
+          const list = byId("targets");
+          list.replaceChildren();
+          for (const target of data.targets) {
+            const item = document.createElement("li");
+            const platform = document.createElement("div");
+            platform.className = "platform";
+            platform.textContent = target.title
+              ? `${target.platform}: ${target.title}`
+              : target.platform;
+            const caption = document.createElement("div");
+            caption.className = "caption";
+            caption.textContent = target.caption || "";
+            item.append(platform, caption);
+            for (const issue of target.issues || []) {
+              const line = document.createElement("div");
+              line.className = "issue";
+              line.textContent = issue.message;
+              item.append(line);
+            }
+            list.append(item);
+          }
+          byId("confirm").disabled = data.valid !== true;
+          reportSize();
+        };
+        byId("confirm").addEventListener("click", async () => {
+          byId("confirm").disabled = true;
+          const key = `ui-${draft.publicationId}-${crypto.getRandomValues(new Uint32Array(2)).join("")}`;
+          try {
+            const result = await callTool("publish", {
+              publicationId: draft.publicationId,
+              maxCredits: draft.estimate ? draft.estimate.totalCredits : 0,
+              idempotencyKey: key,
+            });
+            const outcome = structuredOf(result);
+            if (result && result.isError) {
+              say(
+                outcome && outcome.message ? outcome.message : "Publishing did not start.",
+                "error",
+              );
+              byId("confirm").disabled = false;
+              return;
+            }
+            say(`Publication ${outcome.outcome}.`, "done");
+          } catch {
+            say("Publishing did not start. Try again.", "error");
+            byId("confirm").disabled = false;
+          }
+        });
+        window.addEventListener("message", (event) => {
+          if (event.source !== host || !event.data || event.data.jsonrpc !== "2.0") {
+            return;
+          }
+          const message = event.data;
+          if (message.id !== undefined && pending.has(message.id)) {
+            const waiter = pending.get(message.id);
+            pending.delete(message.id);
+            if (message.error) {
+              waiter.reject(message.error);
+            } else {
+              waiter.resolve(message.result);
+            }
+            return;
+          }
+          if (message.method === "ui/notifications/tool-result") {
+            render(structuredOf(message.params));
+          }
+        });
+        new ResizeObserver(reportSize).observe(document.body);
+        request("ui/initialize", {
+          appInfo: { name: "motionile-publish-preview", version: "1" },
+          appCapabilities: {},
+          protocolVersion: "2026-01-26",
+        })
+          .then(() => notify("ui/notifications/initialized", {}))
+          .catch(() => undefined);
+        if (window.openai && window.openai.toolOutput) {
+          render(window.openai.toolOutput);
+        }
+      })();
+    </script>
+  </body>
+</html>

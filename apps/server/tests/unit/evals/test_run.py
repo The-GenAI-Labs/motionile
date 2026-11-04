@@ -100,6 +100,7 @@ def test_the_real_package_registers_every_suite() -> None:
         "rag",
         "safety",
         "scenes",
+        "skill_summaries",
         "skills",
         "sync",
         "web",

@@ -26,6 +26,7 @@ DESCRIPTIONS: Final[Mapping[str, str]] = {
     "search.decide": "Decides whether a request needs a web search to be answered with current facts",
     "captions.generate": "Writes the title, caption and hashtags of a video post for one platform",
     "article.generate": "Writes the article that accompanies a video for a blogging platform",
+    "skills.summary": "Writes the public summary of a built-in skill without revealing its instructions",
 }
 
 

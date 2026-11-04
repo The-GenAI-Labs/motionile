@@ -9,6 +9,8 @@ from motionile.entrypoints.api import create_app
 from motionile.modules.auth.events import UserRegistered
 from motionile.modules.auth.service import AuthService
 
+CONSENT = {"acceptedTermsVersion": "2026-11-04", "acceptedPrivacyVersion": "2026-11-04"}
+
 
 @pytest.fixture
 async def client(auth_service: AuthService) -> AsyncIterator[AsyncClient]:
@@ -24,7 +26,8 @@ async def client(auth_service: AuthService) -> AsyncIterator[AsyncClient]:
 
 async def test_full_http_session_flow(client: AsyncClient, auth_state: AuthState) -> None:
     result = await client.post(
-        "/v1/auth/register", json={"name": "API", "email": "api@example.com", "password": "api-test-passphrase"}
+        "/v1/auth/register",
+        json={"name": "API", "email": "api@example.com", "password": "api-test-passphrase", **CONSENT},
     )
     assert result.status_code == 202, result.text
     code = auth_state.notifications[-1].code
@@ -135,7 +138,8 @@ async def test_auth_logs_and_audits_exclude_secrets(
 ) -> None:
     password = secrets.token_urlsafe(24)
     await client.post(
-        "/v1/auth/register", json={"name": "Private", "email": "private@example.com", "password": password}
+        "/v1/auth/register",
+        json={"name": "Private", "email": "private@example.com", "password": password, **CONSENT},
     )
     code = auth_state.notifications[-1].code
     assert code is not None

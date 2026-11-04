@@ -100,6 +100,7 @@ TAGS_BY_KEY: Mapping[str, tuple[str, ...]] = {
         "previous_attempt",
         "issues",
     ),
+    "skills.summary": ("context", "reference_document"),
 }
 MODEL_BY_KEY: Mapping[str, str] = {
     "guard.input": "GuardDecision",
@@ -115,6 +116,7 @@ MODEL_BY_KEY: Mapping[str, str] = {
     "search.decide": "SearchNeed",
     "captions.generate": "CaptionOutput",
     "article.generate": "ArticleOutput",
+    "skills.summary": "SkillSummaryOutput",
 }
 SOURCES = {source.key: source for source in load_prompt_sources()}
 

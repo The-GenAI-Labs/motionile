@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from starlette.responses import Response
-from tests.fakes.auth import AuthState
+from tests.fakes.auth import CURRENT_VERSIONS, AuthState
 from tests.unit.modules.auth.test_auth import clear_cooldown, registered
 
 from motionile.core.errors import UnauthorizedError, ValidationAppError
@@ -165,9 +165,11 @@ async def test_request_and_register_shapes_do_not_enumerate(auth_service: AuthSe
     await registered(auth_service, auth_state)
     await clear_cooldown(auth_service)
     _, existing = await auth_service.register(
-        "Existing", normalize_identifier("rishabh@example.com"), "a-safe-test-passphrase"
+        "Existing", normalize_identifier("rishabh@example.com"), "a-safe-test-passphrase", CURRENT_VERSIONS
     )
-    _, absent = await auth_service.register("New", normalize_identifier("random@example.com"), "a-safe-test-passphrase")
+    _, absent = await auth_service.register(
+        "New", normalize_identifier("random@example.com"), "a-safe-test-passphrase", CURRENT_VERSIONS
+    )
     assert existing == absent
     for purpose in ("login", "password_reset"):
         await clear_cooldown(auth_service)

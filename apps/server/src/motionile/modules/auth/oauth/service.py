@@ -20,7 +20,7 @@ from motionile.modules.auth.oauth.fake import FakeOAuthProvider
 from motionile.modules.auth.oauth.providers import LiveOAuthProvider, OAuthProvider, ProviderIdentity, ProviderName
 from motionile.modules.auth.repository import AuthRepository
 from motionile.modules.auth.service import AuthService
-from motionile.modules.users import User, UsersService
+from motionile.modules.users import ConsentOrigin, ConsentVersions, User, UsersService, welcome_credits_for
 
 CONTROL_CHARACTER_LIMIT = 32
 MAX_REDIRECT_LENGTH = 1024
@@ -35,6 +35,13 @@ class OAuthState(BaseModel):
     user_id: UUID | None
     family_id: UUID | None
     browser_digest: str
+    accepted_terms_version: str | None = None
+    accepted_privacy_version: str | None = None
+
+    def accepted(self) -> ConsentVersions | None:
+        if self.accepted_terms_version is None or self.accepted_privacy_version is None:
+            return None
+        return ConsentVersions(self.accepted_terms_version, self.accepted_privacy_version)
 
 
 def relative_next(value: str) -> str:
@@ -64,7 +71,13 @@ class OAuthService:
         )
 
     async def start(
-        self, provider: ProviderName, next_path: str, intent: Literal["login", "link"], principal: Principal | None
+        self,
+        provider: ProviderName,
+        next_path: str,
+        intent: Literal["login", "link"],
+        principal: Principal | None,
+        *,
+        accepted: ConsentVersions | None = None,
     ) -> tuple[str, str]:
         if intent == "link" and principal is None:
             raise UnauthorizedError(code="unauthenticated")
@@ -79,6 +92,8 @@ class OAuthService:
             user_id=principal.user_id if principal else None,
             family_id=principal.session_id if principal else None,
             browser_digest=token_hash(browser).hex(),
+            accepted_terms_version=accepted.terms if accepted is not None else None,
+            accepted_privacy_version=accepted.privacy if accepted is not None else None,
         )
         url = self.provider(provider).authorization_url(state, payload.verifier, payload.nonce)
         await self.resources.redis_store.set(
@@ -128,7 +143,7 @@ class OAuthService:
             elif existing:
                 user = await users.get(existing.user_id, lock=True)
             else:
-                user = await self.resolve_user(users, identity, session)
+                user = await self.resolve_user(users, identity, session, payload.accepted())
                 await assign_default_role(session, user.id)
             self.auth.ensure_active(user)
             if existing is None:
@@ -155,7 +170,13 @@ class OAuthService:
                 _, cookies = await self.auth.new_session(session, user)
         return self.resources.settings.auth.web_origin + payload.next_path, cookies
 
-    async def resolve_user(self, users: UsersService, identity: ProviderIdentity, session: AsyncSession) -> User:
+    async def resolve_user(
+        self,
+        users: UsersService,
+        identity: ProviderIdentity,
+        session: AsyncSession,
+        accepted: ConsentVersions | None = None,
+    ) -> User:
         if not identity.email or not identity.email_verified:
             raise UnauthorizedError(code="oauth_verified_email_required")
         identifier = normalize_identifier(identity.email)
@@ -163,9 +184,19 @@ class OAuthService:
         if contact:
             return await users.get(contact.user_id, lock=True)
         user = await users.create_verified(identity.name, identifier, self.resources.clock.now())
+        await self.record_consents(session, user.id, accepted)
+        await welcome_credits_for(self.resources).grant_once(session, user.id)
         self.resources.events.publish_after_commit(session, UserRegistered(user_id=user.id))
         self.resources.events.publish_after_commit(session, ContactVerified(user_id=user.id))
         return user
+
+    async def record_consents(self, session: AsyncSession, user_id: UUID, accepted: ConsentVersions | None) -> None:
+        if accepted is None:
+            return
+        consents = self.auth.consents(session)
+        if accepted != await consents.current():
+            return
+        await consents.record(user_id, accepted, "oauth_registration", ConsentOrigin.from_audit(self.auth.context))
 
     async def unlink(self, principal: Principal, provider: ProviderName) -> None:
         async with self.resources.database.transaction() as session:

@@ -38,6 +38,7 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
         "search.decide": ("web",),
         "captions.generate": ("captions",),
         "article.generate": ("articles",),
+        "skills.summary": ("skill_summaries",),
     }
     assert {
         "planner",
@@ -52,6 +53,7 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
         "isolation",
         "captions",
         "articles",
+        "skill_summaries",
     } == KNOWN_SUITES
 
 

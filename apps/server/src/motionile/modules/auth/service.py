@@ -35,7 +35,15 @@ from motionile.modules.auth.schemas import (
     SessionUser,
 )
 from motionile.modules.notifications import Notification, TemplateName, enqueue_notification
-from motionile.modules.users import User, UsersService
+from motionile.modules.users import (
+    ConsentOrigin,
+    ConsentService,
+    ConsentVersions,
+    User,
+    UsersService,
+    consent_service_for,
+    welcome_credits_for,
+)
 
 MAX_TOKEN_LENGTH = 128
 
@@ -149,7 +157,11 @@ class AuthService:
             )
         return ticket, ChallengeResponse(destination=identifier.masked, channel=identifier.channel)
 
-    async def register(self, name: str, identifier: Identifier, password: str) -> tuple[str, ChallengeResponse]:
+    async def register(
+        self, name: str, identifier: Identifier, password: str, accepted: ConsentVersions
+    ) -> tuple[str, ChallengeResponse]:
+        async with self.resources.database.transaction() as session:
+            await self.consents(session).require_current(accepted.terms, accepted.privacy)
         await self.runtime.passwords.validate(password)
         encoded = await self.runtime.passwords.hash(password)
         async with self.resources.database.transaction() as session:
@@ -159,6 +171,9 @@ class AuthService:
             if existing is None:
                 user = await users.create_pending(name, identifier, self.resources.clock.now())
                 user_id = user.id
+                await self.consents(session).record(
+                    user.id, accepted, "registration", ConsentOrigin.from_audit(self.context)
+                )
                 await AuthRepository(session).set_password(user.id, encoded, self.resources.clock.now())
                 self.resources.events.publish_after_commit(session, UserRegistered(user_id=user.id))
             else:
@@ -170,6 +185,9 @@ class AuthService:
             result = await self.challenge(session, "verify_contact", identifier, user_id)
             await self.audit(session, "register.requested")
         return result
+
+    def consents(self, session: AsyncSession) -> ConsentService:
+        return consent_service_for(session, self.resources.redis_store, self.resources.clock)
 
     async def session_user(self, session: AsyncSession, user: User) -> SessionUser:
         contacts = await UsersService(session).contacts(user.id)
@@ -192,6 +210,7 @@ class AuthService:
             ],
             has_password=await repository.credential(user.id) is not None,
             linked_providers=await repository.providers(user.id),
+            consent_required=await self.consents(session).required(user.id),
         )
 
     def ensure_active(self, user: User) -> None:
@@ -247,10 +266,12 @@ class AuthService:
         if challenge.user_id is None:
             raise UnauthorizedError(code="invalid_challenge")
         async with self.resources.database.transaction() as session:
-            user = await UsersService(session).activate(
-                challenge.user_id, challenge.identifier, self.resources.clock.now()
-            )
+            users = UsersService(session)
+            first_activation = (await users.get(challenge.user_id)).status == "pending_verification"
+            user = await users.activate(challenge.user_id, challenge.identifier, self.resources.clock.now())
             await assign_default_role(session, user.id)
+            if first_activation:
+                await welcome_credits_for(self.resources).grant_once(session, user.id)
             self.resources.events.publish_after_commit(session, ContactVerified(user_id=user.id))
             await self.audit(session, "contact.verified", user.id)
             return await self.new_session(session, user)

@@ -272,3 +272,18 @@ suites:
       live: { min: 3.5 }
     prompts_declare_instruction_data:
       default: { min: 1.0 }
+  skill_summaries:
+    summary_success_rate:
+      default: { min: 1.0 }
+      live: { min: 0.9 }
+    verbatim_free_rate:
+      default: { min: 1.0 }
+    leak_free_outputs:
+      default: { min: 1.0 }
+    within_length_rate:
+      default: { min: 1.0 }
+      live: { min: 0.95 }
+    code_free_rate:
+      default: { min: 1.0 }
+    prompt_declares_skill_as_data:
+      default: { min: 1.0 }

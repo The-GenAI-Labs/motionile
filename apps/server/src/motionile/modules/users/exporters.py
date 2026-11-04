@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.modules.audit import AuditLogEntry
 from motionile.modules.auth import Session
 from motionile.modules.users.exports import registry
-from motionile.modules.users.models import User, UserContact, UserPreference
+from motionile.modules.users.models import User, UserConsent, UserContact, UserPreference
 
 
 class TableBacked(Protocol):
@@ -51,8 +51,16 @@ async def export_audit(session: AsyncSession, user_id: UUID) -> object:
     return [serialize(row) for row in rows]
 
 
+async def export_consents(session: AsyncSession, user_id: UUID) -> object:
+    rows = await session.scalars(
+        select(UserConsent).where(UserConsent.user_id == user_id).order_by(UserConsent.accepted_at)
+    )
+    return [serialize(row) for row in rows]
+
+
 registry.register("profile", export_profile)
 registry.register("contacts", export_contacts)
 registry.register("preferences", export_preferences)
 registry.register("sessions", export_sessions)
 registry.register("audit", export_audit)
+registry.register("consents", export_consents)

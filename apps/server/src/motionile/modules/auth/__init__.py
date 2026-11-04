@@ -10,6 +10,7 @@ from motionile.modules.auth.dependencies import (
 from motionile.modules.auth.exceptions import VerificationRequiredError, verification_required_response
 from motionile.modules.auth.models import Credential, OAuthIdentity, Session
 from motionile.modules.auth.otp import OtpService
+from motionile.modules.auth.purge import register_hooks
 from motionile.modules.auth.router import auth_router
 from motionile.modules.auth.runtime import AuthRuntime
 from motionile.modules.auth.sessions import active_session_count, revoke_user_sessions, session_families
@@ -41,3 +42,5 @@ __all__ = [
 
 from motionile.modules.auth.oauth.fake import FakeGrant, FakeOAuthProvider
 from motionile.modules.auth.oauth.providers import ProviderIdentity, ProviderName
+
+register_hooks()

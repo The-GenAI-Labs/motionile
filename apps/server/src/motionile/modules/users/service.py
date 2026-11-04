@@ -15,16 +15,18 @@ from motionile.core.ids import new_id
 from motionile.core.resources import Resources
 from motionile.core.security.identifiers import Identifier, normalize_identifier
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent, record
-from motionile.modules.notifications import Notification, enqueue_notification
+from motionile.modules.notifications import Notification, enqueue_notification, suppressed_addresses
 from motionile.modules.platform import PlatformService
 from motionile.modules.users.avatar import process_avatar
-from motionile.modules.users.events import UserDeletionRequested
+from motionile.modules.users.consents import consent_service_for
+from motionile.modules.users.events import UserDeletionRequested, UserSuspended
 from motionile.modules.users.models import User, UserContact, UserPreference
 from motionile.modules.users.preference_checks import preference_guards
 from motionile.modules.users.repository import UsersRepository
 from motionile.modules.users.schemas import (
     AvatarResponse,
     ContactChallengeResponse,
+    ProfileNotice,
     UserContactResponse,
     UserPreferencesResponse,
     UserPreferencesUpdateRequest,
@@ -37,6 +39,7 @@ if TYPE_CHECKING:
 
 
 OPTIONAL_PREFERENCES = frozenset({"memory_enabled", "web_search_default"})
+REVOKED_FAMILY_TTL = timedelta(minutes=20)
 PREFERENCE_DEFAULTS: dict[str, bool | str] = {"memory_enabled": True, "web_search_default": "auto"}
 
 
@@ -118,15 +121,67 @@ class UsersService:
             if user.avatar_storage_key
             else None
         )
+        contacts = await self.contacts(user.id)
+        suppressed = await suppressed_addresses(
+            self.session, [str(item.value) for item in contacts if item.kind == "email"]
+        )
+        consent_required = await consent_service_for(self.session, resources.redis_store, resources.clock).required(
+            user.id
+        )
+        notices: list[ProfileNotice] = []
+        if any(item.is_primary and str(item.value).casefold() in suppressed for item in contacts):
+            notices.append("email_suppressed")
+        if consent_required:
+            notices.append("consent_required")
         return UserProfileResponse(
             id=user.id,
             name=user.name,
             status=user.status,
             locale=user.locale,
             avatar_url=avatar_url,
-            contacts=[self._contact(item) for item in await self.contacts(user.id)],
+            contacts=[self._contact(item, suppressed) for item in contacts],
             created_at=user.created_at,
+            consent_required=consent_required,
+            notices=notices,
         )
+
+    async def suspend(self, target_id: UUID, *, actor_user_id: UUID | None, reason: str | None = None) -> bool:
+        resources = self.require_resources()
+        user = await self.repository.get_any(target_id, lock=True)
+        if user is None:
+            raise NotFoundError(code="user_not_found")
+        if user.status == "suspended":
+            return False
+        if user.status != "active":
+            raise ConflictError(code="user_suspend_invalid_status")
+        if (
+            "super_admin" in await self.repository.roles(target_id)
+            and await self.repository.active_role_count("super_admin") <= 1
+        ):
+            raise ConflictError(code="last_super_admin")
+        from motionile.modules.auth import revoke_user_sessions, session_families  # noqa: PLC0415
+
+        user.status = "suspended"
+        families = await session_families(self.session, target_id)
+        await revoke_user_sessions(self.session, target_id, resources.clock.now(), "user_suspended")
+        for family_id in families:
+            await resources.redis_store.set(
+                resources.redis_store.keys.key("auth.revoked", family_id), "1", ttl=REVOKED_FAMILY_TTL
+            )
+        resources.events.publish_after_commit(self.session, UserSuspended(user_id=target_id))
+        await record(
+            self.session,
+            AuditEvent(
+                action="users.suspend",
+                actor_type=ActorType.ADMIN,
+                actor_user_id=actor_user_id,
+                target_type="user",
+                target_id=str(target_id),
+                metadata={"reason": reason} if reason else {},
+            ),
+            self.audit_context,
+        )
+        return True
 
     async def update_profile(self, user_id: UUID, body: UserProfileUpdateRequest) -> UserProfileResponse:
         user = await self.get(user_id, lock=True)
@@ -379,13 +434,14 @@ class UsersService:
 
         return AuthRuntime(self.require_resources()).otp
 
-    def _contact(self, contact: UserContact) -> UserContactResponse:
+    def _contact(self, contact: UserContact, suppressed: frozenset[str] = frozenset()) -> UserContactResponse:
         return UserContactResponse(
             id=contact.id,
             kind=cast("Literal['email', 'phone']", contact.kind),
             value=str(contact.value),
             verified=contact.verified_at is not None,
             primary=contact.is_primary,
+            deliverable=str(contact.value).casefold() not in suppressed,
         )
 
     def _masked(self, identifier: Identifier) -> str:

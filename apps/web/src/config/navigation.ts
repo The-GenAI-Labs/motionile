@@ -163,6 +163,7 @@ export const settingsNavigation = [
   { title: "Voices", href: "/settings/voices" },
   { title: "Memory", href: "/settings/memory" },
   { title: "Connections", href: "/settings/connections" },
+  { title: "Integrations", href: "/settings/integrations" },
   { title: "Security", href: "/settings/security" },
 ] as const satisfies readonly SettingsLink[];
 
@@ -279,6 +280,8 @@ export const crawlerDisallowedPaths: readonly AppPath[] = [
   adminNavigation.homeHref,
   "/api/",
   "/settings",
+  "/confirm",
+  "/oauth",
   ...userAreaPaths,
   ...authPaths,
 ];

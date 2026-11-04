@@ -42,7 +42,16 @@ CONTEXT_POLICIES = {
     "publishing.render": [(30, MINUTE, RateLimitScope.USER)],
     "publishing.callbacks": [(120, MINUTE, RateLimitScope.IP), (3000, MINUTE, RateLimitScope.GLOBAL)],
     "publishing.callback_status": [(60, MINUTE, RateLimitScope.IP)],
-    "mcp.submit": [(10, HOUR, RateLimitScope.API_KEY)],
+    "oauth.register": [(20, HOUR, RateLimitScope.IP), (500, HOUR, RateLimitScope.GLOBAL)],
+    "oauth.authorize": [(30, MINUTE, RateLimitScope.IP), (300, HOUR, RateLimitScope.IP)],
+    "oauth.token": [(300, MINUTE, RateLimitScope.IP)],
+    "oauth.revoke": [(60, MINUTE, RateLimitScope.IP)],
+    "oauth.metadata": [(1200, MINUTE, RateLimitScope.IP)],
+    "integrations.write": [(30, HOUR, RateLimitScope.USER)],
+    "mcp.submit": [(10, HOUR, RateLimitScope.PRINCIPAL)],
+    "mcp.read": [(600, HOUR, RateLimitScope.PRINCIPAL)],
+    "mcp.validate": [(60, HOUR, RateLimitScope.PRINCIPAL)],
+    "mcp.validate_scenes": [(20, HOUR, RateLimitScope.PRINCIPAL)],
     "webhooks.razorpay": [(600, MINUTE, RateLimitScope.GLOBAL)],
 }
 
@@ -54,9 +63,14 @@ def test_defines_every_policy_from_the_context(name: str, expected: list[tuple[i
     assert [(rule.limit, rule.window_seconds, rule.scope) for rule in policy.rules] == expected
 
 
-def test_auth_policies_fail_closed_and_others_fail_open() -> None:
+FAIL_CLOSED_PREFIXES = ("auth.", "oauth.")
+FAIL_CLOSED_FORMS = frozenset({"contact.create", "reports.create"})
+
+
+def test_auth_oauth_and_public_form_policies_fail_closed_and_others_fail_open() -> None:
     for policy in DEFAULT_POLICIES:
-        assert policy.fail_closed == policy.name.startswith("auth.")
+        expected = policy.name.startswith(FAIL_CLOSED_PREFIXES) or policy.name in FAIL_CLOSED_FORMS
+        assert policy.fail_closed == expected, policy.name
 
 
 def test_default_policy_applies_ip_limit_only_to_anonymous_callers() -> None:

@@ -6,6 +6,7 @@ from motionile.core.config import RateLimitRuleOverride
 
 MINUTE = 60
 HOUR = 3600
+DAY = 86400
 
 
 class RateLimitScope(StrEnum):
@@ -15,6 +16,7 @@ class RateLimitScope(StrEnum):
     IDENTIFIER = "identifier"
     SESSION = "session"
     API_KEY = "api_key"
+    PRINCIPAL = "principal"
     GLOBAL = "global"
 
 
@@ -97,8 +99,38 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
         (RateLimitRule(120, MINUTE, RateLimitScope.IP), RateLimitRule(3000, MINUTE, RateLimitScope.GLOBAL)),
     ),
     RateLimitPolicy("publishing.callback_status", (RateLimitRule(60, MINUTE, RateLimitScope.IP),)),
-    RateLimitPolicy("mcp.submit", (RateLimitRule(10, HOUR, RateLimitScope.API_KEY),)),
+    RateLimitPolicy(
+        "oauth.register",
+        (RateLimitRule(20, HOUR, RateLimitScope.IP), RateLimitRule(500, HOUR, RateLimitScope.GLOBAL)),
+        fail_closed=True,
+    ),
+    RateLimitPolicy(
+        "oauth.authorize",
+        (RateLimitRule(30, MINUTE, RateLimitScope.IP), RateLimitRule(300, HOUR, RateLimitScope.IP)),
+        fail_closed=True,
+    ),
+    RateLimitPolicy("oauth.token", (RateLimitRule(300, MINUTE, RateLimitScope.IP),), fail_closed=True),
+    RateLimitPolicy("oauth.revoke", (RateLimitRule(60, MINUTE, RateLimitScope.IP),), fail_closed=True),
+    RateLimitPolicy("oauth.metadata", (RateLimitRule(1200, MINUTE, RateLimitScope.IP),), fail_closed=True),
+    RateLimitPolicy("integrations.write", (RateLimitRule(30, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("mcp.submit", (RateLimitRule(10, HOUR, RateLimitScope.PRINCIPAL),)),
+    RateLimitPolicy("mcp.read", (RateLimitRule(600, HOUR, RateLimitScope.PRINCIPAL),)),
+    RateLimitPolicy("mcp.validate", (RateLimitRule(60, HOUR, RateLimitScope.PRINCIPAL),)),
+    RateLimitPolicy("mcp.validate_scenes", (RateLimitRule(20, HOUR, RateLimitScope.PRINCIPAL),)),
     RateLimitPolicy("webhooks.razorpay", (RateLimitRule(600, MINUTE, RateLimitScope.GLOBAL),)),
+    RateLimitPolicy(
+        "reports.create",
+        (RateLimitRule(10, HOUR, RateLimitScope.IP), RateLimitRule(30, DAY, RateLimitScope.USER)),
+        fail_closed=True,
+    ),
+    RateLimitPolicy("contact.create", (RateLimitRule(5, HOUR, RateLimitScope.IP),), fail_closed=True),
+    RateLimitPolicy(
+        "webhooks.ses",
+        (RateLimitRule(300, MINUTE, RateLimitScope.IP), RateLimitRule(1200, MINUTE, RateLimitScope.GLOBAL)),
+    ),
+    RateLimitPolicy("moderation.write", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("support.write", (RateLimitRule(120, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("consents.write", (RateLimitRule(10, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("test.limited", (RateLimitRule(3, 10, RateLimitScope.IP),)),
 )
 

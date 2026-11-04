@@ -40,6 +40,17 @@ DEFAULT_BOT_USER_AGENT = "MotionileBot/1.0 (+https://motionile.com/bot)"
 BOT_USER_AGENT_PATTERN = re.compile(r"^[\x21-\x7E][\x20-\x7E]{0,199}$")
 BOT_CONTACT_PATTERN = re.compile(r"\(\+https?://[^\s)]+\)")
 GRAPH_API_VERSION_PATTERN = r"^v[0-9]{1,2}\.[0-9]{1,2}$"
+SNS_TOPIC_ARN_PATTERN = re.compile(r"^arn:aws:sns:[a-z]{2}(-[a-z]+)+-[0-9]:[0-9]{12}:[A-Za-z0-9_-]{1,256}$")
+DEVELOPMENT_RELEASE_VERSION = "0.0.0-dev"
+RELEASE_VERSION_PATTERN = r"^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$"
+MAX_CLIENT_ID_LENGTH = 2048
+DEFAULT_MCP_MAX_REQUEST_BYTES = 2 * 1024 * 1024
+MCP_HOST_PATTERN = re.compile(rf"^(?=.{{1,253}}(:|$)){HOST_LABEL}(\.{HOST_LABEL})*(:([0-9]{{1,5}}|\*))?$")
+DEFAULT_VERIFIED_MCP_CLIENT_IDS = (
+    "https://claude.ai/oauth/mcp-oauth-client-metadata",
+    "https://claude.ai/oauth/claude-code-client-metadata",
+    "https://chatgpt.com/oauth/client.json",
+)
 PUBLISHING_CLIENT_GROUPS: dict[str, str] = {
     "youtube": "google",
     "blogger": "google",
@@ -129,6 +140,21 @@ def require_https_origin(value: str) -> str:
         or parts.path not in {"", "/"}
     ):
         raise ValueError("must be an HTTPS origin without credentials, path, query or fragment")
+    return value.rstrip("/")
+
+
+def require_web_origin(value: str) -> str:
+    parts = urlsplit(value)
+    if (
+        parts.scheme not in {"http", "https"}
+        or not parts.hostname
+        or parts.username
+        or parts.password
+        or parts.query
+        or parts.fragment
+        or parts.path not in {"", "/"}
+    ):
+        raise ValueError("must be an HTTP(S) origin without credentials, path, query or fragment")
     return value.rstrip("/")
 
 
@@ -256,7 +282,13 @@ class CorsSettings(GroupSettings):
 
     allowed_origins: Annotated[tuple[str, ...], NoDecode] = ("http://localhost:3000",)
     max_age_seconds: int = Field(default=600, ge=0, le=86_400)
-    origin_guard_exempt_prefixes: Annotated[tuple[str, ...], NoDecode] = ("/v1/webhooks", "/v1/publishing/callbacks")
+    origin_guard_exempt_prefixes: Annotated[tuple[str, ...], NoDecode] = (
+        "/v1/webhooks",
+        "/v1/publishing/callbacks",
+        "/v1/oauth/token",
+        "/v1/oauth/register",
+        "/v1/oauth/revoke",
+    )
 
     @field_validator("allowed_origins", "origin_guard_exempt_prefixes", mode="before")
     @classmethod
@@ -716,8 +748,21 @@ class NotificationSettings(GroupSettings):
     whatsapp_template: str = "motionile_authentication"
     whatsapp_notice_template: str = "motionile_security_notice"
     ses_configuration_set: OptionalText = Field(default=None, validation_alias="SES_CONFIGURATION_SET")
+    ses_notifications_topic_arn: OptionalText = Field(default=None, validation_alias="SES_NOTIFICATIONS_TOPIC_ARN")
     whatsapp_language: str = "en_US"
     whatsapp_api_version: str = "v23.0"
+
+    @field_validator("ses_notifications_topic_arn")
+    @classmethod
+    def validate_topic_arn(cls, value: str | None) -> str | None:
+        if value is not None and SNS_TOPIC_ARN_PATTERN.fullmatch(value) is None:
+            raise ValueError("must be an SNS topic ARN such as arn:aws:sns:<region>:<account>:<name>")
+        return value
+
+    @property
+    def ses_notifications_region(self) -> str | None:
+        arn = self.ses_notifications_topic_arn
+        return arn.split(":")[3] if arn is not None else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -830,6 +875,146 @@ class PublishingSettings(GroupSettings):
         return problems
 
 
+def canonical_resource_url(value: str) -> str:
+    parts = urlsplit(value.strip())
+    scheme = parts.scheme.lower()
+    host = (parts.hostname or "").lower()
+    if (
+        scheme not in {"http", "https"}
+        or not host
+        or parts.username
+        or parts.password
+        or parts.query
+        or parts.fragment
+        or not parts.path.strip("/")
+    ):
+        raise ValueError("must be an HTTP(S) URL with a path and without credentials, query or fragment")
+    default_port = 443 if scheme == "https" else 80
+    netloc = f"[{host}]" if ":" in host else host
+    if parts.port is not None and parts.port != default_port:
+        netloc = f"{netloc}:{parts.port}"
+    return urlunsplit((scheme, netloc, parts.path.rstrip("/"), "", ""))
+
+
+class McpSettings(GroupSettings):
+    model_config = SettingsConfigDict(env_prefix="MCP_", env_ignore_empty=True)
+
+    resource_url: str = "https://mcp.localhost/mcp"
+    verified_client_ids: Annotated[tuple[str, ...], NoDecode] = DEFAULT_VERIFIED_MCP_CLIENT_IDS
+    allowed_origins: Annotated[tuple[str, ...], NoDecode] = ()
+    allowed_hosts: Annotated[tuple[str, ...], NoDecode] = ()
+    max_request_bytes: int = Field(default=DEFAULT_MCP_MAX_REQUEST_BYTES, ge=64 * 1024, le=16 * 1024 * 1024)
+    request_state_keys: Annotated[tuple[SecretStr, ...], NoDecode] = ()
+
+    @field_validator("resource_url")
+    @classmethod
+    def validate_resource_url(cls, value: str) -> str:
+        return canonical_resource_url(value)
+
+    @field_validator("allowed_origins", "allowed_hosts", "request_state_keys", mode="before")
+    @classmethod
+    def parse_mcp_lists(cls, value: object) -> object:
+        return split_csv(value)
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def validate_allowed_origins(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(require_web_origin(origin) for origin in value)
+
+    @field_validator("allowed_hosts")
+    @classmethod
+    def validate_allowed_hosts(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        for host in value:
+            if MCP_HOST_PATTERN.fullmatch(host) is None:
+                raise ValueError("MCP allowed hosts are host names with an optional port or :*")
+        return value
+
+    @field_validator("request_state_keys")
+    @classmethod
+    def validate_request_state_keys(cls, value: tuple[SecretStr, ...]) -> tuple[SecretStr, ...]:
+        for key in value:
+            if len(key.get_secret_value().encode()) < MINIMUM_SECRET_LENGTH:
+                raise ValueError(f"MCP request state keys must be at least {MINIMUM_SECRET_LENGTH} bytes")
+        return value
+
+    @property
+    def host(self) -> str:
+        return urlsplit(self.resource_url).netloc
+
+    @property
+    def origin(self) -> str:
+        parts = urlsplit(self.resource_url)
+        return f"{parts.scheme}://{parts.netloc}"
+
+    @property
+    def transport_hosts(self) -> tuple[str, ...]:
+        return self.allowed_hosts or (self.host,)
+
+    @field_validator("verified_client_ids", mode="before")
+    @classmethod
+    def parse_verified_clients(cls, value: object) -> object:
+        return split_csv(value)
+
+    @field_validator("verified_client_ids")
+    @classmethod
+    def validate_verified_clients(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        for client_id in value:
+            if not 1 <= len(client_id) <= MAX_CLIENT_ID_LENGTH:
+                raise ValueError("verified MCP client IDs must contain 1 to 2048 characters")
+        return value
+
+
+class OAuthServerSettings(GroupSettings):
+    model_config = SettingsConfigDict(env_prefix="OAUTH_", env_ignore_empty=True)
+
+    access_token_seconds: int = Field(default=3_600, ge=300, le=86_400)
+    refresh_idle_days: int = Field(default=30, ge=1, le=365)
+    grant_days: int = Field(default=90, ge=1, le=365)
+    consent_url: OptionalText = None
+    require_resource_on_refresh: bool = False
+
+    @field_validator("consent_url")
+    @classmethod
+    def validate_consent_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parts = urlsplit(value)
+        if parts.scheme not in {"http", "https"} or not parts.netloc or parts.query or parts.fragment:
+            raise ValueError("must be an HTTP(S) URL without query or fragment")
+        return value
+
+    @model_validator(mode="after")
+    def require_idle_within_grant(self) -> Self:
+        if self.refresh_idle_days > self.grant_days:
+            raise ValueError("OAUTH_REFRESH_IDLE_DAYS must not exceed OAUTH_GRANT_DAYS")
+        return self
+
+
+class ObservabilitySettings(GroupSettings):
+    model_config = SettingsConfigDict(env_ignore_empty=True, hide_input_in_errors=True)
+
+    release_version: str = Field(
+        default=DEVELOPMENT_RELEASE_VERSION, pattern=RELEASE_VERSION_PATTERN, validation_alias="RELEASE_VERSION"
+    )
+    metrics_emf_enabled: bool = Field(default=False, validation_alias="METRICS_EMF_ENABLED")
+    sentry_dsn: OptionalSecret = Field(default=None, validation_alias="SENTRY_DSN")
+    sentry_traces_sample_rate: float = Field(default=0.0, ge=0, le=1, validation_alias="SENTRY_TRACES_SAMPLE_RATE")
+
+    @field_validator("sentry_dsn")
+    @classmethod
+    def require_https_dsn(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        parts = urlsplit(value.get_secret_value())
+        if parts.scheme != "https" or not parts.hostname or not parts.username or not parts.path.strip("/"):
+            raise ValueError("must be an https DSN of the form https://<key>@<host>/<project>")
+        return value
+
+    @property
+    def error_tracking_enabled(self) -> bool:
+        return self.sentry_dsn is not None
+
+
 class ProcessEnvironment(GroupSettings):
     model_config = SettingsConfigDict(env_ignore_empty=True, hide_input_in_errors=True)
 
@@ -870,6 +1055,9 @@ class Settings(BaseModel):
     search: SearchSettings = Field(default_factory=SearchSettings)
     knowledge: KnowledgeSettings = Field(default_factory=KnowledgeSettings)
     publishing: PublishingSettings = Field(default_factory=PublishingSettings)
+    mcp: McpSettings = Field(default_factory=McpSettings)
+    oauth_server: OAuthServerSettings = Field(default_factory=OAuthServerSettings)
+    observability: ObservabilitySettings = Field(default_factory=ObservabilitySettings)
     process_environment: ProcessEnvironment = Field(default_factory=ProcessEnvironment)
 
     @model_validator(mode="after")
@@ -961,6 +1149,25 @@ class Settings(BaseModel):
             problems.append("SHARE_INTERNAL_SECRET must be set")
         problems.extend(self.auth_deployment_problems())
         problems.extend(self.billing_deployment_problems())
+        problems.extend(self.oauth_server_deployment_problems())
+        problems.extend(self.mcp_deployment_problems())
+        return problems
+
+    def mcp_deployment_problems(self) -> list[str]:
+        problems: list[str] = []
+        if not self.mcp.request_state_keys:
+            problems.append("MCP_REQUEST_STATE_KEYS must be set")
+        if any(origin.startswith("http://") for origin in self.mcp.allowed_origins):
+            problems.append("MCP_ALLOWED_ORIGINS must use https")
+        return problems
+
+    def oauth_server_deployment_problems(self) -> list[str]:
+        problems: list[str] = []
+        if "resource_url" not in self.mcp.model_fields_set or not self.mcp.resource_url.startswith("https://"):
+            problems.append("MCP_RESOURCE_URL must be explicitly set to https")
+        consent = self.oauth_server.consent_url
+        if consent is not None and not consent.startswith(f"{self.auth.web_origin}/"):
+            problems.append("OAUTH_CONSENT_URL must be on AUTH_WEB_ORIGIN")
         return problems
 
     def audio_deployment_problems(self) -> list[str]:
@@ -1020,6 +1227,8 @@ class Settings(BaseModel):
             problems.append("AUTH_WEB_ORIGIN must appear in CORS_ALLOWED_ORIGINS")
         if self.notifications.email_backend != "ses" or "sender" not in self.notifications.model_fields_set:
             problems.append("deployed email requires SES and an explicit NOTIFICATIONS_SENDER")
+        if self.notifications.ses_notifications_topic_arn is None:
+            problems.append("SES_NOTIFICATIONS_TOPIC_ARN must be set")
         return problems
 
     @property
@@ -1033,6 +1242,14 @@ class Settings(BaseModel):
     @property
     def test_routes_enabled(self) -> bool:
         return self.app.env in TEST_ROUTE_ENVIRONMENTS
+
+    @property
+    def oauth_issuer(self) -> str:
+        return self.auth.api_origin
+
+    @property
+    def oauth_consent_url(self) -> str:
+        return self.oauth_server.consent_url or f"{self.auth.web_origin}/oauth/consent"
 
     @property
     def publishing_redirect_base(self) -> str:

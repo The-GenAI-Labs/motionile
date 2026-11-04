@@ -5,6 +5,7 @@ from typing import Literal
 
 import structlog
 from fastapi import APIRouter, Response, status
+from pydantic import Field
 
 from motionile.core.dependencies import ResourcesDep
 from motionile.core.errors import problem_responses
@@ -20,6 +21,7 @@ class DependencyStatus(StrEnum):
 
 class LivenessResponse(ResponseModel):
     status: Literal["ok"]
+    version: str = Field(description="Release version of the running process")
 
 
 class ReadinessChecks(ResponseModel):
@@ -51,8 +53,8 @@ async def probe(name: str, check: Callable[[], Awaitable[None]]) -> DependencySt
     summary="Report that the process is running",
     responses=problem_responses(status.HTTP_500_INTERNAL_SERVER_ERROR),
 )
-async def live() -> LivenessResponse:
-    return LivenessResponse(status="ok")
+async def live(resources: ResourcesDep) -> LivenessResponse:
+    return LivenessResponse(status="ok", version=resources.settings.observability.release_version)
 
 
 @health_router.get(

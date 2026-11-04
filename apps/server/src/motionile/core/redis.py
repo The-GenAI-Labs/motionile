@@ -83,6 +83,12 @@ class RedisStore:
     async def delete(self, key: str) -> None:
         await self.client.delete(key)
 
+    async def take(self, key: str) -> bytes | None:
+        value: bytes | str | None = await self.client.getdel(key)
+        if isinstance(value, str):
+            return value.encode()
+        return value
+
     async def increment(self, key: str, *, ttl: timedelta) -> int:
         milliseconds = _ttl_milliseconds(ttl)
         async with self.client.pipeline(transaction=True) as pipeline:

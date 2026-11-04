@@ -10,20 +10,25 @@ from procrastinate.types import JSONValue
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.db import after_commit
+from motionile.core.error_tracking import report_exception
 
 TASK_MODULES: tuple[str, ...] = (
     "motionile.core.events",
+    "motionile.core.queue_metrics",
     "motionile.modules.billing.tasks",
     "motionile.modules.catalog.tasks",
     "motionile.modules.credits.tasks",
     "motionile.modules.generation.tasks",
+    "motionile.modules.integrations.tasks",
     "motionile.modules.knowledge.tasks",
     "motionile.modules.media.tasks",
     "motionile.modules.memory.tasks",
+    "motionile.modules.moderation.tasks",
     "motionile.modules.notifications.tasks",
     "motionile.modules.prompts.tasks",
     "motionile.modules.publishing.engine_tasks",
     "motionile.modules.publishing.tasks",
+    "motionile.modules.retention.tasks",
     "motionile.modules.skills.tasks",
     "motionile.modules.users.tasks",
     "motionile.modules.voices.tasks",
@@ -64,7 +69,8 @@ def task(
                 logger.info("task.started")
                 try:
                     await body(**kwargs)
-                except Exception:
+                except Exception as error:
+                    report_exception(error)
                     logger.exception("task.failed")
                     raise
                 logger.info("task.succeeded")

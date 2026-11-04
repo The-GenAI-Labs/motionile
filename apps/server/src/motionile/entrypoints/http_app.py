@@ -15,6 +15,7 @@ from motionile.core.middleware.origin_guard import OriginGuardMiddleware
 from motionile.core.middleware.request_id import REQUEST_ID_HEADER, RequestIdMiddleware
 from motionile.core.middleware.security_headers import SecurityHeadersMiddleware
 from motionile.core.middleware.unhandled_errors import UnhandledErrorMiddleware
+from motionile.core.observability import configure_observability
 from motionile.core.openapi import install_openapi, operation_id
 from motionile.core.resources import Resources
 
@@ -49,7 +50,7 @@ def resources_lifespan(extra: Lifespan | None = None) -> Lifespan:
     return lifespan
 
 
-def install_middleware(app: FastAPI, settings: Settings) -> None:
+def install_middleware(app: FastAPI, settings: Settings, *, service: str = "api") -> None:
     app.add_middleware(UnhandledErrorMiddleware)
     app.add_middleware(
         OriginGuardMiddleware,
@@ -70,7 +71,7 @@ def install_middleware(app: FastAPI, settings: Settings) -> None:
         SecurityHeadersMiddleware,
         hsts_max_age_seconds=0 if settings.is_local else settings.security.hsts_max_age_seconds,
     )
-    app.add_middleware(AccessLogMiddleware, enabled=settings.logging.access_log)
+    app.add_middleware(AccessLogMiddleware, enabled=settings.logging.access_log, service=service)
     app.add_middleware(RequestIdMiddleware)
 
 
@@ -80,9 +81,11 @@ class HttpAppSpec:
     routers: tuple[APIRouter, ...] = ()
     lifespan_extra: Lifespan | None = None
     expose_docs: bool = True
+    service: str = "api"
 
 
 def build_http_app(spec: HttpAppSpec, *, settings: Settings, resources: Resources) -> FastAPI:
+    configure_observability(settings)
     exposes_docs = spec.expose_docs and settings.app.env is not AppEnv.PRODUCTION
     app = FastAPI(
         title=spec.title,
@@ -96,7 +99,7 @@ def build_http_app(spec: HttpAppSpec, *, settings: Settings, resources: Resource
     app.state.resources = resources
     register_exception_handlers(app)
     app.add_exception_handler(IdempotentReplay, handle_idempotent_replay)
-    install_middleware(app, settings)
+    install_middleware(app, settings, service=spec.service)
     app.include_router(health_router)
     for router in spec.routers:
         app.include_router(router)

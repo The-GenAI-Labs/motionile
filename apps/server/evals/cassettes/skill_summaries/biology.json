@@ -1,0 +1,3 @@
+{"version":1,"namespace":"skill_summaries","case":"biology","entries":[
+{"request_hash":"8ae37ef038a25566c54647745f52b77682d05852a00f4d1805a5db36b0cacfde","task":"route","output":{"summaryMd":"A built-in Motionile skill that shapes how explainer videos look and flow. It keeps each scene focused on a single idea so viewers can follow along without effort.\n\n- Clear, uncluttered scenes\n- Steady pacing\n- Consistent visual identity"},"usage":{"provider":"fake","model":"fake/route","input_tokens":3009,"output_tokens":88,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

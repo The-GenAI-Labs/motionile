@@ -1,0 +1,3 @@
+{"version":1,"namespace":"skill_summaries","case":"machine-learning","entries":[
+{"request_hash":"e3425c42f67d75db3448492864c2008c0e549ada0e981b9f1c69b3f1aaccdbab","task":"route","output":{"summaryMd":"A built-in Motionile skill that shapes how explainer videos look and flow. It keeps each scene focused on a single idea so viewers can follow along without effort.\n\n- Clear, uncluttered scenes\n- Steady pacing\n- Consistent visual identity"},"usage":{"provider":"fake","model":"fake/route","input_tokens":2691,"output_tokens":88,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

@@ -175,6 +175,9 @@ export function ProfileSettings() {
                     <p className="text-xs text-muted-foreground">
                       {contact.verified ? "Verified" : "Unverified"}
                       {contact.primary ? " · Primary" : ""}
+                      {contact.kind === "email" && !contact.deliverable
+                        ? " · Emails are not delivered"
+                        : ""}
                     </p>
                   </div>
                 </div>

@@ -7,6 +7,7 @@ import { siteConfig } from "@/config/site";
 import { loadSharedVideo } from "@/features/library/api/share.server.api";
 import { SharedVideoPlayer } from "@/features/library/components/shared-video-player";
 import { ReportDialog } from "@/features/reports/components/report-dialog";
+import { QueryProvider } from "@/lib/query/query-provider";
 import { buildVideoObjectJsonLd, JsonLd } from "@/lib/seo/json-ld";
 import { buildMetadata, OPEN_GRAPH_IMAGE_ALT } from "@/lib/seo/metadata";
 import { buildVideoMetadata } from "@/lib/seo/video-metadata";
@@ -92,7 +93,9 @@ export default async function SharedVideoPage({ params }: SharePageProps) {
         ) : (
           <span />
         )}
-        <ReportDialog shareSlug={shareId} />
+        <QueryProvider>
+          <ReportDialog shareSlug={shareId} />
+        </QueryProvider>
       </div>
       <aside
         aria-labelledby="made-with-heading"
@@ -106,10 +109,14 @@ export default async function SharedVideoPage({ params }: SharePageProps) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild>
-            <Link href="/register">Create your own video</Link>
+            <Link href="/register" prefetch={false}>
+              Create your own video
+            </Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href="/create">Open {siteConfig.name}</Link>
+            <Link href="/create" prefetch={false}>
+              Open {siteConfig.name}
+            </Link>
           </Button>
         </div>
       </aside>

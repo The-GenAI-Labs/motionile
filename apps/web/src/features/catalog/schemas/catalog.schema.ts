@@ -1,0 +1,1 @@
+export const CATALOG_SEARCH_MIN_LENGTH = 2;

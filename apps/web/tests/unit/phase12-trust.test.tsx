@@ -174,6 +174,11 @@ describe("contact form", () => {
     const user = userEvent.setup();
     renderWithQuery(<ContactForm />);
     const form = screen.getByRole("form", { name: "Contact form" });
+    expect(within(form).queryByText("Security check")).not.toBeInTheDocument();
+    expect(within(form).getByRole("button", { name: "Send message" })).toBeDisabled();
+
+    await user.click(within(form).getByRole("textbox", { name: "Name" }));
+    expect(within(form).getByText("Security check")).toBeInTheDocument();
     await user.click(within(form).getByRole("button", { name: "Send message" }));
     expect(await within(form).findByText("Enter your name.")).toBeInTheDocument();
     expect(within(form).getByText("Enter a valid email address.")).toBeInTheDocument();

@@ -43,6 +43,36 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000 pnpm --filter @motionile/web start &
 cd apps/web && pnpm dlx @lhci/cli@0.15.1 autorun --config=lighthouserc.json
 ```
 
+### What public pages load
+
+The first CI run found every public page loading about 322,000 to 394,000 bytes of compressed JavaScript, because the root layout mounted the signed-in providers on every page: the TanStack Query client imported `ApiError`, which pulls in Axios, Zod and the whole generated API contract, next to sonner, the Radix tooltip and popper, nuqs and the menu sheet. Prefetched links into `/login` and `/create` added the auth area's chunks on top. The layout now keeps them apart:
+
+- The root layout mounts no providers. `src/app/providers.tsx` wraps only the `(auth)`, `(user)` and `(super-admin)` layouts.
+- `(public)/layout.tsx` mounts `PublicSessionRuntime`, which follows the cross-tab sign-out and expiry broadcasts like `SessionRuntime` but needs no query client (the redirect reloads the page and drops the cache).
+- A public leaf that uses TanStack Query is wrapped in `QueryProvider` by its page (contact form, deletion status, report dialog), so only that page loads the API stack.
+- The mobile menu sheet, the explore search results and the next page of topics load on demand, Turnstile on the contact form loads when the form first receives focus, and links from public pages into the auth or signed-in area set `prefetch={false}`.
+- Error boundaries and the menu trigger style their buttons with `buttonVariants` instead of `Button`, so Radix `Slot` and `tailwind-merge` stay out of pages that do not otherwise need them.
+
+Compressed script transfer per page, measured on a production build served by `next start` with the catalog and products of a stub API (the same build settings as the CI job):
+
+| Page                                              | Before  | After   |
+| ------------------------------------------------- | ------- | ------- |
+| `/`                                               | 327,012 | 193,058 |
+| `/pricing`                                        | 393,707 | 193,058 |
+| `/explore`                                        | 330,973 | 191,673 |
+| `/explore/education`                              | 326,973 | 192,114 |
+| `/explore/education/mathematics`                  | 326,973 | 192,114 |
+| `/explore/education/mathematics/linear-equations` | 393,668 | 192,114 |
+| `/about`, `/integrations/mcp`, `/legal/privacy`   | 322,272 | 176,991 |
+| `/contact`                                        | 378,438 | 293,712 |
+
+About 151,000 bytes of every page are the framework's shared root chunks (React DOM, the Next.js runtime and router, the Turbopack runtime and `instrumentation-client.ts`). `/` and `/pricing` also download the chunks of the page their visible links prefetch, after the page has loaded. `/contact` adds the form stack: react-hook-form, Zod, Axios, TanStack Query and the generated API contract that `ApiError` imports.
+
+What the simulated mobile metrics are made of (Lantern charges every request and script evaluation that finished before the observed paint to LCP, at 1.6 Mbps and a 150 ms round trip):
+
+- The same pages served without any script reach an LCP of about 1.9 to 2.2 seconds; the remainder of LCP is the JavaScript above. The two preloaded variable fonts (`Geist-Variable.woff2` and `GeistMono-Variable.woff2`, about 143,000 bytes together, every glyph) are part of the critical bytes too. Dropping the preloads does not help: fonts discovered through the stylesheet are requested at the highest priority, which Lantern treats as render blocking, so FCP rose from about 0.8 to 1.3 to 1.7 seconds without improving LCP.
+- Evaluating the generated contract (`packages/api-contract/src/generated/zod.gen.ts`, 1,139 Zod schemas) takes about 230 ms in Node at full speed, and four times that under Lighthouse's CPU slowdown. Any page that imports `ApiError`, the query client or a feature API pays it during hydration; it is most of the blocking time left on `/contact`.
+
 ### Bundle-size budgets
 
 `pnpm --filter @motionile/web run size` runs `size-limit` 14.2.0 with `@size-limit/file` (Brotli) over the build output, configured in `apps/web/.size-limit.js`. Next.js 16 no longer prints route sizes and Turbopack chunk names are content hashes, so the per-route budgets live in Lighthouse and `size-limit` guards the totals:

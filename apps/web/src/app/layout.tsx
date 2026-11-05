@@ -5,7 +5,6 @@ import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
-import { Providers } from "@/app/providers";
 import { env } from "@/config/env";
 import { siteConfig } from "@/config/site";
 import { buildMetadata, TITLE_TEMPLATE } from "@/lib/seo/metadata";
@@ -32,9 +31,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
-      <body>
-        <Providers>{children}</Providers>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

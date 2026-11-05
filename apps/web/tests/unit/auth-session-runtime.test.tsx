@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PublicSessionRuntime } from "@/features/auth/components/public-session-runtime";
 import { SessionRuntime } from "@/features/auth/components/session-runtime";
 import { type AuthMessage, broadcastAuth, subscribeAuth } from "@/lib/auth/broadcast";
 
@@ -60,6 +61,22 @@ describe("cross-tab session navigation", () => {
     location.pathname = "/login";
     receive?.("signed-in");
     expect(replace).toHaveBeenCalledExactlyOnceWith("/dashboard");
+    vi.unstubAllGlobals();
+  });
+
+  it("redirects a public page on sign-out without a query client", () => {
+    let receive: ((message: AuthMessage) => void) | undefined;
+    vi.mocked(subscribeAuth).mockImplementation((listener) => {
+      receive = listener;
+      return vi.fn();
+    });
+    render(<PublicSessionRuntime />);
+    const replace = vi.fn();
+    vi.stubGlobal("window", { location: { pathname: "/pricing", search: "", replace } });
+    receive?.("expired");
+    receive?.("signed-out");
+    expect(clear).not.toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/login?next=%2Fpricing&reason=expired");
     vi.unstubAllGlobals();
   });
 

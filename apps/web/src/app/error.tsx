@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { StatusPage } from "@/components/shared/status-page";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { useReportError } from "@/lib/error-tracking/use-report-error";
 
 interface ErrorPageProps {
@@ -20,16 +20,18 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
       description="An unexpected error occurred. Please try again. If it keeps happening, contact support."
       actions={
         <>
-          <Button
+          <button
+            type="button"
+            className={buttonVariants()}
             onClick={() => {
               reset();
             }}
           >
             Try again
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/">Back to home</Link>
-          </Button>
+          </button>
+          <Link href="/" className={buttonVariants({ variant: "outline" })}>
+            Back to home
+          </Link>
         </>
       }
     />

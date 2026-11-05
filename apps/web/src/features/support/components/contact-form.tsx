@@ -36,6 +36,7 @@ export function ContactForm() {
   const [resetKey, setResetKey] = useState(0);
   const [failure, setFailure] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [engaged, setEngaged] = useState(false);
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(contactFormSchema),
     defaultValues: emptyValues,
@@ -80,6 +81,9 @@ export function ContactForm() {
         noValidate
         aria-label="Contact form"
         className="grid gap-4 rounded-lg border bg-surface p-6"
+        onFocus={() => {
+          setEngaged(true);
+        }}
         onSubmit={(event) => {
           void submit(event);
         }}
@@ -138,7 +142,9 @@ export function ContactForm() {
             </FormItem>
           )}
         />
-        <TurnstileField action="contact" onToken={setToken} resetKey={resetKey} />
+        {engaged ? (
+          <TurnstileField action="contact" onToken={setToken} resetKey={resetKey} />
+        ) : null}
         {failure === null ? null : (
           <p role="alert" className="text-sm text-destructive">
             {failure}

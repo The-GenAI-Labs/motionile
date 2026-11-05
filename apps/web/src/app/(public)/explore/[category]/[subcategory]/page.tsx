@@ -72,12 +72,17 @@ export default async function SubcategoryPage({ params }: { params: Promise<Para
         ]}
       />
       <PageHeader title={data.subcategory.name} description={data.subcategory.description} />
-      <TopicList
-        category={values.category}
-        subcategory={values.subcategory}
-        initialTopics={data.topics.items}
-        initialCursor={data.topics.nextCursor ?? null}
-      />
+      <section aria-labelledby="topics-title">
+        <h2 id="topics-title" className="sr-only">
+          Topics
+        </h2>
+        <TopicList
+          category={values.category}
+          subcategory={values.subcategory}
+          initialTopics={data.topics.items}
+          initialCursor={data.topics.nextCursor ?? null}
+        />
+      </section>
     </div>
   );
 }

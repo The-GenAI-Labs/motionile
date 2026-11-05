@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/shared/page-header";
 import { siteConfig } from "@/config/site";
 import { ContactForm } from "@/features/support/components/contact-form";
+import { QueryProvider } from "@/lib/query/query-provider";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 export const metadata: Metadata = buildMetadata({
@@ -56,7 +57,9 @@ export default function ContactPage() {
         <h2 id="message-title" className="text-2xl font-semibold tracking-tight">
           Send a message
         </h2>
-        <ContactForm />
+        <QueryProvider>
+          <ContactForm />
+        </QueryProvider>
       </section>
       <section aria-labelledby="email-title" className="flex flex-col gap-6">
         <h2 id="email-title" className="text-2xl font-semibold tracking-tight">

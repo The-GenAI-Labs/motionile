@@ -1,17 +1,25 @@
 "use client";
 
 import { SearchIcon } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useDeferredValue, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { TopicCard } from "@/features/catalog/components/topic-card";
-import { useCatalogSearch } from "@/features/catalog/hooks/use-catalog-search";
+import { SearchingStatus } from "@/features/catalog/components/searching-status";
+import { CATALOG_SEARCH_MIN_LENGTH } from "@/features/catalog/schemas/catalog.schema";
+
+const ExploreSearchResults = dynamic(
+  () =>
+    import("@/features/catalog/components/explore-search-results").then(
+      (module) => module.ExploreSearchResults,
+    ),
+  { ssr: false, loading: () => <SearchingStatus /> },
+);
 
 export function ExploreSearch() {
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query.trim());
-  const results = useCatalogSearch(deferredQuery);
   return (
     <section aria-labelledby="topic-search-title" className="space-y-5">
       <div>
@@ -38,26 +46,8 @@ export function ExploreSearch() {
           />
         </div>
       </div>
-      {results.isFetching ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Searching…
-        </p>
-      ) : null}
-      {results.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          Search is unavailable right now.
-        </p>
-      ) : null}
-      {results.data ? (
-        results.data.items.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {results.data.items.map((topic) => (
-              <TopicCard key={topic.id} topic={topic} href={topic.path} />
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">No topics matched “{deferredQuery}”.</p>
-        )
+      {deferredQuery.length >= CATALOG_SEARCH_MIN_LENGTH ? (
+        <ExploreSearchResults query={deferredQuery} />
       ) : null}
     </section>
   );

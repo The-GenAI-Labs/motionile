@@ -567,6 +567,8 @@ jobs:
           WEB_BASE_URL: http://localhost:3000
           LOAD_PROFILE: smoke
         run: bash tests/load/run-smoke.sh publishing-fanout
+      - name: Ready a built-in voice for the launch estimates
+        run: docker compose -f deploy/compose.yml -f deploy/compose.dev.yml exec -T api python - < tests/load/ready_builtin_voice.py
       - name: k6 launch smoke for public browsing and signed-in reads
         env:
           API_BASE_URL: http://127.0.0.1:8000

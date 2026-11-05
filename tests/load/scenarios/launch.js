@@ -96,6 +96,23 @@ function apiKeyFor(account, index) {
   return key;
 }
 
+function probeEstimate(account) {
+  const signedIn = signIn(account);
+  if (signedIn === null) fail(`Signing in app account ${account.identifier} failed`);
+  const probe = send(
+    signedIn,
+    "POST",
+    "/v1/jobs/estimate",
+    { options: JOB_OPTIONS },
+    { name: "seed estimate" },
+  );
+  if (probe.status !== 200) {
+    fail(
+      `The app account cannot estimate a video (${probe.status}): ${probe.body}. Ready a built-in voice before the run.`,
+    );
+  }
+}
+
 function mcpKeys(supplied, cursor, count) {
   if (__ENV.MCP_API_KEYS) {
     const keys = JSON.parse(__ENV.MCP_API_KEYS);
@@ -115,6 +132,7 @@ export function setup() {
   const data = { pages: [...STATIC_PAGES, ...catalogPages()], app: [], jobs: [], mcp: [] };
   if (enabled.includes("app")) {
     data.app = accountGroup(supplied, cursor, profile.appUsers, APP_ACCOUNT_OFFSET);
+    probeEstimate(data.app[0]);
   }
   if (enabled.includes("jobs")) {
     data.jobs = accountGroup(supplied, cursor, profile.jobs, JOB_ACCOUNT_OFFSET);

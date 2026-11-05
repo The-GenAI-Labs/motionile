@@ -162,7 +162,7 @@ Defined in `tests/load/thresholds.js` (`launchThresholds`); thresholds of scenar
 
 ### Where it runs
 
-- **CI:** the `load` job runs the `browse` and `app` scenarios on the smoke profile after the existing k6 smoke (`LAUNCH_SCENARIOS=browse,app`), with rate limits off.
+- **CI:** the `load` job runs the `browse` and `app` scenarios on the smoke profile after the existing k6 smoke (`LAUNCH_SCENARIOS=browse,app`), with rate limits off. Estimates need a ready built-in voice, so the job first runs `tests/load/ready_builtin_voice.py` inside the `api` container (an admin syncs the provider's built-in voices and marks an English one ready, as the e2e suite does), and the scenario's setup fails with the status and body when the first estimate is not `200`.
 - **Staging:** `.github/workflows/load-staging.yml` (manual `workflow_dispatch`, inputs `profile` and `scenarios`) runs against `vars.STAGING_WEB_URL`, `vars.STAGING_API_URL` and `vars.STAGING_MCP_URL` with the `staging` environment secrets `LOAD_ACCOUNTS` and `LOAD_MCP_API_KEYS`, and uploads the k6 summary as the `launch-k6` artifact. Before a run: deploy staging with `PROVIDERS_MODE=fake` so no real model, voice or platform is called, make sure the WAF and rate limits let the GitHub runner through (the runner egresses from cloud provider addresses that the managed IP reputation rules may block; add a temporary allow rule for the run), and put staging back to its normal mode afterwards.
 
 ### Results

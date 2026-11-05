@@ -121,6 +121,14 @@ LAUNCH_PERFORMANCE_INDEXES = {
     "ix_usage_records_created_at",
     "ix_publications_user_id_created_at_id",
 }
+SAFETY_BRAND_TABLES = {"moderation_events", "safety_reviews", "brand_fonts", "brand_profiles", "scene_media"}
+SAFETY_PERMISSIONS = {"safety.review", "safety.settings", "brand.fonts.manage"}
+SAFETY_COLUMNS = {
+    "assets": {"provenance_source", "provenance", "moderation_event_id"},
+    "renditions": {"c2pa_status", "c2pa_trust", "c2pa_manifest_sha256", "c2pa_signed_at"},
+    "jobs": {"ai_disclosure", "brand_profile_id"},
+    "publication_targets": {"ai_disclosure_required", "ai_disclosure_applied", "ai_disclosure_method"},
+}
 CHECKPOINT_TABLES = {"checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"}
 APPLICATION_TABLES = (
     EARLIER_TABLES
@@ -130,8 +138,9 @@ APPLICATION_TABLES = (
     | MEMORY_TABLES
     | PUBLISHING_TABLES
     | LAUNCH_TABLES
+    | SAFETY_BRAND_TABLES
 )
-HEAD_REVISION = "0010"
+HEAD_REVISION = "0011"
 
 
 @pytest.fixture
@@ -269,6 +278,7 @@ def test_billing_revision_downgrades_cleanly_and_reapplies(scratch_database_url:
         - MEMORY_TABLES
         - PUBLISHING_TABLES
         - LAUNCH_TABLES
+        - SAFETY_BRAND_TABLES
     )
     assert billing_permissions(engine) == set()
     assert database_functions(engine) == {"forbid_append_only_mutation"}
@@ -302,7 +312,13 @@ def test_media_revision_downgrades_cleanly_and_reapplies(scratch_database_url: s
 
     assert current_revision(engine) == "0005"
     assert application_tables(engine) == (
-        APPLICATION_TABLES - MEDIA_TABLES - GENERATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES
+        APPLICATION_TABLES
+        - MEDIA_TABLES
+        - GENERATION_TABLES
+        - MEMORY_TABLES
+        - PUBLISHING_TABLES
+        - LAUNCH_TABLES
+        - SAFETY_BRAND_TABLES
     )
     assert media_permissions(engine) == set()
     assert default_voice_foreign_keys(engine) == set()
@@ -354,7 +370,12 @@ def test_generation_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     assert current_revision(engine) == "0006"
     assert (
         application_tables(engine)
-        == APPLICATION_TABLES - GENERATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES
+        == APPLICATION_TABLES
+        - GENERATION_TABLES
+        - MEMORY_TABLES
+        - PUBLISHING_TABLES
+        - LAUNCH_TABLES
+        - SAFETY_BRAND_TABLES
     )
     assert generation_permissions(engine) == set()
     assert checkpoint_tables(engine) == set()
@@ -447,7 +468,9 @@ def test_the_memory_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     command.downgrade(config, "0007")
 
     assert current_revision(engine) == "0007"
-    assert application_tables(engine) == APPLICATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES
+    assert application_tables(engine) == (
+        APPLICATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES - SAFETY_BRAND_TABLES
+    )
     for table, columns in MEMORY_COLUMNS.items():
         assert not columns & table_columns(engine, table)
     assert "ck_assets_kind" in constraint_names(engine, "assets")
@@ -494,7 +517,9 @@ def test_the_memory_revision_stops_when_a_skill_version_has_no_layer(scratch_dat
         command.upgrade(config, "head")
 
     assert current_revision(engine) == "0007"
-    assert application_tables(engine) == APPLICATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES
+    assert application_tables(engine) == (
+        APPLICATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES - SAFETY_BRAND_TABLES
+    )
     assert not {"layer"} & table_columns(engine, "skills")
 
 
@@ -534,7 +559,7 @@ def test_the_publishing_revision_downgrades_cleanly_and_reapplies(scratch_databa
     command.downgrade(config, "0008")
 
     assert current_revision(engine) == "0008"
-    assert application_tables(engine) == APPLICATION_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES - SAFETY_BRAND_TABLES
     assert publishing_permissions(engine) == set()
     assert usage_publication_foreign_keys(engine) == set()
     assert generation_permissions(engine) == GENERATION_PERMISSIONS
@@ -627,7 +652,7 @@ def test_the_launch_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     command.downgrade(config, "0009")
 
     assert current_revision(engine) == "0009"
-    assert application_tables(engine) == APPLICATION_TABLES - LAUNCH_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - LAUNCH_TABLES - SAFETY_BRAND_TABLES
     assert launch_permissions(engine) == set()
     assert not LAUNCH_SKILL_VERSION_COLUMNS & table_columns(engine, "skill_versions")
     assert not LAUNCH_SHARE_LINK_COLUMNS & table_columns(engine, "share_links")
@@ -741,3 +766,104 @@ def test_audit_log_check_constraints(migrated_engine: Engine, actor_type: str, a
     statement = text("INSERT INTO audit_log (id, actor_type, action) VALUES (gen_random_uuid(), :actor_type, :action)")
     with pytest.raises(DBAPIError, match="ck_audit_log"), migrated_engine.begin() as connection:
         connection.execute(statement, {"actor_type": actor_type, "action": action})
+
+
+def safety_permissions(engine: Engine) -> set[str]:
+    query = text("SELECT key FROM permissions WHERE key IN ('safety.review', 'safety.settings', 'brand.fonts.manage')")
+    with engine.connect() as connection:
+        return set(connection.execute(query).scalars())
+
+
+def check_definition(engine: Engine, name: str) -> str:
+    query = text("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = :name")
+    with engine.connect() as connection:
+        return connection.execute(query, {"name": name}).scalar_one()
+
+
+def safety_triggers(engine: Engine) -> set[str]:
+    query = text("SELECT tgname FROM pg_trigger WHERE tgname = 'trg_moderation_events_append_only'")
+    with engine.connect() as connection:
+        return set(connection.execute(query).scalars())
+
+
+def test_the_safety_revision_downgrades_cleanly_and_reapplies(scratch_database_url: str, engine: Engine) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+    assert safety_permissions(engine) == SAFETY_PERMISSIONS
+    assert safety_triggers(engine) == {"trg_moderation_events_append_only"}
+    for table, columns in SAFETY_COLUMNS.items():
+        assert columns <= table_columns(engine, table)
+    assert "'held'" in check_definition(engine, "ck_jobs_status")
+    assert "'format'" in check_definition(engine, "ck_skills_layer")
+
+    command.downgrade(config, "0010")
+
+    assert current_revision(engine) == "0010"
+    assert application_tables(engine) == APPLICATION_TABLES - SAFETY_BRAND_TABLES
+    assert safety_permissions(engine) == set()
+    assert safety_triggers(engine) == set()
+    for table, columns in SAFETY_COLUMNS.items():
+        assert not columns & table_columns(engine, table)
+    assert "'held'" not in check_definition(engine, "ck_jobs_status")
+    assert "'format'" not in check_definition(engine, "ck_skill_versions_layer")
+    assert "'logo'" not in check_definition(engine, "ck_assets_kind")
+    assert launch_permissions(engine) == LAUNCH_PERMISSIONS
+
+    command.upgrade(config, "head")
+
+    assert current_revision(engine) == HEAD_REVISION
+    assert application_tables(engine) == APPLICATION_TABLES
+    assert safety_permissions(engine) == SAFETY_PERMISSIONS
+    assert schema_drift(engine) == []
+
+
+GUARDED_ROWS = [
+    (
+        "INSERT INTO moderation_events (id, subject_type, check_type, provider, decision, content_sha256) "
+        "VALUES (gen_random_uuid(), 'avatar', 'child_safety', 'fake', 'block', decode(repeat('00', 32), 'hex'))",
+        "child_safety",
+    ),
+    (
+        "INSERT INTO jobs (id, user_id, source, query, status) "
+        "VALUES (gen_random_uuid(), (INSERT_USER), 'query', 'How do tides work?', 'held')",
+        "held",
+    ),
+    (
+        "INSERT INTO skills (id, slug, name, description, layer, visibility, status) "
+        "VALUES (gen_random_uuid(), 'promo-ad', 'Promo ad', 'A format.', 'format', 'system', 'active')",
+        "format",
+    ),
+    (
+        "INSERT INTO assets (id, kind, storage_key, content_type) "
+        "VALUES (gen_random_uuid(), 'scene_image', 'media/u/x/scene-media/y/16x9.webp', 'image/webp')",
+        "scene media",
+    ),
+]
+
+
+@pytest.mark.parametrize(("statement", "message"), GUARDED_ROWS)
+def test_the_safety_revision_refuses_to_downgrade_over_phase_13_rows(
+    scratch_database_url: str, engine: Engine, statement: str, message: str
+) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+    with engine.begin() as connection:
+        user_id = connection.execute(
+            text("INSERT INTO users (id) VALUES (gen_random_uuid()) RETURNING id")
+        ).scalar_one()
+        connection.execute(text(statement.replace("(INSERT_USER)", f"'{user_id}'::uuid")))
+
+    with pytest.raises(DBAPIError, match=message):
+        command.downgrade(config, "0010")
+
+    assert current_revision(engine) == HEAD_REVISION
+    assert application_tables(engine) == APPLICATION_TABLES
+    with engine.begin() as connection:
+        connection.execute(text("SET LOCAL motionile.allow_purge = 'on'"))
+        connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": user_id})
+        connection.execute(text("DELETE FROM moderation_events WHERE check_type = 'child_safety'"))
+        connection.execute(text("DELETE FROM skills WHERE layer = 'format'"))
+        connection.execute(text("DELETE FROM assets WHERE kind = 'scene_image'"))
+    command.downgrade(config, "0010")
+    command.upgrade(config, "head")
+    assert schema_drift(engine) == []

@@ -29,6 +29,10 @@ EXPECTED_CONSTRAINTS = {
         "ck_assets_sha256_length",
         "ck_assets_ready_has_sha256",
         "ck_assets_dimensions_positive",
+        "ck_assets_provenance_source",
+        "ck_assets_provenance_object",
+        "ck_assets_provenance_has_source",
+        "fk_assets_moderation_event_id_moderation_events",
     },
     "renders": {
         "pk_renders",
@@ -64,6 +68,10 @@ EXPECTED_CONSTRAINTS = {
         "ck_renditions_dimensions_positive",
         "ck_renditions_duration_non_negative",
         "ck_renditions_ready_has_asset",
+        "ck_renditions_c2pa_status",
+        "ck_renditions_c2pa_trust",
+        "ck_renditions_c2pa_manifest_sha256_length",
+        "ck_renditions_c2pa_verified_consistent",
     },
     "tts_cache": {
         "pk_tts_cache",
@@ -116,7 +124,11 @@ EXPECTED_CONSTRAINTS = {
     },
 }
 EXPECTED_INDEXES = {
-    "assets": {"ix_assets_owner_user_id_kind_created_at", "ix_assets_status_created_at"},
+    "assets": {
+        "ix_assets_owner_user_id_kind_created_at",
+        "ix_assets_status_created_at",
+        "ix_assets_moderation_event_id",
+    },
     "renders": {
         "ix_renders_owner_user_id_created_at_id",
         "ix_renders_status_updated_at",
@@ -407,6 +419,9 @@ def test_assets_accept_system_and_owned_rows(connection: Connection) -> None:
         ({"width": 0}, "ck_assets_dimensions_positive"),
         ({"height": -5}, "ck_assets_dimensions_positive"),
         ({"duration_ms": -1}, "ck_assets_dimensions_positive"),
+        ({"provenance_source": "scraped"}, "ck_assets_provenance_source"),
+        ({"provenance_source": "stock", "provenance": []}, "ck_assets_provenance_object"),
+        ({"provenance": {"source": "stock"}}, "ck_assets_provenance_has_source"),
     ],
 )
 def test_asset_checks(connection: Connection, overrides: dict[str, Any], constraint: str) -> None:
@@ -415,7 +430,22 @@ def test_asset_checks(connection: Connection, overrides: dict[str, Any], constra
 
 
 @pytest.mark.parametrize(
-    "kind", ["video", "audio", "image", "subtitle", "thumbnail", "voice_sample", "skill_file", "avatar", "html"]
+    "kind",
+    [
+        "video",
+        "audio",
+        "image",
+        "subtitle",
+        "thumbnail",
+        "voice_sample",
+        "skill_file",
+        "avatar",
+        "html",
+        "logo",
+        "scene_image",
+        "scene_sequence",
+        "media_original",
+    ],
 )
 def test_assets_accept_every_documented_kind(connection: Connection, kind: str) -> None:
     make_asset(connection, kind=kind)
@@ -619,6 +649,11 @@ def test_another_users_renders_survive_a_deletion(connection: Connection) -> Non
         ({"height": -1}, "ck_renditions_dimensions_positive"),
         ({"duration_ms": -1}, "ck_renditions_duration_non_negative"),
         ({"status": "ready"}, "ck_renditions_ready_has_asset"),
+        ({"c2pa_status": "signed"}, "ck_renditions_c2pa_status"),
+        ({"c2pa_trust": "maybe"}, "ck_renditions_c2pa_trust"),
+        ({"c2pa_manifest_sha256": b"short"}, "ck_renditions_c2pa_manifest_sha256_length"),
+        ({"c2pa_status": "verified", "c2pa_trust": "untrusted"}, "ck_renditions_c2pa_verified_consistent"),
+        ({"c2pa_trust": "trusted"}, "ck_renditions_c2pa_verified_consistent"),
     ],
 )
 def test_rendition_checks(connection: Connection, overrides: dict[str, Any], constraint: str) -> None:

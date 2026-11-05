@@ -8,6 +8,7 @@ import sqlalchemy as sa
 from sqlalchemy import Connection, create_engine, text
 from tests.integration.test_generation_schema import make_job
 from tests.integration.test_media_schema import (
+    column_value,
     constraint_names,
     count,
     delete_actions,
@@ -20,6 +21,7 @@ from tests.integration.test_media_schema import (
     make_user,
     rejected,
     token,
+    update,
 )
 
 from motionile.core.config import PSYCOPG_SCHEME, with_driver
@@ -465,6 +467,13 @@ def test_deleting_the_job_or_the_user_removes_the_publication(connection: Connec
         ({"credits_reserved": -1}, "ck_publication_targets_credits_range"),
         ({"credits_charged": 1}, "ck_publication_targets_credits_range"),
         ({"status": "unknown"}, "ck_publication_targets_unknown_has_time"),
+        ({"ai_disclosure_required": True}, "ck_publication_targets_ai_disclosure_required_applied"),
+        ({"ai_disclosure_applied": True}, "ck_publication_targets_ai_disclosure_method_consistent"),
+        ({"ai_disclosure_method": "caption_line"}, "ck_publication_targets_ai_disclosure_method_consistent"),
+        (
+            {"ai_disclosure_applied": True, "ai_disclosure_method": "sticker"},
+            "ck_publication_targets_ai_disclosure_method",
+        ),
     ],
 )
 def test_publication_target_value_checks(
@@ -474,6 +483,24 @@ def test_publication_target_value_checks(
 
     with rejected(connection, constraint):
         make_target(connection, publication_id, account_id, **overrides)
+
+
+def test_a_required_disclosure_cannot_be_removed_from_a_target(
+    connection: Connection, world: tuple[UUID, UUID, UUID]
+) -> None:
+    _, account_id, publication_id = world
+    target_id = make_target(
+        connection,
+        publication_id,
+        account_id,
+        ai_disclosure_required=True,
+        ai_disclosure_applied=True,
+        ai_disclosure_method="platform_field",
+    )
+
+    with rejected(connection, "ck_publication_targets_ai_disclosure_required_applied"):
+        update(connection, "publication_targets", target_id, ai_disclosure_applied=False, ai_disclosure_method=None)
+    assert column_value(connection, "publication_targets", target_id, "ai_disclosure_method") == "platform_field"
 
 
 def test_a_target_cannot_depend_on_itself(connection: Connection, world: tuple[UUID, UUID, UUID]) -> None:

@@ -38,6 +38,9 @@ vi.mock("@/features/admin-voices/components/sync-voices-button", () => ({
 vi.mock("@/features/voices/components/voice-gallery", () => ({
   VoiceGallery: () => <div role="region" aria-label="Voice gallery" />,
 }));
+vi.mock("@/features/reports/components/voice-misuse-report", () => ({
+  VoiceMisuseReport: () => <section aria-label="Report a misused voice" />,
+}));
 vi.mock("@/features/voices/components/lazy-clone-wizard", () => ({
   LazyCloneWizard: () => <div role="region" aria-label="Clone wizard" />,
 }));
@@ -101,6 +104,7 @@ describe("phase 8 pages", () => {
       "/settings/voices/new",
     );
     expect(screen.getByRole("region", { name: "Voice gallery" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Report a misused voice" })).toBeInTheDocument();
   });
 
   it("renders the wizard page", () => {
@@ -135,6 +139,7 @@ describe("phase 8 navigation", () => {
       "/settings/voices",
       "/settings/memory",
       "/settings/connections",
+      "/settings/integrations",
       "/settings/security",
     ]);
     render(
@@ -153,6 +158,6 @@ describe("phase 8 navigation", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Profile", "Voices", "Memory", "Connections", "Security"]);
+    ).toEqual(["Profile", "Voices", "Memory", "Connections", "Integrations", "Security"]);
   });
 });

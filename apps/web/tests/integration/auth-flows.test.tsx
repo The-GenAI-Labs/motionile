@@ -52,6 +52,7 @@ const user = {
   contacts: [{ destination: "a***@example.com", kind: "email", primary: true, verified: true }],
   hasPassword: true,
   linkedProviders: ["google"],
+  consentRequired: false,
 };
 const challenge = {
   channel: "email",
@@ -156,11 +157,18 @@ describe("auth journeys with the contract and HTTP client", () => {
   });
   it("registers with consent and moves to mandatory verification", async () => {
     server.use(
+      http.get(`${window.location.origin}/v1/settings/public`, () =>
+        HttpResponse.json({
+          settings: { "legal.terms_version": "2026-11-04", "legal.privacy_version": "2026-11-05" },
+        }),
+      ),
       http.post(`${api}/register`, async ({ request }) => {
         expect(await request.json()).toEqual({
           name: "Asha",
           email: "asha@example.com",
           password: "safe-password-123",
+          acceptedTermsVersion: "2026-11-04",
+          acceptedPrivacyVersion: "2026-11-05",
         });
         return HttpResponse.json(challenge, { status: 202 });
       }),
@@ -176,6 +184,13 @@ describe("auth journeys with the contract and HTTP client", () => {
         fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
     }
     fireEvent.click(screen.getByRole("checkbox"));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
+    });
+    expect(screen.getByRole("link", { name: "Continue with Google" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("acceptedTermsVersion=2026-11-04"),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() => {
       expect(navigation.push).toHaveBeenCalledWith("/verify?next=%2Fsettings%2Fsecurity");

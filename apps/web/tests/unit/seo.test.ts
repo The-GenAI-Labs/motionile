@@ -14,6 +14,11 @@ describe("sitemap", () => {
       { url: "https://motionile.test/", changeFrequency: "weekly", priority: 1 },
       { url: "https://motionile.test/explore", changeFrequency: "weekly", priority: 0.9 },
       { url: "https://motionile.test/pricing", changeFrequency: "monthly", priority: 0.8 },
+      {
+        url: "https://motionile.test/integrations/mcp",
+        changeFrequency: "monthly",
+        priority: 0.7,
+      },
       { url: "https://motionile.test/about", changeFrequency: "monthly", priority: 0.6 },
       { url: "https://motionile.test/contact", changeFrequency: "yearly", priority: 0.5 },
       { url: "https://motionile.test/legal/terms", changeFrequency: "yearly", priority: 0.3 },

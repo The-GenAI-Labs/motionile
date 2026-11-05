@@ -1,11 +1,9 @@
-import { env } from "@/config/env";
-
-import { isErrorTrackingEnabled } from "./options";
+import { hasBrowserErrorTrackingDsn } from "./browser-dsn";
 
 export const captureClientError = async (error: unknown): Promise<void> => {
-  if (!isErrorTrackingEnabled(env)) {
+  if (!hasBrowserErrorTrackingDsn()) {
     return;
   }
-  const Sentry = await import("@sentry/nextjs");
-  Sentry.captureException(error);
+  const browser = await import("./browser");
+  browser.captureException(error);
 };

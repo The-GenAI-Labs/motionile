@@ -148,13 +148,14 @@ describe("runtime entry points", () => {
     const client = await import("@/instrumentation-client");
     const options = await import("@/lib/error-tracking/options");
     client.onRouterTransitionStart("/pricing", "push");
-    await flushImports();
 
+    await vi.waitFor(() => {
+      expect(sentry.captureRouterTransitionStart).toHaveBeenCalledWith("/pricing", "push");
+    });
     expect(sentry.init).toHaveBeenCalledOnce();
     expect(sentry.init).toHaveBeenCalledWith(
       expect.objectContaining({ dsn: DSN, tracesSampleRate: 0, beforeSend: options.scrubEvent }),
     );
-    expect(sentry.captureRouterTransitionStart).toHaveBeenCalledWith("/pricing", "push");
   });
 
   it("initialises the server SDK for the Node.js and edge runtimes only with a DSN", async () => {
@@ -205,9 +206,10 @@ describe("error pages", () => {
     const error = Object.assign(new Error("boom"), { digest: "abc123" });
 
     render(<ErrorPage error={error} reset={vi.fn()} />);
-    await flushImports();
 
-    expect(sentry.captureException).toHaveBeenCalledWith(error);
+    await vi.waitFor(() => {
+      expect(sentry.captureException).toHaveBeenCalledWith(error);
+    });
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
   });
@@ -219,9 +221,10 @@ describe("error pages", () => {
     const error = new Error("boom");
 
     render(<GlobalError error={error} reset={vi.fn()} />);
-    await flushImports();
 
-    expect(sentry.captureException).toHaveBeenCalledWith(error);
+    await vi.waitFor(() => {
+      expect(sentry.captureException).toHaveBeenCalledWith(error);
+    });
     expect(screen.getByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
     consoleError.mockRestore();
   });

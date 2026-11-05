@@ -29,6 +29,7 @@ class JobStatus(StrEnum):
     QUEUED = "queued"
     PLANNING = "planning"
     AWAITING_APPROVAL = "awaiting_approval"
+    HELD = "held"
     VOICING = "voicing"
     GENERATING = "generating"
     VALIDATING = "validating"

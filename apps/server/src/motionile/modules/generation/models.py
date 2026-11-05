@@ -26,9 +26,12 @@ class Job(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UniqueConstraint("user_id", "idempotency_key", name="uq_jobs_user_id_idempotency_key"),
         CheckConstraint("source IN ('catalog', 'query', 'mcp')", name="source"),
         CheckConstraint(
-            "status IN ('queued', 'planning', 'awaiting_approval', 'voicing', 'generating', 'validating', "
+            "status IN ('queued', 'planning', 'awaiting_approval', 'held', 'voicing', 'generating', 'validating', "
             "'rendering', 'completed', 'failed', 'cancelled')",
             name="status",
+        ),
+        CheckConstraint(
+            "ai_disclosure IS NULL OR ai_disclosure IN ('ai_assisted', 'realistic_synthetic')", name="ai_disclosure"
         ),
         CheckConstraint("char_length(query) BETWEEN 1 AND 2000", name="query_length"),
         CheckConstraint("jsonb_typeof(options) = 'object'", name="options_object"),
@@ -70,6 +73,7 @@ class Job(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             postgresql_where=text("status NOT IN ('completed', 'failed', 'cancelled', 'awaiting_approval')"),
         ),
         Index("ix_jobs_awaiting_approval_id", "id", postgresql_where=text("status = 'awaiting_approval'")),
+        Index("ix_jobs_brand_profile_id", "brand_profile_id"),
     )
 
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
@@ -91,6 +95,8 @@ class Job(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     render_id: Mapped[UUID | None] = mapped_column(ForeignKey("renders.id", ondelete="SET NULL"))
     idempotency_key: Mapped[str | None]
     reports: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    ai_disclosure: Mapped[str | None]
+    brand_profile_id: Mapped[UUID | None] = mapped_column(ForeignKey("brand_profiles.id", ondelete="SET NULL"))
 
 
 class Storyboard(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -159,6 +165,43 @@ class Scene(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     is_fallback: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     attempt_log: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     error_code: Mapped[str | None]
+
+
+class SceneMedia(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "scene_media"
+    __table_args__ = (
+        UniqueConstraint("scene_id", "request_key", name="uq_scene_media_scene_id_request_key"),
+        CheckConstraint("request_key ~ '^[a-z][a-z0-9-]{0,31}$'", name="request_key_format"),
+        CheckConstraint("role IN ('background', 'illustration', 'photo', 'b-roll', 'icon')", name="role"),
+        CheckConstraint("source IS NULL OR source IN ('generated', 'stock', 'user_upload')", name="source"),
+        CheckConstraint("status IN ('pending', 'ready', 'fallback', 'removed')", name="status"),
+        CheckConstraint("jsonb_typeof(variants) = 'object'", name="variants_object"),
+        CheckConstraint("attempts BETWEEN 0 AND 5", name="attempts_range"),
+        CheckConstraint("failure_code IS NULL OR failure_code ~ '^[a-z][a-z0-9_]{1,59}$'", name="failure_code_format"),
+        CheckConstraint(
+            "status <> 'ready' OR asset_id IS NOT NULL OR sequence_asset_id IS NOT NULL", name="ready_has_asset"
+        ),
+        CheckConstraint("status <> 'ready' OR source IS NOT NULL", name="ready_has_source"),
+        Index("ix_scene_media_user_id", "user_id"),
+        Index("ix_scene_media_asset_id", "asset_id"),
+        Index("ix_scene_media_sequence_asset_id", "sequence_asset_id"),
+    )
+
+    scene_id: Mapped[UUID] = mapped_column(ForeignKey("scenes.id", ondelete="CASCADE"))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    request_key: Mapped[str]
+    role: Mapped[str]
+    source: Mapped[str | None]
+    status: Mapped[str] = mapped_column(server_default=text("'pending'"))
+    asset_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("assets.id", ondelete="NO ACTION", deferrable=True, initially="DEFERRED")
+    )
+    sequence_asset_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("assets.id", ondelete="NO ACTION", deferrable=True, initially="DEFERRED")
+    )
+    variants: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    attempts: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+    failure_code: Mapped[str | None]
 
 
 class JobEvent(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):

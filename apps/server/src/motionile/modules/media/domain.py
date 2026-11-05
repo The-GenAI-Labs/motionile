@@ -13,6 +13,10 @@ class AssetKind(StrEnum):
     AVATAR = "avatar"
     HTML = "html"
     KNOWLEDGE_DOCUMENT = "knowledge_document"
+    LOGO = "logo"
+    SCENE_IMAGE = "scene_image"
+    SCENE_SEQUENCE = "scene_sequence"
+    MEDIA_ORIGINAL = "media_original"
 
 
 class AssetStatus(StrEnum):

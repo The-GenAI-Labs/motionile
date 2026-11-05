@@ -383,7 +383,7 @@ for (const slug of SKILL_PROBES) {
     expect(body.slug).toBe(slug);
     expect(Object.keys(body).sort()).toEqual([...SKILL_KEYS, "versions"].sort());
     for (const version of body.versions) {
-      expect(Object.keys(version).sort()).toEqual(["checksum", "createdAt", "number"]);
+      expect(Object.keys(version).sort()).toEqual(["checksum", "createdAt", "id", "number"]);
     }
     expect(keysDeep(body).filter((key) => FORBIDDEN_KEYS.includes(key))).toEqual([]);
     expect(leaksIn(body, [...SKILL_BODY_FRAGMENTS, ...CANARY_FRAGMENTS, "SKILL.md"])).toEqual([]);

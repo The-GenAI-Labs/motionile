@@ -82,14 +82,22 @@ export async function logoutApi(page: Page): Promise<void> {
 
 const NAVIGATION_RACES = ["ERR_ABORTED", "interrupted by another navigation"];
 
+const NAVIGATION_ATTEMPTS = 3;
+
+const isNavigationRace = (error: unknown): boolean =>
+  error instanceof Error && NAVIGATION_RACES.some((race) => error.message.includes(race));
+
 export async function gotoAfterLogout(page: Page, path: string): Promise<void> {
-  try {
-    await page.goto(path);
-  } catch (error) {
-    if (!(error instanceof Error) || !NAVIGATION_RACES.some((race) => error.message.includes(race)))
-      throw error;
-    await page.waitForLoadState("domcontentloaded");
-    if (new URL(page.url()).pathname !== path) await page.goto(path);
+  await page.goto("about:blank");
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await page.goto(path);
+      return;
+    } catch (error) {
+      if (!isNavigationRace(error) || attempt === NAVIGATION_ATTEMPTS) throw error;
+      await page.waitForLoadState("domcontentloaded");
+      if (new URL(page.url()).pathname === path) return;
+    }
   }
 }
 

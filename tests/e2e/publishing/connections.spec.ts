@@ -181,6 +181,7 @@ test.describe("connecting accounts in the browser", () => {
     await expect(confirm.getByText(/delete the access it stored/)).toBeVisible();
     await confirm.getByRole("button", { name: "Disconnect", exact: true }).click();
 
+    await expect(confirm).toBeHidden();
     await expect(page.getByRole("article", { name: /^YouTube @fake_/ })).toHaveCount(0);
     expect(await api.credentialsStored(youtube.id)).toBe(false);
     expect((await api.accounts()).map((account) => account.platform)).not.toContain("youtube");

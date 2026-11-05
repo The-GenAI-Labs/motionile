@@ -50,10 +50,9 @@ export function Downloads({ renderId }: { renderId: string }) {
                   href={rendition.subtitlesUrl}
                   download
                   rel="noopener"
-                  aria-label={`Download ${label} subtitles as VTT`}
                   className="rounded-sm text-subtle-foreground underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                 >
-                  Subtitles (VTT)
+                  Subtitles (VTT) <span className="sr-only">{`for the ${label} video`}</span>
                 </a>
               ) : null}
               {rendition.subtitlesSrtUrl ? (
@@ -61,10 +60,9 @@ export function Downloads({ renderId }: { renderId: string }) {
                   href={rendition.subtitlesSrtUrl}
                   download
                   rel="noopener"
-                  aria-label={`Download ${label} subtitles as SRT`}
                   className="rounded-sm text-subtle-foreground underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                 >
-                  Subtitles (SRT)
+                  Subtitles (SRT) <span className="sr-only">{`for the ${label} video`}</span>
                 </a>
               ) : null}
             </li>

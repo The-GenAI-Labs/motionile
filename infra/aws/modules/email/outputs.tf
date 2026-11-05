@@ -18,6 +18,11 @@ output "feedback_topic_arn" {
   value       = aws_sns_topic.feedback.arn
 }
 
+output "feedback_webhook_subscription_arn" {
+  description = "ARN of the HTTPS subscription of the API, pending until the endpoint confirms it; null while feedback_webhook_enabled is false."
+  value       = var.feedback_webhook_enabled ? aws_sns_topic_subscription.feedback_webhook[0].arn : null
+}
+
 output "dns_records" {
   description = "DKIM, MAIL FROM and DMARC records for the sending domain, keyed by a stable label."
   value = merge(

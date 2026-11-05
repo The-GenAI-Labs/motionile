@@ -6,7 +6,7 @@ test("liveness responds with ok", async ({ request }) => {
   const response = await request.get("/health/live");
 
   expect(response.status()).toBe(200);
-  expect(await response.json()).toEqual({ status: "ok" });
+  expect(await response.json()).toEqual({ status: "ok", version: expect.any(String) });
 });
 
 test("readiness reports every dependency", async ({ request }) => {

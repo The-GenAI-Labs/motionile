@@ -70,6 +70,11 @@ def build_turnstile(settings: Settings, http_client: SafeHttpClient) -> Turnstil
     )
 
 
+def sns_hosts(settings: Settings) -> tuple[str, ...]:
+    region = settings.notifications.ses_notifications_region
+    return (f"sns.{region}.amazonaws.com",) if region is not None else ()
+
+
 def audio_provider_client(settings: Settings, base_url: str) -> SafeHttpClient:
     host = urlsplit(base_url).hostname
     if host is None:
@@ -125,6 +130,7 @@ def build_resources(settings: Settings, *, application_name: str, clock: Clock |
             "turnstile": turnstile_client,
             "hibp": SafeHttpClient(settings.outbound_http, allowed_hosts=("api.pwnedpasswords.com",)),
             "whatsapp": SafeHttpClient(settings.outbound_http, allowed_hosts=("graph.facebook.com",)),
+            "sns": SafeHttpClient(settings.outbound_http, allowed_hosts=sns_hosts(settings)),
             "google": SafeHttpClient(
                 settings.outbound_http, allowed_hosts=("oauth2.googleapis.com", "www.googleapis.com")
             ),

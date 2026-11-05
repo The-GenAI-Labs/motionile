@@ -1,4 +1,4 @@
-﻿import { render, screen, within } from "@testing-library/react";
+﻿import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -73,8 +73,17 @@ describe("public layout", () => {
     const user = userEvent.setup();
     render(<PublicHeader />);
 
-    await user.click(screen.getByRole("button", { name: "Open menu" }));
-    const dialog = screen.getByRole("dialog");
+    const trigger = screen.getByRole("button", { name: "Open menu" });
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(trigger);
+    const dialog = await screen.findByRole("dialog");
+    expect(screen.getByRole("button", { name: "Open menu", hidden: true })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     const mobileNav = within(dialog).getByRole("navigation", { name: "Mobile" });
     expect(
       within(mobileNav)
@@ -83,7 +92,28 @@ describe("public layout", () => {
     ).toEqual(["Explore", "Pricing", "About", "Contact"]);
 
     await user.click(within(mobileNav).getByRole("link", { name: "Pricing" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
+  it("returns focus to the menu button when the mobile navigation closes", async () => {
+    const user = userEvent.setup();
+    render(<PublicHeader />);
+
+    const trigger = screen.getByRole("button", { name: "Open menu" });
+    await user.click(trigger);
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("links legal pages from the footer", () => {

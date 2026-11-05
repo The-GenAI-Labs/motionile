@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.core.alerts import raise_alert
 from motionile.core.clock import Clock
 from motionile.core.ids import new_id
+from motionile.core.metrics import emit_after_commit, emit_failure
 from motionile.modules.audit import ActorType, AuditEvent
 from motionile.modules.audit import record as record_audit
 from motionile.modules.billing.exceptions import UnexpectedOrderStateError
@@ -149,6 +150,8 @@ class SettlementService:
             return SettlementResult(SettlementOutcome.UNKNOWN_ORDER)
         existing = await store.payment_by_razorpay_id(payment.id)
         if existing is None:
+            if status is PaymentRecordStatus.FAILED:
+                emit_after_commit(session, lambda: emit_failure("payment", payment.error_code or "unknown"))
             created = await store.insert_payment(
                 NewPayment(
                     id=new_id(),

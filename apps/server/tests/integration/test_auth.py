@@ -20,6 +20,8 @@ from motionile.modules.notifications import FakeDelivery, Notification
 
 PASSPHRASE = secrets.token_urlsafe(24)
 
+CONSENT = {"acceptedTermsVersion": "2026-11-04", "acceptedPrivacyVersion": "2026-11-04"}
+
 
 @pytest.fixture
 async def auth_client(resources: Resources, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
@@ -58,7 +60,7 @@ async def read_code(client: AsyncClient, email: str) -> str:
 
 async def signup(client: AsyncClient, email: str = "integration@example.com") -> str:
     registration = await client.post(
-        "/v1/auth/register", json={"name": "Integration", "email": email, "password": PASSPHRASE}
+        "/v1/auth/register", json={"name": "Integration", "email": email, "password": PASSPHRASE, **CONSENT}
     )
     assert registration.status_code == 202, registration.text
     verification = await client.post("/v1/auth/verify", json={"code": await read_code(client, email)})
@@ -185,7 +187,8 @@ async def test_missing_csrf_turnstile_and_foreign_session(auth_client: AsyncClie
 
 async def test_unverified_login_and_resend(auth_client: AsyncClient, resources: Resources) -> None:
     registration = await auth_client.post(
-        "/v1/auth/register", json={"name": "Pending", "email": "integration@example.com", "password": PASSPHRASE}
+        "/v1/auth/register",
+        json={"name": "Pending", "email": "integration@example.com", "password": PASSPHRASE, **CONSENT},
     )
     assert registration.status_code == 202
     await clear_cooldowns(resources)

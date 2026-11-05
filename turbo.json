@@ -21,7 +21,7 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.test.*", "!tests/**", "!coverage/**"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
-      "env": ["NEXT_PUBLIC_*", "API_INTERNAL_URL"]
+      "env": ["NEXT_PUBLIC_*", "API_INTERNAL_URL", "VERCEL_ENV", "VERCEL_GIT_COMMIT_SHA"]
     },
     "lint": {
       "dependsOn": ["^build"],

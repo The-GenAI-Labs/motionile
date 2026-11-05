@@ -1,0 +1,3 @@
+{"version":1,"namespace":"mcp","case":"review-regenerate-01","entries":[
+{"request_hash":"9d0398b76bfaffcbd15509e05b64f9a2e7e24fd3e30a77acabe1d3b21f73a54a","task":"route","output":{"calls":[{"tool":"regenerate_storyboard","arguments":["videoId","instructions"],"reason":"The tool description says to use it for this step."},{"tool":"get_video","arguments":["videoId"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":20031,"output_tokens":101,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

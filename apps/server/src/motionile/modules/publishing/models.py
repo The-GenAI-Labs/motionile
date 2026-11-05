@@ -166,6 +166,7 @@ class Publication(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ),
         CheckConstraint("(cancelled_at IS NOT NULL) = (status = 'cancelled')", name="cancelled_consistent"),
         Index("ix_publications_user_id_created_at", "user_id", "created_at"),
+        Index("ix_publications_user_id_created_at_id", "user_id", "created_at", "id"),
         Index("ix_publications_job_id", "job_id"),
         Index("ix_publications_status_created_at", "status", "created_at"),
         Index("ix_publications_scheduled_at", "scheduled_at", postgresql_where=text("status = 'scheduled'")),
@@ -235,6 +236,12 @@ class PublicationTarget(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "status",
             "last_attempt_at",
             postgresql_where=text("status IN ('uploading', 'publishing', 'unknown')"),
+        ),
+        Index(
+            "ix_publication_targets_sweep_updated_at_id",
+            "updated_at",
+            "id",
+            postgresql_where=text("status IN ('pending', 'uploading', 'publishing', 'unknown')"),
         ),
     )
 

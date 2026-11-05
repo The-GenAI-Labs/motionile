@@ -117,7 +117,7 @@ test("a user records consent, uploads samples and ends up with a ready default v
   await expect(page).toHaveURL(/\/settings\/voices$/);
   const cloned = page.getByRole("list", { name: "Your cloned voices" });
   await expect(cloned.getByRole("heading", { name, level: 3 })).toBeVisible();
-  await cloned.getByRole("button", { name: `Set ${name} as default`, exact: true }).click();
+  await cloned.getByRole("button", { name: `Set as default voice: ${name}`, exact: true }).click();
   await expect(page.getByText(`Your default voice is ${name}.`)).toBeVisible();
 
   await page.reload();
@@ -125,7 +125,7 @@ test("a user records consent, uploads samples and ends up with a ready default v
   await expect(
     page
       .getByRole("list", { name: "Your cloned voices" })
-      .getByRole("button", { name: `${name} is your default voice`, exact: true }),
+      .getByRole("button", { name: `Default voice: ${name}`, exact: true }),
   ).toBeDisabled();
 
   await page.getByRole("button", { name: `Delete ${name}`, exact: true }).click();

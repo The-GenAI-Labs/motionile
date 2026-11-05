@@ -1,12 +1,14 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, StringConstraints, model_validator
 
 from motionile.core.schemas import CursorPage, PageQuery, ResponseModel, StrictModel
 
 type WebSearchDefault = Literal["auto", "on", "off"]
+type ProfileNotice = Literal["email_suppressed", "consent_required"]
+type LegalVersion = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$", max_length=40)]
 
 
 class UserContactResponse(ResponseModel):
@@ -15,6 +17,7 @@ class UserContactResponse(ResponseModel):
     value: str
     verified: bool
     primary: bool
+    deliverable: bool = Field(description="False when email to this address bounced or drew a complaint")
 
 
 class UserProfileResponse(ResponseModel):
@@ -25,6 +28,10 @@ class UserProfileResponse(ResponseModel):
     avatar_url: str | None
     contacts: list[UserContactResponse]
     created_at: datetime
+    consent_required: bool = Field(description="True when the user must accept the current terms or privacy policy")
+    notices: list[ProfileNotice] = Field(
+        description="Account notices the web app shows: email_suppressed, consent_required"
+    )
 
 
 class UserProfileUpdateRequest(StrictModel):
@@ -130,3 +137,22 @@ class AdminUserDetailResponse(UserProfileResponse):
 
 class UserRoleMutationRequest(StrictModel):
     role_id: UUID
+
+
+class ConsentAcceptRequest(StrictModel):
+    terms_version: LegalVersion
+    privacy_version: LegalVersion
+
+
+class ConsentRecordView(ResponseModel):
+    document: Literal["terms", "privacy"]
+    version: str
+    accepted_at: datetime
+    context: Literal["registration", "oauth_registration", "reacceptance"]
+
+
+class ConsentStatusResponse(ResponseModel):
+    required: bool
+    terms_version: str
+    privacy_version: str
+    accepted: list[ConsentRecordView] = Field(max_length=200)

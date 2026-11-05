@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.redis import RedisStore
 from motionile.engine.ai.storyboard import StoryboardLimits
-from motionile.modules.generation.charging import ChargingParameters
+from motionile.modules.generation.charging import ChargingParameters, CustomChargingParameters
 from motionile.modules.generation.ports import SettingsReader
 from motionile.modules.platform import PlatformService, SettingValue
 
@@ -47,6 +47,13 @@ class RuntimeSettings:
             cloned_voice_premium=await self.integer(session, "charging.cloned_voice_premium"),
             web_search_credits=await self.integer(session, "charging.web_search_credits"),
             preview_credits=await self.integer(session, "skills.preview_credits"),
+        )
+
+    async def custom_charging(self, session: AsyncSession) -> CustomChargingParameters:
+        return CustomChargingParameters(
+            base_credits=await self.integer(session, "charging.custom_base_credits"),
+            credits_per_second=await self.integer(session, "charging.custom_credits_per_second"),
+            repair_percent=await self.integer(session, "charging.custom_repair_percent"),
         )
 
     async def boolean(self, session: AsyncSession, key: str) -> bool:

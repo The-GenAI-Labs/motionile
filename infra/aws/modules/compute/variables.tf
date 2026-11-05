@@ -113,3 +113,8 @@ variable "docker_log_max_files" {
   type        = number
   default     = 5
 }
+
+variable "alarm_runbook_url" {
+  description = "Runbook section the instance recovery alarm links to."
+  type        = string
+}

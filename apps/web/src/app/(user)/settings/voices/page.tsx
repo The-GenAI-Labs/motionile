@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
+import { VoiceMisuseReport } from "@/features/reports/components/voice-misuse-report";
 import { VoiceGallery } from "@/features/voices/components/voice-gallery";
 import { buildMetadata } from "@/lib/seo/metadata";
 
@@ -26,6 +27,7 @@ export default function VoicesSettingsPage() {
         }
       />
       <VoiceGallery />
+      <VoiceMisuseReport />
     </div>
   );
 }

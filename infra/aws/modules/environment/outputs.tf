@@ -78,6 +78,16 @@ output "ses_feedback_topic_arn" {
   value       = module.email.feedback_topic_arn
 }
 
+output "dashboard_name" {
+  description = "CloudWatch dashboard of the environment."
+  value       = module.observability.dashboard_name
+}
+
+output "budget_name" {
+  description = "Monthly AWS cost budget of the environment."
+  value       = module.observability.budget_name
+}
+
 output "alert_topic_arn" {
   description = "SNS topic every alarm notifies."
   value       = module.observability.alert_topic_arn

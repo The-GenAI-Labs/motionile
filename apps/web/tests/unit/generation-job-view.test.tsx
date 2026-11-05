@@ -266,10 +266,10 @@ describe("completed job", () => {
     );
     expect(screen.getByRole("link", { name: "Download 9:16 portrait video" })).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Download 16:9 landscape subtitles as VTT" }),
+      screen.getByRole("link", { name: "Subtitles (VTT) for the 16:9 landscape video" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Download 9:16 portrait subtitles as SRT" }),
+      screen.getByRole("link", { name: "Subtitles (SRT) for the 9:16 portrait video" }),
     ).toHaveAttribute("href", "https://cdn.motionile.test/9x16.srt");
     expect(screen.getByText("120 credits charged, 25 returned")).toBeInTheDocument();
   });

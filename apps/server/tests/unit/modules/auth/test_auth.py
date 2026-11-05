@@ -5,7 +5,7 @@ from uuid import UUID
 
 import jwt
 import pytest
-from tests.fakes.auth import AuthState
+from tests.fakes.auth import CURRENT_VERSIONS, AuthState
 
 from motionile.core.clock import FrozenClock
 from motionile.core.errors import AppError, ForbiddenError, NotFoundError, RateLimitedError, UnauthorizedError
@@ -29,7 +29,7 @@ async def clear_cooldown(service: AuthService, destination: str = EMAIL) -> None
 
 
 async def registered(service: AuthService, state: AuthState, email: str = EMAIL) -> tuple[SessionUser, SessionCookies]:
-    ticket, _ = await service.register("Rishabh", normalize_identifier(email), PASSPHRASE)
+    ticket, _ = await service.register("Rishabh", normalize_identifier(email), PASSPHRASE, CURRENT_VERSIONS)
     code = state.notifications[-1].code
     assert code is not None
     return await service.verify_contact(ticket, code)
@@ -131,7 +131,7 @@ async def test_refresh_caps_idle_at_absolute(
 
 
 async def test_unverified_login_sets_challenge(auth_service: AuthService, auth_state: AuthState) -> None:
-    await auth_service.register("Rishabh", normalize_identifier(EMAIL), PASSPHRASE)
+    await auth_service.register("Rishabh", normalize_identifier(EMAIL), PASSPHRASE, CURRENT_VERSIONS)
     await clear_cooldown(auth_service)
     with pytest.raises(VerificationRequiredError) as error:
         await auth_service.password_login(normalize_identifier(EMAIL), PASSPHRASE)

@@ -24,5 +24,10 @@ for scenario in "${scenarios[@]}"; do
     --env AUTH_LOAD_ACCOUNTS \
     --env RAZORPAY_WEBHOOK_SECRET \
     --env KNOWLEDGE_FIXTURE_ORIGIN \
+    --env LAUNCH_SCENARIOS \
+    --env LOAD_ACCOUNTS \
+    --env MCP_URL \
+    --env MCP_API_KEYS \
+    --env MCP_API_KEY_PATH \
     "$image" run --summary-export "/reports/${scenario}.json" "/load/scenarios/${scenario}.js"
 done

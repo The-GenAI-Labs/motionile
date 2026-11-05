@@ -11,6 +11,7 @@ from motionile.core.alerts import raise_alert
 from motionile.core.clock import Clock
 from motionile.core.config import BillingSettings
 from motionile.core.ids import new_id
+from motionile.core.metrics import emit_after_commit, emit_provider_spend
 from motionile.core.pagination import Cursor
 from motionile.modules.audit import ActorType, AuditEvent
 from motionile.modules.audit import record as record_audit
@@ -789,6 +790,17 @@ async def record_usage(
     session: AsyncSession, entry: UsageEntry, *, store_factory: StoreFactory = SqlCreditsRepository
 ) -> UUID:
     try:
-        return await store_factory(session).insert_usage(entry)
+        recorded = await store_factory(session).insert_usage(entry)
     except UnknownCreditUserError as error:
         raise CreditUserNotFoundError from error
+    if entry.cost_micros_usd > 0:
+        emit_after_commit(
+            session,
+            lambda: emit_provider_spend(
+                llm=entry.input_tokens + entry.output_tokens > 0,
+                provider=entry.provider,
+                stage=entry.stage,
+                cost_micros=entry.cost_micros_usd,
+            ),
+        )
+    return recorded

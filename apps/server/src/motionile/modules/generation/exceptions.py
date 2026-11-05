@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+from datetime import datetime
 from http import HTTPStatus
 from uuid import UUID
 
@@ -5,10 +7,13 @@ from motionile.core.errors import (
     AppError,
     ConflictError,
     FieldError,
+    ForbiddenError,
     NotFoundError,
+    RateLimitedError,
     ServiceUnavailableError,
     ValidationAppError,
 )
+from motionile.engine.ai.byom import SubmissionProblem
 from motionile.engine.ai.graphs.errors import LLM_FAILURE_MESSAGES
 from motionile.engine.ai.guardrails import PolicyCode, policy_message
 from motionile.engine.ai.llm.models import LlmErrorCode
@@ -186,6 +191,32 @@ class PinnedSkillsUnfitError(ValidationAppError):
         self.reason = reason
 
 
+class MaxCreditsExceededError(ValidationAppError):
+    default_code = "max_credits_exceeded"
+    title = "Estimate above the credit limit"
+
+    def __init__(self, *, estimate: int, max_credits: int) -> None:
+        super().__init__(
+            "The estimate for this video is above the maximum you allowed, so nothing was reserved.",
+            extensions={"estimate": estimate, "maxCredits": max_credits},
+        )
+        self.estimate = estimate
+        self.max_credits = max_credits
+
+
+class SubmissionInvalidError(ValidationAppError):
+    default_code = "submission_invalid"
+    title = "Submission invalid"
+
+    def __init__(self, problems: Sequence[SubmissionProblem]) -> None:
+        super().__init__(
+            "The storyboard or the scene modules have problems that must be fixed before rendering.",
+            errors=[FieldError(field=problem.path, message=problem.message, type=problem.code) for problem in problems],
+            extensions={"problemCount": len(problems)},
+        )
+        self.problems = tuple(problems)
+
+
 class FeedbackNotAllowedError(ConflictError):
     default_code = "feedback_not_allowed"
     title = "Feedback not allowed"
@@ -194,3 +225,74 @@ class FeedbackNotAllowedError(ConflictError):
 class FeedbackNotFoundError(NotFoundError):
     default_code = "feedback_not_found"
     title = "Feedback not found"
+
+
+def retry_after_seconds(until: datetime, now: datetime) -> str:
+    return str(max(1, int((until - now).total_seconds())))
+
+
+class AccountLimitedError(ForbiddenError):
+    default_code = "account_limited"
+    title = "New videos are paused on this account"
+
+    def __init__(self, limited_until: datetime) -> None:
+        super().__init__(
+            "New videos are paused on this account for a while because of unusual activity. Videos you already "
+            "made stay available. Contact support if you think this is a mistake.",
+            extensions={"limitedUntil": limited_until.isoformat()},
+        )
+
+
+class GenerationPausedError(ServiceUnavailableError):
+    default_code = "generation_paused"
+    title = "Video creation is paused"
+
+    def __init__(self, resumes_at: datetime, now: datetime) -> None:
+        super().__init__(
+            "Motionile reached its capacity for today, so new videos are paused. Videos that are already running "
+            "will finish. Try again after the time in resumesAt.",
+            headers={"Retry-After": retry_after_seconds(resumes_at, now)},
+            extensions={"resumesAt": resumes_at.isoformat()},
+        )
+
+
+class DailyJobLimitReachedError(RateLimitedError):
+    default_code = "daily_job_limit_reached"
+    title = "Daily video limit reached"
+
+    def __init__(self, *, limit: int, resets_at: datetime, now: datetime) -> None:
+        super().__init__(
+            "You started the most videos allowed in one day. You can start more after the time in resetsAt.",
+            headers={"Retry-After": retry_after_seconds(resets_at, now)},
+            extensions={"limit": limit, "resetsAt": resets_at.isoformat()},
+        )
+
+
+class DailyCreditLimitReachedError(RateLimitedError):
+    default_code = "daily_credit_limit_reached"
+    title = "Daily credit limit reached"
+
+    def __init__(self, *, limit: int, used: int, requested: int, resets_at: datetime, now: datetime) -> None:
+        super().__init__(
+            "This video would take you over the credits you can spend in one day. You can spend more after the "
+            "time in resetsAt.",
+            headers={"Retry-After": retry_after_seconds(resets_at, now)},
+            extensions={
+                "limit": limit,
+                "used": used,
+                "requested": requested,
+                "remaining": max(0, limit - used),
+                "resetsAt": resets_at.isoformat(),
+            },
+        )
+
+
+class ShareBlockedError(ConflictError):
+    default_code = "share_blocked"
+    title = "Sharing is disabled for this video"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "A moderator disabled the public link of this video, so it cannot be shared again until the review "
+            "is lifted. Contact support if you think this is a mistake."
+        )

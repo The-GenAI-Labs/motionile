@@ -51,7 +51,7 @@ const legalPages = pages.filter(([path]) => path.startsWith("/legal"));
 describe("public pages", () => {
   it.each(pages)("%s renders one level one heading", (_path, heading, page) => {
     const Page = page.default;
-    render(<Page />);
+    renderWithQuery(<Page />);
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
@@ -73,10 +73,10 @@ describe("public pages", () => {
 
   it.each(legalPages)("%s shows the draft notice and dates", (_path, _heading, page) => {
     const Page = page.default;
-    render(<Page />);
+    renderWithQuery(<Page />);
 
     expect(screen.getByRole("note", { name: "Draft notice" })).toHaveTextContent(
-      "Draft pending legal review.",
+      "Draft — pending legal review.",
     );
     expect(screen.getByText("Effective date:")).toBeInTheDocument();
     expect(screen.getByText("Last updated:")).toBeInTheDocument();
@@ -277,7 +277,7 @@ describe("public pages", () => {
   });
 
   it("lists contact emails as mail links", () => {
-    render(<contact.default />);
+    renderWithQuery(<contact.default />);
 
     expect(screen.getByRole("link", { name: "support@motionile.com" })).toHaveAttribute(
       "href",

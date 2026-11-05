@@ -2,6 +2,7 @@ import structlog
 from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from motionile.core.error_tracking import report_exception
 from motionile.core.errors import internal_error_response
 
 logger = structlog.get_logger(__name__)
@@ -25,7 +26,8 @@ class UnhandledErrorMiddleware:
 
         try:
             await self.app(scope, receive, tracking_send)
-        except Exception:
+        except Exception as error:
+            report_exception(error)
             logger.exception("http.unhandled_error", path=scope.get("path"), method=scope.get("method"))
             if response_started:
                 raise

@@ -11,6 +11,14 @@ export const zAccountDeletionConfirmRequest = z.object({
 });
 
 /**
+ * AccountLimitView
+ */
+export const zAccountLimitView = z.object({
+    limitedUntil: z.iso.datetime().nullable(),
+    userId: z.uuid()
+});
+
+/**
  * AccountStatus
  */
 export const zAccountStatus = z.enum([
@@ -188,6 +196,37 @@ export const zAdminUserListResponse = z.object({
 });
 
 /**
+ * ApiKeyView
+ */
+export const zApiKeyView = z.object({
+    createdAt: z.iso.datetime(),
+    dailyCreditLimit: z.int().nullable(),
+    expired: z.boolean(),
+    expiresAt: z.iso.datetime().nullable(),
+    id: z.uuid(),
+    lastUsedAt: z.iso.datetime().nullable(),
+    name: z.string(),
+    prefix: z.string(),
+    scopes: z.array(z.string())
+});
+
+/**
+ * ApiKeyCreatedView
+ */
+export const zApiKeyCreatedView = z.object({
+    apiKey: zApiKeyView,
+    key: z.string()
+});
+
+/**
+ * ApiKeyPage
+ */
+export const zApiKeyPage = z.object({
+    items: z.array(zApiKeyView),
+    nextCursor: z.string().nullish()
+});
+
+/**
  * ArticleAdjustment
  */
 export const zArticleAdjustment = z.enum([
@@ -261,6 +300,33 @@ export const zAuditListResponse = z.object({
     nextCursor: z.string().nullish()
 });
 
+export const zAuthMethodName = z.enum([
+    'none',
+    'client_secret_post',
+    'client_secret_basic'
+]);
+
+/**
+ * AuthorizationServerMetadata
+ */
+export const zAuthorizationServerMetadata = z.object({
+    authorization_endpoint: z.string(),
+    authorization_response_iss_parameter_supported: z.boolean(),
+    client_id_metadata_document_supported: z.boolean(),
+    code_challenge_methods_supported: z.array(z.string()),
+    grant_types_supported: z.array(z.string()),
+    issuer: z.string(),
+    registration_endpoint: z.string(),
+    response_modes_supported: z.array(z.string()),
+    response_types_supported: z.array(z.string()),
+    revocation_endpoint: z.string(),
+    revocation_endpoint_auth_methods_supported: z.array(z.string()),
+    scopes_supported: z.array(z.string()),
+    service_documentation: z.string(),
+    token_endpoint: z.string(),
+    token_endpoint_auth_methods_supported: z.array(z.string())
+});
+
 /**
  * AvatarResponse
  */
@@ -286,6 +352,8 @@ export const zBedMusicTrackView = z.object({
 export const zBedMusicTrackList = z.object({
     items: z.array(zBedMusicTrackView)
 });
+
+export const zBody = z.string().min(1).max(5000);
 
 /**
  * Body_knowledge_upload_document
@@ -568,6 +636,33 @@ export const zClawbackPreviewResponse = z.object({
 });
 
 /**
+ * ClientBlockRequest
+ */
+export const zClientBlockRequest = z.object({
+    reason: z.string().min(1).max(500)
+});
+
+/**
+ * ClientRegistrationResponse
+ */
+export const zClientRegistrationResponse = z.object({
+    application_type: z.string().nullish(),
+    client_id: z.string(),
+    client_id_issued_at: z.int(),
+    client_name: z.string(),
+    client_secret: z.string().nullish(),
+    client_secret_expires_at: z.int().nullish(),
+    client_uri: z.string().nullish(),
+    grant_types: z.array(z.string()),
+    logo_uri: z.string().nullish(),
+    redirect_uris: z.array(z.string()),
+    response_types: z.array(z.string()),
+    software_id: z.string().nullish(),
+    software_version: z.string().nullish(),
+    token_endpoint_auth_method: z.string()
+});
+
+/**
  * CloneLimitsView
  */
 export const zCloneLimitsView = z.object({
@@ -616,6 +711,20 @@ export const zComment = z.string().max(1000);
 export const zConnectionKind = z.enum(['oauth', 'api_key']);
 
 /**
+ * ConsentRecordView
+ */
+export const zConsentRecordView = z.object({
+    acceptedAt: z.iso.datetime(),
+    context: z.enum([
+        'registration',
+        'oauth_registration',
+        'reacceptance'
+    ]),
+    document: z.enum(['terms', 'privacy']),
+    version: z.string()
+});
+
+/**
  * ConsentRecordingView
  */
 export const zConsentRecordingView = z.object({
@@ -639,6 +748,23 @@ export const zCloneAttemptView = z.object({
 });
 
 /**
+ * ConsentRedirectView
+ */
+export const zConsentRedirectView = z.object({
+    redirectUrl: z.string()
+});
+
+/**
+ * ConsentStatusResponse
+ */
+export const zConsentStatusResponse = z.object({
+    accepted: z.array(zConsentRecordView).max(200),
+    privacyVersion: z.string(),
+    required: z.boolean(),
+    termsVersion: z.string()
+});
+
+/**
  * ContactAddRequest
  */
 export const zContactAddRequest = z.object({
@@ -657,6 +783,13 @@ export const zContactChallengeResponse = z.object({
 });
 
 /**
+ * ContactReceipt
+ */
+export const zContactReceipt = z.object({
+    status: z.literal('received').optional().default('received')
+});
+
+/**
  * ContactResponse
  */
 export const zContactResponse = z.object({
@@ -664,6 +797,59 @@ export const zContactResponse = z.object({
     kind: z.string(),
     primary: z.boolean(),
     verified: z.boolean()
+});
+
+export const zContactStatus = z.enum([
+    'new',
+    'handled',
+    'spam'
+]);
+
+/**
+ * ContactMessageDetail
+ */
+export const zContactMessageDetail = z.object({
+    body: z.string(),
+    createdAt: z.iso.datetime(),
+    email: z.string(),
+    handledAt: z.iso.datetime().nullable(),
+    handledBy: z.uuid().nullable(),
+    id: z.uuid(),
+    ip: z.string().nullable(),
+    name: z.string(),
+    status: zContactStatus,
+    subject: z.string(),
+    userAgent: z.string().nullable(),
+    userId: z.uuid().nullable()
+});
+
+/**
+ * ContactMessageSummary
+ */
+export const zContactMessageSummary = z.object({
+    createdAt: z.iso.datetime(),
+    email: z.string(),
+    handledAt: z.iso.datetime().nullable(),
+    id: z.uuid(),
+    name: z.string(),
+    status: zContactStatus,
+    subject: z.string(),
+    userId: z.uuid().nullable()
+});
+
+/**
+ * ContactMessagePage
+ */
+export const zContactMessagePage = z.object({
+    items: z.array(zContactMessageSummary),
+    nextCursor: z.string().nullish()
+});
+
+/**
+ * ContactStatusRequest
+ */
+export const zContactStatusRequest = z.object({
+    status: z.enum(['handled', 'spam'])
 });
 
 /**
@@ -810,6 +996,23 @@ export const zCursorPageCatalogTopicResponse = z.object({
 });
 
 /**
+ * CustomRenderView
+ */
+export const zCustomRenderView = z.object({
+    autoRepair: z.boolean()
+});
+
+export const zDailyCreditLimit = z.int().gte(0).lte(1000000);
+
+/**
+ * DailyLimitBounds
+ */
+export const zDailyLimitBounds = z.object({
+    default: z.int(),
+    maximum: z.int()
+});
+
+/**
  * DailyUsageResponse
  */
 export const zDailyUsageResponse = z.object({
@@ -841,7 +1044,8 @@ export const zAnalyticsResponse = z.object({
     newUsers: z.array(zDailyUsers),
     signInMethods: z.record(z.string(), z.int()),
     totalUsers: z.int(),
-    verifiedRatio: z.number()
+    verifiedRatio: z.number(),
+    version: z.string()
 });
 
 /**
@@ -885,6 +1089,8 @@ export const zDeletionStatusView = z.object({
  * DependencyStatus
  */
 export const zDependencyStatus = z.enum(['ok', 'unavailable']);
+
+export const zDetails = z.string().min(1).max(2000);
 
 /**
  * DiffView
@@ -936,6 +1142,16 @@ export const zEvalStatus = z.enum([
  */
 export const zEvaluatedFlagsResponse = z.object({
     flags: z.record(z.string(), z.boolean())
+});
+
+/**
+ * ExistingGrantView
+ */
+export const zExistingGrantView = z.object({
+    connectedAt: z.iso.datetime(),
+    dailyCreditLimit: z.int(),
+    id: z.uuid(),
+    scopes: z.array(z.string())
 });
 
 /**
@@ -1135,6 +1351,37 @@ export const zGoldenCatalogView = z.object({
     items: z.array(zGoldenCompositionView)
 });
 
+/**
+ * GrantUpdateRequest
+ */
+export const zGrantUpdateRequest = z.object({
+    dailyCreditLimit: zDailyCreditLimit
+});
+
+/**
+ * GrantView
+ */
+export const zGrantView = z.object({
+    clientHost: z.string().nullable(),
+    clientId: z.string(),
+    clientName: z.string(),
+    connectedAt: z.iso.datetime(),
+    dailyCreditLimit: z.int(),
+    expiresAt: z.iso.datetime(),
+    id: z.uuid(),
+    lastUsedAt: z.iso.datetime().nullable(),
+    scopes: z.array(z.string()),
+    verified: z.boolean()
+});
+
+/**
+ * GrantPage
+ */
+export const zGrantPage = z.object({
+    items: z.array(zGrantView),
+    nextCursor: z.string().nullish()
+});
+
 export const zHashtag = z.string().min(1).max(100);
 
 export const zHistoryTypeName = z.enum([
@@ -1292,6 +1539,17 @@ export const zAdminSceneView = z.object({
 export const zArticleBody = z.record(z.string(), zJsonValue).nullable();
 
 /**
+ * ConfirmationResultView
+ */
+export const zConfirmationResultView = z.object({
+    errorCode: z.string().nullish(),
+    message: z.string(),
+    result: z.record(z.string(), zJsonValue).nullish(),
+    status: z.enum(['done', 'failed']),
+    tool: z.string()
+});
+
+/**
  * JwksResponse
  */
 export const zJwksResponse = z.object({
@@ -1348,6 +1606,16 @@ export const zLedgerPageResponse = z.object({
     nextCursor: z.string().nullish()
 });
 
+export const zLegalVersion = z.string().max(40).regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/);
+
+/**
+ * ConsentAcceptRequest
+ */
+export const zConsentAcceptRequest = z.object({
+    privacyVersion: zLegalVersion,
+    termsVersion: zLegalVersion
+});
+
 export const zLicenseName = z.string().min(1).max(120);
 
 export const zLine = z.string().min(1).max(300);
@@ -1356,7 +1624,8 @@ export const zLine = z.string().min(1).max(300);
  * LivenessResponse
  */
 export const zLivenessResponse = z.object({
-    status: z.literal('ok')
+    status: z.literal('ok'),
+    version: z.string()
 });
 
 /**
@@ -1380,6 +1649,18 @@ export const zExpiringLotResponse = z.object({
     expiresAt: z.iso.datetime(),
     remaining: z.int(),
     source: zLotSourceName
+});
+
+/**
+ * ManualClientCreateRequest
+ */
+export const zManualClientCreateRequest = z.object({
+    clientUri: z.string().min(1).max(2048).nullish(),
+    logoUri: z.string().min(1).max(2048).nullish(),
+    name: z.string().min(1).max(200),
+    redirectUris: z.array(z.string().min(1).max(2048)).min(1).max(20),
+    tokenEndpointAuthMethod: zAuthMethodName.optional().default('client_secret_basic'),
+    verified: z.boolean().optional().default(true)
 });
 
 export const zMarkdownBody = z.string().min(1).max(20000);
@@ -1549,12 +1830,24 @@ export const zMusicTrackPage = z.object({
     nextCursor: z.string().nullish()
 });
 
+export const zName = z.string().min(1).max(120);
+
 export const zNarration = z.string().min(1).max(2000);
+
+/**
+ * OAuthErrorResponse
+ */
+export const zOAuthErrorResponse = z.object({
+    error: z.string(),
+    error_description: z.string().nullish()
+});
 
 /**
  * OAuthStartQuery
  */
 export const zOAuthStartQuery = z.object({
+    acceptedPrivacyVersion: z.string().max(40).regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/).nullish(),
+    acceptedTermsVersion: z.string().max(40).regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/).nullish(),
     intent: z.enum(['login', 'link']).optional().default('login'),
     next: z.string().max(1024).optional().default('/dashboard')
 });
@@ -1662,6 +1955,17 @@ export const zOverrideView = z.object({
     versionId: z.uuid()
 });
 
+/**
+ * OwnerSummaryView
+ */
+export const zOwnerSummaryView = z.object({
+    id: z.uuid(),
+    limitedUntil: z.iso.datetime().nullable(),
+    name: z.string().nullable(),
+    priorReports: z.int(),
+    status: z.string()
+});
+
 export const zPaymentStatusName = z.enum([
     'authorized',
     'captured',
@@ -1729,6 +2033,17 @@ export const zAdminOrderDetailResponse = z.object({
 export const zAdminPaymentPageResponse = z.object({
     items: z.array(zAdminPaymentResponse),
     nextCursor: z.string().nullish()
+});
+
+/**
+ * PendingConfirmationView
+ */
+export const zPendingConfirmationView = z.object({
+    clientName: z.string().nullable(),
+    expiresAt: z.string(),
+    message: z.string(),
+    title: z.string(),
+    tool: z.string()
 });
 
 /**
@@ -2066,6 +2381,29 @@ export const zProductsResponse = z.object({
     subscriptions: z.array(zProductResponse)
 });
 
+export const zProfileNotice = z.enum(['email_suppressed', 'consent_required']);
+
+/**
+ * PublicSummaryUpdateRequest
+ */
+export const zPublicSummaryUpdateRequest = z.object({
+    summaryMd: z.string().min(1).max(3000)
+});
+
+/**
+ * PublicSummaryView
+ */
+export const zPublicSummaryView = z.object({
+    reviewed: z.boolean(),
+    reviewedAt: z.iso.datetime().nullable(),
+    reviewedBy: z.uuid().nullable(),
+    skillId: z.uuid(),
+    slug: z.string(),
+    summaryMd: z.string().nullable(),
+    version: z.int(),
+    versionId: z.uuid()
+});
+
 /**
  * PublicationStatus
  */
@@ -2235,9 +2573,67 @@ export const zRefundResponse = z.object({
  * RegisterRequest
  */
 export const zRegisterRequest = z.object({
+    acceptedPrivacyVersion: z.string().max(40).regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/),
+    acceptedTermsVersion: z.string().max(40).regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/),
     email: z.string().min(3).max(254).nullish(),
     name: z.string().min(1).max(120),
     phone: z.string().min(7).max(32).nullish()
+});
+
+export const zRegistrationTypeName = z.enum([
+    'dynamic',
+    'metadata_document',
+    'manual'
+]);
+
+/**
+ * AdminClientView
+ */
+export const zAdminClientView = z.object({
+    blockReason: z.string().nullable(),
+    blockedAt: z.iso.datetime().nullable(),
+    clientId: z.string(),
+    clientUri: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+    id: z.uuid(),
+    lastUsedAt: z.iso.datetime().nullable(),
+    liveGrants: z.int(),
+    name: z.string(),
+    redirectUris: z.array(z.string()),
+    registrationType: zRegistrationTypeName,
+    tokenEndpointAuthMethod: zAuthMethodName,
+    verified: z.boolean()
+});
+
+/**
+ * AdminClientPage
+ */
+export const zAdminClientPage = z.object({
+    items: z.array(zAdminClientView),
+    nextCursor: z.string().nullish()
+});
+
+/**
+ * ConsentClientView
+ */
+export const zConsentClientView = z.object({
+    clientHost: z.string().nullable(),
+    clientId: z.string(),
+    clientUri: z.string().nullable(),
+    localhostOnly: z.boolean(),
+    name: z.string(),
+    redirectHost: z.string(),
+    redirectUri: z.string(),
+    registrationType: zRegistrationTypeName,
+    verified: z.boolean()
+});
+
+/**
+ * ManualClientCreatedView
+ */
+export const zManualClientCreatedView = z.object({
+    client: zAdminClientView,
+    clientSecret: z.string().nullable()
 });
 
 /**
@@ -2400,6 +2796,26 @@ export const zCatalogReorderRequest = z.object({
     items: z.array(zReorderItem).min(1).max(500)
 });
 
+export const zReportAction = z.enum([
+    'share_link_disabled',
+    'owner_suspended',
+    'voice_disabled',
+    'limits_applied'
+]);
+
+/**
+ * ReportReceipt
+ */
+export const zReportReceipt = z.object({
+    status: z.literal('received').optional().default('received')
+});
+
+export const zReportStatus = z.enum([
+    'open',
+    'actioned',
+    'dismissed'
+]);
+
 /**
  * ReseedView
  */
@@ -2415,6 +2831,23 @@ export const zReseedView = z.object({
  */
 export const zResetPasswordRequest = z.object({
     code: z.string().regex(/^[0-9]{6}$/)
+});
+
+export const zResolution = z.string().min(1).max(2000);
+
+/**
+ * ApplyLimitsRequest
+ */
+export const zApplyLimitsRequest = z.object({
+    hours: z.int().gte(1).lte(720).nullish(),
+    resolution: zResolution.nullish()
+});
+
+/**
+ * ReportActionRequest
+ */
+export const zReportActionRequest = z.object({
+    resolution: zResolution.nullish()
 });
 
 /**
@@ -2456,6 +2889,11 @@ export const zRevisionView = z.object({
     instructions: z.string(),
     sceneIds: z.array(z.string())
 });
+
+/**
+ * RevocationResponse
+ */
+export const zRevocationResponse = z.record(z.string(), z.unknown());
 
 /**
  * RoleCreateRequest
@@ -2610,6 +3048,65 @@ export const zSceneCitationsView = z.object({
 
 export const zSceneIdentifier = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
 
+export const zScopeName = z.enum([
+    'catalog:read',
+    'skills:read',
+    'videos:read',
+    'videos:create',
+    'videos:manage',
+    'credits:read',
+    'knowledge:read',
+    'knowledge:write',
+    'memory:read',
+    'memory:write',
+    'publishing:read',
+    'publishing:write'
+]);
+
+export const zScopeList = z.array(zScopeName).min(1).max(12);
+
+/**
+ * ApiKeyCreateRequest
+ */
+export const zApiKeyCreateRequest = z.object({
+    dailyCreditLimit: zDailyCreditLimit.nullish(),
+    expiresAt: z.iso.datetime().nullish(),
+    name: z.string().min(1).max(64),
+    scopes: zScopeList
+});
+
+/**
+ * ConsentApproveRequest
+ */
+export const zConsentApproveRequest = z.object({
+    dailyCreditLimit: zDailyCreditLimit,
+    scopes: zScopeList
+});
+
+/**
+ * ScopeView
+ */
+export const zScopeView = z.object({
+    description: z.string(),
+    label: z.string(),
+    preselected: z.boolean(),
+    scope: z.string(),
+    spendsCredits: z.boolean(),
+    writes: z.boolean()
+});
+
+/**
+ * ConsentRequestView
+ */
+export const zConsentRequestView = z.object({
+    client: zConsentClientView,
+    dailyCreditLimit: zDailyLimitBounds,
+    existingGrant: zExistingGrantView.nullable(),
+    expiresAt: z.iso.datetime(),
+    requestId: z.string(),
+    scopes: z.array(zScopeView)
+});
+
 export const zSearchText = z.string().min(1).max(100);
 
 /**
@@ -2647,6 +3144,18 @@ export const zSelectionView = z.object({
 });
 
 /**
+ * SesWebhookResponse
+ */
+export const zSesWebhookResponse = z.object({
+    outcome: z.enum([
+        'processed',
+        'duplicate',
+        'confirmed',
+        'ignored'
+    ])
+});
+
+/**
  * SessionResponse
  */
 export const zSessionResponse = z.object({
@@ -2662,6 +3171,7 @@ export const zSessionResponse = z.object({
  * SessionUser
  */
 export const zSessionUser = z.object({
+    consentRequired: z.boolean(),
     contacts: z.array(zContactResponse),
     hasPassword: z.boolean(),
     id: z.uuid(),
@@ -2718,6 +3228,14 @@ export const zSettingUpdateRequest = z.object({
 });
 
 /**
+ * ShareBlockView
+ */
+export const zShareBlockView = z.object({
+    blocked: z.boolean(),
+    shareLinkId: z.uuid()
+});
+
+/**
  * ShareCreateRequest
  */
 export const zShareCreateRequest = z.object({
@@ -2737,6 +3255,22 @@ export const zShareLinkView = z.object({
     slug: z.string(),
     url: z.string(),
     viewCount: z.int()
+});
+
+/**
+ * ShareSubjectView
+ */
+export const zShareSubjectView = z.object({
+    blockReason: z.string().nullable(),
+    blockedAt: z.iso.datetime().nullable(),
+    jobId: z.uuid(),
+    jobTitle: z.string(),
+    revokedAt: z.iso.datetime().nullable(),
+    shareLinkId: z.uuid(),
+    slug: z.string(),
+    url: z.string(),
+    voiceId: z.uuid().nullable(),
+    voiceIsCloned: z.boolean()
 });
 
 /**
@@ -2822,6 +3356,7 @@ export const zSkillStatus = z.enum([
 export const zSkillVersionView = z.object({
     checksum: z.string(),
     createdAt: z.iso.datetime(),
+    id: z.uuid(),
     number: z.int()
 });
 
@@ -2864,7 +3399,7 @@ export const zSkillPage = z.object({
     nextCursor: z.string().nullish()
 });
 
-export const zSlug = z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+export const zSlugOutput = z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
 export const zSourceIdList = z.array(z.uuid()).max(10);
 
@@ -3048,6 +3583,24 @@ export const zSubcategoryDetailResponse = z.object({
     topics: zCursorPageCatalogTopicResponse
 });
 
+export const zSubject = z.string().min(1).max(200);
+
+/**
+ * ContactCreateRequest
+ */
+export const zContactCreateRequest = z.object({
+    body: zBody,
+    email: z.email().max(254),
+    name: zName,
+    subject: zSubject
+});
+
+export const zSubjectType = z.enum([
+    'share_link',
+    'voice',
+    'account'
+]);
+
 /**
  * SubscriptionAnalyticsResponse
  */
@@ -3224,6 +3777,39 @@ export const zSuiteName = z.string().max(60).regex(/^[a-z][a-z0-9_.-]{0,59}$/);
 export const zEvalRunRequest = z.object({
     suite: zSuiteName,
     versionIds: z.array(z.uuid()).min(1).max(20)
+});
+
+/**
+ * SuppressionCreateRequest
+ */
+export const zSuppressionCreateRequest = z.object({
+    email: z.email().max(254),
+    note: z.string().min(1).max(500).nullish()
+});
+
+/**
+ * SuppressionView
+ */
+export const zSuppressionView = z.object({
+    createdAt: z.iso.datetime(),
+    createdBy: z.uuid().nullable(),
+    email: z.string(),
+    id: z.uuid(),
+    reason: z.enum([
+        'bounce',
+        'complaint',
+        'manual'
+    ]),
+    sourceEvent: z.string().nullable(),
+    updatedAt: z.iso.datetime()
+});
+
+/**
+ * SuppressionPage
+ */
+export const zSuppressionPage = z.object({
+    items: z.array(zSuppressionView),
+    nextCursor: z.string().nullish()
 });
 
 /**
@@ -3532,6 +4118,17 @@ export const zMusicUpdateRequest = z.object({
     title: zTitle.nullish()
 });
 
+/**
+ * TokenResponse
+ */
+export const zTokenResponse = z.object({
+    access_token: z.string(),
+    expires_in: z.int(),
+    refresh_token: z.string(),
+    scope: z.string(),
+    token_type: z.string().optional().default('Bearer')
+});
+
 export const zTone = z.string().min(1).max(120);
 
 /**
@@ -3697,6 +4294,7 @@ export const zUsedSourceView = z.object({
  * UserContactResponse
  */
 export const zUserContactResponse = z.object({
+    deliverable: z.boolean(),
     id: z.uuid(),
     kind: z.enum(['email', 'phone']),
     primary: z.boolean(),
@@ -3710,11 +4308,13 @@ export const zUserContactResponse = z.object({
 export const zAdminUserDetailResponse = z.object({
     activeSessionCount: z.int(),
     avatarUrl: z.string().nullable(),
+    consentRequired: z.boolean(),
     contacts: z.array(zUserContactResponse),
     createdAt: z.iso.datetime(),
     id: z.uuid(),
     locale: z.string(),
     name: z.string().nullable(),
+    notices: z.array(zProfileNotice),
     recentAudit: z.array(zAdminUserAuditEntry),
     roles: z.array(z.string()),
     status: z.string()
@@ -3725,11 +4325,13 @@ export const zAdminUserDetailResponse = z.object({
  */
 export const zUserProfileResponse = z.object({
     avatarUrl: z.string().nullable(),
+    consentRequired: z.boolean(),
     contacts: z.array(zUserContactResponse),
     createdAt: z.iso.datetime(),
     id: z.uuid(),
     locale: z.string(),
     name: z.string().nullable(),
+    notices: z.array(zProfileNotice),
     status: z.string()
 });
 
@@ -3750,6 +4352,72 @@ export const zSkillTryRequest = z.object({
     query: zUserQuery.nullish(),
     topicId: z.uuid().nullish(),
     voiceId: z.uuid().nullish()
+});
+
+export const zUserReportReason = z.enum([
+    'sexual_content',
+    'violence',
+    'hate_or_harassment',
+    'misinformation',
+    'copyright',
+    'privacy',
+    'spam_or_scam',
+    'voice_misuse',
+    'other'
+]);
+
+export const zReportReason = z.union([
+    zUserReportReason,
+    z.literal('job_velocity')
+]);
+
+/**
+ * AdminReportDetail
+ */
+export const zAdminReportDetail = z.object({
+    action: zReportAction.nullable(),
+    createdAt: z.iso.datetime(),
+    details: z.string().nullable(),
+    handledAt: z.iso.datetime().nullable(),
+    handledBy: z.uuid().nullable(),
+    id: z.uuid(),
+    jobId: z.uuid().nullable(),
+    owner: zOwnerSummaryView.nullable(),
+    reason: zReportReason,
+    reporterEmail: z.string().nullable(),
+    reporterId: z.uuid().nullable(),
+    resolution: z.string().nullable(),
+    share: zShareSubjectView.nullable(),
+    shareLinkId: z.uuid().nullable(),
+    source: z.enum(['user', 'system']),
+    status: zReportStatus,
+    subjectType: zSubjectType,
+    subjectUserId: z.uuid()
+});
+
+/**
+ * AdminReportSummary
+ */
+export const zAdminReportSummary = z.object({
+    action: zReportAction.nullable(),
+    createdAt: z.iso.datetime(),
+    handledAt: z.iso.datetime().nullable(),
+    id: z.uuid(),
+    jobId: z.uuid().nullable(),
+    reason: zReportReason,
+    shareLinkId: z.uuid().nullable(),
+    source: z.enum(['user', 'system']),
+    status: zReportStatus,
+    subjectType: zSubjectType,
+    subjectUserId: z.uuid()
+});
+
+/**
+ * AdminReportPage
+ */
+export const zAdminReportPage = z.object({
+    items: z.array(zAdminReportSummary),
+    nextCursor: z.string().nullish()
 });
 
 /**
@@ -3882,26 +4550,6 @@ export const zHttpValidationError = z.object({
 });
 
 /**
- * ValidationIssueView
- */
-export const zValidationIssueView = z.object({
-    code: z.string(),
-    field: z.string().nullish(),
-    message: z.string(),
-    severity: z.enum(['error', 'warning']).optional().default('error')
-});
-
-/**
- * TargetValidationView
- */
-export const zTargetValidationView = z.object({
-    issues: z.array(zValidationIssueView),
-    platform: zPlatform,
-    targetId: z.uuid(),
-    valid: z.boolean()
-});
-
-/**
  * ValidationReportView
  */
 export const zValidationReportView = z.object({
@@ -3911,15 +4559,6 @@ export const zValidationReportView = z.object({
     name: z.string().nullish(),
     valid: z.boolean(),
     warnings: z.array(zFindingView)
-});
-
-/**
- * ValidationView
- */
-export const zValidationView = z.object({
-    issues: z.array(zValidationIssueView),
-    targets: z.array(zTargetValidationView),
-    valid: z.boolean()
 });
 
 export const zVariableName = z.string().max(64).regex(/^[a-z][a-z0-9_]*$/);
@@ -4024,7 +4663,7 @@ export const zStoryboardScene = z.object({
     position: z.int().gte(0).lt(12),
     targetDurationMs: z.int().gte(1000).lte(120000),
     visualBrief: zVisualBrief,
-    visualSkills: z.array(zSlug).max(3).optional()
+    visualSkills: z.array(zSlugOutput).max(3).optional()
 });
 
 /**
@@ -4035,7 +4674,7 @@ export const zStoryboard = z.object({
     audienceLevel: zAudienceLevel,
     language: z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/),
     scenes: z.array(zStoryboardScene).min(2).max(12),
-    styleSkill: zSlug,
+    styleSkill: zSlugOutput,
     summary: z.string().min(1).max(600),
     targetDurationMs: z.int().gte(10000).lte(120000),
     title: z.string().min(1).max(120),
@@ -4240,65 +4879,12 @@ export const zEstimateView = z.object({
 });
 
 /**
- * JobOptionsOverrides
- */
-export const zJobOptionsOverrides = z.object({
-    aspects: zAspectChoice.nullish(),
-    burnInSubtitles: z.boolean().nullish(),
-    durationSeconds: zDuration.nullish(),
-    language: zLanguageCode.nullish(),
-    musicTrackId: z.uuid().nullish(),
-    pinnedSkillIds: zPinnedIdList.nullish(),
-    reviewStoryboard: z.boolean().nullish(),
-    showSourcesCard: z.boolean().nullish(),
-    sourceIds: zSourceIdList.nullish(),
-    style: zSlug.nullish(),
-    subtitles: z.boolean().nullish(),
-    voiceId: z.uuid().nullish(),
-    webSearch: zWebSearchMode.nullish()
-});
-
-/**
- * JobOptionsRequest
- */
-export const zJobOptionsRequest = z.object({
-    aspects: zAspectChoice.nullish(),
-    burnInSubtitles: z.boolean().optional().default(false),
-    durationSeconds: zDuration,
-    language: zLanguageCode.nullish(),
-    musicTrackId: z.uuid().nullish(),
-    pinnedSkillIds: zPinnedIdList.optional(),
-    reviewStoryboard: z.boolean().optional().default(false),
-    showSourcesCard: z.boolean().optional().default(false),
-    sourceIds: zSourceIdList.optional(),
-    style: zSlug.nullish(),
-    subtitles: z.boolean().nullish(),
-    voiceId: z.uuid().nullish(),
-    webSearch: zWebSearchMode.nullish()
-});
-
-/**
- * EstimateRequest
- */
-export const zEstimateRequest = z.object({
-    options: zJobOptionsRequest
-});
-
-/**
- * JobCreateRequest
- */
-export const zJobCreateRequest = z.object({
-    options: zJobOptionsRequest,
-    query: zUserQuery.nullish(),
-    topicId: z.uuid().nullish()
-});
-
-/**
  * JobOptionsView
  */
 export const zJobOptionsView = z.object({
     aspects: z.array(zAspectName),
     burnInSubtitles: z.boolean(),
+    customRender: zCustomRenderView.nullish(),
     durationSeconds: z.int(),
     language: z.string(),
     musicTrackId: z.uuid().nullable(),
@@ -4373,39 +4959,6 @@ export const zWebSearchSummaryView = z.object({
     searched: z.boolean()
 });
 
-/**
- * JobDetailView
- */
-export const zJobDetailView = z.object({
-    cancelRequestedAt: z.iso.datetime().nullable(),
-    citations: z.array(zSceneCitationsView),
-    completedAt: z.iso.datetime().nullable(),
-    createdAt: z.iso.datetime(),
-    creditsCharged: z.int().nullable(),
-    creditsEstimated: z.int(),
-    creditsReserved: z.int(),
-    currentStage: z.string().nullable(),
-    errorCode: z.string().nullable(),
-    errorMessage: z.string().nullable(),
-    errorTitle: z.string().nullable(),
-    fallbackSceneIds: z.array(z.string()),
-    feedback: zFeedbackView.nullable(),
-    id: z.uuid(),
-    options: zJobOptionsView,
-    parentJobId: z.uuid().nullable(),
-    query: z.string(),
-    renderId: z.uuid().nullable(),
-    source: zJobSource,
-    startedAt: z.iso.datetime().nullable(),
-    status: zJobStatus,
-    topicId: z.uuid().nullable(),
-    updatedAt: z.iso.datetime(),
-    usedMemories: z.array(zUsedMemoryView),
-    usedSkills: z.array(zUsedSkillView),
-    usedSources: z.array(zUsedSourceView),
-    webSearch: zWebSearchSummaryView
-});
-
 export const zWebhookReceiptStatus = z.enum(['received', 'duplicate']);
 
 /**
@@ -4475,6 +5028,62 @@ export const zWebhookReprocessResponse = z.object({
     queued: z.boolean()
 });
 
+export const zMotionileEngineAiJobOptionsSlug = z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+
+/**
+ * JobOptionsOverrides
+ */
+export const zJobOptionsOverrides = z.object({
+    aspects: zAspectChoice.nullish(),
+    burnInSubtitles: z.boolean().nullish(),
+    durationSeconds: zDuration.nullish(),
+    language: zLanguageCode.nullish(),
+    musicTrackId: z.uuid().nullish(),
+    pinnedSkillIds: zPinnedIdList.nullish(),
+    reviewStoryboard: z.boolean().nullish(),
+    showSourcesCard: z.boolean().nullish(),
+    sourceIds: zSourceIdList.nullish(),
+    style: zMotionileEngineAiJobOptionsSlug.nullish(),
+    subtitles: z.boolean().nullish(),
+    voiceId: z.uuid().nullish(),
+    webSearch: zWebSearchMode.nullish()
+});
+
+/**
+ * JobOptionsRequest
+ */
+export const zJobOptionsRequest = z.object({
+    aspects: zAspectChoice.nullish(),
+    burnInSubtitles: z.boolean().optional().default(false),
+    durationSeconds: zDuration,
+    language: zLanguageCode.nullish(),
+    musicTrackId: z.uuid().nullish(),
+    pinnedSkillIds: zPinnedIdList.optional(),
+    reviewStoryboard: z.boolean().optional().default(false),
+    showSourcesCard: z.boolean().optional().default(false),
+    sourceIds: zSourceIdList.optional(),
+    style: zMotionileEngineAiJobOptionsSlug.nullish(),
+    subtitles: z.boolean().nullish(),
+    voiceId: z.uuid().nullish(),
+    webSearch: zWebSearchMode.nullish()
+});
+
+/**
+ * EstimateRequest
+ */
+export const zEstimateRequest = z.object({
+    options: zJobOptionsRequest
+});
+
+/**
+ * JobCreateRequest
+ */
+export const zJobCreateRequest = z.object({
+    options: zJobOptionsRequest,
+    query: zUserQuery.nullish(),
+    topicId: z.uuid().nullish()
+});
+
 export const zMotionileModulesGenerationSchemasInstructions = z.string().min(1).max(2000);
 
 /**
@@ -4493,6 +5102,63 @@ export const zReviseRequest = z.object({
     sceneIds: z.array(zSceneIdentifier).max(12).optional()
 });
 
+/**
+ * ValidationIssueView
+ */
+export const zMotionileModulesGenerationSchemasValidationIssueView = z.object({
+    aspect: z.string().nullish(),
+    code: z.string(),
+    kind: z.string(),
+    message: z.string(),
+    sceneId: z.string().nullish(),
+    severity: z.enum(['error', 'warning']),
+    timeMs: z.int().nullish()
+});
+
+/**
+ * JobValidationView
+ */
+export const zJobValidationView = z.object({
+    errors: z.int(),
+    issues: z.array(zMotionileModulesGenerationSchemasValidationIssueView),
+    valid: z.boolean(),
+    warnings: z.int()
+});
+
+/**
+ * JobDetailView
+ */
+export const zJobDetailView = z.object({
+    cancelRequestedAt: z.iso.datetime().nullable(),
+    citations: z.array(zSceneCitationsView),
+    completedAt: z.iso.datetime().nullable(),
+    createdAt: z.iso.datetime(),
+    creditsCharged: z.int().nullable(),
+    creditsEstimated: z.int(),
+    creditsReserved: z.int(),
+    currentStage: z.string().nullable(),
+    errorCode: z.string().nullable(),
+    errorMessage: z.string().nullable(),
+    errorTitle: z.string().nullable(),
+    fallbackSceneIds: z.array(z.string()),
+    feedback: zFeedbackView.nullable(),
+    id: z.uuid(),
+    options: zJobOptionsView,
+    parentJobId: z.uuid().nullable(),
+    query: z.string(),
+    renderId: z.uuid().nullable(),
+    source: zJobSource,
+    startedAt: z.iso.datetime().nullable(),
+    status: zJobStatus,
+    topicId: z.uuid().nullable(),
+    updatedAt: z.iso.datetime(),
+    usedMemories: z.array(zUsedMemoryView),
+    usedSkills: z.array(zUsedSkillView),
+    usedSources: z.array(zUsedSourceView),
+    validationReport: zJobValidationView.nullish(),
+    webSearch: zWebSearchSummaryView
+});
+
 export const zMotionileModulesKnowledgeSchemasSourceUrl = z.string().min(8).max(2048);
 
 /**
@@ -4500,6 +5166,18 @@ export const zMotionileModulesKnowledgeSchemasSourceUrl = z.string().min(8).max(
  */
 export const zAddUrlRequest = z.object({
     url: zMotionileModulesKnowledgeSchemasSourceUrl
+});
+
+export const zMotionileModulesModerationSchemasSlug = z.string().regex(/^[A-Za-z0-9_-]{10,32}$/);
+
+/**
+ * ReportCreateRequest
+ */
+export const zReportCreateRequest = z.object({
+    details: zDetails.nullish(),
+    email: z.email().max(254).nullish(),
+    reason: zUserReportReason,
+    shareSlug: zMotionileModulesModerationSchemasSlug
 });
 
 export const zMotionileModulesPublishingCaptionsSchemasInstructions = z.string().min(1).max(1000);
@@ -4524,6 +5202,35 @@ export const zCaptionGenerateRequest = z.object({
     platform: zPlatform,
     publicationId: z.uuid().nullish(),
     tone: zTone.nullish()
+});
+
+/**
+ * ValidationIssueView
+ */
+export const zMotionileModulesPublishingPublicationSchemasValidationIssueView = z.object({
+    code: z.string(),
+    field: z.string().nullish(),
+    message: z.string(),
+    severity: z.enum(['error', 'warning']).optional().default('error')
+});
+
+/**
+ * TargetValidationView
+ */
+export const zTargetValidationView = z.object({
+    issues: z.array(zMotionileModulesPublishingPublicationSchemasValidationIssueView),
+    platform: zPlatform,
+    targetId: z.uuid(),
+    valid: z.boolean()
+});
+
+/**
+ * ValidationView
+ */
+export const zValidationView = z.object({
+    issues: z.array(zMotionileModulesPublishingPublicationSchemasValidationIssueView),
+    targets: z.array(zTargetValidationView),
+    valid: z.boolean()
 });
 
 export const zMotionileModulesPublishingSpecModelSourceUrl = z.string().min(12).max(2048);
@@ -4589,11 +5296,18 @@ export const zProblemDetailsWritable = z.object({
  * RegisterRequest
  */
 export const zRegisterRequestWritable = z.object({
+    acceptedPrivacyVersion: z.string().max(40).regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/),
+    acceptedTermsVersion: z.string().max(40).regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/),
     email: z.string().min(3).max(254).nullish(),
     name: z.string().min(1).max(120),
     password: z.string().min(10).max(128),
     phone: z.string().min(7).max(32).nullish()
 });
+
+export const zReportReasonWritable = z.union([
+    zUserReportReason,
+    z.literal('job_velocity')
+]);
 
 /**
  * ResetPasswordRequest
@@ -4602,6 +5316,13 @@ export const zResetPasswordRequestWritable = z.object({
     code: z.string().regex(/^[0-9]{6}$/),
     newPassword: z.string().min(10).max(128)
 });
+
+/**
+ * RevocationResponse
+ */
+export const zRevocationResponseWritable = z.record(z.string(), z.unknown());
+
+export const zScopeListWritable = z.array(zScopeName).min(1).max(12);
 
 export const zTargetSettingsWritable = z.record(z.string(), zJsonValue);
 
@@ -4618,6 +5339,11 @@ export const zVerificationProblemWritable = z.object({
     status: z.int(),
     title: z.string()
 });
+
+/**
+ * Successful Response
+ */
+export const zOauthReadAuthorizationServerMetadataResponse = zAuthorizationServerMetadata;
 
 /**
  * Successful Response
@@ -5099,6 +5825,65 @@ export const zPlatformUpdateFlagPath = z.object({
  */
 export const zPlatformUpdateFlagResponse = zFeatureFlagResponse;
 
+export const zAdminIntegrationsListClientsQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    query: z.string().min(1).max(200).nullish(),
+    registrationType: zRegistrationTypeName.nullish(),
+    verified: z.boolean().nullish(),
+    blocked: z.boolean().nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminIntegrationsListClientsResponse = zAdminClientPage;
+
+export const zAdminIntegrationsCreateClientBody = zManualClientCreateRequest;
+
+/**
+ * Successful Response
+ */
+export const zAdminIntegrationsCreateClientResponse = zManualClientCreatedView;
+
+export const zAdminIntegrationsBlockClientBody = zClientBlockRequest;
+
+export const zAdminIntegrationsBlockClientPath = z.object({
+    client_pk: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminIntegrationsBlockClientResponse = zAdminClientView;
+
+export const zAdminIntegrationsUnblockClientPath = z.object({
+    client_pk: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminIntegrationsUnblockClientResponse = zAdminClientView;
+
+export const zAdminIntegrationsUnverifyClientPath = z.object({
+    client_pk: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminIntegrationsUnverifyClientResponse = zAdminClientView;
+
+export const zAdminIntegrationsVerifyClientPath = z.object({
+    client_pk: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminIntegrationsVerifyClientResponse = zAdminClientView;
+
 export const zAdminJobsListAdminJobsQuery = z.object({
     cursor: z.string().max(512).nullish(),
     limit: z.int().gte(1).lte(100).optional().default(20),
@@ -5122,6 +5907,101 @@ export const zAdminJobsGetAdminJobPath = z.object({
  * Successful Response
  */
 export const zAdminJobsGetAdminJobResponse = zAdminJobDetail;
+
+export const zAdminModerationListReportsQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    status: zReportStatus.nullish(),
+    reason: zReportReasonWritable.nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminModerationListReportsResponse = zAdminReportPage;
+
+export const zAdminModerationGetReportPath = z.object({
+    report_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminModerationGetReportResponse = zAdminReportDetail;
+
+/**
+ * Body
+ */
+export const zAdminModerationApplyLimitsBody = zApplyLimitsRequest.nullable();
+
+export const zAdminModerationApplyLimitsPath = z.object({
+    report_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminModerationApplyLimitsResponse = zAdminReportDetail;
+
+/**
+ * Body
+ */
+export const zAdminModerationDisableShareLinkBody = zReportActionRequest.nullable();
+
+export const zAdminModerationDisableShareLinkPath = z.object({
+    report_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminModerationDisableShareLinkResponse = zAdminReportDetail;
+
+/**
+ * Body
+ */
+export const zAdminModerationDismissReportBody = zReportActionRequest.nullable();
+
+export const zAdminModerationDismissReportPath = z.object({
+    report_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminModerationDismissReportResponse = zAdminReportDetail;
+
+/**
+ * Body
+ */
+export const zAdminModerationSuspendOwnerBody = zReportActionRequest.nullable();
+
+export const zAdminModerationSuspendOwnerPath = z.object({
+    report_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminModerationSuspendOwnerResponse = zAdminReportDetail;
+
+export const zAdminModerationUnblockShareLinkPath = z.object({
+    share_link_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminModerationUnblockShareLinkResponse = zShareBlockView;
+
+export const zAdminModerationLiftLimitsPath = z.object({
+    user_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminModerationLiftLimitsResponse = zAccountLimitView;
 
 export const zAdminMusicListMusicTracksQuery = z.object({
     cursor: z.string().max(512).nullish(),
@@ -5491,6 +6371,86 @@ export const zAdminSkillsGetSystemSkillPath = z.object({
  */
 export const zAdminSkillsGetSystemSkillResponse = zSkillDetailView;
 
+export const zAdminSkillsGetPublicSummaryPath = z.object({
+    slug: z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    version_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSkillsGetPublicSummaryResponse = zPublicSummaryView;
+
+export const zAdminSkillsReviewPublicSummaryBody = zPublicSummaryUpdateRequest;
+
+export const zAdminSkillsReviewPublicSummaryPath = z.object({
+    slug: z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    version_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSkillsReviewPublicSummaryResponse = zPublicSummaryView;
+
+export const zAdminSupportListContactMessagesQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    status: zContactStatus.nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSupportListContactMessagesResponse = zContactMessagePage;
+
+export const zAdminSupportGetContactMessagePath = z.object({
+    message_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSupportGetContactMessageResponse = zContactMessageDetail;
+
+export const zAdminSupportMarkContactMessageBody = zContactStatusRequest;
+
+export const zAdminSupportMarkContactMessagePath = z.object({
+    message_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSupportMarkContactMessageResponse = zContactMessageDetail;
+
+export const zAdminSupportListSuppressionsQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    search: z.string().min(1).max(254).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSupportListSuppressionsResponse = zSuppressionPage;
+
+export const zAdminSupportCreateSuppressionBody = zSuppressionCreateRequest;
+
+/**
+ * Successful Response
+ */
+export const zAdminSupportCreateSuppressionResponse = zSuppressionView;
+
+export const zAdminSupportDeleteSuppressionPath = z.object({
+    suppression_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSupportDeleteSuppressionResponse = z.void();
+
 export const zAdminUsersAdminUsersQuery = z.object({
     cursor: z.string().max(512).nullish(),
     limit: z.int().gte(1).lte(100).optional().default(20),
@@ -5685,7 +6645,9 @@ export const zAuthOauthStartPath = z.object({
 
 export const zAuthOauthStartQuery = z.object({
     next: z.string().max(1024).optional().default('/dashboard'),
-    intent: z.enum(['login', 'link']).optional().default('login')
+    intent: z.enum(['login', 'link']).optional().default('login'),
+    acceptedTermsVersion: z.string().max(40).regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/).nullish(),
+    acceptedPrivacyVersion: z.string().max(40).regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/).nullish()
 });
 
 export const zAuthOauthStartAuthenticatedBody = zOAuthStartQuery;
@@ -5927,6 +6889,13 @@ export const zCatalogCatalogTopicResponse = zTopicDetailResponse;
  */
 export const zCatalogCatalogTreeResponse = zCatalogTreeResponse;
 
+export const zSupportCreateContactMessageBody = zContactCreateRequest;
+
+/**
+ * Successful Response
+ */
+export const zSupportCreateContactMessageResponse = zContactReceipt;
+
 export const zCreditsLedgerQuery = z.object({
     cursor: z.string().max(512).nullish(),
     limit: z.int().gte(1).lte(100).optional().default(20)
@@ -5964,6 +6933,62 @@ export const zCreditsWalletResponse = zWalletResponse;
  * Successful Response
  */
 export const zPlatformEvaluatedFlagsResponse = zEvaluatedFlagsResponse;
+
+export const zIntegrationsListApiKeysQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20)
+});
+
+/**
+ * Successful Response
+ */
+export const zIntegrationsListApiKeysResponse = zApiKeyPage;
+
+export const zIntegrationsCreateApiKeyBody = zApiKeyCreateRequest;
+
+/**
+ * Successful Response
+ */
+export const zIntegrationsCreateApiKeyResponse = zApiKeyCreatedView;
+
+export const zIntegrationsRevokeApiKeyPath = z.object({
+    key_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zIntegrationsRevokeApiKeyResponse = z.void();
+
+export const zIntegrationsListGrantsQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20)
+});
+
+/**
+ * Successful Response
+ */
+export const zIntegrationsListGrantsResponse = zGrantPage;
+
+export const zIntegrationsRevokeGrantPath = z.object({
+    grant_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zIntegrationsRevokeGrantResponse = z.void();
+
+export const zIntegrationsUpdateGrantBody = zGrantUpdateRequest;
+
+export const zIntegrationsUpdateGrantPath = z.object({
+    grant_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zIntegrationsUpdateGrantResponse = zGrantView;
 
 export const zJobsListJobsQuery = z.object({
     cursor: z.string().max(512).nullish(),
@@ -6204,6 +7229,33 @@ export const zLibraryListLibraryQuery = z.object({
  */
 export const zLibraryListLibraryResponse = zLibraryPage;
 
+export const zMcpConfirmationsGetMcpConfirmationPath = z.object({
+    token: z.string().min(16).max(128).regex(/^[A-Za-z0-9_-]{16,128}$/)
+});
+
+/**
+ * Successful Response
+ */
+export const zMcpConfirmationsGetMcpConfirmationResponse = zPendingConfirmationView;
+
+export const zMcpConfirmationsConfirmMcpActionPath = z.object({
+    token: z.string().min(16).max(128).regex(/^[A-Za-z0-9_-]{16,128}$/)
+});
+
+/**
+ * Successful Response
+ */
+export const zMcpConfirmationsConfirmMcpActionResponse = zConfirmationResultView;
+
+export const zMcpConfirmationsDeclineMcpActionPath = z.object({
+    token: z.string().min(16).max(128).regex(/^[A-Za-z0-9_-]{16,128}$/)
+});
+
+/**
+ * Successful Response
+ */
+export const zMcpConfirmationsDeclineMcpActionResponse = z.void();
+
 /**
  * Successful Response
  */
@@ -6293,6 +7345,82 @@ export const zMemoryRejectMemoryPath = z.object({
  * Successful Response
  */
 export const zMemoryRejectMemoryResponse = zMemoryView;
+
+export const zOauthAuthorizeQuery = z.object({
+    client_id: z.string().nullish(),
+    redirect_uri: z.string().nullish(),
+    response_type: z.string().nullish(),
+    code_challenge: z.string().nullish(),
+    code_challenge_method: z.string().nullish(),
+    resource: z.string().nullish(),
+    scope: z.string().nullish(),
+    state: z.string().nullish()
+});
+
+export const zOauthRegisterClientBody = z.record(z.string(), z.unknown());
+
+/**
+ * Successful Response
+ */
+export const zOauthRegisterClientResponse = zClientRegistrationResponse;
+
+export const zOauthReadConsentRequestPath = z.object({
+    request_id: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/)
+});
+
+/**
+ * Successful Response
+ */
+export const zOauthReadConsentRequestResponse = zConsentRequestView;
+
+export const zOauthApproveConsentRequestBody = zConsentApproveRequest;
+
+export const zOauthApproveConsentRequestPath = z.object({
+    request_id: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/)
+});
+
+/**
+ * Successful Response
+ */
+export const zOauthApproveConsentRequestResponse = zConsentRedirectView;
+
+export const zOauthDenyConsentRequestPath = z.object({
+    request_id: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/)
+});
+
+/**
+ * Successful Response
+ */
+export const zOauthDenyConsentRequestResponse = zConsentRedirectView;
+
+export const zOauthRevokeTokenBody = z.object({
+    client_id: z.string().optional(),
+    client_secret: z.string().optional(),
+    token: z.string(),
+    token_type_hint: z.string().optional()
+});
+
+/**
+ * Successful Response
+ */
+export const zOauthRevokeTokenResponse = zRevocationResponse;
+
+export const zOauthExchangeTokenBody = z.object({
+    client_id: z.string().optional(),
+    client_secret: z.string().optional(),
+    code: z.string().optional(),
+    code_verifier: z.string().optional(),
+    grant_type: z.string(),
+    redirect_uri: z.string().optional(),
+    refresh_token: z.string().optional(),
+    resource: z.string().optional(),
+    scope: z.string().optional()
+});
+
+/**
+ * Successful Response
+ */
+export const zOauthExchangeTokenResponse = zTokenResponse;
 
 export const zPublicationsListPublicationsQuery = z.object({
     cursor: z.string().max(512).nullish(),
@@ -6568,6 +7696,13 @@ export const zRendersListRenditionsPath = z.object({
  */
 export const zRendersListRenditionsResponse = zRenditionListView;
 
+export const zReportsCreateReportBody = zReportCreateRequest;
+
+/**
+ * Successful Response
+ */
+export const zReportsCreateReportResponse = zReportReceipt;
+
 /**
  * Successful Response
  */
@@ -6760,6 +7895,18 @@ export const zUsersUploadAvatarBody = zBodyUsersUploadAvatar;
  */
 export const zUsersUploadAvatarResponse = zAvatarResponse;
 
+/**
+ * Successful Response
+ */
+export const zUsersGetConsentsResponse = zConsentStatusResponse;
+
+export const zUsersAcceptConsentsBody = zConsentAcceptRequest;
+
+/**
+ * Successful Response
+ */
+export const zUsersAcceptConsentsResponse = zConsentStatusResponse;
+
 export const zUsersAddContactBody = zContactAddRequest;
 
 /**
@@ -6928,3 +8075,12 @@ export const zWebhooksReceiveRazorpayWebhookHeaders = z.object({
  * Successful Response
  */
 export const zWebhooksReceiveRazorpayWebhookResponse = zWebhookReceiptResponse;
+
+export const zWebhooksReceiveSesNotificationHeaders = z.object({
+    'x-amz-sns-message-type': z.string().max(64).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zWebhooksReceiveSesNotificationResponse = zSesWebhookResponse;

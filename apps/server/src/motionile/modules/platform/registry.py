@@ -69,6 +69,115 @@ def publishing_credit_definitions() -> tuple[SettingDefinition, ...]:
     )
 
 
+EMAIL_OR_EMPTY_PATTERN = r"^$|^[^@\s]+@[^@\s]+\.[^@\s]+$"
+VERSION_LABEL_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
+LEGAL_DOCUMENTS_VERSION = "2026-11-04"
+
+
+def launch_definitions() -> tuple[SettingDefinition, ...]:
+    return (
+        SettingDefinition(
+            "integrations.default_daily_credit_limit",
+            {"type": "integer", "minimum": 0, "maximum": 100000},
+            200,
+            "Daily credit limit proposed on the MCP consent screen and applied to API keys without their own limit",
+            True,
+        ),
+        SettingDefinition(
+            "integrations.max_daily_credit_limit",
+            {"type": "integer", "minimum": 0, "maximum": 1000000},
+            5000,
+            "Highest daily credit limit a user may set for one MCP client or API key",
+            True,
+        ),
+        SettingDefinition(
+            "integrations.max_api_keys_per_user",
+            {"type": "integer", "minimum": 1, "maximum": 50},
+            10,
+            "API keys one user may keep that are neither revoked nor expired",
+            True,
+        ),
+        SettingDefinition(
+            "integrations.max_clients_per_user",
+            {"type": "integer", "minimum": 1, "maximum": 100},
+            20,
+            "MCP clients one user may have connected at the same time",
+            True,
+        ),
+        SettingDefinition(
+            "onboarding.welcome_credits",
+            {"type": "integer", "minimum": 0, "maximum": 10000},
+            0,
+            "Promotional credits granted once when a new account is verified; zero grants none",
+            True,
+        ),
+        SettingDefinition(
+            "limits.user_daily_jobs",
+            {"type": "integer", "minimum": 0, "maximum": 10000},
+            50,
+            "Videos one user may start per UTC day; zero removes the cap",
+            False,
+        ),
+        SettingDefinition(
+            "limits.user_daily_credits",
+            {"type": "integer", "minimum": 0, "maximum": 10000000},
+            2000,
+            "Credits one user may spend per UTC day; zero removes the cap",
+            False,
+        ),
+        SettingDefinition(
+            "limits.llm_daily_spend_micros_usd",
+            {"type": "integer", "minimum": 0, "maximum": 1000000000000},
+            0,
+            "Model spend in millionths of a US dollar per UTC day after which new jobs and MCP submissions pause; "
+            "zero removes the cap",
+            False,
+        ),
+        SettingDefinition(
+            "abuse.velocity_jobs_per_hour",
+            {"type": "integer", "minimum": 1, "maximum": 10000},
+            30,
+            "Jobs one user may create in an hour before the account is flagged for review",
+            False,
+        ),
+        SettingDefinition(
+            "abuse.auto_limit_enabled",
+            {"type": "boolean"},
+            True,
+            "Whether a flagged account is limited automatically until an admin reviews it",
+            False,
+        ),
+        SettingDefinition(
+            "abuse.auto_limit_hours",
+            {"type": "integer", "minimum": 1, "maximum": 720},
+            24,
+            "Hours an automatic limit lasts unless an admin lifts it earlier",
+            False,
+        ),
+        SettingDefinition(
+            "support.email",
+            {"type": "string", "maxLength": 254, "pattern": EMAIL_OR_EMPTY_PATTERN},
+            "",
+            "Address that receives contact form messages and is published as the grievance contact; empty disables it",
+            True,
+        ),
+        SettingDefinition(
+            "legal.terms_version",
+            {"type": "string", "minLength": 1, "maxLength": 40, "pattern": VERSION_LABEL_PATTERN},
+            LEGAL_DOCUMENTS_VERSION,
+            "Version label of the terms of service; change it whenever the terms change",
+            True,
+        ),
+        SettingDefinition(
+            "legal.privacy_version",
+            {"type": "string", "minLength": 1, "maxLength": 40, "pattern": VERSION_LABEL_PATTERN},
+            LEGAL_DOCUMENTS_VERSION,
+            "Version label of the privacy policy; change it whenever the policy changes",
+            True,
+        ),
+    )
+
+
 SETTING_DEFINITIONS = (
     SettingDefinition(
         "preferences.styles",
@@ -285,6 +394,27 @@ SETTING_DEFINITIONS = (
         {"type": "integer", "minimum": 0, "maximum": 100000},
         5,
         "Credits added when web search runs for a video",
+        True,
+    ),
+    SettingDefinition(
+        "charging.custom_base_credits",
+        {"type": "integer", "minimum": 0, "maximum": 100000},
+        10,
+        "Credits charged for every custom render before the per-second cost",
+        True,
+    ),
+    SettingDefinition(
+        "charging.custom_credits_per_second",
+        {"type": "integer", "minimum": 0, "maximum": 10000},
+        1,
+        "Credits charged per second of a custom render's final duration",
+        True,
+    ),
+    SettingDefinition(
+        "charging.custom_repair_percent",
+        {"type": "integer", "minimum": 0, "maximum": 100},
+        50,
+        "Percentage added to a custom render when automatic repair is requested",
         True,
     ),
     SettingDefinition(
@@ -519,6 +649,7 @@ SETTING_DEFINITIONS = (
         "Minutes before expiry at which the periodic task refreshes an account token",
         False,
     ),
+    *launch_definitions(),
 )
 
 SETTINGS = {item.key: item for item in SETTING_DEFINITIONS}

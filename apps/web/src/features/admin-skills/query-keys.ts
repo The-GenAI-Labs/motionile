@@ -6,4 +6,6 @@ export const adminSkillsKeys = {
   list: (filters: SkillFilters) => [...adminSkillsKeys.lists(), filters] as const,
   details: () => [...adminSkillsKeys.all, "detail"] as const,
   detail: (slug: string) => [...adminSkillsKeys.details(), slug] as const,
+  publicSummary: (slug: string, versionId: string) =>
+    [...adminSkillsKeys.all, "public-summary", slug, versionId] as const,
 };

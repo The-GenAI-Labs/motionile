@@ -22,6 +22,7 @@ from motionile.modules.publishing.ports import (
 )
 from motionile.modules.publishing.publication_repository import PublicationStore
 from motionile.modules.publishing.publication_support import PublicationStoreFactory
+from motionile.modules.publishing.settlement import PublicationSettlementHooks, publication_settlement_hooks
 from motionile.modules.publishing.transitions import settle_publication
 
 CLOSED_TARGET_STATUSES = frozenset({TargetStatus.PUBLISHED, TargetStatus.FAILED, TargetStatus.CANCELLED})
@@ -49,14 +50,17 @@ class Conclusion:
 
 
 class Concluder:
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         store_factory: PublicationStoreFactory,
         dispatch: TargetDispatch,
         feed: PublicationFeed,
         notifier: PublicationNotifier,
         clock: Clock,
+        *,
+        settlement: PublicationSettlementHooks = publication_settlement_hooks,
     ) -> None:
+        self._settlement = settlement
         self._store_factory = store_factory
         self._dispatch = dispatch
         self._feed = feed
@@ -76,7 +80,7 @@ class Concluder:
         now = self._clock.now()
         before = publication.status
         targets = await store.targets_of(user_id, publication.id)
-        settled = await settle_publication(store, user_id, publication, targets, now)
+        settled = await settle_publication(session, store, user_id, publication, targets, now, hooks=self._settlement)
         if dependency_closed(target):
             for dependent in targets:
                 if target.id in dependent.depends_on and dependent.status == TargetStatus.PENDING.value:

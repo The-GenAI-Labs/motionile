@@ -98,7 +98,9 @@ export default async function TopicPage({ params }: { params: Promise<Params> })
           eyebrow={`${data.category.name} · ${data.subcategory.name}`}
           actions={
             <Button asChild size="lg">
-              <Link href={`/create?topic=${data.topic.id}` as Route}>Generate this video</Link>
+              <Link href={`/create?topic=${data.topic.id}` as Route} prefetch={false}>
+                Generate this video
+              </Link>
             </Button>
           }
         />

@@ -15,3 +15,9 @@ description = "Typed settings fields without a value, matched by the type name"
 targetRules = ["linkedin-client-id"]
 regexTarget = "line"
 regexes = ['''linkedin(_pages)?_client_(id|secret): Optional(Text|Secret) = None''']
+
+[[rules]]
+id = "motionile-api-key"
+description = "Motionile MCP API key"
+regex = '''\bmtl_[a-z0-9]{8}_[A-Za-z0-9_-]{43}'''
+keywords = ["mtl_"]

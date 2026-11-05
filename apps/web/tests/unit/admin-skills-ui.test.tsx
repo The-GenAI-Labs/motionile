@@ -42,8 +42,18 @@ const skill = (overrides: Partial<SystemSkill> = {}): SystemSkill => ({
 const detail = (overrides: Partial<SystemSkillDetail> = {}): SystemSkillDetail => ({
   ...skill(),
   versions: [
-    { checksum: "0123456789abcdef", createdAt: "2026-10-20T09:00:00.000Z", number: 3 },
-    { checksum: "fedcba9876543210", createdAt: "2026-10-10T09:00:00.000Z", number: 2 },
+    {
+      id: "0192a8f0-0000-7000-8000-000000000003",
+      checksum: "0123456789abcdef",
+      createdAt: "2026-10-20T09:00:00.000Z",
+      number: 3,
+    },
+    {
+      id: "0192a8f0-0000-7000-8000-000000000002",
+      checksum: "fedcba9876543210",
+      createdAt: "2026-10-10T09:00:00.000Z",
+      number: 2,
+    },
   ],
   ...overrides,
 });
@@ -148,6 +158,26 @@ describe("system skill detail", () => {
     expect(within(history).getByText("v3 (current)")).toBeInTheDocument();
     expect(within(history).getByText("fedcba987654")).toBeInTheDocument();
     expect(screen.getByText(/System skill text is never returned/)).toBeInTheDocument();
+  });
+
+  it("links every version to the review of its public summary", async () => {
+    api.getSystemSkill.mockResolvedValue(detail());
+    renderWithQuery(<SkillDetail slug="flow-diagram" />);
+
+    const history = await screen.findByRole("table", { name: "Versions of Flow diagram" });
+
+    expect(
+      within(history).getByRole("link", { name: "Review the public summary of v3" }),
+    ).toHaveAttribute(
+      "href",
+      "/admin/skills/flow-diagram/versions/0192a8f0-0000-7000-8000-000000000003/public-summary",
+    );
+    expect(
+      within(history).getByRole("link", { name: "Review the public summary of v2" }),
+    ).toHaveAttribute(
+      "href",
+      "/admin/skills/flow-diagram/versions/0192a8f0-0000-7000-8000-000000000002/public-summary",
+    );
   });
 
   it("explains a missing skill and retries", async () => {

@@ -102,6 +102,10 @@ async def test_the_detail_lists_every_version_newest_first_with_checksum_prefixe
         (2, "cd" * 6),
         (1, original.checksum.hex()[:12]),
     ]
+    skill = seeded.world.by_slug(changed.slug)
+    assert skill is not None
+    stored = {version.number: version.id for version in seeded.world.versions.values() if version.skill_id == skill.id}
+    assert [version.id for version in detail.versions] == [stored[2], stored[1]]
 
 
 async def test_an_unknown_skill_is_not_found(seeded: Harness) -> None:

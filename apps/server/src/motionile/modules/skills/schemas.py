@@ -1,4 +1,5 @@
 from datetime import datetime
+from uuid import UUID
 
 from motionile.core.schemas import CursorPage, PageQuery, ResponseModel
 from motionile.engine.ai.ports import SkillLayer
@@ -6,6 +7,7 @@ from motionile.modules.skills.domain import EmbeddingStatus
 
 
 class SkillVersionView(ResponseModel):
+    id: UUID
     number: int
     checksum: str
     created_at: datetime

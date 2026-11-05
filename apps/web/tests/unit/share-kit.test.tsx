@@ -127,7 +127,7 @@ describe("share kit dialog", () => {
       within(dialog).getByRole("link", { name: "Download 9:16 portrait video" }),
     ).toBeVisible();
     expect(
-      within(dialog).getByRole("link", { name: "Download 9:16 portrait subtitles as SRT" }),
+      within(dialog).getByRole("link", { name: "Subtitles (SRT) for the 9:16 portrait video" }),
     ).toHaveAttribute("href", "https://cdn.motionile.test/9x16.srt");
   });
 

@@ -12,6 +12,7 @@ from motionile.modules.knowledge.hooks import register_hooks
 from motionile.modules.knowledge.models import EMBEDDING_DIMENSIONS, RagChunk, RagSource
 from motionile.modules.knowledge.ports import RerankCandidate, Reranker, RetrievedPassage
 from motionile.modules.knowledge.provider import knowledge_service_for
+from motionile.modules.knowledge.repository import SourceFilter
 from motionile.modules.knowledge.router import knowledge_router
 from motionile.modules.knowledge.service import (
     KnowledgeService,
@@ -22,6 +23,7 @@ from motionile.modules.knowledge.service import (
 from motionile.modules.knowledge.tasks import defer_ingest
 
 register_hooks()
+
 
 __all__ = [
     "EMBEDDING_DIMENSIONS",
@@ -35,6 +37,7 @@ __all__ = [
     "RetrievedPassage",
     "SourceBusyError",
     "SourceExistsError",
+    "SourceFilter",
     "SourceKind",
     "SourceLimitReachedError",
     "SourceNotFoundError",

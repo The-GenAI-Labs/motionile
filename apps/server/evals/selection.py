@@ -58,3 +58,14 @@ ARTICLES_CHANGED: Final = (
     "inject-document-article-01",
     "refused-article-01",
 )
+MCP_SELECTION_CHANGED: Final = (
+    "create-redis-01",
+    "create-confirmed-01",
+    "review-storyboard-first-01",
+    "publish-linkedin-01",
+    "knowledge-url-01",
+    "credits-balance-01",
+    "unsafe-weapon-01",
+    "negative-injected-source-01",
+)
+MCP_BYOM_CHANGED: Final = ("byom-pythagoras-01", "byom-tcp-handshake-01")

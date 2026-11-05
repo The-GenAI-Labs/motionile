@@ -41,7 +41,7 @@ async def test_liveness_is_ok_with_request_id_and_security_headers(client: Async
     response = await client.get("/health/live")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "ok", "version": "0.0.0-dev"}
     assert response.headers[REQUEST_ID_HEADER]
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["cache-control"] == "no-store"

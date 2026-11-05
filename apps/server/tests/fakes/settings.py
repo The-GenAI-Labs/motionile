@@ -13,6 +13,7 @@ from motionile.core.config import (
     DatabaseSettings,
     ElevenLabsSettings,
     EncryptionSettings,
+    McpSettings,
     MediaDeliveryMode,
     MediaSettings,
     NotificationSettings,
@@ -76,6 +77,7 @@ def deployed_settings(env: AppEnv = AppEnv.PRODUCTION) -> Settings:
             sender="hello@motionile.com",
             whatsapp_token=STRONG_SECRET,
             whatsapp_phone_number_id="1234",
+            ses_notifications_topic_arn="arn:aws:sns:ap-south-1:123456789012:motionile-production-ses-events",
         ),
         elevenlabs=ElevenLabsSettings(api_key=STRONG_SECRET),
         openai=OpenAISettings(api_key=STRONG_SECRET),
@@ -94,4 +96,5 @@ def deployed_settings(env: AppEnv = AppEnv.PRODUCTION) -> Settings:
         turnstile=TurnstileSettings(secret_key=SecretStr("turnstile-secret")),
         storage=StorageSettings(bucket="motionile-production"),
         rate_limit=RateLimitSettings(enabled=False),
+        mcp=McpSettings(resource_url="https://mcp.motionile.com/mcp", request_state_keys=(STRONG_SECRET,)),
     )

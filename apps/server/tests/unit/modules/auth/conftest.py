@@ -5,11 +5,11 @@ from uuid import UUID
 import pytest
 from fakeredis.aioredis import FakeRedis
 from sqlalchemy.ext.asyncio import AsyncSession
-from tests.fakes.auth import AuthDatabase, AuthState, FakeAuthRepository, FakeUsersService, state_of
+from tests.fakes.auth import CURRENT_VERSIONS, AuthDatabase, AuthState, FakeAuthRepository, FakeUsersService, state_of
 from tests.fakes.resources import FIXED_NOW, make_resources
 from tests.fakes.settings import make_settings
 
-from motionile.core.clock import FrozenClock
+from motionile.core.clock import Clock, FrozenClock
 from motionile.core.events import EventBus
 from motionile.core.redis import RedisStore
 from motionile.core.resources import Resources
@@ -20,6 +20,7 @@ from motionile.modules.auth.oauth import service as oauth_service_module
 from motionile.modules.auth.runtime import AuthRuntime
 from motionile.modules.auth.service import AuthService
 from motionile.modules.notifications import Notification
+from motionile.modules.users import ConsentService, ConsentVersions
 
 
 async def fake_assign(session: AsyncSession, user_id: UUID) -> None:
@@ -43,6 +44,29 @@ async def fake_audit(session: AsyncSession, event: AuditEvent, context: AuditCon
     return UUID(int=1)
 
 
+def fake_consents(session: AsyncSession, redis: RedisStore, clock: Clock) -> ConsentService:
+    del redis
+
+    async def versions() -> ConsentVersions:
+        return CURRENT_VERSIONS
+
+    return ConsentService(state_of(session).consents, versions, clock)
+
+
+class FakeWelcome:
+    async def grant_once(self, session: AsyncSession, user_id: UUID) -> int:
+        state = state_of(session)
+        if user_id in state.welcomed:
+            return 0
+        state.welcomed.append(user_id)
+        return 25
+
+
+def fake_welcome(resources: Resources) -> FakeWelcome:
+    del resources
+    return FakeWelcome()
+
+
 def fake_enqueue(resources: Resources, session: AsyncSession, message: Notification) -> None:
     del resources
     state_of(session).notifications.append(message)
@@ -63,6 +87,8 @@ async def auth_service(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AuthSer
         monkeypatch.setattr(module, "AuthRepository", FakeAuthRepository)
         monkeypatch.setattr(module, "UsersService", FakeUsersService)
         monkeypatch.setattr(module, "assign_default_role", fake_assign)
+        monkeypatch.setattr(module, "welcome_credits_for", fake_welcome)
+    monkeypatch.setattr(service_module, "consent_service_for", fake_consents)
     monkeypatch.setattr(service_module, "roles_for_user", fake_roles)
     monkeypatch.setattr(service_module, "resolve_access", fake_access)
     monkeypatch.setattr(service_module, "record", fake_audit)

@@ -10,11 +10,16 @@ import {
 
 describe("generated API contract", () => {
   it("accepts a live response", () => {
-    expect(zHealthLiveResponse.parse({ status: "ok" })).toEqual({ status: "ok" });
+    expect(zHealthLiveResponse.parse({ status: "ok", version: "v1.0.0" })).toEqual({
+      status: "ok",
+      version: "v1.0.0",
+    });
   });
 
   it("rejects an unexpected liveness status", () => {
-    expect(zHealthLiveResponse.safeParse({ status: "down" }).success).toBe(false);
+    expect(zHealthLiveResponse.safeParse({ status: "down", version: "v1.0.0" }).success).toBe(
+      false,
+    );
   });
 
   it("describes readiness per dependency", () => {

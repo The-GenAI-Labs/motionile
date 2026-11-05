@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DEPLOY_DIR = REPOSITORY_ROOT / "deploy"
@@ -334,3 +335,58 @@ def test_put_parameters_rejects_infrastructure_parameters(server: Server, tmp_pa
     assert result.returncode == 1
     assert "not an owner parameter" in result.stderr
     assert not server.log
+
+
+def test_deploy_exposes_the_release_version_and_restores_it_on_rollback(server: Server) -> None:
+    assert server.run("deploy.sh", "a" * 40, "v1.2.0").returncode == 0
+    images = server.root / "state" / "images.env"
+    assert "RELEASE_VERSION='v1.2.0'" in images.read_text(encoding="utf-8")
+
+    result = server.run("deploy.sh", "b" * 40, "v1.3.0", extra_env={"FAIL_UP_TAG": "b" * 40})
+
+    assert result.returncode == 1
+    assert "RELEASE_VERSION='v1.2.0'" in images.read_text(encoding="utf-8")
+    assert (server.root / "state" / "current-release").read_text(encoding="utf-8").strip() == "v1.2.0"
+
+
+def test_deploy_defaults_the_release_version_to_the_commit(server: Server) -> None:
+    result = server.run("deploy.sh", "0123456789abcdef0123456789abcdef01234567")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "RELEASE_VERSION='sha-0123456789ab'" in (server.root / "state" / "images.env").read_text(encoding="utf-8")
+    assert "deployed 0123456789abcdef0123456789abcdef01234567 as release sha-0123456789ab" in result.stdout
+
+
+@pytest.mark.parametrize("release", ["-v1", "v1 2", "v1;rm", "x" * 65])
+def test_deploy_rejects_invalid_release_versions(server: Server, release: str) -> None:
+    result = server.run("deploy.sh", "abc123", release)
+
+    assert result.returncode != 0
+    assert not (server.root / "state" / "current-tag").exists()
+
+
+def test_the_production_compose_file_hands_the_parameter_file_only_to_service_containers() -> None:
+    production = yaml.safe_load((DEPLOY_DIR / "compose.prod.yml").read_text(encoding="utf-8"))
+    services = production["services"]
+
+    for name in ("api", "mcp", "worker-default", "worker-generation", "migrate"):
+        assert services[name]["env_file"] == [{"path": "../.env", "required": True}], name
+    for name in ("worker-render", "proxy", "redis"):
+        assert "env_file" not in services[name], name
+
+
+def test_every_container_stops_within_its_grace_period() -> None:
+    services = yaml.safe_load((DEPLOY_DIR / "compose.yml").read_text(encoding="utf-8"))["services"]
+    graceful = {
+        "worker-default": ("60s", "--shutdown-graceful-timeout=45"),
+        "worker-generation": ("5m", "--shutdown-graceful-timeout=280"),
+        "worker-render": ("10m", "--shutdown-graceful-timeout=570"),
+    }
+
+    for name in ("api", "mcp"):
+        assert services[name]["stop_grace_period"] == "30s"
+        command = services[name]["command"]
+        assert command[command.index("--timeout-graceful-shutdown") + 1] == "20"
+    for name, (grace, flag) in graceful.items():
+        assert services[name]["stop_grace_period"] == grace
+        assert flag in services[name]["command"]

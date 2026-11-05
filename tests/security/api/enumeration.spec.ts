@@ -31,10 +31,9 @@ for (const path of ["/v1/auth/register", "/v1/auth/otp/request", "/v1/auth/passw
     await new Promise((resolve) => setTimeout(resolve, 61000));
     const responses = [];
     for (const api of [existing, absent]) {
-      const body = path.endsWith("register")
-        ? { name: "API test", email: api.email, password: api.password }
-        : { identifier: api.email };
-      const response = await api.send("POST", path, body);
+      const response = path.endsWith("register")
+        ? await api.register()
+        : await api.send("POST", path, { identifier: api.email });
       expect(response.status()).toBe(202);
       const value = (await response.json()) as Record<string, unknown>;
       expect(Object.keys(value).sort()).toEqual([

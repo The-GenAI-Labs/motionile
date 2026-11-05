@@ -55,7 +55,13 @@ test("an unverified password sign-in completes contact verification", async ({ p
   const identifier = email();
   const registered = await page.request.post(`${authOrigin}/v1/auth/register`, {
     headers: { Origin: authOrigin, "X-Turnstile-Token": "fake-pass" },
-    data: { name: "Unverified user", email: identifier, password },
+    data: {
+      name: "Unverified user",
+      email: identifier,
+      password,
+      acceptedTermsVersion: "2026-11-04",
+      acceptedPrivacyVersion: "2026-11-04",
+    },
   });
   expect(registered.status()).toBe(202);
   const originalCode = await inboxCode(page, identifier, "verify_contact");

@@ -1,11 +1,8 @@
-import type { zCatalogTopicResponse } from "@motionile/api-contract";
 import type { Route } from "next";
 import Link from "next/link";
-import type { z } from "zod";
 
 import { Badge } from "@/components/ui/badge";
-
-export type CatalogTopic = z.infer<typeof zCatalogTopicResponse>;
+import type { CatalogTopic } from "@/features/catalog/types/catalog.types";
 
 export function TopicCard({ topic, href }: { topic: CatalogTopic; href: string }) {
   return (

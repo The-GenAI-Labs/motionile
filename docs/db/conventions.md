@@ -22,7 +22,7 @@ These conventions apply to every table, migration and query. The full design of 
 - Configuration tables keyed by a stable string that code refers to (`system_settings.key`, `feature_flags.key`, `platform_specs.platform`) use that string as the primary key.
 - One-to-one tables (`credentials`, `credit_wallets`, `user_preferences`, `billing_customers`, `account_credentials`, `skill_embeddings`) use the owner's ID as their primary key.
 - Every mutable table has `created_at` and `updated_at`, both `timestamptz NOT NULL DEFAULT now()`. `updated_at` is maintained by the ORM through `TimestampMixin`.
-- Append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`) have `created_at` only. Application code never updates or deletes their rows; the `forbid_append_only_mutation()` trigger enforces it, allowing only referential actions and the retention job.
+- Append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`, `user_consents`) have `created_at` only. Application code never updates or deletes their rows; the `forbid_append_only_mutation()` trigger enforces it, allowing only referential actions and the retention job.
 - Association tables (`user_roles`, `role_permissions`, `job_skills`, `job_memories`) are insert and delete only and have only a creation timestamp.
 
 ## Soft delete
@@ -76,6 +76,7 @@ The SQLAlchemy metadata in `motionile.core.db` applies this naming convention, a
 
 In models, give check constraints only the `<name>` part (`CheckConstraint(..., name="status")`) and let the convention add the prefix. In migrations, write the full name inside `op.f()` (`name=op.f("ck_orders_status")`) so Alembic does not apply the convention a second time; the integration suite compares the migrated schema with the models and fails on any drift.
 
+- A partial unique index cannot be a constraint, so it is named like an index (`ix_mcp_grants_user_id_client_id`, `ix_products_plan_key_interval_active`), not `uq_`.
 - Every foreign key column is indexed, alone or as the leading column of another index.
 - `ON DELETE` is chosen explicitly for every foreign key:
   - `CASCADE` for owned children.
@@ -96,6 +97,7 @@ In models, give check constraints only the `<name>` part (`CheckConstraint(..., 
   2. Backfill in a task, not in the migration, when the data is large.
   3. Contract in a later pull request: drop what no deployed code reads.
 - Indexes on large existing tables are created `CONCURRENTLY` in their own migration with `autocommit_block()`.
+- Before the first production deploy no table is large, so `0010` creates its performance indexes on `jobs`, `publications`, `publication_targets` and `usage_records` in its own transaction. From launch on, the `CONCURRENTLY` rule applies without exception.
 - Migrations contain no comments and no application imports beyond `motionile.core`.
 - An integration test proves the migration chain upgrades to head and downgrades to base on a fresh container, and checks the created objects against `schema.md`.
 

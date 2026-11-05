@@ -27,3 +27,13 @@ output "metric_namespace" {
   description = "Namespace of the log-based application metrics."
   value       = local.metric_namespace
 }
+
+output "dashboard_name" {
+  description = "CloudWatch dashboard with the API, queue, job, render, billing, spend and MCP signals."
+  value       = aws_cloudwatch_dashboard.overview.dashboard_name
+}
+
+output "budget_name" {
+  description = "Monthly AWS cost budget of the environment."
+  value       = aws_budgets_budget.monthly.name
+}

@@ -83,6 +83,7 @@ DOCUMENTED_INDEXES = {
     "account_credentials": {"ix_account_credentials_key_version"},
     "publications": {
         "ix_publications_user_id_created_at",
+        "ix_publications_user_id_created_at_id",
         "ix_publications_job_id",
         "ix_publications_status_created_at",
         "ix_publications_scheduled_at",
@@ -92,6 +93,7 @@ DOCUMENTED_INDEXES = {
         "ix_publication_targets_platform",
         "ix_publication_targets_rendition_id",
         "ix_publication_targets_status_last_attempt_at",
+        "ix_publication_targets_sweep_updated_at_id",
     },
 }
 PARTIAL_INDEXES = [
@@ -100,6 +102,8 @@ PARTIAL_INDEXES = [
     ("ix_publications_scheduled_at", "status = 'scheduled'"),
     ("ix_publication_targets_status_last_attempt_at", "'uploading'"),
     ("ix_publication_targets_status_last_attempt_at", "'unknown'"),
+    ("ix_publication_targets_sweep_updated_at_id", "'pending'"),
+    ("ix_publication_targets_sweep_updated_at_id", "'unknown'"),
 ]
 EXPECTED_DELETE_ACTIONS = {
     "fk_connected_accounts_user_id_users": "CASCADE",

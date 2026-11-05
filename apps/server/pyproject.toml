@@ -20,6 +20,7 @@ dependencies = [
     "langgraph>=1.1.6",
     "langgraph-checkpoint-postgres>=3.2.0",
     "litellm>=1.106.2",
+    "mcp==2.3.0",
     "orjson>=3.13.0",
     "pgvector>=0.5.1",
     "phonenumbers>=9.0.41",
@@ -33,6 +34,7 @@ dependencies = [
     "python-multipart>=0.0.32",
     "pyyaml>=6.0.3",
     "redis>=8.1.0",
+    "sentry-sdk==2.72.0",
     "sqlalchemy[asyncio]>=2.1.4",
     "structlog>=26.1.0",
     "tinycss2>=1.5.1",
@@ -105,6 +107,7 @@ select = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["motionile", "evals"]
+known-third-party = ["mcp", "mcp_types"]
 
 [tool.pyright]
 include = ["src", "tests", "evals", "migrations", "scripts"]

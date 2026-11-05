@@ -19,6 +19,8 @@ import { isTerminalStatus } from "@/features/generation/schemas/generation.schem
 import { useJobConnection } from "@/features/generation/store/job-ui.store";
 import type { CachedJob, Job } from "@/features/generation/types/generation.types";
 import { jobStatusLabels } from "@/features/library/schemas/library.schema";
+import { FirstRunTip } from "@/features/onboarding/components/first-run-tip";
+import { guideStageForStatus } from "@/features/onboarding/schemas/onboarding.schema";
 import { ApiError } from "@/lib/api/api-error";
 import { formatCredits } from "@/lib/utils/format";
 
@@ -83,6 +85,11 @@ function JobBody({ job }: { job: CachedJob }) {
   );
 }
 
+function GuideTip({ job }: { job: Job }) {
+  const stage = guideStageForStatus(job.status);
+  return stage === null ? null : <FirstRunTip stage={stage} />;
+}
+
 export function JobView({ jobId }: { jobId: string }) {
   const connection = useJobConnection(jobId);
   const query = useJob(jobId, { pollMs: connection === "polling" ? POLL_INTERVAL_MS : false });
@@ -138,6 +145,7 @@ export function JobView({ jobId }: { jobId: string }) {
         }
       />
       <JobSummary job={job} />
+      <GuideTip job={job} />
       <JobBody job={job} />
     </div>
   );

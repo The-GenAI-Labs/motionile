@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID
 
@@ -120,6 +121,33 @@ class UsersRepository:
     async def roles(self, user_id: UUID) -> list[str]:
         query = select(Role.key).join(UserRole, UserRole.role_id == Role.id).where(UserRole.user_id == user_id)
         return list(await self.session.scalars(query.order_by(Role.key)))
+
+    async def roles_by_user(self, user_ids: Collection[UUID]) -> dict[UUID, list[str]]:
+        if not user_ids:
+            return {}
+        query = (
+            select(UserRole.user_id, Role.key)
+            .join(Role, Role.id == UserRole.role_id)
+            .where(UserRole.user_id.in_(list(user_ids)))
+            .order_by(UserRole.user_id, Role.key)
+        )
+        roles: dict[UUID, list[str]] = {user_id: [] for user_id in user_ids}
+        for user_id, key in (await self.session.execute(query)).all():
+            roles[user_id].append(key)
+        return roles
+
+    async def primary_contacts_by_user(self, user_ids: Collection[UUID]) -> dict[UUID, str]:
+        if not user_ids:
+            return {}
+        query = (
+            select(UserContact.user_id, UserContact.value)
+            .where(UserContact.user_id.in_(list(user_ids)), UserContact.is_primary.is_(True))
+            .order_by(UserContact.user_id, UserContact.id)
+        )
+        primary: dict[UUID, str] = {}
+        for user_id, value in (await self.session.execute(query)).all():
+            primary.setdefault(user_id, str(value))
+        return primary
 
     async def active_role_count(self, role_key: str) -> int:
         query = (

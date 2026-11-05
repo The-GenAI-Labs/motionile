@@ -8,6 +8,9 @@ import { authErrorMessage } from "@/features/auth/errors";
 import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
 import { CreditsCard } from "@/features/credits/components/credits-card";
 import { RecentVideos } from "@/features/library/components/recent-videos";
+import { FirstRunGuide } from "@/features/onboarding/components/first-run-guide";
+import { WelcomeCreditsBanner } from "@/features/onboarding/components/welcome-credits-banner";
+import { AccountNotices } from "@/features/users/components/account-notices";
 
 export function DashboardWelcome() {
   const user = useCurrentUser();
@@ -28,6 +31,9 @@ export function DashboardWelcome() {
         }
       />
       {user.error ? <p role="alert">{authErrorMessage(user.error)}</p> : null}
+      <AccountNotices />
+      <WelcomeCreditsBanner />
+      <FirstRunGuide />
       <div className="grid gap-4 md:grid-cols-2">
         <RecentVideos />
         <CreditsCard />

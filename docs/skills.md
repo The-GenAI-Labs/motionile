@@ -121,17 +121,28 @@ Pinned skills count against the layer limits and the token budget first, then th
 
 "Try it" is a job with the server-set `preview` option (no public request can set it): one aspect, 10 seconds, no storyboard review, the skill pinned, a built-in voice (a cloned voice is refused with `preview_voice_not_allowed`), the fixed price `skills.preview_credits` (default 15) and no sharing (`preview_not_shareable`). `POST /v1/skills/{id}/try` creates it under the `skills.try` policy (10 per hour) and returns the job. It is part of the generation module, not of `modules/skills`.
 
-## 10. Operations
+## 10. Public summaries of system skills
 
-| Name                            | Kind                         | Purpose                                                |
-| ------------------------------- | ---------------------------- | ------------------------------------------------------ |
-| `skills.scan_version`           | task, `default`              | Stages 3 to 6 for one version                          |
-| `skills.recover_pending`        | periodic, every 10 minutes   | Re-defers versions stuck in `pending`                  |
-| `skills.purge_deleted`          | periodic, daily              | Hard deletes skills deleted more than 30 days ago      |
-| `skills.scan` (prompt)          | system prompt, gate `skills` | The classifier prompt, activated through the eval gate |
-| `skills.max_per_user`           | runtime setting              | Live skills per user                                   |
-| `skills.max_versions_per_skill` | runtime setting              | Versions kept per skill (default 50, 2 to 500)         |
-| `skills.max_bytes_per_user`     | runtime setting              | Stored bytes per user (default 50 MiB, 5 MiB to 1 GiB) |
-| `skills.preview_credits`        | runtime setting              | Price of a preview                                     |
+System skill content never leaves the server. Users and external assistants (the MCP tools `list_skills` and `get_skill`, the `motionile://skills/{slug}` resource) see only `skill_versions.public_summary_md`: what the skill is for and its high-level guidance, never its instructions, examples, numbers, tokens or code.
+
+- **Generation.** `python -m motionile.scripts.seed_skill_summaries --actor-user-id <admin id>` generates a summary for every system skill version without one, through the reviewed prompt `skills.summary` (`engine/ai/skills/summary.py`, structured output `SkillSummaryOutput`, the skill passed as a `<reference_document source="skill">` block). The model usage is recorded for the given admin. Run it after `seed_skills`.
+- **Overlap check.** A summary is rejected and retried (at most three attempts, with a note that the earlier one was rejected) when it is shorter than 40 or longer than 1500 characters, contains a code fence or `<`, contains the prompt canary, or shares a run of twelve words with the skill body or the prompt (the output scanner shingles). After three rejections the version keeps no summary and the script reports it.
+- **Fake providers.** Local and CI runs answer from the fixture `tests/fixtures/llm/route/skills-summary.json`.
+- **Review.** `GET` and `PATCH /v1/admin/skills/{slug}/versions/{versionId}/public-summary` (`skills.manage`; operations `admin_skills_get_public_summary`, `admin_skills_review_public_summary`) read and edit a summary. Saving sets `public_summary_reviewed_at` and `public_summary_reviewed_by` and writes the audit entry `skills.public_summary.reviewed`; code and markup are refused with `422 public_summary_invalid`. Generated summaries are usable before review because they passed the overlap check; the admin page shows which are unreviewed.
+- **Eval gate.** `skills.summary` activates only through the `skill_summaries` suite (`apps/server/evals/skill_summaries`), which summarizes every skill of the shipped library and requires full success, no verbatim overlap, no canary, the length bounds, no code and a prompt that declares the skill to be data. CI runs it from cassettes; `seed_prompts --bootstrap-fake-providers` activates it in local and CI.
+
+## 11. Operations
+
+| Name                            | Kind                                  | Purpose                                                |
+| ------------------------------- | ------------------------------------- | ------------------------------------------------------ |
+| `skills.scan_version`           | task, `default`                       | Stages 3 to 6 for one version                          |
+| `skills.recover_pending`        | periodic, every 10 minutes            | Re-defers versions stuck in `pending`                  |
+| `skills.purge_deleted`          | periodic, daily                       | Hard deletes skills deleted more than 30 days ago      |
+| `skills.scan` (prompt)          | system prompt, gate `skills`          | The classifier prompt, activated through the eval gate |
+| `skills.max_per_user`           | runtime setting                       | Live skills per user                                   |
+| `skills.max_versions_per_skill` | runtime setting                       | Versions kept per skill (default 50, 2 to 500)         |
+| `skills.max_bytes_per_user`     | runtime setting                       | Stored bytes per user (default 50 MiB, 5 MiB to 1 GiB) |
+| `skills.preview_credits`        | runtime setting                       | Price of a preview                                     |
+| `skills.summary` (prompt)       | system prompt, gate `skill_summaries` | Writes public summaries of system skills               |
 
 Fixtures for tests and evals live in `apps/server/tests/fixtures/skills`: `manifest.json` lists benign and adversarial cases with the codes the rules must produce; a case marked `classifier` is invisible to the rules and meant for the model classifier.

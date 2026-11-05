@@ -412,3 +412,72 @@ stateDiagram-v2
 - Approving writes the final `content`, clears `embedding` and `model` when the content changed, and queues the embedding task; recall ignores a memory whose `embedding` is null until the task finishes.
 - Editing an `active` memory changes `content` only and never its status. Deleting a memory removes the row and its `job_memories` records.
 - A user with `memory_enabled = false` gets no new proposals and no recall; existing rows keep their status.
+
+## `integration_usage.status`
+
+```mermaid
+stateDiagram-v2
+    [*] --> reserved: spending tool reserved credits
+    reserved --> committed: job completed or publication targets published
+    reserved --> released: rejected, failed, cancelled or nothing published
+    committed --> [*]
+    released --> [*]
+```
+
+- The row is written in the transaction that reserves the credits and follows the reservation of its job or publication: `committed` records `charged` (at most `credits`), `released` counts nothing toward the daily limit.
+- Every transition is a conditional update `WHERE status = 'reserved'`; a repeated commit or release changes nothing.
+
+## `mcp_grants` and `mcp_refresh_tokens` lifecycle
+
+`mcp_grants` has no status column; its state follows from `revoked_at` and `expires_at`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> live: user approves on the consent page
+    live --> live: re-consent updates scopes, limit and expires_at and revokes the old refresh tokens
+    live --> revoked: user, admin, client, reuse_detected, client_blocked, user_suspended or user_deleted
+    live --> expired: expires_at passed (90 days)
+    expired --> live: re-consent to the same client
+    revoked --> [*]
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> active: code exchange or rotation
+    active --> rotated: used once at the token endpoint
+    rotated --> rotated: reuse within 10 seconds is rejected without revocation
+    rotated --> revoked: reuse after 10 seconds revokes the whole grant
+    active --> revoked: grant revoked or re-consented
+    active --> expired: idle_expires_at or absolute_expires_at passed
+```
+
+- Revocation is a conditional update `WHERE revoked_at IS NULL` on the grant plus `revoked_at` on every token of the grant, in one transaction. The Redis deny key for the grant is written before the commit, so the MCP server refuses its access tokens on the next request.
+- A successor token keeps the grant's `absolute_expires_at` and gets `idle_expires_at = min(now + 30 days, absolute_expires_at)`.
+- Only one grant per user and client may be unrevoked (`ix_mcp_grants_user_id_client_id`), so an expired, unrevoked grant is reused by the next consent.
+
+## `content_reports.status`
+
+```mermaid
+stateDiagram-v2
+    [*] --> open: reported by a user or flagged by the job-velocity detector
+    open --> actioned: share link disabled, owner suspended, voice disabled or limits applied
+    open --> dismissed: no action needed
+    actioned --> [*]
+    dismissed --> [*]
+```
+
+- `handled_at` and `handled_by` are set in the update that leaves `open`; `action` is set exactly when the report is `actioned` and `resolution` holds the admin's note.
+- Closing a report is a conditional update `WHERE status = 'open'`, so two admins cannot act on the same report twice. Every closing is audited and the owner is notified with the reason code.
+
+## `contact_messages.status`
+
+```mermaid
+stateDiagram-v2
+    [*] --> new: submitted through the contact form
+    new --> handled: an admin replied or resolved it
+    new --> spam: an admin marked it as spam
+    handled --> [*]
+    spam --> [*]
+```
+
+- `handled_at` and `handled_by` are set in the update that leaves `new`.

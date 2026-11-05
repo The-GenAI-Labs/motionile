@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/shared/page-header";
 import { CreateVideoForm } from "@/features/generation/components/create-video-form";
 import { QUERY_MAX_CHARS } from "@/features/generation/schemas/generation.schema";
+import { FirstRunTip } from "@/features/onboarding/components/first-run-tip";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 export const metadata = buildMetadata({
@@ -30,6 +31,7 @@ export default async function CreatePage({ searchParams }: CreatePageProps) {
         title="Create a video"
         description="Pick a topic or ask your own question. You see the credit cost before anything is spent."
       />
+      <FirstRunTip stage="create" />
       <CreateVideoForm topicReference={topic} initialQuery={query} />
     </div>
   );

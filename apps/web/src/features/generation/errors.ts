@@ -1,5 +1,6 @@
 import { authErrorMessage } from "@/features/auth/errors";
 import { ApiError } from "@/lib/api/api-error";
+import { formatDateTime } from "@/lib/utils/format";
 
 export const generationErrorMessages: Readonly<Record<string, string>> = {
   insufficient_credits: "You do not have enough credits for this video.",
@@ -41,6 +42,55 @@ export const generationErrorMessages: Readonly<Record<string, string>> = {
   idempotency_request_in_progress:
     "Your previous attempt is still being processed. Try again in a moment.",
   idempotency_key_reused: "This request was already used. Start the action again.",
+  account_limited:
+    "New videos are paused on this account for a while because of unusual activity. Videos you already made stay available. Contact support if you think this is a mistake.",
+  generation_paused:
+    "Motionile reached its capacity for today, so new videos are paused. Videos that are already running will finish. Try again later.",
+  daily_job_limit_reached:
+    "You started the most videos allowed in one day. You can start more tomorrow.",
+  daily_credit_limit_reached:
+    "This video would take you over the credits you can spend in one day. You can spend more tomorrow.",
+  share_blocked:
+    "A moderator disabled the public link of this video, so it cannot be shared again until the review is lifted. Contact support if you think this is a mistake.",
+};
+
+const extensionTime = (error: ApiError, key: string): string | null => {
+  const value = error.extensions[key];
+  if (typeof value !== "string" || Number.isNaN(Date.parse(value))) {
+    return null;
+  }
+  return formatDateTime(value);
+};
+
+const admissionMessage = (normalized: ApiError): string | null => {
+  if (normalized.code === "account_limited") {
+    const until = extensionTime(normalized, "limitedUntil");
+    return until === null
+      ? null
+      : `New videos are paused on this account until ${until} because of unusual activity. Videos you already made stay available. Contact support if you think this is a mistake.`;
+  }
+  if (normalized.code === "generation_paused") {
+    const resumes = extensionTime(normalized, "resumesAt");
+    return resumes === null
+      ? null
+      : `Motionile reached its capacity for today, so new videos are paused. Videos that are already running will finish. Try again after ${resumes}.`;
+  }
+  if (normalized.code === "daily_job_limit_reached") {
+    const resets = extensionTime(normalized, "resetsAt");
+    return resets === null
+      ? null
+      : `You started the most videos allowed in one day. You can start more after ${resets}.`;
+  }
+  if (normalized.code === "daily_credit_limit_reached") {
+    const resets = extensionTime(normalized, "resetsAt");
+    const remaining = normalized.extensions["remaining"];
+    const left =
+      typeof remaining === "number" ? ` You have ${String(remaining)} credits left today.` : "";
+    return resets === null
+      ? null
+      : `This video would take you over the credits you can spend in one day.${left} You can spend more after ${resets}.`;
+  }
+  return null;
 };
 
 export const pinnedSkillReasonMessages: Readonly<Record<string, string>> = {
@@ -151,6 +201,10 @@ export const generationErrorMessage = (error: unknown): string => {
     return typeof shortfall === "number" && shortfall > 0
       ? `You need ${String(shortfall)} more credits for this video.`
       : (generationErrorMessages["insufficient_credits"] ?? "");
+  }
+  const admission = admissionMessage(normalized);
+  if (admission !== null) {
+    return admission;
   }
   if (normalized.code === "too_many_active_jobs") {
     const limit = normalized.extensions["limit"];

@@ -1,0 +1,3 @@
+{"version":1,"namespace":"mcp","case":"tool-get-video","entries":[
+{"request_hash":"cb96f5bc1e36cebd6f418476188be2b4efaf327d41b187c28ba5b4f40aa7451c","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":994,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

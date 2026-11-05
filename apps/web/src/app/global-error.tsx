@@ -7,7 +7,8 @@ import { GeistSans } from "geist/font/sans";
 import Link from "next/link";
 
 import { StatusPage } from "@/components/shared/status-page";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { useReportError } from "@/lib/error-tracking/use-report-error";
 
 interface GlobalErrorProps {
   error: Error & { digest?: string };
@@ -15,6 +16,7 @@ interface GlobalErrorProps {
 }
 
 export default function GlobalError({ error, reset }: GlobalErrorProps) {
+  useReportError(error);
   return (
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <head>
@@ -28,16 +30,18 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
           description="Motionile hit an unexpected error while loading this page. Please try again."
           actions={
             <>
-              <Button
+              <button
+                type="button"
+                className={buttonVariants()}
                 onClick={() => {
                   reset();
                 }}
               >
                 Try again
-              </Button>
-              <Button asChild variant="outline">
-                <Link href="/">Back to home</Link>
-              </Button>
+              </button>
+              <Link href="/" className={buttonVariants({ variant: "outline" })}>
+                Back to home
+              </Link>
             </>
           }
         />

@@ -62,6 +62,39 @@ Use this for data loss or corruption caused by a bad migration, a bug or a manua
 
 To undo the restore, run instant restore again with **From another branch** and select `<branch>_old_<timestamp>`.
 
+### With RDS instead of Neon
+
+When the environment runs with `enable_rds = true`, RDS keeps automated backups and transaction logs for `rds_backup_retention_days` (staging 7, production 14) and can restore to any second inside that window, normally up to about five minutes before now. A point-in-time restore always creates a **new** instance; the old one stays untouched with deletion protection on.
+
+1. Find the newest restorable time and pick the target `<RESTORE_TIME>` (UTC, `YYYY-MM-DDTHH:MM:SSZ`):
+
+   ```bash
+   aws rds describe-db-instances --region ap-south-1 --db-instance-identifier motionile-<ENV> \
+     --query 'DBInstances[0].[LatestRestorableTime,BackupRetentionPeriod]' --output text
+   ```
+
+2. Stop the workers (step 2 above), then restore into a new instance with the same subnet group, security group and parameter group:
+
+   ```bash
+   aws rds restore-db-instance-to-point-in-time --region ap-south-1 \
+     --source-db-instance-identifier motionile-<ENV> \
+     --target-db-instance-identifier motionile-<ENV>-restore-<YYYYMMDDHHMM> \
+     --restore-time <RESTORE_TIME> \
+     --db-subnet-group-name motionile-<ENV> \
+     --vpc-security-group-ids "$(aws rds describe-db-instances --region ap-south-1 --db-instance-identifier motionile-<ENV> --query 'DBInstances[0].VpcSecurityGroups[0].VpcSecurityGroupId' --output text)" \
+     --db-parameter-group-name motionile-<ENV>-postgres17 \
+     --deletion-protection
+   aws rds wait db-instance-available --region ap-south-1 --db-instance-identifier motionile-<ENV>-restore-<YYYYMMDDHHMM>
+   ```
+
+   Expected result: the wait returns after roughly 10 to 30 minutes depending on size. Note the time it took.
+
+3. Point the application at the restored instance: update `DATABASE_URL` and `DATABASE_DIRECT_URL` with `infra/scripts/put-parameters.sh` to the new endpoint (`aws rds describe-db-instances --db-instance-identifier motionile-<ENV>-restore-<YYYYMMDDHHMM> --query 'DBInstances[0].Endpoint.Address' --output text`), then redeploy the current tag (see [secrets-rotation.md](secrets-rotation.md#redeploy-with-the-current-tag)) and verify with step 5 above.
+
+4. Bring OpenTofu back in line afterwards: either rename the instances (`aws rds modify-db-instance --db-instance-identifier ... --new-db-instance-identifier ... --apply-immediately`) so the restored one carries `motionile-<ENV>`, or import it into state. Run `tofu plan` and read it before any apply; never let a plan replace the database.
+
+5. `pg_stat_statements` is preloaded by the parameter group; after the first boot of a new instance run `CREATE EXTENSION IF NOT EXISTS pg_stat_statements;` once as the master user if it is missing.
+
 ## 2. Restore Redis from the backup bucket
 
 `restore-redis.sh` stops `api`, `mcp`, `worker-default`, `worker-generation`, `worker-render` and `redis`, replaces `/srv/motionile/data/redis` with the backup, and starts everything with `--wait`. The API returns `502` from Caddy while it runs, usually under a minute. Everything written to Redis after the backup time is lost.
@@ -296,3 +329,33 @@ Run once per quarter on staging, and once a year on production for the Postgres 
 | Alarm path: `set-alarm-state` test email received                                                          | Time sent and time received                                                                  |
 
 Close the drill with the measured recovery times and any runbook step that did not match reality; fix the runbook in the same week.
+
+## 7. Recovery targets
+
+These are the targets the launch is planned against. The drill in section 8 measures each one; if a measured time misses its target, fix the process (or change the target with the reason) before go-live.
+
+| Component                                   | RPO (data that may be lost)                                                    | RTO (time to service restored) | Why this target                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Postgres (Neon point-in-time restore)       | 5 minutes                                                                      | 1 hour                         | Neon restores from WAL history to any second inside the history window; the hour is spent finding the timestamp, verifying and redeploying. |
+| Postgres (RDS point-in-time restore)        | 5 minutes                                                                      | 1 hour                         | RDS restores up to `LatestRestorableTime`, normally within five minutes of now; creating the new instance takes 10 to 30 minutes.           |
+| Redis (AOF on the data volume)              | 1 second (`appendfsync everysec`) while the volume is intact; 24 hours from S3 | 30 minutes                     | Redis holds only short-lived state; the daily S3 copy covers the loss of the volume.                                                        |
+| Media objects (S3 versioning)               | 0 for overwrites and deletions inside 30 days                                  | 15 minutes                     | Every version is kept; a restore is one API call per key.                                                                                   |
+| Data volume (EBS snapshots)                 | 24 hours                                                                       | 2 hours                        | One snapshot per day; restoring means creating a volume, attaching and mounting it.                                                         |
+| Whole instance (new instance from OpenTofu) | 24 hours for the data volume, nothing for Postgres and media                   | 4 hours                        | cloud-init rebuilds the host; the data volume comes from the newest snapshot; the stateless containers come from ECR.                       |
+
+## 8. Launch restore drill
+
+Run every row on staging before go-live, then the Postgres row once on production in a maintenance window. Measure from the first command to the verification passing. Fill in the table; the go-live checklist links here.
+
+1. **Postgres point-in-time restore.** Neon: section 1 into a **new branch** (`neon-setup.md` "Point-in-time restore", option "restore into a new branch") from 15 minutes ago, connect with `psql`, compare `SELECT count(*) FROM jobs` with the root branch, delete the branch. RDS: section 1, "With RDS instead of Neon", steps 1 and 2 only, then `psql` against the restored instance, then `aws rds delete-db-instance --db-instance-identifier motionile-<ENV>-restore-<...> --skip-final-snapshot` after turning its deletion protection off.
+2. **Redis restore.** Section 2 with `latest`: record `DBSIZE` before and after and the minutes the API returned `502`.
+3. **Versioned S3 object.** Section 4 with a test object: `aws s3 cp` a small file to `tmp/drill/restore.txt`, overwrite it with different content, restore the first version, `head-object` shows the first size.
+4. **EBS snapshot.** Section 3, steps 1 to 6 and 8: create a volume from the newest snapshot, attach, mount read-only, list `/mnt/restore/redis`, detach and delete.
+
+| Date                   | Environment | Drill                                                        | Target RPO | Measured RPO | Target RTO | Measured RTO | Who | Notes |
+| ---------------------- | ----------- | ------------------------------------------------------------ | ---------- | ------------ | ---------- | ------------ | --- | ----- |
+| not yet run on staging | staging     | Postgres point-in-time restore                               | 5 min      |              | 1 h        |              |     |       |
+| not yet run on staging | staging     | Redis restore from S3                                        | 24 h       |              | 30 min     |              |     |       |
+| not yet run on staging | staging     | Versioned S3 object restore                                  | 0          |              | 15 min     |              |     |       |
+| not yet run on staging | staging     | EBS snapshot restore                                         | 24 h       |              | 2 h        |              |     |       |
+| not yet run            | production  | Postgres point-in-time restore into a new branch or instance | 5 min      |              | 1 h        |              |     |       |

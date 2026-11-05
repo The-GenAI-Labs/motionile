@@ -60,6 +60,16 @@ class Job(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Index("ix_jobs_topic_id", "topic_id"),
         Index("ix_jobs_parent_job_id", "parent_job_id"),
         Index("ix_jobs_render_id", "render_id"),
+        Index("ix_jobs_user_id_status_created_at_id", "user_id", "status", "created_at", "id"),
+        Index("ix_jobs_created_at_id", "created_at", "id"),
+        Index("ix_jobs_status_created_at_id", "status", "created_at", "id"),
+        Index("ix_jobs_completed_at", "completed_at", postgresql_where=text("completed_at IS NOT NULL")),
+        Index(
+            "ix_jobs_in_flight_id",
+            "id",
+            postgresql_where=text("status NOT IN ('completed', 'failed', 'cancelled', 'awaiting_approval')"),
+        ),
+        Index("ix_jobs_awaiting_approval_id", "id", postgresql_where=text("status = 'awaiting_approval'")),
     )
 
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
@@ -172,8 +182,14 @@ class ShareLink(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UniqueConstraint("slug", name="uq_share_links_slug"),
         CheckConstraint("slug ~ '^[A-Za-z0-9_-]{10,32}$'", name="slug_format"),
         CheckConstraint("view_count >= 0", name="view_count_non_negative"),
+        CheckConstraint("(blocked_at IS NULL) = (block_reason IS NULL)", name="block_consistent"),
+        CheckConstraint(
+            "block_reason IS NULL OR char_length(block_reason) BETWEEN 1 AND 500", name="block_reason_length"
+        ),
+        CheckConstraint("blocked_by IS NULL OR blocked_at IS NOT NULL", name="blocked_by_consistent"),
         Index("ix_share_links_job_id", "job_id"),
         Index("ix_share_links_rendition_id", "rendition_id"),
+        Index("ix_share_links_blocked_by", "blocked_by"),
     )
 
     job_id: Mapped[UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"))
@@ -183,6 +199,9 @@ class ShareLink(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     expires_at: Mapped[datetime | None]
     view_count: Mapped[int] = mapped_column(BigInteger, server_default="0")
     revoked_at: Mapped[datetime | None]
+    blocked_at: Mapped[datetime | None]
+    blocked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    block_reason: Mapped[str | None]
 
 
 class JobFeedback(UUIDPrimaryKeyMixin, TimestampMixin, Base):

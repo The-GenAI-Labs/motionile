@@ -35,6 +35,9 @@ locals {
       ECR_REGISTRY                  = module.registry.registry
       CLOUDWATCH_LOG_GROUP          = module.observability.log_group_name
       SES_CONFIGURATION_SET         = module.email.configuration_set_name
+      SES_NOTIFICATIONS_TOPIC_ARN   = module.email.feedback_topic_arn
+      METRICS_EMF_ENABLED           = "true"
+      MCP_RESOURCE_URL              = "https://${local.mcp_domain}/mcp"
       EMAIL_FROM_DOMAIN             = var.domain
       DATABASE_STATEMENT_CACHE_SIZE = tostring(var.database_statement_cache_size)
     },
@@ -78,19 +81,25 @@ module "storage" {
 module "observability" {
   source = "../observability"
 
-  name               = local.name
-  environment        = var.environment
-  alert_email        = var.alert_email
-  log_retention_days = var.log_retention_days
-  instance_id        = module.compute.instance_id
+  name                      = local.name
+  environment               = var.environment
+  alert_email               = var.alert_email
+  log_retention_days        = var.log_retention_days
+  instance_id               = module.compute.instance_id
+  runbook_base_url          = var.runbook_base_url
+  monthly_budget_usd        = var.monthly_budget_usd
+  budget_email              = coalesce(var.budget_email, var.alert_email)
+  llm_daily_spend_alarm_usd = var.llm_daily_spend_alarm_usd
 }
 
 module "email" {
   source = "../email"
 
-  name        = local.name
-  domain      = var.domain
-  kms_key_arn = module.observability.kms_key_arn
+  name                     = local.name
+  domain                   = var.domain
+  kms_key_arn              = module.observability.kms_key_arn
+  feedback_webhook_url     = "https://${local.api_domain}/v1/webhooks/ses"
+  feedback_webhook_enabled = var.ses_feedback_webhook_enabled
 }
 
 module "secrets" {
@@ -122,6 +131,7 @@ module "compute" {
   parameter_path                  = module.secrets.path
   cloudwatch_agent_parameter_name = module.observability.agent_config_parameter_name
   alert_topic_arn                 = module.observability.alert_topic_arn
+  alarm_runbook_url               = "${var.runbook_base_url}/alarms.md#instance-recovery"
   systemd_units                   = local.systemd_units
 }
 
@@ -190,6 +200,7 @@ module "database" {
   instance_class            = var.rds_instance_class
   multi_az                  = var.rds_multi_az
   allocated_storage_gb      = var.rds_allocated_storage_gb
+  backup_retention_days     = var.rds_backup_retention_days
 }
 
 resource "aws_ssm_parameter" "infra" {

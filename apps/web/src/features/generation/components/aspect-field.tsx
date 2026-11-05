@@ -1,5 +1,7 @@
 "use client";
 
+import { SquareCheckIcon, SquareIcon } from "lucide-react";
+
 import { aspectChoices } from "@/features/generation/schemas/generation.schema";
 import type { Aspect } from "@/features/generation/types/generation.types";
 
@@ -39,14 +41,18 @@ export function AspectField({ value, allowed, onChange, error }: AspectFieldProp
                 key={choice.value}
                 type="button"
                 aria-pressed={pressed}
-                aria-label={`${choice.label} ${choice.description.toLowerCase()}`}
                 onClick={() => {
                   toggle(choice.value);
                 }}
-                className="inline-flex h-10 items-center gap-2 rounded-md border bg-surface px-4 font-mono text-sm transition-colors outline-none hover:bg-elevated focus-visible:ring-[3px] focus-visible:ring-ring aria-pressed:border-ring aria-pressed:bg-elevated"
+                className="inline-flex h-10 items-center gap-2 rounded-md border bg-surface px-4 text-sm transition-colors outline-none hover:bg-elevated focus-visible:ring-[3px] focus-visible:ring-ring aria-pressed:border-ring aria-pressed:bg-elevated"
               >
-                <span aria-hidden="true">{pressed ? "On" : "Off"}</span>
-                {choice.label}
+                {pressed ? (
+                  <SquareCheckIcon aria-hidden="true" className="size-4 shrink-0" />
+                ) : (
+                  <SquareIcon aria-hidden="true" className="size-4 shrink-0" />
+                )}
+                <span className="font-mono">{choice.label}</span>{" "}
+                <span className="text-subtle-foreground">{choice.description.toLowerCase()}</span>
               </button>
             );
           })}

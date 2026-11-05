@@ -68,6 +68,17 @@ describe("DataTable", () => {
     expect(region).toHaveAttribute("tabindex", "0");
   });
 
+  it("scrolls only in the focusable region, never in an unfocusable inner container", () => {
+    const { container } = render(
+      <DataTable caption="Sources" columns={columns} data={[]} getRowId={(video) => video.id} />,
+    );
+
+    expect(container.querySelector("[data-slot=table-container]")).toBeNull();
+    expect(screen.getByRole("region", { name: "Sources" })).toContainElement(
+      screen.getByRole("table", { name: "Sources" }),
+    );
+  });
+
   it("renders only the visible window of a long list", () => {
     render(
       <DataTable

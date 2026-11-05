@@ -33,6 +33,20 @@ export type AccountDeletionConfirmRequest = {
 };
 
 /**
+ * AccountLimitView
+ */
+export type AccountLimitView = {
+    /**
+     * Limiteduntil
+     */
+    limitedUntil: string | null;
+    /**
+     * Userid
+     */
+    userId: string;
+};
+
+/**
  * AccountLimitsView
  */
 export type AccountLimitsView = {
@@ -241,6 +255,74 @@ export type AdminCatalogTreeResponse = {
      * Topics
      */
     topics: Array<CatalogTopicResponse>;
+};
+
+/**
+ * AdminClientPage
+ */
+export type AdminClientPage = {
+    /**
+     * Items
+     */
+    items: Array<AdminClientView>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * AdminClientView
+ */
+export type AdminClientView = {
+    /**
+     * Blockreason
+     */
+    blockReason: string | null;
+    /**
+     * Blockedat
+     */
+    blockedAt: string | null;
+    /**
+     * Clientid
+     */
+    clientId: string;
+    /**
+     * Clienturi
+     */
+    clientUri: string | null;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Lastusedat
+     */
+    lastUsedAt: string | null;
+    /**
+     * Livegrants
+     */
+    liveGrants: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Redirecturis
+     */
+    redirectUris: Array<string>;
+    registrationType: RegistrationTypeName;
+    tokenEndpointAuthMethod: AuthMethodName;
+    /**
+     * Verified
+     */
+    verified: boolean;
 };
 
 /**
@@ -1243,6 +1325,120 @@ export type AdminRefundResponse = {
 };
 
 /**
+ * AdminReportDetail
+ */
+export type AdminReportDetail = {
+    action: ReportAction | null;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Details
+     */
+    details: string | null;
+    /**
+     * Handledat
+     */
+    handledAt: string | null;
+    /**
+     * Handledby
+     */
+    handledBy: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Jobid
+     */
+    jobId: string | null;
+    owner: OwnerSummaryView | null;
+    reason: ReportReason;
+    /**
+     * Reporteremail
+     */
+    reporterEmail: string | null;
+    /**
+     * Reporterid
+     */
+    reporterId: string | null;
+    /**
+     * Resolution
+     */
+    resolution: string | null;
+    share: ShareSubjectView | null;
+    /**
+     * Sharelinkid
+     */
+    shareLinkId: string | null;
+    /**
+     * Source
+     */
+    source: 'user' | 'system';
+    status: ReportStatus;
+    subjectType: SubjectType;
+    /**
+     * Subjectuserid
+     */
+    subjectUserId: string;
+};
+
+/**
+ * AdminReportPage
+ */
+export type AdminReportPage = {
+    /**
+     * Items
+     */
+    items: Array<AdminReportSummary>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * AdminReportSummary
+ */
+export type AdminReportSummary = {
+    action: ReportAction | null;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Handledat
+     */
+    handledAt: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Jobid
+     */
+    jobId: string | null;
+    reason: ReportReason;
+    /**
+     * Sharelinkid
+     */
+    shareLinkId: string | null;
+    /**
+     * Source
+     */
+    source: 'user' | 'system';
+    status: ReportStatus;
+    subjectType: SubjectType;
+    /**
+     * Subjectuserid
+     */
+    subjectUserId: string;
+};
+
+/**
  * AdminRunPageResponse
  */
 export type AdminRunPageResponse = {
@@ -1715,6 +1911,12 @@ export type AdminUserDetailResponse = {
      */
     avatarUrl: string | null;
     /**
+     * Consentrequired
+     *
+     * True when the user must accept the current terms or privacy policy
+     */
+    consentRequired: boolean;
+    /**
      * Contacts
      */
     contacts: Array<UserContactResponse>;
@@ -1734,6 +1936,12 @@ export type AdminUserDetailResponse = {
      * Name
      */
     name: string | null;
+    /**
+     * Notices
+     *
+     * Account notices the web app shows: email_suppressed, consent_required
+     */
+    notices: Array<ProfileNotice>;
     /**
      * Recentaudit
      */
@@ -2006,6 +2214,114 @@ export type AnalyticsResponse = {
      * Verifiedratio
      */
     verifiedRatio: number;
+    /**
+     * Version
+     *
+     * Release version of the running API
+     */
+    version: string;
+};
+
+/**
+ * ApiKeyCreateRequest
+ */
+export type ApiKeyCreateRequest = {
+    dailyCreditLimit?: DailyCreditLimit | null;
+    /**
+     * Expiresat
+     */
+    expiresAt?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    scopes: ScopeList;
+};
+
+/**
+ * ApiKeyCreatedView
+ */
+export type ApiKeyCreatedView = {
+    apiKey: ApiKeyView;
+    /**
+     * Key
+     *
+     * The full key. It is shown only in this response.
+     */
+    key: string;
+};
+
+/**
+ * ApiKeyPage
+ */
+export type ApiKeyPage = {
+    /**
+     * Items
+     */
+    items: Array<ApiKeyView>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * ApiKeyView
+ */
+export type ApiKeyView = {
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Dailycreditlimit
+     *
+     * Null means the default daily limit applies
+     */
+    dailyCreditLimit: number | null;
+    /**
+     * Expired
+     */
+    expired: boolean;
+    /**
+     * Expiresat
+     */
+    expiresAt: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Lastusedat
+     */
+    lastUsedAt: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Prefix
+     */
+    prefix: string;
+    /**
+     * Scopes
+     */
+    scopes: Array<string>;
+};
+
+/**
+ * ApplyLimitsRequest
+ */
+export type ApplyLimitsRequest = {
+    /**
+     * Hours
+     *
+     * Defaults to abuse.auto_limit_hours
+     */
+    hours?: number | null;
+    resolution?: Resolution | null;
 };
 
 /**
@@ -2174,6 +2490,74 @@ export type AuditListResponse = {
     nextCursor?: string | null;
 };
 
+export type AuthMethodName = 'none' | 'client_secret_post' | 'client_secret_basic';
+
+/**
+ * AuthorizationServerMetadata
+ */
+export type AuthorizationServerMetadata = {
+    /**
+     * Authorization Endpoint
+     */
+    authorization_endpoint: string;
+    /**
+     * Authorization Response Iss Parameter Supported
+     */
+    authorization_response_iss_parameter_supported: boolean;
+    /**
+     * Client Id Metadata Document Supported
+     */
+    client_id_metadata_document_supported: boolean;
+    /**
+     * Code Challenge Methods Supported
+     */
+    code_challenge_methods_supported: Array<string>;
+    /**
+     * Grant Types Supported
+     */
+    grant_types_supported: Array<string>;
+    /**
+     * Issuer
+     */
+    issuer: string;
+    /**
+     * Registration Endpoint
+     */
+    registration_endpoint: string;
+    /**
+     * Response Modes Supported
+     */
+    response_modes_supported: Array<string>;
+    /**
+     * Response Types Supported
+     */
+    response_types_supported: Array<string>;
+    /**
+     * Revocation Endpoint
+     */
+    revocation_endpoint: string;
+    /**
+     * Revocation Endpoint Auth Methods Supported
+     */
+    revocation_endpoint_auth_methods_supported: Array<string>;
+    /**
+     * Scopes Supported
+     */
+    scopes_supported: Array<string>;
+    /**
+     * Service Documentation
+     */
+    service_documentation: string;
+    /**
+     * Token Endpoint
+     */
+    token_endpoint: string;
+    /**
+     * Token Endpoint Auth Methods Supported
+     */
+    token_endpoint_auth_methods_supported: Array<string>;
+};
+
 /**
  * AvatarResponse
  */
@@ -2223,6 +2607,8 @@ export type BedMusicTrackView = {
      */
     title: string;
 };
+
+export type Body = string;
 
 /**
  * Body_admin_music_upload_music_track
@@ -2921,6 +3307,78 @@ export type ClawbackPreviewResponse = {
 };
 
 /**
+ * ClientBlockRequest
+ */
+export type ClientBlockRequest = {
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
+ * ClientRegistrationResponse
+ */
+export type ClientRegistrationResponse = {
+    /**
+     * Application Type
+     */
+    application_type?: string | null;
+    /**
+     * Client Id
+     */
+    client_id: string;
+    /**
+     * Client Id Issued At
+     */
+    client_id_issued_at: number;
+    /**
+     * Client Name
+     */
+    client_name: string;
+    /**
+     * Client Secret
+     */
+    client_secret?: string | null;
+    /**
+     * Client Secret Expires At
+     */
+    client_secret_expires_at?: number | null;
+    /**
+     * Client Uri
+     */
+    client_uri?: string | null;
+    /**
+     * Grant Types
+     */
+    grant_types: Array<string>;
+    /**
+     * Logo Uri
+     */
+    logo_uri?: string | null;
+    /**
+     * Redirect Uris
+     */
+    redirect_uris: Array<string>;
+    /**
+     * Response Types
+     */
+    response_types: Array<string>;
+    /**
+     * Software Id
+     */
+    software_id?: string | null;
+    /**
+     * Software Version
+     */
+    software_version?: string | null;
+    /**
+     * Token Endpoint Auth Method
+     */
+    token_endpoint_auth_method: string;
+};
+
+/**
  * CloneAttemptView
  */
 export type CloneAttemptView = {
@@ -3067,6 +3525,34 @@ export type CodeRequest = {
 export type Comment = string;
 
 /**
+ * ConfirmationResultView
+ */
+export type ConfirmationResultView = {
+    /**
+     * Errorcode
+     */
+    errorCode?: string | null;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Result
+     */
+    result?: {
+        [key: string]: JsonValue;
+    } | null;
+    /**
+     * Status
+     */
+    status: 'done' | 'failed';
+    /**
+     * Tool
+     */
+    tool: string;
+};
+
+/**
  * ConnectWithKeyRequest
  */
 export type ConnectWithKeyRequest = {
@@ -3085,6 +3571,87 @@ export type ConnectWithKeyRequest = {
 export type ConnectionKind = 'oauth' | 'api_key';
 
 /**
+ * ConsentAcceptRequest
+ */
+export type ConsentAcceptRequest = {
+    privacyVersion: LegalVersion;
+    termsVersion: LegalVersion;
+};
+
+/**
+ * ConsentApproveRequest
+ */
+export type ConsentApproveRequest = {
+    dailyCreditLimit: DailyCreditLimit;
+    scopes: ScopeList;
+};
+
+/**
+ * ConsentClientView
+ */
+export type ConsentClientView = {
+    /**
+     * Clienthost
+     *
+     * Host of the client ID when it is a metadata document URL
+     */
+    clientHost: string | null;
+    /**
+     * Clientid
+     */
+    clientId: string;
+    /**
+     * Clienturi
+     */
+    clientUri: string | null;
+    /**
+     * Localhostonly
+     *
+     * True when the client only redirects to this device
+     */
+    localhostOnly: boolean;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Redirecthost
+     */
+    redirectHost: string;
+    /**
+     * Redirecturi
+     */
+    redirectUri: string;
+    registrationType: RegistrationTypeName;
+    /**
+     * Verified
+     */
+    verified: boolean;
+};
+
+/**
+ * ConsentRecordView
+ */
+export type ConsentRecordView = {
+    /**
+     * Acceptedat
+     */
+    acceptedAt: string;
+    /**
+     * Context
+     */
+    context: 'registration' | 'oauth_registration' | 'reacceptance';
+    /**
+     * Document
+     */
+    document: 'terms' | 'privacy';
+    /**
+     * Version
+     */
+    version: string;
+};
+
+/**
  * ConsentRecordingView
  */
 export type ConsentRecordingView = {
@@ -3096,6 +3663,59 @@ export type ConsentRecordingView = {
      * Sizebytes
      */
     sizeBytes: number;
+};
+
+/**
+ * ConsentRedirectView
+ */
+export type ConsentRedirectView = {
+    /**
+     * Redirecturl
+     */
+    redirectUrl: string;
+};
+
+/**
+ * ConsentRequestView
+ */
+export type ConsentRequestView = {
+    client: ConsentClientView;
+    dailyCreditLimit: DailyLimitBounds;
+    existingGrant: ExistingGrantView | null;
+    /**
+     * Expiresat
+     */
+    expiresAt: string;
+    /**
+     * Requestid
+     */
+    requestId: string;
+    /**
+     * Scopes
+     */
+    scopes: Array<ScopeView>;
+};
+
+/**
+ * ConsentStatusResponse
+ */
+export type ConsentStatusResponse = {
+    /**
+     * Accepted
+     */
+    accepted: Array<ConsentRecordView>;
+    /**
+     * Privacyversion
+     */
+    privacyVersion: string;
+    /**
+     * Required
+     */
+    required: boolean;
+    /**
+     * Termsversion
+     */
+    termsVersion: string;
 };
 
 /**
@@ -3135,6 +3755,131 @@ export type ContactChallengeResponse = {
 };
 
 /**
+ * ContactCreateRequest
+ */
+export type ContactCreateRequest = {
+    body: Body;
+    /**
+     * Email
+     */
+    email: string;
+    name: Name;
+    subject: Subject;
+};
+
+/**
+ * ContactMessageDetail
+ */
+export type ContactMessageDetail = {
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Handledat
+     */
+    handledAt: string | null;
+    /**
+     * Handledby
+     */
+    handledBy: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Ip
+     */
+    ip: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    status: ContactStatus;
+    /**
+     * Subject
+     */
+    subject: string;
+    /**
+     * Useragent
+     */
+    userAgent: string | null;
+    /**
+     * Userid
+     */
+    userId: string | null;
+};
+
+/**
+ * ContactMessagePage
+ */
+export type ContactMessagePage = {
+    /**
+     * Items
+     */
+    items: Array<ContactMessageSummary>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * ContactMessageSummary
+ */
+export type ContactMessageSummary = {
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Handledat
+     */
+    handledAt: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    status: ContactStatus;
+    /**
+     * Subject
+     */
+    subject: string;
+    /**
+     * Userid
+     */
+    userId: string | null;
+};
+
+/**
+ * ContactReceipt
+ */
+export type ContactReceipt = {
+    /**
+     * Status
+     */
+    status?: 'received';
+};
+
+/**
  * ContactResponse
  */
 export type ContactResponse = {
@@ -3154,6 +3899,18 @@ export type ContactResponse = {
      * Verified
      */
     verified: boolean;
+};
+
+export type ContactStatus = 'new' | 'handled' | 'spam';
+
+/**
+ * ContactStatusRequest
+ */
+export type ContactStatusRequest = {
+    /**
+     * Status
+     */
+    status: 'handled' | 'spam';
 };
 
 /**
@@ -3515,6 +4272,32 @@ export type CursorPageCatalogTopicResponse = {
 };
 
 /**
+ * CustomRenderView
+ */
+export type CustomRenderView = {
+    /**
+     * Autorepair
+     */
+    autoRepair: boolean;
+};
+
+export type DailyCreditLimit = number;
+
+/**
+ * DailyLimitBounds
+ */
+export type DailyLimitBounds = {
+    /**
+     * Default
+     */
+    default: number;
+    /**
+     * Maximum
+     */
+    maximum: number;
+};
+
+/**
  * DailyUsageListResponse
  */
 export type DailyUsageListResponse = {
@@ -3638,6 +4421,8 @@ export type DeletionStatusView = {
  * DependencyStatus
  */
 export type DependencyStatus = 'ok' | 'unavailable';
+
+export type Details = string;
 
 /**
  * DiffView
@@ -3881,6 +4666,28 @@ export type EvaluatedFlagsResponse = {
     flags: {
         [key: string]: boolean;
     };
+};
+
+/**
+ * ExistingGrantView
+ */
+export type ExistingGrantView = {
+    /**
+     * Connectedat
+     */
+    connectedAt: string;
+    /**
+     * Dailycreditlimit
+     */
+    dailyCreditLimit: number;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Scopes
+     */
+    scopes: Array<string>;
 };
 
 /**
@@ -4331,6 +5138,75 @@ export type GoldenSceneView = {
 };
 
 /**
+ * GrantPage
+ */
+export type GrantPage = {
+    /**
+     * Items
+     */
+    items: Array<GrantView>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * GrantUpdateRequest
+ */
+export type GrantUpdateRequest = {
+    dailyCreditLimit: DailyCreditLimit;
+};
+
+/**
+ * GrantView
+ */
+export type GrantView = {
+    /**
+     * Clienthost
+     */
+    clientHost: string | null;
+    /**
+     * Clientid
+     */
+    clientId: string;
+    /**
+     * Clientname
+     */
+    clientName: string;
+    /**
+     * Connectedat
+     */
+    connectedAt: string;
+    /**
+     * Dailycreditlimit
+     */
+    dailyCreditLimit: number;
+    /**
+     * Expiresat
+     */
+    expiresAt: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Lastusedat
+     */
+    lastUsedAt: string | null;
+    /**
+     * Scopes
+     */
+    scopes: Array<string>;
+    /**
+     * Verified
+     */
+    verified: boolean;
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -4600,6 +5476,7 @@ export type JobDetailView = {
      * Usedsources
      */
     usedSources: Array<UsedSourceView>;
+    validationReport?: JobValidationView | null;
     webSearch: WebSearchSummaryView;
 };
 
@@ -4628,7 +5505,7 @@ export type JobOptionsOverrides = {
      */
     showSourcesCard?: boolean | null;
     sourceIds?: SourceIdList | null;
-    style?: Slug | null;
+    style?: MotionileEngineAiJobOptionsSlug | null;
     /**
      * Subtitles
      */
@@ -4665,7 +5542,7 @@ export type JobOptionsRequest = {
      */
     showSourcesCard?: boolean;
     sourceIds?: SourceIdList;
-    style?: Slug | null;
+    style?: MotionileEngineAiJobOptionsSlug | null;
     /**
      * Subtitles
      */
@@ -4689,6 +5566,7 @@ export type JobOptionsView = {
      * Burninsubtitles
      */
     burnInSubtitles: boolean;
+    customRender?: CustomRenderView | null;
     /**
      * Durationseconds
      */
@@ -4763,6 +5641,28 @@ export type JobSource = 'catalog' | 'query' | 'mcp';
  * JobStatus
  */
 export type JobStatus = 'queued' | 'planning' | 'awaiting_approval' | 'voicing' | 'generating' | 'validating' | 'rendering' | 'completed' | 'failed' | 'cancelled';
+
+/**
+ * JobValidationView
+ */
+export type JobValidationView = {
+    /**
+     * Errors
+     */
+    errors: number;
+    /**
+     * Issues
+     */
+    issues: Array<MotionileModulesGenerationSchemasValidationIssueView>;
+    /**
+     * Valid
+     */
+    valid: boolean;
+    /**
+     * Warnings
+     */
+    warnings: number;
+};
 
 /**
  * JobView
@@ -4921,6 +5821,8 @@ export type LedgerReasonName = 'purchase' | 'subscription_grant' | 'promo_grant'
 
 export type LedgerRefTypeName = 'payment' | 'refund' | 'reservation' | 'lot' | 'admin' | 'promo';
 
+export type LegalVersion = string;
+
 /**
  * LibraryItem
  */
@@ -4999,6 +5901,12 @@ export type LivenessResponse = {
      * Status
      */
     status: 'ok';
+    /**
+     * Version
+     *
+     * Release version of the running process
+     */
+    version: string;
 };
 
 /**
@@ -5012,6 +5920,46 @@ export type LoginRequest = {
 };
 
 export type LotSourceName = 'purchase' | 'subscription' | 'admin' | 'promo';
+
+/**
+ * ManualClientCreateRequest
+ */
+export type ManualClientCreateRequest = {
+    /**
+     * Clienturi
+     */
+    clientUri?: string | null;
+    /**
+     * Logouri
+     */
+    logoUri?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Redirecturis
+     */
+    redirectUris: Array<string>;
+    tokenEndpointAuthMethod?: AuthMethodName;
+    /**
+     * Verified
+     */
+    verified?: boolean;
+};
+
+/**
+ * ManualClientCreatedView
+ */
+export type ManualClientCreatedView = {
+    client: AdminClientView;
+    /**
+     * Clientsecret
+     *
+     * Shown only in this response; null for public clients
+     */
+    clientSecret: string | null;
+};
 
 export type MarkdownBody = string;
 
@@ -5287,12 +6235,40 @@ export type MusicUpdateRequest = {
     title?: Title | null;
 };
 
+export type Name = string;
+
 export type Narration = string;
+
+/**
+ * OAuthErrorResponse
+ */
+export type OAuthErrorResponse = {
+    /**
+     * Error
+     */
+    error: string;
+    /**
+     * Error Description
+     */
+    error_description?: string | null;
+};
 
 /**
  * OAuthStartQuery
  */
 export type OAuthStartQuery = {
+    /**
+     * Acceptedprivacyversion
+     *
+     * The privacy version shown on the sign-up page; recorded when an account is created
+     */
+    acceptedPrivacyVersion?: string | null;
+    /**
+     * Acceptedtermsversion
+     *
+     * The terms version shown on the sign-up page; recorded when an account is created
+     */
+    acceptedTermsVersion?: string | null;
     /**
      * Intent
      */
@@ -5423,6 +6399,32 @@ export type OverrideView = {
     versionId: string;
 };
 
+/**
+ * OwnerSummaryView
+ */
+export type OwnerSummaryView = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Limiteduntil
+     */
+    limitedUntil: string | null;
+    /**
+     * Name
+     */
+    name: string | null;
+    /**
+     * Priorreports
+     */
+    priorReports: number;
+    /**
+     * Status
+     */
+    status: string;
+};
+
 export type PaymentStatusName = 'authorized' | 'captured' | 'failed' | 'refunded' | 'partially_refunded';
 
 /**
@@ -5447,6 +6449,32 @@ export type PaymentSubscriptionResponse = {
      */
     productName: string;
     status: SubscriptionStatusName;
+};
+
+/**
+ * PendingConfirmationView
+ */
+export type PendingConfirmationView = {
+    /**
+     * Clientname
+     */
+    clientName: string | null;
+    /**
+     * Expiresat
+     */
+    expiresAt: string;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Tool
+     */
+    tool: string;
 };
 
 /**
@@ -5931,6 +6959,8 @@ export type ProductsResponse = {
     subscriptions: Array<ProductResponse>;
 };
 
+export type ProfileNotice = 'email_suppressed' | 'consent_required';
+
 /**
  * PublicSettingsResponse
  */
@@ -5941,6 +6971,56 @@ export type PublicSettingsResponse = {
     settings: {
         [key: string]: SettingValue;
     };
+};
+
+/**
+ * PublicSummaryUpdateRequest
+ */
+export type PublicSummaryUpdateRequest = {
+    /**
+     * Summarymd
+     *
+     * Markdown shown to users and external assistants; no code, HTML or examples
+     */
+    summaryMd: string;
+};
+
+/**
+ * PublicSummaryView
+ */
+export type PublicSummaryView = {
+    /**
+     * Reviewed
+     */
+    reviewed: boolean;
+    /**
+     * Reviewedat
+     */
+    reviewedAt: string | null;
+    /**
+     * Reviewedby
+     */
+    reviewedBy: string | null;
+    /**
+     * Skillid
+     */
+    skillId: string;
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Summarymd
+     */
+    summaryMd: string | null;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Versionid
+     */
+    versionId: string;
 };
 
 /**
@@ -6278,6 +7358,18 @@ export type RegenerateRequest = {
  */
 export type RegisterRequest = {
     /**
+     * Acceptedprivacyversion
+     *
+     * The privacy policy version the user accepted
+     */
+    acceptedPrivacyVersion: string;
+    /**
+     * Acceptedtermsversion
+     *
+     * The terms of service version the user accepted
+     */
+    acceptedTermsVersion: string;
+    /**
      * Email
      */
     email?: string | null;
@@ -6290,6 +7382,8 @@ export type RegisterRequest = {
      */
     phone?: string | null;
 };
+
+export type RegistrationTypeName = 'dynamic' | 'metadata_document' | 'manual';
 
 /**
  * RenderBedView
@@ -6526,6 +7620,47 @@ export type ReorderItem = {
     version: number;
 };
 
+export type ReportAction = 'share_link_disabled' | 'owner_suspended' | 'voice_disabled' | 'limits_applied';
+
+/**
+ * ReportActionRequest
+ */
+export type ReportActionRequest = {
+    resolution?: Resolution | null;
+};
+
+/**
+ * ReportCreateRequest
+ */
+export type ReportCreateRequest = {
+    details?: Details | null;
+    /**
+     * Email
+     *
+     * Optional address for a follow-up
+     */
+    email?: string | null;
+    reason: UserReportReason;
+    /**
+     * The slug of the shared video, the last part of its /v/<slug> link
+     */
+    shareSlug: MotionileModulesModerationSchemasSlug;
+};
+
+export type ReportReason = UserReportReason | 'job_velocity';
+
+/**
+ * ReportReceipt
+ */
+export type ReportReceipt = {
+    /**
+     * Status
+     */
+    status?: 'received';
+};
+
+export type ReportStatus = 'open' | 'actioned' | 'dismissed';
+
 /**
  * ReseedView
  */
@@ -6557,6 +7692,8 @@ export type ResetPasswordRequest = {
      */
     code: string;
 };
+
+export type Resolution = string;
 
 /**
  * RevenueAnalyticsResponse
@@ -6653,6 +7790,13 @@ export type RevisionView = {
      * Sceneids
      */
     sceneIds: Array<string>;
+};
+
+/**
+ * RevocationResponse
+ */
+export type RevocationResponse = {
+    [key: string]: unknown;
 };
 
 /**
@@ -6782,6 +7926,40 @@ export type SceneCitationsView = {
 
 export type SceneIdentifier = string;
 
+export type ScopeList = Array<ScopeName>;
+
+export type ScopeName = 'catalog:read' | 'skills:read' | 'videos:read' | 'videos:create' | 'videos:manage' | 'credits:read' | 'knowledge:read' | 'knowledge:write' | 'memory:read' | 'memory:write' | 'publishing:read' | 'publishing:write';
+
+/**
+ * ScopeView
+ */
+export type ScopeView = {
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Preselected
+     */
+    preselected: boolean;
+    /**
+     * Scope
+     */
+    scope: string;
+    /**
+     * Spendscredits
+     */
+    spendsCredits: boolean;
+    /**
+     * Writes
+     */
+    writes: boolean;
+};
+
 export type SearchText = string;
 
 /**
@@ -6846,6 +8024,16 @@ export type SelectionView = {
 };
 
 /**
+ * SesWebhookResponse
+ */
+export type SesWebhookResponse = {
+    /**
+     * Outcome
+     */
+    outcome: 'processed' | 'duplicate' | 'confirmed' | 'ignored';
+};
+
+/**
  * SessionResponse
  */
 export type SessionResponse = {
@@ -6879,6 +8067,12 @@ export type SessionResponse = {
  * SessionUser
  */
 export type SessionUser = {
+    /**
+     * Consentrequired
+     *
+     * True when the user must accept the current terms or privacy policy
+     */
+    consentRequired: boolean;
     /**
      * Contacts
      */
@@ -6976,6 +8170,20 @@ export type SettingUpdateRequest = {
 export type SettingValue = boolean | number | string | Array<string>;
 
 /**
+ * ShareBlockView
+ */
+export type ShareBlockView = {
+    /**
+     * Blocked
+     */
+    blocked: boolean;
+    /**
+     * Sharelinkid
+     */
+    shareLinkId: string;
+};
+
+/**
  * ShareCreateRequest
  */
 export type ShareCreateRequest = {
@@ -7019,6 +8227,52 @@ export type ShareLinkView = {
      * Viewcount
      */
     viewCount: number;
+};
+
+/**
+ * ShareSubjectView
+ */
+export type ShareSubjectView = {
+    /**
+     * Blockreason
+     */
+    blockReason: string | null;
+    /**
+     * Blockedat
+     */
+    blockedAt: string | null;
+    /**
+     * Jobid
+     */
+    jobId: string;
+    /**
+     * Jobtitle
+     */
+    jobTitle: string;
+    /**
+     * Revokedat
+     */
+    revokedAt: string | null;
+    /**
+     * Sharelinkid
+     */
+    shareLinkId: string;
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Voiceid
+     */
+    voiceId: string | null;
+    /**
+     * Voiceiscloned
+     */
+    voiceIsCloned: boolean;
 };
 
 /**
@@ -7224,6 +8478,10 @@ export type SkillVersionView = {
      */
     createdAt: string;
     /**
+     * Id
+     */
+    id: string;
+    /**
      * Number
      */
     number: number;
@@ -7265,7 +8523,7 @@ export type SkillView = {
     version: number;
 };
 
-export type Slug = string;
+export type SlugOutput = string;
 
 export type SourceIdList = Array<string>;
 
@@ -7459,7 +8717,7 @@ export type Storyboard = {
      * Scenes
      */
     scenes: Array<StoryboardScene>;
-    styleSkill: Slug;
+    styleSkill: SlugOutput;
     /**
      * Summary
      */
@@ -7575,7 +8833,7 @@ export type StoryboardScene = {
     /**
      * Visualskills
      */
-    visualSkills?: Array<Slug>;
+    visualSkills?: Array<SlugOutput>;
 };
 
 /**
@@ -7668,6 +8926,10 @@ export type SubcategoryDetailResponse = {
     subcategory: CatalogCategoryResponse;
     topics: CursorPageCatalogTopicResponse;
 };
+
+export type Subject = string;
+
+export type SubjectType = 'share_link' | 'voice' | 'account';
 
 /**
  * SubscriptionAnalyticsResponse
@@ -7797,6 +9059,70 @@ export type SubscriptionStatusName = 'created' | 'authenticated' | 'active' | 'p
 export type SuiteName = string;
 
 /**
+ * SuppressionCreateRequest
+ */
+export type SuppressionCreateRequest = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Note
+     */
+    note?: string | null;
+};
+
+/**
+ * SuppressionPage
+ */
+export type SuppressionPage = {
+    /**
+     * Items
+     */
+    items: Array<SuppressionView>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * SuppressionView
+ */
+export type SuppressionView = {
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Createdby
+     */
+    createdBy: string | null;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Reason
+     */
+    reason: 'bounce' | 'complaint' | 'manual';
+    /**
+     * Sourceevent
+     */
+    sourceEvent: string | null;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+};
+
+/**
  * SystemSkillView
  */
 export type SystemSkillView = {
@@ -7923,7 +9249,7 @@ export type TargetValidationView = {
     /**
      * Issues
      */
-    issues: Array<ValidationIssueView>;
+    issues: Array<MotionileModulesPublishingPublicationSchemasValidationIssueView>;
     platform: Platform;
     /**
      * Targetid
@@ -8113,6 +9439,32 @@ export type TikTokCreatorView = {
 export type TimeZoneName = string;
 
 export type Title = string;
+
+/**
+ * TokenResponse
+ */
+export type TokenResponse = {
+    /**
+     * Access Token
+     */
+    access_token: string;
+    /**
+     * Expires In
+     */
+    expires_in: number;
+    /**
+     * Refresh Token
+     */
+    refresh_token: string;
+    /**
+     * Scope
+     */
+    scope: string;
+    /**
+     * Token Type
+     */
+    token_type?: string;
+};
 
 export type Tone = string;
 
@@ -8484,6 +9836,12 @@ export type UsedSourceView = {
  */
 export type UserContactResponse = {
     /**
+     * Deliverable
+     *
+     * False when email to this address bounced or drew a complaint
+     */
+    deliverable: boolean;
+    /**
      * Id
      */
     id: string;
@@ -8592,6 +9950,12 @@ export type UserProfileResponse = {
      */
     avatarUrl: string | null;
     /**
+     * Consentrequired
+     *
+     * True when the user must accept the current terms or privacy policy
+     */
+    consentRequired: boolean;
+    /**
      * Contacts
      */
     contacts: Array<UserContactResponse>;
@@ -8611,6 +9975,12 @@ export type UserProfileResponse = {
      * Name
      */
     name: string | null;
+    /**
+     * Notices
+     *
+     * Account notices the web app shows: email_suppressed, consent_required
+     */
+    notices: Array<ProfileNotice>;
     /**
      * Status
      */
@@ -8632,6 +10002,8 @@ export type UserProfileUpdateRequest = {
 };
 
 export type UserQuery = string;
+
+export type UserReportReason = 'sexual_content' | 'violence' | 'hate_or_harassment' | 'misinformation' | 'copyright' | 'privacy' | 'spam_or_scam' | 'voice_misuse' | 'other';
 
 /**
  * UserRoleMutationRequest
@@ -8900,28 +10272,6 @@ export type ValidationError = {
 };
 
 /**
- * ValidationIssueView
- */
-export type ValidationIssueView = {
-    /**
-     * Code
-     */
-    code: string;
-    /**
-     * Field
-     */
-    field?: string | null;
-    /**
-     * Message
-     */
-    message: string;
-    /**
-     * Severity
-     */
-    severity?: 'error' | 'warning';
-};
-
-/**
  * ValidationReportView
  */
 export type ValidationReportView = {
@@ -8955,7 +10305,7 @@ export type ValidationView = {
     /**
      * Issues
      */
-    issues: Array<ValidationIssueView>;
+    issues: Array<MotionileModulesPublishingPublicationSchemasValidationIssueView>;
     /**
      * Targets
      */
@@ -9302,11 +10652,71 @@ export type WebhookReprocessResponse = {
 
 export type WebhookStatusName = 'received' | 'processing' | 'processed' | 'failed' | 'ignored';
 
+export type MotionileEngineAiJobOptionsSlug = string;
+
 export type MotionileModulesGenerationSchemasInstructions = string;
+
+/**
+ * ValidationIssueView
+ */
+export type MotionileModulesGenerationSchemasValidationIssueView = {
+    /**
+     * Aspect
+     */
+    aspect?: string | null;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Sceneid
+     */
+    sceneId?: string | null;
+    /**
+     * Severity
+     */
+    severity: 'error' | 'warning';
+    /**
+     * Timems
+     */
+    timeMs?: number | null;
+};
 
 export type MotionileModulesKnowledgeSchemasSourceUrl = string;
 
+export type MotionileModulesModerationSchemasSlug = string;
+
 export type MotionileModulesPublishingCaptionsSchemasInstructions = string;
+
+/**
+ * ValidationIssueView
+ */
+export type MotionileModulesPublishingPublicationSchemasValidationIssueView = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Field
+     */
+    field?: string | null;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Severity
+     */
+    severity?: 'error' | 'warning';
+};
 
 export type MotionileModulesPublishingSpecModelSourceUrl = string;
 
@@ -9369,6 +10779,18 @@ export type ProblemDetailsWritable = {
  */
 export type RegisterRequestWritable = {
     /**
+     * Acceptedprivacyversion
+     *
+     * The privacy policy version the user accepted
+     */
+    acceptedPrivacyVersion: string;
+    /**
+     * Acceptedtermsversion
+     *
+     * The terms of service version the user accepted
+     */
+    acceptedTermsVersion: string;
+    /**
      * Email
      */
     email?: string | null;
@@ -9386,6 +10808,8 @@ export type RegisterRequestWritable = {
     phone?: string | null;
 };
 
+export type ReportReasonWritable = UserReportReason | 'job_velocity';
+
 /**
  * ResetPasswordRequest
  */
@@ -9399,6 +10823,15 @@ export type ResetPasswordRequestWritable = {
      */
     newPassword: string;
 };
+
+/**
+ * RevocationResponse
+ */
+export type RevocationResponseWritable = {
+    [key: string]: unknown;
+};
+
+export type ScopeListWritable = Array<ScopeName>;
 
 export type TargetSettingsWritable = {
     [key: string]: JsonValue;
@@ -9438,6 +10871,22 @@ export type VerificationProblemWritable = {
      */
     title: string;
 };
+
+export type OauthReadAuthorizationServerMetadataData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/.well-known/oauth-authorization-server';
+};
+
+export type OauthReadAuthorizationServerMetadataResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthorizationServerMetadata;
+};
+
+export type OauthReadAuthorizationServerMetadataResponse = OauthReadAuthorizationServerMetadataResponses[keyof OauthReadAuthorizationServerMetadataResponses];
 
 export type HealthLiveData = {
     body?: never;
@@ -12392,6 +13841,361 @@ export type PlatformUpdateFlagResponses = {
 
 export type PlatformUpdateFlagResponse = PlatformUpdateFlagResponses[keyof PlatformUpdateFlagResponses];
 
+export type AdminIntegrationsListClientsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Query
+         */
+        query?: string | null;
+        /**
+         * Registrationtype
+         */
+        registrationType?: RegistrationTypeName | null;
+        /**
+         * Verified
+         */
+        verified?: boolean | null;
+        /**
+         * Blocked
+         */
+        blocked?: boolean | null;
+    };
+    url: '/v1/admin/integrations/clients';
+};
+
+export type AdminIntegrationsListClientsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminIntegrationsListClientsError = AdminIntegrationsListClientsErrors[keyof AdminIntegrationsListClientsErrors];
+
+export type AdminIntegrationsListClientsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminClientPage;
+};
+
+export type AdminIntegrationsListClientsResponse = AdminIntegrationsListClientsResponses[keyof AdminIntegrationsListClientsResponses];
+
+export type AdminIntegrationsCreateClientData = {
+    body: ManualClientCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/integrations/clients';
+};
+
+export type AdminIntegrationsCreateClientErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminIntegrationsCreateClientError = AdminIntegrationsCreateClientErrors[keyof AdminIntegrationsCreateClientErrors];
+
+export type AdminIntegrationsCreateClientResponses = {
+    /**
+     * Successful Response
+     */
+    201: ManualClientCreatedView;
+};
+
+export type AdminIntegrationsCreateClientResponse = AdminIntegrationsCreateClientResponses[keyof AdminIntegrationsCreateClientResponses];
+
+export type AdminIntegrationsBlockClientData = {
+    body: ClientBlockRequest;
+    path: {
+        /**
+         * Client Pk
+         */
+        client_pk: string;
+    };
+    query?: never;
+    url: '/v1/admin/integrations/clients/{client_pk}/block';
+};
+
+export type AdminIntegrationsBlockClientErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminIntegrationsBlockClientError = AdminIntegrationsBlockClientErrors[keyof AdminIntegrationsBlockClientErrors];
+
+export type AdminIntegrationsBlockClientResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminClientView;
+};
+
+export type AdminIntegrationsBlockClientResponse = AdminIntegrationsBlockClientResponses[keyof AdminIntegrationsBlockClientResponses];
+
+export type AdminIntegrationsUnblockClientData = {
+    body?: never;
+    path: {
+        /**
+         * Client Pk
+         */
+        client_pk: string;
+    };
+    query?: never;
+    url: '/v1/admin/integrations/clients/{client_pk}/unblock';
+};
+
+export type AdminIntegrationsUnblockClientErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminIntegrationsUnblockClientError = AdminIntegrationsUnblockClientErrors[keyof AdminIntegrationsUnblockClientErrors];
+
+export type AdminIntegrationsUnblockClientResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminClientView;
+};
+
+export type AdminIntegrationsUnblockClientResponse = AdminIntegrationsUnblockClientResponses[keyof AdminIntegrationsUnblockClientResponses];
+
+export type AdminIntegrationsUnverifyClientData = {
+    body?: never;
+    path: {
+        /**
+         * Client Pk
+         */
+        client_pk: string;
+    };
+    query?: never;
+    url: '/v1/admin/integrations/clients/{client_pk}/unverify';
+};
+
+export type AdminIntegrationsUnverifyClientErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminIntegrationsUnverifyClientError = AdminIntegrationsUnverifyClientErrors[keyof AdminIntegrationsUnverifyClientErrors];
+
+export type AdminIntegrationsUnverifyClientResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminClientView;
+};
+
+export type AdminIntegrationsUnverifyClientResponse = AdminIntegrationsUnverifyClientResponses[keyof AdminIntegrationsUnverifyClientResponses];
+
+export type AdminIntegrationsVerifyClientData = {
+    body?: never;
+    path: {
+        /**
+         * Client Pk
+         */
+        client_pk: string;
+    };
+    query?: never;
+    url: '/v1/admin/integrations/clients/{client_pk}/verify';
+};
+
+export type AdminIntegrationsVerifyClientErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminIntegrationsVerifyClientError = AdminIntegrationsVerifyClientErrors[keyof AdminIntegrationsVerifyClientErrors];
+
+export type AdminIntegrationsVerifyClientResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminClientView;
+};
+
+export type AdminIntegrationsVerifyClientResponse = AdminIntegrationsVerifyClientResponses[keyof AdminIntegrationsVerifyClientResponses];
+
 export type AdminJobsListAdminJobsData = {
     body?: never;
     path?: never;
@@ -12519,6 +14323,474 @@ export type AdminJobsGetAdminJobResponses = {
 };
 
 export type AdminJobsGetAdminJobResponse = AdminJobsGetAdminJobResponses[keyof AdminJobsGetAdminJobResponses];
+
+export type AdminModerationListReportsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Status
+         */
+        status?: ReportStatus | null;
+        /**
+         * Reason
+         */
+        reason?: ReportReasonWritable | null;
+    };
+    url: '/v1/admin/moderation/reports';
+};
+
+export type AdminModerationListReportsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminModerationListReportsError = AdminModerationListReportsErrors[keyof AdminModerationListReportsErrors];
+
+export type AdminModerationListReportsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminReportPage;
+};
+
+export type AdminModerationListReportsResponse = AdminModerationListReportsResponses[keyof AdminModerationListReportsResponses];
+
+export type AdminModerationGetReportData = {
+    body?: never;
+    path: {
+        /**
+         * Report Id
+         */
+        report_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/moderation/reports/{report_id}';
+};
+
+export type AdminModerationGetReportErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminModerationGetReportError = AdminModerationGetReportErrors[keyof AdminModerationGetReportErrors];
+
+export type AdminModerationGetReportResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminReportDetail;
+};
+
+export type AdminModerationGetReportResponse = AdminModerationGetReportResponses[keyof AdminModerationGetReportResponses];
+
+export type AdminModerationApplyLimitsData = {
+    /**
+     * Body
+     */
+    body?: ApplyLimitsRequest | null;
+    path: {
+        /**
+         * Report Id
+         */
+        report_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/moderation/reports/{report_id}/apply-limits';
+};
+
+export type AdminModerationApplyLimitsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminModerationApplyLimitsError = AdminModerationApplyLimitsErrors[keyof AdminModerationApplyLimitsErrors];
+
+export type AdminModerationApplyLimitsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminReportDetail;
+};
+
+export type AdminModerationApplyLimitsResponse = AdminModerationApplyLimitsResponses[keyof AdminModerationApplyLimitsResponses];
+
+export type AdminModerationDisableShareLinkData = {
+    /**
+     * Body
+     */
+    body?: ReportActionRequest | null;
+    path: {
+        /**
+         * Report Id
+         */
+        report_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/moderation/reports/{report_id}/disable-share-link';
+};
+
+export type AdminModerationDisableShareLinkErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminModerationDisableShareLinkError = AdminModerationDisableShareLinkErrors[keyof AdminModerationDisableShareLinkErrors];
+
+export type AdminModerationDisableShareLinkResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminReportDetail;
+};
+
+export type AdminModerationDisableShareLinkResponse = AdminModerationDisableShareLinkResponses[keyof AdminModerationDisableShareLinkResponses];
+
+export type AdminModerationDismissReportData = {
+    /**
+     * Body
+     */
+    body?: ReportActionRequest | null;
+    path: {
+        /**
+         * Report Id
+         */
+        report_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/moderation/reports/{report_id}/dismiss';
+};
+
+export type AdminModerationDismissReportErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminModerationDismissReportError = AdminModerationDismissReportErrors[keyof AdminModerationDismissReportErrors];
+
+export type AdminModerationDismissReportResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminReportDetail;
+};
+
+export type AdminModerationDismissReportResponse = AdminModerationDismissReportResponses[keyof AdminModerationDismissReportResponses];
+
+export type AdminModerationSuspendOwnerData = {
+    /**
+     * Body
+     */
+    body?: ReportActionRequest | null;
+    path: {
+        /**
+         * Report Id
+         */
+        report_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/moderation/reports/{report_id}/suspend-owner';
+};
+
+export type AdminModerationSuspendOwnerErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminModerationSuspendOwnerError = AdminModerationSuspendOwnerErrors[keyof AdminModerationSuspendOwnerErrors];
+
+export type AdminModerationSuspendOwnerResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminReportDetail;
+};
+
+export type AdminModerationSuspendOwnerResponse = AdminModerationSuspendOwnerResponses[keyof AdminModerationSuspendOwnerResponses];
+
+export type AdminModerationUnblockShareLinkData = {
+    body?: never;
+    path: {
+        /**
+         * Share Link Id
+         */
+        share_link_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/moderation/share-links/{share_link_id}/unblock';
+};
+
+export type AdminModerationUnblockShareLinkErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminModerationUnblockShareLinkError = AdminModerationUnblockShareLinkErrors[keyof AdminModerationUnblockShareLinkErrors];
+
+export type AdminModerationUnblockShareLinkResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShareBlockView;
+};
+
+export type AdminModerationUnblockShareLinkResponse = AdminModerationUnblockShareLinkResponses[keyof AdminModerationUnblockShareLinkResponses];
+
+export type AdminModerationLiftLimitsData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/moderation/users/{user_id}/lift-limits';
+};
+
+export type AdminModerationLiftLimitsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminModerationLiftLimitsError = AdminModerationLiftLimitsErrors[keyof AdminModerationLiftLimitsErrors];
+
+export type AdminModerationLiftLimitsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AccountLimitView;
+};
+
+export type AdminModerationLiftLimitsResponse = AdminModerationLiftLimitsResponses[keyof AdminModerationLiftLimitsResponses];
 
 export type AdminMusicListMusicTracksData = {
     body?: never;
@@ -14760,6 +17032,453 @@ export type AdminSkillsGetSystemSkillResponses = {
 
 export type AdminSkillsGetSystemSkillResponse = AdminSkillsGetSystemSkillResponses[keyof AdminSkillsGetSystemSkillResponses];
 
+export type AdminSkillsGetPublicSummaryData = {
+    body?: never;
+    path: {
+        /**
+         * Slug
+         */
+        slug: string;
+        /**
+         * Version Id
+         */
+        version_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/skills/{slug}/versions/{version_id}/public-summary';
+};
+
+export type AdminSkillsGetPublicSummaryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSkillsGetPublicSummaryError = AdminSkillsGetPublicSummaryErrors[keyof AdminSkillsGetPublicSummaryErrors];
+
+export type AdminSkillsGetPublicSummaryResponses = {
+    /**
+     * Successful Response
+     */
+    200: PublicSummaryView;
+};
+
+export type AdminSkillsGetPublicSummaryResponse = AdminSkillsGetPublicSummaryResponses[keyof AdminSkillsGetPublicSummaryResponses];
+
+export type AdminSkillsReviewPublicSummaryData = {
+    body: PublicSummaryUpdateRequest;
+    path: {
+        /**
+         * Slug
+         */
+        slug: string;
+        /**
+         * Version Id
+         */
+        version_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/skills/{slug}/versions/{version_id}/public-summary';
+};
+
+export type AdminSkillsReviewPublicSummaryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSkillsReviewPublicSummaryError = AdminSkillsReviewPublicSummaryErrors[keyof AdminSkillsReviewPublicSummaryErrors];
+
+export type AdminSkillsReviewPublicSummaryResponses = {
+    /**
+     * Successful Response
+     */
+    200: PublicSummaryView;
+};
+
+export type AdminSkillsReviewPublicSummaryResponse = AdminSkillsReviewPublicSummaryResponses[keyof AdminSkillsReviewPublicSummaryResponses];
+
+export type AdminSupportListContactMessagesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Status
+         */
+        status?: ContactStatus | null;
+    };
+    url: '/v1/admin/support/messages';
+};
+
+export type AdminSupportListContactMessagesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSupportListContactMessagesError = AdminSupportListContactMessagesErrors[keyof AdminSupportListContactMessagesErrors];
+
+export type AdminSupportListContactMessagesResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContactMessagePage;
+};
+
+export type AdminSupportListContactMessagesResponse = AdminSupportListContactMessagesResponses[keyof AdminSupportListContactMessagesResponses];
+
+export type AdminSupportGetContactMessageData = {
+    body?: never;
+    path: {
+        /**
+         * Message Id
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/support/messages/{message_id}';
+};
+
+export type AdminSupportGetContactMessageErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSupportGetContactMessageError = AdminSupportGetContactMessageErrors[keyof AdminSupportGetContactMessageErrors];
+
+export type AdminSupportGetContactMessageResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContactMessageDetail;
+};
+
+export type AdminSupportGetContactMessageResponse = AdminSupportGetContactMessageResponses[keyof AdminSupportGetContactMessageResponses];
+
+export type AdminSupportMarkContactMessageData = {
+    body: ContactStatusRequest;
+    path: {
+        /**
+         * Message Id
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/support/messages/{message_id}/status';
+};
+
+export type AdminSupportMarkContactMessageErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSupportMarkContactMessageError = AdminSupportMarkContactMessageErrors[keyof AdminSupportMarkContactMessageErrors];
+
+export type AdminSupportMarkContactMessageResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContactMessageDetail;
+};
+
+export type AdminSupportMarkContactMessageResponse = AdminSupportMarkContactMessageResponses[keyof AdminSupportMarkContactMessageResponses];
+
+export type AdminSupportListSuppressionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Search
+         */
+        search?: string | null;
+    };
+    url: '/v1/admin/support/suppressions';
+};
+
+export type AdminSupportListSuppressionsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSupportListSuppressionsError = AdminSupportListSuppressionsErrors[keyof AdminSupportListSuppressionsErrors];
+
+export type AdminSupportListSuppressionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SuppressionPage;
+};
+
+export type AdminSupportListSuppressionsResponse = AdminSupportListSuppressionsResponses[keyof AdminSupportListSuppressionsResponses];
+
+export type AdminSupportCreateSuppressionData = {
+    body: SuppressionCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/support/suppressions';
+};
+
+export type AdminSupportCreateSuppressionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSupportCreateSuppressionError = AdminSupportCreateSuppressionErrors[keyof AdminSupportCreateSuppressionErrors];
+
+export type AdminSupportCreateSuppressionResponses = {
+    /**
+     * Successful Response
+     */
+    201: SuppressionView;
+};
+
+export type AdminSupportCreateSuppressionResponse = AdminSupportCreateSuppressionResponses[keyof AdminSupportCreateSuppressionResponses];
+
+export type AdminSupportDeleteSuppressionData = {
+    body?: never;
+    path: {
+        /**
+         * Suppression Id
+         */
+        suppression_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/support/suppressions/{suppression_id}';
+};
+
+export type AdminSupportDeleteSuppressionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSupportDeleteSuppressionError = AdminSupportDeleteSuppressionErrors[keyof AdminSupportDeleteSuppressionErrors];
+
+export type AdminSupportDeleteSuppressionResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AdminSupportDeleteSuppressionResponse = AdminSupportDeleteSuppressionResponses[keyof AdminSupportDeleteSuppressionResponses];
+
 export type AdminUsersAdminUsersData = {
     body?: never;
     path?: never;
@@ -15919,6 +18638,18 @@ export type AuthOauthStartData = {
          * Intent
          */
         intent?: 'login' | 'link';
+        /**
+         * Acceptedtermsversion
+         *
+         * The terms version shown on the sign-up page; recorded when an account is created
+         */
+        acceptedTermsVersion?: string | null;
+        /**
+         * Acceptedprivacyversion
+         *
+         * The privacy version shown on the sign-up page; recorded when an account is created
+         */
+        acceptedPrivacyVersion?: string | null;
     };
     url: '/v1/auth/oauth/{provider}/start';
 };
@@ -17562,6 +20293,51 @@ export type CatalogCatalogTreeResponses = {
 
 export type CatalogCatalogTreeResponse = CatalogCatalogTreeResponses[keyof CatalogCatalogTreeResponses];
 
+export type SupportCreateContactMessageData = {
+    body: ContactCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/contact';
+};
+
+export type SupportCreateContactMessageErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type SupportCreateContactMessageError = SupportCreateContactMessageErrors[keyof SupportCreateContactMessageErrors];
+
+export type SupportCreateContactMessageResponses = {
+    /**
+     * Successful Response
+     */
+    202: ContactReceipt;
+};
+
+export type SupportCreateContactMessageResponse = SupportCreateContactMessageResponses[keyof SupportCreateContactMessageResponses];
+
 export type CreditsLedgerData = {
     body?: never;
     path?: never;
@@ -17765,6 +20541,325 @@ export type PlatformEvaluatedFlagsResponses = {
 };
 
 export type PlatformEvaluatedFlagsResponse = PlatformEvaluatedFlagsResponses[keyof PlatformEvaluatedFlagsResponses];
+
+export type IntegrationsListApiKeysData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/v1/integrations/api-keys';
+};
+
+export type IntegrationsListApiKeysErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type IntegrationsListApiKeysError = IntegrationsListApiKeysErrors[keyof IntegrationsListApiKeysErrors];
+
+export type IntegrationsListApiKeysResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApiKeyPage;
+};
+
+export type IntegrationsListApiKeysResponse = IntegrationsListApiKeysResponses[keyof IntegrationsListApiKeysResponses];
+
+export type IntegrationsCreateApiKeyData = {
+    body: ApiKeyCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/integrations/api-keys';
+};
+
+export type IntegrationsCreateApiKeyErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type IntegrationsCreateApiKeyError = IntegrationsCreateApiKeyErrors[keyof IntegrationsCreateApiKeyErrors];
+
+export type IntegrationsCreateApiKeyResponses = {
+    /**
+     * Successful Response
+     */
+    201: ApiKeyCreatedView;
+};
+
+export type IntegrationsCreateApiKeyResponse = IntegrationsCreateApiKeyResponses[keyof IntegrationsCreateApiKeyResponses];
+
+export type IntegrationsRevokeApiKeyData = {
+    body?: never;
+    path: {
+        /**
+         * Key Id
+         */
+        key_id: string;
+    };
+    query?: never;
+    url: '/v1/integrations/api-keys/{key_id}';
+};
+
+export type IntegrationsRevokeApiKeyErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type IntegrationsRevokeApiKeyError = IntegrationsRevokeApiKeyErrors[keyof IntegrationsRevokeApiKeyErrors];
+
+export type IntegrationsRevokeApiKeyResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type IntegrationsRevokeApiKeyResponse = IntegrationsRevokeApiKeyResponses[keyof IntegrationsRevokeApiKeyResponses];
+
+export type IntegrationsListGrantsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/v1/integrations/grants';
+};
+
+export type IntegrationsListGrantsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type IntegrationsListGrantsError = IntegrationsListGrantsErrors[keyof IntegrationsListGrantsErrors];
+
+export type IntegrationsListGrantsResponses = {
+    /**
+     * Successful Response
+     */
+    200: GrantPage;
+};
+
+export type IntegrationsListGrantsResponse = IntegrationsListGrantsResponses[keyof IntegrationsListGrantsResponses];
+
+export type IntegrationsRevokeGrantData = {
+    body?: never;
+    path: {
+        /**
+         * Grant Id
+         */
+        grant_id: string;
+    };
+    query?: never;
+    url: '/v1/integrations/grants/{grant_id}';
+};
+
+export type IntegrationsRevokeGrantErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type IntegrationsRevokeGrantError = IntegrationsRevokeGrantErrors[keyof IntegrationsRevokeGrantErrors];
+
+export type IntegrationsRevokeGrantResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type IntegrationsRevokeGrantResponse = IntegrationsRevokeGrantResponses[keyof IntegrationsRevokeGrantResponses];
+
+export type IntegrationsUpdateGrantData = {
+    body: GrantUpdateRequest;
+    path: {
+        /**
+         * Grant Id
+         */
+        grant_id: string;
+    };
+    query?: never;
+    url: '/v1/integrations/grants/{grant_id}';
+};
+
+export type IntegrationsUpdateGrantErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type IntegrationsUpdateGrantError = IntegrationsUpdateGrantErrors[keyof IntegrationsUpdateGrantErrors];
+
+export type IntegrationsUpdateGrantResponses = {
+    /**
+     * Successful Response
+     */
+    200: GrantView;
+};
+
+export type IntegrationsUpdateGrantResponse = IntegrationsUpdateGrantResponses[keyof IntegrationsUpdateGrantResponses];
 
 export type JobsListJobsData = {
     body?: never;
@@ -19061,6 +22156,160 @@ export type LibraryListLibraryResponses = {
 
 export type LibraryListLibraryResponse = LibraryListLibraryResponses[keyof LibraryListLibraryResponses];
 
+export type McpConfirmationsGetMcpConfirmationData = {
+    body?: never;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/v1/mcp-confirmations/{token}';
+};
+
+export type McpConfirmationsGetMcpConfirmationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type McpConfirmationsGetMcpConfirmationError = McpConfirmationsGetMcpConfirmationErrors[keyof McpConfirmationsGetMcpConfirmationErrors];
+
+export type McpConfirmationsGetMcpConfirmationResponses = {
+    /**
+     * Successful Response
+     */
+    200: PendingConfirmationView;
+};
+
+export type McpConfirmationsGetMcpConfirmationResponse = McpConfirmationsGetMcpConfirmationResponses[keyof McpConfirmationsGetMcpConfirmationResponses];
+
+export type McpConfirmationsConfirmMcpActionData = {
+    body?: never;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/v1/mcp-confirmations/{token}';
+};
+
+export type McpConfirmationsConfirmMcpActionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type McpConfirmationsConfirmMcpActionError = McpConfirmationsConfirmMcpActionErrors[keyof McpConfirmationsConfirmMcpActionErrors];
+
+export type McpConfirmationsConfirmMcpActionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConfirmationResultView;
+};
+
+export type McpConfirmationsConfirmMcpActionResponse = McpConfirmationsConfirmMcpActionResponses[keyof McpConfirmationsConfirmMcpActionResponses];
+
+export type McpConfirmationsDeclineMcpActionData = {
+    body?: never;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/v1/mcp-confirmations/{token}/decline';
+};
+
+export type McpConfirmationsDeclineMcpActionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type McpConfirmationsDeclineMcpActionError = McpConfirmationsDeclineMcpActionErrors[keyof McpConfirmationsDeclineMcpActionErrors];
+
+export type McpConfirmationsDeclineMcpActionResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type McpConfirmationsDeclineMcpActionResponse = McpConfirmationsDeclineMcpActionResponses[keyof McpConfirmationsDeclineMcpActionResponses];
+
 export type MediaGetSessionData = {
     body?: never;
     path?: never;
@@ -19552,6 +22801,408 @@ export type MemoryRejectMemoryResponses = {
 };
 
 export type MemoryRejectMemoryResponse = MemoryRejectMemoryResponses[keyof MemoryRejectMemoryResponses];
+
+export type OauthAuthorizeData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Client Id
+         */
+        client_id?: string | null;
+        /**
+         * Redirect Uri
+         */
+        redirect_uri?: string | null;
+        /**
+         * Response Type
+         */
+        response_type?: string | null;
+        /**
+         * Code Challenge
+         */
+        code_challenge?: string | null;
+        /**
+         * Code Challenge Method
+         */
+        code_challenge_method?: string | null;
+        /**
+         * Resource
+         */
+        resource?: string | null;
+        /**
+         * Scope
+         */
+        scope?: string | null;
+        /**
+         * State
+         */
+        state?: string | null;
+    };
+    url: '/v1/oauth/authorize';
+};
+
+export type OauthAuthorizeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type OauthAuthorizeError = OauthAuthorizeErrors[keyof OauthAuthorizeErrors];
+
+export type OauthRegisterClientData = {
+    body: {
+        [key: string]: unknown;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/oauth/register';
+};
+
+export type OauthRegisterClientErrors = {
+    /**
+     * Invalid client metadata
+     */
+    400: OAuthErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type OauthRegisterClientError = OauthRegisterClientErrors[keyof OauthRegisterClientErrors];
+
+export type OauthRegisterClientResponses = {
+    /**
+     * Successful Response
+     */
+    201: ClientRegistrationResponse;
+};
+
+export type OauthRegisterClientResponse = OauthRegisterClientResponses[keyof OauthRegisterClientResponses];
+
+export type OauthReadConsentRequestData = {
+    body?: never;
+    path: {
+        /**
+         * Request Id
+         */
+        request_id: string;
+    };
+    query?: never;
+    url: '/v1/oauth/requests/{request_id}';
+};
+
+export type OauthReadConsentRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type OauthReadConsentRequestError = OauthReadConsentRequestErrors[keyof OauthReadConsentRequestErrors];
+
+export type OauthReadConsentRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConsentRequestView;
+};
+
+export type OauthReadConsentRequestResponse = OauthReadConsentRequestResponses[keyof OauthReadConsentRequestResponses];
+
+export type OauthApproveConsentRequestData = {
+    body: ConsentApproveRequest;
+    path: {
+        /**
+         * Request Id
+         */
+        request_id: string;
+    };
+    query?: never;
+    url: '/v1/oauth/requests/{request_id}/approve';
+};
+
+export type OauthApproveConsentRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type OauthApproveConsentRequestError = OauthApproveConsentRequestErrors[keyof OauthApproveConsentRequestErrors];
+
+export type OauthApproveConsentRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConsentRedirectView;
+};
+
+export type OauthApproveConsentRequestResponse = OauthApproveConsentRequestResponses[keyof OauthApproveConsentRequestResponses];
+
+export type OauthDenyConsentRequestData = {
+    body?: never;
+    path: {
+        /**
+         * Request Id
+         */
+        request_id: string;
+    };
+    query?: never;
+    url: '/v1/oauth/requests/{request_id}/deny';
+};
+
+export type OauthDenyConsentRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type OauthDenyConsentRequestError = OauthDenyConsentRequestErrors[keyof OauthDenyConsentRequestErrors];
+
+export type OauthDenyConsentRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConsentRedirectView;
+};
+
+export type OauthDenyConsentRequestResponse = OauthDenyConsentRequestResponses[keyof OauthDenyConsentRequestResponses];
+
+export type OauthRevokeTokenData = {
+    body: {
+        /**
+         * The client ID for public clients and client_secret_post
+         */
+        client_id?: string;
+        /**
+         * The client secret for client_secret_post
+         */
+        client_secret?: string;
+        /**
+         * The token to revoke
+         */
+        token: string;
+        /**
+         * access_token or refresh_token
+         */
+        token_type_hint?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/oauth/revoke';
+};
+
+export type OauthRevokeTokenErrors = {
+    /**
+     * OAuth error
+     */
+    400: OAuthErrorResponse;
+    /**
+     * Client authentication failed
+     */
+    401: OAuthErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type OauthRevokeTokenError = OauthRevokeTokenErrors[keyof OauthRevokeTokenErrors];
+
+export type OauthRevokeTokenResponses = {
+    /**
+     * Successful Response
+     */
+    200: RevocationResponse;
+};
+
+export type OauthRevokeTokenResponse = OauthRevokeTokenResponses[keyof OauthRevokeTokenResponses];
+
+export type OauthExchangeTokenData = {
+    body: {
+        /**
+         * The client ID for public clients and client_secret_post
+         */
+        client_id?: string;
+        /**
+         * The client secret for client_secret_post
+         */
+        client_secret?: string;
+        /**
+         * The authorization code
+         */
+        code?: string;
+        /**
+         * The PKCE verifier
+         */
+        code_verifier?: string;
+        /**
+         * authorization_code or refresh_token
+         */
+        grant_type: string;
+        /**
+         * The redirect URI used in the authorization request
+         */
+        redirect_uri?: string;
+        /**
+         * The refresh token to rotate
+         */
+        refresh_token?: string;
+        /**
+         * The MCP server URL (RFC 8707)
+         */
+        resource?: string;
+        /**
+         * Optional narrower scope on refresh
+         */
+        scope?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/oauth/token';
+};
+
+export type OauthExchangeTokenErrors = {
+    /**
+     * OAuth error
+     */
+    400: OAuthErrorResponse;
+    /**
+     * Client authentication failed
+     */
+    401: OAuthErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type OauthExchangeTokenError = OauthExchangeTokenErrors[keyof OauthExchangeTokenErrors];
+
+export type OauthExchangeTokenResponses = {
+    /**
+     * Successful Response
+     */
+    200: TokenResponse;
+};
+
+export type OauthExchangeTokenResponse = OauthExchangeTokenResponses[keyof OauthExchangeTokenResponses];
 
 export type PublicationsListPublicationsData = {
     body?: never;
@@ -21158,6 +24809,51 @@ export type RendersListRenditionsResponses = {
 
 export type RendersListRenditionsResponse = RendersListRenditionsResponses[keyof RendersListRenditionsResponses];
 
+export type ReportsCreateReportData = {
+    body: ReportCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/reports';
+};
+
+export type ReportsCreateReportErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type ReportsCreateReportError = ReportsCreateReportErrors[keyof ReportsCreateReportErrors];
+
+export type ReportsCreateReportResponses = {
+    /**
+     * Successful Response
+     */
+    202: ReportReceipt;
+};
+
+export type ReportsCreateReportResponse = ReportsCreateReportResponses[keyof ReportsCreateReportResponses];
+
 export type PlatformPublicSettingsData = {
     body?: never;
     path?: never;
@@ -22351,6 +26047,120 @@ export type UsersUploadAvatarResponses = {
 
 export type UsersUploadAvatarResponse = UsersUploadAvatarResponses[keyof UsersUploadAvatarResponses];
 
+export type UsersGetConsentsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/consents';
+};
+
+export type UsersGetConsentsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type UsersGetConsentsError = UsersGetConsentsErrors[keyof UsersGetConsentsErrors];
+
+export type UsersGetConsentsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConsentStatusResponse;
+};
+
+export type UsersGetConsentsResponse = UsersGetConsentsResponses[keyof UsersGetConsentsResponses];
+
+export type UsersAcceptConsentsData = {
+    body: ConsentAcceptRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/consents';
+};
+
+export type UsersAcceptConsentsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type UsersAcceptConsentsError = UsersAcceptConsentsErrors[keyof UsersAcceptConsentsErrors];
+
+export type UsersAcceptConsentsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConsentStatusResponse;
+};
+
+export type UsersAcceptConsentsResponse = UsersAcceptConsentsResponses[keyof UsersAcceptConsentsResponses];
+
 export type UsersAddContactData = {
     body: ContactAddRequest;
     path?: never;
@@ -23483,3 +27293,62 @@ export type WebhooksReceiveRazorpayWebhookResponses = {
 };
 
 export type WebhooksReceiveRazorpayWebhookResponse = WebhooksReceiveRazorpayWebhookResponses[keyof WebhooksReceiveRazorpayWebhookResponses];
+
+export type WebhooksReceiveSesNotificationData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Amz-Sns-Message-Type
+         */
+        'x-amz-sns-message-type'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/webhooks/ses';
+};
+
+export type WebhooksReceiveSesNotificationErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type WebhooksReceiveSesNotificationError = WebhooksReceiveSesNotificationErrors[keyof WebhooksReceiveSesNotificationErrors];
+
+export type WebhooksReceiveSesNotificationResponses = {
+    /**
+     * Successful Response
+     */
+    200: SesWebhookResponse;
+};
+
+export type WebhooksReceiveSesNotificationResponse = WebhooksReceiveSesNotificationResponses[keyof WebhooksReceiveSesNotificationResponses];

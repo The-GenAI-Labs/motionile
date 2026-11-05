@@ -14,6 +14,7 @@ x-render-worker-required-environment: &render-worker-required-environment
   STORAGE_ENDPOINT_URL: ""
   STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:?set STORAGE_FORCE_PATH_STYLE}
   MEDIA_DELIVERY_MODE: ${MEDIA_DELIVERY_MODE:?set MEDIA_DELIVERY_MODE}
+  RELEASE_VERSION: ${RELEASE_VERSION:?set RELEASE_VERSION}
 
 x-render-worker-eval-environment: &render-worker-eval-environment
   AI_ANTHROPIC_API_KEY: ${AI_ANTHROPIC_API_KEY:-}
@@ -45,6 +46,10 @@ x-required-environment: &required-environment
   BILLING_RAZORPAY_KEY_SECRET: ${BILLING_RAZORPAY_KEY_SECRET:?set BILLING_RAZORPAY_KEY_SECRET}
   BILLING_RAZORPAY_WEBHOOK_SECRET: ${BILLING_RAZORPAY_WEBHOOK_SECRET:?set BILLING_RAZORPAY_WEBHOOK_SECRET}
 
+x-parameters: &parameters
+  - path: ../.env
+    required: true
+
 x-logging: &logging
   driver: awslogs
   options:
@@ -69,21 +74,25 @@ services:
 
   api:
     image: ${MOTIONILE_API_IMAGE:?set MOTIONILE_API_IMAGE}
+    env_file: *parameters
     environment: *required-environment
     logging: *logging
 
   mcp:
     image: ${MOTIONILE_API_IMAGE:?set MOTIONILE_API_IMAGE}
+    env_file: *parameters
     environment: *required-environment
     logging: *logging
 
   worker-default:
     image: ${MOTIONILE_API_IMAGE:?set MOTIONILE_API_IMAGE}
+    env_file: *parameters
     environment: *required-environment
     logging: *logging
 
   worker-generation:
     image: ${MOTIONILE_API_IMAGE:?set MOTIONILE_API_IMAGE}
+    env_file: *parameters
     environment: *required-environment
     logging: *logging
 
@@ -95,6 +104,7 @@ services:
 
   migrate:
     image: ${MOTIONILE_API_IMAGE:?set MOTIONILE_API_IMAGE}
+    env_file: *parameters
     environment: *required-environment
     logging: *logging
 
@@ -105,6 +115,8 @@ services:
       - "yes"
       - --appendfsync
       - everysec
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-1gb}
       - --maxmemory-policy
       - noeviction
       - --requirepass

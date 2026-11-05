@@ -137,6 +137,7 @@ erDiagram
     jobs |o--o| renders : "is rendered by"
     jobs ||--o{ share_links : "is shared by"
     renditions ||--o{ share_links : "is served by"
+    users |o--o{ share_links : "blocks"
 
     categories {
         uuid id PK
@@ -203,6 +204,7 @@ erDiagram
         uuid job_id FK
         uuid rendition_id FK
         text slug
+        uuid blocked_by FK
     }
     users {
         uuid id PK
@@ -330,6 +332,7 @@ erDiagram
     skill_versions |o--o| skills : "is current in"
     users |o--o{ skill_versions : "authors"
     users |o--o{ skill_versions : "overrides"
+    users |o--o{ skill_versions : "reviews the public summary of"
     skill_versions ||--o{ skill_files : "packages"
     assets ||--o{ skill_files : "stores"
     skill_versions ||--o| skill_embeddings : "is embedded as"
@@ -371,6 +374,7 @@ erDiagram
         text scan_status
         uuid created_by FK
         uuid overridden_by FK
+        uuid public_summary_reviewed_by FK
     }
     skill_files {
         uuid id PK
@@ -657,28 +661,116 @@ erDiagram
 ```mermaid
 erDiagram
     users ||--o{ api_keys : "creates"
-    users |o--o{ mcp_clients : "registers"
+    users |o--o{ mcp_clients : "creates manually"
+    users |o--o{ mcp_clients : "blocks"
     users ||--o{ mcp_grants : "authorizes"
     mcp_clients ||--o{ mcp_grants : "receives"
+    mcp_grants ||--o{ mcp_refresh_tokens : "issues"
+    mcp_refresh_tokens |o--o{ mcp_refresh_tokens : "rotates to"
+    users ||--o{ integration_usage : "spends through"
+    mcp_grants |o--o{ integration_usage : "spends"
+    api_keys |o--o{ integration_usage : "spends"
 
     api_keys {
         uuid id PK
         uuid user_id FK
         text prefix
         bytea key_hash
+        text[] scopes
+        bigint daily_credit_limit
     }
     mcp_clients {
         uuid id PK
         text client_id
+        text registration_type
+        text token_endpoint_auth_method
+        uuid blocked_by FK
         uuid created_by FK
     }
     mcp_grants {
         uuid id PK
         uuid user_id FK
         uuid client_id FK
-        bytea refresh_token_hash
+        text[] scopes
+        text resource
+        bigint daily_credit_limit
+    }
+    mcp_refresh_tokens {
+        uuid id PK
+        uuid grant_id FK
+        uuid parent_id FK
+        bytea token_hash
+    }
+    integration_usage {
+        uuid id PK
+        uuid user_id FK
+        uuid mcp_grant_id FK
+        uuid api_key_id FK
+        text reference_type
+        uuid reference_id
+        text status
     }
     users {
+        uuid id PK
+    }
+```
+
+`integration_usage.reference_id` points at a job or a publication by `reference_type`, without a foreign key, like the credit reservation it mirrors. Exactly one of `mcp_grant_id` and `api_key_id` is set.
+
+## Trust, support and consent
+
+```mermaid
+erDiagram
+    users ||--o{ content_reports : "owns reported content of"
+    users |o--o{ content_reports : "reports"
+    users |o--o{ content_reports : "handles"
+    share_links |o--o{ content_reports : "is reported in"
+    jobs |o--o{ content_reports : "is reported in"
+    voices |o--o{ content_reports : "is reported in"
+    users |o--o{ email_suppressions : "adds"
+    users |o--o{ contact_messages : "sends"
+    users |o--o{ contact_messages : "handles"
+    users ||--o{ user_consents : "accepts"
+
+    content_reports {
+        uuid id PK
+        text subject_type
+        uuid share_link_id FK
+        uuid job_id FK
+        uuid voice_id FK
+        uuid subject_user_id FK
+        uuid reporter_id FK
+        uuid handled_by FK
+        text status
+    }
+    email_suppressions {
+        uuid id PK
+        citext email
+        text reason
+        uuid created_by FK
+    }
+    contact_messages {
+        uuid id PK
+        uuid user_id FK
+        uuid handled_by FK
+        text status
+    }
+    user_consents {
+        uuid id PK
+        uuid user_id FK
+        text document
+        text version
+    }
+    users {
+        uuid id PK
+    }
+    share_links {
+        uuid id PK
+    }
+    jobs {
+        uuid id PK
+    }
+    voices {
         uuid id PK
     }
 ```

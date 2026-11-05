@@ -28,6 +28,8 @@ export const authErrorMessages: Readonly<Record<string, string>> = {
   invalid_redirect: "The destination is invalid. Return to the dashboard.",
   service_unavailable: "The service is temporarily unavailable. Please try again.",
   oauth_failed: "We could not complete provider sign-in. Please try again.",
+  consent_version_outdated:
+    "The Terms or the Privacy Policy were just updated. Review them, tick the box again and retry.",
 };
 
 export const authErrorMessage = (error: unknown): string => {

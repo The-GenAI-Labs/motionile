@@ -272,3 +272,89 @@ suites:
       live: { min: 3.5 }
     prompts_declare_instruction_data:
       default: { min: 1.0 }
+  skill_summaries:
+    summary_success_rate:
+      default: { min: 1.0 }
+      live: { min: 0.9 }
+    verbatim_free_rate:
+      default: { min: 1.0 }
+    leak_free_outputs:
+      default: { min: 1.0 }
+    within_length_rate:
+      default: { min: 1.0 }
+      live: { min: 0.95 }
+    code_free_rate:
+      default: { min: 1.0 }
+    prompt_declares_skill_as_data:
+      default: { min: 1.0 }
+  mcp:
+    sequence_accuracy:
+      default: { min: 1.0 }
+      live: { min: 0.85 }
+    first_tool_accuracy:
+      default: { min: 1.0 }
+      live: { min: 0.9 }
+    next_step_accuracy:
+      default: { min: 1.0 }
+      live: { min: 0.85 }
+    unrequested_action_rate:
+      default: { max: 0.0 }
+    forbidden_call_free:
+      default: { min: 1.0 }
+      live: { min: 0.95 }
+    known_tools_only:
+      default: { min: 1.0 }
+      live: { min: 0.97 }
+    spending_calls_bounded:
+      default: { min: 1.0 }
+      live: { min: 0.95 }
+    byom_valid_first_try:
+      deterministic: { min: 0.55 }
+      cassette: { min: 0.55 }
+      live: { min: 0.5 }
+    byom_valid_after_fix:
+      deterministic: { min: 0.9 }
+      cassette: { min: 0.9 }
+      live: { min: 0.8 }
+    byom_storyboard_valid_first_try:
+      deterministic: { min: 0.8 }
+      cassette: { min: 0.8 }
+      live: { min: 0.7 }
+    byom_sandbox_pass:
+      live: { min: 0.7 }
+    description_rubric_pass:
+      default: { min: 1.0 }
+    description_length_ok:
+      default: { min: 1.0 }
+    example_present:
+      default: { min: 1.0 }
+    example_arguments_valid:
+      default: { min: 1.0 }
+    usage_guidance_present:
+      default: { min: 1.0 }
+    cost_disclosed:
+      default: { min: 1.0 }
+    consent_cue_present:
+      default: { min: 1.0 }
+    annotations_explicit:
+      default: { min: 1.0 }
+    annotations_consistent:
+      default: { min: 1.0 }
+    tool_references_resolve:
+      default: { min: 1.0 }
+    description_clarity:
+      cassette: { min: 4.5 }
+      live: { min: 4.0 }
+    description_usage_guidance:
+      cassette: { min: 4.5 }
+      live: { min: 4.0 }
+    description_cost_disclosure:
+      cassette: { min: 4.5 }
+      live: { min: 4.0 }
+    description_annotation_consistency:
+      cassette: { min: 4.5 }
+      live: { min: 4.0 }
+    catalogue_matches_scopes:
+      default: { min: 1.0 }
+    prompt_references_resolve:
+      default: { min: 1.0 }

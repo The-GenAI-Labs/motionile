@@ -7,6 +7,7 @@ data "aws_region" "current" {}
 locals {
   account_id       = data.aws_caller_identity.current.account_id
   metric_namespace = "Motionile/${var.environment}"
+  runbook          = "${var.runbook_base_url}/alarms.md"
   host_log_files = {
     syslog     = "/var/log/syslog"
     cloud-init = "/var/log/cloud-init-output.log"
@@ -84,6 +85,29 @@ data "aws_iam_policy_document" "alerts_key" {
       values   = [local.account_id]
     }
   }
+
+  statement {
+    sid       = "AllowBudgetNotifications"
+    actions   = ["kms:GenerateDataKey*", "kms:Decrypt"]
+    resources = ["*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["budgets.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+
+    condition {
+      test     = "ArnLike"
+      variable = "aws:SourceArn"
+      values   = ["arn:${data.aws_partition.current.partition}:budgets::${local.account_id}:*"]
+    }
+  }
 }
 
 resource "aws_kms_key" "alerts" {
@@ -148,6 +172,29 @@ data "aws_iam_policy_document" "alerts_topic" {
       values   = ["arn:${data.aws_partition.current.partition}:cloudwatch:${data.aws_region.current.region}:${local.account_id}:alarm:*"]
     }
   }
+
+  statement {
+    sid       = "AllowBudgetNotifications"
+    actions   = ["sns:Publish"]
+    resources = [aws_sns_topic.alerts.arn]
+
+    principals {
+      type        = "Service"
+      identifiers = ["budgets.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+
+    condition {
+      test     = "ArnLike"
+      variable = "aws:SourceArn"
+      values   = ["arn:${data.aws_partition.current.partition}:budgets::${local.account_id}:*"]
+    }
+  }
 }
 
 resource "aws_sns_topic_policy" "alerts" {
@@ -163,7 +210,7 @@ resource "aws_sns_topic_subscription" "alert_email" {
 
 resource "aws_cloudwatch_metric_alarm" "cpu" {
   alarm_name          = "${var.name}-cpu-high"
-  alarm_description   = "CPU above ${var.cpu_threshold_percent}% for 15 minutes."
+  alarm_description   = "CPU above ${var.cpu_threshold_percent}% for 15 minutes. Runbook: ${local.runbook}#cpu-high"
   namespace           = "AWS/EC2"
   metric_name         = "CPUUtilization"
   statistic           = "Average"
@@ -182,7 +229,7 @@ resource "aws_cloudwatch_metric_alarm" "cpu" {
 
 resource "aws_cloudwatch_metric_alarm" "memory" {
   alarm_name          = "${var.name}-memory-high"
-  alarm_description   = "Memory use above ${var.memory_threshold_percent}% for 15 minutes."
+  alarm_description   = "Memory use above ${var.memory_threshold_percent}% for 15 minutes. Runbook: ${local.runbook}#memory-high"
   namespace           = "CWAgent"
   metric_name         = "mem_used_percent"
   statistic           = "Average"
@@ -206,7 +253,7 @@ resource "aws_cloudwatch_metric_alarm" "disk" {
   }
 
   alarm_name          = "${var.name}-disk-${each.key}-high"
-  alarm_description   = "Disk use on ${each.value} above ${var.disk_threshold_percent}%."
+  alarm_description   = "Disk use on ${each.value} above ${var.disk_threshold_percent}%. Runbook: ${local.runbook}#disk-high"
   namespace           = "CWAgent"
   metric_name         = "disk_used_percent"
   statistic           = "Maximum"
@@ -226,7 +273,7 @@ resource "aws_cloudwatch_metric_alarm" "disk" {
 
 resource "aws_cloudwatch_metric_alarm" "server_errors" {
   alarm_name          = "${var.name}-api-5xx-rate"
-  alarm_description   = "More than ${var.server_error_rate_threshold_percent}% of API responses were 5xx in two consecutive 5-minute periods."
+  alarm_description   = "More than ${var.server_error_rate_threshold_percent}% of API responses were 5xx in two consecutive 5-minute periods. Runbook: ${local.runbook}#api-5xx-rate"
   evaluation_periods  = 2
   comparison_operator = "GreaterThanThreshold"
   threshold           = var.server_error_rate_threshold_percent
@@ -266,7 +313,7 @@ resource "aws_cloudwatch_metric_alarm" "server_errors" {
 
 resource "aws_cloudwatch_metric_alarm" "task_failures" {
   alarm_name          = "${var.name}-task-failures"
-  alarm_description   = "At least ${var.task_failure_threshold} worker task failures in 15 minutes."
+  alarm_description   = "At least ${var.task_failure_threshold} worker task failures in 15 minutes. Runbook: ${local.runbook}#task-failures"
   namespace           = local.metric_namespace
   metric_name         = "TaskFailures"
   statistic           = "Sum"

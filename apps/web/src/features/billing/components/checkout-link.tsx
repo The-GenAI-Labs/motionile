@@ -24,7 +24,9 @@ export function CheckoutLink({ path, children, variant = "default" }: CheckoutLi
   const href = signedIn ? path : `/login?next=${encodeURIComponent(path)}`;
   return (
     <Button asChild variant={variant} className="w-full">
-      <Link href={href as Route}>{children}</Link>
+      <Link href={href as Route} prefetch={false}>
+        {children}
+      </Link>
     </Button>
   );
 }

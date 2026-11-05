@@ -15,6 +15,9 @@ BillingTemplateName = Literal[
 ]
 BILLING_TEMPLATES: frozenset[str] = frozenset(get_args(BillingTemplateName))
 PUBLISHING_TEMPLATES: frozenset[str] = frozenset({"publication_summary", "account_reconnect"})
+TrustTemplateName = Literal["content_disabled", "account_suspended", "account_limited", "support_message"]
+TRUST_TEMPLATES: frozenset[str] = frozenset(get_args(TrustTemplateName))
+BODY_LIMIT = 5000
 CONTEXT_KEY_LIMIT = 40
 CONTEXT_VALUE_LIMIT = 200
 CONTEXT_ROW_LIMIT = 12
@@ -43,6 +46,7 @@ TemplateName = (
         "account_reconnect",
     ]
     | BillingTemplateName
+    | TrustTemplateName
 )
 
 
@@ -55,9 +59,12 @@ class Notification(BaseModel):
     code: str | None = Field(default=None, repr=False)
     link: str | None = Field(default=None, repr=False)
     context: dict[ContextKey, ContextValue] | None = Field(default=None, max_length=CONTEXT_ROW_LIMIT, repr=False)
+    body: str | None = Field(default=None, max_length=BODY_LIMIT, repr=False)
+    reply_to: str | None = Field(default=None, max_length=320, repr=False)
 
 
 class RenderedEmail(BaseModel):
     subject: str
     html: str
     text: str
+    reply_to: str | None = None

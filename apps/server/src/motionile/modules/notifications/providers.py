@@ -34,6 +34,8 @@ class SmtpEmailSender:
         message["From"] = self.settings.sender
         message["To"] = destination
         message["Subject"] = rendered.subject
+        if rendered.reply_to:
+            message["Reply-To"] = rendered.reply_to
         message.set_content(rendered.text)
         message.add_alternative(rendered.html, subtype="html")
         with smtplib.SMTP(self.settings.smtp_host, self.settings.smtp_port, timeout=10) as client:
@@ -57,6 +59,7 @@ class SesEmailSender:
             self.client.send_email,
             FromEmailAddress=self.settings.sender,
             Destination={"ToAddresses": [destination]},
+            **({"ReplyToAddresses": [message.reply_to]} if message.reply_to else {}),
             **(
                 {"ConfigurationSetName": self.settings.ses_configuration_set}
                 if self.settings.ses_configuration_set

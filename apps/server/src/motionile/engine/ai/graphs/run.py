@@ -7,6 +7,7 @@ from langchain_core.runnables.config import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.types import Command
 
+from motionile.engine.ai.graphs.custom_video import build_custom_graph
 from motionile.engine.ai.graphs.deps import PipelineDependencies
 from motionile.engine.ai.graphs.errors import JobCancelled, JobEnded, PipelineError, failure_from_llm
 from motionile.engine.ai.graphs.generate_video import CompiledGraph, build_graph
@@ -53,13 +54,20 @@ async def fail_job(deps: PipelineDependencies, job_id: UUID, code: str, message:
     return RunOutcome.FAILED
 
 
+async def graph_for(deps: PipelineDependencies, job_id: UUID, checkpointer: BaseCheckpointSaver[Any]) -> CompiledGraph:
+    job = await deps.store.snapshot(job_id)
+    if job.options.custom_render is not None:
+        return build_custom_graph(deps, checkpointer)
+    return build_graph(deps, checkpointer)
+
+
 async def run_graph(
     deps: PipelineDependencies,
     job_id: UUID,
     checkpointer: BaseCheckpointSaver[Any],
     resume: ApprovalResume | None = None,
 ) -> RunOutcome:
-    graph = build_graph(deps, checkpointer)
+    graph = await graph_for(deps, job_id, checkpointer)
     config = thread_config(job_id, deps)
     try:
         await graph.ainvoke(await graph_input(graph, config, job_id, resume), config)  # type: ignore[reportUnknownMemberType]

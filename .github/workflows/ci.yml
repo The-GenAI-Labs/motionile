@@ -81,6 +81,9 @@ jobs:
               - "pnpm-lock.yaml"
             ai:
               - "apps/server/src/motionile/engine/ai/**"
+              - "apps/server/src/motionile/mcp/**"
+              - "apps/server/evals/mcp/**"
+              - "apps/server/evals/datasets/mcp.yaml"
             infra:
               - *workflow
               - "infra/**"
@@ -178,7 +181,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -201,7 +204,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -226,7 +229,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -327,6 +330,22 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  secrets:
+    name: secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks on the pull request commits
+        env:
+          LOG_OPTS: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
+        run: bash scripts/run-gitleaks.sh "$LOG_OPTS"
+      - name: gitleaks on the full history
+        run: bash scripts/run-gitleaks.sh --all
+
   scan:
     name: scan
     needs: changes
@@ -339,10 +358,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: gitleaks
-        env:
-          LOG_OPTS: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
-        run: bash scripts/run-gitleaks.sh "$LOG_OPTS"
       - name: pip-audit
         run: |
           uv export --project apps/server --frozen --all-groups --no-emit-project --format requirements.txt --output-file "$RUNNER_TEMP/requirements.txt"
@@ -552,6 +567,55 @@ jobs:
           WEB_BASE_URL: http://localhost:3000
           LOAD_PROFILE: smoke
         run: bash tests/load/run-smoke.sh publishing-fanout
+      - name: Ready a built-in voice for the launch estimates
+        run: docker compose -f deploy/compose.yml -f deploy/compose.dev.yml exec -T api python - < tests/load/ready_builtin_voice.py
+      - name: k6 launch smoke for public browsing and signed-in reads
+        env:
+          API_BASE_URL: http://127.0.0.1:8000
+          WEB_BASE_URL: http://localhost:3000
+          LOAD_PROFILE: smoke
+          LAUNCH_SCENARIOS: browse,app
+        run: bash tests/load/run-smoke.sh launch
+
+  lighthouse:
+    name: lighthouse
+    needs: changes
+    if: needs.changes.outputs.stack == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          python: "false"
+      - uses: ./.github/actions/start-stack
+        with:
+          services: api
+      - name: Bundle-size budgets
+        run: pnpm --filter @motionile/web run size
+      - name: Allow the Chrome sandbox on the runner
+        run: sudo sysctl --ignore --write kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Lighthouse on mobile
+        working-directory: apps/web
+        run: pnpm dlx @lhci/cli@0.15.1 autorun --config=lighthouserc.json
+      - name: Lighthouse on desktop
+        if: success() || failure()
+        working-directory: apps/web
+        run: pnpm dlx @lhci/cli@0.15.1 autorun --config=lighthouserc.desktop.json
+      - name: Stack logs
+        if: failure()
+        run: |
+          docker compose -f deploy/compose.yml -f deploy/compose.dev.yml logs --no-color api
+          cat web-server.log || true
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: lighthouse-reports
+          path: apps/web/lighthouse-reports/
+          if-no-files-found: warn
+          retention-days: 14
 
   ci-ok:
     name: ci-ok
@@ -567,11 +631,13 @@ jobs:
         integration-publishing,
         contract,
         evals,
+        secrets,
         scan,
         build,
         e2e,
         security,
         load,
+        lighthouse,
       ]
     if: always()
     runs-on: ubuntu-24.04

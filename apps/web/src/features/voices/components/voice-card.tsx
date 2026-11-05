@@ -43,17 +43,12 @@ export function PreviewButton({
   }
   const loading = current === "loading";
   const playing = current === "playing";
-  const label = loading
-    ? `Loading preview of ${voice.name}`
-    : playing
-      ? `Pause preview of ${voice.name}`
-      : `Play preview of ${voice.name}`;
+  const action = loading ? "Loading" : playing ? "Pause" : "Play";
   return (
     <Button
       type="button"
       variant="outline"
       size="sm"
-      aria-label={label}
       aria-busy={loading}
       disabled={loading}
       onClick={() => {
@@ -67,7 +62,7 @@ export function PreviewButton({
       ) : (
         <PlayIcon aria-hidden="true" />
       )}
-      {playing ? "Pause" : "Play"}
+      {action} <span className="sr-only">{`preview of ${voice.name}`}</span>
     </Button>
   );
 }

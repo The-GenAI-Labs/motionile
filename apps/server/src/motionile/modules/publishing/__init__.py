@@ -87,12 +87,19 @@ from motionile.modules.publishing.publication_dependencies import (
     PublicationsServiceDep,
     PublishFlowDep,
 )
+from motionile.modules.publishing.publication_factory import publications_service_for, publish_flow_for
 from motionile.modules.publishing.publication_router import publications_router
+from motionile.modules.publishing.publication_schemas import PublicationCreateRequest, TargetInput
 from motionile.modules.publishing.publication_service import PublicationsService
 from motionile.modules.publishing.publish_flow import PublishFlow
 from motionile.modules.publishing.router import publishing_router
 from motionile.modules.publishing.scopes import OAUTH_SCOPES, scopes_for
 from motionile.modules.publishing.service import AccountsService
+from motionile.modules.publishing.settlement import (
+    PublicationSettlementHook,
+    PublicationSettlementHooks,
+    publication_settlement_hooks,
+)
 from motionile.modules.publishing.spec_model import (
     PlatformSpecSeed,
     SpecMetadata,
@@ -105,6 +112,7 @@ from motionile.modules.publishing.vault import CredentialVault, SealedCredential
 
 register_subscribers()
 register_hooks()
+
 
 __all__ = [
     "API_KEY_PLATFORMS",
@@ -148,12 +156,15 @@ __all__ = [
     "PlatformSpecSeed",
     "PostState",
     "Publication",
+    "PublicationCreateRequest",
     "PublicationInsufficientCreditsError",
     "PublicationInvalidError",
     "PublicationNotCancellableError",
     "PublicationNotEditableError",
     "PublicationNotFoundError",
     "PublicationNotPublishableError",
+    "PublicationSettlementHook",
+    "PublicationSettlementHooks",
     "PublicationStatus",
     "PublicationTarget",
     "PublicationTargetNotFoundError",
@@ -173,6 +184,7 @@ __all__ = [
     "SpecsServiceDep",
     "Stage",
     "StatusScript",
+    "TargetInput",
     "TargetNotResolvableError",
     "TargetNotRetryableError",
     "TargetResolution",
@@ -188,7 +200,10 @@ __all__ = [
     "fake_world_for",
     "http_for",
     "load_spec_directory",
+    "publication_settlement_hooks",
     "publications_router",
+    "publications_service_for",
+    "publish_flow_for",
     "publishing_admin_router",
     "publishing_callbacks_router",
     "publishing_captions_router",

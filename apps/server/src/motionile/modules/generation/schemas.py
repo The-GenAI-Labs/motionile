@@ -177,6 +177,10 @@ class RevisionView(ResponseModel):
     scene_ids: list[str]
 
 
+class CustomRenderView(ResponseModel):
+    auto_repair: bool
+
+
 class JobOptionsView(ResponseModel):
     duration_seconds: int
     aspects: list[AspectName]
@@ -194,6 +198,7 @@ class JobOptionsView(ResponseModel):
     pinned_skill_ids: list[UUID]
     show_sources_card: bool
     preview: bool
+    custom_render: CustomRenderView | None = None
 
 
 class JobView(ResponseModel):
@@ -269,6 +274,23 @@ class FeedbackView(ResponseModel):
     updated_at: datetime
 
 
+class ValidationIssueView(ResponseModel):
+    code: str
+    severity: Literal["error", "warning"]
+    kind: str
+    message: str
+    scene_id: str | None = None
+    aspect: str | None = None
+    time_ms: int | None = None
+
+
+class JobValidationView(ResponseModel):
+    valid: bool
+    errors: int
+    warnings: int
+    issues: list[ValidationIssueView]
+
+
 class JobDetailView(JobView):
     used_memories: list[UsedMemoryView]
     used_sources: list[UsedSourceView]
@@ -276,6 +298,7 @@ class JobDetailView(JobView):
     citations: list[SceneCitationsView]
     web_search: WebSearchSummaryView
     feedback: FeedbackView | None
+    validation_report: JobValidationView | None = None
 
 
 class JobPage(CursorPage[JobView]):

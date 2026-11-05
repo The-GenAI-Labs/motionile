@@ -2,11 +2,18 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import BeforeValidator, Field, SecretStr, model_validator
 
 from motionile.core.schemas import ResponseModel, StrictModel
 
-Password = Annotated[SecretStr, Field(min_length=10, max_length=128)]
+
+def exact_secret(value: object) -> object:
+    return SecretStr(value) if isinstance(value, str) else value
+
+
+Password = Annotated[SecretStr, BeforeValidator(exact_secret), Field(min_length=10, max_length=128)]
+SubmittedPassword = Annotated[SecretStr, BeforeValidator(exact_secret), Field(min_length=1, max_length=128)]
+LegalVersion = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$", max_length=40)]
 Code = Annotated[str, Field(pattern=r"^[0-9]{6}$")]
 
 
@@ -15,6 +22,8 @@ class RegisterRequest(StrictModel):
     email: str | None = Field(default=None, min_length=3, max_length=254)
     phone: str | None = Field(default=None, min_length=7, max_length=32)
     password: Password
+    accepted_terms_version: LegalVersion = Field(description="The terms of service version the user accepted")
+    accepted_privacy_version: LegalVersion = Field(description="The privacy policy version the user accepted")
 
     @model_validator(mode="after")
     def exactly_one_contact(self) -> Self:
@@ -28,7 +37,7 @@ class IdentifierRequest(StrictModel):
 
 
 class LoginRequest(IdentifierRequest):
-    password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
+    password: SubmittedPassword
 
 
 class CodeRequest(StrictModel):
@@ -40,7 +49,7 @@ class ResetPasswordRequest(CodeRequest):
 
 
 class ChangePasswordRequest(StrictModel):
-    current_password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
+    current_password: SubmittedPassword
     new_password: Password
 
 
@@ -67,6 +76,7 @@ class SessionUser(ResponseModel):
     contacts: list[ContactResponse]
     has_password: bool
     linked_providers: list[str]
+    consent_required: bool = Field(description="True when the user must accept the current terms or privacy policy")
 
 
 class SessionResponse(ResponseModel):
@@ -90,6 +100,12 @@ class JwksResponse(ResponseModel):
 class OAuthStartQuery(StrictModel):
     next: str = Field(default="/dashboard", max_length=1024)
     intent: Literal["login", "link"] = "login"
+    accepted_terms_version: LegalVersion | None = Field(
+        default=None, description="The terms version shown on the sign-up page; recorded when an account is created"
+    )
+    accepted_privacy_version: LegalVersion | None = Field(
+        default=None, description="The privacy version shown on the sign-up page; recorded when an account is created"
+    )
 
 
 class OAuthStartResponse(ResponseModel):

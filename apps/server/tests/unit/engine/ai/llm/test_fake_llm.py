@@ -27,6 +27,7 @@ from motionile.engine.ai.llm.outputs import SkillSelection, StoryboardCritique, 
 from motionile.engine.ai.memory import EXTRACT_FIXTURE, MemoryExtraction
 from motionile.engine.ai.scenes.models import SceneModule
 from motionile.engine.ai.search.decide import SEARCH_DECIDE_FIXTURE, SearchNeed
+from motionile.engine.ai.skills.summary import SUMMARY_FIXTURE, SkillSummaryOutput
 from motionile.engine.ai.storyboard import Storyboard, StoryboardExpectation, StoryboardLimits, validate_storyboard
 
 DURATIONS_SECONDS = (10, 30, 60, 120)
@@ -171,6 +172,8 @@ def fixture_model(name: str, default: type[BaseModel]) -> type[BaseModel]:
         return MemoryExtraction
     if name.startswith(f"{SEARCH_DECIDE_FIXTURE}"):
         return SearchNeed
+    if name == f"{SUMMARY_FIXTURE}.json":
+        return SkillSummaryOutput
     return default
 
 

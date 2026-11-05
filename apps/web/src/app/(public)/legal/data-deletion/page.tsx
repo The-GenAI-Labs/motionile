@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { LegalDocument, type LegalSection } from "@/components/shared/legal-document";
 import { siteConfig } from "@/config/site";
 import { DeletionRequestStatus } from "@/features/publishing/components/deletion-request-status";
+import { QueryProvider } from "@/lib/query/query-provider";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 export const metadata: Metadata = buildMetadata({
@@ -234,7 +235,9 @@ const sections: readonly LegalSection[] = [
           identifies your request if you need to contact us.
         </p>
         <Suspense fallback={null}>
-          <DeletionRequestStatus />
+          <QueryProvider>
+            <DeletionRequestStatus />
+          </QueryProvider>
         </Suspense>
       </>
     ),

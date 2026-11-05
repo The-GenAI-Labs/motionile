@@ -1,4 +1,4 @@
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
@@ -19,6 +19,8 @@ ACTIVE_VALUES = tuple(status.value for status in ACTIVE_JOB_STATUSES)
 TERMINAL_VALUES = tuple(status.value for status in TERMINAL_JOB_STATUSES)
 CREATE_LOCK_NAMESPACE = "jobs.create"
 STORYBOARD_VERSION_CONSTRAINT = "uq_storyboards_job_id_version"
+SUBMITTED_SCENE_STATUS = "generated"
+SUBMITTED_ATTEMPT_KIND = "submitted"
 
 
 def sources_for(target: JobStatus) -> frozenset[JobStatus]:
@@ -49,6 +51,16 @@ class NewStoryboard:
     version: int
     origin: str
     content: Mapping[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class NewScene:
+    scene_key: str
+    position: int
+    narration: str
+    visual_brief: str
+    target_duration_ms: int
+    module: Mapping[str, Any]
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +110,8 @@ class JobStore(Protocol):
     async def insert_storyboard(self, row: NewStoryboard) -> Storyboard | None: ...
 
     async def approve_storyboard(self, storyboard_id: UUID, approver_id: UUID, at: datetime) -> bool: ...
+
+    async def insert_scenes(self, storyboard_id: UUID, rows: Sequence[NewScene]) -> None: ...
 
     async def scenes(self, user_id: UUID, job_id: UUID) -> list[Scene]: ...
 
@@ -262,6 +276,28 @@ class SqlJobRepository:
             .returning(Storyboard.id)
         )
         return await self.session.scalar(statement) is not None
+
+    async def insert_scenes(self, storyboard_id: UUID, rows: Sequence[NewScene]) -> None:
+        self.session.add_all(
+            [
+                Scene(
+                    id=new_id(),
+                    storyboard_id=storyboard_id,
+                    scene_key=row.scene_key,
+                    position=row.position,
+                    narration=row.narration,
+                    visual_brief=row.visual_brief,
+                    target_duration_ms=row.target_duration_ms,
+                    module=dict(row.module),
+                    status=SUBMITTED_SCENE_STATUS,
+                    repair_attempts=0,
+                    is_fallback=False,
+                    attempt_log=[{"attempt": 1, "kind": SUBMITTED_ATTEMPT_KIND, "issueCodes": []}],
+                )
+                for row in rows
+            ]
+        )
+        await self.session.flush()
 
     async def scenes(self, user_id: UUID, job_id: UUID) -> list[Scene]:
         statement = (

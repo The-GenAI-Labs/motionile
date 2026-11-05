@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { createDataTableColumnHelper, DataTable } from "@/components/shared/data-table";
+import { EmptyState } from "@/components/shared/empty-state";
 import { PagedTable } from "@/components/shared/paged-table";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -77,7 +79,18 @@ function UsageEntries() {
       onRetry={() => {
         void usage.refetch();
       }}
-      emptyState="No credits have been used yet."
+      emptyState={
+        <EmptyState
+          headingLevel={3}
+          title="No credits used yet"
+          description="Every video, preview and publication you make is listed here with its credits."
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link href="/create">Create a video</Link>
+            </Button>
+          }
+        />
+      }
       hasNextPage={usage.hasNextPage}
       isFetchingNextPage={usage.isFetchingNextPage}
       fetchNextPage={usage.fetchNextPage}

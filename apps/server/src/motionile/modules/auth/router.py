@@ -46,6 +46,7 @@ from motionile.modules.auth.schemas import (
     SessionsResponse,
     SessionUser,
 )
+from motionile.modules.users import ConsentVersions
 
 
 async def request_identifier(request: Request) -> str | None:
@@ -83,6 +84,12 @@ def policies(
     return result
 
 
+def accepted_versions(query: OAuthStartQuery) -> ConsentVersions | None:
+    if query.accepted_terms_version is None or query.accepted_privacy_version is None:
+        return None
+    return ConsentVersions(query.accepted_terms_version, query.accepted_privacy_version)
+
+
 def cookie_manager(runtime: AuthRuntimeDep) -> CookieManager:
     return CookieManager.for_settings(runtime.resources.settings)
 
@@ -99,7 +106,7 @@ CookieManagerDep = Annotated[CookieManager, Depends(cookie_manager)]
     openapi_extra=protection(
         "auth.register",
         csrf="origin",
-        errors={422: ["invalid_identifier", "password_breached", "password_policy"]},
+        errors={409: ["consent_version_outdated"], 422: ["invalid_identifier", "password_breached", "password_policy"]},
         turnstile="register",
         cookie=None,
     ),
@@ -108,7 +115,10 @@ async def register(
     body: RegisterRequest, response: Response, service: AuthServiceDep, cookies: CookieManagerDep
 ) -> ChallengeResponse:
     ticket, result = await service.register(
-        body.name, normalize_identifier(body.email or body.phone or ""), body.password.get_secret_value()
+        body.name,
+        normalize_identifier(body.email or body.phone or ""),
+        body.password.get_secret_value(),
+        ConsentVersions(body.accepted_terms_version, body.accepted_privacy_version),
     )
     cookies.set_ticket(response, ticket)
     return result
@@ -519,7 +529,9 @@ async def oauth_start(
         service.runtime.csrf.verify(
             principal.session_id, request.cookies.get(CSRF_COOKIE), request.headers.get("X-CSRF-Token")
         )
-    location, browser = await OAuthService(service).start(provider, query.next, query.intent, principal)
+    location, browser = await OAuthService(service).start(
+        provider, query.next, query.intent, principal, accepted=accepted_versions(query)
+    )
     response = RedirectResponse(location, status_code=302)
     cookies.set_oauth(response, browser)
     return response
@@ -542,7 +554,9 @@ async def oauth_start_authenticated(
     principal: CurrentPrincipalDep,
     service: AuthServiceDep,
 ) -> OAuthStartResponse:
-    location, browser = await OAuthService(service).start(provider, body.next, body.intent, principal)
+    location, browser = await OAuthService(service).start(
+        provider, body.next, body.intent, principal, accepted=accepted_versions(body)
+    )
     CookieManager.for_settings(service.resources.settings).set_oauth(response, browser)
     return OAuthStartResponse(url=location)
 

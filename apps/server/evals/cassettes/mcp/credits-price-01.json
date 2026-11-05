@@ -1,0 +1,3 @@
+{"version":1,"namespace":"mcp","case":"credits-price-01","entries":[
+{"request_hash":"8b83995c5f22e960020ffc7c0a7dab2eb8bad226411e5f163cd376685f37683a","task":"route","output":{"calls":[{"tool":"get_credits","arguments":[],"reason":"The tool description says to use it for this step."},{"tool":"search_topics","arguments":["query"],"reason":"The tool description says to use it for this step."},{"tool":"estimate","arguments":["request"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":19975,"output_tokens":126,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

@@ -32,3 +32,4 @@ class PipelineState(TypedDict, total=False):
     attempts: dict[str, int]
     issues: list[IssueRecord]
     reviewed: list[str]
+    auto_repair: bool

@@ -5,6 +5,16 @@ on:
     branches:
       - prod
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump when the commit is not tagged yet; auto follows Conventional Commits.
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+        default: auto
 
 concurrency:
   group: deploy-production-pipeline
@@ -13,8 +23,48 @@ concurrency:
 permissions: {}
 
 jobs:
+  verify:
+    name: verify the commit was deployed to staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Require the prod branch
+        run: |
+          [[ "$GITHUB_REF" == "refs/heads/prod" ]] || { echo "::error::production deploys only from prod, not $GITHUB_REF"; exit 1; }
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require a commit that is on develop
+        run: |
+          git fetch --no-tags origin develop
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/develop \
+            || { echo "::error::$GITHUB_SHA is not on develop; prod may only be fast-forwarded to a commit already on develop"; exit 1; }
+
+      - name: Require a successful staging deployment of this commit
+        run: |
+          successes=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-staging.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq .total_count)
+          [[ "$successes" -ge 1 ]] || { echo "::error::Deploy staging has not succeeded for $GITHUB_SHA; deploy it to staging first"; exit 1; }
+
+  version:
+    name: version
+    needs: verify
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release.yml
+    with:
+      bump: ${{ inputs.bump || 'auto' }}
+
   deploy:
     name: promote and deploy
+    needs: version
     permissions:
       contents: read
       id-token: write
@@ -24,4 +74,15 @@ jobs:
       environment: production
       image-tag: ${{ github.sha }}
       promote-from: staging
+      release-version: ${{ needs.version.outputs.version }}
     secrets: inherit
+
+  release:
+    name: release
+    needs: [version, deploy]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      publish: true
+      version: ${{ needs.version.outputs.version }}

@@ -85,7 +85,7 @@ export function DataTable<TData extends RowData>({
         style={{ maxHeight }}
         className="overflow-auto rounded-lg border focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
       >
-        <Table aria-rowcount={rows.length + 1}>
+        <Table scrolls={false} aria-rowcount={rows.length + 1}>
           <TableCaption className="sr-only">{caption}</TableCaption>
           <TableHeader className="sticky top-0 z-10 bg-surface">
             {table.getHeaderGroups().map((headerGroup) => (
@@ -101,7 +101,10 @@ export function DataTable<TData extends RowData>({
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={columnCount} className="h-24 text-center text-muted-foreground">
+                <TableCell
+                  colSpan={columnCount}
+                  className="h-24 text-center whitespace-normal text-muted-foreground"
+                >
                   {emptyState}
                 </TableCell>
               </TableRow>

@@ -6,6 +6,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from tests.fakes.trust import ConsentWorld
 
 from motionile.core.db import Database, run_after_commit
 from motionile.core.errors import ConflictError, UnauthorizedError
@@ -16,7 +17,9 @@ from motionile.modules.audit import AuditEvent
 from motionile.modules.auth.models import Credential, OAuthIdentity, Session
 from motionile.modules.auth.repository import AuthRepository
 from motionile.modules.notifications import Notification
-from motionile.modules.users import User, UserContact
+from motionile.modules.users import ConsentVersions, User, UserContact
+
+CURRENT_VERSIONS = ConsentVersions("2026-11-04", "2026-11-04")
 
 
 @dataclass
@@ -29,6 +32,8 @@ class AuthState:
     roles: dict[UUID, list[str]] = field(default_factory=dict[UUID, list[str]])
     notifications: list[Notification] = field(default_factory=list[Notification])
     audit: list[AuditEvent] = field(default_factory=list[AuditEvent])
+    consents: ConsentWorld = field(default_factory=ConsentWorld)
+    welcomed: list[UUID] = field(default_factory=list[UUID])
 
 
 class AuthDatabase(Database):

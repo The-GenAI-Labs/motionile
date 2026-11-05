@@ -11,7 +11,7 @@ from motionile.core.db import Base, CreatedAtMixin, UUIDPrimaryKeyMixin
 class AuditLogEntry(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __tablename__ = "audit_log"
     __table_args__ = (
-        CheckConstraint("actor_type IN ('user', 'admin', 'system', 'api_key')", name="actor_type"),
+        CheckConstraint("actor_type IN ('user', 'admin', 'system', 'api_key', 'mcp_client')", name="actor_type"),
         CheckConstraint(
             "action ~ '^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$' AND char_length(action) BETWEEN 3 AND 100",
             name="action_format",

@@ -96,11 +96,42 @@ PUBLISHING_TABLES = {
     "publication_targets",
 }
 PUBLISHING_PERMISSIONS = {"publishing.read_all", "publishing.specs.manage"}
+LAUNCH_TABLES = {
+    "api_keys",
+    "mcp_clients",
+    "mcp_grants",
+    "mcp_refresh_tokens",
+    "integration_usage",
+    "content_reports",
+    "email_suppressions",
+    "contact_messages",
+    "user_consents",
+}
+LAUNCH_PERMISSIONS = {"moderation.manage", "support.read", "integrations.manage"}
+LAUNCH_SKILL_VERSION_COLUMNS = {"public_summary_md", "public_summary_reviewed_at", "public_summary_reviewed_by"}
+LAUNCH_SHARE_LINK_COLUMNS = {"blocked_at", "blocked_by", "block_reason"}
+LAUNCH_PERFORMANCE_INDEXES = {
+    "ix_jobs_user_id_status_created_at_id",
+    "ix_jobs_created_at_id",
+    "ix_jobs_status_created_at_id",
+    "ix_jobs_completed_at",
+    "ix_jobs_in_flight_id",
+    "ix_jobs_awaiting_approval_id",
+    "ix_publication_targets_sweep_updated_at_id",
+    "ix_usage_records_created_at",
+    "ix_publications_user_id_created_at_id",
+}
 CHECKPOINT_TABLES = {"checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"}
 APPLICATION_TABLES = (
-    EARLIER_TABLES | BILLING_TABLES | MEDIA_TABLES | GENERATION_TABLES | MEMORY_TABLES | PUBLISHING_TABLES
+    EARLIER_TABLES
+    | BILLING_TABLES
+    | MEDIA_TABLES
+    | GENERATION_TABLES
+    | MEMORY_TABLES
+    | PUBLISHING_TABLES
+    | LAUNCH_TABLES
 )
-HEAD_REVISION = "0009"
+HEAD_REVISION = "0010"
 
 
 @pytest.fixture
@@ -231,7 +262,13 @@ def test_billing_revision_downgrades_cleanly_and_reapplies(scratch_database_url:
 
     assert current_revision(engine) == "0004"
     assert application_tables(engine) == (
-        APPLICATION_TABLES - BILLING_TABLES - MEDIA_TABLES - GENERATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES
+        APPLICATION_TABLES
+        - BILLING_TABLES
+        - MEDIA_TABLES
+        - GENERATION_TABLES
+        - MEMORY_TABLES
+        - PUBLISHING_TABLES
+        - LAUNCH_TABLES
     )
     assert billing_permissions(engine) == set()
     assert database_functions(engine) == {"forbid_append_only_mutation"}
@@ -265,7 +302,7 @@ def test_media_revision_downgrades_cleanly_and_reapplies(scratch_database_url: s
 
     assert current_revision(engine) == "0005"
     assert application_tables(engine) == (
-        APPLICATION_TABLES - MEDIA_TABLES - GENERATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES
+        APPLICATION_TABLES - MEDIA_TABLES - GENERATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES
     )
     assert media_permissions(engine) == set()
     assert default_voice_foreign_keys(engine) == set()
@@ -315,7 +352,10 @@ def test_generation_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     command.downgrade(config, "0006")
 
     assert current_revision(engine) == "0006"
-    assert application_tables(engine) == APPLICATION_TABLES - GENERATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES
+    assert (
+        application_tables(engine)
+        == APPLICATION_TABLES - GENERATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES
+    )
     assert generation_permissions(engine) == set()
     assert checkpoint_tables(engine) == set()
     assert usage_job_foreign_keys(engine) == set()
@@ -407,7 +447,7 @@ def test_the_memory_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     command.downgrade(config, "0007")
 
     assert current_revision(engine) == "0007"
-    assert application_tables(engine) == APPLICATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES
     for table, columns in MEMORY_COLUMNS.items():
         assert not columns & table_columns(engine, table)
     assert "ck_assets_kind" in constraint_names(engine, "assets")
@@ -454,7 +494,7 @@ def test_the_memory_revision_stops_when_a_skill_version_has_no_layer(scratch_dat
         command.upgrade(config, "head")
 
     assert current_revision(engine) == "0007"
-    assert application_tables(engine) == APPLICATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES
     assert not {"layer"} & table_columns(engine, "skills")
 
 
@@ -494,7 +534,7 @@ def test_the_publishing_revision_downgrades_cleanly_and_reapplies(scratch_databa
     command.downgrade(config, "0008")
 
     assert current_revision(engine) == "0008"
-    assert application_tables(engine) == APPLICATION_TABLES - PUBLISHING_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES
     assert publishing_permissions(engine) == set()
     assert usage_publication_foreign_keys(engine) == set()
     assert generation_permissions(engine) == GENERATION_PERMISSIONS
@@ -506,6 +546,152 @@ def test_the_publishing_revision_downgrades_cleanly_and_reapplies(scratch_databa
     assert publishing_permissions(engine) == PUBLISHING_PERMISSIONS
     assert usage_publication_foreign_keys(engine) == {"fk_usage_records_publication_id_publications"}
     assert schema_drift(engine) == []
+
+
+def launch_permissions(engine: Engine) -> set[str]:
+    query = text(
+        "SELECT key FROM permissions WHERE key IN ('moderation.manage', 'support.read', 'integrations.manage')"
+    )
+    with engine.connect() as connection:
+        return set(connection.execute(query).scalars())
+
+
+def admin_launch_permissions(engine: Engine) -> set[str]:
+    query = text(
+        "SELECT permissions.key FROM role_permissions "
+        "JOIN roles ON roles.id = role_permissions.role_id "
+        "JOIN permissions ON permissions.id = role_permissions.permission_id "
+        "WHERE roles.key = 'admin' "
+        "AND permissions.key IN ('moderation.manage', 'support.read', 'integrations.manage')"
+    )
+    with engine.connect() as connection:
+        return set(connection.execute(query).scalars())
+
+
+def append_only_triggers(engine: Engine) -> set[str]:
+    query = text("SELECT tgname FROM pg_trigger WHERE tgname = 'trg_user_consents_append_only'")
+    with engine.connect() as connection:
+        return set(connection.execute(query).scalars())
+
+
+def performance_indexes(engine: Engine) -> set[str]:
+    query = text("SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname = ANY(:names)")
+    with engine.connect() as connection:
+        return set(connection.execute(query, {"names": sorted(LAUNCH_PERFORMANCE_INDEXES)}).scalars())
+
+
+def actor_type_check(engine: Engine) -> str:
+    query = text("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_audit_log_actor_type'")
+    with engine.connect() as connection:
+        return connection.execute(query).scalar_one()
+
+
+def test_the_launch_revision_refuses_to_downgrade_over_mcp_audit_entries(
+    scratch_database_url: str, engine: Engine
+) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO audit_log (id, actor_type, action) "
+                "VALUES (gen_random_uuid(), 'mcp_client', 'tests.mcp.recorded')"
+            )
+        )
+
+    with pytest.raises(DBAPIError, match="mcp_client"):
+        command.downgrade(config, "0009")
+
+    assert current_revision(engine) == HEAD_REVISION
+    assert application_tables(engine) == APPLICATION_TABLES
+    with engine.begin() as connection:
+        connection.execute(text("SET LOCAL motionile.allow_purge = 'on'"))
+        connection.execute(text("DELETE FROM audit_log WHERE actor_type = 'mcp_client'"))
+    command.downgrade(config, "0009")
+    assert current_revision(engine) == "0009"
+    command.upgrade(config, "head")
+    assert schema_drift(engine) == []
+
+
+def test_the_launch_revision_downgrades_cleanly_and_reapplies(scratch_database_url: str, engine: Engine) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+    assert launch_permissions(engine) == LAUNCH_PERMISSIONS
+    assert admin_launch_permissions(engine) == LAUNCH_PERMISSIONS
+    assert table_columns(engine, "skill_versions") >= LAUNCH_SKILL_VERSION_COLUMNS
+    assert table_columns(engine, "share_links") >= LAUNCH_SHARE_LINK_COLUMNS
+    assert performance_indexes(engine) == LAUNCH_PERFORMANCE_INDEXES
+    assert "'mcp_client'" in actor_type_check(engine)
+    assert append_only_triggers(engine) == {"trg_user_consents_append_only"}
+
+    command.downgrade(config, "0009")
+
+    assert current_revision(engine) == "0009"
+    assert application_tables(engine) == APPLICATION_TABLES - LAUNCH_TABLES
+    assert launch_permissions(engine) == set()
+    assert not LAUNCH_SKILL_VERSION_COLUMNS & table_columns(engine, "skill_versions")
+    assert not LAUNCH_SHARE_LINK_COLUMNS & table_columns(engine, "share_links")
+    assert performance_indexes(engine) == set()
+    assert "'mcp_client'" not in actor_type_check(engine)
+    assert "'api_key'" in actor_type_check(engine)
+    assert append_only_triggers(engine) == set()
+    assert publishing_permissions(engine) == PUBLISHING_PERMISSIONS
+
+    command.upgrade(config, "head")
+
+    assert current_revision(engine) == HEAD_REVISION
+    assert application_tables(engine) == APPLICATION_TABLES
+    assert launch_permissions(engine) == LAUNCH_PERMISSIONS
+    assert schema_drift(engine) == []
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE user_consents SET version = 'changed' WHERE id = :id",
+        "DELETE FROM user_consents WHERE id = :id",
+    ],
+)
+def test_consent_records_are_append_only(migrated_engine: Engine, statement: str) -> None:
+    with migrated_engine.begin() as connection:
+        user_id = connection.execute(
+            text("INSERT INTO users (id) VALUES (gen_random_uuid()) RETURNING id")
+        ).scalar_one()
+        consent_id = connection.execute(
+            text(
+                "INSERT INTO user_consents (id, user_id, document, version, accepted_at, context) "
+                "VALUES (gen_random_uuid(), :user_id, 'terms', '2026-11-04', now(), 'registration') RETURNING id"
+            ),
+            {"user_id": user_id},
+        ).scalar_one()
+
+    with pytest.raises(DBAPIError, match="append-only"), migrated_engine.begin() as connection:
+        connection.execute(text(statement), {"id": consent_id})
+
+    with migrated_engine.begin() as connection:
+        connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": user_id})
+
+
+def test_deleting_a_user_removes_their_consent_records(migrated_engine: Engine) -> None:
+    with migrated_engine.begin() as connection:
+        user_id = connection.execute(
+            text("INSERT INTO users (id) VALUES (gen_random_uuid()) RETURNING id")
+        ).scalar_one()
+        connection.execute(
+            text(
+                "INSERT INTO user_consents (id, user_id, document, version, accepted_at, context) "
+                "VALUES (gen_random_uuid(), :user_id, 'privacy', '2026-11-04', now(), 'registration')"
+            ),
+            {"user_id": user_id},
+        )
+
+    with migrated_engine.begin() as connection:
+        connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": user_id})
+        remaining = connection.execute(
+            text("SELECT count(*) FROM user_consents WHERE user_id = :id"), {"id": user_id}
+        ).scalar_one()
+
+    assert remaining == 0
 
 
 def test_the_installed_pgvector_meets_the_minimum_version(migrated_engine: Engine) -> None:

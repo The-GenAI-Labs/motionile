@@ -58,6 +58,7 @@ from motionile.modules.publishing.publish_flow import PublishFlow
 from motionile.modules.publishing.reconciler import Reconciler
 from motionile.modules.publishing.runtime import PublishingLimits
 from motionile.modules.publishing.scheduler import STALL_AFTER, Dispatcher
+from motionile.modules.publishing.settlement import PublicationSettlementHooks
 from motionile.modules.publishing.target_credits import TargetCredits
 from motionile.modules.publishing.target_runner import RunnerDeps, TargetRunner
 
@@ -606,6 +607,7 @@ class PublicationRig:
     runner: TargetRunner
     reconciler: Reconciler
     dispatcher: Dispatcher
+    settlement: PublicationSettlementHooks
 
     @property
     def script(self):
@@ -727,6 +729,7 @@ def make_rig(platforms: tuple[Platform, ...] = (Platform.YOUTUBE, Platform.DEVTO
     feed = RecordingFeed()
     runtime = StaticPublicationRuntime()
     pricing = StaticPricing()
+    settlement = PublicationSettlementHooks()
     deps = PublicationDeps(
         transaction=world.transaction,
         store_factory=world.publication_store,
@@ -741,9 +744,10 @@ def make_rig(platforms: tuple[Platform, ...] = (Platform.YOUTUBE, Platform.DEVTO
         feed=feed,
         clock=clock,
         audit=world.record_audit,
+        settlement=settlement,
     )
     runner_deps = RunnerDeps(base=deps, shares=shares, throttle=throttle, notifier=notifier)
-    concluder = Concluder(world.publication_store, dispatch, feed, notifier, clock)
+    concluder = Concluder(world.publication_store, dispatch, feed, notifier, clock, settlement=settlement)
     service = PublicationsService(deps)
     flow = PublishFlow(deps, service)
     return PublicationRig(
@@ -767,4 +771,5 @@ def make_rig(platforms: tuple[Platform, ...] = (Platform.YOUTUBE, Platform.DEVTO
         runner=TargetRunner(runner_deps, concluder),
         reconciler=Reconciler(runner_deps, concluder),
         dispatcher=Dispatcher(deps, flow),
+        settlement=settlement,
     )

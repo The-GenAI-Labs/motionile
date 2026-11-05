@@ -163,6 +163,7 @@ class UsageRecord(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
         Index("ix_usage_records_job_id", "job_id"),
         Index("ix_usage_records_publication_id", "publication_id"),
         Index("ix_usage_records_provider_created_at", "provider", "created_at"),
+        Index("ix_usage_records_created_at", "created_at", postgresql_include=["cost_micros_usd"]),
     )
 
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))

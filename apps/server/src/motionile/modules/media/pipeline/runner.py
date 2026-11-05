@@ -7,6 +7,7 @@ from uuid import UUID
 
 import structlog
 
+from motionile.core.metrics import emit_render
 from motionile.engine.render.models import CaptureCancelledError, ValidationReport
 from motionile.modules.media.domain import (
     RENDER_PIPELINE,
@@ -31,6 +32,7 @@ STAGE_STATUSES = frozenset(stage.status for stage in RENDER_PIPELINE)
 SEED_MASK = 0x7FFFFFFF
 MS_PER_SECOND = 1000
 CANCELLED_MESSAGE = "The render was cancelled."
+MEASURED_OUTCOMES = frozenset({RenderStatus.COMPLETED, RenderStatus.FAILED})
 
 logger = structlog.get_logger(__name__)
 
@@ -41,6 +43,10 @@ def seed_for(render_id: UUID) -> int:
 
 def stage_of(render: Render) -> RenderStage | None:
     return RenderStage(render.stage) if render.stage is not None else None
+
+
+def render_seconds(timings: Mapping[str, Any]) -> float:
+    return sum(value for value in timings.values() if isinstance(value, int | float)) / MS_PER_SECOND
 
 
 class RenderPipeline:
@@ -195,6 +201,12 @@ class RenderPipeline:
             error_message=row.error_message,
         )
         logger.info("media.render_finished", render_id=str(run.render_id), status=target.value, code=row.error_code)
+        if target in MEASURED_OUTCOMES:
+            emit_render(
+                completed=target is RenderStatus.COMPLETED,
+                render_seconds=render_seconds(row.stage_timings),
+                video_seconds=(row.duration_ms or 0) / MS_PER_SECOND,
+            )
 
     async def _failure_report(self, run: RenderRun, failure: RenderFailedError) -> ValidationReport | None:
         if failure.report is not None:

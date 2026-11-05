@@ -194,3 +194,116 @@ export function publishingFanoutOptions() {
     noCookiesReset: true,
   };
 }
+
+export const launchThresholds = {
+  "http_req_duration{scenario:browse,kind:page}": ["p(95)<800", "p(99)<1500"],
+  "http_req_duration{scenario:browse,kind:api}": ["p(95)<300"],
+  "http_req_failed{scenario:browse}": ["rate<0.01"],
+  "http_req_duration{scenario:app,kind:read}": ["p(95)<300"],
+  "http_req_duration{scenario:app,kind:estimate}": ["p(95)<500"],
+  "http_req_failed{scenario:app}": ["rate<0.01"],
+  "http_req_duration{scenario:jobs,name:create job}": ["p(95)<1000"],
+  "http_req_duration{scenario:jobs,name:get job}": ["p(95)<300"],
+  launch_job_seconds: ["p(95)<900"],
+  launch_job_failures: ["rate<0.05"],
+  "http_req_duration{scenario:mcp,name:mcp validate_storyboard}": ["p(95)<1000"],
+  "http_req_duration{scenario:mcp,name:mcp create_video}": ["p(95)<2000"],
+  launch_mcp_tool_errors: ["rate<0.01"],
+  launch_mcp_rejections: ["rate<0.05"],
+  checks: ["rate>0.99"],
+};
+
+const LAUNCH_SETUP_TIMEOUT = "1800s";
+const LAUNCH_JOB_MAX_DURATION = "25m";
+
+const launchProfiles = {
+  smoke: {
+    browseUsers: 5,
+    appUsers: 3,
+    duration: "30s",
+    jobs: 2,
+    mcpPrincipals: 2,
+    mcpValidationsPerPrincipal: 3,
+  },
+  full: {
+    browseUsers: 200,
+    appUsers: 50,
+    duration: "10m",
+    jobs: 20,
+    mcpPrincipals: 20,
+    mcpValidationsPerPrincipal: 10,
+  },
+};
+
+export const LAUNCH_SCENARIOS = ["browse", "app", "jobs", "mcp"];
+
+export function launchProfile() {
+  const name = __ENV.LOAD_PROFILE || "smoke";
+  const profile = launchProfiles[name];
+  if (!profile) {
+    throw new Error(
+      `Unknown LOAD_PROFILE ${name}; use one of ${Object.keys(launchProfiles).join(", ")}`,
+    );
+  }
+  return profile;
+}
+
+export function enabledLaunchScenarios() {
+  const requested = (__ENV.LAUNCH_SCENARIOS || LAUNCH_SCENARIOS.join(","))
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  const unknown = requested.filter((name) => !LAUNCH_SCENARIOS.includes(name));
+  if (unknown.length > 0) {
+    throw new Error(
+      `Unknown LAUNCH_SCENARIOS ${unknown.join(", ")}; use ${LAUNCH_SCENARIOS.join(", ")}`,
+    );
+  }
+  return requested.filter((name) => name !== "mcp" || Boolean(__ENV.MCP_URL));
+}
+
+export function launchOptions() {
+  const profile = launchProfile();
+  const enabled = enabledLaunchScenarios();
+  const definitions = {
+    browse: {
+      executor: "constant-vus",
+      vus: profile.browseUsers,
+      duration: profile.duration,
+      exec: "browse",
+      gracefulStop: "30s",
+    },
+    app: {
+      executor: "constant-vus",
+      vus: profile.appUsers,
+      duration: profile.duration,
+      exec: "app",
+      gracefulStop: "30s",
+    },
+    jobs: {
+      executor: "per-vu-iterations",
+      vus: profile.jobs,
+      iterations: 1,
+      maxDuration: LAUNCH_JOB_MAX_DURATION,
+      exec: "jobs",
+    },
+    mcp: {
+      executor: "per-vu-iterations",
+      vus: profile.mcpPrincipals,
+      iterations: 1,
+      maxDuration: LAUNCH_JOB_MAX_DURATION,
+      exec: "mcp",
+    },
+  };
+  const scenarios = Object.fromEntries(enabled.map((name) => [name, definitions[name]]));
+  const thresholds = Object.fromEntries(
+    Object.entries(launchThresholds).filter(([metric]) => {
+      const scenario = /scenario:([a-z]+)/.exec(metric);
+      if (scenario) return enabled.includes(scenario[1]);
+      if (metric.startsWith("launch_job_")) return enabled.includes("jobs");
+      if (metric.startsWith("launch_mcp_")) return enabled.includes("mcp");
+      return true;
+    }),
+  );
+  return { scenarios, thresholds, setupTimeout: LAUNCH_SETUP_TIMEOUT, noCookiesReset: true };
+}

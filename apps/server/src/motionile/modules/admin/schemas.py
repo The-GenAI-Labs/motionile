@@ -39,9 +39,13 @@ class DailyUsers(ResponseModel):
     count: int
 
 
-class AnalyticsResponse(ResponseModel):
+class AnalyticsSnapshot(ResponseModel):
     total_users: int
     verified_ratio: float
     active_sessions: int
     new_users: list[DailyUsers]
     sign_in_methods: dict[str, int]
+
+
+class AnalyticsResponse(AnalyticsSnapshot):
+    version: str = Field(description="Release version of the running API")

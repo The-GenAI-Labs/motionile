@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.alerts import raise_alert
 from motionile.core.clock import Clock
+from motionile.core.metrics import emit_after_commit, emit_failure
 from motionile.modules.billing.exceptions import WebhookProcessingError
 from motionile.modules.billing.ports import Alert, Savepoint, StoreFactory, Transaction, begin_savepoint
 from motionile.modules.billing.records import WebhookEventRecord
@@ -116,6 +117,8 @@ class WebhookProcessor:
                 WebhookEventStatus.FAILED,
                 {"last_error": describe_failure(error)},
             )
+            failure_code = type(error).__name__
+            emit_after_commit(session, lambda: emit_failure("webhook", failure_code))
             return Attempt(ProcessingResult(ProcessingState.FAILED_FINAL, attempts), error)
         await transition_event(
             store,

@@ -80,7 +80,7 @@ sequenceDiagram
     A-->>C: 200 user and cookies
 ```
 
-OTP login works during password lockout. Send limits apply across purposes: one/minute and five/hour per destination, fifteen/hour per IP. Suspended users cannot sign in; soft-deleted users are excluded from contact lookup. New passwords contain 10–128 characters. Live mode sends only the first five SHA-1 hex characters to the padded HIBP range API; unavailable service logs a safe warning and fails open. Fake mode performs no outbound breach lookup.
+Passwords are checked exactly as typed: leading and trailing spaces are kept, never trimmed. A password that is mostly the product name is refused with `password_policy`: after removing every case-insensitive occurrence of the context words in `CONTEXT_WORDS` (`core/security/passwords.py`, currently `motionile`), at least ten characters must remain. OTP login works during password lockout. Send limits apply across purposes: one/minute and five/hour per destination, fifteen/hour per IP. Suspended users cannot sign in; soft-deleted users are excluded from contact lookup. New passwords contain 10–128 characters. Live mode sends only the first five SHA-1 hex characters to the padded HIBP range API; unavailable service logs a safe warning and fails open. Fake mode performs no outbound breach lookup.
 
 ## Rotation, session reads and revocation
 
@@ -116,7 +116,7 @@ sequenceDiagram
 
 The root session ID is its family ID. Successors retain the original 60-day absolute expiry and receive idle expiry min(now + 7 days, absolute). Exactly one concurrent refresh succeeds. A client receiving refresh_conflict should coordinate with the successful request instead of replaying the old token. Every JWT verification checks the Redis denylist. Tokens live 900 seconds with five seconds of leeway, hence the 905-second denylist TTL. Revocation writes Redis before committing; a transaction failure may conservatively deny a family but cannot commit an unprotected revocation.
 
-Session lists show one active leaf per family, root creation time, last use, device label, IP and current flag. Another user's family returns not_found. Public GET jwks.json returns active public Ed25519 keys with a five-minute cache header. The ring supports current and previous kid values; private seeds are never published.
+There is no limit on concurrent session families per account: every sign-in, on any device, starts a new family, and the user sees and revokes them in `settings/security`. Session lifetimes are 15 minutes for the access token, 7 days idle and 60 days absolute for the refresh family. Sessions created through Google, GitHub or Microsoft sign-in are independent of the provider's own session: signing out of the provider does not end the Motionile session, and ending the Motionile session does not sign the user out of the provider. Admins with `users.manage` can force one user to sign out (`POST /v1/admin/users/{userId}/sign-out`); suspension and deletion revoke every family. Session lists show one active leaf per family, root creation time, last use, device label, IP and current flag. Another user's family returns not_found. Public GET jwks.json returns active public Ed25519 keys with a five-minute cache header. The ring supports current and previous kid values; private seeds are never published.
 
 ## Password reset, change and first password
 

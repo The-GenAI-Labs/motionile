@@ -14,7 +14,15 @@ from motionile.core.http.safe_client import OutboundRequestBlockedError, Respons
 MIN_PASSWORD_LENGTH = 10
 MAX_PASSWORD_LENGTH = 128
 HIBP_PREFIX_LENGTH = 5
+CONTEXT_WORDS = ("motionile",)
 logger = structlog.get_logger(__name__)
+
+
+def without_context_words(password: str) -> str:
+    folded = password.casefold()
+    for word in CONTEXT_WORDS:
+        folded = folded.replace(word, "")
+    return folded
 
 
 class Passwords:
@@ -27,6 +35,10 @@ class Passwords:
     async def validate(self, password: str) -> None:
         if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
             raise ValidationAppError("Password must contain 10 to 128 characters.", code="password_policy")
+        if len(without_context_words(password)) < MIN_PASSWORD_LENGTH:
+            raise ValidationAppError(
+                "Choose a password that is not built around the name Motionile.", code="password_policy"
+            )
         if self.check_breaches and await self.is_breached(password):
             raise ValidationAppError("Choose a password not found in known breaches.", code="password_breached")
 

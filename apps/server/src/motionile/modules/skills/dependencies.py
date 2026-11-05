@@ -6,6 +6,7 @@ from fastapi import Depends, Request
 
 from motionile.core.dependencies import ResourcesDep
 from motionile.core.errors import UnauthorizedError
+from motionile.core.resources import Resources
 from motionile.modules.access import SkillsManageDep
 from motionile.modules.audit import AuditContext, context_from_request
 from motionile.modules.auth import CurrentPrincipalDep
@@ -26,8 +27,12 @@ def get_skills_service(resources: ResourcesDep) -> SkillsService:
     return build_skills_service(resources)
 
 
-def get_user_skills_service(resources: ResourcesDep) -> UserSkillsService:
+def user_skills_service_for(resources: Resources) -> UserSkillsService:
     return build_user_skills_service(resources, defer_scan)
+
+
+def get_user_skills_service(resources: ResourcesDep) -> UserSkillsService:
+    return user_skills_service_for(resources)
 
 
 def get_review_service(resources: ResourcesDep) -> SkillReviewService:

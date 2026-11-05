@@ -6,7 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.engine.ai.job_options import AspectName, JobOptions, RevisionRequest, WebSearchMode
 from motionile.engine.ai.ports import SkillLayer
-from motionile.modules.generation.charging import ChargingParameters, estimate_credits
+from motionile.modules.generation.charging import (
+    ChargingParameters,
+    CustomChargingParameters,
+    custom_estimate_credits,
+    estimate_credits,
+)
 from motionile.modules.generation.exceptions import (
     AspectNotAllowedError,
     JobOptionsInvalidError,
@@ -107,6 +112,23 @@ def estimate_for(parameters: ChargingParameters, options: JobOptions) -> int:
         options.voice_is_cloned,
         web_search=web_search_priced(options),
         preview=options.preview,
+    )
+
+
+def auto_repair_of(options: JobOptions) -> bool:
+    return options.custom_render is not None and options.custom_render.auto_repair
+
+
+def custom_estimate_for(
+    parameters: ChargingParameters, custom: CustomChargingParameters, options: JobOptions, *, auto_repair: bool
+) -> int:
+    return custom_estimate_credits(
+        parameters,
+        custom,
+        options.duration_seconds,
+        len(options.aspects),
+        options.voice_is_cloned,
+        auto_repair=auto_repair,
     )
 
 

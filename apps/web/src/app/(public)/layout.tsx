@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 
+import { Analytics } from "@/components/layouts/analytics";
 import { PublicFooter } from "@/components/layouts/public-footer";
 import { PublicHeader } from "@/components/layouts/public-header";
 import { MAIN_CONTENT_ID, SkipLink } from "@/components/layouts/skip-link";
+import { PublicSessionRuntime } from "@/features/auth/components/public-session-runtime";
 
 export default function PublicLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
@@ -13,6 +15,8 @@ export default function PublicLayout({ children }: Readonly<{ children: ReactNod
         {children}
       </main>
       <PublicFooter />
+      <Analytics />
+      <PublicSessionRuntime />
     </div>
   );
 }

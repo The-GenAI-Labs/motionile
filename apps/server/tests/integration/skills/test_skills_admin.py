@@ -134,6 +134,10 @@ async def test_a_changed_skill_gets_a_new_version_and_the_detail_lists_both(skil
         (1, "ab" * 6),
     ]
     assert all(version["createdAt"] for version in detail["versions"])
+    assert len({version["id"] for version in detail["versions"]}) == len(detail["versions"])
+    assert detail["versions"][0]["id"] == await skills_api.scalar(
+        "SELECT current_version_id::text FROM skills WHERE slug = 'flow-diagram'"
+    )
     assert await skills_api.scalar("SELECT count(*) FROM skill_versions") == LIBRARY_SIZE + 1
     assert await skills_api.scalar("SELECT count(*) FROM skill_embeddings") == LIBRARY_SIZE + 1
 

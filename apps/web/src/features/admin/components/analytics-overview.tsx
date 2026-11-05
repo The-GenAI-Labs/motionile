@@ -15,6 +15,7 @@ export interface AnalyticsOverviewData {
   activeSessions: number;
   newUsers: readonly { date: string; count: number }[];
   signInMethods: Readonly<Record<string, number>>;
+  version: string;
 }
 
 export function AnalyticsOverview({ data }: { data: AnalyticsOverviewData }) {
@@ -25,6 +26,10 @@ export function AnalyticsOverview({ data }: { data: AnalyticsOverviewData }) {
   ];
   return (
     <div className="space-y-6">
+      <dl className="flex items-center gap-2 text-sm text-muted-foreground">
+        <dt>Release</dt>
+        <dd className="font-mono text-foreground">{data.version}</dd>
+      </dl>
       <div className="grid gap-4 sm:grid-cols-3">
         {cards.map((card) => (
           <Card key={card.label}>

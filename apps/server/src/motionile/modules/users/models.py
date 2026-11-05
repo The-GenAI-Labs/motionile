@@ -2,10 +2,13 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, text
-from sqlalchemy.dialects.postgresql import CITEXT
+from sqlalchemy.dialects.postgresql import CITEXT, INET
 from sqlalchemy.orm import Mapped, mapped_column
 
-from motionile.core.db import Base, SoftDeleteMixin, TimestampMixin, UUIDPrimaryKeyMixin
+from motionile.core.db import Base, CreatedAtMixin, SoftDeleteMixin, TimestampMixin, UUIDPrimaryKeyMixin
+
+CONSENT_DOCUMENTS = ("terms", "privacy")
+CONSENT_CONTEXTS = ("registration", "oauth_registration", "reacceptance")
 
 
 class User(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
@@ -84,3 +87,22 @@ class UserPreference(TimestampMixin, Base):
     captions_enabled: Mapped[bool] = mapped_column(server_default=text("true"))
     memory_enabled: Mapped[bool] = mapped_column(server_default=text("true"))
     web_search_default: Mapped[str] = mapped_column(server_default="auto")
+
+
+class UserConsent(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    __tablename__ = "user_consents"
+    __table_args__ = (
+        CheckConstraint("document IN ('terms', 'privacy')", name="document"),
+        CheckConstraint("version ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$'", name="version_format"),
+        CheckConstraint("context IN ('registration', 'oauth_registration', 'reacceptance')", name="context"),
+        CheckConstraint("user_agent IS NULL OR char_length(user_agent) <= 512", name="user_agent_length"),
+        Index("ix_user_consents_user_id_document_accepted_at", "user_id", "document", "accepted_at"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    document: Mapped[str]
+    version: Mapped[str]
+    accepted_at: Mapped[datetime]
+    ip: Mapped[str | None] = mapped_column(INET())
+    user_agent: Mapped[str | None]
+    context: Mapped[str]

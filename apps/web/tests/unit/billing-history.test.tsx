@@ -143,7 +143,7 @@ describe("BillingHistory payments tab", () => {
 
     renderWithQuery(<BillingHistory />);
 
-    expect(await screen.findByText("No payments or orders yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No payments or orders yet")).toBeInTheDocument();
   });
 
   it("shows a retryable error", async () => {

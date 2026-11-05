@@ -91,6 +91,10 @@ class EditGuard(Protocol):
     async def check_instructions(self, user_id: UUID, job_id: UUID, text: str) -> GuardResult: ...
 
 
+class SubmissionGuard(Protocol):
+    async def check_submission(self, user_id: UUID, texts: Sequence[str]) -> GuardResult: ...
+
+
 class PreferencesLookup(Protocol):
     async def for_user(self, session: AsyncSession, user_id: UUID) -> UserPreferences: ...
 

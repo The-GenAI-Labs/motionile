@@ -83,6 +83,16 @@ describe("library view", () => {
     expect(screen.getByText("1:02")).toBeInTheDocument();
   });
 
+  it("keeps the length out of the play button so its name contains all of its visible text", async () => {
+    library.listLibrary.mockResolvedValue({ items: [libraryItem()], nextCursor: null });
+    renderWithQuery(withNuqs(<LibraryView />));
+
+    const play = await screen.findByRole("button", { name: "Play How DNS works" });
+    expect(play).toHaveTextContent(/^$/);
+    expect(screen.getByText("1:02")).toBeVisible();
+    expect(screen.getByText("1:02").closest("p")).toHaveTextContent("Length 1:02");
+  });
+
   it("loads the next page from the load more button", async () => {
     library.listLibrary
       .mockResolvedValueOnce(page(2, "cursor-2"))

@@ -111,6 +111,10 @@ x-shared-environment: &shared-environment
   DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-}
   REDIS_URL: redis://:${REDIS_PASSWORD:-motionile}@redis:6379/0
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  RELEASE_VERSION: ${RELEASE_VERSION:-0.0.0-dev}
+  METRICS_EMF_ENABLED: ${METRICS_EMF_ENABLED:-false}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-}
 
 x-render-worker-environment: &render-worker-environment
   <<: [*media-environment, *shared-environment, *eval-environment]
@@ -149,6 +153,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:-}
       API_DOMAIN: ${API_DOMAIN:-api.localhost}
       MCP_DOMAIN: ${MCP_DOMAIN:-mcp.localhost}
+      MCP_MAX_REQUEST_BYTES: ${MCP_MAX_REQUEST_BYTES:-2097152}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -164,6 +169,19 @@ services:
     <<: *hardened
     image: *api-image
     restart: unless-stopped
+    command:
+      - uvicorn
+      - motionile.entrypoints.api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --proxy-headers
+      - --no-server-header
+      - --no-access-log
+      - --timeout-graceful-shutdown
+      - "20"
+    stop_grace_period: 30s
     environment:
       <<: *server-environment
       FORWARDED_ALLOW_IPS: ${PROXY_IP:-172.30.0.10}
@@ -197,6 +215,9 @@ services:
       - --proxy-headers
       - --no-server-header
       - --no-access-log
+      - --timeout-graceful-shutdown
+      - "20"
+    stop_grace_period: 30s
     environment:
       <<: *server-environment
       FORWARDED_ALLOW_IPS: ${PROXY_IP:-172.30.0.10}
@@ -217,6 +238,7 @@ services:
       - worker
       - --queues=default,billing,publishing
       - --concurrency=4
+      - --shutdown-graceful-timeout=45
     environment: *server-environment
     stop_grace_period: 60s
     networks:
@@ -235,6 +257,7 @@ services:
       - worker
       - --queues=generation
       - --concurrency=4
+      - --shutdown-graceful-timeout=280
     environment: *server-environment
     stop_grace_period: 5m
     networks:
@@ -246,6 +269,13 @@ services:
   worker-render:
     image: ${MOTIONILE_WORKER_IMAGE:-motionile-worker:local}
     restart: unless-stopped
+    command:
+      - procrastinate
+      - --app=motionile.entrypoints.worker.app
+      - worker
+      - --queues=render
+      - --concurrency=1
+      - --shutdown-graceful-timeout=570
     init: true
     user: "10001:10001"
     read_only: true
@@ -294,6 +324,8 @@ services:
       - "yes"
       - --appendfsync
       - everysec
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-1gb}
       - --maxmemory-policy
       - noeviction
       - --requirepass

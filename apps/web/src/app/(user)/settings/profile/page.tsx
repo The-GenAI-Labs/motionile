@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/shared/page-header";
+import { AccountNotices } from "@/features/users/components/account-notices";
 import { ProfileSettings } from "@/features/users/components/profile-settings";
 import { buildMetadata } from "@/lib/seo/metadata";
 
@@ -16,6 +17,7 @@ export default function ProfileSettingsPage() {
         title="Profile settings"
         description="Manage your profile, verified contacts and creation defaults."
       />
+      <AccountNotices showProfileLink={false} />
       <ProfileSettings />
     </div>
   );

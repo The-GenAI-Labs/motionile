@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 
 import { TurnstileField } from "@/components/shared/turnstile-field";
@@ -17,6 +17,8 @@ import { PasswordInput } from "@/features/auth/components/password-input";
 import { useAuthFeedback } from "@/features/auth/hooks/use-auth-feedback";
 import { useRegister } from "@/features/auth/hooks/use-auth-mutations";
 import { registerSchema } from "@/features/auth/schemas/auth.schema";
+import { isConsentOutdated } from "@/features/consents/errors";
+import { useLegalVersions } from "@/features/consents/hooks/use-consents";
 import { safeNextPath } from "@/lib/auth/routes";
 export function RegisterForm() {
   const router = useRouter();
@@ -27,10 +29,12 @@ export function RegisterForm() {
   const feedback = useAuthFeedback();
   const mutation = useRegister();
   const setChallenge = useChallengeStore((state) => state.setChallenge);
+  const legal = useLegalVersions();
   const form = useForm<z.input<typeof registerSchema>>({
     resolver: zodResolver(registerSchema),
     defaultValues: { name: "", identifier: "", password: "", confirmPassword: "", terms: false },
   });
+  const termsAccepted = useWatch({ control: form.control, name: "terms" });
   const submit = form.handleSubmit(async (values) => {
     feedback.setMessage("");
     try {
@@ -38,11 +42,17 @@ export function RegisterForm() {
       const input = {
         name,
         password,
+        acceptedTermsVersion: legal.versions.termsVersion,
+        acceptedPrivacyVersion: legal.versions.privacyVersion,
         ...(identifier.includes("@") ? { email: identifier } : { phone: identifier }),
       };
       setChallenge(await mutation.mutateAsync({ input, token }), "verify");
       router.push(`/verify?next=${encodeURIComponent(next)}`);
     } catch (error) {
+      if (isConsentOutdated(error)) {
+        void legal.refetch();
+        form.setValue("terms", false);
+      }
       feedback.fail(error);
     } finally {
       setToken("");
@@ -94,8 +104,17 @@ export function RegisterForm() {
         </div>
         <div>
           <label className="flex gap-2">
-            <input type="checkbox" {...form.register("terms")} />I agree to the Terms and Privacy
-            Policy
+            <input type="checkbox" {...form.register("terms")} />
+            <span>
+              I agree to the{" "}
+              <Link href="/legal/terms" target="_blank" className="underline">
+                Terms of Service
+              </Link>{" "}
+              and the{" "}
+              <Link href="/legal/privacy" target="_blank" className="underline">
+                Privacy Policy
+              </Link>
+            </span>
           </label>
           <FieldError message={form.formState.errors.terms?.message} />
         </div>
@@ -104,12 +123,15 @@ export function RegisterForm() {
         <Button
           className="w-full"
           type="submit"
-          disabled={mutation.isPending || !token || feedback.wait > 0}
+          disabled={mutation.isPending || !token || !legal.isReady || feedback.wait > 0}
         >
           {feedback.wait ? `Try again in ${String(feedback.wait)}s` : "Create account"}
         </Button>
       </form>
-      <OAuthButtons next={next} />
+      <OAuthButtons
+        next={next}
+        acceptance={{ accepted: termsAccepted && legal.isReady, versions: legal.versions }}
+      />
       <p>
         Already have an account?{" "}
         <Link href={`/login?next=${encodeURIComponent(next)}`} className="underline">

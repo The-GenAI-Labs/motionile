@@ -21,6 +21,18 @@ export const embeddingGuidance = {
   missing: "The description has no embedding yet. Reseed to create it.",
 } as const satisfies Record<EmbeddingStatus, string>;
 
+export const PUBLIC_SUMMARY_MAX = 3000;
+
+export const publicSummaryFormSchema = z.object({
+  summaryMd: z
+    .string()
+    .trim()
+    .min(1, "Write the public summary.")
+    .max(PUBLIC_SUMMARY_MAX, `Use at most ${String(PUBLIC_SUMMARY_MAX)} characters.`),
+});
+
+export type PublicSummaryFormValues = z.infer<typeof publicSummaryFormSchema>;
+
 export const CHECKSUM_PREFIX_LENGTH = 12;
 
 export const checksumPrefix = (checksum: string): string =>

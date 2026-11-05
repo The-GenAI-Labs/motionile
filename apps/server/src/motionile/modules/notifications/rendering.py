@@ -5,6 +5,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoes
 from motionile.modules.notifications.schemas import (
     BILLING_TEMPLATES,
     PUBLISHING_TEMPLATES,
+    TRUST_TEMPLATES,
     Notification,
     RenderedEmail,
     TemplateName,
@@ -72,6 +73,26 @@ TEMPLATES: dict[TemplateName, tuple[str, str]] = {
         "Credits expiring soon",
         "Some of your Motionile credits will expire soon. Use them before the date below.",
     ),
+    "content_disabled": (
+        "A shared video was disabled",
+        "After a review, the public link to one of your videos was disabled. The video stays in your library, "
+        "but it cannot be shared again until the review is lifted. Reply through the contact form if you "
+        "believe this is a mistake.",
+    ),
+    "account_suspended": (
+        "Your account was suspended",
+        "After a review, your Motionile account was suspended and you were signed out. Contact support through "
+        "the contact form if you believe this is a mistake.",
+    ),
+    "account_limited": (
+        "New videos are paused on your account",
+        "Your account cannot start new videos for a while because of unusual activity. Videos you already made "
+        "stay available. The limit ends at the time below.",
+    ),
+    "support_message": (
+        "New contact form message",
+        "A visitor sent a message through the Motionile contact form. Reply to this email to answer them.",
+    ),
 }
 ENVIRONMENT = Environment(
     loader=FileSystemLoader(Path(__file__).with_name("templates")),
@@ -92,10 +113,12 @@ def render_email(notification: Notification) -> RenderedEmail:
         "code": notification.code,
         "link": notification.link,
         "details": detail_rows(notification),
-        "security_notice": notification.template not in BILLING_TEMPLATES | PUBLISHING_TEMPLATES,
+        "body": notification.body,
+        "security_notice": notification.template not in BILLING_TEMPLATES | PUBLISHING_TEMPLATES | TRUST_TEMPLATES,
     }
     return RenderedEmail(
         subject=f"{subject} · Motionile",
         html=ENVIRONMENT.get_template("message.html.jinja").render(values),
         text=ENVIRONMENT.get_template("message.txt.jinja").render(values),
+        reply_to=notification.reply_to,
     )

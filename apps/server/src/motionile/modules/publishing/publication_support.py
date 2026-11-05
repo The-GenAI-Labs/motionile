@@ -24,6 +24,7 @@ from motionile.modules.publishing.providers import PublisherProvider
 from motionile.modules.publishing.publication_repository import PublicationStore
 from motionile.modules.publishing.runtime import FlagGate, PublicationRuntime, PublishingLimits
 from motionile.modules.publishing.service import LoadedAccount
+from motionile.modules.publishing.settlement import PublicationSettlementHooks, publication_settlement_hooks
 from motionile.modules.publishing.target_credits import TargetCredits
 from motionile.modules.publishing.validation import MediaFacts
 
@@ -61,6 +62,7 @@ class PublicationDeps:
     feed: PublicationFeed
     clock: Clock
     audit: AuditRecorder = record
+    settlement: PublicationSettlementHooks = publication_settlement_hooks
 
 
 @dataclass(frozen=True)

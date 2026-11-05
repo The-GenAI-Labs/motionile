@@ -288,7 +288,7 @@ resource "aws_eip_association" "this" {
 
 resource "aws_cloudwatch_metric_alarm" "system_recovery" {
   alarm_name          = "${var.name}-system-status-recovery"
-  alarm_description   = "Recover ${var.name} when the underlying host fails its system status check."
+  alarm_description   = "Recover ${var.name} when the underlying host fails its system status check. Runbook: ${var.alarm_runbook_url}"
   namespace           = "AWS/EC2"
   metric_name         = "StatusCheckFailed_System"
   statistic           = "Maximum"

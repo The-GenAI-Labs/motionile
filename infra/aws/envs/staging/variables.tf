@@ -152,3 +152,33 @@ variable "rds_multi_az" {
   type        = bool
   default     = false
 }
+
+variable "rds_backup_retention_days" {
+  description = "Days of RDS automated backups and point-in-time recovery."
+  type        = number
+  default     = 7
+}
+
+variable "monthly_budget_usd" {
+  description = "Monthly AWS cost budget in US dollars."
+  type        = number
+  default     = 150
+}
+
+variable "budget_email" {
+  description = "Address that receives budget notifications; defaults to alert_email."
+  type        = string
+  default     = null
+}
+
+variable "llm_daily_spend_alarm_usd" {
+  description = "LLM spend in US dollars over 24 hours that raises an alarm; 0 disables it."
+  type        = number
+  default     = 0
+}
+
+variable "ses_feedback_webhook_enabled" {
+  description = "Subscribe the API SES webhook to the feedback topic once the API is deployed."
+  type        = bool
+  default     = false
+}

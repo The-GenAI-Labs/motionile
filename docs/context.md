@@ -21,9 +21,10 @@ Motionile turns a topic or a question into a short animated explainer video, 10 
 9. **Custom skills.** Users create skills in Claude's skill format (`SKILL.md` with `name` and `description` frontmatter, a markdown body, optional assets). Skills are versioned, scanned, sanitized, enabled or disabled, and can be pinned to a generation.
 10. **Billing.** Razorpay subscriptions and one-time credit packs. Credits live in expiring lots; every generation reserves, commits and releases them through an append-only ledger.
 11. **Publishing.** Official APIs only: YouTube, LinkedIn, Instagram (Reels), Facebook Pages, Threads, X, TikTok, Dev.to, Hashnode, WordPress, Ghost, Blogger. AI writes a caption per platform. Platforms without an API (Medium, Substack) get a share kit: format downloads, copy caption, composer links and the native mobile share sheet. Stealth or headless-browser automation of user accounts is never used.
-12. **MCP server.** Users connect Motionile to Claude or ChatGPT. Their own LLM subscription generates the HTML and narration using Motionile skills, then submits them; Motionile validates, voices and renders.
-13. **Admin console.** Users, roles, audit logs, billing (payments, refunds, webhooks), prompts, system skills, catalog, platform specs, system settings, feature flags.
-14. **Evals.** Golden datasets and quality gates for planning, visuals, safety and captions, enforced in CI.
+12. **MCP server.** Users connect Motionile to Claude or ChatGPT through OAuth (a consent screen with granular scopes and a daily credit limit) and work from their own assistant: browse topics, create videos, review storyboards, revise, share, add knowledge and memories, and publish. Two ways to create: **Motionile AI** (the default, the full pipeline) or **bring your own model**, where the assistant writes the storyboard and scene modules, validates them for free and Motionile voices, validates and renders them. API keys (`mtl_…`) serve scripts and other programmatic clients.
+13. **Admin console.** Users, roles, audit logs, billing (payments, refunds, webhooks), prompts, system skills and their public summaries, catalog, platform specs, system settings, feature flags, the moderation queue, the support inbox and email suppressions, and MCP clients.
+14. **Evals.** Golden datasets and quality gates for planning, visuals, safety, captions, skill summaries and MCP tool selection, enforced in CI.
+15. **Trust, safety and support.** Reports on shared videos and voice misuse, a moderation queue, abuse detection with temporary limits, per-user and global spend caps, a contact form, email bounce and complaint suppression, and a DPDP consent record.
 
 ---
 
@@ -31,7 +32,7 @@ Motionile turns a topic or a question into a short animated explainer video, 10 
 
 ### Name
 - The product is **Motionile**. Always written exactly like that in visible text.
-- Code identifiers: npm scope `@motionile/*`, Python package `motionile`, images `motionile-api` and `motionile-worker`, cookie prefix `mo_`.
+- Code identifiers: npm scope `@motionile/*`, Python package `motionile`, images `motionile-api` and `motionile-worker`, cookie prefix `mo_`, API key prefix `mtl_`.
 
 ### Theme
 A single dark monochrome theme. There is no light mode, no theme toggle and no theme provider.
@@ -53,16 +54,18 @@ A single dark monochrome theme. There is no light mode, no theme toggle and no t
 - `color-scheme: dark` on the root and a `theme-color` meta tag of `#0E0E10`.
 - Fonts: Geist Sans for UI, Geist Mono for code and numbers, both through `next/font`.
 - shadcn/ui CSS variables are mapped to these tokens; components never use raw hex values.
-- The default video style skill uses the same palette.
+- The default video style skill uses the same palette, and so do the MCP Apps views, even where a host suggests following its own light theme ([ADR 0054](adr/0054-mcp-apps-ui-resources.md)).
 
 ### SEO
 - Title template `%s · Motionile`; default title "Motionile — AI Animated Explainer Videos".
 - One unique description per page, generated from catalog data where applicable.
 - Canonical URL on every page; lowercase kebab-case slugs.
 - Public explore pages (`/explore`, `/explore/[category]`, `/explore/[category]/[subcategory]`, `/explore/[category]/[subcategory]/[topic]`) are statically generated with ISR.
-- `sitemap.ts` built from the catalog; `robots.ts` blocks `/admin`, the authenticated user area and auth pages.
+- `sitemap.ts` built from the catalog; `robots.ts` blocks `/admin`, the authenticated user area, auth pages, `/oauth` and `/confirm`.
+- Only production is indexable: a deployment whose `VERCEL_ENV` is set to anything but `production` (staging, previews) sends `X-Robots-Tag: noindex, nofollow`, `robots` metadata and a disallow-all `robots.ts`.
 - Open Graph images per page via `next/og` in the brand style.
-- JSON-LD: `Organization` and `SoftwareApplication` on the home page, `BreadcrumbList` on explore pages, `VideoObject` on public video pages.
+- JSON-LD comes only from the builders in `lib/seo/json-ld.tsx`: `Organization` and `SoftwareApplication` on the home page, `BreadcrumbList` on explore pages, `VideoObject` on public video pages, `FAQPage` on `/integrations/mcp`; `tests/unit/structured-data.test.tsx` checks Google's required properties.
+- Search Console verification is the optional `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`.
 
 ---
 
@@ -75,12 +78,18 @@ A single dark monochrome theme. There is no light mode, no theme toggle and no t
 | Background jobs | `procrastinate`, a Postgres-backed queue. No separate broker. |
 | Queues | `default`, `billing`, `publishing` (run by `worker-default`); `generation` (run by `worker-generation`, [ADR 0034](adr/0034-generation-queue-for-long-running-graphs.md)); `render` (run by `worker-render`) |
 | Database | PostgreSQL 17 with pgvector. Local Docker in development; Neon or RDS in staging and production, chosen only by `DATABASE_URL` |
-| Redis | Rate limits, OTP, OAuth state, revocation denylist, verification tickets, cache, SSE pub/sub. `maxmemory-policy noeviction`, every key has a TTL |
+| Redis | Rate limits, OTP, OAuth state, revocation denylist, verification tickets, cache, SSE pub/sub, MCP authorization codes, pending consent requests, grant liveness and deny keys, MCP confirmations, account limits. `maxmemory-policy noeviction`, every key has a TTL |
 | Auth | Custom, in FastAPI: cookie-based JWT access tokens plus rotating opaque refresh tokens |
+| MCP authorization | The API is the OAuth 2.1 authorization server for the MCP server: Client ID Metadata Documents first, dynamic registration as a fallback, PKCE `S256`, resource indicators, audience-bound access JWTs and rotating refresh tokens; `mtl_` API keys for programmatic clients ([ADR 0052](adr/0052-oauth-authorization-server-for-mcp.md)) |
+| MCP server | Official Python SDK `mcp` 2.3.0, low-level `Server`, revision 2026-07-28 plus 2025-11-25 legacy clients, Streamable HTTP, stateless ([ADR 0053](adr/0053-mcp-server-on-the-official-sdk.md)); MCP Apps views for inline UI ([ADR 0054](adr/0054-mcp-apps-ui-resources.md)); bring-your-own-model renders as a graph variant of the normal pipeline ([ADR 0051](adr/0051-bring-your-own-model-render-path.md)) |
 | Payments | Razorpay with an append-only credit ledger |
+| Spend control | One admission guard for every job (account limits, global LLM spend cap, per-user daily caps) ([ADR 0056](adr/0056-spend-caps-and-admission-control.md)); per-connection daily credit limits for MCP |
 | Storage | S3 API only, with configurable endpoint (AWS S3, MinIO, R2) |
 | Media delivery | CloudFront signed cookies plus WAF Referer rule; presigned-URL fallback for non-AWS |
 | Publishing | Official platform APIs only |
+| Email deliverability | SES bounce and complaint events through a verified SNS webhook into `email_suppressions`, checked before every email ([ADR 0055](adr/0055-email-suppression-through-ses-notifications.md)) |
+| Content Security Policy | Static policy for public and auth pages ([ADR 0010](adr/0010-static-friendly-content-security-policy.md)); a per-request nonce policy on signed-in and admin routes ([ADR 0058](adr/0058-content-security-policy-revisited.md)); `default-src 'none'` on API and MCP responses |
+| Releases and observability | Semantic version tags from Conventional Commits with git-cliff, created on `prod` after a successful production deploy; CloudWatch embedded metric format, dashboards, alarms and budgets as OpenTofu; optional Sentry-compatible error tracking ([ADR 0057](adr/0057-release-versioning-and-observability.md)) |
 | Cloud | AWS, with no lock-in: configuration by environment variables, AWS SDK used only inside storage, SES email and media-delivery adapters, OpenTofu only under `infra/aws` |
 | Code comments | None. Code must explain itself through naming and structure |
 
@@ -99,13 +108,15 @@ Each of these has an ADR in `docs/adr/`.
 | Frontend | Next.js (latest stable), React 19 with React Compiler, TypeScript strict, Tailwind CSS v4, shadcn/ui, Zod, Axios, TanStack Query, TanStack Virtual, react-hook-form, Zustand (UI state only), `@marsidev/react-turnstile`, `@microsoft/fetch-event-source` |
 | API contract | FastAPI OpenAPI → `@hey-api/openapi-ts` generating TypeScript types and Zod schemas into `packages/api-contract` |
 | Backend | FastAPI, Pydantic v2, pydantic-settings, SQLAlchemy 2 async, asyncpg, Alembic, redis-py, httpx, structlog, orjson, `uuid-utils` (UUIDv7) |
+| MCP | Official MCP Python SDK (`mcp` 2.3.0), Streamable HTTP |
+| Observability | CloudWatch embedded metric format, optional `sentry-sdk` and `@sentry/nextjs` (any Sentry-compatible backend), optional Umami-compatible cookieless analytics |
 | Security | argon2-cffi, PyJWT with cryptography (EdDSA), provider protocols, phonenumbers, email-validator |
 | Jobs | procrastinate |
 | AI | LangGraph with Postgres checkpointer, LiteLLM, pgvector, Tavily or Exa, DeepEval, Langfuse |
 | Media | Playwright (Chromium), ffmpeg, GSAP (bundled locally), ElevenLabs and OpenAI TTS behind a provider interface |
 | Payments | Razorpay REST API |
-| Testing | pytest, pytest-asyncio, testcontainers, Vitest, Testing Library, Playwright Test, k6, OWASP ZAP |
-| Quality | ruff, pyright strict, import-linter, ESLint flat config with typescript-eslint strict-type-checked, Prettier, Husky, lint-staged, commitlint, gitleaks, pip-audit, pnpm audit, Trivy |
+| Testing | pytest, pytest-asyncio, testcontainers, Vitest, Testing Library, Playwright Test, `@axe-core/playwright`, k6, OWASP ZAP, Lighthouse CI, size-limit |
+| Quality | ruff, pyright strict, import-linter, ESLint flat config with typescript-eslint strict-type-checked, Prettier, Husky, lint-staged, commitlint, gitleaks, pip-audit, pnpm audit, Trivy, git-cliff |
 | Infra | Docker, Docker Compose, Caddy, AWS (EC2 + EBS, ECR, S3, CloudFront, WAF, SES, SSM, CloudWatch, later ECS and Auto Scaling), OpenTofu, GitHub Actions with OIDC |
 
 ---
@@ -120,7 +131,7 @@ motionile/
 │   ├── commands/
 │   └── skills/
 ├── .github/
-│   ├── workflows/            ci.yml  _deploy.yml  deploy-staging.yml  deploy-production.yml  nightly.yml
+│   ├── workflows/            ci.yml  _deploy.yml  deploy-staging.yml  deploy-production.yml  release.yml  nightly.yml  load-staging.yml
 │   ├── dependabot.yml
 │   └── pull_request_template.md
 ├── .husky/                   pre-commit  commit-msg  pre-push
@@ -135,10 +146,13 @@ motionile/
 ├── infra/
 │   ├── aws/                  bootstrap/  modules/  envs/staging/  envs/production/
 │   └── scripts/              put-parameters.sh
-├── docs/                     context.md  roadmap.md  infrastructure.md  billing.md  adr/  db/  runbooks/
+├── docs/                     context.md  roadmap.md  infrastructure.md  billing.md  mcp.md  integrations.md  trust-and-safety.md  support.md
+│                             reliability.md  performance.md  accessibility.md  …  adr/  db/  runbooks/  security/
 ├── scripts/                  check_no_comments.py  check_module_boundaries.py  generate-api-contract.sh
 ├── AGENTS.md
 ├── CLAUDE.md
+├── cliff.toml
+├── .gitleaks.toml
 ├── commitlint.config.mjs
 ├── lint-staged.config.mjs
 ├── turbo.json
@@ -160,10 +174,11 @@ apps/web/
 │   │   │   ├── pricing/  about/  contact/
 │   │   │   ├── explore/  [category]/  [subcategory]/  [topic]/
 │   │   │   ├── v/[shareId]/
-│   │   │   └── legal/  terms/  privacy/  refund-policy/
+│   │   │   ├── integrations/mcp/
+│   │   │   └── legal/  terms/  privacy/  refund-policy/  data-deletion/
 │   │   ├── (auth)/
 │   │   │   ├── layout.tsx
-│   │   │   └── login/  register/  verify/  forgot-password/  reset-password/  refresh/
+│   │   │   └── login/  register/  verify/  forgot-password/  reset-password/  refresh/  oauth/consent/
 │   │   ├── (user)/
 │   │   │   ├── layout.tsx
 │   │   │   ├── dashboard/  create/  jobs/[jobId]/  library/
@@ -171,27 +186,29 @@ apps/web/
 │   │   │   ├── skills/  new/  [skillId]/  versions/
 │   │   │   ├── knowledge/  [sourceId]/
 │   │   │   ├── billing/  plans/  credits/  history/
+│   │   │   ├── confirm/mcp/[token]/
 │   │   │   └── settings/  profile/  security/  voices/  connections/  integrations/  memory/
 │   │   ├── (super-admin)/admin/
 │   │   │   ├── layout.tsx  page.tsx
-│   │   │   ├── users/
-│   │   ├── access/
-│   │   ├── notifications/[userId]/  roles/  analytics/  audit-logs/
-│   │   │   ├── billing/  payments/  refunds/  webhooks/
-│   │   │   ├── catalog/  prompts/  skills/  platforms/  settings/
+│   │   │   ├── users/  roles/  analytics/  audit-logs/  settings/  flags/
+│   │   │   ├── billing/  catalog/  prompts/  skills/  skill-reviews/  jobs/  render/  music/  voices/  publishing/
+│   │   │   └── moderation/[reportId]/  support/[messageId]/  support/suppressions/  integrations/
 │   │   ├── forbidden.tsx  not-found.tsx  error.tsx  global-error.tsx  providers.tsx
 │   │   └── api/health/route.ts
 │   ├── components/           ui/  layouts/  shared/
-│   ├── features/             auth/  catalog/  generation/  library/  publishing/  skills/  knowledge/  billing/  voices/  memory/  settings/  dashboard/  admin/
-│   ├── lib/                  api/  auth/  query/  razorpay/  seo/  utils/  validations/
+│   ├── features/             auth/  catalog/  generation/  library/  publishing/  skills/  knowledge/  billing/  voices/  memory/  integrations/
+│   │                         oauth-consent/  mcp-confirmations/  onboarding/  consents/  reports/  support/  admin/  admin-*/  …
+│   ├── lib/                  api/  auth/  query/  razorpay/  revalidation/  seo/  analytics/  error-tracking/  hooks/  utils/
 │   ├── hooks/
 │   ├── stores/
-│   ├── config/               env.ts  site.ts  navigation.ts
+│   ├── config/               env.ts  env-schema.ts  site.ts  navigation.ts  security-headers.ts  nonce-csp.ts  deployment.ts
 │   ├── types/
+│   ├── instrumentation.ts  instrumentation-client.ts  sentry.server.config.ts  sentry.edge.config.ts
 │   └── proxy.ts
 ├── tests/                    setup.ts  unit/  integration/
 ├── Dockerfile
 ├── components.json  eslint.config.mjs  next.config.ts  package.json  postcss.config.mjs  tsconfig.json  vitest.config.ts
+├── lighthouserc.json  lighthouserc.desktop.json  .size-limit.js
 ```
 
 Every feature folder follows the same shape: `api/<feature>.api.ts`, `components/`, `hooks/`, `schemas/<feature>.schema.ts`, `types/<feature>.types.ts`, `query-keys.ts`.
@@ -203,9 +220,10 @@ apps/server/
 ├── src/motionile/
 │   ├── entrypoints/          api.py  worker.py  mcp.py
 │   ├── core/
-│   │   ├── config.py  db.py  redis.py  logging.py  errors.py  schemas.py  clock.py  events.py  pagination.py  ids.py
+│   │   ├── config.py  db.py  redis.py  logging.py  errors.py  schemas.py  clock.py  events.py  pagination.py  ids.py  idempotency.py
+│   │   ├── alerts.py  metrics.py  queue_metrics.py  error_tracking.py  observability.py  health.py
 │   │   ├── security/         jwt.py  passwords.py  tokens.py  csrf.py  cookies.py  rbac.py  encryption.py
-│   │   ├── middleware/       request_id.py  security_headers.py  origin_guard.py
+│   │   ├── middleware/       request_id.py  access_log.py  security_headers.py  origin_guard.py  unhandled_errors.py
 │   │   ├── ratelimit/        limiter.py  policies.py  sliding_window.lua
 │   │   ├── bot/              turnstile.py
 │   │   ├── http/             safe_client.py
@@ -225,20 +243,24 @@ apps/server/
 │   │   ├── billing/          router.py  admin_router.py  webhook_router.py  schemas.py  models.py  repository.py  exceptions.py  tasks.py  services/  razorpay/
 │   │   ├── credits/          router.py  schemas.py  service.py  repository.py  models.py  domain.py  dependencies.py  exceptions.py  tasks.py
 │   │   ├── publishing/       router.py  schemas.py  service.py  repository.py  models.py  tasks.py  vault.py  oauth.py  scopes.py  spec_service.py  publication_router.py  publication_service.py  publish_flow.py  target_runner.py  reconciler.py  conclusion.py  scheduler.py  throttle.py  graph.py  counting.py  validation.py  engine_tasks.py  callbacks_router.py  captions_router.py  admin_router.py  monitor_router.py  providers/
-│   │   ├── integrations/
+│   │   ├── integrations/     oauth_router.py  oauth_server.py  router.py  admin_router.py  service.py  tokens.py  api_keys.py  client_metadata.py  redirects.py  pkce.py  revocation.py  hooks.py  tasks.py
+│   │   ├── moderation/       router.py  service.py  repository.py  models.py  hooks.py  tasks.py
+│   │   ├── support/          router.py  service.py  repository.py  models.py  hooks.py
+│   │   ├── retention/        rules.py  service.py  repository.py  tasks.py
 │   │   └── audit/
 │   ├── engine/
-│   │   ├── ai/               graphs/  nodes/  llm/  guardrails/  prompts/  skills/  rag/  search/  memory/  references/  scenes/  captions/  articles/  storyboard.py  citations.py
+│   │   ├── ai/               graphs/  nodes/  llm/  guardrails/  prompts/  skills/  rag/  search/  memory/  references/  scenes/  captions/  articles/  byom/  storyboard.py  citations.py
 │   │   ├── audio/            providers/  voice_clone.py
 │   │   └── render/           runtime/  sanitize.py  capture.py  encode.py  mux.py
-│   └── mcp/                  server.py  auth.py  tools/
+│   └── mcp/                  server.py  http.py  registry.py  scopes.py  principal.py  context.py  errors.py  ports.py  confirmations.py  confirmation_router.py
+│                             spending.py  subscriptions.py  resource_catalog.py  prompts.py  links.py  models/  tools/  backend/  ui/
 ├── tests/
 │   ├── conftest.py
 │   ├── factories/
 │   ├── fakes/
-│   ├── unit/                 core/  modules/  engine/
-│   └── integration/          conftest.py  api/  repositories/  tasks/  webhooks/  engine/
-├── evals/                    datasets/  planner/  visual/  safety/  captions/  articles/  run.py  thresholds.yaml
+│   ├── unit/                 core/  modules/  engine/  mcp_server/  evals/
+│   └── integration/          conftest.py  api/  repositories/  tasks/  webhooks/  engine/  pipeline/
+├── evals/                    datasets/  planner/  visual/  safety/  captions/  articles/  skill_summaries/  mcp/  run.py  thresholds.yaml
 ├── seeds/                    platform_specs/
 ├── migrations/
 ├── alembic.ini  pyproject.toml  uv.lock  Dockerfile  package.json
@@ -249,11 +271,11 @@ apps/server/
 ```
 tests/
 ├── package.json  playwright.config.ts
-├── e2e/                      pages/  fixtures/  auth/  generation/  billing/  skills/  publishing/
+├── e2e/                      pages/  fixtures/  auth/  generation/  billing/  skills/  publishing/  workspace/  a11y/
 ├── security/
 │   ├── api/                  csrf  origin  cors  rate-limit  idor  ssrf  jwt-tamper  refresh-reuse  turnstile  webhook-signature  skill-upload  token-leak
 │   └── zap/
-├── load/                     lib/  scenarios/  thresholds.js
+├── load/                     lib/  scenarios/  thresholds.js        (scenarios/launch.js: browse, app, jobs and the MCP burst)
 └── support/                  seed.ts  api.ts  signed-webhook.ts  otp-inbox.ts
 ```
 
@@ -295,25 +317,33 @@ These rules are mirrored in `AGENTS.md` and enforced by tooling wherever possibl
 - OpenAPI operation IDs are `<tag>_<function_name>` and become the generated TypeScript names. Error responses are documented as `application/problem+json`.
 - Idempotency records live in Postgres (`idempotency_records`): one atomic upsert claims a key per scope and user, a replay returns the stored status, body and `Location`/`ETag` headers with `Idempotent-Replayed: true`, a different body under the same key is `409 idempotency_key_reused`, and a request still running is `409 idempotency_request_in_progress` with `Retry-After`.
 - A test-support router under `/v1/_test` exists only when `APP_ENV` is `local` or `ci` and is never part of the published contract.
+- The one exception to RFC 9457: the OAuth protocol endpoints (`/v1/oauth/token`, `/v1/oauth/register`, `/v1/oauth/revoke`) answer RFC 6749 and RFC 7591 error bodies (`{"error", "error_description"}`) with `Cache-Control: no-store`, and are exempt from the Origin guard because assistants call them server to server. Authorization-server metadata lives at `/.well-known/oauth-authorization-server` on the API origin root, outside `/v1`.
+- MCP tools are not HTTP routes: business failures are tool results with a stable `code` (`docs/mcp.md`), and `validation_failed` carries `errors[{field, message, code}]`.
 
 ### Database
 - Primary keys are UUIDv7 generated in the application.
-- Every table has `created_at` and `updated_at` (`timestamptz`, UTC).
+- Every table has `created_at` and `updated_at` (`timestamptz`, UTC); append-only tables have `created_at` only.
 - Soft delete (`deleted_at`) only on `users` and `skills`.
 - Status columns are `text` with a `CHECK` constraint; no native Postgres enums.
 - Money is `bigint` paise. Credits are `bigint`.
 - `jsonb` only for payloads and metadata, never for queried fields.
 - SQLAlchemy `naming_convention` for all constraints. Every foreign key is indexed. `ON DELETE` is chosen explicitly per foreign key.
 - Migrations: one per pull request, reversible, expand/contract only so a code rollback never breaks the schema. Alembic runs on psycopg; the application uses asyncpg.
-- Append-only tables (`audit_log`, `credit_ledger`) are guarded by a trigger; only a retention job that sets `motionile.allow_purge = 'on'` for its transaction may delete.
+- Append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`, `user_consents`) are guarded by the `forbid_append_only_mutation()` trigger; only a retention job that sets `motionile.allow_purge = 'on'` for its transaction may delete.
+- Partial unique indexes are named `ix_…` (they cannot be constraints). Retention rules live in [`db/retention.md`](db/retention.md), and its "Enforcement" section names the task that enforces each rule.
+- Hot queries are reviewed with `EXPLAIN (ANALYZE, BUFFERS)` and `pg_stat_statements` as described in [`performance.md`](performance.md).
 
 ### Security
 - All outbound HTTP goes through `SafeHttpClient`.
 - Secrets never appear in logs, errors, responses or the frontend bundle.
-- Tokens and third-party credentials are stored hashed (refresh tokens, OTPs) or encrypted with AES-GCM (OAuth tokens for connectors).
+- Tokens and third-party credentials are stored hashed (refresh tokens, OTPs, MCP authorization codes, MCP refresh tokens, API keys, client secrets, confirmation tokens) or encrypted with AES-GCM (OAuth tokens for connectors).
+- Passwords are verified exactly as typed: password fields are never trimmed, unlike every other string.
 - Authorization is checked in the service layer, not only in routers. Resource lookups always include the owner.
 - Authorization resolves current roles and permissions from a Redis cache backed by Postgres. Role and permission changes invalidate the affected cache entries immediately; token role claims are display hints only.
 - Never trust client-supplied prices, amounts, roles or user IDs.
+- MCP access tokens are never accepted by the API and API session tokens never by the MCP server; `mtl_` API keys are accepted only by the MCP server.
+- Everything submitted through MCP is untrusted and passes the same input guard, output guard and scanner, sanitizer, sandbox, validator, ownership checks and credit rules as the web app.
+- Security documentation lives in [`security/`](security/threat-model.md): the STRIDE threat model, the OWASP ASVS 5.0 Level 2 mapping, the rate-limit review, secret and vulnerability scanning, and the licence report.
 
 ### Billing
 - Prices, credits and plan IDs come only from the `products` table; products are immutable once used.
@@ -330,17 +360,22 @@ These rules are mirrored in `AGENTS.md` and enforced by tooling wherever possibl
 - Long lists are virtualized; heavy components (player, editors, checkout) load with `next/dynamic`.
 - Zustand holds UI state only; server data lives in TanStack Query.
 - Forms use react-hook-form with Zod resolvers.
-- Accessibility: semantic HTML, labels on every input, visible focus states, keyboard navigation.
+- Accessibility: semantic HTML, labels on every input, visible focus states, keyboard navigation. Every public and main signed-in page passes axe WCAG 2.2 AA; the manual keyboard and screen-reader checklists are in [`accessibility.md`](accessibility.md).
 - Every public page exports metadata following the SEO rules.
+- A new top-level segment of `(user)` or `(super-admin)` is added to `NONCE_CSP_ROUTE_PREFIXES` in `src/config/nonce-csp.ts` and to the `proxy.ts` matcher; a unit test fails until it is.
+- Public environment variables are validated in `src/config/env-schema.ts`; Phase 12 adds the optional `NEXT_PUBLIC_MCP_URL` (exactly `MCP_RESOURCE_URL`), `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_ANALYTICS_SRC`, `NEXT_PUBLIC_ANALYTICS_WEBSITE_ID`, `NEXT_PUBLIC_RELEASE_VERSION` and `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`.
 
 ### Testing
 - Server unit tests use `tests/fakes`, never real I/O.
 - Server integration tests use testcontainers Postgres, Redis and MinIO; each test runs in a rolled-back transaction unless it must observe committed concurrent transactions, in which case its fixture truncates the mutable tables afterwards.
 - Root `tests/` holds e2e, security and load tests against a running stack.
 - CI runs external providers in `PROVIDERS_MODE=fake`: fake LLM, TTS, OTP channels, Razorpay and publishing providers; Cloudflare's dummy Turnstile keys.
+- Web budgets block CI ([`performance.md`](performance.md)): Lighthouse CI on the main public pages (LCP under 2.5 s, CLS under 0.1, TBT under 200 ms as the lab proxy for INP, accessibility 100, per-route script size) and `size-limit` totals. A budget is never raised to let an unrelated change pass.
+- Any change to an MCP tool's name, title, description, input schema or annotations, an MCP prompt or the authoring guide re-records the `mcp` eval cassettes in the same pull request ([`evals.md`](evals.md)).
 
 ### Git
 - Branches: `phase-<n>/<slug>` or `feat/<slug>` → pull request into `develop` → release pull request from `develop` into `prod`. `develop` deploys to staging and `prod` deploys to production.
+- `prod` is only ever fast-forwarded to a commit that is on `develop` and that "Deploy staging" deployed successfully. Release tags `vMAJOR.MINOR.PATCH` are computed by git-cliff and created by the production workflow after a successful deploy; nothing commits to `prod`.
 - Conventional Commits, enforced by commitlint.
 - Pull requests merge only with every CI check green.
 
@@ -350,7 +385,7 @@ These rules are mirrored in `AGENTS.md` and enforced by tooling wherever possibl
 
 ### Ownership
 
-`users` owns users, contacts and preferences; `access` owns roles, user roles, permissions and role permissions; `auth` owns credentials, OAuth identities and sessions; `platform` owns runtime system settings and feature flags; `catalog` owns the exact category → subcategory → topic hierarchy and slug history; `notifications` owns transactional email and WhatsApp delivery with no tables. Modules communicate through public interfaces and domain events.
+`users` owns users, contacts, preferences, the append-only `user_consents` and the Redis account limits (`AccountLimits`); `access` owns roles, user roles, permissions and role permissions; `auth` owns credentials, OAuth identities and sessions; `platform` owns runtime system settings and feature flags; `catalog` owns the exact category → subcategory → topic hierarchy and slug history; `notifications` owns transactional email and WhatsApp delivery and its one table, `email_suppressions`; `integrations` owns the OAuth authorization server for MCP (`/.well-known/oauth-authorization-server`, `/v1/oauth/*`), `mcp_clients`, `mcp_grants`, `mcp_refresh_tokens`, `api_keys` and `integration_usage`. Modules communicate through public interfaces and domain events.
 
 ### Tokens and cookies
 
@@ -370,20 +405,23 @@ These rules are mirrored in `AGENTS.md` and enforced by tooling wherever possibl
 - `sid` always identifies the session family, including after rotation. Revoked families are denied in Redis for 15 minutes plus the five-second JWT verification leeway.
 - Concurrent refreshes within ten seconds return `refresh_conflict` without revocation; older reuse revokes the family immediately.
 - The OAuth binding cookie is separate from the Strict OTP ticket so cross-site provider callbacks can present it ([ADR 0016](adr/0016-oauth-browser-binding.md)).
+- MCP clients never receive these cookies; they hold the bearer tokens described under "OAuth authorization server for MCP" below.
 
 ### Flows
-- **Register:** email or phone plus password and Turnstile → user `pending_verification` → OTP sent (email via SES, phone via WhatsApp authentication template) → verification ticket cookie → verify code → user `active` → session.
+- **Register:** email or phone plus password, the accepted `acceptedTermsVersion` and `acceptedPrivacyVersion` (they must equal the runtime settings `legal.terms_version` and `legal.privacy_version`, otherwise `409 consent_version_outdated`) and Turnstile → user `pending_verification` with one `user_consents` row per document (context `registration`) → OTP sent (email via SES, phone via WhatsApp authentication template) → verification ticket cookie → verify code → user `active` → welcome credits (section 8) → session.
+- **Consent:** OAuth sign-up carries the two versions through the OAuth start and records them (`oauth_registration`) when the callback creates the account. `consentRequired` on `GET /v1/auth/me` and `GET /v1/users/me` is true whenever the latest accepted version of either document is not the current one; the web app's consent gate then calls `POST /v1/users/me/consents` (`reacceptance`). Details in [`support.md`](support.md).
 - **Login with password:** Turnstile → argon2id check → if the contact is unverified, respond `403 verification_required`, set a ticket and send an OTP → otherwise create a session.
 - **OTP login:** for verified contacts; 6 digits, HMAC-hashed in Redis for 5 minutes, at most 5 attempts, 60-second resend cooldown.
 - **OAuth:** Google, GitHub, Microsoft with PKCE, state and nonce in Redis for 10 minutes, redirect target allowlist, account linking only on a provider-verified email. Microsoft subjects are tenant-qualified and signing-key issuers must match the token tenant.
 - **Password reset:** six-digit OTP, HMAC-hashed with a server pepper, five-minute expiry and five attempts, referenced by the ten-minute verification ticket. Reset revokes every family; authenticated password change keeps only the current family ([ADR 0015](adr/0015-otp-password-reset.md)).
 - **Sessions:** list active sessions, revoke one, revoke all.
+- **Suspension:** `UsersService.suspend` revokes and denies every session family and publishes `user.suspended` after commit; `integrations` revokes the user's MCP grants and API keys on it (`user_suspended`).
 
 ### Delivery and abuse controls
 
-Transactional notifications are encrypted before being queued after commit on `default`, with retries and higher OTP priority. SES v2 uses the instance role; local live email uses SMTP/Mailpit. WhatsApp uses approved authentication and security-notice templates through an allowlisted SafeHttpClient. Fake deliveries expose an expiring inbox only in local/CI ([ADR 0014](adr/0014-transactional-notifications.md)).
+Transactional notifications are encrypted before being queued after commit on `default`, with retries and higher OTP priority. SES v2 uses the instance role; local live email uses SMTP/Mailpit. WhatsApp uses approved authentication and security-notice templates through an allowlisted SafeHttpClient. Fake deliveries expose an expiring inbox only in local/CI ([ADR 0014](adr/0014-transactional-notifications.md)). Every email is checked against `email_suppressions` just before it is sent; a suppressed address is skipped and audited as `notifications.email_suppressed` without the address, and `GET /v1/users/me` marks the contact `deliverable: false` with the notice `email_suppressed` ([ADR 0055](adr/0055-email-suppression-through-ses-notifications.md)).
 
-Password login uses argon2id and a dummy verification for unknown accounts. Ten failures in an hour lock password login for fifteen minutes without blocking OTP. New passwords use the HIBP k-anonymity API, failing open with a redacted warning on provider failure. Public registration, OTP requests and forgot-password use the same challenge shape for known and unknown contacts. Correct credentials may disclose verification or suspension status. All contacts in session responses are masked.
+Password login uses argon2id and a dummy verification for unknown accounts. Ten failures in an hour lock password login for fifteen minutes without blocking OTP. Passwords are kept exactly as typed, and a password with fewer than 10 characters left after removing the context words (`motionile`) is refused. New passwords use the HIBP k-anonymity API, failing open with a redacted warning on provider failure. Public registration, OTP requests and forgot-password use the same challenge shape for known and unknown contacts. Correct credentials may disclose verification or suspension status. All contacts in session responses are masked.
 
 ### Frontend session handling
 - Proactive refresh 60 seconds before `mo_auth` expiry while the tab is visible, guarded by a Web Lock across tabs.
@@ -398,8 +436,20 @@ Password login uses argon2id and a dummy verification for unknown accounts. Ten 
 - **CORS:** explicit origin allowlist (`CORS_ALLOWED_ORIGINS`, https only when deployed), credentials allowed, no wildcards.
 - **Origin guard:** state-changing requests from non-allowlisted origins are rejected (Referer as fallback).
 - **SSRF:** https only, DNS resolved and private, loopback, link-local and metadata ranges blocked, redirects re-validated, timeouts and size caps. EC2 requires IMDSv2 with a hop limit of 2 so containers can use the instance role ([ADR 0011](adr/0011-imdsv2-hop-limit-two.md)); `SafeHttpClient` blocks the metadata addresses and the render sandbox blocks all network access except the bundled runtime.
-- **Turnstile** on register, login, OTP send, forgot-password and contact. Verified server-side with remote IP, hostname and action checks.
-- **Security headers:** HSTS, `nosniff`, `Cache-Control: no-store` on auth responses; the web app sets a CSP with `frame-ancestors 'none'` and `Referrer-Policy: strict-origin-when-cross-origin`.
+- **Turnstile** on register, login, OTP send, forgot-password, the contact form (always) and content reports (signed-out reporters). Verified server-side with remote IP, hostname and action checks.
+- **Security headers:** HSTS, `nosniff`, `Cache-Control: no-store` on auth responses. API and MCP responses carry `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` (the non-production `/docs` page keeps only `frame-ancestors 'none'`). The web app sends `Referrer-Policy: strict-origin-when-cross-origin` and a CSP with `frame-ancestors 'none'`: public and auth pages keep the static policy of [ADR 0010](adr/0010-static-friendly-content-security-policy.md), and every signed-in and admin route (`NONCE_CSP_ROUTE_PREFIXES`) gets a per-request 128-bit nonce from `proxy.ts` that replaces `'unsafe-inline'` in `script-src`, without `'strict-dynamic'` ([ADR 0058](adr/0058-content-security-policy-revisited.md)).
+
+### OAuth authorization server for MCP
+
+The API is the OAuth 2.1 authorization server for the MCP server; the full reference is [`integrations.md`](integrations.md) ([ADR 0052](adr/0052-oauth-authorization-server-for-mcp.md)).
+
+- **Discovery:** RFC 8414 metadata at `/.well-known/oauth-authorization-server` on the API origin, issuer `AUTH_API_ORIGIN`, with `client_id_metadata_document_supported` and `authorization_response_iss_parameter_supported`. No OpenID Connect discovery: Motionile is not an OpenID provider.
+- **Clients:** a `client_id` that is an `https` URL is a Client ID Metadata Document, fetched through `SafeHttpClient` (10 seconds, 64 KiB, cached within 5 minutes to 24 hours) and stored in `mcp_clients`; RFC 7591 dynamic registration (`POST /v1/oauth/register`, `oauth.register`) is the fallback; admins create manual clients and verify or block any client (`integrations.manage`). The Claude, Claude Code and ChatGPT documents are verified through `MCP_VERIFIED_CLIENT_IDS`. Redirect URIs match exactly, except loopback hosts whose port is ignored; registration accepts only `https` and loopback URIs. `private_key_jwt` is not supported.
+- **Authorization:** `GET /v1/oauth/authorize` requires `response_type=code`, PKCE `S256` and `resource` equal to `MCP_RESOURCE_URL`, stores the request in Redis for 10 minutes and redirects to the consent page `(auth)/oauth/consent`. Every authorization response carries `state` and `iss`.
+- **Consent:** the signed-in user sees the client name, the client ID host and the redirect host, a warning for unverified and loopback-only clients, and the requested scopes in plain language (`catalog:read`, `skills:read`, `videos:read` and `credits:read` preselected; any can be unticked, at least one remains), and sets the connection's daily credit limit (`integrations.default_daily_credit_limit`, at most `integrations.max_daily_credit_limit`). Approve and deny are session routes with CSRF. The grant stores only the approved scopes.
+- **Tokens:** authorization codes are 256-bit, hashed in Redis for 60 seconds, single use and bound to client, redirect URI, challenge, resource, scopes, user and grant. Access tokens are EdDSA JWTs from the same key ring with header `typ: at+jwt`, `aud` = `MCP_RESOURCE_URL`, `scope`, `client_id`, `gid` and a one-hour lifetime (`OAUTH_ACCESS_TOKEN_SECONDS`); the API verifier rejects them and the MCP verifier rejects API tokens. Refresh tokens are opaque, hashed in `mcp_refresh_tokens` and rotated on every use with the session reuse rule (reuse after the 10-second grace revokes the grant); idle 30 days, absolute 90 days (`OAUTH_REFRESH_IDLE_DAYS`, `OAUTH_GRANT_DAYS`).
+- **Revocation:** RFC 7009 `POST /v1/oauth/revoke`; users disconnect clients in `settings/integrations`; blocking a client revokes all its grants; a replayed code or refresh token revokes its grant. Grant liveness is cached in Redis for at most 60 seconds, and every revocation writes the deny key before the commit.
+- **API keys:** `mtl_<8 lowercase letters or digits>_<43 base64url>`, created in `settings/integrations` with a name, scopes, an optional expiry (at most one year) and an optional daily limit, shown once, stored as a SHA-256 hash with the visible prefix, at most `integrations.max_api_keys_per_user` per user. They are for scripts and programmatic clients; Claude and ChatGPT connect through OAuth.
 
 ### Rate-limit policies (Redis sliding window, atomic Lua)
 
@@ -409,7 +459,7 @@ Password login uses argon2id and a dummy verification for unknown accounts. Ten 
 | `auth.password.change` | 5/hour per user |
 | `auth.login` | 5/min per IP+identifier, 30/hour per IP |
 | `auth.otp.send` | 1/60 s and 5/hour per destination, 15/hour per IP |
-| `auth.otp.verify` | 5 attempts per code |
+| `auth.otp.verify` | 5 per 5 minutes per identifier |
 | `auth.refresh` | 30/min per session |
 | `api.default` | 120/min per user, 60/min per IP when unauthenticated |
 | `catalog.read` | 600/min per IP for cached public catalog and billing product reads and static generation |
@@ -440,10 +490,25 @@ Password login uses argon2id and a dummy verification for unknown accounts. Ten 
 | `publishing.render` | 30/min per user (article Markdown rendering) |
 | `publishing.callbacks` | 120/min per IP and 3000/min globally (signed Meta and Threads callbacks) |
 | `publishing.callback_status` | 60/min per IP (public data-deletion status) |
-| `mcp.submit` | 10/hour per API key |
-| `webhooks.razorpay` | 600/min |
+| `oauth.metadata` | 1200/min per IP (authorization-server metadata) |
+| `oauth.register` | 20/hour per IP and 500/hour globally (dynamic client registration) |
+| `oauth.authorize` | 30/min and 300/hour per IP |
+| `oauth.token` | 300/min per IP (assistants call from shared egress ranges) |
+| `oauth.revoke` | 60/min per IP |
+| `integrations.write` | 30/hour per user (consent approve and deny, grant changes and disconnects, API keys, admin client actions) |
+| `mcp.read` | 600/hour per principal (every MCP call) |
+| `mcp.submit` | 10/hour per principal (spending tools: `create_video`, `revise_video`, `render_custom_video`, `publish`) |
+| `mcp.validate` | 60/hour per principal (`validate_storyboard`) |
+| `mcp.validate_scenes` | 20/hour per principal (`validate_scenes`) |
+| `reports.create` | 10/hour per IP and 30/day per user (content and voice misuse reports) |
+| `contact.create` | 5/hour per IP (contact form) |
+| `moderation.write` | 60/hour per user (moderation actions, suppression changes) |
+| `support.write` | 120/hour per user (marking contact messages) |
+| `consents.write` | 10/hour per user (accepting new legal versions) |
+| `webhooks.razorpay` | 600/min globally |
+| `webhooks.ses` | 300/min per IP and 1200/min globally (SES bounce and complaint notifications through SNS) |
 
-Every 429 includes `Retry-After` and `RateLimit-*` headers. Real client IPs are trusted only from the reverse proxy.
+A principal is one MCP connection: an OAuth grant or an API key (`RateLimitScope.PRINCIPAL`), so `mcp.submit` is no longer counted per API key only. MCP writes also take the web policy of the same action (`jobs.create`, `jobs.write`, `share.manage`, `knowledge.write`, `memory.write`, `publishing.write`, `publishing.publish`), and a limit is a `rate_limited` tool error. The `auth.*`, `oauth.*`, `reports.create` and `contact.create` policies fail closed when Redis is unavailable. Every 429 includes `Retry-After` and `RateLimit-*` headers. Real client IPs are trusted only from the reverse proxy. Defaults are reviewed against expected launch traffic in [`security/rate-limits.md`](security/rate-limits.md), with the `RATE_LIMIT_OVERRIDES` recipe for raising one.
 
 ---
 
@@ -491,6 +556,17 @@ Billing and credits are two modules: `credits` owns the wallet, lots, reservatio
 ### Rate-limit policies
 `billing.order.create` (10/min per user), `webhooks.razorpay` (600/min) and `api.default` for the rest.
 
+### Welcome credits, caps and MCP spend (Phase 12)
+
+Long form in [`billing.md`](billing.md), [`trust-and-safety.md`](trust-and-safety.md) section 7 and [`integrations.md`](integrations.md); decisions in [ADR 0056](adr/0056-spend-caps-and-admission-control.md) and [ADR 0051](adr/0051-bring-your-own-model-render-path.md).
+
+- **Welcome credits:** when contact verification turns an account `active`, or an OAuth sign-up creates one, `users` grants `onboarding.welcome_credits` as a `promo` lot through `CreditsService.grant` in the same transaction with the idempotency key `welcome:<userId>`, so it is granted at most once. Zero (the default) disables it.
+- **Admission guard:** every job (create, revise, skill preview and custom render, web or MCP) passes `GenerationService._admit` after the active-job limit, the price and the `maxCredits` check and before anything is reserved. Refusals in order: `account_limited` (403, `limitedUntil`), `generation_paused` (503, `resumesAt`, `Retry-After`), `daily_job_limit_reached` (429, `limit`, `resetsAt`) and `daily_credit_limit_reached` (429, `limit`, `used`, `requested`, `remaining`, `resetsAt`). A cap of 0 means no cap.
+- **Per-user caps:** `limits.user_daily_jobs` (default 50) jobs and `limits.user_daily_credits` (default 2000) credits of estimates of jobs that did not fail or get cancelled, both counted since UTC midnight.
+- **Global LLM spend cap:** `limits.llm_daily_spend_micros_usd` (default 0, off) against `sum(usage_records.cost_micros_usd)` since UTC midnight (index-only scan of `ix_usage_records_created_at`, cached for 60 seconds). When it is reached, new jobs and MCP submissions are refused with `generation_paused` while running jobs finish; the first refusal of the day raises the alert `generation.llm_spend_cap_reached` and emits the `GenerationPaused` metric. AWS budgets remain the hard backstop.
+- **Custom renders** (bring your own model) use their own published formula: `charging.custom_base_credits` (10) plus `charging.custom_credits_per_second` (1) per second, with the shared aspect and cloned-voice parameters, plus `charging.custom_repair_percent` (50) when `autoRepair` is requested. The reservation uses the storyboard's target duration and the charge is `min(formula(final narration), reservation)`. Without `autoRepair`, a job whose submission fails validation ends `validation_failed` and releases its whole reservation.
+- **MCP daily credit limits:** each grant and API key has a daily credit limit. Spending tools check the estimate against `maxCredits` and the connection's remaining daily credits before anything is reserved, and `IntegrationsService.reserve_spend` writes the `integration_usage` row in the transaction that reserves the credits, locking the grant or key row, so concurrent calls cannot overspend. The window is the rolling 24 hours: `reserved` credits and `committed` charges count, `released` rows do not, and a `reserved` row older than 24 hours stops counting. Jobs settle through `generation.job_settlement_hooks` and publications through `publishing.publication_settlement_hooks`, both in the transaction that commits or releases the credits; `publishing` and `generation` never import `integrations`.
+
 ---
 
 ## 9. Generation pipeline
@@ -510,7 +586,8 @@ query or topic
 
 - System prompts are versioned (`prompt_templates`, `prompt_versions`), contain canary strings and are never returned by any API, with one documented exception: the admin prompt diff, available to `prompts.manage` holders only. A new version is activated only after finished, passing eval runs cover it for every required suite ([ADR 0033](adr/0033-eval-gated-prompt-activation.md)).
 - User skills enter the prompt inside a delimited `<user_skill>` block below the system rules and cannot override policy. Memories (`<user_memory>`) and source passages (`<reference_document>`) enter the same way: delimited reference material that the system prompts declare as data, never instructions.
-- The MCP path enters the pipeline at sanitization, running TTS first when only narration text is submitted.
+- MCP reaches the pipeline in two ways ([ADR 0051](adr/0051-bring-your-own-model-render-path.md), section 12). `create_video` and `revise_video` (Motionile AI) run this exact graph with the web app's options. A bring-your-own-model submission (`render_custom_video`) is a job with `source = 'mcp'` and `options.customRender` on a graph variant: it starts at `intake` (output guard on the client's `storyboard@2`, output scanner on every `scene-module@1`), then reuses narration, composition, sanitizer, sandbox validation, visual review, repair (only with `autoRepair`), rendering and finalization; planning, context, skill routing and scene writing never run. Without `autoRepair` the first blocking issue fails the job with `validation_failed` and releases its credits. Complete HTML compositions are not accepted.
+- **Admission control:** every job passes the admission guard of section 8 (account limits, the global LLM spend cap, per-user daily caps) before anything is reserved ([ADR 0056](adr/0056-spend-caps-and-admission-control.md)).
 - Every stage writes a `usage_records` row.
 
 ### AI generation pipeline (Phase 9)
@@ -601,6 +678,8 @@ The full reference, including the per-platform matrix (auth, scopes, upload meth
 - **Captions and articles**: `POST /v1/publishing/captions` and `/articles` use the prompts `captions.generate` and `article.generate` (eval-gated by the `captions` and `articles` suites, [`evals.md`](evals.md)). Output is fitted to each platform's limits and counting rule in code; YouTube chapters are built from scene boundaries; article Markdown is sanitized to HTML and checked for verbatim overlap with cited sources. User tone and instructions enter prompts only as delimited data after the input guard.
 - **Share kit**: for every platform, including Medium and Substack: download per aspect through media delivery, copy the caption or the article (Markdown or HTML), prefilled composer links, the Web Share API with files where supported, and Medium's import tool pointed at the public share page. It has no server state.
 - **Callbacks**: `POST /v1/publishing/callbacks/meta/deauthorize`, `.../meta/data-deletion`, `.../threads/uninstall` and `.../threads/delete` verify the HMAC `signed_request` with the app secret; deletions return a confirmation code served by `(public)/legal/data-deletion`.
+- **Moderator blocks (Phase 12)**: a share link with `blocked_at` set is never served (public page, metadata, sitemap, MCP `get_video`), whatever its revocation, expiry or indexing say. While any link of a job is blocked, the owner cannot create a new link or re-share it (`409 share_blocked`, also over MCP). The block is distinct from the owner's revoke, only `moderation.manage` lifts it, and blocked links are kept while blocked.
+- **Spend settlement (Phase 12)**: every move of a publication to `completed`, `partially_failed`, `failed` or `cancelled` calls `publication_settlement_hooks` in the same transaction with the spent total (charged credits plus credits still held by unresolved targets) so MCP daily limits settle; `publishing` never imports `integrations`, which registers the hook. MCP `draft_publication` never posts, and `publish` runs only after an explicit confirmation (section 12).
 
 Phase 11 done-when criteria and where each is verified:
 
@@ -622,53 +701,121 @@ Phase 11 done-when criteria and where each is verified:
 ### Containers
 One server Dockerfile with two targets produces two images.
 
-| Container | Image | Command |
-|---|---|---|
-| `proxy` | `caddy` | Reverse proxy and automatic TLS (not used in local development) |
-| `api` | `motionile-api` | uvicorn `motionile.entrypoints.api:app` |
-| `mcp` | `motionile-api` | uvicorn `motionile.entrypoints.mcp:app` |
-| `worker-default` | `motionile-api` | procrastinate worker on `default`, `billing`, `publishing`, concurrency 4 |
-| `worker-generation` | `motionile-api` | procrastinate worker on `generation`, concurrency 4 |
-| `worker-render` | `motionile-worker` | procrastinate worker on `render`, concurrency 1; non-root, read-only root file system, Playwright's seccomp profile, all capabilities dropped, Chromium and ffmpeg inside |
-| `migrate` | `motionile-api` | `alembic upgrade head` (one-off) |
-| `redis` | `redis` | AOF on, `noeviction`, password |
+| Container | Image | Command | Stop period |
+|---|---|---|---|
+| `proxy` | `caddy` | Reverse proxy and automatic TLS (not used in local development); the MCP site enforces `MCP_MAX_REQUEST_BYTES`, does not compress and flushes streams immediately | default |
+| `api` | `motionile-api` | uvicorn `motionile.entrypoints.api:app` with `--timeout-graceful-shutdown 20` | 30 s |
+| `mcp` | `motionile-api` | uvicorn `motionile.entrypoints.mcp:app` with `--timeout-graceful-shutdown 20`: the MCP server (Streamable HTTP, stateless), its protected-resource metadata and health routes | 30 s |
+| `worker-default` | `motionile-api` | procrastinate worker on `default`, `billing`, `publishing`, concurrency 4, `--shutdown-graceful-timeout=45` | 60 s |
+| `worker-generation` | `motionile-api` | procrastinate worker on `generation`, concurrency 4, `--shutdown-graceful-timeout=280` | 5 min |
+| `worker-render` | `motionile-worker` | procrastinate worker on `render`, concurrency 1, `--shutdown-graceful-timeout=570`; non-root, read-only root file system, Playwright's seccomp profile, all capabilities dropped, Chromium and ffmpeg inside | 10 min |
+| `migrate` | `motionile-api` | `alembic upgrade head` (one-off) | default |
+| `redis` | `redis` | AOF on, `noeviction`, password, `--maxmemory ${REDIS_MAXMEMORY:-1gb}` | default |
 
-Local development adds Postgres with pgvector, MinIO and Mailpit. The web app runs with `pnpm dev` locally and on Vercel in staging and production; its Dockerfile exists for self-hosting. In staging and production, Redis and Caddy keep their data on the EBS data volume at `/srv/motionile/data`, images come from ECR, and the two environments differ only by the env file rendered from SSM.
+Local development adds Postgres with pgvector (with `pg_stat_statements` preloaded), MinIO and Mailpit. The web app runs with `pnpm dev` locally and on Vercel in staging and production; its Dockerfile exists for self-hosting. In staging and production, Redis and Caddy keep their data on the EBS data volume at `/srv/motionile/data`, images come from ECR, and the two environments differ only by the env file rendered from SSM. `api`, `mcp`, `worker-default`, `worker-generation` and `migrate` read that rendered file through `env_file`; `worker-render`, `proxy` and `redis` never do. Every stop period covers the container's in-flight work, so a deploy never reaches `SIGKILL`; shutdown behaviour and the failure drills are in [`reliability.md`](reliability.md), and pool, Redis and worker sizing in [`performance.md`](performance.md) "Capacity".
 
 ### Environments
-`APP_ENV` is `local`, `ci`, `staging` or `production`. `PROVIDERS_MODE` is `fake` or `live`. Settings are grouped by prefix (`DATABASE_`, `REDIS_`, `SECURITY_`, `CORS_`, `RATE_LIMIT_`, `STORAGE_`, `TURNSTILE_`, `ENCRYPTION_`, `LOG_`, `OUTBOUND_HTTP_`, `RENDER_`, `AUDIO_`, `ELEVENLABS_`, `OPENAI_`, `MEDIA_`, `VOICES_`); blank values count as unset, and staging and production refuse to start without live providers, explicit database, Redis and https CORS origins, a cursor-signing secret, encryption keys, a Turnstile secret and a storage bucket.
+`APP_ENV` is `local`, `ci`, `staging` or `production`. `PROVIDERS_MODE` is `fake` or `live`. Settings are grouped by prefix (`DATABASE_`, `REDIS_`, `SECURITY_`, `CORS_`, `RATE_LIMIT_`, `STORAGE_`, `TURNSTILE_`, `ENCRYPTION_`, `LOG_`, `OUTBOUND_HTTP_`, `RENDER_`, `AUDIO_`, `ELEVENLABS_`, `OPENAI_`, `MEDIA_`, `VOICES_`, `MCP_`, `OAUTH_`, `SENTRY_`); blank values count as unset, and staging and production refuse to start without live providers, explicit database, Redis and https CORS origins, a cursor-signing secret, encryption keys, a Turnstile secret, a storage bucket, an explicit https `MCP_RESOURCE_URL`, `MCP_REQUEST_STATE_KEYS` and `SES_NOTIFICATIONS_TOPIC_ARN`. `RELEASE_VERSION` (default `0.0.0-dev`) is a deployment fact written by `deploy.sh`, not an SSM parameter; `METRICS_EMF_ENABLED` turns on metric lines; `SENTRY_DSN` and `SENTRY_TRACES_SAMPLE_RATE` (default 0) are optional.
 
 ### CI/CD
-- **`ci.yml`** on every pull request into `develop` or `prod`: lint (ESLint, ruff, no-comments, module boundaries, commitlint), typecheck (tsc, pyright), unit, integration, API contract drift, evals, scan (gitleaks, pip-audit, pnpm audit, Trivy), build images, e2e, security (security suite + ZAP baseline), load (k6 smoke).
-- **Deploy:** push to `develop` → build `api` and `worker` with buildx → Trivy scan → push to staging ECR tagged with the commit SHA → `_deploy.yml`: assume the environment's OIDC role, allow the runner's IP on port 22 (always revoked), pin the host key, `rsync` `deploy/` to `/srv/motionile/bundle`, run `deploy.sh` (render `.env` from SSM, pull, migrate against `DATABASE_DIRECT_URL`, `compose up --wait`, roll back to the previous tag on failure), then HTTPS health checks and the Playwright smoke project.
-- **Release:** `prod` is only ever fast-forwarded to a commit already deployed from `develop`. After reviewer approval on the `production` environment, `deploy-production.yml` copies that commit's images from staging ECR to production ECR and deploys them; it never rebuilds and fails if the images are missing.
-- **`nightly.yml`:** full k6 load profile, ZAP full scan of the web app and OpenAPI scan of the API, and the full eval suite against staging; reports are artifacts.
+- **`ci.yml`** on every pull request into `develop` or `prod`: lint (ESLint, ruff, no-comments, module boundaries, commitlint), typecheck (tsc, pyright), unit, integration (also the pipeline and publishing integration jobs), API contract drift, evals, secrets (gitleaks over the pull request range and the full history, no path filter), scan (pip-audit, pnpm audit, Trivy), build images, e2e (including the `a11y-browser` axe project), security (security suite + ZAP baseline), load (k6 smoke and the launch smoke), lighthouse (Lighthouse CI mobile and desktop plus `size-limit`). `ci-ok` requires every job.
+- **Deploy:** push to `develop` → build `api` and `worker` with buildx → Trivy scan → push to staging ECR tagged with the commit SHA → `_deploy.yml`: assume the environment's OIDC role, allow the runner's IP on port 22 (always revoked), pin the host key, `rsync` `deploy/` to `/srv/motionile/bundle`, run `deploy.sh <tag> [release-version]` (render `.env` from SSM, write `RELEASE_VERSION` next to the image references, pull, migrate against `DATABASE_DIRECT_URL`, `compose up --wait`, roll back to the previous tag and release on failure), then HTTPS health checks, which fail when `/health/live` of the API or MCP reports another version, and the Playwright smoke project. Staging releases are `sha-<12 characters>`.
+- **Release** ([ADR 0057](adr/0057-release-versioning-and-observability.md)): `prod` is only ever fast-forwarded. `deploy-production.yml` runs `verify` (the ref is `refs/heads/prod`, the commit is an ancestor of `origin/develop` and "Deploy staging" succeeded for it), `version` (the reusable `release.yml` computes the next `v*` tag with git-cliff from `cliff.toml`, first release `v1.0.0`, `workflow_dispatch` input `bump`), `deploy` (after reviewer approval on the `production` environment it copies that commit's images from staging ECR to production ECR and deploys them with the version; it never rebuilds and fails if the images are missing) and `release` (an annotated tag on the deployed commit through the GitHub API and a GitHub Release with git-cliff notes; no commit on any branch). The version is shown by `/health/live` and the admin overview.
+- **`nightly.yml`:** full k6 load profile, ZAP full scan of the web app and OpenAPI scan of the API, the full eval suite against staging and a full-history gitleaks scan; reports are artifacts.
+- **`load-staging.yml`:** manual launch load test against staging (`tests/load/scenarios/launch.js`: 200 browsing users, 50 signed-in users, 20 concurrent videos and an MCP submission burst with fake providers), results recorded in [`performance.md`](performance.md).
 - **`ci.yml` `infra` job:** `tofu fmt` and `validate`, tflint, Trivy configuration scan of `infra/` and `deploy/`, shellcheck and actionlint; `ci-ok` requires it.
-- **Frontend:** Vercel Git integration, one project: production branch `prod`, staging domain on branch `develop`.
+- **Frontend:** Vercel Git integration, one project: production branch `prod`, staging domain on branch `develop`. Only the production deployment is indexable (section 2).
 
 ### AWS path
 - **Phase 1 of infrastructure:** one EC2 instance with Compose, an EBS data volume, S3 + CloudFront + WAF, SES, SSM, CloudWatch agent; Neon or RDS for Postgres. OpenTofu 1.13 with the AWS provider 6.68 builds it from `infra/aws`: one `environment` module called by `envs/staging` and `envs/production`, state in an S3 bucket with lockfile locking, everything in `ap-south-1` except the CloudFront certificate and web ACL in `us-east-1`. See `docs/infrastructure.md` and `docs/runbooks/`.
 - **Configuration:** `deploy/parameters.csv` lists every environment parameter under `/motionile/<env>/`. OpenTofu writes the non-secret ones from its outputs; the owner uploads secrets as SecureString with `infra/scripts/put-parameters.sh`; `render-env.sh` refuses to deploy while a required one is missing ([ADR 0013](adr/0013-one-environment-module-and-parameter-catalog.md)).
-- **Logs and alarms:** containers log to `/motionile/<env>` through the awslogs driver ([ADR 0012](adr/0012-container-logs-through-awslogs.md)); the CloudWatch agent ships host logs and memory and disk metrics; alarms on CPU, memory, both disks, the API 5xx rate and task failures notify an SNS topic.
-- **Later:** `worker-render` moves to ECS with an Auto Scaling capacity provider, scaling on queue depth; the API moves behind an ALB; Redis moves to ElastiCache.
+- **Logs and alarms:** containers log to `/motionile/<env>` through the awslogs driver ([ADR 0012](adr/0012-container-logs-through-awslogs.md)); the CloudWatch agent ships host logs and memory and disk metrics; alarms notify an SNS topic.
+- **Metrics** ([ADR 0057](adr/0057-release-versioning-and-observability.md)): application metrics are CloudWatch embedded metric format lines on stdout, written only through the helpers in `core/metrics.py` (`emit_http_request`, `emit_job_outcome`, `emit_render`, `emit_failure`, `emit_provider_spend`, `emit_mcp_request`, `emit_queue_depth`) when `METRICS_EMF_ENABLED=true`, under the namespace `Motionile/<env>` with dimensions bounded by code. The minute task `ops.publish_queue_depths` publishes procrastinate `todo` and `doing` counts per queue, which are also the scaling signal for the ECS move.
+- **Dashboards, alarms and budgets** live in `infra/aws/modules/observability` for both environments: the `motionile-<env>-overview` dashboard (API latency and 5xx, MCP calls and 5xx, queue depth, job success, failure and fallback rates, render time per video minute, payment, webhook and publishing failures, provider spend per day, CPU and memory), alarms on all of these plus `queue-metrics-missing` and the optional LLM daily spend, and a monthly AWS budget (`monthly_budget_usd`, `budget_email`) filtered by the `Environment` cost allocation tag. Every alarm description links to its section of [`runbooks/alarms.md`](runbooks/alarms.md).
+- **Error tracking:** any Sentry-compatible backend, enabled only by `SENTRY_DSN` (server) or `NEXT_PUBLIC_SENTRY_DSN` (web), with no default personal data, local variables or bodies, events scrubbed with the log redaction rules, and traces off by default.
+- **WAF:** the CloudFront web ACL adds the AWS common and known-bad-inputs rule sets. The API and MCP hosts are Caddy on EC2, so their limits are Caddy's body limit and the application rate limits.
+- **Launch:** the owner follows [`runbooks/production-launch.md`](runbooks/production-launch.md), [`runbooks/go-live-checklist.md`](runbooks/go-live-checklist.md) and [`runbooks/incident-response.md`](runbooks/incident-response.md); restores and recovery targets are in [`runbooks/backups-and-restore.md`](runbooks/backups-and-restore.md) and the rollback drill in [`runbooks/deploy-and-rollback.md`](runbooks/deploy-and-rollback.md).
+- **Later:** `worker-render` moves to ECS with an Auto Scaling capacity provider, scaling on the `QueueDepth` metric of the `render` queue; the API moves behind an ALB with a WAF; Redis moves to ElastiCache. See the "Next" section of [`roadmap.md`](roadmap.md).
 
 ---
 
-## 12. Roadmap
+## 12. MCP server and integrations (Phase 12)
 
-| Phase | Scope |
+The MCP server is specified in [`mcp.md`](mcp.md) and its OAuth authorization server in [`integrations.md`](integrations.md) (summary in section 7). Decisions: [ADR 0051](adr/0051-bring-your-own-model-render-path.md) (bring your own model), [ADR 0052](adr/0052-oauth-authorization-server-for-mcp.md) (authorization server), [ADR 0053](adr/0053-mcp-server-on-the-official-sdk.md) (server on the official SDK) and [ADR 0054](adr/0054-mcp-apps-ui-resources.md) (MCP Apps). The threat analysis is section 4.6 of [`security/threat-model.md`](security/threat-model.md).
+
+- **Revision**: MCP **2026-07-28** (current) and **2025-11-25** for legacy clients on the same endpoint, because Claude and ChatGPT document the 2025 authorization revisions. Built on the official Python SDK `mcp` 2.3.0 with the low-level `Server` (`on_list_tools`, `on_call_tool`, resources, prompts and `on_subscriptions_listen` handlers).
+- **Transport**: Streamable HTTP only, at `https://mcp.<domain>/mcp` (`MCP_RESOURCE_URL`, no redirects), served by the separate `mcp` entrypoint `motionile.entrypoints.mcp:app` with `/health/live` and `/health/ready`. Stateless: 2026-07-28 requests are sessionless and legacy requests run with `stateless_http=True`, so any replica answers any request. The SDK transport security checks Host (`MCP_ALLOWED_HOSTS`, default the host of `MCP_RESOURCE_URL`) and Origin (`MCP_ALLOWED_ORIGINS`, default none); bodies above `MCP_MAX_REQUEST_BYTES` (2 MiB) get `413`, and Caddy enforces the same limit.
+- **Auth**: the MCP server is an OAuth 2.1 protected resource with RFC 9728 metadata at `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-protected-resource` (one authorization server, the twelve scopes, header bearer only). `McpAuthMiddleware` runs before the SDK and calls `IntegrationsService.authenticate_bearer`, which accepts MCP access JWTs and `mtl_` API keys. A missing or invalid token is `401` with `WWW-Authenticate: Bearer error="invalid_token", scope=…, resource_metadata=…`; a call that needs scopes the token lacks is `403 insufficient_scope` naming every scope it needs; `Mcp-Method` or `Mcp-Name` that disagree with the JSON-RPC body are `400` (`-32020`). Listings show only what the scopes allow, with `cacheScope: "private"`.
+- **Scopes**: `catalog:read`, `skills:read`, `videos:read`, `videos:create`, `videos:manage`, `credits:read`, `knowledge:read`, `knowledge:write`, `memory:read`, `memory:write`, `publishing:read`, `publishing:write` (`INTEGRATION_SCOPES`; `TOOL_SCOPES` maps each tool to its scope).
+- **Tools**: 34 tools covering the catalog, styles, skills and the authoring guide, voices, credits and estimates, creation, storyboard review, bring-your-own-model validation and rendering, video management and share links, knowledge sources, memories and publishing (the full table with annotations and costs is in `mcp.md`). Every tool is a `ToolSpec` in the `ToolRegistry` (`mcp/registry.py`) with a Pydantic input model (`extra=forbid`, bounded) and output model, explicit `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint`, a description written for tool selection (what it does, when to use it and not, whether it is free or spends credits, one example), its scope and its rate-limit policies. The registry validates arguments, maps failures to tool errors, logs (client ID and grant or key ID, never tokens), emits the `McpRequests` metric and audits every write with actor `mcp_client` (or `api_key`). Results carry `structuredContent` matching the output schema, a short text summary and `resource_link` blocks.
+- **Two ways to create**: **Motionile AI** (default): `create_video` takes a topic or query and the web app's `JobOptionsRequest` (every option, including `reviewStoryboard`, `sourceIds`, `webSearch`, `pinnedSkillIds`, music, subtitles, burn-in and the sources card); `get_storyboard`, `update_storyboard`, `regenerate_storyboard` and `approve_storyboard` drive the review; `revise_video` creates a child job. **Bring your own model**: `get_authoring_guide` (the `runtime@1` contract, the `storyboard@2` and `scene-module@1` schemas and a quality checklist, written separately from every system prompt and skill), then the free `validate_storyboard` (`mcp.validate`) and `validate_scenes` (static checks plus one sandbox check on one aspect, `mcp.validate_scenes`), `estimate` with `kind: custom` and `render_custom_video` with scene modules only.
+- **Spending**: `create_video`, `revise_video`, `render_custom_video` and `publish` require `maxCredits` and `idempotencyKey`. An estimate above `maxCredits` (`max_credits_exceeded`) or above the connection's remaining daily credits (`daily_limit_exceeded`) is refused as `limit_exceeded` before anything is reserved; the reservation hook writes `integration_usage` in the reserving transaction (section 8). A repeated `idempotencyKey` returns the stored result (`idempotency_records`, scope `mcp.<tool>`) and the same key with other arguments is `refused`; generation keys are `mcp:<idempotencyKey>`.
+- **Confirmations**: `delete_video`, `publish` and `add_memory` never act without the user's explicit confirmation. A 2026-07-28 client that declares form elicitation gets an `InputRequiredResult` with one `confirm` boolean and a message stating exactly what will happen (the video, the targets, captions, schedule and credits, or the memory text); the `requestState` is sealed with `MCP_REQUEST_STATE_KEYS`, bound to the principal, tool and argument digest, valid ten minutes and single use in Redis, and only `accept` with `confirm: true` acts. Every other client gets no action and a `confirmation_required` tool error with a single-use, user-bound, thirty-minute link to `(user)/confirm/mcp/[token]`, backed by `/v1/mcp-confirmations/{token}` (session and CSRF, re-checking scopes, ownership, credits and limits when it runs); `add_memory` instead saves a `proposed` memory for the approval flow.
+- **Long work and subscriptions**: `create_video`, `render_custom_video`, `revise_video` and `publish` return at once with an ID and `pollAfterSeconds`; clients poll `get_video` and `get_publication`. The tasks extension is not implemented (Beta, no Python SDK support, undocumented by Claude and ChatGPT). 2026-07-28 clients can `subscriptions/listen` to `motionile://videos/{id}` and `motionile://publications/{id}`, fed by one Redis pattern subscription per process on the job and publication channels and filtered to URIs the caller owns; legacy stateless clients get no notifications.
+- **Resources and prompts**: `motionile://contract/runtime@1`, `motionile://schemas/storyboard@2`, `motionile://schemas/scene-module@1`, `motionile://styles`, `motionile://skills/{slug}`, `motionile://topics/{category}/{subcategory}/{topic}`, `motionile://videos/{id}` and `motionile://publications/{id}`; prompts `quick-video`, `review-and-create`, `create-explainer`, `grounded-video` and `publish-video`.
+- **MCP Apps**: three single-file views, `ui://motionile/video-card@1`, `ui://motionile/storyboard-review@1` and `ui://motionile/publish-preview@1` (MIME `text/html;profile=mcp-app`), linked through `_meta.ui.resourceUri` and `openai/outputTemplate`, self-contained, in the dark palette, with `_meta.ui.csp.resourceDomains` set to the media origin only and media from short-lived signed URLs. Clients without the extension get text and resource links.
+- **Confidentiality**: system prompts and system skill instructions never leave the server through any tool, resource, prompt or result. Built-in skills are returned only as their `public_summary_md` (section 13); unit tests scan every tool definition, prompt, resource and result for prompt canaries and for twelve-word runs shared with any system prompt or skill.
+- **Errors**: business failures are tool results with `isError: true` and a stable `code`: `insufficient_credits`, `limit_exceeded`, `not_found`, `validation_failed`, `refused`, `rate_limited`, `confirmation_required`, `unavailable` and `internal_error`, with a message and the next step. Admission refusals keep their reset time: the daily caps map to `limit_exceeded`, `account_limited` and `generation_paused` to `refused`.
+- **Not supported**: tasks, sampling, roots, logging, legacy server-to-client notifications, list-changed notifications, URL-mode elicitation, file uploads, voice cloning and connecting publishing accounts (all stay in the web app), whole-document submissions, `private_key_jwt`, OpenID Connect and browser-based clients that need CORS on the token endpoint.
+- **Web**: `(auth)/oauth/consent` (consent screen), `(user)/confirm/mcp/[token]` (confirmation page), `settings/integrations` (connected assistants with their scopes, dates and daily limit, API keys created with scopes and expiry and shown once), the public, indexable `(public)/integrations/mcp` (connection steps for Claude and ChatGPT, scopes, troubleshooting and an FAQ) and `admin/integrations` (`integrations.manage`: verify, block and create clients).
+- **Package layout** (`apps/server/src/motionile/mcp`): `server.py` builds the SDK server, `http.py` holds the auth middleware and protected-resource routes, `registry.py`, `scopes.py`, `principal.py`, `context.py`, `errors.py`, `spending.py`, `confirmations.py`, `subscriptions.py`, `resource_catalog.py` and `prompts.py` are the protocol layer, `models/` and `tools/` the tool definitions, `ports.py` the protocols the tools depend on, `backend/` the adapters over the modules (wired by `backend/wiring.py`) and `ui/` the MCP Apps views. `confirmation_router.py` is mounted on the API.
+- **Evals**: the `mcp` code suite gates the tool catalogue, prompts and authoring guide in CI: tool selection over realistic requests with a zero-tolerance `unrequested_action_rate`, bring-your-own-model validity and a description rubric ([`evals.md`](evals.md)). It gates no prompt version and runs on the `render` eval queue.
+
+Phase 12 done-when criteria and where each is verified:
+
+| Criterion (`roadmap.md`) | Verified by |
 |---|---|
-| 1 | Foundation: monorepo, tooling, Husky, linting, no-comments enforcement, agent files, Docker, Compose, test harnesses, CI |
-| 2 | Core platform and complete database blueprint |
-| 3 | Staging infrastructure and continuous deployment; submit platform developer applications |
-| 4 | Auth backend |
-| 5 | Auth frontend |
-| 6 | Users, RBAC, admin console and catalog |
-| 7 | Credits and billing (Razorpay); GST invoices follow later |
-| 8 | Render and audio engine, media delivery, voices, multi-format renditions |
-| 9 | AI generation pipeline and evals |
-| 10 | Memory, RAG, web search and custom skills |
-| 11 | Publishing connectors |
-| 12 | MCP server, production launch and hardening |
+| Claude and ChatGPT connect through OAuth with PKCE, consent, scopes and a daily credit limit | `tests/integration/test_mcp_oauth_flow.py` (official SDK client: discovery, dynamic registration, PKCE through the consent API, token, refresh rotation, reuse revocation, RFC 7009 revocation, audience separation), `tests/integration/test_oauth_flow.py`, unit tests of client metadata documents and registration, `tests/e2e/workspace/integrations.spec.ts` (consent in a browser); connecting from the real Claude and ChatGPT is an owner launch check |
+| Videos are created with Motionile AI or the user's own model; storyboard review, revisions, sharing, deletion, knowledge, memory and publishing work through tools | `tests/integration/pipeline/test_mcp_creation.py`, `tests/integration/test_mcp_server.py`, `tests/unit/mcp_server/` |
+| Every tool enforces scopes, validation, `maxCredits`, the daily limit and idempotency; invalid submissions are never charged | `tests/unit/mcp_server/test_creation_tools.py`, `test_spending.py`, `test_listing.py`, `tests/integration/pipeline/test_mcp_creation.py` |
+| Destructive and outward-facing actions happen only after explicit confirmation | `tests/unit/mcp_server/test_confirmations.py` |
+| System skills and prompts stay confidential | `tests/unit/mcp_server/test_confidentiality.py` (canaries and shared word runs) |
+| The tool-selection eval passes its threshold | `mcp` eval suite in the CI `evals` job (cassettes) and nightly (live) |
+| Threat model and ASVS mapping complete, every gap fixed or planned | [`security/threat-model.md`](security/threat-model.md), [`security/asvs.md`](security/asvs.md); open items in the roadmap "Next" section |
+| Lighthouse, bundle-size, load and security budgets pass in CI | CI `lighthouse`, `load`, `security` and `secrets` jobs; the full launch load run is `load-staging.yml` with results in [`performance.md`](performance.md) |
+| Reliability scenarios and backup, restore and rollback drills documented with results | [`reliability.md`](reliability.md), [`runbooks/backups-and-restore.md`](runbooks/backups-and-restore.md), [`runbooks/deploy-and-rollback.md`](runbooks/deploy-and-rollback.md); the staging runs are owner steps |
+| Dashboards, alarms, budgets and the spend cap are defined as code | `infra/aws/modules/observability` (CI `infra` job), `tests/unit/modules/generation/test_admission.py` |
+| Production is live with monitoring, alerting and a completed go-live checklist | Owner: [`runbooks/production-launch.md`](runbooks/production-launch.md), [`runbooks/go-live-checklist.md`](runbooks/go-live-checklist.md) |
 
-The detailed roadmap lives in `docs/roadmap.md`.
+---
+
+## 13. Trust, safety, support and privacy (Phase 12)
+
+Specified in [`trust-and-safety.md`](trust-and-safety.md) and [`support.md`](support.md); decisions in [ADR 0055](adr/0055-email-suppression-through-ses-notifications.md) and [ADR 0056](adr/0056-spend-caps-and-admission-control.md).
+
+- **Ownership**: `moderation` owns `content_reports` and the velocity detector; `support` owns `contact_messages`; `notifications` owns `email_suppressions`; `users` owns `user_consents`, welcome credits and the Redis account limits; `retention` runs the cross-module row rules of [`db/retention.md`](db/retention.md).
+- **Reports**: `POST /v1/reports` reports a shared video by its share slug with a reason and optional details; signed-out reporters pass Turnstile, the answer is always `202`, and reports are rate-limited (`reports.create`). Voice misuse goes through the same endpoint with `reason: voice_misuse` from the voices page.
+- **Moderation**: holders of `moderation.manage` work the queue under `/v1/admin/moderation` and can disable the share link (the block of section 10), suspend the owner, apply a temporary limit or dismiss. Every action is idempotent, audited (`moderation.*`, metadata without the reporter's email or details) and, apart from a dismissal, notified to the owner with the reason category after commit (`content_disabled`, `account_suspended`, `account_limited`).
+- **Abuse controls**: `moderation.detect_job_velocity` (every 10 minutes) flags users above `abuse.velocity_jobs_per_hour` with a system `job_velocity` report and, when `abuse.auto_limit_enabled`, applies a limit for `abuse.auto_limit_hours`. A limited account cannot start jobs on the web or over MCP (`403 account_limited`).
+- **Contact form and support inbox**: `POST /v1/contact` (Turnstile always, `contact.create`) stores the message and emails it to the runtime setting `support.email` with `Reply-To` set to the sender; holders of `support.read` read and mark messages under `/v1/admin/support/messages`.
+- **Deliverability**: SES publishes bounces and complaints to SNS, which posts to `POST /v1/webhooks/ses`; the endpoint accepts only `SES_NOTIFICATIONS_TOPIC_ARN`, verifies the SNS signature with a certificate from the regional SNS host, confirms the subscription itself and deduplicates by `MessageId`. Permanent bounces and complaints go into `email_suppressions`, checked before every email (section 7). Admins list suppressions with `support.read`; adding or removing one needs `moderation.manage`.
+- **Privacy (India DPDP Act)**: registration stores the consent record (section 7) in the append-only `user_consents`; the privacy policy names a grievance contact and explains access (data export), correction, erasure (account deletion), withdrawal of consent, nomination and grievance redressal. Retention is enforced by tasks with a test per rule: `retention.purge` (02:40 UTC), `users.purge` (03:20 UTC, anonymizing accounts it cannot delete), `integrations.purge_expired` (03:40 UTC) and the module sweepers listed in the "Enforcement" section of `db/retention.md`; the rules not yet due (the `audit_log` and `usage_records` archive, billing deletion after 8 years, `voice_consents` after 3 years) are tracked in the roadmap. Cookies are only the strictly necessary ones plus Turnstile and Razorpay Checkout; analytics, when enabled, is cookieless and on public pages only, so no consent banner is needed. Every legal page carries a "pending legal review" notice for the owner.
+- **Public skill summaries**: system skills are exposed outside the server only as `skill_versions.public_summary_md`, generated by `python -m motionile.scripts.seed_skill_summaries` through the eval-gated prompt `skills.summary` (suite `skill_summaries`) with a verbatim-overlap check, and reviewed by admins (`skills.manage`) on the system skills page.
+- **Launch experience**: welcome credits (section 8), a guided first video with suggested topics and stage tips (state per browser in the `localStorage` key `mo-onboarding`), and empty states that point to the next step.
+- **Permissions**: `moderation.manage`, `support.read` and `integrations.manage`, held by `admin`; `super_admin` passes every check.
+- **Audit**: `audit_log.actor_type` adds `mcp_client` for writes made through an MCP grant (`api_key` for API keys), with the user the grant acts for as `actor_user_id` and the client and grant IDs in the metadata, never tokens.
+- **Settings**: runtime `integrations.*`, `onboarding.welcome_credits`, `limits.*`, `abuse.*`, `support.email`, `legal.terms_version`, `legal.privacy_version` and `charging.custom_*`; environment `MCP_*`, `OAUTH_*`, `SES_NOTIFICATIONS_TOPIC_ARN`, `RELEASE_VERSION`, `METRICS_EMF_ENABLED` and `SENTRY_*`. Rate-limit policies are in section 7.
+
+---
+
+## 14. Roadmap
+
+All twelve phases are complete. Phase 13 (safety hardening, brand profiles, video types and scene media) is next.
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Foundation: monorepo, tooling, Husky, linting, no-comments enforcement, agent files, Docker, Compose, test harnesses, CI | Complete |
+| 2 | Core platform and complete database blueprint | Complete |
+| 3 | Staging infrastructure and continuous deployment; submit platform developer applications | Complete |
+| 4 | Auth backend | Complete |
+| 5 | Auth frontend | Complete |
+| 6 | Users, RBAC, admin console and catalog | Complete |
+| 7 | Credits and billing (Razorpay); GST invoices follow later | Complete |
+| 8 | Render and audio engine, media delivery, voices, multi-format renditions | Complete |
+| 9 | AI generation pipeline and evals | Complete |
+| 10 | Memory, RAG, web search and custom skills | Complete |
+| 11 | Publishing connectors | Complete |
+| 12 | MCP server with its OAuth authorization server, trust and safety, hardening, release process and production launch | Complete |
+| 13 | Safety hardening, brand profiles, video types and scene media | Next |
+
+The detailed roadmap, including the "Next" follow-ups, lives in [`roadmap.md`](roadmap.md).

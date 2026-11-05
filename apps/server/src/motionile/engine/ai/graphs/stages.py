@@ -5,6 +5,7 @@ from motionile.engine.ai.job_options import JobStatus
 
 
 class Stage(StrEnum):
+    INTAKE = "intake"
     GUARD = "guard"
     CONTEXT = "context"
     PLAN = "plan"
@@ -19,9 +20,11 @@ class Stage(StrEnum):
     REPAIR = "repair"
     RENDER = "render"
     FINALIZE = "finalize"
+    REJECT = "reject"
 
 
 STAGE_STATUS: Final[dict[Stage, JobStatus]] = {
+    Stage.INTAKE: JobStatus.PLANNING,
     Stage.GUARD: JobStatus.PLANNING,
     Stage.CONTEXT: JobStatus.PLANNING,
     Stage.PLAN: JobStatus.PLANNING,
@@ -36,4 +39,5 @@ STAGE_STATUS: Final[dict[Stage, JobStatus]] = {
     Stage.REPAIR: JobStatus.GENERATING,
     Stage.RENDER: JobStatus.RENDERING,
     Stage.FINALIZE: JobStatus.RENDERING,
+    Stage.REJECT: JobStatus.VALIDATING,
 }

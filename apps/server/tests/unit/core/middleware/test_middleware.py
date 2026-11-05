@@ -12,7 +12,13 @@ from motionile.core.errors import register_exception_handlers
 from motionile.core.middleware.access_log import AccessLogMiddleware
 from motionile.core.middleware.origin_guard import OriginGuardMiddleware, origin_of
 from motionile.core.middleware.request_id import REQUEST_ID_HEADER, RequestIdMiddleware
-from motionile.core.middleware.security_headers import SecurityHeadersMiddleware, security_headers
+from motionile.core.middleware.security_headers import (
+    API_CONTENT_SECURITY_POLICY,
+    DOCS_CONTENT_SECURITY_POLICY,
+    SecurityHeadersMiddleware,
+    content_security_policy,
+    security_headers,
+)
 from motionile.core.middleware.unhandled_errors import UnhandledErrorMiddleware
 
 ALLOWED = "https://motionile.com"
@@ -92,6 +98,27 @@ async def test_sets_security_headers_and_no_store(client: AsyncClient) -> None:
     assert "camera=()" in response.headers["permissions-policy"]
     assert response.headers["cache-control"] == "no-store"
     assert "strict-transport-security" not in response.headers
+    assert response.headers["content-security-policy"] == API_CONTENT_SECURITY_POLICY
+
+
+async def test_errors_carry_the_api_content_security_policy(client: AsyncClient) -> None:
+    response = await client.get("/crash")
+
+    assert response.headers["content-security-policy"] == API_CONTENT_SECURITY_POLICY
+
+
+@pytest.mark.parametrize(
+    ("path", "policy"),
+    [
+        ("/docs", DOCS_CONTENT_SECURITY_POLICY),
+        ("/docs/oauth2-redirect", DOCS_CONTENT_SECURITY_POLICY),
+        ("/documents", API_CONTENT_SECURITY_POLICY),
+        ("/v1/jobs", API_CONTENT_SECURITY_POLICY),
+    ],
+)
+def test_content_security_policy_relaxes_only_the_docs_page(path: str, policy: str) -> None:
+    assert content_security_policy(path) == policy
+    assert "frame-ancestors 'none'" in policy
 
 
 async def test_keeps_explicit_cache_control_and_strips_server(client: AsyncClient) -> None:

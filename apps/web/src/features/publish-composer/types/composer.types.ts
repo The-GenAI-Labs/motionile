@@ -8,7 +8,6 @@ import type {
   zPublicationView,
   zTargetEstimateView,
   zTargetValidationView,
-  zValidationIssueView,
   zValidationView,
 } from "@motionile/api-contract";
 import type { z } from "zod";
@@ -22,7 +21,7 @@ export type CaptionDraft = z.output<typeof zCaptionDraftView>;
 export type ArticleDraftResult = z.output<typeof zArticleDraftView>;
 export type Validation = z.output<typeof zValidationView>;
 export type TargetValidation = z.output<typeof zTargetValidationView>;
-export type ValidationIssue = z.output<typeof zValidationIssueView>;
+export type ValidationIssue = Validation["issues"][number];
 export type Estimate = z.output<typeof zPublicationEstimateView>;
 export type TargetEstimate = z.output<typeof zTargetEstimateView>;
 export type CreateRequest = z.input<typeof zPublicationCreateRequest>;

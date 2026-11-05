@@ -29,10 +29,11 @@ class RateLimitIdentity:
     identifier: str | None = None
     session_id: str | None = None
     api_key_id: str | None = None
+    principal_id: str | None = None
 
     @property
     def is_anonymous(self) -> bool:
-        return self.user_id is None and self.api_key_id is None
+        return self.user_id is None and self.api_key_id is None and self.principal_id is None
 
     def subject_for(self, rule: RateLimitRule) -> str | None:
         if rule.anonymous_only and not self.is_anonymous:
@@ -45,6 +46,7 @@ class RateLimitIdentity:
             RateLimitScope.IP_IDENTIFIER: combined,
             RateLimitScope.SESSION: self.session_id,
             RateLimitScope.API_KEY: self.api_key_id,
+            RateLimitScope.PRINCIPAL: self.principal_id,
             RateLimitScope.GLOBAL: "all",
         }
         return subjects[rule.scope]

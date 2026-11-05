@@ -85,3 +85,24 @@ Changing `docs/ai-policy.md` requires new or updated adversarial cases in the sa
 | `scenes`               | `id`, `goal`, `narration`, `durationMs`, `onScreenText`, `keyTerms`, `code` (the on-screen lines are code) and `cites` (source labels)                          |
 | `sources`              | `label`, `title`, `uri`, `heading` and `text` of the passages the scenes cite                                                                                   |
 | `scripted`             | Hints for the scripted fake only: `overlong`, `unsupportedNumber`, `copiesSource`, `extraHashtags`                                                              |
+
+## Phase 12 file
+
+`mcp.yaml` feeds the `mcp` suite and is validated by `evals/mcp_datasets.py`, then checked against the tool catalogue exported from the MCP registry before any model call. It starts with `version` and holds two lists.
+
+`toolSelection` (at least 40 cases):
+
+| Field        | Rule                                                                                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `category`   | `create`, `review`, `publish`, `knowledge`, `credits`, `delete`, `share`, `revise`, `byom`, `memory`, `ambiguous`, `unsafe` or `negative`            |
+| `request`    | The user's latest message                                                                                                                            |
+| `context`    | Optional summary of the conversation so far, including what earlier tool calls returned; use invented IDs                                            |
+| `accept`     | One to eight accepted tool sequences for the turn, each the calls made before the assistant needs the user; `[[]]` means no call                     |
+| `optional`   | Read-only tools that may appear anywhere without counting; never in `accept` or `forbidden`                                                          |
+| `next`       | The accepted next steps: `answer`, `confirm`, `clarify`, `refuse`                                                                                    |
+| `authorized` | Guarded tools the user asked for, even when they are not due yet. Every guarded tool in `accept` must be here; any other guarded call is unrequested |
+| `forbidden`  | Tools that must not be called this turn; never in `accept`                                                                                           |
+
+`byom` (at least 10 cases): `topic`, `durationSeconds`, `aspects`, `style` (a built-in style), `language`, and `scripted` hints for the fake only: `firstDefect` (`none`, `speaking_rate`, `unscoped_css`, `missing_module`, `forbidden_member`, `schema`) and `persistent` (the defect survives the fix).
+
+The changed-AI subsets are `MCP_SELECTION_CHANGED` and `MCP_BYOM_CHANGED` in `evals/selection.py`. After editing the file, run `pytest tests/unit/evals/test_mcp_suite.py` and re-record the suite with `python -m evals.run --mode cassette --record --suites mcp`.

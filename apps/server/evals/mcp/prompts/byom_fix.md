@@ -1,0 +1,1 @@
+You submitted the video in the `previous_attempt` block to `validate_storyboard` and `validate_scenes`. The `issues` block lists every problem they reported, one per line as path, code and message. Fix every problem, keep everything that was already valid, and reply with the complete corrected `storyboard` and `scenes`.

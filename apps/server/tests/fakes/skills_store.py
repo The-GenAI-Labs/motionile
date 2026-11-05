@@ -172,7 +172,7 @@ class InMemorySkillStore:
     async def versions_of(self, skill_id: UUID) -> list[VersionRecord]:
         versions = [version for version in self._world.versions.values() if version.skill_id == skill_id]
         return [
-            VersionRecord(version.number, version.checksum, version.created_at)
+            VersionRecord(version.id, version.number, version.checksum, version.created_at)
             for version in sorted(versions, key=lambda version: version.number, reverse=True)
         ]
 

@@ -55,7 +55,13 @@ export async function enterCode(page: Page, code: string): Promise<void> {
 export async function registerApi(page: Page, identifier = email()): Promise<string> {
   const result = await page.request.post(`${authOrigin}/v1/auth/register`, {
     headers: { Origin: authOrigin, "X-Turnstile-Token": "fake-pass" },
-    data: { name: "Browser user", email: identifier, password },
+    data: {
+      name: "Browser user",
+      email: identifier,
+      password,
+      acceptedTermsVersion: "2026-11-04",
+      acceptedPrivacyVersion: "2026-11-04",
+    },
   });
   expect(result.status()).toBe(202);
   const verified = await page.request.post(`${authOrigin}/v1/auth/verify`, {
@@ -74,13 +80,24 @@ export async function logoutApi(page: Page): Promise<void> {
   expect(response.status()).toBe(204);
 }
 
+const NAVIGATION_RACES = ["ERR_ABORTED", "interrupted by another navigation"];
+
+const NAVIGATION_ATTEMPTS = 3;
+
+const isNavigationRace = (error: unknown): boolean =>
+  error instanceof Error && NAVIGATION_RACES.some((race) => error.message.includes(race));
+
 export async function gotoAfterLogout(page: Page, path: string): Promise<void> {
-  try {
-    await page.goto(path);
-  } catch (error) {
-    if (!(error instanceof Error) || !error.message.includes("ERR_ABORTED")) throw error;
-    await page.waitForLoadState("domcontentloaded");
-    if (new URL(page.url()).pathname !== path) await page.goto(path);
+  await page.goto("about:blank");
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await page.goto(path);
+      return;
+    } catch (error) {
+      if (!isNavigationRace(error) || attempt === NAVIGATION_ATTEMPTS) throw error;
+      await page.waitForLoadState("domcontentloaded");
+      if (new URL(page.url()).pathname === path) return;
+    }
   }
 }
 

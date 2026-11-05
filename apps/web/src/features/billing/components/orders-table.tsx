@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { createDataTableColumnHelper } from "@/components/shared/data-table";
+import { EmptyState } from "@/components/shared/empty-state";
 import { PagedTable } from "@/components/shared/paged-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -90,7 +91,18 @@ export function OrdersTable() {
       onRetry={() => {
         void history.refetch();
       }}
-      emptyState="No payments or orders yet."
+      emptyState={
+        <EmptyState
+          headingLevel={3}
+          title="No payments or orders yet"
+          description="Buy a credit pack or choose a plan, and every payment appears here."
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link href="/billing/plans">See plans and credit packs</Link>
+            </Button>
+          }
+        />
+      }
       hasNextPage={history.hasNextPage}
       isFetchingNextPage={history.isFetchingNextPage}
       fetchNextPage={history.fetchNextPage}

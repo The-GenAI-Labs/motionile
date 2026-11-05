@@ -166,3 +166,26 @@ def test_overrides_can_turn_a_revision_on() -> None:
 
     assert child.revision is not None
     assert child.revision.scene_ids == ["hook"]
+
+
+def test_a_custom_render_is_an_explicit_option_that_defaults_to_none() -> None:
+    assert options().custom_render is None
+    custom = options(customRender={"autoRepair": True}, webSearch="off")
+
+    assert custom.custom_render is not None
+    assert custom.custom_render.auto_repair
+
+
+@pytest.mark.parametrize(
+    "conflict",
+    [
+        {"reviewStoryboard": True},
+        {"webSearch": "auto"},
+        {"pinnedSkillIds": [str(uuid4())]},
+        {"showSourcesCard": True},
+        {"revision": {"instructions": "Shorter"}},
+    ],
+)
+def test_a_custom_render_refuses_options_that_need_the_planner(conflict: dict[str, object]) -> None:
+    with pytest.raises(ValidationError, match="custom render"):
+        options(customRender={"autoRepair": False}, **conflict)

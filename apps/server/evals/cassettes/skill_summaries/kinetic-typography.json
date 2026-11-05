@@ -1,0 +1,3 @@
+{"version":1,"namespace":"skill_summaries","case":"kinetic-typography","entries":[
+{"request_hash":"cb5eded2ea3402a4d1933f6080df6e591cef353fa02ce5290fd3d94c8f52d5ba","task":"route","output":{"summaryMd":"A built-in Motionile skill that shapes how explainer videos look and flow. It keeps each scene focused on a single idea so viewers can follow along without effort.\n\n- Clear, uncluttered scenes\n- Steady pacing\n- Consistent visual identity"},"usage":{"provider":"fake","model":"fake/route","input_tokens":3512,"output_tokens":88,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

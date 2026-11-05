@@ -3,8 +3,9 @@ from http.cookies import SimpleCookie
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from pydantic import ValidationError
 from starlette.responses import Response
-from tests.fakes.auth import AuthState
+from tests.fakes.auth import CURRENT_VERSIONS, AuthState
 from tests.unit.modules.auth.test_auth import clear_cooldown, registered
 
 from motionile.core.errors import UnauthorizedError, ValidationAppError
@@ -14,6 +15,7 @@ from motionile.core.security.tokens import base64url, token_hash
 from motionile.modules.auth.oauth.fake import FakeGrant, FakeOAuthProvider
 from motionile.modules.auth.oauth.providers import ProviderIdentity, ProviderName, verified_email
 from motionile.modules.auth.oauth.service import OAuthService, relative_next
+from motionile.modules.auth.schemas import ChangePasswordRequest, LoginRequest, RegisterRequest
 from motionile.modules.auth.service import AuthService
 from motionile.modules.notifications.rendering import render_email
 from motionile.modules.notifications.schemas import Notification
@@ -40,9 +42,10 @@ def test_invalid_identifiers(value: str) -> None:
 
 async def test_password_policy_and_dummy_verification(auth_service: AuthService) -> None:
     passwords = auth_service.runtime.passwords
-    for value in ("short", "x" * 129):
+    for value in ("short", "x" * 129, "Motionile2026", "MOTIONILE!motionile", "motionile-1234"):
         with pytest.raises(ValidationAppError):
             await passwords.validate(value)
+    await passwords.validate("my motionile video passphrase")
     phrase = "long enough passphrase"
     encoded = await passwords.hash(phrase)
     assert encoded.startswith("$argon2id$")
@@ -165,9 +168,11 @@ async def test_request_and_register_shapes_do_not_enumerate(auth_service: AuthSe
     await registered(auth_service, auth_state)
     await clear_cooldown(auth_service)
     _, existing = await auth_service.register(
-        "Existing", normalize_identifier("rishabh@example.com"), "a-safe-test-passphrase"
+        "Existing", normalize_identifier("rishabh@example.com"), "a-safe-test-passphrase", CURRENT_VERSIONS
     )
-    _, absent = await auth_service.register("New", normalize_identifier("random@example.com"), "a-safe-test-passphrase")
+    _, absent = await auth_service.register(
+        "New", normalize_identifier("random@example.com"), "a-safe-test-passphrase", CURRENT_VERSIONS
+    )
     assert existing == absent
     for purpose in ("login", "password_reset"):
         await clear_cooldown(auth_service)
@@ -176,3 +181,43 @@ async def test_request_and_register_shapes_do_not_enumerate(auth_service: AuthSe
         _, absent = await auth_service.request_otp(normalize_identifier("random@example.com"), purpose)
         assert existing == absent
     assert all("password" not in event.metadata and "code" not in event.metadata for event in auth_state.audit)
+
+
+def test_passwords_are_kept_exactly_as_submitted() -> None:
+    spaced = "  spaced passphrase  "
+    register = RegisterRequest.model_validate(
+        {
+            "name": " Name ",
+            "email": "user@example.com",
+            "password": spaced,
+            "acceptedTermsVersion": "2026-11-04",
+            "acceptedPrivacyVersion": "2026-11-04",
+        }
+    )
+    login = LoginRequest.model_validate({"identifier": "user@example.com", "password": spaced})
+    change = ChangePasswordRequest.model_validate({"currentPassword": spaced, "newPassword": spaced})
+
+    assert register.password.get_secret_value() == spaced
+    assert register.name == "Name"
+    assert login.password.get_secret_value() == spaced
+    assert change.current_password.get_secret_value() == spaced
+    assert change.new_password.get_secret_value() == spaced
+
+
+@pytest.mark.parametrize("value", ["short", "x" * 129])
+def test_password_length_is_still_bounded(value: str) -> None:
+    with pytest.raises(ValidationError):
+        ChangePasswordRequest.model_validate({"currentPassword": "current", "newPassword": value})
+
+
+def test_password_schema_stays_a_write_only_password_string() -> None:
+    schema = ChangePasswordRequest.model_json_schema(by_alias=True)["properties"]["newPassword"]
+
+    assert schema == {
+        "format": "password",
+        "maxLength": 128,
+        "minLength": 10,
+        "title": "Newpassword",
+        "type": "string",
+        "writeOnly": True,
+    }

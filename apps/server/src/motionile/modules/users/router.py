@@ -18,6 +18,7 @@ from motionile.modules.auth import (
     session_families,
 )
 from motionile.modules.notifications import Notification, enqueue_notification
+from motionile.modules.users.consents import ConsentOrigin, consent_service_for
 from motionile.modules.users.schemas import (
     AccountDeletionConfirmRequest,
     AdminUserAuditEntry,
@@ -26,6 +27,8 @@ from motionile.modules.users.schemas import (
     AdminUserQuery,
     AdminUserSummary,
     AvatarResponse,
+    ConsentAcceptRequest,
+    ConsentStatusResponse,
     ContactAddRequest,
     ContactChallengeResponse,
     ContactVerifyRequest,
@@ -169,6 +172,50 @@ async def update_preferences(
         )
 
 
+@users_router.get(
+    "/consents",
+    response_model=ConsentStatusResponse,
+    status_code=200,
+    summary="Get the current legal versions and the consents you accepted",
+)
+async def get_consents(resources: ResourcesDep, principal: CurrentPrincipalDep) -> ConsentStatusResponse:
+    current_id = user_id(principal)
+    async with resources.database.transaction() as session:
+        await UsersService(session, resources).get(current_id)
+        return await consent_service_for(session, resources.redis_store, resources.clock).status(current_id)
+
+
+@users_router.post(
+    "/consents",
+    response_model=ConsentStatusResponse,
+    status_code=200,
+    summary="Accept the current terms of service and privacy policy",
+    dependencies=[Depends(rate_limit("consents.write"))],
+)
+async def accept_consents(
+    body: ConsentAcceptRequest, request: Request, resources: ResourcesDep, principal: CurrentPrincipalDep
+) -> ConsentStatusResponse:
+    current_id = user_id(principal)
+    context = context_from_request(request)
+    async with resources.database.transaction() as session:
+        await UsersService(session, resources).get(current_id)
+        consents = consent_service_for(session, resources.redis_store, resources.clock)
+        recorded = await consents.accept(current_id, body, ConsentOrigin.from_audit(context))
+        await record(
+            session,
+            AuditEvent(
+                action="users.consents.accepted",
+                actor_type=ActorType.USER,
+                actor_user_id=current_id,
+                target_type="user",
+                target_id=str(current_id),
+                metadata={"termsVersion": body.terms_version, "privacyVersion": body.privacy_version, "rows": recorded},
+            ),
+            context,
+        )
+        return await consents.status(current_id)
+
+
 @users_router.post("/export", response_model=ExportResponse, status_code=202, summary="Request a user data export")
 async def request_export(request: Request, resources: ResourcesDep, principal: CurrentPrincipalDep) -> ExportResponse:
     current_id = user_id(principal)
@@ -243,19 +290,20 @@ async def admin_users(
         items, next_cursor = build_page(
             rows, limit=query.limit, codec=cursor_codec, key=lambda row: Cursor(row.created_at, row.id)
         )
-        summaries: list[AdminUserSummary] = []
-        for row in items:
-            contacts = await repository.contacts(row.id)
-            summaries.append(
-                AdminUserSummary(
-                    id=row.id,
-                    name=row.name,
-                    status=row.status,
-                    primary_contact=next((str(item.value) for item in contacts if item.is_primary), None),
-                    roles=await repository.roles(row.id),
-                    created_at=row.created_at,
-                )
+        user_ids = [row.id for row in items]
+        primary_contacts = await repository.primary_contacts_by_user(user_ids)
+        roles = await repository.roles_by_user(user_ids)
+        summaries = [
+            AdminUserSummary(
+                id=row.id,
+                name=row.name,
+                status=row.status,
+                primary_contact=primary_contacts.get(row.id),
+                roles=roles[row.id],
+                created_at=row.created_at,
             )
+            for row in items
+        ]
         await record(
             session,
             AuditEvent(
@@ -304,7 +352,6 @@ async def admin_status(
     target_id: UUID, action: str, request: Request, resources: ResourcesDep, principal: UsersManageDep
 ) -> None:
     transitions = {
-        "suspend": ("active", "suspended"),
         "unsuspend": ("suspended", "active"),
         "restore": ("deleted", "active"),
     }
@@ -316,12 +363,6 @@ async def admin_status(
             raise NotFoundError(code="user_not_found")
         if user.status != expected_status:
             raise ConflictError(code=f"user_{action}_invalid_status")
-        if (
-            action == "suspend"
-            and "super_admin" in await service.repository.roles(target_id)
-            and await service.repository.active_role_count("super_admin") <= 1
-        ):
-            raise ConflictError(code="last_super_admin")
         if action == "restore":
             user.deleted_at = None
             contacts = await service.contacts(target_id)
@@ -337,13 +378,6 @@ async def admin_status(
                     ),
                 )
         user.status = new_status
-        if new_status == "suspended":
-            families = await session_families(session, target_id)
-            await revoke_user_sessions(session, target_id, resources.clock.now(), "user_suspended")
-            for family_id in families:
-                await resources.redis_store.set(
-                    resources.redis_store.keys.key("auth.revoked", family_id), "1", ttl=timedelta(minutes=20)
-                )
         await record(
             session,
             AuditEvent(
@@ -361,7 +395,10 @@ async def admin_status(
     "/{target_id}/suspend", response_model=None, status_code=status.HTTP_204_NO_CONTENT, summary="Suspend a user"
 )
 async def suspend_user(target_id: UUID, request: Request, resources: ResourcesDep, principal: UsersManageDep) -> None:
-    await admin_status(target_id, "suspend", request, resources, principal)
+    async with resources.database.transaction() as session:
+        service = UsersService(session, resources, context_from_request(request))
+        if not await service.suspend(target_id, actor_user_id=principal.user_id):
+            raise ConflictError(code="user_suspend_invalid_status")
 
 
 @users_admin_router.post(

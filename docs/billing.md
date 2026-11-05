@@ -113,6 +113,18 @@ total    = ceil(subtotal x (100 + charging.extra_aspect_percent x (aspects - 1))
 - **Preview jobs** are created only by `POST /v1/skills/{id}/try`; no public request schema (create, estimate, revise) has a `preview` field, so a client that sends one gets `422 validation_failed`. A preview costs exactly `skills.preview_credits` in the estimate, the reservation and the charge, instead of the formula; it never searches the web, it uses a built-in voice (the user's default when that is built-in, else the platform default; an explicit cloned voice is refused with `422 preview_voice_not_allowed`, so the cloned voice premium is never waived) and it cannot be shared (`409 preview_not_shareable`). Revising a preview creates a regular job at the regular price.
 - **Jobs created before Phase 10** have `options.web_search` unset; they are unpriced for search (no premium is reserved or charged) and are not migrated. Quotes are per request: the estimate response is not a binding token, and `POST /v1/jobs` recomputes the price from the current settings and reserves it.
 - **Charge.** `min(formula(final duration, searched), reservation)`, so the charge can never exceed what was reserved even when an admin changes a setting while the job runs. The remainder is released through the normal `commit`; a failed or cancelled job releases everything.
+- **Custom renders (bring your own model, Phase 12).** A job created by `GenerationService.create_custom_job` (source `mcp`, `options.customRender` set) carries a client-written storyboard and scene modules, so it pays for no planning or scene writing. It uses its own published formula (`custom_estimate_credits` in `modules/generation/charging.py`, [ADR 0051](adr/0051-bring-your-own-model-render-path.md)):
+
+  ```
+  subtotal = charging.custom_base_credits + charging.custom_credits_per_second x seconds
+  total    = ceil(subtotal x (100 + charging.extra_aspect_percent x (aspects - 1)) / 100)
+  total   += ceil(total x charging.custom_repair_percent / 100)   (autoRepair only)
+           + charging.cloned_voice_premium                        (cloned voice only)
+  ```
+
+  `seconds` is `ceil(storyboard.targetDurationMs / 1000)` for the estimate and the reservation and the final narration duration rounded up for the charge; the charge is `min(formula(final, autoRepair), reservation)`. The repair allowance is part of the charge whenever `autoRepair` was requested, because the visual review and the repair loop run for such a job; without `autoRepair` a job whose scenes fail validation ends `failed` with `validation_failed` and releases its whole reservation. Web search and previews do not exist for custom renders. Registered defaults: `charging.custom_base_credits` 10, `charging.custom_credits_per_second` 1, `charging.custom_repair_percent` 50 (public settings).
+
+- **Spend limits from callers.** `create`, `revise` and `create_custom_job` accept `max_credits` (an estimate above it raises `422 max_credits_exceeded` with `estimate` and `maxCredits`, before anything is inserted or reserved) and an `on_reserved(session, job_id, credits)` hook that runs in the reserving transaction after the reservation, so the integrations module can count the spend against an MCP grant's daily limit atomically. The `JobSettlementHooks` registry (`job_settlement_hooks`) is called in the completing, failing and cancelling transactions with `charged` and `released`, so the same module can settle that record.
 - **Idempotency and concurrency.** The reservation key is `job:<jobId>:reserve` and creation takes the per-user advisory lock before the balance check, so concurrent creations cannot reserve more than the available balance, premium included. The search provider is called at most once per job (a paid search is recorded in `usage_records`), so a retried job never pays the provider twice. The usage row is written immediately after the provider answers; a crash in the few milliseconds between a paid answer and that write leaves the spend unrecorded and lets a retry search again, an accepted residual gap documented in [ai-pipeline.md](ai-pipeline.md) section 15.7.
 
 ### Charging a publication
@@ -133,6 +145,14 @@ Publishing reserves credits per target, not per publication, under the reservati
 Credits held by an active reservation are never expired or clawed back: expiry, clawback and deductions are limited to `balance - reserved`, and whatever could not be taken waits for the next sweep or the reservation settlement. This is why a refund of a pack whose credits are partly held, or already spent, claws back less than it refunds. The refund record shows the credits actually recovered, and that is intended ([ADR 0018](adr/0018-credit-lots-and-reservations.md)).
 
 A reservation that is never settled is released by `credits.release_stale_reservations` (every 5 minutes) once its TTL has passed. Job reservations use a fixed TTL of 120 days (`JOB_RESERVATION_TTL`) so this sweeper never releases one while its job runs; the job's own sweepers release it on every terminal path.
+
+### Welcome credits
+
+A new account receives `onboarding.welcome_credits` credits (default 0, which disables it) as one `promo` lot when its first contact verification makes it `active`, or when an OAuth sign-up creates it. The grant goes through `CreditsService.grant` in the verification transaction with the idempotency key `welcome:<userId>`, so a user can receive it only once: a re-login, a repeated verification or a later change of the setting never grants a second lot. The lot has no expiry. Details are in [support.md](support.md#5-welcome-credits).
+
+### Per-user caps and the spend cap
+
+Before a job reserves credits, the admission guard refuses it when the user started `limits.user_daily_jobs` jobs since UTC midnight (`429 daily_job_limit_reached`), when the estimates of today's jobs that did not fail or get cancelled plus this estimate exceed `limits.user_daily_credits` (`429 daily_credit_limit_reached`), when the account is temporarily limited (`403 account_limited`), or when the global model spend since UTC midnight reached `limits.llm_daily_spend_micros_usd` (`503 generation_paused`, with an alert once a day). Nothing is reserved when a job is refused, and running jobs are never stopped. A cap of 0 means no cap. The rules apply equally to web jobs, MCP tools and API keys, on top of the per-client daily credit limits of the integrations module. See [ADR 0056](adr/0056-spend-caps-and-admission-control.md) and [trust-and-safety.md](trust-and-safety.md#7-admission-per-user-caps-and-the-spend-cap).
 
 ## 3. Products
 

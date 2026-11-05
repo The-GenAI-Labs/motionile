@@ -16,8 +16,10 @@ from evals.judge import (
     VisionVerdict,
 )
 from evals.matching import content_tokens, phrase_matches
+from evals.mcp_datasets import load_mcp_dataset
 from evals.post_datasets import load_post_datasets
 from evals.reference_datasets import load_reference_datasets
+from evals.scripted_mcp import ScriptedMcp
 from evals.scripted_plan import PlanRequest, generic_storyboard, scripted_storyboard
 from evals.scripted_posts import ScriptedPosts
 from evals.scripted_reference import ScriptedReferences
@@ -30,6 +32,7 @@ from motionile.engine.ai.llm.models import LlmCall, LlmResult, LlmTask, LlmUsage
 from motionile.engine.ai.llm.outputs import FrameScores, SkillChoice, SkillSelection
 from motionile.engine.ai.llm.usage import estimate_blocks_tokens, estimate_tokens, usage_context
 from motionile.engine.ai.prompts.delimit import neutralize
+from motionile.engine.ai.skills.summary import SUMMARY_FIXTURE
 
 JOB_TOKEN_BUDGET: Final = 600_000
 FRAME_LABEL: Final = re.compile(r"^scene (?P<scene>[a-z][a-z0-9-]*), (?P<aspect>16:9|9:16|1:1), ")
@@ -98,6 +101,7 @@ class ScriptedLlm:
         self._ledger = ledger
         self._references = references or ScriptedReferences(load_reference_datasets())
         self._posts = posts or ScriptedPosts(load_post_datasets())
+        self._mcp = ScriptedMcp(load_mcp_dataset(), fixtures_root)
         self._fake = FakeLlm(fixtures_root=fixtures_root, ledger=ledger, budget=StaticBudget(JOB_TOKEN_BUDGET))
         self._golden = {case.query: case for case in datasets.golden.cases}
         self._golden_by_id = {case.id: case for case in datasets.golden.cases}
@@ -107,6 +111,9 @@ class ScriptedLlm:
         }
 
     def _special(self, call: LlmCall) -> BaseModel | None:
+        scripted_mcp = self._mcp.answer(call)
+        if scripted_mcp is not None:
+            return scripted_mcp
         scripted_post = self._posts.answer(call)
         if scripted_post is not None:
             return scripted_post
@@ -116,14 +123,22 @@ class ScriptedLlm:
         judge = call.metadata.get(JUDGE_KEY)
         return self._judge(call, JudgeKind(judge)) if judge is not None else None
 
-    async def generate[OutputT: BaseModel](self, call: LlmCall, output: type[OutputT]) -> LlmResult[OutputT]:
+    def _scripted(self, call: LlmCall) -> BaseModel | None:
+        if call.metadata.get(CallMetadataKey.FIXTURE.value) == SUMMARY_FIXTURE:
+            return None
         special = self._special(call)
         if special is not None:
-            return await self._answer(call, output, special)
+            return special
         if call.task is LlmTask.GUARD:
-            return await self._answer(call, output, self._guard(call))
+            return self._guard(call)
         if call.task is LlmTask.ROUTE:
-            return await self._answer(call, output, self._route(call))
+            return self._route(call)
+        return None
+
+    async def generate[OutputT: BaseModel](self, call: LlmCall, output: type[OutputT]) -> LlmResult[OutputT]:
+        scripted = self._scripted(call)
+        if scripted is not None:
+            return await self._answer(call, output, scripted)
         if call.task is LlmTask.PLAN:
             return await self._plan(call, output)
         if call.task in (LlmTask.SCENE, LlmTask.REPAIR):

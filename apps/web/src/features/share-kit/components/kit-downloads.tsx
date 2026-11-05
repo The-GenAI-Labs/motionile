@@ -54,10 +54,9 @@ export function KitDownloads({ renditions, failed }: KitDownloadsProps) {
                     href={rendition.subtitlesSrtUrl}
                     download
                     rel="noopener"
-                    aria-label={`Download ${label} subtitles as SRT`}
                     className={`text-subtle-foreground ${linkClass}`}
                   >
-                    Subtitles (SRT)
+                    Subtitles (SRT) <span className="sr-only">{`for the ${label} video`}</span>
                   </a>
                 ) : null}
               </li>

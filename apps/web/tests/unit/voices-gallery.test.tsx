@@ -250,7 +250,7 @@ describe("default voice", () => {
     renderWithQuery(<VoiceGallery />);
 
     expect(await screen.findByText(/No default voice/)).toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: "Set Aria as default" }));
+    await user.click(await screen.findByRole("button", { name: "Set as default voice: Aria" }));
 
     await waitFor(() => {
       expect(usersApi.updateUserPreferences).toHaveBeenCalledTimes(1);
@@ -265,7 +265,7 @@ describe("default voice", () => {
       defaultVoiceId: voice().id,
     });
     expect(await screen.findByText("Your default voice is Aria.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Aria is your default voice" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Default voice: Aria" })).toBeDisabled();
     const card = screen.getByRole("heading", { name: "Aria" }).closest("li") as HTMLElement;
     expect(within(card).getAllByText("Default")).toHaveLength(2);
   });
@@ -292,7 +292,7 @@ describe("default voice", () => {
     const user = userEvent.setup();
     renderWithQuery(<VoiceGallery />);
 
-    await user.click(await screen.findByRole("button", { name: "Set Aria as default" }));
+    await user.click(await screen.findByRole("button", { name: "Set as default voice: Aria" }));
 
     expect(
       await within(screen.getByRole("region", { name: "Default voice" })).findByRole("alert"),
@@ -304,9 +304,11 @@ describe("default voice", () => {
     await screen.findByRole("heading", { name: "Brewing" });
 
     expect(
-      screen.queryByRole("button", { name: "Set Brewing as default" }),
+      screen.queryByRole("button", { name: "Set as default voice: Brewing" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Set Broken as default" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Set as default voice: Broken" }),
+    ).not.toBeInTheDocument();
   });
 });
 

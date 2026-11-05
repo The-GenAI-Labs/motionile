@@ -75,10 +75,10 @@ test("a creator turns a catalog topic into a short landscape video and plays it"
   const downloads = page.getByRole("list", { name: "Downloads" });
   const videoLink = downloads.getByRole("link", { name: "Download 16:9 landscape video" });
   const vttLink = downloads.getByRole("link", {
-    name: "Download 16:9 landscape subtitles as VTT",
+    name: "Subtitles (VTT) for the 16:9 landscape video",
   });
   const srtLink = downloads.getByRole("link", {
-    name: "Download 16:9 landscape subtitles as SRT",
+    name: "Subtitles (SRT) for the 16:9 landscape video",
   });
   await expect(downloads.getByRole("listitem")).toHaveCount(1);
   await expect(videoLink).toBeVisible();

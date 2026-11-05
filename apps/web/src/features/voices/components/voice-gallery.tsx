@@ -68,17 +68,13 @@ export function VoiceGallery() {
         variant="outline"
         size="sm"
         disabled={!defaults.isReady || defaults.isUpdating || voice.id === defaults.defaultVoiceId}
-        aria-label={
-          voice.id === defaults.defaultVoiceId
-            ? `${voice.name} is your default voice`
-            : `Set ${voice.name} as default`
-        }
         onClick={() => {
           void choose(voice);
         }}
       >
         <StarIcon aria-hidden="true" />
-        {voice.id === defaults.defaultVoiceId ? "Default" : "Set as default"}
+        {voice.id === defaults.defaultVoiceId ? "Default" : "Set as default"}{" "}
+        <span className="sr-only">{`voice: ${voice.name}`}</span>
       </Button>
     ) : null;
 

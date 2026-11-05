@@ -393,7 +393,7 @@ describe("connected accounts", () => {
     await open();
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "Check YouTube @explainers now" }),
+      await screen.findByRole("button", { name: "Check now (YouTube @explainers)" }),
     );
 
     await waitFor(() => {
@@ -410,7 +410,7 @@ describe("connected accounts", () => {
     await open();
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "Check YouTube @explainers now" }),
+      await screen.findByRole("button", { name: "Check now (YouTube @explainers)" }),
     );
 
     await waitFor(() => {

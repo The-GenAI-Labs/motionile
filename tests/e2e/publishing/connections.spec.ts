@@ -163,7 +163,7 @@ test.describe("connecting accounts in the browser", () => {
   test("an account can be checked on demand", async ({ page }) => {
     const card = page.getByRole("article", { name: /^YouTube @fake_/ });
 
-    await card.getByRole("button", { name: /^Check YouTube .* now$/ }).click();
+    await card.getByRole("button", { name: /^Check now \(YouTube .*\)$/ }).click();
 
     await expect(page.getByText(/is working/).first()).toBeVisible();
   });

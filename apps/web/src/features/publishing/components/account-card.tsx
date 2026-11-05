@@ -125,7 +125,6 @@ export function AccountCard({ account }: { account: PublishingAccount }) {
             size="sm"
             disabled={validate.isPending}
             aria-busy={validate.isPending}
-            aria-label={`Check ${label} now`}
             onClick={() => {
               validate.mutate(account.id, {
                 onSuccess: () => toast.success(`${label} is working`),
@@ -138,7 +137,7 @@ export function AccountCard({ account }: { account: PublishingAccount }) {
             ) : (
               <ShieldCheckIcon aria-hidden="true" />
             )}
-            Check now
+            Check now <span className="sr-only">{`(${label})`}</span>
           </Button>
           {needsReconnect ? <ReconnectButton account={account} /> : null}
           <DisconnectAccountButton account={account} />

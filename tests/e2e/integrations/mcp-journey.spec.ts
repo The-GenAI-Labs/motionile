@@ -167,6 +167,13 @@ async function waitForVideo(
   return video;
 }
 
+async function displayedTitleOf(videoId: string): Promise<string> {
+  const { items } = await workspace.creator.library();
+  const item = items.find((candidate) => candidate.jobId === videoId);
+  if (item === undefined) throw new Error(`The video ${videoId} is missing from the library`);
+  return item.title;
+}
+
 async function confirmInBrowser(
   page: Page,
   confirmationUrl: string,
@@ -276,9 +283,14 @@ test("a video made with Motionile AI goes through storyboard review over MCP and
   expect(original.credits.charged).toBeGreaterThan(0);
   expect(original.credits.charged ?? 0).toBeLessThanOrEqual(started.reservedCredits);
 
+  const title = await displayedTitleOf(original.id);
   await signInAs(page, workspace.creator.session);
   await page.goto("/library");
-  await expect(page.getByRole("heading", { name: original.title, level: 3 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: title, level: 3 })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Revise ${title}`, exact: true })).toHaveAttribute(
+    "href",
+    `/jobs/${original.id}`,
+  );
 });
 
 test("a custom video written by the assistant is validated for free and rendered", async () => {
@@ -344,13 +356,12 @@ test("a revision is made over MCP and shared on a public page", async ({ browser
     aspect: "16:9",
   });
   expect(share.videoId).toBe(revision.id);
+  const title = await displayedTitleOf(revision.id);
   const visitor = await openAnonymousVisitor(browser);
   try {
     const response = await visitor.page.goto(`/v/${slugOf(share.url)}`);
     expect(response?.status()).toBe(200);
-    await expect(
-      visitor.page.getByRole("heading", { name: revision.title, level: 1 }),
-    ).toBeVisible();
+    await expect(visitor.page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
     await expectVideoLoads(visitor.page.locator("video"));
   } finally {
     await visitor.close();

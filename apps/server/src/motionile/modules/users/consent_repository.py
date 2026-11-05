@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy import delete, select, text
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.modules.users.models import UserConsent
@@ -19,10 +20,10 @@ class ConsentRepository:
             select(UserConsent.document, UserConsent.version)
             .where(UserConsent.user_id == user_id)
             .order_by(UserConsent.document, UserConsent.accepted_at.desc(), UserConsent.id.desc())
-            .distinct(UserConsent.document)
+            .ext(distinct_on(UserConsent.document))
         )
         rows = await self.session.execute(statement)
-        return dict(rows.tuples())
+        return dict(rows.tuples().all())
 
     async def history(self, user_id: UUID) -> list[UserConsent]:
         statement = (

@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from motionile.core.errors import AppError
 from motionile.mcp.context import Runtime
+from motionile.mcp.models.skills import SkillDocument
 from motionile.mcp.principal import McpPrincipal
 from motionile.mcp.scopes import (
     CATALOG_READ,
@@ -33,6 +34,7 @@ SKILL_PATTERN: Final = re.compile(rf"^motionile://skills/({SLUG})$")
 TOPIC_PATTERN: Final = re.compile(rf"^motionile://topics/({SLUG})/({SLUG})/({SLUG})$")
 VIDEO_PATTERN: Final = re.compile(r"^motionile://videos/([0-9a-fA-F-]{36})$")
 PUBLICATION_PATTERN: Final = re.compile(r"^motionile://publications/([0-9a-fA-F-]{36})$")
+UNPUBLISHED_SUMMARY: Final = "A public summary of this built-in skill has not been published yet."
 
 
 @dataclass(frozen=True)
@@ -91,6 +93,12 @@ def required_scope(uri: str) -> str | None:
         (PUBLICATION_PATTERN, PUBLISHING_READ),
     )
     return next((scope for pattern, scope in patterns if pattern.fullmatch(uri)), None)
+
+
+def skill_markdown(skill: SkillDocument) -> str:
+    if skill.content is not None:
+        return skill.content
+    return "\n\n".join((f"# {skill.name}", skill.description, UNPUBLISHED_SUMMARY)) + "\n"
 
 
 def dumped(model: BaseModel) -> str:
@@ -168,10 +176,7 @@ class ResourceCatalog:
     async def _templated(self, principal: McpPrincipal, uri: str) -> Read:
         backends = self._runtime.backends
         if match := SKILL_PATTERN.fullmatch(uri):
-            skill = await backends.skills.skill(principal.user_id, match.group(1))
-            if skill.content is None:
-                raise ResourceNotFoundError
-            return Read(skill.content, MARKDOWN)
+            return Read(skill_markdown(await backends.skills.skill(principal.user_id, match.group(1))), MARKDOWN)
         if match := TOPIC_PATTERN.fullmatch(uri):
             return Read(dumped(await backends.catalog.topic(*match.groups())), JSON)
         if match := VIDEO_PATTERN.fullmatch(uri):

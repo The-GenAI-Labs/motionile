@@ -7,7 +7,7 @@ from tests.fakes.mcp import MEDIA_ORIGIN, OTHER_USER_ID, PUBLICATION_ID, VIDEO_I
 from tests.unit.mcp_server.support import LEGACY, MODERN, connected, new_world
 
 from motionile.mcp.prompts import PROMPTS
-from motionile.mcp.resource_catalog import CONTRACT_URI, STORYBOARD_SCHEMA_URI
+from motionile.mcp.resource_catalog import CONTRACT_URI, STORYBOARD_SCHEMA_URI, UNPUBLISHED_SUMMARY
 from motionile.mcp.scopes import CATALOG_READ, SCOPES
 from motionile.mcp.tools import core_registry
 from motionile.mcp.ui.resources import APP_MIME_TYPE, UI_RESOURCES, UiResource, ui_document
@@ -50,6 +50,17 @@ async def test_videos_and_publications_are_owner_only_resources() -> None:
     async with connected(new_world(), principal(*SCOPES, user_id=OTHER_USER_ID)) as client:
         with pytest.raises(MCPError, match="Resource not found"):
             await client.read_resource(f"motionile://videos/{VIDEO_ID}")
+
+
+async def test_a_built_in_skill_without_a_reviewed_summary_reads_as_its_metadata_only() -> None:
+    async with connected(new_world(), principal(*SCOPES)) as client:
+        summarised = await client.read_resource("motionile://skills/minimal-dark")
+        unpublished = await client.read_resource("motionile://skills/kinetic-typography")
+
+    assert isinstance(summarised.contents[0], TextResourceContents)
+    assert isinstance(unpublished.contents[0], TextResourceContents)
+    assert UNPUBLISHED_SUMMARY not in summarised.contents[0].text
+    assert unpublished.contents[0].text == f"# Kinetic typography\n\nMoving words\n\n{UNPUBLISHED_SUMMARY}\n"
 
 
 async def test_a_resource_needs_its_scope() -> None:

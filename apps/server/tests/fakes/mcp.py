@@ -194,6 +194,17 @@ class FakeSkills:
                 content_kind="public_summary",
                 content=PUBLIC_SUMMARY,
             )
+        if slug == "kinetic-typography":
+            return SkillDocument(
+                slug=slug,
+                name="Kinetic typography",
+                description="Moving words",
+                layer="visual",
+                owner="system",
+                version=1,
+                content_kind="unavailable",
+                content=None,
+            )
         if slug == "my-notes":
             return SkillDocument(
                 slug=slug,

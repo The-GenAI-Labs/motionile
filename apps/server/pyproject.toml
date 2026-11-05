@@ -107,6 +107,7 @@ select = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["motionile", "evals"]
+known-third-party = ["mcp", "mcp_types"]
 
 [tool.pyright]
 include = ["src", "tests", "evals", "migrations", "scripts"]

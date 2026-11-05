@@ -140,7 +140,9 @@ async def test_the_user_purge_hard_deletes_a_user_with_publication_history_on_re
     assert await row_counts(rig, leaver) == {"publications": 2, "targets": 2, "accounts": 2, "credentials": 2}
     deleted_at = rig.clock.now() - PURGE_RETENTION - timedelta(days=1)
     await rig.scalar(
-        "UPDATE users SET status = 'deleted', deleted_at = :at WHERE id = :u RETURNING 1", at=deleted_at, u=leaver
+        "UPDATE users SET status = 'deleted', deleted_at = :at, name = 'Leaver' WHERE id = :u RETURNING 1",
+        at=deleted_at,
+        u=leaver,
     )
 
     purged = await purge_expired_users(rig.resources)

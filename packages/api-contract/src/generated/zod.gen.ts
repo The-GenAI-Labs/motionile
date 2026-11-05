@@ -3356,6 +3356,7 @@ export const zSkillStatus = z.enum([
 export const zSkillVersionView = z.object({
     checksum: z.string(),
     createdAt: z.iso.datetime(),
+    id: z.uuid(),
     number: z.int()
 });
 

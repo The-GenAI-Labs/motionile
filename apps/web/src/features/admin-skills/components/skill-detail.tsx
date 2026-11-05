@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +17,7 @@ import { DetailList, DetailSection } from "@/features/admin-billing/components/d
 import { EmbeddingBadge } from "@/features/admin-skills/components/embedding-badge";
 import { adminSkillsErrorMessage } from "@/features/admin-skills/errors";
 import { useSystemSkill } from "@/features/admin-skills/hooks/use-admin-skills";
+import { adminSkillsPaths } from "@/features/admin-skills/paths";
 import { checksumPrefix } from "@/features/admin-skills/schemas/admin-skills.schema";
 import { formatCredits, formatDateTime } from "@/lib/utils/format";
 
@@ -76,11 +79,12 @@ export function SkillDetail({ slug }: { slug: string }) {
               <TableHead scope="col">Version</TableHead>
               <TableHead scope="col">Checksum</TableHead>
               <TableHead scope="col">Created</TableHead>
+              <TableHead scope="col">Public summary</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {data.versions.map((version) => (
-              <TableRow key={version.number}>
+              <TableRow key={version.id}>
                 <TableCell className="font-mono">
                   v{version.number}
                   {version.number === data.version ? " (current)" : ""}
@@ -89,6 +93,15 @@ export function SkillDetail({ slug }: { slug: string }) {
                   {checksumPrefix(version.checksum)}
                 </TableCell>
                 <TableCell>{formatDateTime(version.createdAt)}</TableCell>
+                <TableCell>
+                  <Link
+                    href={adminSkillsPaths.publicSummary(data.slug, version.id)}
+                    aria-label={`Review the public summary of v${String(version.number)}`}
+                    className="rounded-sm font-medium underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    Review
+                  </Link>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

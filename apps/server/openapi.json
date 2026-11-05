@@ -16276,12 +16276,18 @@
             "title": "Createdat",
             "type": "string"
           },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
           "number": {
             "title": "Number",
             "type": "integer"
           }
         },
         "required": [
+          "id",
           "number",
           "checksum",
           "createdAt"

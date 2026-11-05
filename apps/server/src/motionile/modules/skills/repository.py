@@ -71,6 +71,7 @@ class SkillRecord:
 
 @dataclass(frozen=True, slots=True)
 class VersionRecord:
+    id: UUID
     version: int
     checksum: bytes
     created_at: datetime
@@ -316,12 +317,12 @@ class SqlSkillRepository:
 
     async def versions_of(self, skill_id: UUID) -> list[VersionRecord]:
         statement = (
-            select(SkillVersion.version, SkillVersion.checksum, SkillVersion.created_at)
+            select(SkillVersion.id, SkillVersion.version, SkillVersion.checksum, SkillVersion.created_at)
             .where(SkillVersion.skill_id == skill_id)
             .order_by(SkillVersion.version.desc())
         )
         return [
-            VersionRecord(row.version, bytes(row.checksum), row.created_at)
+            VersionRecord(row.id, row.version, bytes(row.checksum), row.created_at)
             for row in await self._session.execute(statement)
         ]
 

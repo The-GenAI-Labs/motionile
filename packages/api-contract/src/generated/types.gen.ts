@@ -8478,6 +8478,10 @@ export type SkillVersionView = {
      */
     createdAt: string;
     /**
+     * Id
+     */
+    id: string;
+    /**
      * Number
      */
     number: number;

@@ -21,7 +21,7 @@ def skill_view(record: SkillRecord, expected_model: str) -> SkillView:
 
 def version_view(record: VersionRecord) -> SkillVersionView:
     return SkillVersionView(
-        number=record.version, checksum=checksum_prefix(record.checksum), created_at=record.created_at
+        id=record.id, number=record.version, checksum=checksum_prefix(record.checksum), created_at=record.created_at
     )
 
 

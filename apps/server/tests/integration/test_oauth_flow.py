@@ -23,6 +23,7 @@ from motionile.modules.notifications import FakeDelivery, Notification
 PASSPHRASE = secrets.token_urlsafe(24)
 VERIFIER = secrets.token_urlsafe(48)
 REDIRECT = "https://claude.ai/api/mcp/auth_callback"
+CONSENT = {"acceptedTermsVersion": "2026-11-04", "acceptedPrivacyVersion": "2026-11-04"}
 
 
 @pytest.fixture
@@ -56,7 +57,9 @@ async def api(resources: Resources, monkeypatch: pytest.MonkeyPatch) -> AsyncIte
 
 
 async def sign_up(client: AsyncClient, email: str = "oauth@example.com") -> None:
-    registered = await client.post("/v1/auth/register", json={"name": "OAuth", "email": email, "password": PASSPHRASE})
+    registered = await client.post(
+        "/v1/auth/register", json={"name": "OAuth", "email": email, "password": PASSPHRASE, **CONSENT}
+    )
     assert registered.status_code == 202, registered.text
     messages = (await client.get(f"/v1/_test/inbox/{email}")).json()["messages"]
     code = next(str(message["code"]) for message in messages if message.get("code"))

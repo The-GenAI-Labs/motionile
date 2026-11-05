@@ -47,6 +47,7 @@ APPROVED = (CATALOG_READ, VIDEOS_READ, CREDITS_READ)
 DAILY_LIMIT = 25
 REUSE_AFTER_GRACE = timedelta(seconds=11)
 MODERN = "2026-07-28"
+CONSENT = {"acceptedTermsVersion": "2026-11-04", "acceptedPrivacyVersion": "2026-11-04"}
 
 
 def free_port() -> int:
@@ -220,7 +221,9 @@ def tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
 
 
 async def sign_up(browser: httpx.AsyncClient, email: str) -> None:
-    registered = await browser.post("/v1/auth/register", json={"name": "Flow", "email": email, "password": PASSPHRASE})
+    registered = await browser.post(
+        "/v1/auth/register", json={"name": "Flow", "email": email, "password": PASSPHRASE, **CONSENT}
+    )
     assert registered.status_code == 202, registered.text
     messages = (await browser.get(f"/v1/_test/inbox/{email}")).json()["messages"]
     code = next(str(message["code"]) for message in messages if message.get("code"))

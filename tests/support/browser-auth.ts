@@ -80,11 +80,14 @@ export async function logoutApi(page: Page): Promise<void> {
   expect(response.status()).toBe(204);
 }
 
+const NAVIGATION_RACES = ["ERR_ABORTED", "interrupted by another navigation"];
+
 export async function gotoAfterLogout(page: Page, path: string): Promise<void> {
   try {
     await page.goto(path);
   } catch (error) {
-    if (!(error instanceof Error) || !error.message.includes("ERR_ABORTED")) throw error;
+    if (!(error instanceof Error) || !NAVIGATION_RACES.some((race) => error.message.includes(race)))
+      throw error;
     await page.waitForLoadState("domcontentloaded");
     if (new URL(page.url()).pathname !== path) await page.goto(path);
   }

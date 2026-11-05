@@ -347,6 +347,14 @@ test("a revision is made over MCP and shared on a public page", async ({ browser
   });
   expect(started.kind).toBe("revision");
   expect(started.parentVideoId).toBe(original.id);
+  expect(started.reviewStoryboard).toBe(true);
+
+  await waitForVideo("awaiting_approval", started.id, PLANNING_TIMEOUT_MS);
+  const storyboard = await mcp.call<StoryboardDetail>("get_storyboard", { videoId: started.id });
+  await mcp.call<VideoJob>("approve_storyboard", {
+    videoId: started.id,
+    expectedVersion: storyboard.version,
+  });
 
   revision = await waitForVideo("completed", started.id);
   expect(revision.parentVideoId).toBe(original.id);

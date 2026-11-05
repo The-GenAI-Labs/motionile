@@ -13,6 +13,13 @@ import {
   MAX_INSTRUCTION_CHARS,
 } from "@/features/publish-composer/schemas/composer.schema";
 
+const keepFocusThatMovedOn = (event: Event) => {
+  const focused = document.activeElement;
+  if (focused !== null && focused !== document.body) {
+    event.preventDefault();
+  }
+};
+
 interface RegenerateControlProps {
   triggerLabel: string;
   actionLabel: string;
@@ -47,7 +54,7 @@ export function RegenerateControl({
           <SparklesIcon aria-hidden="true" /> {triggerLabel}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="space-y-3">
+      <PopoverContent className="space-y-3" onCloseAutoFocus={keepFocusThatMovedOn}>
         <div className="space-y-2">
           <Label htmlFor={fieldId}>Instructions (optional)</Label>
           <Textarea

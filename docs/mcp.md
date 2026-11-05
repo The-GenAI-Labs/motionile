@@ -138,3 +138,14 @@ Tasks, sampling, roots, logging, legacy server-to-client notifications, list-cha
 | `MCP_ALLOWED_ORIGINS`    | none                              | comma separated origins; https when deployed                                             |
 | `MCP_MAX_REQUEST_BYTES`  | 2097152                           | 64 KiB to 16 MiB                                                                         |
 | `MCP_REQUEST_STATE_KEYS` | none (random per process locally) | comma separated secrets, at least 32 bytes each, the first seals; required when deployed |
+
+## Local stack and root tests
+
+The development Compose stack serves the MCP endpoint at `http://127.0.0.1:8001/mcp` while tokens still name `MCP_RESOURCE_URL` (`https://mcp.localhost/mcp`) as their audience. The `mcp` service therefore gets the same `AUTH_API_ORIGIN` (the token issuer) and `AUTH_WEB_ORIGIN` (confirmation links) as `api`, the fake publishing providers, and `MCP_ALLOWED_HOSTS=mcp.localhost,localhost:*,127.0.0.1:*`.
+
+| Suite                                                                            | Location                                                        | Covers                                                                                                                                                                                                                                                              |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `integrations-browser` (Playwright, in `pnpm --filter @motionile/tests run e2e`) | `tests/e2e/integrations`                                        | consent screen with unticked scopes and a daily limit, then the journey over MCP: review, custom render, revision, share, confirmed delete and publish, sources and memories; API keys from settings; reports and moderation; the contact inbox; the first-run tour |
+| `security` (Playwright API)                                                      | `tests/security/api/mcp-*.spec.ts`, `trust-rate-limits.spec.ts` | token audiences, the scope of every tool and resource, authorization rules (redirect URIs, PKCE, code replay, refresh reuse, registration flooding, consent CSRF), canary-based confidentiality, report and contact limits                                          |
+
+The root client in `tests/support/mcp.ts` speaks the `2026-07-28` wire form (`_meta` envelope, `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers) and reads JSON or SSE replies. It declares no client capabilities, so every confirmation falls back to the web link.

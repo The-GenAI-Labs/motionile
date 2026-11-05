@@ -24,6 +24,7 @@ export default defineConfig({
         "workspace/**/*.spec.ts",
         "skills/**/*.spec.ts",
         "publishing/**/*.spec.ts",
+        "integrations/**/*.spec.ts",
         "a11y/**/*.spec.ts",
       ],
     },
@@ -112,6 +113,19 @@ export default defineConfig({
     {
       name: "publishing-browser",
       testDir: "./e2e/publishing",
+      timeout: 900000,
+      workers: 1,
+      dependencies: ["workspace-browser"],
+      expect: { timeout: 15000 },
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: process.env["AUTH_WEB_BASE_URL"] ?? "https://localhost:3443",
+        ignoreHTTPSErrors: true,
+      },
+    },
+    {
+      name: "integrations-browser",
+      testDir: "./e2e/integrations",
       timeout: 900000,
       workers: 1,
       dependencies: ["workspace-browser"],

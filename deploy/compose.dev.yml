@@ -70,8 +70,11 @@ services:
     build: *server-build
     image: motionile-api:local
     environment:
-      <<: *dev-storage
+      <<: [*dev-storage, *dev-publishing]
       FORWARDED_ALLOW_IPS: "*"
+      AUTH_WEB_ORIGIN: ${AUTH_WEB_ORIGIN:-http://localhost:3000}
+      AUTH_API_ORIGIN: ${AUTH_API_ORIGIN:-https://localhost:8000}
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-mcp.localhost,localhost:*,127.0.0.1:*}
     ports:
       - "8001:8000"
     depends_on:

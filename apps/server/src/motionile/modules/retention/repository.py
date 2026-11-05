@@ -51,7 +51,7 @@ class SqlRetentionRepository:
             .order_by(Job.created_at, Job.id)
             .limit(limit)
         )
-        return [(job_id, user_id) for job_id, user_id in (await self.session.execute(statement)).tuples()]
+        return [(job_id, user_id) for job_id, user_id in await self.session.execute(statement)]
 
     async def stale_pending_assets(self, before: datetime, limit: int) -> list[tuple[UUID, UUID | None]]:
         statement = (
@@ -60,7 +60,7 @@ class SqlRetentionRepository:
             .order_by(Asset.created_at, Asset.id)
             .limit(limit)
         )
-        return [(asset_id, owner) for asset_id, owner in (await self.session.execute(statement)).tuples()]
+        return [(asset_id, owner) for asset_id, owner in await self.session.execute(statement)]
 
     async def finished_testbed_renders(self, before: datetime, limit: int) -> list[tuple[UUID, UUID]]:
         statement = (
@@ -69,4 +69,4 @@ class SqlRetentionRepository:
             .order_by(Render.completed_at, Render.id)
             .limit(limit)
         )
-        return [(render_id, owner) for render_id, owner in (await self.session.execute(statement)).tuples()]
+        return [(render_id, owner) for render_id, owner in await self.session.execute(statement)]

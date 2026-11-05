@@ -54,4 +54,4 @@ class SqlAdmissionRepository:
             .limit(limit)
         )
         rows = await self.session.execute(statement)
-        return [FastCreator(user_id=user_id, jobs=int(jobs)) for user_id, jobs in rows.tuples()]
+        return [FastCreator(user_id=user_id, jobs=int(jobs)) for user_id, jobs in rows]

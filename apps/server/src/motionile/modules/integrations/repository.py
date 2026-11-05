@@ -74,7 +74,7 @@ class SqlIntegrationsRepository:
             .where(McpGrant.client_id.in_(client_pks), McpGrant.revoked_at.is_(None))
             .group_by(McpGrant.client_id)
         )
-        return {client_pk: int(count) for client_pk, count in rows.tuples()}
+        return {client_pk: int(count) for client_pk, count in rows}
 
     async def grant(self, grant_id: UUID, *, lock: bool = False) -> McpGrant | None:
         return await self.session.scalar(locked(select(McpGrant).where(McpGrant.id == grant_id), lock))
@@ -96,17 +96,13 @@ class SqlIntegrationsRepository:
 
     async def grant_record(self, grant_id: UUID) -> GrantRecord | None:
         row = (
-            (
-                await self.session.execute(
-                    select(McpGrant, McpClient, User.status)
-                    .join(McpClient, McpClient.id == McpGrant.client_id)
-                    .join(User, User.id == McpGrant.user_id)
-                    .where(McpGrant.id == grant_id)
-                )
+            await self.session.execute(
+                select(McpGrant, McpClient, User.status)
+                .join(McpClient, McpClient.id == McpGrant.client_id)
+                .join(User, User.id == McpGrant.user_id)
+                .where(McpGrant.id == grant_id)
             )
-            .tuples()
-            .first()
-        )
+        ).first()
         if row is None:
             return None
         grant, client, status = row
@@ -123,7 +119,7 @@ class SqlIntegrationsRepository:
         if cursor is not None:
             statement = statement.where(tuple_(McpGrant.created_at, McpGrant.id) < (cursor.created_at, cursor.id))
         statement = statement.order_by(McpGrant.created_at.desc(), McpGrant.id.desc()).limit(limit + 1)
-        return list((await self.session.execute(statement)).tuples().all())
+        return list((await self.session.execute(statement)).all())
 
     async def live_grant_count(self, user_id: UUID, now: datetime) -> int:
         count = await self.session.scalar(
@@ -193,14 +189,10 @@ class SqlIntegrationsRepository:
 
     async def api_key_record(self, digest: bytes) -> ApiKeyRecord | None:
         row = (
-            (
-                await self.session.execute(
-                    select(ApiKey, User.status).join(User, User.id == ApiKey.user_id).where(ApiKey.key_hash == digest)
-                )
+            await self.session.execute(
+                select(ApiKey, User.status).join(User, User.id == ApiKey.user_id).where(ApiKey.key_hash == digest)
             )
-            .tuples()
-            .first()
-        )
+        ).first()
         if row is None:
             return None
         key, status = row
@@ -364,7 +356,7 @@ class SqlIntegrationsRepository:
             .where(McpGrant.user_id == user_id)
             .order_by(McpGrant.created_at, McpGrant.id)
         )
-        return list(rows.tuples().all())
+        return list(rows.all())
 
     async def user_api_keys(self, user_id: UUID) -> list[ApiKey]:
         return list(

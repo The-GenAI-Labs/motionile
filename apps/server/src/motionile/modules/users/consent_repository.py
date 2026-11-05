@@ -23,7 +23,7 @@ class ConsentRepository:
             .ext(distinct_on(UserConsent.document))
         )
         rows = await self.session.execute(statement)
-        return dict(rows.tuples().all())
+        return dict(rows.all())
 
     async def history(self, user_id: UUID) -> list[UserConsent]:
         statement = (

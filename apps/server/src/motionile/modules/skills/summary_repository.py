@@ -41,7 +41,7 @@ class SqlSummaryRepository:
             .limit(limit)
         )
         rows = await self.session.execute(statement)
-        return [SummaryCandidate(*row) for row in rows.tuples()]
+        return [SummaryCandidate(*row) for row in rows]
 
     async def store_generated(self, version_id: UUID, summary_md: str) -> bool:
         statement = (

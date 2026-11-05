@@ -34,6 +34,10 @@ stateDiagram-v2
     planning --> voicing: storyboard ready, review not requested
     awaiting_approval --> planning: user edits and regenerates
     awaiting_approval --> voicing: user approves
+    planning --> held: a query, instruction or storyboard needs a safety review
+    generating --> held: generated text needs a safety review before rendering
+    held --> planning: review approved before the storyboard was ready
+    held --> voicing: review approved after the storyboard was ready
     voicing --> generating: narration ready
     generating --> validating: scenes generated
     validating --> generating: scene repair (at most ai.max_repairs per scene)
@@ -42,11 +46,13 @@ stateDiagram-v2
     queued --> cancelled
     planning --> cancelled
     awaiting_approval --> cancelled
+    held --> cancelled: user cancels, or the hold expires
     voicing --> cancelled
     generating --> cancelled
     validating --> cancelled
     rendering --> cancelled
     awaiting_approval --> failed: approved but the resume never ran
+    held --> failed: review rejected
     planning --> failed
     voicing --> failed
     generating --> failed
@@ -64,6 +70,7 @@ stateDiagram-v2
 - `modules/generation/domain.py` (`JOB_TRANSITIONS`) is the code form of this diagram; a unit test compares the two.
 - `completed` commits the charged credits and releases the rest; `failed` and `cancelled` release the whole reservation.
 - `awaiting_approval` jobs expire to `cancelled` after 7 days.
+- `held` (Phase 13, ADR 0075) means a safety check returned `review` for something the job guards: the query or a revision instruction (from `planning`), or generated narration, on-screen text or the storyboard before TTS and rendering are paid for (from `planning` or `generating`). Nothing runs while a job is held; its reservation stays. Resolving the review publishes `safety.review_resolved`: approval resumes the job (`planning` when the hold came before the storyboard was ready, `voicing` otherwise) and rejection fails it with the review's reason code. A hold that is not resolved within `safety.review_hold_hours` is cancelled by `generation.expire_held_jobs`, which releases the reservation. The stalled-job sweeper exempts `held` the way it exempts `awaiting_approval`. A held job still counts toward `jobs.max_active_per_user`.
 
 ## `scenes.status`
 
@@ -481,3 +488,36 @@ stateDiagram-v2
 ```
 
 - `handled_at` and `handled_by` are set in the update that leaves `new`.
+
+## `safety_reviews.status`
+
+```mermaid
+stateDiagram-v2
+    [*] --> open: a check returned review, or a child-safety scan matched
+    open --> approved: a reviewer releases the subject
+    open --> rejected: a reviewer confirms the block
+    approved --> [*]
+    rejected --> [*]
+```
+
+- `resolved_at` and `reviewer_id` are set in the update that leaves `open`, a conditional update `WHERE status = 'open'`, so two reviewers cannot resolve the same review twice. Every resolution is audited and publishes `safety.review_resolved` after commit.
+- What a resolution does depends on the subject (`docs/safety.md`): an approved held job resumes and a rejected one fails; an approved memory, chunk or skill is no longer excluded.
+- A restricted review (a child-safety match) can be resolved only through the runbook; approving it never releases the content, it only records that the match was a false positive, and its `legal_hold_until` stays.
+
+## `scene_media.status`
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: media request of the approved storyboard
+    pending --> ready: generated, stock or uploaded media stored and screened
+    pending --> fallback: every source failed or was refused; the scene uses code only
+    ready --> pending: the user regenerates or picks another source
+    fallback --> pending: the user regenerates or picks another source
+    ready --> removed: the user removes the media
+    fallback --> removed: the user removes the request
+    removed --> pending: the user picks media again
+```
+
+- A failed media request never fails the job: it ends in `fallback` with a `failure_code`, and the scene generator receives no asset for it.
+- `attempts` counts every generation and search, regenerations included, at most 5; the job is charged for the generated images actually produced, capped by its reservation.
+- `removed` keeps the row so the request is not filled again by a retried media node; the asset references are cleared before the assets are deleted.

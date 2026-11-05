@@ -41,8 +41,11 @@ Read [`conventions.md`](conventions.md) first; this file assumes it. Diagrams li
 | Publishing                 | `platform_specs`, `connected_accounts`, `account_credentials`, `publications`, `publication_targets`                                                                                                                         | 11    |
 | Integrations               | `api_keys`, `mcp_clients`, `mcp_grants`, `mcp_refresh_tokens`, `integration_usage`                                                                                                                                           | 12    |
 | Trust, support and consent | `content_reports`, `email_suppressions`, `contact_messages`, `user_consents`                                                                                                                                                 | 12    |
+| Safety                     | `moderation_events`, `safety_reviews`                                                                                                                                                                                        | 13    |
+| Brand                      | `brand_fonts`, `brand_profiles`                                                                                                                                                                                              | 13    |
+| Scene media                | `scene_media` (module `generation`)                                                                                                                                                                                          | 13    |
 
-`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills`, `job_feedback`, `job_memories` and `job_sources` are additions explained under their tables; `rag_sources` and `rag_chunks` moved from the `memory` module to the new `knowledge` module because retrieval, ingestion and the knowledge API form one aggregate that `memory` has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)); Phase 10 also extends `skills`, `skill_versions`, `user_preferences` and the `assets` kind check, in the same migration (`0008`). Phase 11 migrates the publishing tables in `0009`, adds `usage_records.publication_id`'s foreign key and the two publishing permissions, and adds columns to the blueprint that each table explains. Phase 12 migrates the integration tables, the trust, support and consent tables, the public summary columns of `skill_versions` and the moderation block of `share_links` in `0010`, widens `ck_audit_log_actor_type` with `mcp_client`, adds nine indexes measured by the performance review on `jobs`, `publications`, `publication_targets` and `usage_records` ([`performance.md`](../performance.md); created in the migration's transaction rather than `CONCURRENTLY` because no production database exists before launch), together with the permissions `moderation.manage`, `support.read` and `integrations.manage` (granted to `admin`; `super_admin` holds every permission). It refines `api_keys`, `mcp_clients` and `mcp_grants` before their first migration, splits the refresh tokens of `mcp_grants` into `mcp_refresh_tokens`, and adds `integration_usage` and `user_consents`, each explained under its table. `content_reports`, `email_suppressions` and `contact_messages` belong to the new `moderation`, `notifications` (its first table) and `support` modules; `user_consents` belongs to `users`.
+`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills`, `job_feedback`, `job_memories` and `job_sources` are additions explained under their tables; `rag_sources` and `rag_chunks` moved from the `memory` module to the new `knowledge` module because retrieval, ingestion and the knowledge API form one aggregate that `memory` has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)); Phase 10 also extends `skills`, `skill_versions`, `user_preferences` and the `assets` kind check, in the same migration (`0008`). Phase 11 migrates the publishing tables in `0009`, adds `usage_records.publication_id`'s foreign key and the two publishing permissions, and adds columns to the blueprint that each table explains. Phase 12 migrates the integration tables, the trust, support and consent tables, the public summary columns of `skill_versions` and the moderation block of `share_links` in `0010`, widens `ck_audit_log_actor_type` with `mcp_client`, adds nine indexes measured by the performance review on `jobs`, `publications`, `publication_targets` and `usage_records` ([`performance.md`](../performance.md); created in the migration's transaction rather than `CONCURRENTLY` because no production database exists before launch), together with the permissions `moderation.manage`, `support.read` and `integrations.manage` (granted to `admin`; `super_admin` holds every permission). It refines `api_keys`, `mcp_clients` and `mcp_grants` before their first migration, splits the refresh tokens of `mcp_grants` into `mcp_refresh_tokens`, and adds `integration_usage` and `user_consents`, each explained under its table. `content_reports`, `email_suppressions` and `contact_messages` belong to the new `moderation`, `notifications` (its first table) and `support` modules; `user_consents` belongs to `users`. Phase 13 migrates `moderation_events` and `safety_reviews` (the new `safety` module), `brand_fonts` and `brand_profiles` (the new `brand` module) and `scene_media` (`generation`) in `0011`. The same migration adds provenance to `assets` and widens its kind check with `logo`, `scene_image`, `scene_sequence` and `media_original`; adds the content credential status to `renditions`; adds `ai_disclosure` and `brand_profile_id` to `jobs` and the `held` status; adds the disclosure columns to `publication_targets`; adds the `format` layer to `skills` and `skill_versions`; and seeds the permissions `safety.review` and `brand.fonts.manage` (granted to `admin`) and `safety.settings` (held only by `super_admin`). Its downgrade refuses to run while child-safety evidence, a legal hold, a held job, a format skill or an asset of a new kind exists. The two indexes it adds to existing tables (`ix_assets_moderation_event_id`, `ix_jobs_brand_profile_id`) cover new, empty columns and are built in the migration's transaction, as in `0010`, because no production database exists before launch.
 
 ---
 
@@ -1032,27 +1035,34 @@ Module `media` · Phase 8 · Mutable
 
 Every stored object in the private bucket has one row.
 
-| Column          | Type          | Null | Default     | Notes                                                                         |
-| --------------- | ------------- | ---- | ----------- | ----------------------------------------------------------------------------- |
-| `id`            | `uuid`        | no   | -           | UUIDv7                                                                        |
-| `owner_user_id` | `uuid`        | yes  | -           | Null for system assets such as built-in voice previews and system skill files |
-| `kind`          | `text`        | no   | -           | See check                                                                     |
-| `storage_key`   | `text`        | no   | -           | Object key, at most 512 characters                                            |
-| `content_type`  | `text`        | no   | -           | MIME type, at most 127 characters                                             |
-| `size_bytes`    | `bigint`      | no   | `0`         | Final size once uploaded                                                      |
-| `sha256`        | `bytea`       | yes  | -           | Set when the upload completes                                                 |
-| `duration_ms`   | `integer`     | yes  | -           | Audio and video                                                               |
-| `width`         | `integer`     | yes  | -           | Images and video                                                              |
-| `height`        | `integer`     | yes  | -           | Images and video                                                              |
-| `status`        | `text`        | no   | `'pending'` | `pending`, `ready`, `failed`                                                  |
-| `metadata`      | `jsonb`       | no   | `'{}'`      | Codec, bitrate, original filename                                             |
-| `created_at`    | `timestamptz` | no   | `now()`     |                                                                               |
-| `updated_at`    | `timestamptz` | no   | `now()`     |                                                                               |
+| Column                | Type          | Null | Default     | Notes                                                                                                                                                                                                                                                             |
+| --------------------- | ------------- | ---- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | `uuid`        | no   | -           | UUIDv7                                                                                                                                                                                                                                                            |
+| `owner_user_id`       | `uuid`        | yes  | -           | Null for system assets such as built-in voice previews and system skill files                                                                                                                                                                                     |
+| `kind`                | `text`        | no   | -           | See check                                                                                                                                                                                                                                                         |
+| `storage_key`         | `text`        | no   | -           | Object key, at most 512 characters                                                                                                                                                                                                                                |
+| `content_type`        | `text`        | no   | -           | MIME type, at most 127 characters                                                                                                                                                                                                                                 |
+| `size_bytes`          | `bigint`      | no   | `0`         | Final size once uploaded                                                                                                                                                                                                                                          |
+| `sha256`              | `bytea`       | yes  | -           | Set when the upload completes                                                                                                                                                                                                                                     |
+| `duration_ms`         | `integer`     | yes  | -           | Audio and video                                                                                                                                                                                                                                                   |
+| `width`               | `integer`     | yes  | -           | Images and video                                                                                                                                                                                                                                                  |
+| `height`              | `integer`     | yes  | -           | Images and video                                                                                                                                                                                                                                                  |
+| `status`              | `text`        | no   | `'pending'` | `pending`, `ready`, `failed`                                                                                                                                                                                                                                      |
+| `metadata`            | `jsonb`       | no   | `'{}'`      | Codec, bitrate, original filename                                                                                                                                                                                                                                 |
+| `provenance_source`   | `text`        | yes  | -           | Phase 13: `generated`, `stock`, `user_upload`, `rendered`; set with `provenance`                                                                                                                                                                                  |
+| `provenance`          | `jsonb`       | yes  | -           | Phase 13: the `AssetProvenance` document (provider, model, prompt hash, stock ID, licence name and URL, attribution text, author and author URL, rights attestation time, original asset, photographic flag, screening result); never a prompt or other user text |
+| `moderation_event_id` | `uuid`        | yes  | -           | Phase 13: the `moderation_events` row of the image check that cleared the asset                                                                                                                                                                                   |
+| `created_at`          | `timestamptz` | no   | `now()`     |                                                                                                                                                                                                                                                                   |
+| `updated_at`          | `timestamptz` | no   | `now()`     |                                                                                                                                                                                                                                                                   |
 
 - `pk_assets` primary key (`id`).
 - `fk_assets_owner_user_id_users` → `users.id` **ON DELETE CASCADE**. The purge job deletes the objects from storage before deleting the user (see `retention.md`).
+- `fk_assets_moderation_event_id_moderation_events` → `moderation_events.id` **ON DELETE SET NULL** (Phase 13): the retention purge of an event never touches the asset.
 - `uq_assets_storage_key` unique (`storage_key`).
-- `ck_assets_kind`: `kind IN ('video', 'audio', 'image', 'subtitle', 'thumbnail', 'voice_sample', 'skill_file', 'avatar', 'html', 'knowledge_document')`. `knowledge_document` was added by Phase 10 for uploaded knowledge sources.
+- `ck_assets_kind`: `kind IN ('video', 'audio', 'image', 'subtitle', 'thumbnail', 'voice_sample', 'skill_file', 'avatar', 'html', 'knowledge_document', 'logo', 'scene_image', 'scene_sequence', 'media_original')`. `knowledge_document` was added by Phase 10 for uploaded knowledge sources. Phase 13 adds `logo` (normalized brand logo variants), `scene_image` (a scene image and its aspect variants), `scene_sequence` (a stock clip as one RIFF-concatenated WebP frame sequence) and `media_original` (the untouched bytes of a generated or stock image, kept privately as a content credential ingredient).
+- `ck_assets_provenance_source` (Phase 13): `provenance_source IS NULL OR provenance_source IN ('generated', 'stock', 'user_upload', 'rendered')`.
+- `ck_assets_provenance_object` (Phase 13): `provenance IS NULL OR jsonb_typeof(provenance) = 'object'`.
+- `ck_assets_provenance_has_source` (Phase 13): `provenance IS NULL OR provenance_source IS NOT NULL`. The source is a column because the admin media usage view and the disclosure computation filter on it.
 - `ck_assets_status`: `status IN ('pending', 'ready', 'failed')`.
 - `ck_assets_size_bytes_non_negative`: `size_bytes >= 0`.
 - `ck_assets_sha256_length`: `sha256 IS NULL OR octet_length(sha256) = 32`.
@@ -1060,6 +1070,7 @@ Every stored object in the private bucket has one row.
 - `ck_assets_dimensions_positive`: `(width IS NULL OR width > 0) AND (height IS NULL OR height > 0) AND (duration_ms IS NULL OR duration_ms >= 0)`.
 - `ix_assets_owner_user_id_kind_created_at` (`owner_user_id`, `kind`, `created_at`): a user's media library; supports the foreign key.
 - `ix_assets_status_created_at` (`status`, `created_at`) `WHERE status = 'pending'`: cleanup of abandoned uploads.
+- `ix_assets_moderation_event_id` (`moderation_event_id`) (Phase 13): supports the foreign key.
 
 ### `renders`
 
@@ -1113,21 +1124,25 @@ One row per run of the render pipeline: a composition plus narration becoming re
 
 Module `media` · Phase 8 (moved back from Phase 9; references `renders` instead of `jobs`) · Mutable
 
-| Column                 | Type          | Null | Default     | Notes                                           |
-| ---------------------- | ------------- | ---- | ----------- | ----------------------------------------------- |
-| `id`                   | `uuid`        | no   | -           | UUIDv7                                          |
-| `render_id`            | `uuid`        | no   | -           |                                                 |
-| `aspect`               | `text`        | no   | -           | `16:9`, `9:16`, `1:1`                           |
-| `width`                | `integer`     | no   | -           |                                                 |
-| `height`               | `integer`     | no   | -           |                                                 |
-| `asset_id`             | `uuid`        | yes  | -           | The MP4; set when ready                         |
-| `poster_webp_asset_id` | `uuid`        | yes  | -           | Poster frame as WebP; added for players         |
-| `poster_jpeg_asset_id` | `uuid`        | yes  | -           | Poster frame as JPEG for platforms and previews |
-| `status`               | `text`        | no   | `'pending'` | `pending`, `rendering`, `ready`, `failed`       |
-| `duration_ms`          | `integer`     | yes  | -           | Added for players and platform limits           |
-| `burned_in_subtitles`  | `boolean`     | no   | `false`     | Whether the subtitles are part of the picture   |
-| `created_at`           | `timestamptz` | no   | `now()`     |                                                 |
-| `updated_at`           | `timestamptz` | no   | `now()`     |                                                 |
+| Column                 | Type          | Null | Default      | Notes                                                                                                                                         |
+| ---------------------- | ------------- | ---- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | `uuid`        | no   | -            | UUIDv7                                                                                                                                        |
+| `render_id`            | `uuid`        | no   | -            |                                                                                                                                               |
+| `aspect`               | `text`        | no   | -            | `16:9`, `9:16`, `1:1`                                                                                                                         |
+| `width`                | `integer`     | no   | -            |                                                                                                                                               |
+| `height`               | `integer`     | no   | -            |                                                                                                                                               |
+| `asset_id`             | `uuid`        | yes  | -            | The MP4; set when ready                                                                                                                       |
+| `poster_webp_asset_id` | `uuid`        | yes  | -            | Poster frame as WebP; added for players                                                                                                       |
+| `poster_jpeg_asset_id` | `uuid`        | yes  | -            | Poster frame as JPEG for platforms and previews                                                                                               |
+| `status`               | `text`        | no   | `'pending'`  | `pending`, `rendering`, `ready`, `failed`                                                                                                     |
+| `duration_ms`          | `integer`     | yes  | -            | Added for players and platform limits                                                                                                         |
+| `burned_in_subtitles`  | `boolean`     | no   | `false`      | Whether the subtitles are part of the picture                                                                                                 |
+| `c2pa_status`          | `text`        | no   | `'unsigned'` | Phase 13: `unsigned`, `verified`, `failed`; `verified` only after the MP4 and both posters were signed and the round-trip verification passed |
+| `c2pa_trust`           | `text`        | yes  | -            | Phase 13: `trusted` (the chain ends at a configured trust anchor) or `untrusted` (valid signature, private CA); set exactly when verified     |
+| `c2pa_manifest_sha256` | `bytea`       | yes  | -            | Phase 13: SHA-256 of the active manifest store of the signed MP4                                                                              |
+| `c2pa_signed_at`       | `timestamptz` | yes  | -            | Phase 13: when the MP4 was signed                                                                                                             |
+| `created_at`           | `timestamptz` | no   | `now()`      |                                                                                                                                               |
+| `updated_at`           | `timestamptz` | no   | `now()`      |                                                                                                                                               |
 
 - `pk_renditions` primary key (`id`).
 - `fk_renditions_render_id_renders` → `renders.id` **ON DELETE CASCADE**.
@@ -1138,7 +1153,13 @@ Module `media` · Phase 8 (moved back from Phase 9; references `renders` instead
 - `ck_renditions_dimensions_positive`: `width > 0 AND height > 0`.
 - `ck_renditions_duration_non_negative`: `duration_ms IS NULL OR duration_ms >= 0`.
 - `ck_renditions_ready_has_asset`: `status <> 'ready' OR asset_id IS NOT NULL`.
+- `ck_renditions_c2pa_status` (Phase 13): `c2pa_status IN ('unsigned', 'verified', 'failed')`.
+- `ck_renditions_c2pa_trust` (Phase 13): `c2pa_trust IS NULL OR c2pa_trust IN ('trusted', 'untrusted')`.
+- `ck_renditions_c2pa_manifest_sha256_length` (Phase 13): `c2pa_manifest_sha256 IS NULL OR octet_length(c2pa_manifest_sha256) = 32`.
+- `ck_renditions_c2pa_verified_consistent` (Phase 13): `(c2pa_status = 'verified') = (c2pa_trust IS NOT NULL) AND (c2pa_status <> 'verified' OR (c2pa_manifest_sha256 IS NOT NULL AND c2pa_signed_at IS NOT NULL))`.
 - `ix_renditions_asset_id`, `ix_renditions_poster_webp_asset_id`, `ix_renditions_poster_jpeg_asset_id`: support the foreign keys.
+
+Renditions that existed before Phase 13 keep `c2pa_status = 'unsigned'`; nothing re-signs them. A render-only rendition created later for publishing is signed by its own finalize pass.
 
 ### `tts_cache`
 
@@ -1288,39 +1309,43 @@ The row outlives the voice: deleting a cloned voice removes it at the provider a
 
 Module `generation` · Phase 9 · Mutable
 
-| Column                | Type          | Null | Default    | Notes                                                                                                                                                          |
-| --------------------- | ------------- | ---- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                  | `uuid`        | no   | -          | UUIDv7; also the LangGraph thread ID                                                                                                                           |
-| `user_id`             | `uuid`        | no   | -          |                                                                                                                                                                |
-| `source`              | `text`        | no   | -          | `catalog`, `query`, `mcp`                                                                                                                                      |
-| `topic_id`            | `uuid`        | yes  | -          | Catalog topic, when `source = 'catalog'`                                                                                                                       |
-| `parent_job_id`       | `uuid`        | yes  | -          | The job this one revises ([ADR 0032](../adr/0032-revisions-as-child-jobs.md)); added by Phase 9                                                                |
-| `query`               | `text`        | no   | -          | Prompt text; for catalog jobs a copy of the topic title, so the job survives topic deletion. Required in all cases (refines "query" from optional to required) |
-| `options`             | `jsonb`       | no   | `'{}'`     | Validated by `JobOptions`: duration, aspects, voice, style, language, captions                                                                                 |
-| `status`              | `text`        | no   | `'queued'` | See `state-machines.md`                                                                                                                                        |
-| `current_stage`       | `text`        | yes  | -          | Finer-grained pipeline node for progress display                                                                                                               |
-| `credits_estimated`   | `bigint`      | no   | `0`        |                                                                                                                                                                |
-| `credits_reserved`    | `bigint`      | no   | `0`        |                                                                                                                                                                |
-| `credits_charged`     | `bigint`      | yes  | -          | Set on completion                                                                                                                                              |
-| `error_code`          | `text`        | yes  | -          | Stable code shown to the user                                                                                                                                  |
-| `error_message`       | `text`        | yes  | -          | At most 2000 characters, never provider internals                                                                                                              |
-| `cancel_requested_at` | `timestamptz` | yes  | -          | Added so workers can stop cooperatively between stages                                                                                                         |
-| `started_at`          | `timestamptz` | yes  | -          |                                                                                                                                                                |
-| `completed_at`        | `timestamptz` | yes  | -          | Set for `completed`, `failed`, `cancelled`                                                                                                                     |
-| `render_id`           | `uuid`        | yes  | -          | The render that produced this job's renditions; set when rendering starts                                                                                      |
-| `idempotency_key`     | `text`        | yes  | -          | From the create request                                                                                                                                        |
-| `reports`             | `jsonb`       | no   | `'{}'`     | Validation and review reports of the last composition check; added by Phase 9                                                                                  |
-| `created_at`          | `timestamptz` | no   | `now()`    |                                                                                                                                                                |
-| `updated_at`          | `timestamptz` | no   | `now()`    |                                                                                                                                                                |
+| Column                | Type          | Null | Default    | Notes                                                                                                                                                                 |
+| --------------------- | ------------- | ---- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | `uuid`        | no   | -          | UUIDv7; also the LangGraph thread ID                                                                                                                                  |
+| `user_id`             | `uuid`        | no   | -          |                                                                                                                                                                       |
+| `source`              | `text`        | no   | -          | `catalog`, `query`, `mcp`                                                                                                                                             |
+| `topic_id`            | `uuid`        | yes  | -          | Catalog topic, when `source = 'catalog'`                                                                                                                              |
+| `parent_job_id`       | `uuid`        | yes  | -          | The job this one revises ([ADR 0032](../adr/0032-revisions-as-child-jobs.md)); added by Phase 9                                                                       |
+| `query`               | `text`        | no   | -          | Prompt text; for catalog jobs a copy of the topic title, so the job survives topic deletion. Required in all cases (refines "query" from optional to required)        |
+| `options`             | `jsonb`       | no   | `'{}'`     | Validated by `JobOptions`: duration, aspects, voice, style, language, captions                                                                                        |
+| `status`              | `text`        | no   | `'queued'` | See `state-machines.md`                                                                                                                                               |
+| `current_stage`       | `text`        | yes  | -          | Finer-grained pipeline node for progress display                                                                                                                      |
+| `credits_estimated`   | `bigint`      | no   | `0`        |                                                                                                                                                                       |
+| `credits_reserved`    | `bigint`      | no   | `0`        |                                                                                                                                                                       |
+| `credits_charged`     | `bigint`      | yes  | -          | Set on completion                                                                                                                                                     |
+| `error_code`          | `text`        | yes  | -          | Stable code shown to the user                                                                                                                                         |
+| `error_message`       | `text`        | yes  | -          | At most 2000 characters, never provider internals                                                                                                                     |
+| `cancel_requested_at` | `timestamptz` | yes  | -          | Added so workers can stop cooperatively between stages                                                                                                                |
+| `started_at`          | `timestamptz` | yes  | -          |                                                                                                                                                                       |
+| `completed_at`        | `timestamptz` | yes  | -          | Set for `completed`, `failed`, `cancelled`                                                                                                                            |
+| `render_id`           | `uuid`        | yes  | -          | The render that produced this job's renditions; set when rendering starts                                                                                             |
+| `idempotency_key`     | `text`        | yes  | -          | From the create request                                                                                                                                               |
+| `reports`             | `jsonb`       | no   | `'{}'`     | Validation and review reports of the last composition check; added by Phase 9                                                                                         |
+| `ai_disclosure`       | `text`        | yes  | -          | Phase 13: `ai_assisted` or `realistic_synthetic`, computed when the job completes from what it used (ADR 0073); a null value of an older job is read as `ai_assisted` |
+| `brand_profile_id`    | `uuid`        | yes  | -          | Phase 13: the brand profile applied to the job; a revision keeps its parent's unless changed                                                                          |
+| `created_at`          | `timestamptz` | no   | `now()`    |                                                                                                                                                                       |
+| `updated_at`          | `timestamptz` | no   | `now()`    |                                                                                                                                                                       |
 
 - `pk_jobs` primary key (`id`).
 - `fk_jobs_user_id_users` → `users.id` **ON DELETE CASCADE**.
 - `fk_jobs_topic_id_topics` → `topics.id` **ON DELETE SET NULL**.
 - `fk_jobs_parent_job_id_jobs` → `jobs.id` **ON DELETE SET NULL**: deleting the original never blocks or removes its revisions.
 - `fk_jobs_render_id_renders` → `renders.id` **ON DELETE SET NULL**.
+- `fk_jobs_brand_profile_id_brand_profiles` → `brand_profiles.id` **ON DELETE SET NULL** (Phase 13): deleting a profile never blocks or removes the videos made with it.
 - `uq_jobs_user_id_idempotency_key` unique (`user_id`, `idempotency_key`) (nulls distinct: jobs without a key never collide). The stored key is the client's `Idempotency-Key` prefixed with its scope (`create:<key>` or `revise:<parentJobId>:<key>`), so one client key never resolves to a job of another flow.
 - `ck_jobs_source`: `source IN ('catalog', 'query', 'mcp')`.
-- `ck_jobs_status`: `status IN ('queued', 'planning', 'awaiting_approval', 'voicing', 'generating', 'validating', 'rendering', 'completed', 'failed', 'cancelled')`.
+- `ck_jobs_status`: `status IN ('queued', 'planning', 'awaiting_approval', 'held', 'voicing', 'generating', 'validating', 'rendering', 'completed', 'failed', 'cancelled')`. Phase 13 adds `held`: a job waiting for a safety review (ADR 0075).
+- `ck_jobs_ai_disclosure` (Phase 13): `ai_disclosure IS NULL OR ai_disclosure IN ('ai_assisted', 'realistic_synthetic')`.
 - `ck_jobs_query_length`: `char_length(query) BETWEEN 1 AND 2000`.
 - `ck_jobs_options_object`: `jsonb_typeof(options) = 'object'`.
 - `ck_jobs_reports_object`: `jsonb_typeof(reports) = 'object'`.
@@ -1341,6 +1366,9 @@ Module `generation` · Phase 9 · Mutable
 - `ix_jobs_completed_at` (`completed_at`) `WHERE completed_at IS NOT NULL` (Phase 12): admin outcome, scene and cost statistics over a `completed_at` range.
 - `ix_jobs_in_flight_id` (`id`) `WHERE status NOT IN ('completed', 'failed', 'cancelled', 'awaiting_approval')` (Phase 12): the stalled-job sweeper, `ORDER BY id LIMIT n` over running jobs.
 - `ix_jobs_awaiting_approval_id` (`id`) `WHERE status = 'awaiting_approval'` (Phase 12): the expired-approval and unresumed-approval sweepers, which `ix_jobs_status_updated_at` excludes.
+- `ix_jobs_brand_profile_id` (`brand_profile_id`) (Phase 13): supports the foreign key.
+
+`held` jobs are inside the predicates of `ix_jobs_user_id_active`, `ix_jobs_status_updated_at` and `ix_jobs_in_flight_id`: a held job counts toward the concurrent-job limit, and the stalled-job sweeper, which must exempt `held` like `awaiting_approval`, still matches the in-flight index because `status NOT IN (..., 'awaiting_approval', 'held')` implies the index predicate. The held-job expiry (`generation.expire_held_jobs`, after `safety.review_hold_hours`) reads `ix_jobs_status_updated_at`.
 
 The credit reservation of a job is found through `credit_reservations` with `ref_type = 'job'` and `ref_id` equal to the job ID, so `jobs` has no reservation column. `credits_reserved` is a display copy of the reserved amount.
 
@@ -1416,6 +1444,46 @@ Scene rows are created for the approved storyboard version when voicing starts; 
 - `ck_scenes_error_code_format`: `error_code IS NULL OR error_code ~ '^[a-z][a-z0-9_]{1,59}$'`.
 - `ck_scenes_narration_length`, `ck_scenes_visual_brief_length` enforce the limits above.
 - `ix_scenes_audio_asset_id` (`audio_asset_id`), `ix_scenes_html_asset_id` (`html_asset_id`): support foreign keys.
+
+### `scene_media`
+
+Module `generation` · Phase 13 · Mutable · **Addition** (makes the media node idempotent, ADR 0075)
+
+One row per `mediaRequests[]` entry of an approved `storyboard@3` scene: the media chosen for it, generated, stock or uploaded, or the code-only fallback. A retried media node finds the row by (`scene_id`, `request_key`) and resumes instead of generating or charging twice.
+
+| Column              | Type          | Null | Default     | Notes                                                                                  |
+| ------------------- | ------------- | ---- | ----------- | -------------------------------------------------------------------------------------- |
+| `id`                | `uuid`        | no   | -           | UUIDv7                                                                                 |
+| `scene_id`          | `uuid`        | no   | -           |                                                                                        |
+| `user_id`           | `uuid`        | no   | -           | The job owner, so every lookup includes the owner                                      |
+| `request_key`       | `text`        | no   | -           | The media request identifier (`^[a-z][a-z0-9-]{0,31}$`)                                |
+| `role`              | `text`        | no   | -           | `background`, `illustration`, `photo`, `b-roll`, `icon`                                |
+| `source`            | `text`        | yes  | -           | `generated`, `stock`, `user_upload`; null until a source was chosen and for a fallback |
+| `status`            | `text`        | no   | `'pending'` | `pending`, `ready`, `fallback`, `removed`; see `state-machines.md`                     |
+| `asset_id`          | `uuid`        | yes  | -           | The `scene_image` asset (the 16:9 or only variant)                                     |
+| `sequence_asset_id` | `uuid`        | yes  | -           | The `scene_sequence` asset of a stock clip                                             |
+| `variants`          | `jsonb`       | no   | `'{}'`      | Aspect (`16:9`, `9:16`, `1:1`) to `scene_image` asset ID                               |
+| `attempts`          | `smallint`    | no   | `0`         | Generations and searches made for the request, regenerations included; at most 5       |
+| `failure_code`      | `text`        | yes  | -           | Why the request fell back, such as `media_unavailable` or `likeness_refused`           |
+| `created_at`        | `timestamptz` | no   | `now()`     |                                                                                        |
+| `updated_at`        | `timestamptz` | no   | `now()`     |                                                                                        |
+
+- `pk_scene_media` primary key (`id`).
+- `fk_scene_media_scene_id_scenes` → `scenes.id` **ON DELETE CASCADE**.
+- `fk_scene_media_user_id_users` → `users.id` **ON DELETE CASCADE**.
+- `fk_scene_media_asset_id_assets`, `fk_scene_media_sequence_asset_id_assets` → `assets.id` **ON DELETE NO ACTION**, `DEFERRABLE INITIALLY DEFERRED`: a ready row's media cannot be deleted on its own (removing media sets `status = 'removed'` and clears the reference first), while a user or job deletion that removes both passes the check at commit. `SET NULL` was rejected because it would violate `ck_scene_media_ready_has_asset` in the middle of a cascading delete.
+- `uq_scene_media_scene_id_request_key` unique (`scene_id`, `request_key`): the idempotent upsert of the media node; supports the scene foreign key.
+- `ck_scene_media_request_key_format`: `request_key ~ '^[a-z][a-z0-9-]{0,31}$'`.
+- `ck_scene_media_role`: `role IN ('background', 'illustration', 'photo', 'b-roll', 'icon')`.
+- `ck_scene_media_source`: `source IS NULL OR source IN ('generated', 'stock', 'user_upload')`.
+- `ck_scene_media_status`: `status IN ('pending', 'ready', 'fallback', 'removed')`.
+- `ck_scene_media_variants_object`: `jsonb_typeof(variants) = 'object'`.
+- `ck_scene_media_attempts_range`: `attempts BETWEEN 0 AND 5`.
+- `ck_scene_media_failure_code_format`: `failure_code IS NULL OR failure_code ~ '^[a-z][a-z0-9_]{1,59}$'`.
+- `ck_scene_media_ready_has_asset`: `status <> 'ready' OR asset_id IS NOT NULL OR sequence_asset_id IS NOT NULL`.
+- `ck_scene_media_ready_has_source`: `status <> 'ready' OR source IS NOT NULL`.
+- `ix_scene_media_user_id` (`user_id`): the user purge and owner lookups; supports the foreign key.
+- `ix_scene_media_asset_id` (`asset_id`), `ix_scene_media_sequence_asset_id` (`sequence_asset_id`): support the foreign keys and find the rows that use an asset before it is deleted.
 
 ### `job_events`
 
@@ -1669,21 +1737,21 @@ The `skills` tables are created in Phase 9 with system skills; Phase 10 adds use
 
 Module `skills` · Phase 9 · Mutable · **Soft delete**
 
-| Column               | Type          | Null | Default   | Notes                                                                                                 |
-| -------------------- | ------------- | ---- | --------- | ----------------------------------------------------------------------------------------------------- |
-| `id`                 | `uuid`        | no   | -         | UUIDv7                                                                                                |
-| `owner_user_id`      | `uuid`        | yes  | -         | Null for system skills                                                                                |
-| `slug`               | `text`        | no   | -         | Same as the `name` frontmatter: lowercase, hyphens, at most 64 characters                             |
-| `name`               | `text`        | no   | -         | Display name, at most 64 characters                                                                   |
-| `description`        | `text`        | no   | -         | Frontmatter description, at most 1024 characters                                                      |
-| `layer`              | `text`        | no   | -         | Phase 10: `style`, `visual`, `domain`; copied from the current version so listings never read `jsonb` |
-| `visibility`         | `text`        | no   | -         | `system`, `private`                                                                                   |
-| `status`             | `text`        | no   | `'draft'` | `draft`, `active`, `archived`                                                                         |
-| `current_version_id` | `uuid`        | yes  | -         |                                                                                                       |
-| `is_enabled`         | `boolean`     | no   | `true`    | User toggle                                                                                           |
-| `deleted_at`         | `timestamptz` | yes  | -         |                                                                                                       |
-| `created_at`         | `timestamptz` | no   | `now()`   |                                                                                                       |
-| `updated_at`         | `timestamptz` | no   | `now()`   |                                                                                                       |
+| Column               | Type          | Null | Default   | Notes                                                                                                                                    |
+| -------------------- | ------------- | ---- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                 | `uuid`        | no   | -         | UUIDv7                                                                                                                                   |
+| `owner_user_id`      | `uuid`        | yes  | -         | Null for system skills                                                                                                                   |
+| `slug`               | `text`        | no   | -         | Same as the `name` frontmatter: lowercase, hyphens, at most 64 characters                                                                |
+| `name`               | `text`        | no   | -         | Display name, at most 64 characters                                                                                                      |
+| `description`        | `text`        | no   | -         | Frontmatter description, at most 1024 characters                                                                                         |
+| `layer`              | `text`        | no   | -         | Phase 10: `style`, `visual`, `domain`; Phase 13 adds `format` (ADR 0067); copied from the current version so listings never read `jsonb` |
+| `visibility`         | `text`        | no   | -         | `system`, `private`                                                                                                                      |
+| `status`             | `text`        | no   | `'draft'` | `draft`, `active`, `archived`                                                                                                            |
+| `current_version_id` | `uuid`        | yes  | -         |                                                                                                                                          |
+| `is_enabled`         | `boolean`     | no   | `true`    | User toggle                                                                                                                              |
+| `deleted_at`         | `timestamptz` | yes  | -         |                                                                                                                                          |
+| `created_at`         | `timestamptz` | no   | `now()`   |                                                                                                                                          |
+| `updated_at`         | `timestamptz` | no   | `now()`   |                                                                                                                                          |
 
 - `pk_skills` primary key (`id`).
 - `fk_skills_owner_user_id_users` → `users.id` **ON DELETE CASCADE**.
@@ -1694,7 +1762,7 @@ Module `skills` · Phase 9 · Mutable · **Soft delete**
 - `ck_skills_slug_format`: `slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 64`.
 - `ck_skills_name_length`: `char_length(name) BETWEEN 1 AND 64`.
 - `ck_skills_description_length`: `char_length(description) BETWEEN 1 AND 1024`.
-- `ck_skills_layer`: `layer IN ('style', 'visual', 'domain')`.
+- `ck_skills_layer`: `layer IN ('style', 'visual', 'domain', 'format')`. Phase 13 adds `format`: exactly one format skill applies per job, chosen from its `videoType`.
 - `ix_skills_owner_user_id_slug` unique (`owner_user_id`, `slug`) **NULLS NOT DISTINCT** `WHERE deleted_at IS NULL`: slugs are unique per owner, and among system skills, ignoring deleted ones.
 - `ix_skills_owner_user_id_created_at` (`owner_user_id`, `created_at`) `WHERE deleted_at IS NULL`: a user's skills list; supports the foreign key together with `ix_skills_owner_user_id`.
 - `ix_skills_owner_user_id` (`owner_user_id`): supports the foreign key including deleted rows.
@@ -1715,7 +1783,7 @@ Module `skills` · Phase 9 · Mutable (only scan, override and public summary fi
 | `scan_status`                | `text`        | no   | `'pending'` | See `state-machines.md`                                                                                                                                                                                                                         |
 | `scan_report`                | `jsonb`       | yes  | -           | Findings from the scanner                                                                                                                                                                                                                       |
 | `scanned_at`                 | `timestamptz` | yes  | -           | Added to show when the verdict was reached                                                                                                                                                                                                      |
-| `layer`                      | `text`        | no   | -           | Phase 10: `style`, `visual`, `domain`; backfilled from the frontmatter                                                                                                                                                                          |
+| `layer`                      | `text`        | no   | -           | Phase 10: `style`, `visual`, `domain`; Phase 13 adds `format`; backfilled from the frontmatter                                                                                                                                                  |
 | `activated_at`               | `timestamptz` | yes  | -           | Phase 10: when the version became the skill's current version                                                                                                                                                                                   |
 | `override_reason`            | `text`        | yes  | -           | Phase 10: why an admin released a flagged version, 1 to 1000 characters                                                                                                                                                                         |
 | `overridden_by`              | `uuid`        | yes  | -           | Phase 10: the admin who released it; null after that admin is deleted                                                                                                                                                                           |
@@ -1738,7 +1806,7 @@ Module `skills` · Phase 9 · Mutable (only scan, override and public summary fi
 - `ck_skill_versions_body_md_length`: `char_length(body_md) <= 100000`.
 - `ck_skill_versions_scanned_consistent`: `(scan_status = 'pending') = (scanned_at IS NULL)`.
 - `fk_skill_versions_overridden_by_users` → `users.id` **ON DELETE SET NULL**.
-- `ck_skill_versions_layer`: `layer IN ('style', 'visual', 'domain')`.
+- `ck_skill_versions_layer`: `layer IN ('style', 'visual', 'domain', 'format')`.
 - `ck_skill_versions_override_reason_length`: `override_reason IS NULL OR char_length(override_reason) BETWEEN 1 AND 1000`.
 - `ck_skill_versions_override_has_reason`: `overridden_by IS NULL OR override_reason IS NOT NULL`. The reason is the evidence; the admin reference alone may be cleared when that admin is deleted.
 - `ck_skill_versions_override_only_when_passed`: `override_reason IS NULL OR scan_status = 'passed'`. An override is a flagged version released to `passed` by an admin; the original findings stay in `scan_report`.
@@ -2058,39 +2126,42 @@ Module `publishing` · Phase 11 · Mutable
 
 Module `publishing` · Phase 11 · Mutable
 
-| Column                 | Type          | Null | Default     | Notes                                                                                                                                                  |
-| ---------------------- | ------------- | ---- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`                   | `uuid`        | no   | -           | UUIDv7                                                                                                                                                 |
-| `publication_id`       | `uuid`        | no   | -           |                                                                                                                                                        |
-| `connected_account_id` | `uuid`        | no   | -           |                                                                                                                                                        |
-| `platform`             | `text`        | no   | -           | Copied from the account for reporting                                                                                                                  |
-| `aspect`               | `text`        | no   | -           | Added: the aspect the target needs, chosen before a rendition exists                                                                                   |
-| `rendition_id`         | `uuid`        | yes  | -           | Null until the rendition for `aspect` exists; the publish task creates a render-only rendition when it is missing, so the original NOT NULL is relaxed |
-| `title`                | `text`        | yes  | -           |                                                                                                                                                        |
-| `caption`              | `text`        | yes  | -           | Platform-specific caption                                                                                                                              |
-| `hashtags`             | `text[]`      | no   | `'{}'`      | Added: hashtags kept apart from the caption so the platform limit and counting apply to each                                                           |
-| `settings`             | `jsonb`       | no   | `'{}'`      | The user choices: privacy, category, made for kids, playlist, draft or published                                                                       |
-| `article`              | `jsonb`       | yes  | -           | Added: the generated article of a blog target (Markdown and sanitized HTML)                                                                            |
-| `depends_on`           | `uuid[]`      | no   | `'{}'`      | Added: target IDs of the same publication this target waits for (a blog that embeds the YouTube video)                                                 |
-| `state`                | `jsonb`       | no   | `'{}'`      | Added: resumable checkpoints (upload session, container ID, media ID) so a retry resumes instead of uploading again                                    |
-| `status`               | `text`        | no   | `'pending'` | See `state-machines.md`                                                                                                                                |
-| `external_post_id`     | `text`        | yes  | -           |                                                                                                                                                        |
-| `external_url`         | `text`        | yes  | -           |                                                                                                                                                        |
-| `attempts`             | `integer`     | no   | `0`         |                                                                                                                                                        |
-| `last_error`           | `text`        | yes  | -           | The platform message, scrubbed of token-shaped values                                                                                                  |
-| `last_error_code`      | `text`        | yes  | -           | Added: stable code such as `platform_rejected`                                                                                                         |
-| `error_class`          | `text`        | yes  | -           | Added: `auth`, `rate_limited`, `validation`, `transient` or `rejected`                                                                                 |
-| `next_attempt_at`      | `timestamptz` | yes  | -           | Added: when a retry or a rate-limit wait is due                                                                                                        |
-| `last_attempt_at`      | `timestamptz` | yes  | -           | Added for `unknown` resolution and backoff                                                                                                             |
-| `unknown_since`        | `timestamptz` | yes  | -           | Added: when the outcome became uncertain; required while the status is `unknown`                                                                       |
-| `reconcile_attempts`   | `integer`     | no   | `0`         | Added: automatic `fetch_status` checks made for an unknown outcome                                                                                     |
-| `resolution`           | `text`        | yes  | -           | Added: how an unknown outcome ended: `fetch_status`, `user_marked_published` or `user_retried`                                                         |
-| `published_at`         | `timestamptz` | yes  | -           |                                                                                                                                                        |
-| `credits_reserved`     | `bigint`      | no   | `0`         | Added: credits reserved for this target                                                                                                                |
-| `credits_charged`      | `bigint`      | no   | `0`         | Added: credits committed; never more than reserved                                                                                                     |
-| `reservation_id`       | `uuid`        | yes  | -           | Added: the `credit_reservations` row (reference type `publication_target`), without a foreign key like every credits reference                         |
-| `created_at`           | `timestamptz` | no   | `now()`     |                                                                                                                                                        |
-| `updated_at`           | `timestamptz` | no   | `now()`     |                                                                                                                                                        |
+| Column                   | Type          | Null | Default     | Notes                                                                                                                                                  |
+| ------------------------ | ------------- | ---- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                     | `uuid`        | no   | -           | UUIDv7                                                                                                                                                 |
+| `publication_id`         | `uuid`        | no   | -           |                                                                                                                                                        |
+| `connected_account_id`   | `uuid`        | no   | -           |                                                                                                                                                        |
+| `platform`               | `text`        | no   | -           | Copied from the account for reporting                                                                                                                  |
+| `aspect`                 | `text`        | no   | -           | Added: the aspect the target needs, chosen before a rendition exists                                                                                   |
+| `rendition_id`           | `uuid`        | yes  | -           | Null until the rendition for `aspect` exists; the publish task creates a render-only rendition when it is missing, so the original NOT NULL is relaxed |
+| `title`                  | `text`        | yes  | -           |                                                                                                                                                        |
+| `caption`                | `text`        | yes  | -           | Platform-specific caption                                                                                                                              |
+| `hashtags`               | `text[]`      | no   | `'{}'`      | Added: hashtags kept apart from the caption so the platform limit and counting apply to each                                                           |
+| `settings`               | `jsonb`       | no   | `'{}'`      | The user choices: privacy, category, made for kids, playlist, draft or published                                                                       |
+| `article`                | `jsonb`       | yes  | -           | Added: the generated article of a blog target (Markdown and sanitized HTML)                                                                            |
+| `depends_on`             | `uuid[]`      | no   | `'{}'`      | Added: target IDs of the same publication this target waits for (a blog that embeds the YouTube video)                                                 |
+| `state`                  | `jsonb`       | no   | `'{}'`      | Added: resumable checkpoints (upload session, container ID, media ID) so a retry resumes instead of uploading again                                    |
+| `status`                 | `text`        | no   | `'pending'` | See `state-machines.md`                                                                                                                                |
+| `external_post_id`       | `text`        | yes  | -           |                                                                                                                                                        |
+| `external_url`           | `text`        | yes  | -           |                                                                                                                                                        |
+| `attempts`               | `integer`     | no   | `0`         |                                                                                                                                                        |
+| `last_error`             | `text`        | yes  | -           | The platform message, scrubbed of token-shaped values                                                                                                  |
+| `last_error_code`        | `text`        | yes  | -           | Added: stable code such as `platform_rejected`                                                                                                         |
+| `error_class`            | `text`        | yes  | -           | Added: `auth`, `rate_limited`, `validation`, `transient` or `rejected`                                                                                 |
+| `next_attempt_at`        | `timestamptz` | yes  | -           | Added: when a retry or a rate-limit wait is due                                                                                                        |
+| `last_attempt_at`        | `timestamptz` | yes  | -           | Added for `unknown` resolution and backoff                                                                                                             |
+| `unknown_since`          | `timestamptz` | yes  | -           | Added: when the outcome became uncertain; required while the status is `unknown`                                                                       |
+| `reconcile_attempts`     | `integer`     | no   | `0`         | Added: automatic `fetch_status` checks made for an unknown outcome                                                                                     |
+| `resolution`             | `text`        | yes  | -           | Added: how an unknown outcome ended: `fetch_status`, `user_marked_published` or `user_retried`                                                         |
+| `published_at`           | `timestamptz` | yes  | -           |                                                                                                                                                        |
+| `credits_reserved`       | `bigint`      | no   | `0`         | Added: credits reserved for this target                                                                                                                |
+| `credits_charged`        | `bigint`      | no   | `0`         | Added: credits committed; never more than reserved                                                                                                     |
+| `reservation_id`         | `uuid`        | yes  | -           | Added: the `credit_reservations` row (reference type `publication_target`), without a foreign key like every credits reference                         |
+| `ai_disclosure_required` | `boolean`     | no   | `false`     | Phase 13: the job's `ai_disclosure` and the platform rules require a disclosure on this target; computed by the server, never by the client            |
+| `ai_disclosure_applied`  | `boolean`     | no   | `false`     | Phase 13: a disclosure is applied (required, or added by the user)                                                                                     |
+| `ai_disclosure_method`   | `text`        | yes  | -           | Phase 13: how it is applied: `platform_field`, `caption_line`, `article_line`, `content_credentials`, `creator_in_app`; set exactly when applied       |
+| `created_at`             | `timestamptz` | no   | `now()`     |                                                                                                                                                        |
+| `updated_at`             | `timestamptz` | no   | `now()`     |                                                                                                                                                        |
 
 - `pk_publication_targets` primary key (`id`).
 - `fk_publication_targets_publication_id_publications` → `publications.id` **ON DELETE CASCADE**.
@@ -2107,6 +2178,9 @@ Module `publishing` · Phase 11 · Mutable
 - `ck_publication_targets_depends_not_self`: `NOT (id = ANY(depends_on))`. Array elements cannot carry foreign keys; the service checks that every dependency belongs to the same publication.
 - `ck_publication_targets_credits_range`: `credits_reserved >= 0 AND credits_charged >= 0 AND credits_charged <= credits_reserved`.
 - `ck_publication_targets_unknown_has_time`: `status <> 'unknown' OR unknown_since IS NOT NULL`.
+- `ck_publication_targets_ai_disclosure_method` (Phase 13): `ai_disclosure_method IS NULL OR ai_disclosure_method IN ('platform_field', 'caption_line', 'article_line', 'content_credentials', 'creator_in_app')`.
+- `ck_publication_targets_ai_disclosure_required_applied` (Phase 13): `NOT ai_disclosure_required OR ai_disclosure_applied`. A required disclosure can never be removed, through the API, MCP or a direct update.
+- `ck_publication_targets_ai_disclosure_method_consistent` (Phase 13): `ai_disclosure_applied = (ai_disclosure_method IS NOT NULL)`.
 - `ix_publication_targets_connected_account_id` (`connected_account_id`), `ix_publication_targets_platform` (`platform`), `ix_publication_targets_rendition_id` (`rendition_id`): support foreign keys.
 - `ix_publication_targets_status_last_attempt_at` (`status`, `last_attempt_at`) `WHERE status IN ('uploading', 'publishing', 'unknown')`: `fetch_status` sweeper.
 - `ix_publication_targets_sweep_updated_at_id` (`updated_at`, `id`) `WHERE status IN ('pending', 'uploading', 'publishing', 'unknown')` (Phase 12): the stalled-target sweeper, which also covers `pending` targets.
@@ -2470,3 +2544,207 @@ One row each time a user accepts a version of the terms or the privacy policy. R
 - `ck_user_consents_user_agent_length`: `user_agent IS NULL OR char_length(user_agent) <= 512`.
 - Trigger `trg_user_consents_append_only` `BEFORE UPDATE OR DELETE` → `forbid_append_only_mutation()`.
 - `ix_user_consents_user_id_document_accepted_at` (`user_id`, `document`, `accepted_at`): the latest accepted version per document, the data export; supports the foreign key.
+
+---
+
+## Safety
+
+Phase 13 migrates these two tables in `0011`. Both belong to the new `safety` module, the only caller of moderation, prompt-injection, malware, child-safety and likeness checks (ADR 0059). No content is ever stored: an event keeps a SHA-256 of the checked bytes and, for text checks only, a redacted excerpt of at most 200 characters.
+
+The 32 subject types, checked by both tables and listed by `SubjectType` in `engine/safety/types.py`, are `query`, `revision_instruction`, `storyboard_edit`, `storyboard`, `narration`, `on_screen_text`, `caption`, `article`, `memory`, `skill`, `knowledge_chunk`, `web_result`, `mcp_input`, `contact_message`, `content_report`, `publish_caption`, `generation_prompt`, `stock_query`, `brand_text`, `pronunciation`, `image_generated`, `image_stock`, `clip_frame`, `avatar`, `logo`, `skill_file`, `scene_image`, `knowledge_document`, `voice_sample`, `consent_recording`, `music_track` and `render_upload`:
+
+```sql
+subject_type IN ('query', 'revision_instruction', 'storyboard_edit', 'storyboard', 'narration', 'on_screen_text',
+                 'caption', 'article', 'memory', 'skill', 'knowledge_chunk', 'web_result', 'mcp_input',
+                 'contact_message', 'content_report', 'publish_caption', 'generation_prompt', 'stock_query',
+                 'brand_text', 'pronunciation', 'image_generated', 'image_stock', 'clip_frame', 'avatar', 'logo',
+                 'skill_file', 'scene_image', 'knowledge_document', 'voice_sample', 'consent_recording',
+                 'music_track', 'render_upload')
+```
+
+### `moderation_events`
+
+Module `safety` · Phase 13 · **Append-only** · Will be partitioned monthly if it reaches the `job_events` threshold
+
+One row per check of one subject: every moderation, injection, child-safety, malware and likeness verdict, including `unavailable` outcomes (recorded as `review` or `block` with a reason code such as `safety_unavailable`). Like every append-only table it has `created_at` only, guarded by `forbid_append_only_mutation()`.
+
+| Column            | Type          | Null | Default | Notes                                                                                                               |
+| ----------------- | ------------- | ---- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`              | `uuid`        | no   | -       | UUIDv7                                                                                                              |
+| `user_id`         | `uuid`        | yes  | -       | The user whose content was checked; null for signed-out senders and system content                                  |
+| `job_id`          | `uuid`        | yes  | -       | The job the subject belongs to, when there is one                                                                   |
+| `subject_type`    | `text`        | no   | -       | One of the 32 subject types                                                                                         |
+| `subject_id`      | `uuid`        | yes  | -       | The row the subject lives in (memory, chunk, asset, report…); polymorphic, so without a foreign key                 |
+| `check_type`      | `text`        | no   | -       | `moderation`, `injection`, `child_safety`, `malware`, `likeness`                                                    |
+| `provider`        | `text`        | no   | -       | `^[a-z][a-z0-9_]{1,39}$`, such as `openai`, `promptguard`, `clamav`, `hive`, `rules`, `fake`                        |
+| `model`           | `text`        | yes  | -       | Model or signature database version, at most 100 characters, such as `omni-moderation-2024-09-26` or `pg2-86m-int8` |
+| `decision`        | `text`        | no   | -       | `allow`, `review`, `block`                                                                                          |
+| `reason_code`     | `text`        | yes  | -       | Stable code such as `policy_violence`, `policy_prompt_injection`, `upload_malware_detected`, `safety_unavailable`   |
+| `top_category`    | `text`        | yes  | -       | The highest-scoring category, at most 64 characters                                                                 |
+| `category_scores` | `jsonb`       | no   | `'{}'`  | Category to score (0 to 1), as returned; never queried                                                              |
+| `content_sha256`  | `bytea`       | no   | -       | SHA-256 of the normalized text or the bytes checked                                                                 |
+| `excerpt`         | `text`        | yes  | -       | Redacted excerpt of at most 200 characters, only for `moderation`, `injection` and `likeness` checks of text        |
+| `request_id`      | `text`        | yes  | -       | The provider's request ID, at most 128 characters                                                                   |
+| `latency_ms`      | `integer`     | yes  | -       | Time the check took                                                                                                 |
+| `created_at`      | `timestamptz` | no   | `now()` |                                                                                                                     |
+
+- `pk_moderation_events` primary key (`id`).
+- `fk_moderation_events_user_id_users` → `users.id` **ON DELETE CASCADE**: the trigger allows the referential delete. A user with child-safety evidence under legal hold is anonymized instead of deleted, so the evidence stays.
+- `fk_moderation_events_job_id_jobs` → `jobs.id` **ON DELETE SET NULL**: the trigger allows the referential update.
+- `ck_moderation_events_subject_type`: the 32 subject types above.
+- `ck_moderation_events_check_type`: `check_type IN ('moderation', 'injection', 'child_safety', 'malware', 'likeness')`.
+- `ck_moderation_events_provider_format`: `provider ~ '^[a-z][a-z0-9_]{1,39}$'`.
+- `ck_moderation_events_model_length`: `model IS NULL OR char_length(model) BETWEEN 1 AND 100`.
+- `ck_moderation_events_decision`: `decision IN ('allow', 'review', 'block')`.
+- `ck_moderation_events_reason_code_format`: `reason_code IS NULL OR reason_code ~ '^[a-z][a-z0-9_]{1,59}$'`.
+- `ck_moderation_events_top_category_length`: `top_category IS NULL OR char_length(top_category) BETWEEN 1 AND 64`.
+- `ck_moderation_events_category_scores_object`: `jsonb_typeof(category_scores) = 'object'`.
+- `ck_moderation_events_content_sha256_length`: `octet_length(content_sha256) = 32`.
+- `ck_moderation_events_excerpt_length`: `excerpt IS NULL OR char_length(excerpt) BETWEEN 1 AND 200`.
+- `ck_moderation_events_excerpt_text_checks`: `excerpt IS NULL OR check_type IN ('moderation', 'injection', 'likeness')`. A child-safety, malware or image check never stores an excerpt.
+- `ck_moderation_events_request_id_length`: `request_id IS NULL OR char_length(request_id) BETWEEN 1 AND 128`.
+- `ck_moderation_events_latency_non_negative`: `latency_ms IS NULL OR latency_ms >= 0`.
+- Trigger `trg_moderation_events_append_only` `BEFORE UPDATE OR DELETE` → `forbid_append_only_mutation()`.
+- `ix_moderation_events_user_id_created_at` (`user_id`, `created_at`): a user's safety history in the review queue; supports the foreign key.
+- `ix_moderation_events_subject_type_subject_id_created_at` (`subject_type`, `subject_id`, `created_at`): the history of one subject, and `excluded_subjects` for chunks, memories and skills.
+- `ix_moderation_events_check_type_decision_created_at` (`check_type`, `decision`, `created_at`): statistics by check and decision over a time range.
+- `ix_moderation_events_job_id` (`job_id`): the events of one job; supports the foreign key.
+- `ix_moderation_events_created_at` (`created_at`): the retention purge.
+
+### `safety_reviews`
+
+Module `safety` · Phase 13 · Mutable
+
+A `review` decision, or a child-safety match, opens one review for its event. Admins with `safety.review` approve or reject it; the action it guards waits (a held job, a proposed memory, an excluded chunk) or degrades as `docs/safety.md` specifies per subject. A review of a child-safety match is restricted: the queue shows only its hashes, verdicts and dates, never the content, and it holds the evidence under legal hold.
+
+| Column             | Type          | Null | Default  | Notes                                                                                              |
+| ------------------ | ------------- | ---- | -------- | -------------------------------------------------------------------------------------------------- |
+| `id`               | `uuid`        | no   | -        | UUIDv7                                                                                             |
+| `event_id`         | `uuid`        | no   | -        | The event that opened the review                                                                   |
+| `user_id`          | `uuid`        | yes  | -        | Copy of the event's user                                                                           |
+| `job_id`           | `uuid`        | yes  | -        | Copy of the event's job                                                                            |
+| `subject_type`     | `text`        | no   | -        | Copy of the event's subject type                                                                   |
+| `subject_id`       | `uuid`        | yes  | -        | Copy of the event's subject ID                                                                     |
+| `status`           | `text`        | no   | `'open'` | `open`, `approved`, `rejected`; see `state-machines.md`                                            |
+| `reviewer_id`      | `uuid`        | yes  | -        | The admin who resolved it; null after that admin is deleted                                        |
+| `notes`            | `text`        | yes  | -        | The reviewer's note, 1 to 2000 characters; never shown to the user                                 |
+| `resolved_at`      | `timestamptz` | yes  | -        | Set exactly when the review is no longer `open`                                                    |
+| `is_restricted`    | `boolean`     | no   | `false`  | A child-safety review: no content in the UI or API, access only through the runbook                |
+| `legal_hold_until` | `timestamptz` | yes  | -        | The end of the preservation period (at least 180 days after the match); only on restricted reviews |
+| `created_at`       | `timestamptz` | no   | `now()`  |                                                                                                    |
+| `updated_at`       | `timestamptz` | no   | `now()`  |                                                                                                    |
+
+- `pk_safety_reviews` primary key (`id`).
+- `fk_safety_reviews_event_id_moderation_events` → `moderation_events.id` **ON DELETE CASCADE**.
+- `fk_safety_reviews_user_id_users` → `users.id` **ON DELETE CASCADE**.
+- `fk_safety_reviews_job_id_jobs` → `jobs.id` **ON DELETE SET NULL**.
+- `fk_safety_reviews_reviewer_id_users` → `users.id` **ON DELETE SET NULL**.
+- `uq_safety_reviews_event_id` unique (`event_id`): one review per event; supports the foreign key.
+- `ck_safety_reviews_subject_type`: the 32 subject types above.
+- `ck_safety_reviews_status`: `status IN ('open', 'approved', 'rejected')`.
+- `ck_safety_reviews_resolution_consistent`: `(status = 'open') = (resolved_at IS NULL)`.
+- `ck_safety_reviews_reviewer_consistent`: `reviewer_id IS NULL OR resolved_at IS NOT NULL`.
+- `ck_safety_reviews_legal_hold_restricted`: `legal_hold_until IS NULL OR is_restricted`.
+- `ck_safety_reviews_notes_length`: `notes IS NULL OR char_length(notes) BETWEEN 1 AND 2000`.
+- `ix_safety_reviews_status_created_at` (`status`, `created_at`): the review queue, oldest open first.
+- `ix_safety_reviews_user_id_created_at` (`user_id`, `created_at`): a user's earlier reviews; supports the foreign key.
+- `ix_safety_reviews_reviewer_id` (`reviewer_id`), `ix_safety_reviews_job_id` (`job_id`): support the foreign keys; the second also releases a held job when its review is resolved.
+- `ix_safety_reviews_legal_hold_until` (`legal_hold_until`) `WHERE legal_hold_until IS NOT NULL`: the retention purge keeps child-safety events while a hold runs, and the runbook lists holds about to end.
+- `ix_safety_reviews_resolved_at` (`resolved_at`) `WHERE resolved_at IS NOT NULL`: the retention purge of resolved reviews; an addition to the first design, which listed only the other indexes.
+
+---
+
+## Brand
+
+Phase 13 migrates these two tables in `0011`. Both belong to the new `brand` module (ADR 0070).
+
+### `brand_fonts`
+
+Module `brand` · Phase 13 · Mutable · Seeded · Configuration keyed by a stable string
+
+The curated library of open-licence fonts bundled into `runtime@1.1`. Rows are written by `python -m motionile.scripts.seed_brand_fonts` from the runtime font manifest (idempotent, never by a migration); admins with `brand.fonts.manage` enable, disable and reorder them. Custom font upload waits for a later phase.
+
+| Column               | Type          | Null | Default | Notes                                                                                               |
+| -------------------- | ------------- | ---- | ------- | --------------------------------------------------------------------------------------------------- |
+| `key`                | `text`        | no   | -       | Slug that code and profiles refer to, such as `inter` or `noto-serif-devanagari`                    |
+| `family`             | `text`        | no   | -       | CSS family name, letters, digits and spaces only, at most 80 characters                             |
+| `category`           | `text`        | no   | -       | `sans`, `serif`, `display`, `mono`                                                                  |
+| `scripts`            | `text[]`      | no   | -       | Non-empty subset of `latin`, `devanagari`                                                           |
+| `weights`            | `smallint[]`  | no   | -       | Bundled weights, 1 to 9 of 100 … 900                                                                |
+| `is_variable`        | `boolean`     | no   | `false` | A variable file with a weight axis is bundled                                                       |
+| `license_name`       | `text`        | no   | -       | Such as `SIL Open Font License 1.1` or `Apache License 2.0`, 1 to 120 characters                    |
+| `license_url`        | `text`        | no   | -       | `https://` address of the licence text, at most 2000 characters                                     |
+| `upstream_url`       | `text`        | no   | -       | `https://` address of the upstream repository, at most 2000 characters                              |
+| `source_package`     | `text`        | no   | -       | The package the files were taken from, such as `@fontsource-variable/inter`, 1 to 120 characters    |
+| `source_version`     | `text`        | no   | -       | Its version, such as `5.3.0`, 1 to 40 characters                                                    |
+| `reserved_font_name` | `text`        | yes  | -       | The Reserved Font Name the licence declares, if any; a family with one is never shipped as a subset |
+| `is_enabled`         | `boolean`     | no   | `true`  | Disabled fonts are hidden from the picker; profiles that use one keep rendering with it             |
+| `sort_order`         | `smallint`    | no   | `0`     | Position in the picker                                                                              |
+| `created_at`         | `timestamptz` | no   | `now()` |                                                                                                     |
+| `updated_at`         | `timestamptz` | no   | `now()` |                                                                                                     |
+
+- `pk_brand_fonts` primary key (`key`).
+- `ck_brand_fonts_key_format`: `key ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(key) <= 64`.
+- `ck_brand_fonts_family_format`: `family ~ '^[A-Za-z0-9][A-Za-z0-9 ]{0,79}$'`, so a family name can be placed in CSS and ASS styles without escaping.
+- `ck_brand_fonts_category`: `category IN ('sans', 'serif', 'display', 'mono')`.
+- `ck_brand_fonts_scripts_valid`: `cardinality(scripts) >= 1 AND scripts <@ ARRAY['latin', 'devanagari']::text[]`.
+- `ck_brand_fonts_weights_valid`: `cardinality(weights) BETWEEN 1 AND 9 AND weights <@ ARRAY[100, 200, 300, 400, 500, 600, 700, 800, 900]::smallint[]`.
+- `ck_brand_fonts_license_recorded`: `char_length(license_name) BETWEEN 1 AND 120 AND license_url ~ '^https://[^\s]+$' AND char_length(license_url) <= 2000`.
+- `ck_brand_fonts_upstream_url_format`: `upstream_url ~ '^https://[^\s]+$' AND char_length(upstream_url) <= 2000`.
+- `ck_brand_fonts_source_recorded`: `char_length(source_package) BETWEEN 1 AND 120 AND char_length(source_version) BETWEEN 1 AND 40`.
+- `ck_brand_fonts_reserved_font_name_length`: `reserved_font_name IS NULL OR char_length(reserved_font_name) BETWEEN 1 AND 80`.
+- `ck_brand_fonts_sort_order_non_negative`: `sort_order >= 0`.
+
+The table holds a few dozen rows at most, so the picker reads it without an index.
+
+### `brand_profiles`
+
+Module `brand` · Phase 13 · Mutable
+
+A user's brand: identity, palette, fonts, logo, intro and end card, watermark, caption style and words, applied to every video, caption and article made with it. A user keeps at most `brand.max_profiles_per_user` profiles (checked by the service) and at most one default (checked by the database). The `jsonb` columns are validated by the brand schemas (`BrandPalette`, `IntroSpec`, `Watermark`, `CaptionStyle`, `EndCard`, `Pronunciation` in `engine/brand/types.py`) and never queried.
+
+| Column               | Type          | Null | Default      | Notes                                                                                                                       |
+| -------------------- | ------------- | ---- | ------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `id`                 | `uuid`        | no   | -            | UUIDv7                                                                                                                      |
+| `user_id`            | `uuid`        | no   | -            |                                                                                                                             |
+| `name`               | `text`        | no   | -            | 1 to 80 characters, unique per user                                                                                         |
+| `is_default`         | `boolean`     | no   | `false`      | Applied to jobs that do not name a profile                                                                                  |
+| `niche`              | `text`        | yes  | -            | At most 120 characters                                                                                                      |
+| `audience`           | `text`        | yes  | -            | At most 200 characters                                                                                                      |
+| `tone_preset`        | `text`        | no   | `'friendly'` | `friendly`, `professional`, `playful`, `bold`, `calm`, `authoritative`, `custom`                                            |
+| `tone_notes`         | `text`        | yes  | -            | Free-text tone, at most 500 characters; reaches prompts only as delimited data                                              |
+| `language`           | `text`        | no   | `'en'`       | The `JobOptions` language pattern                                                                                           |
+| `palette`            | `jsonb`       | no   | -            | `BrandPalette`: background, surface, text, muted text, accent, secondary as `#RRGGBB`; contrast-checked by the service      |
+| `heading_font`       | `text`        | no   | -            | A `brand_fonts.key`                                                                                                         |
+| `body_font`          | `text`        | no   | -            | A `brand_fonts.key`                                                                                                         |
+| `logo_asset_id`      | `uuid`        | yes  | -            | The normalized primary `logo` asset                                                                                         |
+| `logo_variants`      | `jsonb`       | no   | `'{}'`       | Variant name to `logo` asset ID                                                                                             |
+| `intro`              | `jsonb`       | no   | `'{}'`       | `IntroSpec`: logo-reveal intro of 1 to 3 seconds                                                                            |
+| `watermark`          | `jsonb`       | no   | `'{}'`       | `Watermark`: position, opacity and scale                                                                                    |
+| `caption_style`      | `jsonb`       | no   | `'{}'`       | `CaptionStyle`: burned-in subtitles and on-screen captions                                                                  |
+| `end_card`           | `jsonb`       | no   | `'{}'`       | `EndCard`: call to action, handle, URL, duration, credits                                                                   |
+| `default_hashtags`   | `text[]`      | no   | `'{}'`       | At most 30                                                                                                                  |
+| `banned_words`       | `text[]`      | no   | `'{}'`       | At most 200 (`brand.max_banned_words`)                                                                                      |
+| `pronunciations`     | `jsonb`       | no   | `'[]'`       | Array of `Pronunciation` entries, at most 200 (`brand.max_pronunciations`)                                                  |
+| `pronunciation_sync` | `jsonb`       | no   | `'{}'`       | The provider dictionary the entries were synced to (provider, dictionary ID, version ID, synced fingerprint); never a token |
+| `created_at`         | `timestamptz` | no   | `now()`      |                                                                                                                             |
+| `updated_at`         | `timestamptz` | no   | `now()`      |                                                                                                                             |
+
+- `pk_brand_profiles` primary key (`id`).
+- `fk_brand_profiles_user_id_users` → `users.id` **ON DELETE CASCADE**.
+- `fk_brand_profiles_heading_font_brand_fonts`, `fk_brand_profiles_body_font_brand_fonts` → `brand_fonts.key` **ON DELETE RESTRICT**: a font in use is disabled, never deleted.
+- `fk_brand_profiles_logo_asset_id_assets` → `assets.id` **ON DELETE SET NULL**: removing the logo leaves the profile.
+- `uq_brand_profiles_user_id_name` unique (`user_id`, `name`); supports the user foreign key.
+- `ck_brand_profiles_name_length`: `char_length(name) BETWEEN 1 AND 80`.
+- `ck_brand_profiles_niche_length`: `niche IS NULL OR char_length(niche) BETWEEN 1 AND 120`.
+- `ck_brand_profiles_audience_length`: `audience IS NULL OR char_length(audience) BETWEEN 1 AND 200`.
+- `ck_brand_profiles_tone_preset`: `tone_preset IN ('friendly', 'professional', 'playful', 'bold', 'calm', 'authoritative', 'custom')`.
+- `ck_brand_profiles_tone_notes_length`: `tone_notes IS NULL OR char_length(tone_notes) BETWEEN 1 AND 500`.
+- `ck_brand_profiles_language_format`: `language ~ '^[a-z]{2,3}(-[A-Z]{2})?$'`.
+- `ck_brand_profiles_palette_object`, `ck_brand_profiles_logo_variants_object`, `ck_brand_profiles_intro_object`, `ck_brand_profiles_watermark_object`, `ck_brand_profiles_caption_style_object`, `ck_brand_profiles_end_card_object`, `ck_brand_profiles_pronunciation_sync_object`: `jsonb_typeof(...) = 'object'`.
+- `ck_brand_profiles_default_hashtags_size`: `cardinality(default_hashtags) <= 30`.
+- `ck_brand_profiles_banned_words_size`: `cardinality(banned_words) <= 200`.
+- `ck_brand_profiles_pronunciations_array`: `CASE WHEN jsonb_typeof(pronunciations) = 'array' THEN jsonb_array_length(pronunciations) <= 200 ELSE false END`.
+- `ix_brand_profiles_user_id_default` unique (`user_id`) `WHERE is_default`: at most one default profile per user.
+- `ix_brand_profiles_user_id_created_at_id` (`user_id`, `created_at`, `id`): a user's profiles, keyset pages.
+- `ix_brand_profiles_logo_asset_id` (`logo_asset_id`), `ix_brand_profiles_heading_font` (`heading_font`), `ix_brand_profiles_body_font` (`body_font`): support the foreign keys.

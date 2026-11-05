@@ -22,7 +22,7 @@ These conventions apply to every table, migration and query. The full design of 
 - Configuration tables keyed by a stable string that code refers to (`system_settings.key`, `feature_flags.key`, `platform_specs.platform`) use that string as the primary key.
 - One-to-one tables (`credentials`, `credit_wallets`, `user_preferences`, `billing_customers`, `account_credentials`, `skill_embeddings`) use the owner's ID as their primary key.
 - Every mutable table has `created_at` and `updated_at`, both `timestamptz NOT NULL DEFAULT now()`. `updated_at` is maintained by the ORM through `TimestampMixin`.
-- Append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`, `user_consents`) have `created_at` only. Application code never updates or deletes their rows; the `forbid_append_only_mutation()` trigger enforces it, allowing only referential actions and the retention job.
+- Append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`, `user_consents`, `moderation_events`) have `created_at` only. Application code never updates or deletes their rows; the `forbid_append_only_mutation()` trigger enforces it, allowing only referential actions and the retention job.
 - Association tables (`user_roles`, `role_permissions`, `job_skills`, `job_memories`) are insert and delete only and have only a creation timestamp.
 
 ## Soft delete

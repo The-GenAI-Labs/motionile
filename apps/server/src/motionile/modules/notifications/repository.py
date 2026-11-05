@@ -49,7 +49,7 @@ class SuppressionRepository:
                 ),
                 "source_event": excluded.source_event,
                 "details": excluded.details,
-                "updated_at": func.now(),
+                "updated_at": func.clock_timestamp(),
             },
         ).returning(EmailSuppression.id, EmailSuppression.created_at == EmailSuppression.updated_at)
         row = (await self.session.execute(statement)).one()

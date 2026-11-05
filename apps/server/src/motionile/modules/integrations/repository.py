@@ -96,16 +96,20 @@ class SqlIntegrationsRepository:
 
     async def grant_record(self, grant_id: UUID) -> GrantRecord | None:
         row = (
-            await self.session.execute(
-                select(McpGrant, McpClient, User.status)
-                .join(McpClient, McpClient.id == McpGrant.client_id)
-                .join(User, User.id == McpGrant.user_id)
-                .where(McpGrant.id == grant_id)
+            (
+                await self.session.execute(
+                    select(McpGrant, McpClient, User.status)
+                    .join(McpClient, McpClient.id == McpGrant.client_id)
+                    .join(User, User.id == McpGrant.user_id)
+                    .where(McpGrant.id == grant_id)
+                )
             )
-        ).first()
+            .tuples()
+            .first()
+        )
         if row is None:
             return None
-        grant, client, status = row.tuple()
+        grant, client, status = row
         return GrantRecord(grant=grant, client=client, user_status=status)
 
     async def grant_page(
@@ -119,7 +123,7 @@ class SqlIntegrationsRepository:
         if cursor is not None:
             statement = statement.where(tuple_(McpGrant.created_at, McpGrant.id) < (cursor.created_at, cursor.id))
         statement = statement.order_by(McpGrant.created_at.desc(), McpGrant.id.desc()).limit(limit + 1)
-        return [row.tuple() for row in await self.session.execute(statement)]
+        return list((await self.session.execute(statement)).tuples().all())
 
     async def live_grant_count(self, user_id: UUID, now: datetime) -> int:
         count = await self.session.scalar(
@@ -189,13 +193,17 @@ class SqlIntegrationsRepository:
 
     async def api_key_record(self, digest: bytes) -> ApiKeyRecord | None:
         row = (
-            await self.session.execute(
-                select(ApiKey, User.status).join(User, User.id == ApiKey.user_id).where(ApiKey.key_hash == digest)
+            (
+                await self.session.execute(
+                    select(ApiKey, User.status).join(User, User.id == ApiKey.user_id).where(ApiKey.key_hash == digest)
+                )
             )
-        ).first()
+            .tuples()
+            .first()
+        )
         if row is None:
             return None
-        key, status = row.tuple()
+        key, status = row
         return ApiKeyRecord(key=key, user_status=status)
 
     async def owned_api_key(self, user_id: UUID, key_id: UUID, *, lock: bool = False) -> ApiKey | None:
@@ -356,7 +364,7 @@ class SqlIntegrationsRepository:
             .where(McpGrant.user_id == user_id)
             .order_by(McpGrant.created_at, McpGrant.id)
         )
-        return [row.tuple() for row in rows]
+        return list(rows.tuples().all())
 
     async def user_api_keys(self, user_id: UUID) -> list[ApiKey]:
         return list(

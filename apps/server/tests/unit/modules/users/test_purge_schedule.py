@@ -37,6 +37,6 @@ def test_the_purge_runs_daily_and_knows_the_trust_hooks() -> None:
     importlib.import_module("motionile.modules.moderation")
     importlib.import_module("motionile.modules.support")
 
-    assert purge_deleted_users.name == "users.purge"
+    assert purge_deleted_users.name.removeprefix("motionile:") == "users.purge"
     assert "motionile.modules.users.tasks" in TASK_MODULES
     assert {"auth", "moderation", "support"} <= set(purge_registry.names())

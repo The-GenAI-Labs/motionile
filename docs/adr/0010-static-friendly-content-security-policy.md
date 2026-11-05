@@ -1,6 +1,6 @@
 # 10. Static-friendly Content Security Policy
 
-- Status: Accepted
+- Status: Accepted; the script policy of signed-in and admin routes is superseded by [ADR 0058](0058-content-security-policy-revisited.md)
 - Date: 2026-10-13
 
 ## Context

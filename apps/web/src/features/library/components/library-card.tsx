@@ -16,27 +16,30 @@ export function LibraryCard({ item, onOpen }: LibraryCardProps) {
   const fallbackCount = item.fallbackSceneIds.length;
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-xl border bg-surface">
-      <button
-        type="button"
-        aria-label={`Play ${item.title}`}
-        onClick={() => {
-          onOpen(item.jobId);
-        }}
-        className="group relative aspect-video w-full overflow-hidden bg-elevated focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-      >
-        <LibraryThumbnail url={item.thumbnailUrl} />
-        <span
-          aria-hidden="true"
-          className="absolute inset-0 grid place-items-center bg-background/0 opacity-0 transition-opacity group-hover:bg-background/40 group-hover:opacity-100 group-focus-visible:opacity-100"
+      <div className="relative">
+        <button
+          type="button"
+          aria-label={`Play ${item.title}`}
+          onClick={() => {
+            onOpen(item.jobId);
+          }}
+          className="group relative aspect-video w-full overflow-hidden bg-elevated focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
         >
-          <PlayIcon className="size-8" />
-        </span>
-        {item.durationMs === null ? null : (
-          <span className="absolute right-2 bottom-2 rounded-md bg-background/80 px-1.5 py-0.5 font-mono text-xs">
-            {formatDurationMs(item.durationMs)}
+          <LibraryThumbnail url={item.thumbnailUrl} />
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 grid place-items-center bg-background/0 opacity-0 transition-opacity group-hover:bg-background/40 group-hover:opacity-100 group-focus-visible:opacity-100"
+          >
+            <PlayIcon className="size-8" />
           </span>
+        </button>
+        {item.durationMs === null ? null : (
+          <p className="pointer-events-none absolute right-2 bottom-2 rounded-md bg-background/80 px-1.5 py-0.5 font-mono text-xs">
+            <span className="sr-only">Length </span>
+            <span>{formatDurationMs(item.durationMs)}</span>
+          </p>
         )}
-      </button>
+      </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="space-y-1">
           <h3 className="line-clamp-2 font-medium">{item.title}</h3>

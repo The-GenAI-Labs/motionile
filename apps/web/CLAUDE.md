@@ -7,7 +7,7 @@ Rules local to the Next.js frontend. The root `AGENTS.md` and `CLAUDE.md` still 
 - `src/app/` uses route groups: `(public)`, `(auth)`, `(user)` and `(super-admin)`. Auth pages are static; user and admin layouts verify the session dynamically. Navigation for every area lives in `src/config/navigation.ts`.
 - `src/lib/api/` holds the browser Axios client, `ApiError` and the server-only `serverFetch`; `src/lib/query/` holds the TanStack Query client factories; `src/lib/seo/` holds `buildMetadata()` and the JSON-LD builders.
 - `src/components/shared/` holds page header, empty state, spinner, confirm dialog, virtualized data table, cursor pagination and permission gate.
-- `src/config/security-headers.ts` builds the CSP and security headers; see ADR 0010 before adding an origin.
+- `src/config/security-headers.ts` builds the CSP and security headers; see ADR 0010 before adding an origin. Signed-in and admin routes get a per-request nonce policy from `proxy.ts` through `src/config/nonce-csp.ts` (ADR 0058); a new top-level segment in `(user)` or `(super-admin)` must be added to `NONCE_CSP_ROUTE_PREFIXES` and the proxy matcher.
 - `src/components/ui/` holds shadcn/ui primitives. Add new ones with `pnpm dlx shadcn@latest add <name>` and then remove any comments the generator writes.
 - `src/features/<feature>/` follows `api/<feature>.api.ts`, `components/`, `hooks/`, `schemas/<feature>.schema.ts`, `types/<feature>.types.ts`, `query-keys.ts`.
 - `src/config/` holds `env-schema.ts` (Zod validation), `env.ts` (validated values) and `site.ts` (brand constants).

@@ -11,6 +11,15 @@ BASE_SECURITY_HEADERS = {
 }
 NO_STORE = "no-store"
 HEADERS_TO_STRIP = ("server", "x-powered-by")
+API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+DOCS_CONTENT_SECURITY_POLICY = "frame-ancestors 'none'"
+DOCS_PATH_PREFIX = "/docs"
+
+
+def content_security_policy(path: str) -> str:
+    if path == DOCS_PATH_PREFIX or path.startswith(f"{DOCS_PATH_PREFIX}/"):
+        return DOCS_CONTENT_SECURITY_POLICY
+    return API_CONTENT_SECURITY_POLICY
 
 
 def security_headers(*, hsts_max_age_seconds: int) -> dict[str, str]:
@@ -30,6 +39,8 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
 
+        policy = content_security_policy(str(scope.get("path", "")))
+
         async def send_with_security_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
@@ -38,6 +49,7 @@ class SecurityHeadersMiddleware:
                         del headers[name]
                 for name, value in self.headers.items():
                     headers.setdefault(name, value)
+                headers.setdefault("Content-Security-Policy", policy)
                 headers.setdefault("Cache-Control", NO_STORE)
             await send(message)
 

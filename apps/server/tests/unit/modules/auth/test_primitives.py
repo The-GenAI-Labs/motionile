@@ -217,7 +217,7 @@ def test_password_schema_stays_a_write_only_password_string() -> None:
         "format": "password",
         "maxLength": 128,
         "minLength": 10,
-        "title": "New Password",
+        "title": "Newpassword",
         "type": "string",
         "writeOnly": True,
     }

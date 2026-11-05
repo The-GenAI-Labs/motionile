@@ -3,8 +3,10 @@
 import Link from "next/link";
 
 import { createDataTableColumnHelper } from "@/components/shared/data-table";
+import { EmptyState } from "@/components/shared/empty-state";
 import { PagedTable } from "@/components/shared/paged-table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ScanStatusBadge } from "@/features/skills/components/scan-status-badge";
 import { SkillEnabledSwitch } from "@/features/skills/components/skill-enabled-switch";
 import { skillErrorMessage } from "@/features/skills/errors";
@@ -97,7 +99,18 @@ export function UserSkillsTable({
       isPending={isPending}
       errorMessage={error === null ? null : skillErrorMessage(error)}
       onRetry={onRetry}
-      emptyState="You have no skills yet. Create one or import a skill archive."
+      emptyState={
+        <EmptyState
+          headingLevel={3}
+          title="No skills yet"
+          description="You have no skills yet. Create one to teach Motionile your style or subject, or import a skill archive."
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link href={skillsPaths.new}>Create a skill</Link>
+            </Button>
+          }
+        />
+      }
       hasNextPage={hasNextPage}
       isFetchingNextPage={isFetchingNextPage}
       fetchNextPage={fetchNextPage}

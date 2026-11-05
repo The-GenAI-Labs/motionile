@@ -1,7 +1,11 @@
 "use client";
 
+import Link from "next/link";
+
 import { createDataTableColumnHelper } from "@/components/shared/data-table";
+import { EmptyState } from "@/components/shared/empty-state";
 import { PagedTable } from "@/components/shared/paged-table";
+import { Button } from "@/components/ui/button";
 import { billingErrorMessage } from "@/features/billing/errors";
 import { useLedger } from "@/features/credits/hooks/use-credit-history";
 import { ledgerReasonLabels } from "@/features/credits/schemas/credits.schema";
@@ -56,7 +60,18 @@ export function LedgerTable() {
       onRetry={() => {
         void ledger.refetch();
       }}
-      emptyState="No credit activity yet."
+      emptyState={
+        <EmptyState
+          headingLevel={3}
+          title="No credit activity yet"
+          description="Credits you buy, receive and spend on videos appear here."
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link href="/create">Create a video</Link>
+            </Button>
+          }
+        />
+      }
       hasNextPage={ledger.hasNextPage}
       isFetchingNextPage={ledger.isFetchingNextPage}
       fetchNextPage={ledger.fetchNextPage}

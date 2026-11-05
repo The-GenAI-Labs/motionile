@@ -410,6 +410,7 @@ async def test_every_creating_tool_is_idempotent(mcp_env: McpEnv) -> None:
             assert structured(first) == structured(second), name
             assert await env.job_count() == before + 1, name
             assert len(await env.usage(UUID(structured(first)["id"]))) == 1, name
+            await env.pipeline.cancel(UUID(structured(first)["id"]))
         reused = await client.call_tool("create_video", {**create_arguments("idem-create-0001"), "maxCredits": 499})
 
     assert reused.is_error

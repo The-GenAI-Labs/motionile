@@ -2,11 +2,17 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import BeforeValidator, Field, SecretStr, model_validator
 
 from motionile.core.schemas import ResponseModel, StrictModel
 
-Password = Annotated[SecretStr, Field(min_length=10, max_length=128)]
+
+def exact_secret(value: object) -> object:
+    return SecretStr(value) if isinstance(value, str) else value
+
+
+Password = Annotated[SecretStr, BeforeValidator(exact_secret), Field(min_length=10, max_length=128)]
+SubmittedPassword = Annotated[SecretStr, BeforeValidator(exact_secret), Field(min_length=1, max_length=128)]
 LegalVersion = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$", max_length=40)]
 Code = Annotated[str, Field(pattern=r"^[0-9]{6}$")]
 
@@ -31,7 +37,7 @@ class IdentifierRequest(StrictModel):
 
 
 class LoginRequest(IdentifierRequest):
-    password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
+    password: SubmittedPassword
 
 
 class CodeRequest(StrictModel):
@@ -43,7 +49,7 @@ class ResetPasswordRequest(CodeRequest):
 
 
 class ChangePasswordRequest(StrictModel):
-    current_password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
+    current_password: SubmittedPassword
     new_password: Password
 
 

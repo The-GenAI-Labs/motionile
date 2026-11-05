@@ -142,6 +142,12 @@ describe("CreateVideoForm", () => {
       "aria-pressed",
       "false",
     );
+    const aspects = within(screen.getByRole("group", { name: "Aspect ratios" }));
+    for (const name of ["16:9 landscape", "9:16 portrait", "1:1 square"]) {
+      const button = aspects.getByRole("button", { name });
+      expect(button).not.toHaveAttribute("aria-label");
+      expect(button).toHaveTextContent(name);
+    }
     expect(screen.getByRole("radio", { name: /Minimal dark/ })).toBeChecked();
     expect(
       screen.getByRole("switch", { name: "Review storyboard before rendering" }),

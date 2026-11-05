@@ -191,7 +191,7 @@ export function CreateClientDialog() {
           <PlusIcon aria-hidden="true" /> Create client
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{created === null ? "Create an MCP client" : "Client created"}</DialogTitle>
           <DialogDescription>

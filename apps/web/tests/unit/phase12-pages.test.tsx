@@ -305,6 +305,7 @@ describe("launch experience", () => {
     renderWithQuery(<FirstRunTip stage="storyboard" />);
     const tip = await screen.findByRole("complementary", { name: "Guided first video" });
     expect(tip).toHaveTextContent("Step 2 of 4: review the storyboard");
+    expect(within(tip).queryByRole("heading")).not.toBeInTheDocument();
     await user.click(within(tip).getByRole("button", { name: "Hide tips" }));
     expect(
       screen.queryByRole("complementary", { name: "Guided first video" }),

@@ -49,29 +49,27 @@ test("a new user is guided from a suggested topic through every stage of the fir
     SUGGESTED_TOPIC,
   );
   const tips = page.getByRole("complementary", { name: "Guided first video" });
-  await expect(
-    tips.getByRole("heading", { name: "Step 1 of 4: describe your video" }),
-  ).toBeVisible();
+  await expect(tips.getByText("Step 1 of 4: describe your video", { exact: true })).toBeVisible();
 
   await setLengthSeconds(page, E2E_DURATION_SECONDS);
   await chooseLandscapeOnly(page);
   await setStoryboardReview(page, true);
   await submitCreateForm(page);
 
-  await expect(
-    tips.getByRole("heading", { name: "Step 2 of 4: review the storyboard" }),
-  ).toBeVisible({ timeout: PLANNING_TIMEOUT_MS });
+  await expect(tips.getByText("Step 2 of 4: review the storyboard", { exact: true })).toBeVisible({
+    timeout: PLANNING_TIMEOUT_MS,
+  });
   const editor = page.getByRole("form", { name: "Storyboard editor" });
   await editor.getByRole("button", { name: "Approve and continue" }).click();
 
   await expect(
-    tips.getByRole("heading", { name: "Step 3 of 4: Motionile is making your video" }),
+    tips.getByText("Step 3 of 4: Motionile is making your video", { exact: true }),
   ).toBeVisible({ timeout: PLANNING_TIMEOUT_MS });
   await expect(tips.getByRole("button", { name: "Hide tips", exact: true })).toBeVisible();
 
-  await expect(tips.getByRole("heading", { name: "Step 4 of 4: your video is ready" })).toBeVisible(
-    { timeout: COMPLETION_TIMEOUT_MS },
-  );
+  await expect(tips.getByText("Step 4 of 4: your video is ready", { exact: true })).toBeVisible({
+    timeout: COMPLETION_TIMEOUT_MS,
+  });
   await tips.getByRole("button", { name: "Finish the tour", exact: true }).click();
   await expect(tips).toHaveCount(0);
 

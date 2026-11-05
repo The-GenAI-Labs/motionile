@@ -21,7 +21,7 @@ export function FirstRunTip({ stage }: { stage: GuideStage }) {
       <div className="flex gap-3">
         <CompassIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
         <div className="space-y-1">
-          <h2 className="text-sm font-semibold">{tip.title}</h2>
+          <p className="text-sm font-semibold">{tip.title}</p>
           <p className="text-sm text-subtle-foreground">{tip.body}</p>
         </div>
       </div>

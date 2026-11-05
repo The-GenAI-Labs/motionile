@@ -215,7 +215,7 @@ export function CreateApiKeyDialog() {
           <KeyRoundIcon aria-hidden="true" /> Create API key
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{created === null ? "Create an API key" : "Copy your API key"}</DialogTitle>
           <DialogDescription>

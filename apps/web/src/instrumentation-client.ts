@@ -1,4 +1,7 @@
 import { hasBrowserErrorTrackingDsn } from "@/lib/error-tracking/browser-dsn";
+import { disableZodCodeGeneration } from "@/lib/utils/zod-without-eval";
+
+disableZodCodeGeneration();
 
 const loadErrorTracking = async () => {
   const browser = await import("@/lib/error-tracking/browser");

@@ -74,7 +74,18 @@ const sections: readonly LegalSection[] = [
             visited, actions taken, request identifiers, error logs and security events.
           </li>
           <li>
-            <strong>Communications:</strong> messages you send to support and our replies.
+            <strong>AI assistant connections and API keys:</strong> the name and address of each
+            assistant you connect, the permissions and daily credit limit you approved, when it was
+            connected and last used, the credits it spent, and the name, permissions and visible
+            prefix of each API key. Tokens and keys are stored only as one-way hashes.
+          </li>
+          <li>
+            <strong>Communications:</strong> messages you send through the contact form or to
+            support, reports you make about shared videos or voices, and our replies.
+          </li>
+          <li>
+            <strong>Consent records:</strong> the versions of our Terms of Service and this policy
+            you accepted, and when.
           </li>
         </ul>
         <p>
@@ -218,6 +229,27 @@ const sections: readonly LegalSection[] = [
     ),
   },
   {
+    id: "ai-assistants",
+    title: "AI assistants and API keys",
+    content: (
+      <>
+        <p>
+          When you connect an AI assistant such as Claude or ChatGPT, or use an API key, {name}
+          sends that assistant only the data its approved permissions allow, for example your
+          videos, storyboards, credit balance or knowledge sources, and only when the assistant asks
+          for it on your behalf. We never send it your password, your connected platform credentials
+          or our internal prompts.
+        </p>
+        <p>
+          The assistant provider then processes that data, and your conversation with the assistant,
+          under its own privacy policy. We do not receive your conversation, only the requests the
+          assistant sends to {name}. You can disconnect an assistant or revoke a key at any time in
+          Settings, Integrations; access stops at once.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "sharing",
     title: "Who we share data with",
     content: (
@@ -283,6 +315,19 @@ const sections: readonly LegalSection[] = [
           <li>
             Security and access logs are kept for up to 180 days, or longer where required by law.
           </li>
+          <li>
+            Assistant connections and API keys are deleted 90 days after they expire or you revoke
+            them. Records of the credits each connection spent are deleted after 400 days.
+          </li>
+          <li>
+            Contact form messages are deleted after 2 years. Reports about content are kept while
+            they are open and deleted 2 years after they are handled.
+          </li>
+          <li>Records of the policy versions you accepted are kept while your account exists.</li>
+          <li>
+            An email address that bounced or was marked as spam is kept on a do-not-email list until
+            it is removed, so we never email it again, and is removed when you close your account.
+          </li>
         </ul>
         <p>
           When you close your account, we delete or anonymise your personal data within 30 days,
@@ -313,18 +358,39 @@ const sections: readonly LegalSection[] = [
       <>
         <p>Under the DPDP Act you have the right to:</p>
         <ul>
-          <li>obtain a summary of the personal data we process and the processing activities;</li>
-          <li>know the identities of the Data Fiduciaries and Data Processors we share it with;</li>
-          <li>correct, complete or update inaccurate or incomplete personal data;</li>
-          <li>erase personal data that is no longer needed, unless we must keep it by law;</li>
           <li>
-            withdraw consent at any time, without affecting processing done before withdrawal;
+            <strong>Access:</strong> obtain a summary of the personal data we process and the
+            processing activities, and know the identities of the Data Fiduciaries and Data
+            Processors we share it with. You can download a copy of your data from Settings,
+            Profile.
           </li>
-          <li>nominate another person to exercise your rights in case of death or incapacity;</li>
-          <li>have your grievances addressed by our Grievance Officer.</li>
+          <li>
+            <strong>Correction:</strong> correct, complete or update inaccurate or incomplete
+            personal data. You can change your name, contacts and preferences in Settings, Profile.
+          </li>
+          <li>
+            <strong>Erasure:</strong> erase personal data that is no longer needed, unless we must
+            keep it by law. You can delete your account in Settings, Profile, and delete individual
+            videos, voices, memories, knowledge sources and connections at any time. We then delete
+            or anonymise the data as described under Data retention.
+          </li>
+          <li>
+            <strong>Withdrawal of consent:</strong> withdraw consent at any time, without affecting
+            processing done before withdrawal, for example by turning memory off, disconnecting a
+            platform or an assistant, or closing your account.
+          </li>
+          <li>
+            <strong>Nomination:</strong> nominate another person to exercise your rights in case of
+            death or incapacity, by writing to us at the address below.
+          </li>
+          <li>
+            <strong>Grievance redressal:</strong> have your grievances addressed by our Grievance
+            Officer, and then complain to the Data Protection Board of India.
+          </li>
         </ul>
         <p>
-          You can exercise most rights in your account settings, or by emailing{" "}
+          You can exercise most rights in your account settings, through our{" "}
+          <Link href="/contact">contact form</Link>, or by emailing{" "}
           <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a>. We may need to verify your
           identity. We will respond within the period prescribed under the DPDP Act and its rules,
           and in any case within 30 days.
@@ -338,8 +404,8 @@ const sections: readonly LegalSection[] = [
     content: (
       <>
         <p>
-          We use only cookies that are needed to run the Service securely. We do not use advertising
-          or cross-site tracking cookies.
+          We use only cookies that are strictly needed to run the Service securely. We do not use
+          advertising, analytics or cross-site tracking cookies, so we do not show a cookie banner.
         </p>
         <ul>
           <li>
@@ -350,11 +416,24 @@ const sections: readonly LegalSection[] = [
             <strong>Security cookies</strong> protect against cross-site request forgery.
           </li>
           <li>
-            <strong>Third-party cookies</strong> may be set by Cloudflare Turnstile when it checks
-            that a request comes from a person, and by Razorpay during checkout.
+            <strong>Cloudflare Turnstile</strong> may set its own cookies when it checks that a
+            sign-up, sign-in, report or contact request comes from a person.
+          </li>
+          <li>
+            <strong>Razorpay</strong> runs the checkout window that opens only when you pay, under
+            its own cookie and privacy policies.
           </li>
         </ul>
-        <p>Blocking these cookies in your browser will prevent you from signing in or paying.</p>
+        <p>
+          If we measure how the public pages are used, we do it with a privacy-friendly analytics
+          tool that sets no cookies and that we configure not to record the query string or fragment
+          of page addresses. It runs only on public pages, never inside your account.
+        </p>
+        <p>
+          We also keep two small preferences in your browser&apos;s local storage, not in cookies:
+          whether you dismissed the first-video tour and the welcome credits notice. Blocking the
+          essential cookies will prevent you from signing in or paying.
+        </p>
       </>
     ),
   },
@@ -386,6 +465,11 @@ const sections: readonly LegalSection[] = [
           <br />
           Email: <a href={`mailto:${grievanceEmail}`}>{grievanceEmail}</a>
         </address>
+        <p>
+          You can also reach the Grievance Officer through our{" "}
+          <Link href="/contact">contact form</Link>, with a subject that starts with
+          &quot;Grievance&quot;.
+        </p>
         <p>
           We acknowledge complaints within 48 hours and resolve them within the period prescribed by
           law. If you are not satisfied with our response, you may file a complaint with the Data

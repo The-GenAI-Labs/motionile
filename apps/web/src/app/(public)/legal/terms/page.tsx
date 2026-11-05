@@ -346,6 +346,48 @@ const sections: readonly LegalSection[] = [
     ),
   },
   {
+    id: "ai-assistants",
+    title: "AI assistants, MCP connections and API keys",
+    content: (
+      <>
+        <p>
+          You can use {name} from third-party AI assistants, such as Claude or ChatGPT, through the{" "}
+          {name} MCP server, and from your own software with an API key.
+        </p>
+        <ul>
+          <li>
+            <strong>You choose what an assistant may do.</strong> When you connect an assistant you
+            see the permissions it asks for, can untick any of them and set a daily credit limit.
+            The connection only has the permissions you approved.
+          </li>
+          <li>
+            <strong>Actions through a connection are yours.</strong> Videos, publications, memories
+            and other actions that a connected assistant or an API key performs on your account are
+            treated as actions you took, and spend your credits within the limits you set. Deleting
+            a video, publishing and saving a memory happen only after you confirm them, in the
+            assistant or on a {name} confirmation page.
+          </li>
+          <li>
+            <strong>Keep API keys secret.</strong> An API key is shown once. Anyone who has it can
+            use your account with its permissions until it expires or you revoke it, and you are
+            responsible for activity that uses your keys. Revoke a key at once if you think it was
+            exposed.
+          </li>
+          <li>
+            <strong>Revoking access.</strong> You can disconnect an assistant or revoke a key at any
+            time in Settings, Integrations. We may block an assistant or a key that breaks these
+            Terms or puts users at risk.
+          </li>
+          <li>
+            <strong>Assistant providers.</strong> The assistant and its provider are not part of the
+            Service. Your use of an assistant, and what it does with the results it receives from{" "}
+            {name}, are governed by that provider&apos;s own terms and privacy policy.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     id: "ownership",
     title: "Your content and ownership of outputs",
     content: (

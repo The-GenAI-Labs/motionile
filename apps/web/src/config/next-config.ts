@@ -1,7 +1,7 @@
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
 
-import { isIndexableDeployment } from "./deployment";
 import { readPublicEnv } from "./env-schema";
+import { securityHeaderOptionsFrom } from "./security-header-options";
 import { buildHeaderRules, type HeaderRule } from "./security-headers";
 
 export const PHASES_REQUIRING_ENV: ReadonlySet<string> = new Set([
@@ -9,19 +9,8 @@ export const PHASES_REQUIRING_ENV: ReadonlySet<string> = new Set([
   PHASE_PRODUCTION_BUILD,
 ]);
 
-export const createHeaderRules = (phase: string): HeaderRule[] => {
-  const publicEnv = readPublicEnv();
-  return buildHeaderRules({
-    isDevelopment: phase === PHASE_DEVELOPMENT_SERVER,
-    siteUrl: publicEnv.NEXT_PUBLIC_SITE_URL,
-    apiUrl: publicEnv.NEXT_PUBLIC_API_URL,
-    cdnUrl: publicEnv.NEXT_PUBLIC_CDN_URL,
-    mediaOrigin: publicEnv.NEXT_PUBLIC_MEDIA_ORIGIN,
-    errorTrackingDsn: publicEnv.NEXT_PUBLIC_SENTRY_DSN,
-    analyticsScriptUrl: publicEnv.NEXT_PUBLIC_ANALYTICS_SRC,
-    noIndex: !isIndexableDeployment(publicEnv),
-  });
-};
+export const createHeaderRules = (phase: string): HeaderRule[] =>
+  buildHeaderRules(securityHeaderOptionsFrom(readPublicEnv(), phase === PHASE_DEVELOPMENT_SERVER));
 
 const definedEntries = (values: Record<string, string | undefined>): Record<string, string> =>
   Object.fromEntries(

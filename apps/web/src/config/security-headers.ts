@@ -11,7 +11,20 @@ export interface SecurityHeaderOptions {
   errorTrackingDsn?: string | undefined;
   analyticsScriptUrl?: string | undefined;
   noIndex?: boolean | undefined;
+  scriptNonce?: string | undefined;
 }
+
+const SCRIPT_NONCE_PATTERN = /^[A-Za-z0-9+/]{22,}={0,2}$/;
+
+export const inlineScriptSource = (scriptNonce: string | undefined): string => {
+  if (scriptNonce === undefined) {
+    return "'unsafe-inline'";
+  }
+  if (!SCRIPT_NONCE_PATTERN.test(scriptNonce)) {
+    throw new Error("the script nonce must be base64 with at least 128 bits");
+  }
+  return `'nonce-${scriptNonce}'`;
+};
 
 export interface HeaderRule {
   source: string;
@@ -46,7 +59,7 @@ export const buildCspDirectives = (options: SecurityHeaderOptions): CspDirective
     "default-src": ["'self'"],
     "script-src": unique([
       "'self'",
-      "'unsafe-inline'",
+      inlineScriptSource(options.scriptNonce),
       ...developmentScriptSources,
       TURNSTILE_ORIGIN,
       RAZORPAY_CHECKOUT_ORIGIN,

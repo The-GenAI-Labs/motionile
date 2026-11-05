@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { continueWithRequestHeaders } from "@/config/nonce-csp";
 import { isAuthPath, safeNextPath } from "@/lib/auth/routes";
 
 export function proxy(request: NextRequest) {
@@ -22,15 +23,23 @@ export function proxy(request: NextRequest) {
   }
   const headers = new Headers(request.headers);
   headers.set("x-mo-path", next);
-  return NextResponse.next({ request: { headers } });
+  return continueWithRequestHeaders(path, headers);
 }
 
 export const config = {
   matcher: [
     "/dashboard/:path*",
+    "/create/:path*",
+    "/jobs/:path*",
+    "/library/:path*",
+    "/knowledge/:path*",
+    "/publications/:path*",
+    "/publish/:path*",
+    "/skills/:path*",
     "/billing/:path*",
     "/settings/:path*",
     "/admin/:path*",
+    "/confirm/:path*",
     "/login",
     "/register",
     "/verify",

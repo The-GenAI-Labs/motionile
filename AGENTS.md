@@ -4,15 +4,15 @@ Operational rules for any coding agent working in this repository. `docs/context
 
 ## Project
 
-- Motionile turns a topic or question into a narrated, animated explainer video (10 seconds to 2 minutes) and publishes it through official platform APIs.
+- Motionile turns a topic or question into a narrated, animated explainer video (10 seconds to 2 minutes), publishes it through official platform APIs, and lets users drive it from Claude, ChatGPT or scripts through its MCP server.
 - Read [`docs/context.md`](docs/context.md) before starting work and [`docs/roadmap.md`](docs/roadmap.md) to see which phase you are in. Read the ADRs in [`docs/adr/`](docs/adr/) that touch your change.
 - Build only what the current phase lists. Never add placeholder files, `.gitkeep` files or empty folders.
 
 ## Brand
 
 - Write the product name exactly as **Motionile** in visible text.
-- Use `@motionile/*` for npm packages, `motionile` for the Python package, `motionile-api` and `motionile-worker` for images, `mo_` for cookies.
-- Use the single dark monochrome theme. Never add a light mode, theme toggle or theme provider.
+- Use `@motionile/*` for npm packages, `motionile` for the Python package, `motionile-api` and `motionile-worker` for images, `mo_` for cookies, `mtl_` for API keys.
+- Use the single dark monochrome theme, MCP Apps views included. Never add a light mode, theme toggle or theme provider.
 - Use the CSS tokens in `apps/web/src/app/globals.css` through Tailwind utilities. Never write raw hex values in components.
 - Use Geist Sans for UI and Geist Mono for code and numbers, both through `next/font`.
 - Give every public page metadata: unique description, canonical URL, Open Graph data. Titles follow `%s · Motionile`.
@@ -29,7 +29,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 | `deploy`                | Compose files, Caddyfile, deployment scripts, systemd units and `parameters.csv`          |
 | `infra`                 | OpenTofu for AWS (`infra/aws`) and `put-parameters.sh`                                    |
 | `scripts`               | Repository checks: comments, module boundaries, API contract, gitleaks                    |
-| `docs`                  | Context, roadmap, ADRs, database conventions, infrastructure and runbooks                 |
+| `docs`                  | Context, roadmap, ADRs, database conventions, infrastructure, runbooks and security       |
 
 ## Commands
 
@@ -72,22 +72,24 @@ Operational rules for any coding agent working in this repository. `docs/context
 
 ## Auth module ownership
 
-- `users` owns users, contacts and preferences; `access` owns roles, user roles, permissions and role permissions; `platform` owns runtime settings and feature flags; `catalog` owns categories, subcategories, topics and slug history.
+- `users` owns users, contacts, preferences, `user_consents`, welcome credits and the Redis account limits (`AccountLimits`); `access` owns roles, user roles, permissions and role permissions; `platform` owns runtime settings and feature flags; `catalog` owns categories, subcategories, topics and slug history.
 - Authorization resolves live roles and permissions through a Redis cache backed by the database. Invalidate it on role changes; access-token role claims are display hints only.
-- `auth` owns credentials, OAuth identities and sessions; `notifications` owns queued email and WhatsApp delivery and no tables.
+- `auth` owns credentials, OAuth identities and sessions; `notifications` owns queued email and WhatsApp delivery and `email_suppressions`.
+- `integrations` owns the OAuth authorization server for MCP (`/.well-known/oauth-authorization-server`, `/v1/oauth/*`), `mcp_clients`, `mcp_grants`, `mcp_refresh_tokens`, `api_keys` and `integration_usage`; `moderation` owns `content_reports` and the velocity detector; `support` owns `contact_messages`; `retention` runs the cross-module row rules of `docs/db/retention.md`. `generation` and `publishing` never import `integrations`: it registers on `job_settlement_hooks` and `publication_settlement_hooks`.
 - Access JWT `sid` is the session family ID. Revocation denies the family for the access lifetime plus verification leeway.
 - OAuth linking starts with the CSRF-protected POST endpoint; ordinary sign-in uses the GET redirect.
 - Password reset uses OTP and a verification ticket. Refresh requires family-bound CSRF; OAuth uses a separate ten-minute Lax binding cookie.
 - `voices` owns voices and voice consents and imports `users`, never the reverse: it registers its purge hook, data-export section and default-voice check with the `users` registries (`purge_registry`, `export_registry`, `preference_guards`) when the package loads. `media` reaches voices only through the `VoiceLookup` port.
 - `memory` owns `memories` and imports `users`, never the reverse; it registers its purge hook and data-export section with the `users` registries and owns the `user_text_sources` registry that `generation` fills. `knowledge` owns `rag_sources` and `rag_chunks`, ingestion, retrieval and the purge of expired web sources. `skills` owns system and user skills; `generation` owns `job_feedback`, `job_memories` and `job_sources`. The engine reaches memory, retrieval, web search, user skills and the job recorder only through the ports in `engine/ai/references/ports.py` and `engine/ai/skills/ports.py`, which `generation` implements.
 - Notifications carry encrypted queue payloads, use after-commit enqueueing, and never log codes or destinations. SES v2 is the additional instance-role AWS SDK adapter.
+- Suspension goes through `UsersService.suspend`, which publishes `user.suspended`; `integrations` revokes the user's MCP grants and API keys on it.
 
 ## API design
 
 - Version routes under `/v1`. Health checks live at `/health/live` and `/health/ready`.
 - Use camelCase on the wire through the Pydantic alias generator; keep Python snake_case.
 - Request schemas use `extra="forbid"`, strip whitespace and bound every string, number and list.
-- Return errors as RFC 9457 `application/problem+json` with a stable `code`; `type` is `urn:motionile:problem:<code>`. Raise `AppError` subclasses from `motionile.core.errors`; never build error bodies by hand.
+- Return errors as RFC 9457 `application/problem+json` with a stable `code`; `type` is `urn:motionile:problem:<code>`. Raise `AppError` subclasses from `motionile.core.errors`; never build error bodies by hand. The only exception: the OAuth protocol endpoints (`/v1/oauth/token`, `/register`, `/revoke`) answer RFC 6749 and RFC 7591 error bodies and are exempt from the Origin guard.
 - Paginate lists with cursors.
 - Require an `Idempotency-Key` header on endpoints that create money or credit side effects through the `idempotent(scope)` dependency and `IdempotencyGuard.respond()`.
 - Declare `response_model`, status codes and a rate-limit policy on every route. Operation IDs are generated as `<tag>_<function_name>`.
@@ -97,7 +99,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 ## Database
 
 - Generate UUIDv7 primary keys in the application.
-- Give every table `created_at` and `updated_at` as `timestamptz` in UTC.
+- Give every table `created_at` and `updated_at` as `timestamptz` in UTC; append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`, `user_consents`) have `created_at` only and their rows are never updated or deleted outside the retention job.
 - Soft delete (`deleted_at`) only `users` and `skills`.
 - Store statuses as `text` with a `CHECK` constraint. Never use native Postgres enums.
 - Store money as `bigint` paise and credits as `bigint`.
@@ -113,10 +115,13 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Send all outbound HTTP through `SafeHttpClient`.
 - Read secrets only as `SecretStr` settings; add every value without a safe default to `Settings.deployment_problems()`.
 - Never put secrets in logs, errors, responses or the frontend bundle.
-- Hash refresh tokens and OTPs. Encrypt third-party credentials with AES-GCM.
+- Hash refresh tokens, OTPs, MCP authorization codes and refresh tokens, API keys, client secrets and confirmation tokens. Encrypt third-party credentials with AES-GCM.
+- Keep passwords exactly as typed: never trim or normalize a password field.
 - Authorize in the service layer and always include the owner in resource lookups.
 - Never trust client-supplied prices, amounts, roles or user IDs.
 - Never read `.env` files other than `.env.example`.
+- Send the CSP of ADR 0058: the static policy on public and auth pages, the per-request nonce policy on signed-in and admin routes, `default-src 'none'` on API and MCP responses.
+- Keep the threat model and the ASVS mapping in `docs/security/` current when a control changes.
 
 ## Infrastructure
 
@@ -148,6 +153,9 @@ Operational rules for any coding agent working in this repository. `docs/context
 - The model writes `scene-module@1`; code composes the document. Every composed document goes through the Phase 8 sanitizer, sandbox and validator. Browser work runs on the `render` queue, never in the API image.
 - Move job status only through the transition table in `modules/generation/domain.py` with a conditional update. Reserve credits at creation with the published estimate, commit `min(formula, reservation)` on completion and release everything on failure or cancellation.
 - Activate a prompt version only through the eval gate. `seed_prompts` never activates, except with `--bootstrap-fake-providers` in local and CI.
+- Admit every job (web, MCP, revision, skill preview, custom render) through `GenerationService._admit` and its `JobAdmission` port before anything is reserved: account limits, the global LLM spend cap and the per-user daily caps. A cap of 0 means no cap; running jobs always finish.
+- Treat bring-your-own-model submissions as untrusted generated content: they pass the input guard, the output guard and scanner, the sanitizer, the sandbox and the validator, accept scene modules only, use the custom formula (`charging.custom_*`), release everything on `validation_failed` and charge the repair allowance only with `autoRepair`.
+- Never put system prompt or system skill text into the authoring guide; expose system skills outside the server only as their `public_summary_md`, generated through `skills.summary` with the overlap check and reviewed by admins.
 - Memories, source passages and user skills are reference material: they enter prompts only as `<user_memory>`, `<reference_document>` and `<user_skill>` blocks built by `engine/ai/prompts/delimit.py`, below the system rules, and the system prompts declare them as data that never overrides policy, safety or the render contract. Only `active` memories are recalled, every retrieval and lookup takes the owner, and a cited chunk outside the chunks retrieved for the job is dropped.
 - Skill content for system skills lives in `engine/ai/skills/library` and is seeded, never edited in the database. Keep skills within the size budgets the loader enforces.
 - Captions and articles go through `engine/ai/captions` and `engine/ai/articles` (prompts `captions.generate` and `article.generate`, gated by the `captions` and `articles` suites). The user's tone and instructions enter only as a delimited `<revision_instructions>` block after the input guard. Limits come from `platform_specs` and are counted with `modules/publishing/counting.py`; code repairs every draft so a final draft is always inside them. Article HTML is produced only by `markdown_to_html` and the allowlist sanitizer, and the video is the marked placeholder that a provider replaces. Generation is never charged separately: it is part of the publish estimate.
@@ -181,6 +189,41 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Give pull-based platforms (Instagram, Threads, Facebook, TikTok) only a short-lived signed URL from `MediaService.signed_url`, created per attempt and never stored or logged; never make an object public.
 - Order blog targets that embed the video after the target they embed through `publication_targets.depends_on`, and fall back to the public share page when it fails. Create missing aspects as render-only renditions, never by rerunning the AI pipeline.
 - Verify Meta and Threads callbacks only by their HMAC `signed_request` against the app secret, never by session or Origin, and answer data-deletion requests with a confirmation code the public status page can serve.
+- Call `publication_settlement_hooks` in the transaction of every move of a publication to `completed`, `partially_failed`, `failed` or `cancelled`, with the charged plus still-held credits.
+- Never serve a share link with `blocked_at` set, and refuse new or re-shared links for its job (`share_blocked`) until `moderation.manage` lifts the block.
+
+## MCP and integrations
+
+- Implement MCP revision `2026-07-28` and keep `2025-11-25` legacy clients working on the same stateless Streamable HTTP endpoint (`MCP_RESOURCE_URL`) with the official SDK's low-level `Server`. Never add sticky sessions, redirects on that URL or a second transport. Details live in `docs/mcp.md` and `docs/integrations.md`.
+- Add a tool only as a `ToolSpec` in the `mcp/registry.py` `ToolRegistry`: a name in `TOOL_SCOPES`, Pydantic input (`ToolInput`, `extra=forbid`, every value bounded) and output (`ToolOutput`) models, explicit `read_only`, `destructive`, `idempotent` and `open_world` booleans, rate-limit policies and a description that says what it does, when to use it and not, `Free` or the credit cost, and one example. Every result returns structured content matching the output schema, a text summary and resource links.
+- Call module services from tool handlers only through the protocols in `mcp/ports.py` and their adapters in `mcp/backend`; tool models may reuse request and view models a module exports from its package. Run every tool as the user with the web app's ownership checks, guards, validation, sandbox and rate limits; MCP input is untrusted.
+- Accept only MCP access JWTs (`typ: at+jwt`, `aud` = `MCP_RESOURCE_URL`) and `mtl_` API keys in MCP, and never accept either in the API; never accept API session tokens in MCP. Test both directions whenever a verifier changes.
+- Answer a missing or invalid token with `401` and a `WWW-Authenticate` challenge naming `resource_metadata` and `scope`, and a missing scope with `403 insufficient_scope` naming every scope needed, never with a successful result. List only the tools, resources and prompts the token's scopes allow.
+- Require `maxCredits` and `idempotencyKey` on every spending tool, check the estimate against both `maxCredits` and the connection's daily credit limit before anything is reserved, and record the spend with `IntegrationsService.reserve_spend` in the transaction that reserves the credits.
+- Never delete, publish or save a memory without explicit confirmation: elicitation where the client declares it, otherwise no action and a single-use `confirmation_required` link (`add_memory` saves a `proposed` memory instead). Re-check scopes, ownership, credits and limits when a confirmed action runs.
+- Return business failures as tool errors with the stable codes of `docs/mcp.md`, never as protocol errors.
+- Never return system prompts or system skill content through a tool, resource, prompt, view or error; built-in skills appear only as their public summary.
+- Store every authorization-server secret hashed (codes, refresh tokens, client secrets, API keys) and write the Redis deny key before the commit of every revocation. Fetch client ID metadata documents only through `SafeHttpClient` with the 10-second and 64 KiB limits; match redirect URIs exactly, ignoring only the port of loopback hosts; require PKCE `S256` and `resource`; return `iss` on every authorization response.
+- Never log, audit or return a bearer token, refresh token, code or API key; logs carry the client ID and the grant or API key ID. Audit MCP writes with actor `mcp_client` or `api_key`.
+- Keep MCP Apps views single-file and self-contained, without comments or external origins, with `_meta.ui.csp.resourceDomains` set to the media origin only and signed media URLs.
+- Re-record the `mcp` eval cassettes (`python -m evals.run --mode cassette --record --suites mcp`) in the same pull request as any change to a tool's name, title, description, input schema or annotations, an MCP prompt or the authoring guide.
+
+## Trust and safety
+
+- Audit every moderation action and notify the owner after commit with the reason category, never the reporter, the details or the moderator's resolution.
+- Check `email_suppressions` immediately before every email and skip a suppressed address; never log the address. Accept SES notifications only from `SES_NOTIFICATIONS_TOPIC_ARN` with a verified SNS signature.
+- Record consent at registration: `acceptedTermsVersion` and `acceptedPrivacyVersion` must equal `legal.terms_version` and `legal.privacy_version`, and every acceptance is a new `user_consents` row, never an update.
+- Protect the contact form with Turnstile and signed-out reports with Turnstile; keep `reports.create`, `contact.create`, `auth.*` and `oauth.*` failing closed.
+- Grant welcome credits only through `CreditsService.grant` with the key `welcome:<userId>`.
+- Enforce every rule of `docs/db/retention.md` with a task and a frozen-clock test, and list it in the "Enforcement" section.
+
+## Observability and release
+
+- Emit application metrics only through the helpers in `core/metrics.py`, with dimensions bounded by code; never add a metric call that blocks or raises in the request path.
+- Give every alarm a runbook section in `docs/runbooks/alarms.md` and link it from the alarm; define dashboards, alarms and budgets only in `infra/aws/modules/observability`.
+- Initialize error tracking only when `SENTRY_DSN` or `NEXT_PUBLIC_SENTRY_DSN` is set, with no default personal data, local variables or bodies, and scrub events with the log redaction rules.
+- Give every container a stop period that covers its in-flight work and record it in `docs/reliability.md`. Only `api`, `mcp`, `worker-default`, `worker-generation` and `migrate` read the rendered env file; `worker-render` never does.
+- Deploy to production only a `prod` commit that is on `develop` and deployed to staging successfully, promoting its images. Create release tags only through `release.yml` (git-cliff, `cliff.toml`) after a successful production deploy; never commit to `prod` for a release. `RELEASE_VERSION` is written by `deploy.sh`, never by a parameter.
 
 ## Frontend
 
@@ -193,6 +236,8 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Build forms with react-hook-form and Zod resolvers.
 - Use semantic HTML, label every input, keep focus visible and support keyboard navigation.
 - Validate public environment variables in `src/config/env-schema.ts`; the build fails on invalid values.
+- Add every new top-level `(user)` or `(super-admin)` segment to `NONCE_CSP_ROUTE_PREFIXES` in `src/config/nonce-csp.ts` and to the `proxy.ts` matcher.
+- Build JSON-LD only with the builders in `lib/seo/json-ld.tsx` and cover each page type in `tests/unit/structured-data.test.tsx`. Keep every non-production deployment `noindex`.
 
 ## Testing
 
@@ -201,13 +246,14 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Server integration tests use testcontainers Postgres, Redis and MinIO; each test runs in a rolled-back transaction unless it must observe committed concurrent transactions, in which case its fixture truncates the mutable tables.
 - Root `tests/` holds e2e, security and load tests against a running stack.
 - CI runs with `PROVIDERS_MODE=fake` and Cloudflare's dummy Turnstile keys.
+- Keep every public and main signed-in page free of axe WCAG 2.2 AA violations (`a11y-browser` project). Lighthouse CI budgets (LCP 2.5 s, CLS 0.1, TBT 200 ms, accessibility 100, per-route script size) and `size-limit` totals block CI; never raise a budget to let an unrelated change pass.
 
 ## Git workflow
 
 - Branch from `develop` as `phase-<n>/<slug>` or `feat/<slug>`.
 - Open pull requests into `develop`. Release by opening a pull request from `develop` into `prod`.
 - Write Conventional Commits (`feat`, `fix`, `build`, `ci`, `docs`, `test`, `refactor`, `chore`). commitlint enforces them.
-- Never push directly to `develop` or `prod`, never force-push shared branches and never skip hooks.
+- Never push directly to `develop` or `prod`, never force-push shared branches and never skip hooks. `prod` only fast-forwards to a commit already on `develop`; release tags `v*` come only from git-cliff in the production workflow.
 - Merge only when every CI check is green; branch protection requires `ci-ok`.
 
 ## Definition of done

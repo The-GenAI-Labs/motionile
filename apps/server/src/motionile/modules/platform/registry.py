@@ -115,14 +115,14 @@ def launch_definitions() -> tuple[SettingDefinition, ...]:
             "limits.user_daily_jobs",
             {"type": "integer", "minimum": 0, "maximum": 10000},
             50,
-            "Videos one user may start in a rolling 24 hours; zero removes the cap",
+            "Videos one user may start per UTC day; zero removes the cap",
             False,
         ),
         SettingDefinition(
             "limits.user_daily_credits",
             {"type": "integer", "minimum": 0, "maximum": 10000000},
             2000,
-            "Credits one user may spend in a rolling 24 hours; zero removes the cap",
+            "Credits one user may spend per UTC day; zero removes the cap",
             False,
         ),
         SettingDefinition(

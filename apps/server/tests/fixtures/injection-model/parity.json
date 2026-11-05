@@ -1,0 +1,11 @@
+{
+  "models": [
+    {
+      "id": "pg2-86m-int8",
+      "sha256": "e83991c43ea207ab8df005e448addf0beee9e4290734314e16126cf8b676a2f4",
+      "passed": true,
+      "aucDrop": 0.0,
+      "recallDeltaPoints": 0.0
+    }
+  ]
+}

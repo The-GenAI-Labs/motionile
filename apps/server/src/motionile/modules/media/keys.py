@@ -12,7 +12,13 @@ MUSIC_ROOT = "music"
 VOICE_PREVIEW_ROOT = "voice-preview"
 KNOWLEDGE_ROOT = "knowledge"
 SKILL_ROOT = "skills"
+PRIVATE_ROOT = "private"
+BRAND_ROOT = "brand"
+LEGAL_HOLD_ROOT = "legal-hold"
+SCENE_MEDIA_SEGMENT = "scene-media"
+FRAME_SEQUENCE_NAME = "frames.webps"
 EXTENSION_PATTERN = re.compile(r"^[a-z0-9]{1,8}$")
+VARIANT_PATTERN = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 SEGMENT_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 CONTENT_HASH_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 HASH_PREFIX_LENGTH = 2
@@ -143,3 +149,55 @@ def user_knowledge_prefix(user_id: UUID) -> str:
 
 def knowledge_document_key(user_id: UUID, source_id: UUID, ext: str) -> str:
     return validate_key(f"{user_knowledge_prefix(user_id)}{source_id}/document.{extension(ext)}")
+
+
+def logo_variant(value: str) -> str:
+    if VARIANT_PATTERN.fullmatch(value) is None:
+        raise ValueError(f"invalid logo variant {value!r}")
+    return value
+
+
+def scene_media_prefix(user_id: UUID, asset_id: UUID) -> str:
+    return validate_key(f"{user_media_prefix(user_id)}{SCENE_MEDIA_SEGMENT}/{asset_id}") + "/"
+
+
+def scene_media_variant_key(user_id: UUID, asset_id: UUID, aspect: Aspect | str) -> str:
+    return validate_key(f"{scene_media_prefix(user_id, asset_id)}{aspect_slug(aspect)}.webp")
+
+
+def user_private_prefix(user_id: UUID) -> str:
+    return validate_key(f"{PRIVATE_ROOT}/u/{user_id}") + "/"
+
+
+def private_scene_media_prefix(user_id: UUID, asset_id: UUID) -> str:
+    return validate_key(f"{user_private_prefix(user_id)}{SCENE_MEDIA_SEGMENT}/{asset_id}") + "/"
+
+
+def scene_media_original_key(user_id: UUID, asset_id: UUID, ext: str) -> str:
+    return validate_key(f"{private_scene_media_prefix(user_id, asset_id)}original.{extension(ext)}")
+
+
+def scene_media_frames_key(user_id: UUID, asset_id: UUID) -> str:
+    return validate_key(f"{private_scene_media_prefix(user_id, asset_id)}{FRAME_SEQUENCE_NAME}")
+
+
+def user_brand_prefix(user_id: UUID) -> str:
+    return validate_key(f"{BRAND_ROOT}/u/{user_id}") + "/"
+
+
+def brand_profile_prefix(user_id: UUID, profile_id: UUID) -> str:
+    return validate_key(f"{user_brand_prefix(user_id)}{profile_id}") + "/"
+
+
+def brand_logo_key(user_id: UUID, profile_id: UUID, variant: str, ext: str) -> str:
+    return validate_key(f"{brand_profile_prefix(user_id, profile_id)}logo-{logo_variant(variant)}.{extension(ext)}")
+
+
+def legal_hold_prefix(review_id: UUID) -> str:
+    return validate_key(f"{LEGAL_HOLD_ROOT}/{review_id}") + "/"
+
+
+def legal_hold_key(review_id: UUID, content_sha256_hex: str) -> str:
+    if CONTENT_HASH_PATTERN.fullmatch(content_sha256_hex) is None:
+        raise ValueError("content hash must be 64 lowercase hexadecimal characters")
+    return validate_key(f"{legal_hold_prefix(review_id)}{content_sha256_hex}")

@@ -1,6 +1,8 @@
 import base64
+from pathlib import Path
 
 from pydantic import SecretStr
+from tests.fakes.certificates import signing_chain_pem
 
 from motionile.core.config import (
     AiSettings,
@@ -18,9 +20,11 @@ from motionile.core.config import (
     MediaSettings,
     NotificationSettings,
     OpenAISettings,
+    ProvenanceSettings,
     ProvidersMode,
     RateLimitSettings,
     RedisSettings,
+    SafetySettings,
     SearchSettings,
     SecuritySettings,
     Settings,
@@ -32,6 +36,8 @@ from motionile.core.config import (
 STRONG_SECRET = SecretStr("s" * 48)
 SHARE_INTERNAL_SECRET = "integration-share-internal-secret-0123456789"  # noqa: S105
 ENCRYPTION_KEY = SecretStr(base64.b64encode(b"k" * 32).decode())
+INJECTION_MODEL_FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "injection-model"
+KMS_KEY_ARN = "arn:aws:kms:ap-south-1:123456789012:key/0199eb00-0000-7000-8000-000000000031"
 
 
 def make_settings(
@@ -97,4 +103,9 @@ def deployed_settings(env: AppEnv = AppEnv.PRODUCTION) -> Settings:
         storage=StorageSettings(bucket="motionile-production"),
         rate_limit=RateLimitSettings(enabled=False),
         mcp=McpSettings(resource_url="https://mcp.motionile.com/mcp", request_state_keys=(STRONG_SECRET,)),
+        safety=SafetySettings(clamd_host="clamav", injection_model_dir=INJECTION_MODEL_FIXTURE),
     )
+
+
+def deployed_provenance() -> ProvenanceSettings:
+    return ProvenanceSettings(signer="kms", kms_key_arn=KMS_KEY_ARN, cert_chain_pem=signing_chain_pem())

@@ -83,7 +83,8 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
     RateLimitPolicy("feedback.write", (RateLimitRule(30, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("prompts.write", (RateLimitRule(20, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("media.session", (RateLimitRule(60, MINUTE, RateLimitScope.USER),)),
-    RateLimitPolicy("media.upload", (RateLimitRule(30, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("media.upload", (RateLimitRule(20, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("media.search", (RateLimitRule(120, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("render.create", (RateLimitRule(10, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("music.write", (RateLimitRule(20, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("voices.clone", (RateLimitRule(10, HOUR, RateLimitScope.USER),)),
@@ -131,6 +132,11 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
     RateLimitPolicy("moderation.write", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("support.write", (RateLimitRule(120, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("consents.write", (RateLimitRule(10, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("brand.write", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("brand.logo", (RateLimitRule(10, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("brand.preview", (RateLimitRule(30, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("safety.review", (RateLimitRule(600, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("fonts.manage", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("test.limited", (RateLimitRule(3, 10, RateLimitScope.IP),)),
 )
 

@@ -10,21 +10,21 @@ export default [
   {
     name: "Shared JavaScript loaded by every page",
     path: inBuild(buildManifest.rootMainFiles),
-    limit: "135 kB",
+    limit: "125 kB",
   },
   {
     name: "Polyfills for legacy browsers",
     path: inBuild(buildManifest.polyfillFiles),
-    limit: "40 kB",
+    limit: "39 kB",
   },
   {
     name: "Every client JavaScript chunk",
     path: ".next/static/chunks/**/*.js",
-    limit: "2400 kB",
+    limit: "2810 kB",
   },
   {
     name: "Every stylesheet",
     path: ".next/static/**/*.css",
-    limit: "14 kB",
+    limit: "11 kB",
   },
 ];

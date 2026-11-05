@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { siteConfig } from "@/config/site";
+import { ContactForm } from "@/features/support/components/contact-form";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 export const metadata: Metadata = buildMetadata({
   title: "Contact",
   description:
-    "Contact Motionile support, billing, privacy and grievance teams by email, or follow Motionile on social media.",
+    "Send Motionile a message through the contact form, email the support, billing, privacy and grievance teams, or follow Motionile on social media.",
   path: "/contact",
 });
 
@@ -49,8 +50,14 @@ export default function ContactPage() {
       <PageHeader
         eyebrow="Contact"
         title="Get in touch"
-        description="Email the right team and we will get back to you, usually within two working days."
+        description="Send us a message or email the right team, and we will get back to you, usually within two working days."
       />
+      <section aria-labelledby="message-title" className="flex flex-col gap-6">
+        <h2 id="message-title" className="text-2xl font-semibold tracking-tight">
+          Send a message
+        </h2>
+        <ContactForm />
+      </section>
       <section aria-labelledby="email-title" className="flex flex-col gap-6">
         <h2 id="email-title" className="text-2xl font-semibold tracking-tight">
           Email us

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
 import { loadSharedVideo } from "@/features/library/api/share.server.api";
 import { SharedVideoPlayer } from "@/features/library/components/shared-video-player";
+import { ReportDialog } from "@/features/reports/components/report-dialog";
 import { buildVideoObjectJsonLd, JsonLd } from "@/lib/seo/json-ld";
 import { buildMetadata, OPEN_GRAPH_IMAGE_ALT } from "@/lib/seo/metadata";
 import { buildVideoMetadata } from "@/lib/seo/video-metadata";
@@ -85,9 +86,14 @@ export default async function SharedVideoPage({ params }: SharePageProps) {
         {video.summary ? <p className="text-subtle-foreground">{video.summary}</p> : null}
       </header>
       <SharedVideoPlayer slug={shareId} video={video} />
-      {video.musicAttribution ? (
-        <p className="text-sm text-muted-foreground">Music: {video.musicAttribution}</p>
-      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {video.musicAttribution ? (
+          <p className="text-sm text-muted-foreground">Music: {video.musicAttribution}</p>
+        ) : (
+          <span />
+        )}
+        <ReportDialog shareSlug={shareId} />
+      </div>
       <aside
         aria-labelledby="made-with-heading"
         className="flex flex-col gap-4 rounded-xl border bg-surface p-6 sm:flex-row sm:items-center sm:justify-between"

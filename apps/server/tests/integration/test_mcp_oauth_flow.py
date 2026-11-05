@@ -30,9 +30,10 @@ from motionile.core.resources import Resources, build_resources
 from motionile.core.security.cookies import ACCESS_COOKIE, CSRF_COOKIE
 from motionile.entrypoints.api import create_app as create_api_app
 from motionile.entrypoints.mcp import create_app as create_mcp_app
-from motionile.mcp.scopes import CATALOG_READ, CREDITS_READ, TOOL_SCOPES, VIDEOS_CREATE, VIDEOS_READ
+from motionile.mcp.scopes import CATALOG_READ, CREDITS_READ, DEFAULT_SCOPES, TOOL_SCOPES, VIDEOS_CREATE, VIDEOS_READ
 from motionile.modules.auth import AuthRuntime
 from motionile.modules.auth import service as auth_module
+from motionile.modules.integrations.scopes import OFFLINE_ACCESS, canonical_scopes
 from motionile.modules.notifications import FakeDelivery, Notification
 
 LOOPBACK = "127.0.0.1"
@@ -42,7 +43,7 @@ REDIRECT_URI = f"http://{LOOPBACK}/callback"
 STARTUP_POLLS = 400
 STARTUP_POLL_SECONDS = 0.05
 PASSPHRASE = secrets.token_urlsafe(24)
-REQUESTED = (CATALOG_READ, VIDEOS_READ, VIDEOS_CREATE, CREDITS_READ)
+REQUESTED = DEFAULT_SCOPES
 APPROVED = (CATALOG_READ, VIDEOS_READ, CREDITS_READ)
 DAILY_LIMIT = 25
 REUSE_AFTER_GRACE = timedelta(seconds=11)
@@ -302,8 +303,8 @@ async def test_the_sdk_client_connects_through_discovery_registration_consent_an
     assert authorize["code_challenge_method"] == "S256"
     assert authorize["response_type"] == "code"
     assert authorize["resource"] == stack.mcp_endpoint
-    assert set(authorize["scope"].split()) == set(REQUESTED)
-    assert consent.requested_scopes == list(REQUESTED)
+    assert set(authorize["scope"].split()) == {*REQUESTED, OFFLINE_ACCESS}
+    assert consent.requested_scopes == list(canonical_scopes(REQUESTED))
     assert storage.client is not None
     assert storage.tokens is not None
     assert storage.tokens.scope is not None

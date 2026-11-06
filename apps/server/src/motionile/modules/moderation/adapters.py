@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.redis import RedisStore
 from motionile.core.resources import Resources
+from motionile.engine.safety import SubjectType
 from motionile.modules.audit import AuditContext, record
 from motionile.modules.generation import FastCreator, SqlAdmissionRepository, share_service_for
 from motionile.modules.moderation.ports import ModerationSettings, NoticeSender, OwnerContact, OwnerRecord
@@ -12,6 +13,7 @@ from motionile.modules.moderation.repository import SqlReportRepository
 from motionile.modules.moderation.service import ModerationDeps
 from motionile.modules.notifications import Notification, TrustTemplateName, enqueue_notification
 from motionile.modules.platform import PlatformService
+from motionile.modules.safety import SubjectTextScreen
 from motionile.modules.users import AccountLimits, UsersService
 
 
@@ -88,4 +90,5 @@ def moderation_deps_for(resources: Resources) -> ModerationDeps:
         notify=notice_sender(resources),
         audit=record,
         clock=resources.clock,
+        screen=SubjectTextScreen(resources, SubjectType.CONTENT_REPORT),
     )

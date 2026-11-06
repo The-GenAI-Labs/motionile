@@ -1,5 +1,6 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +16,7 @@ from tests.fakes.trust import (
 )
 
 from motionile.core.clock import FrozenClock
+from motionile.core.errors import ValidationAppError
 from motionile.core.ids import new_id
 from motionile.modules.audit import AuditContext
 from motionile.modules.generation import FastCreator
@@ -43,6 +45,19 @@ SLUG = "abcdefghij12"
 OWNER = new_id()
 REPORTER = Reporter(user_id=None, ip="203.0.113.7")
 MODERATOR = Moderator(user_id=new_id(), context=AuditContext())
+
+
+@dataclass
+class ScriptedTextScreen:
+    hold: bool = False
+    error: Exception | None = None
+    seen: list[tuple[UUID | None, str]] = field(default_factory=list[tuple[UUID | None, str]])
+
+    async def screen(self, user_id: UUID | None, text: str) -> bool:
+        self.seen.append((user_id, text))
+        if self.error is not None:
+            raise self.error
+        return self.hold
 
 
 @dataclass
@@ -79,6 +94,7 @@ def build() -> Harness:
         notify=notices.send,
         audit=audit.record,
         clock=clock,
+        screen=ScriptedTextScreen(),
     )
     shares.publish(SLUG, OWNER)
     return Harness(
@@ -296,3 +312,24 @@ async def test_the_velocity_detector_only_flags_when_automatic_limits_are_off() 
     assert (result.flagged, result.limited) == (1, 0)
     assert await harness.limiter.active(OWNER) is None
     assert harness.notices.notices == []
+
+
+async def test_report_details_are_screened_and_a_refusal_stores_nothing() -> None:
+    harness = build()
+    screen = ScriptedTextScreen(error=ValidationAppError(code="content_blocked"))
+    intake = ReportIntake(replace(harness.deps, screen=screen))
+
+    with pytest.raises(ValidationAppError):
+        await intake.report(AsyncSession(), report_request(), REPORTER)
+
+    assert screen.seen == [(REPORTER.user_id, "graphic")]
+    assert harness.world.reports == {}
+
+
+async def test_held_report_details_are_still_stored_for_moderators() -> None:
+    harness = build()
+    intake = ReportIntake(replace(harness.deps, screen=ScriptedTextScreen(hold=True)))
+
+    await intake.report(AsyncSession(), report_request(), REPORTER)
+
+    assert len(harness.world.reports) == 1

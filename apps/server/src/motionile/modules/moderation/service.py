@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import UTC, timedelta
-from typing import Final
+from typing import Final, Protocol
 from uuid import UUID
 
 import structlog
@@ -63,6 +63,10 @@ BLOCK_REASON_LIMIT: Final = 500
 logger = structlog.get_logger(__name__)
 
 
+class TextScreen(Protocol):
+    async def screen(self, user_id: UUID | None, text: str) -> bool: ...
+
+
 @dataclass(frozen=True, slots=True)
 class Reporter:
     user_id: UUID | None
@@ -85,6 +89,7 @@ class ModerationDeps:
     notify: NoticeSender
     audit: AuditRecorder
     clock: Clock
+    screen: TextScreen
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +118,8 @@ class ReportIntake:
         self._deps = deps
 
     async def report(self, session: AsyncSession, request: ReportCreateRequest, reporter: Reporter) -> ReportReceipt:
+        if request.details:
+            await self._deps.screen.screen(reporter.user_id, request.details)
         target = await self._deps.shares.report_target(session, request.share_slug)
         if target is None:
             logger.info("moderation.report_without_live_subject", reason=request.reason)

@@ -15,6 +15,7 @@ from motionile.engine.ai.memory import MemoryExtraction, MemoryExtractor, UserTe
 from motionile.modules.memory.embeddings import MemoryEmbeddings
 from motionile.modules.memory.proposals import MemoryProposer
 from motionile.modules.memory.runtime import MemoryLimits
+from motionile.modules.memory.screening import MemoryVerdict
 from motionile.modules.memory.service import MemoryService
 from motionile.modules.memory.sources import JobUserTexts, UserTextSources
 
@@ -37,6 +38,17 @@ def extraction(*contents: str) -> MemoryExtraction:
 
 
 @dataclass
+class ScriptedMemoryScreen:
+    verdicts: dict[str, MemoryVerdict] = field(default_factory=dict[str, MemoryVerdict])
+    seen: list[str] = field(default_factory=list[str])
+
+    async def screen(self, user_id: UUID, content: str) -> MemoryVerdict:
+        del user_id
+        self.seen.append(content)
+        return self.verdicts.get(content, "allowed")
+
+
+@dataclass
 class Harness:
     world: MemoryWorld
     runtime: StaticMemoryRuntime
@@ -51,6 +63,7 @@ class Harness:
     embeds: list[tuple[UUID, UUID]] = field(default_factory=list[tuple[UUID, UUID]])
     feedback: list[UUID] = field(default_factory=list[UUID])
     texts: dict[UUID, JobUserTexts] = field(default_factory=dict[UUID, JobUserTexts])
+    screen: ScriptedMemoryScreen = field(default_factory=ScriptedMemoryScreen)
 
     def with_texts(self, *items: UserText, user_id: UUID = USER, job_id: UUID = JOB) -> None:
         self.texts[job_id] = JobUserTexts(user_id, list(items))
@@ -97,6 +110,7 @@ def build_harness(
 
     sources.register("test", load)
     client = ScriptedClient(*script)
+    screen = ScriptedMemoryScreen()
     return Harness(
         world=world,
         runtime=static,
@@ -113,6 +127,7 @@ def build_harness(
             clock=clock,
             enqueue_embed=enqueue_embed,
             enqueue_feedback=enqueue_feedback,
+            screen=screen,
         ),
         embeddings=MemoryEmbeddings(world.transaction, world.store, embedder),
         proposer=MemoryProposer(
@@ -123,8 +138,10 @@ def build_harness(
             embedder=embedder,
             sources=sources,
             clock=clock,
+            screen=screen,
         ),
         embeds=embeds,
         feedback=feedback,
         texts=texts,
+        screen=screen,
     )

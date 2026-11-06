@@ -1,10 +1,13 @@
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from uuid import UUID
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.fakes.trust import AuditTrail, ContactWorld
 
 from motionile.core.clock import FrozenClock
+from motionile.core.errors import ValidationAppError
 from motionile.core.ids import new_id
 from motionile.core.pagination import CursorCodec
 from motionile.modules.audit import AuditContext
@@ -19,12 +22,26 @@ AGENT = SupportAgent(user_id=new_id(), context=AuditContext())
 ORIGIN = ContactOrigin(user_id=None, ip="203.0.113.4", user_agent="Firefox/143")
 
 
+@dataclass
+class ScriptedTextScreen:
+    hold: bool = False
+    error: Exception | None = None
+    seen: list[tuple[UUID | None, str]] = field(default_factory=list[tuple[UUID | None, str]])
+
+    async def screen(self, user_id: UUID | None, text: str) -> bool:
+        self.seen.append((user_id, text))
+        if self.error is not None:
+            raise self.error
+        return self.hold
+
+
 def build(
-    address: str = "support@motionile.test",
+    address: str = "support@motionile.test", screen: ScriptedTextScreen | None = None
 ) -> tuple[ContactService, SupportInbox, ContactWorld, list[Notification], AuditTrail]:
     world = ContactWorld(FrozenClock(NOW))
     sent: list[Notification] = []
     audit = AuditTrail()
+    screen = screen or ScriptedTextScreen()
 
     async def support_address(session: AsyncSession) -> str:
         del session
@@ -35,7 +52,12 @@ def build(
         sent.append(message)
 
     deps = SupportDeps(
-        contacts=world.store, support_address=support_address, send=send, audit=audit.record, clock=world.clock
+        contacts=world.store,
+        support_address=support_address,
+        send=send,
+        audit=audit.record,
+        clock=world.clock,
+        screen=screen,
     )
     return ContactService(deps), SupportInbox(deps), world, sent, audit
 
@@ -103,3 +125,26 @@ async def test_agents_list_read_and_mark_messages_with_an_audit_trail() -> None:
         await inbox.mark(AsyncSession(), AGENT, row.id, ContactStatusRequest(status="handled"))
     with pytest.raises(ContactMessageNotFoundError):
         await inbox.detail(AsyncSession(), AGENT, new_id())
+
+
+async def test_a_held_message_is_stored_but_not_forwarded() -> None:
+    screen = ScriptedTextScreen(hold=True)
+    service, _, world, sent, _ = build(screen=screen)
+
+    await service.submit(AsyncSession(), request(), ORIGIN)
+
+    assert len(world.messages) == 1
+    assert sent == []
+    [(_, text)] = screen.seen
+    assert text.startswith("Billing question")
+
+
+async def test_a_refused_message_is_neither_stored_nor_forwarded() -> None:
+    screen = ScriptedTextScreen(error=ValidationAppError(code="content_blocked"))
+    service, _, world, sent, _ = build(screen=screen)
+
+    with pytest.raises(ValidationAppError):
+        await service.submit(AsyncSession(), request(), ORIGIN)
+
+    assert world.messages == {}
+    assert sent == []

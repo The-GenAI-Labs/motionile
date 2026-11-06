@@ -6,8 +6,10 @@ from motionile.core.config import Settings
 from motionile.engine.audio.models import SynthesisOptions, VoiceRef
 from motionile.engine.audio.providers.base import TTSProvider
 from motionile.engine.audio.synthesis import CachedSynthesizer, NarratedAudio
+from motionile.engine.brand.pronunciation import PronunciationPlan
+from motionile.modules.media.keys import tts_key
 from motionile.modules.media.ports import Transaction
-from motionile.modules.media.speech_cache import SpeechUsageSink, SqlSynthesisCache
+from motionile.modules.media.speech_cache import SpeechUsageSink, SqlSynthesisCache, audio_extension
 
 type SpeechResult = NarratedAudio
 type ProviderSource = Callable[[str | None], TTSProvider]
@@ -38,12 +40,22 @@ class SpeechService:
             output_format = self._settings.elevenlabs.output_format
         return SynthesisOptions(language=language, speed=speed, stability=stability, output_format=output_format)
 
-    async def synthesize_text(
-        self, voice: VoiceRef, text: str, options: SynthesisOptions, *, user_id: UUID, job_id: UUID | None = None
+    async def synthesize_text(  # noqa: PLR0913
+        self,
+        voice: VoiceRef,
+        text: str,
+        options: SynthesisOptions,
+        *,
+        user_id: UUID,
+        job_id: UUID | None = None,
+        pronunciation: PronunciationPlan | None = None,
     ) -> SpeechResult:
         provider = self._providers(voice.provider)
         synthesizer = CachedSynthesizer(provider, self._cache, SpeechUsageSink(self._transaction, user_id, job_id))
-        return await synthesizer.synthesize(text, voice, options)
+        return await synthesizer.synthesize(text, voice, options, pronunciation)
+
+    def cached_audio_key(self, result: SpeechResult) -> str:
+        return tts_key(result.cache_key.hex(), audio_extension(result.content_type))
 
     async def delete_cache_for_voice(self, provider: str, provider_voice_id: str) -> int:
         return await self._cache.evict_voice(provider, provider_voice_id)

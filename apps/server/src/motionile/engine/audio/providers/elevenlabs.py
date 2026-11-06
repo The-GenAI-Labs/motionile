@@ -17,6 +17,7 @@ from motionile.engine.audio.models import (
     VoiceRef,
     WordTiming,
 )
+from motionile.engine.audio.providers.aligner import align_words
 from motionile.engine.audio.providers.base import (
     AudioDurationMeter,
     ProviderRejectedError,
@@ -34,8 +35,20 @@ from motionile.engine.audio.providers.transport import (
     safe_identifier,
 )
 from motionile.engine.audio.timing import clamp_words, seconds_to_ms
+from motionile.engine.brand.pronunciation import (
+    DictionaryLocator,
+    DictionaryRule,
+    DictionaryRuleSet,
+    DictionaryVersion,
+    collapsed,
+    effective_order,
+)
+from motionile.engine.brand.types import Pronunciation
 
 PROVIDER_NAME = "elevenlabs"
+PHONEME_MODELS = frozenset({"eleven_v4", "eleven_v4_turbo", "eleven_v3", "eleven_flash_v2"})
+PHONEME_ALPHABET = "ipa"
+DICTIONARY_PATH = "/v1/pronunciation-dictionaries"
 MIN_SPEED = 0.7
 MAX_SPEED = 1.2
 CHARACTERS_PER_PRICE_UNIT = 1000
@@ -100,6 +113,54 @@ class VoiceList(ResponseModel):
 
 class AddedVoice(ResponseModel):
     voice_id: str
+
+
+class DictionaryResponse(ResponseModel):
+    id: str
+    version_id: str
+    version_rules_num: int = 0
+
+
+def rule_set_for(entries: Sequence[Pronunciation], model: str) -> DictionaryRuleSet:
+    phonemes = model in PHONEME_MODELS
+    rules: list[DictionaryRule] = []
+    skipped: list[int] = []
+    for index, entry in effective_order(entries):
+        term = collapsed(entry.term)
+        if phonemes and entry.ipa is not None:
+            rules.append(DictionaryRule(term, "phoneme", entry.ipa, entry.case_sensitive, entry.whole_word))
+        elif entry.spoken_as is not None:
+            rules.append(
+                DictionaryRule(term, "alias", collapsed(entry.spoken_as), entry.case_sensitive, entry.whole_word)
+            )
+        else:
+            skipped.append(index)
+    return DictionaryRuleSet(tuple(rules), tuple(sorted(skipped)))
+
+
+def rule_payload(rule: DictionaryRule) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "string_to_replace": rule.term,
+        "type": rule.kind,
+        "case_sensitive": rule.case_sensitive,
+        "word_boundaries": rule.whole_word,
+    }
+    if rule.kind == "phoneme":
+        payload |= {"phoneme": rule.replacement, "alphabet": PHONEME_ALPHABET}
+    else:
+        payload["alias"] = rule.replacement
+    return payload
+
+
+def locator_payload(locator: DictionaryLocator) -> dict[str, str]:
+    return {"pronunciation_dictionary_id": locator.dictionary_id, "version_id": locator.version_id}
+
+
+def words_for_text(text: str, alignment: Alignment, duration_ms: int) -> tuple[WordTiming, ...]:
+    aligned = words_from_alignment(alignment)
+    if "".join(alignment.characters) == text:
+        return clamp_words(aligned, duration_ms)
+    return align_words(text.split(), aligned, duration_ms)
 
 
 def content_type_for(output_format: str) -> str:
@@ -216,13 +277,28 @@ class ElevenLabsTTS:
         return body
 
     async def synthesize(self, text: str, voice: VoiceRef, options: SynthesisOptions) -> SynthesisResult:
+        return await self._synthesize(text, voice, options, None)
+
+    async def synthesize_with_dictionary(
+        self, text: str, voice: VoiceRef, options: SynthesisOptions, locator: DictionaryLocator
+    ) -> SynthesisResult:
+        if locator.provider != PROVIDER_NAME or locator.model != self.model:
+            raise ProviderRejectedError("the dictionary belongs to another model", reason="dictionary_mismatch")
+        return await self._synthesize(text, voice, options, locator)
+
+    async def _synthesize(
+        self, text: str, voice: VoiceRef, options: SynthesisOptions, locator: DictionaryLocator | None
+    ) -> SynthesisResult:
         content_type = content_type_for(options.output_format)
+        body = self.request_body(text, voice, options)
+        if locator is not None:
+            body["pronunciation_dictionary_locators"] = [locator_payload(locator)]
         request = ApiRequest(
             "POST",
             f"/v1/text-to-speech/{safe_identifier(voice.provider_voice_id)}/with-timestamps",
             replayable=False,
             query={"output_format": options.output_format},
-            json_body=self.request_body(text, voice, options),
+            json_body=body,
         )
         speech = parse(TimestampedSpeech, await self._api.http.send_json(request))
         if speech.alignment is None:
@@ -235,11 +311,16 @@ class ElevenLabsTTS:
             raise ProviderResponseError("the response has no audio")
         duration_ms = await self._meter.measure_ms(audio)
         characters = len(text)
+        words = (
+            clamp_words(words_from_alignment(speech.alignment), duration_ms)
+            if locator is None
+            else words_for_text(text, speech.alignment, duration_ms)
+        )
         return SynthesisResult(
             audio=audio,
             content_type=content_type,
             duration_ms=duration_ms,
-            words=clamp_words(words_from_alignment(speech.alignment), duration_ms),
+            words=words,
             characters=characters,
             cost_micros_usd=price_for(characters, self._api.config.cost_micros_per_1k_chars),
             model=self._api.config.tts_model,
@@ -293,3 +374,32 @@ class ElevenLabsVoices:
     async def delete(self, provider_voice_id: str) -> None:
         path = f"/v1/voices/{safe_identifier(provider_voice_id)}"
         await self._api.http.send(ApiRequest("DELETE", path, replayable=True))
+
+
+class ElevenLabsPronunciationDictionaries:
+    provider = PROVIDER_NAME
+
+    def __init__(self, api: ElevenLabsApi) -> None:
+        self._api = api
+
+    def rules_for(self, entries: Sequence[Pronunciation], model: str) -> DictionaryRuleSet:
+        return rule_set_for(entries, model)
+
+    async def create(self, name: str, rules: Sequence[DictionaryRule]) -> DictionaryVersion:
+        body: dict[str, object] = {"name": name, "rules": [rule_payload(rule) for rule in rules]}
+        request = ApiRequest("POST", f"{DICTIONARY_PATH}/add-from-rules", replayable=False, json_body=body)
+        return version_from(await self._api.http.send_json(request))
+
+    async def replace_rules(self, dictionary_id: str, rules: Sequence[DictionaryRule]) -> DictionaryVersion:
+        body: dict[str, object] = {"rules": [rule_payload(rule) for rule in rules]}
+        path = f"{DICTIONARY_PATH}/{safe_identifier(dictionary_id)}/set-rules"
+        return version_from(await self._api.http.send_json(ApiRequest("POST", path, replayable=True, json_body=body)))
+
+    async def archive(self, dictionary_id: str) -> None:
+        path = f"{DICTIONARY_PATH}/{safe_identifier(dictionary_id)}"
+        await self._api.http.send(ApiRequest("PATCH", path, replayable=True, json_body={"archived": True}))
+
+
+def version_from(payload: object) -> DictionaryVersion:
+    parsed = parse(DictionaryResponse, payload)
+    return DictionaryVersion(safe_identifier(parsed.id), safe_identifier(parsed.version_id), parsed.version_rules_num)

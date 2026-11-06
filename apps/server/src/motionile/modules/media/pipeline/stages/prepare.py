@@ -1,7 +1,7 @@
 import asyncio
 
 from motionile.engine.render.models import ValidationReport
-from motionile.engine.render.sanitize import sanitize_composition
+from motionile.engine.render.sanitize import SanitizeResult, sanitize_composition
 from motionile.modules.media.domain import RenderFailureCode, RenderStage
 from motionile.modules.media.pipeline.context import (
     CLEAN_COMPOSITION,
@@ -12,11 +12,23 @@ from motionile.modules.media.pipeline.context import (
 )
 from motionile.modules.media.pipeline.failures import RenderFailedError, listed
 from motionile.modules.media.pipeline.reports import report_bytes, report_payload
+from motionile.modules.media.render_options import RenderOptions
 
 CLEAN_NAME = "composition.clean.html"
 REPORT_NAME = "report.sanitize.json"
 HTML_CONTENT_TYPE = "text/plain"
 JSON_CONTENT_TYPE = "application/json"
+
+
+def runtime_problem(result: SanitizeResult, options: RenderOptions) -> str | None:
+    needs_media = options.brand is not None or bool(options.assets)
+    found = result.runtime_version
+    if needs_media and found != options.engine_runtime.value:
+        return (
+            f"The render options carry brand tokens or scene media for runtime {options.engine_runtime.value}, "
+            f"but the composition loads runtime {found or 'none'}."
+        )
+    return None
 
 
 class PrepareStage:
@@ -36,6 +48,9 @@ class PrepareStage:
         if result.errors:
             message = f"The composition failed the static checks: {listed(issue.code for issue in result.errors)}."
             raise RenderFailedError(RenderFailureCode.INVALID_COMPOSITION, message, report=report)
+        problem = runtime_problem(result, run.options)
+        if problem is not None:
+            raise RenderFailedError(RenderFailureCode.UNSUPPORTED_COMPOSITION, problem, report=report)
         clean_key = run.workspace.key(CLEAN_NAME)
         report_key = run.workspace.key(REPORT_NAME)
         await run.workspace.put_bytes(clean_key, result.html.encode("utf-8"), HTML_CONTENT_TYPE)

@@ -6,6 +6,7 @@ from motionile.engine.audio.narration import NormalizedAudio, SceneAudio, normal
 from motionile.engine.audio.providers.aligner import Aligner
 from motionile.engine.audio.providers.base import Transcriber
 from motionile.engine.audio.providers.measure import FfmpegDurationMeter
+from motionile.engine.brand.pronunciation import PronunciationPlan
 from motionile.engine.ffmpeg import FfmpegTools
 from motionile.modules.media.pipeline.ports import AudioNormalizer, SpeechPort
 from motionile.modules.media.render_options import ResolvedVoice
@@ -40,9 +41,12 @@ class SceneNarrator:
         text: str,
         destination: Path,
         job_id: UUID | None = None,
+        pronunciation: PronunciationPlan | None = None,
     ) -> SceneAudio:
         options = self._speech.default_options(voice.provider, voice.language)
-        spoken = await self._speech.synthesize_text(voice_ref(voice), text, options, user_id=user_id, job_id=job_id)
+        spoken = await self._speech.synthesize_text(
+            voice_ref(voice), text, options, user_id=user_id, job_id=job_id, pronunciation=pronunciation
+        )
         normalized = await self._normalizer.normalize(spoken.audio, destination)
         return SceneAudio(scene_id, text, normalized.duration_ms, spoken.words, normalized.path)
 

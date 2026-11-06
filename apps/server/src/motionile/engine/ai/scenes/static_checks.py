@@ -1,3 +1,5 @@
+from collections.abc import Collection
+
 from motionile.engine.ai.scenes.builder_checks import check_builder
 from motionile.engine.ai.scenes.css_scope import check_css
 from motionile.engine.ai.scenes.js_analysis import parse_builder
@@ -39,9 +41,9 @@ def size_findings(module: SceneModule) -> list[StaticFinding]:
     return findings
 
 
-def check_scene_module(module: SceneModule) -> list[StaticFinding]:
+def check_scene_module(module: SceneModule, *, available_assets: Collection[str] = ()) -> list[StaticFinding]:
     findings = size_findings(module)
-    findings.extend(check_builder(parse_builder(module.builder)))
+    findings.extend(check_builder(parse_builder(module.builder), available_assets))
     findings.extend(check_css(module.css, module.scene_id))
     for asset in module.assets:
         findings.extend(check_svg_asset(asset))

@@ -1,3 +1,5 @@
+import math
+import re
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -5,6 +7,8 @@ from typing import Literal
 from motionile.engine.audio.models import WordTiming
 
 type Aspect = Literal["16:9", "9:16", "1:1"]
+type CaptionBackground = Literal["box", "outline", "none"]
+type CaptionPosition = Literal["bottom", "middle", "top"]
 
 
 def characters_of(*codepoints: int) -> frozenset[str]:
@@ -26,6 +30,18 @@ LATIN_STYLE = "Default"
 DEVANAGARI_STYLE = "Devanagari"
 BOX_COLOUR = "&H66000000"
 TEXT_COLOUR = "&H00FFFFFF"
+TRANSPARENT_COLOUR = "&HFF000000"
+HEX_COLOUR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+FONT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ]{0,79}$")
+LINE_HEIGHT_FACTOR = 1.25
+DEFAULT_MAX_LINE_CHARS = 42
+MIN_LINE_CHARS = 16
+MIN_SIZE_PERCENT = 80
+MAX_SIZE_PERCENT = 140
+FULL_OPACITY_PERCENT = 100
+OUTLINE_FRACTION = 0.08
+MIN_OUTLINE_PX = 2
+ALIGNMENTS: dict[CaptionPosition, int] = {"bottom": 2, "middle": 5, "top": 8}
 ASPECT_ALIASES: dict[str, Aspect] = {
     "16:9": "16:9",
     "16x9": "16:9",
@@ -69,17 +85,73 @@ class CaptionLayout:
     margin_v: int
     margin_h: int
     box_padding: int
+    margin_top: int = 0
 
     @property
     def block_height(self) -> int:
-        return round(MAX_LINES * self.font_size * 1.25) + 2 * self.box_padding
+        return round(MAX_LINES * self.font_size * LINE_HEIGHT_FACTOR) + 2 * self.box_padding
+
+    @property
+    def max_font_size(self) -> int:
+        available = self.band_px - self.margin_v - 2 * self.box_padding
+        return max(self.font_size, math.floor(available / (MAX_LINES * LINE_HEIGHT_FACTOR)))
 
 
 CAPTION_LAYOUTS: dict[Aspect, CaptionLayout] = {
-    "16:9": CaptionLayout(1920, 1080, band_px=160, font_size=48, margin_v=12, margin_h=96, box_padding=10),
-    "9:16": CaptionLayout(1080, 1920, band_px=420, font_size=36, margin_v=220, margin_h=72, box_padding=10),
-    "1:1": CaptionLayout(1080, 1080, band_px=200, font_size=36, margin_v=50, margin_h=72, box_padding=10),
+    "16:9": CaptionLayout(
+        1920, 1080, band_px=160, font_size=48, margin_v=12, margin_h=96, box_padding=10, margin_top=64
+    ),
+    "9:16": CaptionLayout(
+        1080, 1920, band_px=420, font_size=36, margin_v=220, margin_h=72, box_padding=10, margin_top=160
+    ),
+    "1:1": CaptionLayout(
+        1080, 1080, band_px=200, font_size=36, margin_v=50, margin_h=72, box_padding=10, margin_top=72
+    ),
 }
+
+
+class CaptionStyleError(ValueError):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class AssCaptionStyle:
+    latin_font: str = "Geist"
+    devanagari_font: str = "Noto Sans Devanagari"
+    size_percent: int = 100
+    text_colour: str = "#FFFFFF"
+    background: CaptionBackground = "box"
+    background_colour: str = "#000000"
+    background_opacity_percent: int = 60
+    position: CaptionPosition = "bottom"
+
+    def __post_init__(self) -> None:
+        if not (FONT_NAME.match(self.latin_font) and FONT_NAME.match(self.devanagari_font)):
+            raise CaptionStyleError("caption fonts must be plain family names")
+        if not (HEX_COLOUR.match(self.text_colour) and HEX_COLOUR.match(self.background_colour)):
+            raise CaptionStyleError("caption colours must be #RRGGBB")
+        if not MIN_SIZE_PERCENT <= self.size_percent <= MAX_SIZE_PERCENT:
+            raise CaptionStyleError(f"caption size must be {MIN_SIZE_PERCENT} to {MAX_SIZE_PERCENT} percent")
+        if not 0 <= self.background_opacity_percent <= FULL_OPACITY_PERCENT:
+            raise CaptionStyleError("caption background opacity must be 0 to 100 percent")
+
+    def font_size(self, layout: CaptionLayout) -> int:
+        return min(round(layout.font_size * self.size_percent / 100), layout.max_font_size)
+
+    def max_line_chars(self, layout: CaptionLayout, base: int = DEFAULT_MAX_LINE_CHARS) -> int:
+        return max(MIN_LINE_CHARS, math.floor(base * layout.font_size / self.font_size(layout)))
+
+
+def ass_colour(hex_colour: str, opacity_percent: int = 100) -> str:
+    alpha = round((FULL_OPACITY_PERCENT - opacity_percent) * 255 / FULL_OPACITY_PERCENT)
+    red, green, blue = hex_colour[1:3], hex_colour[3:5], hex_colour[5:7]
+    return f"&H{alpha:02X}{blue.upper()}{green.upper()}{red.upper()}"
+
+
+def cue_settings_for(style: AssCaptionStyle | None, aspect: Aspect) -> "CueSettings":
+    if style is None:
+        return CueSettings()
+    return CueSettings(max_line_chars=style.max_line_chars(CAPTION_LAYOUTS[aspect]))
 
 
 def parse_aspect(label: str) -> Aspect:
@@ -243,12 +315,44 @@ def ass_style(name: str, font: str, layout: CaptionLayout) -> str:
     )
 
 
+def styled_ass_style(name: str, font: str, layout: CaptionLayout, style: AssCaptionStyle) -> str:
+    size = style.font_size(layout)
+    text = ass_colour(style.text_colour)
+    if style.background == "box":
+        backing = ass_colour(style.background_colour, style.background_opacity_percent)
+        border, outline = 3, layout.box_padding
+    elif style.background == "outline":
+        backing = ass_colour(style.background_colour, style.background_opacity_percent)
+        border, outline = 1, max(MIN_OUTLINE_PX, round(size * OUTLINE_FRACTION))
+    else:
+        backing = TRANSPARENT_COLOUR
+        border, outline = 1, 0
+    alignment = ALIGNMENTS[style.position]
+    margin_v = {"bottom": layout.margin_v, "middle": 0, "top": layout.margin_top}[style.position]
+    return (
+        f"Style: {name},{font},{size},{text},{text},{backing},{backing},"
+        f"0,0,0,0,100,100,0,0,{border},{outline},0,{alignment},{layout.margin_h},{layout.margin_h},{margin_v},1"
+    )
+
+
+def style_lines(
+    layout: CaptionLayout, latin_font: str, devanagari_font: str, style: AssCaptionStyle | None
+) -> list[str]:
+    if style is None:
+        return [ass_style(LATIN_STYLE, latin_font, layout), ass_style(DEVANAGARI_STYLE, devanagari_font, layout)]
+    return [
+        styled_ass_style(LATIN_STYLE, style.latin_font, layout, style),
+        styled_ass_style(DEVANAGARI_STYLE, style.devanagari_font, layout, style),
+    ]
+
+
 def render_ass(
     cues: Sequence[Cue],
     aspect: Aspect,
     *,
     latin_font: str = "Geist",
     devanagari_font: str = "Noto Sans Devanagari",
+    style: AssCaptionStyle | None = None,
 ) -> str:
     layout = CAPTION_LAYOUTS[aspect]
     header = [
@@ -263,8 +367,7 @@ def render_ass(
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic,"
         " Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL,"
         " MarginR, MarginV, Encoding",
-        ass_style(LATIN_STYLE, latin_font, layout),
-        ass_style(DEVANAGARI_STYLE, devanagari_font, layout),
+        *style_lines(layout, latin_font, devanagari_font, style),
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",

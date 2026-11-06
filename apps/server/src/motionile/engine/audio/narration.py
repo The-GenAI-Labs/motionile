@@ -6,11 +6,14 @@ from motionile.engine.audio.models import WordTiming
 from motionile.engine.audio.narration_models import NarrationDocument, NarrationScene, NarrationWord
 from motionile.engine.audio.sources import ALLOWED_DEMUXERS, staged_source
 from motionile.engine.audio.timing import clamp_words
+from motionile.engine.audio.wav import build_wav
 from motionile.engine.ffmpeg import FfmpegError, FfmpegTools, probe_file, run_ffmpeg
 
 NORMALIZED_SAMPLE_RATE = 48_000
 NORMALIZE_TIMEOUT_SECONDS = 120.0
 MAX_PADDING_MS = 10_000
+MAX_SILENT_SCENE_MS = 10_000
+SILENT_SAMPLE_BYTES = 2
 
 
 class NarrationError(ValueError):
@@ -30,6 +33,19 @@ class SceneAudio:
 class NormalizedAudio:
     path: Path
     duration_ms: int
+
+
+def silence_wav(duration_ms: int, sample_rate: int = NORMALIZED_SAMPLE_RATE) -> bytes:
+    if not 0 < duration_ms <= MAX_SILENT_SCENE_MS:
+        raise NarrationError(f"a silent scene lasts 1 to {MAX_SILENT_SCENE_MS} ms")
+    frames = duration_ms * sample_rate // 1000
+    return build_wav(bytes(frames * SILENT_SAMPLE_BYTES), sample_rate=sample_rate)
+
+
+def silent_scene(scene_id: str, duration_ms: int, path: Path | None = None) -> SceneAudio:
+    if not 0 < duration_ms <= MAX_SILENT_SCENE_MS:
+        raise NarrationError(f"a silent scene lasts 1 to {MAX_SILENT_SCENE_MS} ms")
+    return SceneAudio(id=scene_id, text="", duration_ms=duration_ms, words=(), path=path)
 
 
 def scene_words(scene: SceneAudio, scene_start_ms: int) -> tuple[NarrationWord, ...]:

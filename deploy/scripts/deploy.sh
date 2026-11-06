@@ -6,6 +6,7 @@ source "$script_dir/lib.sh"
 export LOG_SCOPE=deploy
 
 readonly WAIT_TIMEOUT_SECONDS="${DEPLOY_WAIT_TIMEOUT_SECONDS:-180}"
+readonly SCANNER_WAIT_TIMEOUT_SECONDS="${DEPLOY_SCANNER_WAIT_TIMEOUT_SECONDS:-900}"
 readonly READY_ATTEMPTS="${DEPLOY_READY_ATTEMPTS:-12}"
 readonly READY_DELAY_SECONDS="${DEPLOY_READY_DELAY_SECONDS:-5}"
 readonly CURRENT_TAG_FILE="${STATE_DIR}/current-tag"
@@ -24,8 +25,9 @@ Deploys motionile-api and motionile-worker images tagged <image-tag> and
 exposes <release-version> (default sha-<first 12 characters of the tag>) as
 RELEASE_VERSION:
 renders $ENV_FILE from SSM, pulls the images, runs migrations against
-DATABASE_DIRECT_URL, starts every service, waits for health checks and for
-/health/ready to confirm Postgres and Redis are reachable.
+DATABASE_DIRECT_URL, waits up to ${SCANNER_WAIT_TIMEOUT_SECONDS}s for the ClamAV scanner to load its
+signatures, starts every service, waits for health checks and for /health/ready to
+confirm Postgres and Redis are reachable.
 On failure it restarts the previous tag and exits non-zero.
 USAGE
 }
@@ -61,8 +63,12 @@ pull_images() {
   docker pull --quiet "$(env_value IMAGE_REPOSITORY_WORKER):$tag" >/dev/null
 }
 
+start_scanner() {
+  compose up --detach --wait --wait-timeout "$SCANNER_WAIT_TIMEOUT_SECONDS" clamav
+}
+
 start_services() {
-  compose up --detach --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS"
+  start_scanner && compose up --detach --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS"
 }
 
 api_is_ready() {

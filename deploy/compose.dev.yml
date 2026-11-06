@@ -170,6 +170,10 @@ services:
     ports:
       - "6379:6379"
 
+  clamav:
+    profiles:
+      - scanning
+
   postgres:
     image: pgvector/pgvector:0.8.7-pg17-trixie
     restart: unless-stopped

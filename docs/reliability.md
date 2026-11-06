@@ -19,6 +19,8 @@ Docker sends `SIGTERM`, waits for the container's `stop_grace_period` (in `deplo
 
 `deploy.sh` replaces containers with `docker compose up --wait`, so a deployment triggers exactly these shutdowns. A render that is aborted during a deployment is not lost; it continues on the new worker image from its checkpoint.
 
+Two Phase 13 paths add waits that are not containers: a document parse runs in a short-lived `parse_worker` subprocess that the parent kills with its process group after `SAFETY_PARSER_WALL_SECONDS` (30 s), so a hostile file cannot take the worker down; and a Hive child-safety scan keeps the upload request open for up to 60 seconds before it fails closed.
+
 ## Failure scenarios
 
 Run each scenario on staging with `PROVIDERS_MODE=fake` (or with real providers and a test account), one at a time, with the dashboard `motionile-staging-overview` open. Commands run as `deploy` in a Session Manager shell on the instance ([access-and-operations.md](runbooks/access-and-operations.md#1-open-a-shell-on-the-instance)); `compose.sh` is `/srv/motionile/bundle/scripts/compose.sh`.

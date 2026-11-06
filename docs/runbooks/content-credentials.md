@@ -124,7 +124,7 @@ A CSR proves possession of the private key, so it must be signed by the KMS key 
 
 ## 7. Rotation
 
-The `signing-certificate-expiry` alarm fires 30 days before the leaf expires ([alarms.md](alarms.md#signing-certificate-expiry)).
+The `signing-certificate-expiry` alarm fires 30 days before the leaf expires ([alarms.md](alarms.md#signing-certificate-expiry)). `SigningCertificateDaysLeft` is emitted after every signed render and hourly by `media.report_signing_certificate_expiry` on the `render` queue (no network call; an unconfigured signer logs `media.provenance_signer_unconfigured` and skips).
 
 - **New certificate, same key:** create a new CSR (section 6), get the new leaf, replace `PROVENANCE_CERT_CHAIN_PEM`, deploy, verify.
 - **New key** (compromise, algorithm change or CA requirement): add a second key through OpenTofu, issue a certificate for it, switch `PROVENANCE_KMS_KEY_ARN` and the chain together, deploy, verify, then schedule the old key for deletion only after no render can still be using it. KMS does not rotate asymmetric keys automatically.
@@ -133,7 +133,9 @@ The `signing-certificate-expiry` alarm fires 30 days before the leaf expires ([a
 
 ## 8. Verification
 
-- **In the pipeline:** every signed output is read back; a failure fails the stage with `provenance_failed` and the rendition records `c2pa_status = failed`. A retried render reuses the checkpointed signed object.
+- **In the pipeline:** every signed output is read back; a failure fails the stage with `provenance_failed` and the rendition records `c2pa_status = failed`. A retried render reuses the checkpointed signed object: signed files and a sidecar are stored under `work/renders/<renderId>/signed/` (`<aspect>.mp4`, `poster-<aspect>.webp`, `poster-<aspect>.jpg`, `<aspect>.json`) and the stage checkpoint records `signed.<aspect> = {key, manifestSha256, certSerial}`.
+- **What the manifest holds:** claim generator `Motionile` with the release version, `c2pa.actions.v2` with `allActionsIncluded`, `c2pa.created` with `compositeSynthetic` first, one `c2pa.placed` per scene media, stock or music ingredient (generated images carry `trainedAlgorithmicMedia` on the action) and `com.motionile.disclosure {aiDisclosure}`. Ingredient metadata is limited to asset, track, provider, model, stock, licence and attribution fields; prompts are refused by code. The disclosure in the manifest is derived from the same scene media provenance and cloned-voice flag as `jobs.ai_disclosure`.
+- **Trust in production:** without `PROVENANCE_TRUST_ANCHORS_PEM` renditions verify as `Valid` with `c2pa_trust = untrusted` and the stage still passes. Set the anchors on every deployed render worker, and set `PROVENANCE_TSA_URL` only to the CA's trust-listed TSA, because a TSA turns on the `timeStamp.validated` requirement.
 - **With c2patool** (`c2patool-v0.27.22`, https://github.com/contentauth/c2pa-rs/releases):
 
   ```sh
@@ -156,12 +158,13 @@ The `signing-certificate-expiry` alarm fires 30 days before the leaf expires ([a
 
 ## 9. Failure handling
 
-| Symptom                                                  | Likely cause                                                       | Action                                                                                                                |
-| -------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Renders fail with `provenance_failed`                    | KMS denied the call, the chain does not match the key, TSA timeout | Check the worker logs for the KMS error code; compare the chain's public key with `get-public-key`; check the TSA URL |
-| Render worker does not start                             | `PROVENANCE_*` missing or invalid                                  | `compose.sh logs worker-render`; fix the parameter, redeploy                                                          |
-| `c2pa_trust = untrusted` in production after conformance | Trust anchors not updated                                          | Set `PROVENANCE_TRUST_ANCHORS_PEM` to the trust list roots                                                            |
-| Validators report `timeStamp.untrusted`                  | TSA not on the C2PA TSA Trust List                                 | Switch to the CA's trust-listed TSA                                                                                   |
+| Symptom                                                  | Likely cause                                                                               | Action                                                                                                                                                                                                                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Renders fail with `provenance_failed`                    | The chain does not match the key, the anchors do not contain the chain's root, TSA timeout | Check that `PROVENANCE_CERT_CHAIN_PEM` has the leaf first, is not self-signed and carries the EKU `1.3.6.1.4.1.62558.2.1`; compare the chain's public key with `get-public-key`; check that `PROVENANCE_TRUST_ANCHORS_PEM` contains its root; check the TSA URL |
+| Renders retry and do not fail                            | KMS outage or throttling                                                                   | A KMS error is not a failure code: the task retries. Check the KMS error code in the `worker-render` logs and the KMS service health                                                                                                                            |
+| Render worker does not start                             | `PROVENANCE_*` missing or invalid                                                          | `compose.sh logs worker-render`; fix the parameter, redeploy                                                                                                                                                                                                    |
+| `c2pa_trust = untrusted` in production after conformance | Trust anchors not updated                                                                  | Set `PROVENANCE_TRUST_ANCHORS_PEM` to the trust list roots                                                                                                                                                                                                      |
+| Validators report `timeStamp.untrusted`                  | TSA not on the C2PA TSA Trust List                                                         | Switch to the CA's trust-listed TSA                                                                                                                                                                                                                             |
 
 The TSA call is made by the native C2PA library, outside `SafeHttpClient`; it only ever contacts the configured `PROVENANCE_TSA_URL` ([ADR 0074](../adr/0074-c2pa-content-credentials-kms-signer-and-tsa-egress-exception.md)).
 

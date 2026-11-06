@@ -36,7 +36,7 @@ Every user-uploaded image (avatars, logos, scene images, images inside skills) i
 | `unscorable` (image too small)                                              | The classifier could not score it           | Allowed only if every other check passes                                                    |
 | `unavailable`                                                               | The provider did not answer                 | Upload refused (`safety_unavailable`); production always fails closed                       |
 
-Matches on Hive's `"hashSet": "test"` come from Thorn's test set and are ignored.
+Matches on Hive's `"hashSet": "test"` come from Thorn's test set and are ignored. `HiveConfig.honour_test_hash_set` exists only for staging drills and is set in the factory, never through a setting.
 
 ## 3. Immediate steps (automatic)
 
@@ -44,7 +44,7 @@ The application does these in one flow when a match or suspicion is recorded; th
 
 1. The upload is refused. The user sees a generic refusal; the reason is never explained to them.
 2. The account is suspended through `UsersService.suspend`: sessions are revoked, MCP grants and API keys are revoked on `user.suspended`.
-3. The original bytes are written once to `legal-hold/<REVIEW_ID>/<sha256>` in `<BUCKET>`. Nothing else stores them; no copy goes to `media/`, `work/` or any provider other than the child-safety provider.
+3. The original bytes are written once to `legal-hold/<REVIEW_ID>/<sha256>` in `<BUCKET>`, before anything is recorded, with a single `PutObject` that carries `If-None-Match: *` and a `ChecksumSHA256` that S3 verifies; nothing reads them back. A `412 PreconditionFailed` counts as already preserved because the key is content-addressed. Nothing else stores them; no copy goes to `media/`, `work/` or any provider other than the child-safety provider.
 4. A restricted review (`safety_reviews.is_restricted = true`) is opened with `legal_hold_until` set to at least 180 days after the match. The review shows the decision, the hash, the provider request ID, timestamps and the account history, never the image, a thumbnail or a blurred view.
 5. The event `safety.child_safety_match` is published and the accountable owner is notified.
 
@@ -59,6 +59,16 @@ SELECT status FROM users WHERE id = '<USER_ID>';
 ```
 
 Expected result: the review is `open`, `is_restricted` is true, `legal_hold_until` is in the future, and the user is `suspended`.
+
+### 3.1 Evidence write failed
+
+The alarm [legal-hold-evidence-missing](alarms.md#legal-hold-evidence-missing) (log event `safety.legal_hold_evidence_missing`, critical) means the evidence write failed after three attempts. The match, the event, the restricted review and the suspension still happened; only the bytes are missing.
+
+1. Treat it as an incident ([incident-response.md](incident-response.md)) and tell the accountable owner at once.
+2. Find the review ID in the log line (`review_id`); the review row exists.
+3. Check why the write failed: the instance role and the bucket policy (`aws s3api get-bucket-policy`), S3 errors in the worker or API logs.
+4. If the original upload still exists in the user's request path (it usually does not, because refused uploads are never stored), ask counsel before collecting it again. Never re-run the upload yourself with the material.
+5. Record in the incident ticket that evidence for `<REVIEW_ID>` is missing and why, for the report to the authority.
 
 Never:
 

@@ -21,8 +21,9 @@ All alarms notify `motionile-<ENV>-alerts`, which emails `alert_email`. Treat a 
   | `McpRequests`                                     | `Outcome` = `ok` or `error`                                                                      | `emit_mcp_request(tool, outcome)` from the MCP server                                                |
   | `SafetyChecks`, `SafetyCheckLatency` (ms)         | `Check`, `Decision`                                                                              | every safety check (`emit_safety_check`)                                                             |
   | `ScannerUnavailable`                              | `Check` = `moderation`, `injection`, `child_safety`, `malware` or `likeness`                     | a checker that returned `unavailable` (`emit_scanner_unavailable`); the `provider` property names it |
-  | `MalwareSignatureAgeHours`                        | `Scanner` = `clamav`                                                                             | the age of the ClamAV daily database read from clamd `VERSION`                                       |
-  | `SigningCertificateDaysLeft`                      | `Signer` = `c2pa`                                                                                | the render worker, from the C2PA signing certificate it loads                                        |
+  | `MalwareSignatureAgeHours`                        | `Scanner` = `clamav`                                                                             | the hourly task `safety.malware_signature_age`, from clamd `VERSION`                                 |
+  | `SigningCertificateDaysLeft`                      | `Signer` = `c2pa`                                                                                | the render worker after every signed render and hourly (`media.report_signing_certificate_expiry`)   |
+  | `LegalHoldEvidenceMissing` (log metric filter)    | none                                                                                             | the log event `safety.legal_hold_evidence_missing`                                                   |
   | `MediaItems`, `MediaSpendMicros` (micro-USD)      | `Kind` = `generated_image`, `stock_search` or `stock_download`                                   | scene media generation and stock requests                                                            |
 
   Properties such as `route`, `status`, `code`, `tool` and `provider` are in the same log line but are not dimensions, so they cost nothing and are searchable in Logs Insights.
@@ -127,6 +128,10 @@ All alarms notify `motionile-<ENV>-alerts`, which emails `alert_email`. Treat a 
 ## signing-certificate-expiry
 
 `motionile-<ENV>-signing-certificate-expiry`: the C2PA signing certificate expires in fewer than 30 days. Renew or rotate it before it lapses: after expiry, renditions signed without a trusted timestamp no longer verify and new renders fail with `provenance_failed`. Follow [content-credentials.md](content-credentials.md).
+
+## legal-hold-evidence-missing
+
+`motionile-<ENV>-legal-hold-evidence-missing`: a child-safety match was recorded, the account suspended and the restricted review opened, but the evidence could not be written to `legal-hold/` after three attempts. Always an incident, in staging too. Follow [child-safety.md](child-safety.md#31-evidence-write-failed); never open or download anything under `legal-hold/`.
 
 ## task-failures
 

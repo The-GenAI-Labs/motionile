@@ -54,6 +54,8 @@ Thresholds live in the runtime setting `safety.thresholds`: `{"version": 1, "def
 3. Run the safety eval suite before production: `pnpm run evals --mode=cassette --suites safety`, then the live subset on staging. Every red-team case must still pass with zero leaks and zero policy violations.
 4. Apply on staging, watch a day of statistics, then apply on production with `safety.settings`. Record the old and new values and the eval run in the change ticket.
 
+Thresholds and switches change only through `PATCH /v1/admin/safety/settings` (the admin console uses it), each value with the version it replaces; a stale version answers `409 setting_version_conflict`, and every change is audited as `safety.settings.updated`. Use `GET /v1/admin/safety/statistics` (counts by check, decision and category; `unavailable` counts outages) before and after a change.
+
 A change of the pinned moderation snapshot (`SAFETY_MODERATION_MODEL`) counts like a prompt change: run the full safety suite again before switching, because scores move between snapshots.
 
 ## 5. Switch the injection model
@@ -111,8 +113,9 @@ Write anything unusual into the weekly operations notes.
 
 ## 10. Alarms
 
-| Alarm                                                              | Section here                                                |
-| ------------------------------------------------------------------ | ----------------------------------------------------------- |
-| [scanner-unavailable](alarms.md#scanner-unavailable)               | 7                                                           |
-| [malware-signatures-stale](alarms.md#malware-signatures-stale)     | 8                                                           |
-| [signing-certificate-expiry](alarms.md#signing-certificate-expiry) | [content-credentials.md](content-credentials.md#7-rotation) |
+| Alarm                                                                | Section here                                                |
+| -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| [scanner-unavailable](alarms.md#scanner-unavailable)                 | 7                                                           |
+| [malware-signatures-stale](alarms.md#malware-signatures-stale)       | 8                                                           |
+| [signing-certificate-expiry](alarms.md#signing-certificate-expiry)   | [content-credentials.md](content-credentials.md#7-rotation) |
+| [legal-hold-evidence-missing](alarms.md#legal-hold-evidence-missing) | [child-safety.md](child-safety.md#31-evidence-write-failed) |

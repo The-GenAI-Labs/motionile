@@ -55,6 +55,7 @@ class ResolvedVoice(StrictModel):
     provider: Annotated[str, StringConstraints(strip_whitespace=True, pattern=PROVIDER_PATTERN)]
     provider_voice_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     language: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=35)]
+    cloned: bool = False
 
 
 class SynthesizeScenes(StrictModel):

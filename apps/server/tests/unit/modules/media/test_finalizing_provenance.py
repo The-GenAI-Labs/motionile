@@ -1,14 +1,20 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from uuid import UUID, uuid4
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.fakes.provenance import self_signed_key, tiny_image, tiny_mp4
 from tests.fakes.render_jobs import FakeToolchain
+from tests.fakes.settings import deployed_settings, make_settings
 from tests.fakes.storage import StoredObject
-from tests.unit.modules.media.render_support import MUSIC_KEY, Rig, build_rig, render_options
+from tests.unit.modules.media.render_support import MUSIC_KEY, VOICE, Rig, build_rig, render_options, request_options
 from tests.unit.modules.media.support import USER_A
 
-from motionile.core.config import Settings
+from motionile.core.clock import SystemClock
+from motionile.core.config import AppEnv, ProvenanceSettings, Settings
+from motionile.engine.media import SceneAssetRef
 from motionile.engine.provenance import AiDisclosure
 from motionile.engine.provenance.manifest import DigitalSourceType
 from motionile.engine.provenance.trust import TrustPolicy
@@ -18,8 +24,16 @@ from motionile.modules.media.domain import RenderStage
 from motionile.modules.media.pipeline import RenderPipeline
 from motionile.modules.media.pipeline.ports import AssembleJob, PosterJob
 from motionile.modules.media.pipeline.stages import build_stages
-from motionile.modules.media.pipeline.stages.finalizing import FinalizingStage, SignerFactory
+from motionile.modules.media.pipeline.stages.finalizing import (
+    FinalizingStage,
+    SignerFactory,
+    scene_asset_ids,
+    uses_cloned_voice,
+)
 from motionile.modules.media.provenance_signing import ContentSigner, content_signer_for, development_chain
+from motionile.modules.media.provenance_tasks import report_certificate_expiry
+from motionile.modules.media.render_options import stored_options
+from motionile.modules.media.renditions import IngredientSource
 
 COMPOSITE = DigitalSourceType.COMPOSITE_SYNTHETIC
 ASSISTED_VIDEO = Expectation(COMPOSITE, 0, AiDisclosure.AI_ASSISTED)
@@ -161,3 +175,67 @@ async def test_without_provenance_renditions_stay_unsigned(tmp_path: Path) -> No
 
     assert all(item.c2pa_status != "verified" for item in rig.world.renditions.values())
     assert "signed" not in rig.render(render_id).checkpoints[RenderStage.FINALIZING.value]
+
+
+async def test_a_cloned_voice_makes_the_manifest_realistic(rig: Rig, tmp_path: Path) -> None:
+    cloned = VOICE.model_copy(update={"cloned": True})
+    render_id = await rig.queue_render(stored_options(request_options(), cloned, 24))
+
+    await rig.pipeline.run(render_id)
+
+    path = stored(rig, f"media/u/{USER_A}/renders/{render_id}/16x9.mp4", tmp_path)
+    expected = Expectation(COMPOSITE, 0, AiDisclosure.REALISTIC_SYNTHETIC)
+    assert verify_file_sync(path, "video/mp4", signer_of(rig).trust, expected).ok
+
+
+def scene_ref(asset_id: UUID) -> SceneAssetRef:
+    return SceneAssetRef(asset_id=asset_id, kind="image", role="photo", alt_text="A photo", variants={"16:9": asset_id})
+
+
+def test_the_option_helpers_read_the_voice_and_the_scene_assets() -> None:
+    first, second = uuid4(), uuid4()
+    plain = render_options()
+    with_assets = plain.model_copy(update={"assets": [scene_ref(first), scene_ref(second), scene_ref(first)]})
+    cloned = stored_options(request_options(), VOICE.model_copy(update={"cloned": True}), 24)
+
+    assert scene_asset_ids(with_assets) == [first, second]
+    assert scene_asset_ids(plain) == []
+    assert not uses_cloned_voice(plain)
+    assert uses_cloned_voice(cloned)
+
+
+@dataclass
+class RecordingIngredients:
+    asked: list[tuple[UUID, list[UUID]]]
+
+    async def __call__(
+        self, session: AsyncSession, owner_id: UUID, asset_ids: Sequence[UUID]
+    ) -> list[IngredientSource]:
+        del session
+        self.asked.append((owner_id, list(asset_ids)))
+        return []
+
+
+async def test_scene_assets_are_loaded_as_ingredients_for_the_owner(rig: Rig) -> None:
+    loader = RecordingIngredients([])
+    stage = FinalizingStage(rig.deps, scene_ingredients=loader)
+    asset_id = uuid4()
+    options = render_options().model_copy(update={"assets": [scene_ref(asset_id)]})
+
+    sources = await stage.ingredient_sources_for(USER_A, options)
+
+    assert sources == []
+    assert loader.asked == [(USER_A, [asset_id])]
+
+
+def test_the_certificate_expiry_is_reported_by_the_periodic_task(monkeypatch: pytest.MonkeyPatch) -> None:
+    reported: list[float] = []
+    target = "motionile.modules.media.provenance_signing.emit_signing_certificate_days_left"
+    monkeypatch.setattr(target, reported.append)
+
+    assert report_certificate_expiry(make_settings(), SystemClock())
+    assert len(reported) == 1
+    assert reported[0] > 0
+    disabled = make_settings().model_copy(update={"provenance": ProvenanceSettings(enabled=False)})
+    assert not report_certificate_expiry(disabled, SystemClock())
+    assert not report_certificate_expiry(deployed_settings(AppEnv.STAGING), SystemClock())

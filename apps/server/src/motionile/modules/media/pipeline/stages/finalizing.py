@@ -1,10 +1,11 @@
 import asyncio
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Final
+from uuid import UUID
 
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,6 +34,7 @@ from motionile.modules.media.provenance_signing import (
     expected_image,
     expected_video,
 )
+from motionile.modules.media.render_options import RenderOptions, SynthesizeNarration
 from motionile.modules.media.render_repository import NewRendition
 from motionile.modules.media.renditions import (
     ContentCredentials,
@@ -40,6 +42,7 @@ from motionile.modules.media.renditions import (
     apply_credentials,
     music_ingredient,
     render_disclosure,
+    scene_media_ingredients,
 )
 
 VIDEO_TYPE = "video/mp4"
@@ -62,6 +65,7 @@ PROVENANCE_MESSAGE: Final = "The content credentials could not be signed or veri
 logger = structlog.get_logger(__name__)
 
 type SignerFactory = Callable[[Settings], ContentSigner | None]
+type SceneIngredientLoader = Callable[[AsyncSession, UUID, Sequence[UUID]], Awaitable[list[IngredientSource]]]
 
 
 @dataclass(frozen=True)
@@ -93,6 +97,15 @@ class Provenance:
     signer: ContentSigner
     ingredients: tuple[IngredientFile, ...]
     disclosure: AiDisclosure
+
+
+def uses_cloned_voice(options: RenderOptions) -> bool:
+    narration = options.narration
+    return isinstance(narration, SynthesizeNarration) and narration.voice.cloned
+
+
+def scene_asset_ids(options: RenderOptions) -> list[UUID]:
+    return list(dict.fromkeys(reference.asset_id for reference in options.assets))
 
 
 def video_duration_ms(frames: int, fps: int) -> int:
@@ -134,9 +147,15 @@ def read_sidecar(raw: bytes) -> Sidecar | None:
 class FinalizingStage:
     stage = RenderStage.FINALIZING
 
-    def __init__(self, deps: PipelineDeps, signer_for: SignerFactory = content_signer_for) -> None:
+    def __init__(
+        self,
+        deps: PipelineDeps,
+        signer_for: SignerFactory = content_signer_for,
+        scene_ingredients: SceneIngredientLoader = scene_media_ingredients,
+    ) -> None:
         self._deps = deps
         self._signer_for = signer_for
+        self._scene_ingredients = scene_ingredients
 
     async def execute(self, run: RenderRun) -> StageResult:
         narration = await run.load_narration()
@@ -172,7 +191,7 @@ class FinalizingStage:
         signer = self._signer_for(self._deps.settings)
         if signer is None:
             return None
-        sources = await self._ingredient_sources(run)
+        sources = await self.ingredient_sources_for(run.owner_id, run.options)
         files: list[IngredientFile] = []
         for source in sources:
             extension = INGREDIENT_EXTENSIONS[source.ingredient.media_type]
@@ -180,17 +199,23 @@ class FinalizingStage:
                 source.storage_key, run.workspace.path("ingredients", f"{source.ingredient.label}.{extension}")
             )
             files.append(IngredientFile(source.ingredient, path))
-        return Provenance(signer, tuple(files), render_disclosure(sources, cloned_voice=False))
+        return Provenance(signer, tuple(files), render_disclosure(sources, cloned_voice=uses_cloned_voice(run.options)))
 
-    async def _ingredient_sources(self, run: RenderRun) -> list[IngredientSource]:
-        track_id = run.options.music_track_id
-        if track_id is None:
+    async def ingredient_sources_for(self, owner_id: UUID, options: RenderOptions) -> list[IngredientSource]:
+        asset_ids = scene_asset_ids(options)
+        if not asset_ids and options.music_track_id is None:
             return []
+        sources: list[IngredientSource] = []
         async with self._deps.transaction() as session:
-            track = await self._deps.music.get(session, track_id)
-            audio = await self._deps.assets.get(session, None, track.audio_asset_id)
-        source = music_ingredient(track, audio)
-        return [source] if source is not None else []
+            if asset_ids:
+                sources.extend(await self._scene_ingredients(session, owner_id, asset_ids))
+            if options.music_track_id is not None:
+                track = await self._deps.music.get(session, options.music_track_id)
+                audio = await self._deps.assets.get(session, None, track.audio_asset_id)
+                music = music_ingredient(track, audio)
+                if music is not None:
+                    sources.append(music)
+        return sources
 
     async def _signed(self, run: RenderRun, provenance: Provenance, item: FinishedAspect) -> FinishedAspect:
         label = item.aspect.label

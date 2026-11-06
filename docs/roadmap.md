@@ -1,6 +1,6 @@
 # Roadmap
 
-Motionile was built in twelve phases, and all twelve are complete. Each phase lands as one or more pull requests into `develop`, merges only with `ci-ok` green, and is released to production by fast-forwarding `prod` to a commit already deployed from `develop`. A phase is done only when every "done when" item holds; the owner's launch checks for Phase 12 are tracked in [`runbooks/go-live-checklist.md`](runbooks/go-live-checklist.md). [Phase 13](#phase-13--safety-hardening-brand-profiles-video-types-and-scene-media) is the next planned phase, and the [Next](#next) section lists the documented follow-ups.
+Motionile was built in thirteen phases. The first twelve are complete, and Phase 13 is complete in code with its staging acceptance checks and owner decisions open. Each phase lands as one or more pull requests into `develop`, merges only with `ci-ok` green, and is released to production by fast-forwarding `prod` to a commit already deployed from `develop`. A phase is done only when every "done when" item holds; the owner's launch checks for Phase 12 are tracked in [`runbooks/go-live-checklist.md`](runbooks/go-live-checklist.md). The Phase 13 launch items are tracked in the same checklist and in [Phase 13](#phase-13--safety-hardening-brand-profiles-video-types-and-scene-media) below, and the [Next](#next) section lists the documented follow-ups.
 
 ## Phase 1 — Foundation, tooling and CI
 
@@ -173,7 +173,7 @@ Where each criterion is verified is listed in section 12 of [`context.md`](conte
 
 ## Phase 13 — Safety hardening, brand profiles, video types and scene media
 
-**Status:** next. The owner brief exists; the scope below is a summary and the brief governs.
+**Status:** complete in code. The staging acceptance checks below and the owner decisions are open; the go-live items are in [`runbooks/go-live-checklist.md`](runbooks/go-live-checklist.md) under "Safety, content credentials and media".
 
 **Scope:**
 
@@ -181,6 +181,23 @@ Where each criterion is verified is listed in section 12 of [`context.md`](conte
 - **Brand profiles:** colours, fonts, logo, tone, intro and outro, watermark, caption style and pronunciations, applied to every video, caption and article.
 - **Video types beyond education:** product demos, promos, announcements, tutorials, listicles, data stories and more through a new `format` skill layer and `storyboard@3`.
 - **Scene media:** AI-generated images and licensed stock photos and clips inside animated scenes (`runtime@1.1`), with deterministic rendering, provenance and attribution.
+
+The design is in [`safety.md`](safety.md), [`ai-policy.md`](ai-policy.md), [`skills.md`](skills.md), [`ai-pipeline.md`](ai-pipeline.md), [`render.md`](render.md), [`audio.md`](audio.md) and [`publishing.md`](publishing.md), with decisions in [ADR 0059](adr/0059-safety-module-and-fail-closed-checks.md) to [ADR 0075](adr/0075-scene-media-charging-scene-media-and-held-jobs.md).
+
+**Done when** (status at the end of the phase):
+
+- Every subject in the moderation table is checked as specified, with decisions logged, and suspected child-safety material never reaches a general moderation API. **Met in code and tests.**
+- The injection classifier and hardened prompts pass the full red-team suite with zero leaks and zero policy violations. **Met offline** (`safety` suite, 146 cases); the live run needs the exported Prompt Guard model and provider keys.
+- Every upload path is malware-scanned and, for images, child-safety scanned, failing closed in production. **Met in code and tests;** production image uploads stay off until a child-safety provider is contracted.
+- Every rendition and thumbnail carries a verified C2PA manifest, and every publish sets the correct disclosure per platform. **Met in code and tests;** the certificate is from a private CA until the conformance programme issues a trusted one.
+- Brand profiles are applied to video, captions and articles; all video types work end to end, with unsupported promotional claims rejected. **Met in code, tests and evals** (`formats`, `brand`).
+- Generated and stock media render deterministically, carry provenance and attribution, and never contain text, real people or logos. **Met in code, tests and the `media` eval suite** (offline).
+- The OpenAPI file and contract are regenerated, `pnpm verify` passes and every CI job is green. Checked on the pull request.
+- After the merge is deployed, on staging: a branded promo with stock and generated media is created, published with the correct disclosure and verifies as C2PA-signed in a public verifier, and a malicious upload is blocked. **Open:** needs `tofu apply` of the signing key and bucket policy, the `HF_TOKEN` environment secret, a private-CA `PROVENANCE_CERT_CHAIN_PEM` and trust anchors, and stock keys.
+
+Where each criterion is verified is listed in section 14 of [`context.md`](context.md#14-phase-13-done-when-criteria).
+
+**Owner decisions** (design section 5): the child-safety provider (Thorn Safer, Hive, PhotoDNA or Google CSAPI); the named POCSO reporting owner and counsel's review of [`child-safety.md`](runbooks/child-safety.md); the legal-hold store (write-only prefix or an Object Lock bucket); the image providers (GPT Image confirmation and organisation verification, BFL FLUX 3, Gemini or none); the C2PA conformance programme, CA and TSA; the Hugging Face account that accepts the Llama 4 licence and the "Built with Llama" placement; ClamAV capacity on the 8 GiB staging host; the Pexels and Pixabay keys and whether stock credits appear on the end card; whether every output is labelled as synthetically generated information under IT Rules 3(3); `charging.generated_image_credits` and free brand intros; the privacy policy subprocessors (OpenAI, BFL or Google, Pexels, Pixabay, Hive or Thorn); the `moderation_events` retention periods; and the eleven video types.
 
 ## Next
 
@@ -201,6 +218,19 @@ Documented follow-ups that are not scheduled in a phase yet. Each links to the d
 - **Retention jobs not yet due:** the `audit_log` and `usage_records` archive with partitioning (first rows due in 2028), the billing archive after 8 years (2035) and `voice_consents` 3 years after the voice is deleted (2029) ([`db/retention.md`](db/retention.md)).
 - **Licences:** the owner decides on Redis 8 licensing (Valkey is the alternative) and publishes a third-party notices page ([`security/licenses.md`](security/licenses.md)).
 
+### Safety, brand and scene media (Phase 13 follow-ups)
+
+- **Live classifier recall:** wire the ONNX Prompt Guard classifier into `evals/safety/classifier.py`, measure it on the real export and gate `classifier_recall` ([`evals.md`](evals.md)); re-record the OpenAI moderation fixtures from a live call (today they follow the documented response shape).
+- **Threshold calibration:** replace the placeholder moderation thresholds and the Hive CSAM and adult thresholds (0.5) with values calibrated on eval and staging data ([`safety.md`](safety.md#41-calibration)).
+- **Worker-render egress allowlist:** a host-level egress rule that lets the render worker reach only the TSA, S3, KMS, Neon and Redis, closing the native C2PA TSA exception ([ADR 0074](adr/0074-c2pa-content-credentials-kms-signer-and-tsa-egress-exception.md)); the ECS move would also give the render worker its own role instead of the shared instance role that can sign.
+- **Legal-hold store:** move to a separate S3 Object Lock bucket if the owner chooses it (decision 3); `S3EvidenceWriter` would add the retention mode and date.
+- **Upload paths:** move the avatar route from FastAPI `File()` to the bounded multipart reader; move skill archive inspection into `parse_worker`; transcribe and moderate voice samples if the owner accepts the provider cost; a runtime key for the 10 MiB scene upload cap.
+- **Brand preview:** `POST /v1/brand-profiles/{id}/preview` with render-queue stills of the intro and end card per aspect.
+- **Scene media:** vision ranking of stock candidates (one call with several thumbnails); count media LLM calls in `ai.job_token_budget`; a dedicated `media.usage.read` permission instead of `jobs.read_all`; confirm libass weight selection in variable fonts and the ffmpeg pipe behaviour for MP4 inputs on the CI test bed.
+- **MCP:** render media requests, claims and the hold state in the MCP Apps views; title `list_videos` by the storyboard title.
+- **Data boundaries:** convert the memory extraction prompt and the router memory block, the last `delimit()` call sites without a per-call boundary, and then make the boundary argument required.
+- **Disclosure:** the TikTok inbox path (`creator_in_app`) once the provider supports inbox uploads; Facebook post-edit disclosure after a move to Graph API v27.0.
+
 ### MCP and integrations
 
 - **Tasks extension** for `create_video`, `render_custom_video`, `revise_video` and `publish` once the Python SDK and Claude or ChatGPT support it; polling stays the fallback ([ADR 0053](adr/0053-mcp-server-on-the-official-sdk.md)).
@@ -220,7 +250,6 @@ Documented follow-ups that are not scheduled in a phase yet. Each links to the d
 From [`security/asvs.md`](security/asvs.md) and the residual risks of [`security/threat-model.md`](security/threat-model.md) section 5:
 
 - **Multi-factor authentication** (V6.3.3, gap; residual risk 1): optional TOTP or passkeys for every user, required for admin roles, recovery codes hashed with argon2id, never bypassed by a reset.
-- **Antivirus scanning** of knowledge uploads (V5.4.3, gap; residual risk 15): ClamAV or S3 malware protection before ingestion if uploads are ever shared or downloadable (Phase 13 adds malware scanning).
 - **Recent re-authentication** (V7.5.1, V7.5.2; residual risk 6): a password or OTP to the current primary contact within 10 minutes before contact and sign-in method changes and "revoke all sessions".
 - **Cookie names** (V3.3.1): rename `mo_csrf` and `mo_auth` to `__Secure-` names in one release, accepting both for one access-token lifetime.
 - **Public-page CSP** (V3.4.3; residual risk 9): move public pages to hashes when Next.js can hash its inline flight scripts for static output ([ADR 0058](adr/0058-content-security-policy-revisited.md)).

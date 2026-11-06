@@ -10,13 +10,14 @@
 
 ## Use the right subagent
 
-| Task                                                                       | Subagent            |
-| -------------------------------------------------------------------------- | ------------------- |
-| New or changed backend module, router, service, repository or migration    | `backend-module`    |
-| New or changed frontend feature, page or component                         | `frontend-feature`  |
-| Missing tests, flaky tests, coverage gaps, e2e or load scenarios           | `test-engineer`     |
-| Anything touching auth, cookies, tokens, SSRF, uploads, headers or secrets | `security-reviewer` |
-| Anything touching prices, orders, payments, credits, refunds or webhooks   | `billing-reviewer`  |
+| Task                                                                                                    | Subagent            |
+| ------------------------------------------------------------------------------------------------------- | ------------------- |
+| New or changed backend module, router, service, repository or migration                                 | `backend-module`    |
+| New or changed frontend feature, page or component                                                      | `frontend-feature`  |
+| Missing tests, flaky tests, coverage gaps, e2e or load scenarios                                        | `test-engineer`     |
+| Anything touching auth, cookies, tokens, SSRF, uploads, headers or secrets                              | `security-reviewer` |
+| Anything touching moderation, upload scanning, the legal hold, likeness checks, prompts or C2PA signing | `security-reviewer` |
+| Anything touching prices, orders, payments, credits, refunds, webhooks or the generated-image charge    | `billing-reviewer`  |
 
 Use the project commands to scaffold consistently: `/new-module`, `/new-feature`, `/new-migration`, and `/review-pr` before asking for review.
 

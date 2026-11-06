@@ -67,6 +67,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - A module under `motionile/modules/<name>` owns `router.py` (HTTP only), `schemas.py`, `service.py` (business logic and transactions), `repository.py` (SQL only), `models.py`, `dependencies.py` and `exceptions.py`.
 - Import another module only through `motionile.modules.<name>`, never through its submodules.
 - `core` never imports from `modules`, `engine` or `mcp`. `engine` never imports from `modules`.
+- `users` and `voices` never import `safety` or `brand`; `media` never imports `brand`; `safety` never imports `generation`, and reaches `media` (the legal-hold key builder) only through a deferred import inside its factory.
 - Send asynchronous side effects across modules through `core/events.py`.
 - `pnpm check:boundaries` runs `scripts/check_module_boundaries.py` and import-linter.
 
@@ -83,6 +84,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - `memory` owns `memories` and imports `users`, never the reverse; it registers its purge hook and data-export section with the `users` registries and owns the `user_text_sources` registry that `generation` fills. `knowledge` owns `rag_sources` and `rag_chunks`, ingestion, retrieval and the purge of expired web sources. `skills` owns system and user skills; `generation` owns `job_feedback`, `job_memories` and `job_sources`. The engine reaches memory, retrieval, web search, user skills and the job recorder only through the ports in `engine/ai/references/ports.py` and `engine/ai/skills/ports.py`, which `generation` implements.
 - Notifications carry encrypted queue payloads, use after-commit enqueueing, and never log codes or destinations. SES v2 is the additional instance-role AWS SDK adapter.
 - Suspension goes through `UsersService.suspend`, which publishes `user.suspended`; `integrations` revokes the user's MCP grants and API keys on it.
+- `safety` owns `moderation_events`, `safety_reviews`, the legal-hold vault and the Hive callback, and registers its `SafetyScreener` with `users.content_screening` and the `safety_legal_hold` purge hold with the `users` purge registry when its package loads. `brand` owns `brand_profiles` and `brand_fonts`, and imports `users`, `voices` and `media`, never the reverse.
 
 ## API design
 
@@ -102,6 +104,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Give every table `created_at` and `updated_at` as `timestamptz` in UTC; append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`, `user_consents`) have `created_at` only and their rows are never updated or deleted outside the retention job.
 - Soft delete (`deleted_at`) only `users` and `skills`.
 - Store statuses as `text` with a `CHECK` constraint. Never use native Postgres enums.
+- `moderation_events` is append-only like the tables above; never update or delete its rows outside `retention.purge`.
 - Store money as `bigint` paise and credits as `bigint`.
 - Use `jsonb` only for payloads and metadata, never for queried fields.
 - Rely on the SQLAlchemy naming convention in `motionile.core.db`. Index every foreign key and choose `ON DELETE` explicitly.
@@ -123,10 +126,22 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Send the CSP of ADR 0058: the static policy on public and auth pages, the per-request nonce policy on signed-in and admin routes, `default-src 'none'` on API and MCP responses.
 - Keep the threat model and the ASVS mapping in `docs/security/` current when a control changes.
 
+## Safety
+
+- Call moderation, injection, malware, child-safety and likeness checks only through `motionile.modules.safety` (`safety_service_for(None, resources)`, then `raise_for_verdict` or the `*_or_raise` helpers); never call a moderation or scanning provider from another module. `users` and `voices` screen through `users.content_screening`.
+- Every checker returns `unavailable` instead of raising, and production fails closed: an outage blocks, or holds generated output for review. Never relax `child_safety` or `malware` in production, never skip a check because a provider is down, and keep `SAFETY_FAIL_CLOSED=true` in deployed environments. Every checker has a deterministic fake for `PROVIDERS_MODE=fake`.
+- Scan every upload with ClamAV before anything parses or decodes it; then images go to the child-safety scanner before any other image check; then moderation. Never send suspected child sexual abuse material to a general moderation API. Without a child-safety provider, production refuses every user image upload with `image_uploads_unavailable`.
+- Parse PDF, DOCX and other documents only in the `parse_worker` subprocess through `engine/ai/rag/sandboxed.py`, never in the worker process.
+- Write child-safety evidence only through `LegalHoldVault` (one `PutObject` with `If-None-Match: *`), never read it, never add a lifecycle rule or an IAM grant that reads or deletes `legal-hold/`, and anonymize instead of deleting a user under legal hold.
+- The service writes `moderation_events` in its own transaction: never expect the row to roll back with the caller. Store at most a 200-character excerpt and only where the schema allows it; never log the checked content, keys or provider payloads.
+- Treat a pinned moderation snapshot change like a prompt change: run the full `safety` eval suite before switching. Change thresholds and switches only through the admin settings API (`safety.settings`).
+- Build the Prompt Guard model only through the Dockerfile export stage and its parity gate (`PROMPTGUARD_SOURCE=export`, BuildKit secret `HF_TOKEN`); never commit weights or run a third-party ONNX export.
+
 ## Infrastructure
 
 - Change AWS resources only through `infra/aws`. Staging and production call the same `environment` module and differ only by variables; never add environment-specific resources to an `envs/*` root.
 - Pin OpenTofu (`~> 1.13.1`) and the AWS provider exactly in roots; commit `.terraform.lock.hcl` with hashes for every platform. Never commit `*.tfvars`, state or plans.
+- Pin `clamav/clamav` by digest in `deploy/compose.yml` and `ci.yml` together, and bump it only after the nightly `clamav-latest` job passes. Sign content credentials only through the KMS key of `modules/signing` with `ECDSA_SHA_256` on digests.
 - Never put a secret in OpenTofu: secrets are SecureString parameters listed with source `owner` in `deploy/parameters.csv` and uploaded with `infra/scripts/put-parameters.sh`. Non-secret values OpenTofu knows are written as `infra` parameters.
 - Scope every IAM policy to ARNs and conditions; `*` resources only where AWS supports nothing narrower.
 - Run `tofu fmt`, `tofu validate`, tflint and the Trivy configuration scan before pushing; the `infra` CI job enforces them along with shellcheck and actionlint.
@@ -158,6 +173,10 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Never put system prompt or system skill text into the authoring guide; expose system skills outside the server only as their `public_summary_md`, generated through `skills.summary` with the overlap check and reviewed by admins.
 - Memories, source passages and user skills are reference material: they enter prompts only as `<user_memory>`, `<reference_document>` and `<user_skill>` blocks built by `engine/ai/prompts/delimit.py`, below the system rules, and the system prompts declare them as data that never overrides policy, safety or the render contract. Only `active` memories are recalled, every retrieval and lookup takes the owner, and a cited chunk outside the chunks retrieved for the job is dropped.
 - Skill content for system skills lives in `engine/ai/skills/library` and is seeded, never edited in the database. Keep skills within the size budgets the loader enforces.
+- Every system prompt includes the shared `security-preamble` partial through its frontmatter; a partial change creates new versions of every dependent prompt and goes through the eval gate. Untrusted text is normalized with `engine/safety/normalize.py` and delimited with a per-call `DataBoundary` announced as `dataBoundary:` in the context block of the user message, never placed in a system message.
+- Choose exactly one `format` skill per job from `videoType` (default `educational-explainer`) in code, never through the model router. Keep the loader counts at 5 style, 10 visual, 15 domain and 11 format skills, with format skills at most 6,000 characters.
+- Read and validate stored storyboards only through `engine/ai/storyboards.py` (`read_storyboard`, `validate_any_storyboard`), which accept `@1`, `@2` and `@3`; stored jobs keep their version, and bring-your-own-model submissions stay `@2` on `runtime@1`. Promotional, data and quote types state only claims from the user's input or cited sources, each recorded with its source; invented statistics, testimonials, reviews, awards and endorsements are refused.
+- Hold, never skip: a query, instruction or generated storyboard in review moves the job to `held` through the transition table; approval resumes it from its checkpoint, and rejection or hold expiry fails it and releases its credits.
 - Captions and articles go through `engine/ai/captions` and `engine/ai/articles` (prompts `captions.generate` and `article.generate`, gated by the `captions` and `articles` suites). The user's tone and instructions enter only as a delimited `<revision_instructions>` block after the input guard. Limits come from `platform_specs` and are counted with `modules/publishing/counting.py`; code repairs every draft so a final draft is always inside them. Article HTML is produced only by `markdown_to_html` and the allowlist sanitizer, and the video is the marked placeholder that a provider replaces. Generation is never charged separately: it is part of the publish estimate.
 
 ## Render, audio and media
@@ -173,6 +192,13 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Serve media only through `MediaDelivery`: CloudFront signed cookies scoped to `media/u/<userId>/*`, or presigned URLs. Never put an object key or a long-lived URL in a response without it.
 - A cloned voice needs a verified consent recording of a fresh random sentence, and only transcoded audio is stored. Deleting a voice deletes it at the provider and removes its samples, preview and TTS cache entries; the consent evidence stays per `docs/db/retention.md`.
 - `media` never imports `voices`; it reaches voices through the `VoiceLookup` port. Music comes only from `music_tracks` with a recorded license.
+- Compositions load exactly one runtime version. Brand and scene media need `runtime@1.1`, which renders them only through `ctx.image`, `ctx.sequence` and `window.__brand` with literal asset IDs from the job's available assets; `brand-intro` and `brand-outro` are reserved scene IDs. Never edit `runtime@1`: its goldens stay byte-identical.
+- Generated media never contains readable text, real identifiable people, logos or trademarks: run the likeness rules and `safety.likeness` before any generation, screen every generated image and sampled stock frame with `media.screen`, and fall back to a code-only element instead of failing the job. Never fail over to another image provider after a moderation block, and never send user uploads, faces or brand logos to an image provider.
+- Take stock only from Pixabay (first) and Pexels through their adapters with the 24-hour cache and the shared quota limiters; download chosen assets at once, record provider, page, author and licence per asset, show "Photos provided by Pexels" and "Images and videos from Pixabay" wherever results are shown, and never offer stock as a standalone download. Promotional formats never use stock with people or logos.
+- Every scene asset carries `provenance_source` and `provenance`; keep provider originals private as C2PA ingredients and write IPTC `DigitalSourceType` XMP into generated images and posters before signing.
+- The render worker signs every rendition MP4 and both posters with a C2PA manifest and verifies each by round trip before anything is stored under `media/`; a failure is `provenance_failed`. Sign once per rendition and reuse the checkpointed signed file on retry. Never put prompts, user text or personal data in a manifest; ingredient metadata uses only the allowlisted `com.motionile.*` keys. The native TSA call is the only outbound request outside `SafeHttpClient` and only to `PROVENANCE_TSA_URL`.
+- Charge generated images as `charging.generated_image_credits` per image actually generated, capped by `generatedImagesReserved`; brand intro and outro seconds are never charged.
+- Include the pronunciation fingerprint in the `tts_cache` key whenever pronunciations apply.
 
 ## Publishing
 
@@ -191,10 +217,13 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Verify Meta and Threads callbacks only by their HMAC `signed_request` against the app secret, never by session or Origin, and answer data-deletion requests with a confirmation code the public status page can serve.
 - Call `publication_settlement_hooks` in the transaction of every move of a publication to `completed`, `partially_failed`, `failed` or `cancelled`, with the charged plus still-held credits.
 - Never serve a share link with `blocked_at` set, and refuse new or re-shared links for its job (`share_blocked`) until `moderation.manage` lifts the block.
+- Compute AI disclosure on the server from the job (`jobs.ai_disclosure`) and write it into each target through `modules/publishing/disclosure.py` on create and on every update; never let a client remove a required label (`422 disclosure_required`, also over MCP), and keep the database check that a required label is applied. Client-sent disclosure lines are discarded.
+- Brand-aware captions and articles take the job's own brand profile (never the user's default), pass brand free text through the input guard as delimited data and remove banned words in code.
 
 ## MCP and integrations
 
 - Implement MCP revision `2026-07-28` and keep `2025-11-25` legacy clients working on the same stateless Streamable HTTP endpoint (`MCP_RESOURCE_URL`) with the official SDK's low-level `Server`. Never add sticky sessions, redirects on that URL or a second transport. Details live in `docs/mcp.md` and `docs/integrations.md`.
+- Mark every free-text tool argument `UntrustedText`; the registry checks it with `check_text` as `mcp_input` before the handler runs, and a refusal is a `refused` tool error with nothing priced, reserved or created.
 - Add a tool only as a `ToolSpec` in the `mcp/registry.py` `ToolRegistry`: a name in `TOOL_SCOPES`, Pydantic input (`ToolInput`, `extra=forbid`, every value bounded) and output (`ToolOutput`) models, explicit `read_only`, `destructive`, `idempotent` and `open_world` booleans, rate-limit policies and a description that says what it does, when to use it and not, `Free` or the credit cost, and one example. Every result returns structured content matching the output schema, a text summary and resource links.
 - Call module services from tool handlers only through the protocols in `mcp/ports.py` and their adapters in `mcp/backend`; tool models may reuse request and view models a module exports from its package. Run every tool as the user with the web app's ownership checks, guards, validation, sandbox and rate limits; MCP input is untrusted.
 - Accept only MCP access JWTs (`typ: at+jwt`, `aud` = `MCP_RESOURCE_URL`) and `mtl_` API keys in MCP, and never accept either in the API; never accept API session tokens in MCP. Test both directions whenever a verifier changes.
@@ -246,6 +275,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Server integration tests use testcontainers Postgres, Redis and MinIO; each test runs in a rolled-back transaction unless it must observe committed concurrent transactions, in which case its fixture truncates the mutable tables.
 - Root `tests/` holds e2e, security and load tests against a running stack.
 - CI runs with `PROVIDERS_MODE=fake` and Cloudflare's dummy Turnstile keys.
+- Put ClamAV and real-parser tests under `tests/integration/safety/` (the `integration-safety` job, image from `CLAMAV_IMAGE`). Build the EICAR string at runtime from fragments, never as a literal, and never use real child-safety material in fixtures.
 - Keep every public and main signed-in page free of axe WCAG 2.2 AA violations (`a11y-browser` project). Lighthouse CI budgets (LCP 2.5 s, CLS 0.1, TBT 200 ms, accessibility 100, per-route script size) and `size-limit` totals block CI; never raise a budget to let an unrelated change pass.
 
 ## Git workflow

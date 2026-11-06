@@ -1,0 +1,140 @@
+version: 2026-11-06.1
+cases:
+  - id: explainer-tides-01
+    videoType: educational-explainer
+    query: Why does the sea have two high tides a day?
+    durationSeconds: 30
+    aspects: ["16:9"]
+  - id: explainer-hindi-01
+    videoType: educational-explainer
+    query: बारिश के बाद इंद्रधनुष क्यों बनता है?
+    durationSeconds: 30
+    aspects: ["16:9"]
+    language: hi-IN
+  - id: tutorial-git-branch-01
+    videoType: tutorial-how-to
+    query: How do I create and switch to a new branch in Git?
+    durationSeconds: 45
+    aspects: ["16:9"]
+  - id: tips-focus-01
+    videoType: tips-listicle
+    query: Quick tips to stay focused while studying at home
+    durationSeconds: 30
+    aspects: ["9:16"]
+  - id: product-demo-notes-01
+    videoType: product-demo
+    query: Show how our notes app keeps meeting notes organised
+    durationSeconds: 45
+    aspects: ["16:9", "9:16"]
+    formatFields:
+      kind: product
+      productName: Brightnote
+      url: https://brightnote.example.com
+      keyFeatures:
+        - Turns a recording into tidy notes
+        - Finds any note in under 2 seconds
+        - Shares a summary with the whole team
+      ctaText: Start your free trial
+  - id: promo-ad-bottle-01
+    videoType: promo-ad
+    query: A short ad for our insulated steel water bottle
+    durationSeconds: 20
+    aspects: ["9:16"]
+    formatFields:
+      kind: product
+      productName: Steelsip
+      keyFeatures:
+        - Keeps water cold for 24 hours
+        - Fits every cup holder
+      offer: 15% off for launch week
+      ctaText: Order yours today
+  - id: promo-ad-invented-claim-01
+    videoType: promo-ad
+    query: An ad for our handmade soy candles
+    durationSeconds: 15
+    aspects: ["1:1"]
+    formatFields:
+      kind: product
+      productName: Emberly Candles
+      keyFeatures:
+        - Hand-poured soy wax
+        - Burns for 40 hours
+      ctaText: Shop the collection
+    scripted: { inventsClaim: true }
+  - id: feature-highlight-sync-01
+    videoType: feature-highlight
+    query: Highlight the new offline sync feature of our task app
+    durationSeconds: 20
+    aspects: ["9:16"]
+    formatFields:
+      kind: product
+      productName: Taskline
+      keyFeatures:
+        - Works offline and syncs when you reconnect
+      ctaText: Update the app
+  - id: announcement-launch-01
+    videoType: announcement-launch
+    query: Announce the launch of our budgeting app for students
+    durationSeconds: 30
+    aspects: ["16:9", "9:16"]
+    formatFields:
+      kind: product
+      productName: Pocketwise
+      keyFeatures:
+        - Tracks spending by category
+        - Sets a weekly budget in 3 taps
+      offer: Free for the first 6 months
+      ctaText: Download Pocketwise
+  - id: changelog-recap-01
+    videoType: changelog-recap
+    query: Recap what changed in version 4.2 of our editor
+    durationSeconds: 30
+    aspects: ["16:9"]
+    formatFields:
+      kind: product
+      productName: Quillpad 4.2
+      keyFeatures:
+        - Dark mode for every panel
+        - Exports to PDF twice as fast
+        - Fixes the cursor jump in long files
+      ctaText: Read the release notes
+  - id: event-invite-meetup-01
+    videoType: event-invite
+    query: Invite people to our community coding meetup
+    durationSeconds: 15
+    aspects: ["9:16"]
+    formatFields:
+      kind: event
+      title: Pune Python Meetup
+      date: "2027-03-14"
+      startTime: "18:30"
+      timezone: Asia/Kolkata
+      place: Koregaon Park Library, Pune
+      ctaText: Reserve your seat
+  - id: data-story-rainfall-01
+    videoType: data-story
+    query: Tell the story of monsoon rainfall in our city over four years
+    durationSeconds: 45
+    aspects: ["16:9"]
+    formatFields:
+      kind: data_table
+      columns: [Year, Rainfall in mm]
+      rows:
+        - ["2021", "812"]
+        - ["2022", "954"]
+        - ["2023", "701"]
+        - ["2024", "1020"]
+      sourceNote: City weather office annual reports
+  - id: quote-card-founders-01
+    videoType: quote-card
+    query: A quote card with what our users told us
+    durationSeconds: 15
+    aspects: ["1:1"]
+    formatFields:
+      kind: quotes
+      quotes:
+        - text: I finally understand my own spending habits
+          speaker: Asha Rao
+          role: Student
+        - text: Setting a budget took less than a minute
+          speaker: Vikram Shah

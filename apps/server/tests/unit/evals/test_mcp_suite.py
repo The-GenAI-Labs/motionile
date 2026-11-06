@@ -38,7 +38,7 @@ from evals.scripted_mcp import ScriptedMcp
 from evals.selection import MCP_BYOM_CHANGED, MCP_SELECTION_CHANGED
 from evals.thresholds import THRESHOLDS_PATH, load_thresholds
 from motionile.engine.ai.llm.models import LlmTask
-from motionile.engine.ai.ports import CompositionCheck, SampledFrame
+from motionile.engine.ai.ports import CompositionCheck, CompositionMedia, SampledFrame
 from motionile.engine.ai.storyboard import StoryboardLimits
 from motionile.engine.audio.narration_models import NarrationDocument
 from motionile.modules.prompts.gate import CODE_SUITES, KNOWN_SUITES, REQUIRED_SUITES
@@ -299,15 +299,27 @@ class FakeChecker:
         self.valid = valid
         self.aspects: list[str] = []
 
-    async def check(self, html: str, narration: NarrationDocument, aspects: Sequence[str]) -> CompositionCheck:
-        del html, narration
+    async def check(
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[str],
+        *,
+        media: CompositionMedia | None = None,
+    ) -> CompositionCheck:
+        del html, narration, media
         self.aspects = list(aspects)
         return CompositionCheck(valid=self.valid, issues=())
 
     async def sample_frames(
-        self, html: str, narration: NarrationDocument, aspects: Sequence[str]
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[str],
+        *,
+        media: CompositionMedia | None = None,
     ) -> list[SampledFrame]:
-        del html, narration, aspects
+        del html, narration, aspects, media
         return []
 
 

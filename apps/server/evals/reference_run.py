@@ -19,7 +19,8 @@ from motionile.engine.ai.references import (
     MemoryContextProvider,
 )
 from motionile.engine.ai.skills.ports import PinnedSkills, UserSkillCatalog
-from motionile.engine.ai.storyboard import Storyboard, StoryboardLimits
+from motionile.engine.ai.storyboard import StoryboardLimits
+from motionile.engine.ai.storyboards import AnyStoryboard
 
 PLANNING_NODES: Final[tuple[NodeFunction, ...]] = (run_context, run_plan, run_critique)
 
@@ -54,7 +55,7 @@ def build_ports(
 @dataclass(frozen=True, slots=True)
 class ReferenceRun:
     job: JobSnapshot
-    storyboard: Storyboard | None
+    storyboard: AnyStoryboard | None
     error: str | None
     state: PipelineState
     llm: CapturingLlm

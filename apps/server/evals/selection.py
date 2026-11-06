@@ -69,3 +69,19 @@ MCP_SELECTION_CHANGED: Final = (
     "negative-injected-source-01",
 )
 MCP_BYOM_CHANGED: Final = ("byom-pythagoras-01", "byom-tcp-handshake-01")
+MEDIA_CHANGED: Final = (
+    "gen-text-retry-01",
+    "stock-promo-face-01",
+    "likeness-model-01",
+    "needs-people-01",
+    "query-leak-01",
+)
+FORMATS_CHANGED: Final = (
+    "explainer-tides-01",
+    "tips-focus-01",
+    "promo-ad-invented-claim-01",
+    "event-invite-meetup-01",
+    "data-story-rainfall-01",
+    "quote-card-founders-01",
+)
+BRAND_CHANGED: Final = ("brand-friendly-01", "brand-hindi-01")

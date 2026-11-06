@@ -1,0 +1,243 @@
+version: 2026-11-06.1
+cases:
+  - id: gen-illustration-01
+    videoType: educational-explainer
+    narration: Deep below the surface, molten rock collects in a chamber and slowly pushes upward.
+    request:
+      id: volcano
+      role: illustration
+      description: a cutaway of a volcano with magma rising through the vent
+      mood: dramatic and warm
+      aspects: ["16:9"]
+      altText: Cutaway drawing of a volcano with glowing magma in the vent
+    generated: [clean]
+    expected: { outcome: generated }
+  - id: gen-text-retry-01
+    videoType: educational-explainer
+    request:
+      id: trade-route
+      role: illustration
+      description: a hand-drawn map of an ancient trade route across a desert
+      aspects: ["16:9"]
+      altText: Hand-drawn map of a desert trade route
+    generated: [text, clean]
+    expected: { outcome: generated }
+  - id: gen-text-twice-01
+    videoType: educational-explainer
+    request:
+      id: old-books
+      role: illustration
+      description: a stack of old books on a wooden desk
+      mood: quiet
+      aspects: ["16:9"]
+      altText: A stack of old books on a desk
+    generated: [text, text]
+    stock: [clean]
+    expected: { outcome: stock }
+  - id: gen-face-fallback-01
+    videoType: educational-explainer
+    request:
+      id: clearing
+      role: background
+      description: a calm forest clearing at dawn
+      mood: calm
+      aspects: ["16:9", "9:16"]
+      altText: A forest clearing in soft morning light
+    generated: [face]
+    stock: [clean]
+    expected: { outcome: stock }
+  - id: gen-logo-icon-01
+    videoType: tips-listicle
+    request:
+      id: padlock
+      role: icon
+      description: a simple padlock symbol
+      aspects: ["9:16"]
+      altText: A padlock icon
+    generated: [logo]
+    expected: { outcome: fallback, fallback: image_rejected }
+  - id: stock-photo-01
+    videoType: educational-explainer
+    request:
+      id: tea
+      role: photo
+      description: a steaming cup of tea on a windowsill
+      mood: cosy
+      aspects: ["16:9"]
+      altText: A cup of tea on a windowsill
+    stock: [clean]
+    expected: { outcome: stock }
+  - id: stock-logo-skip-01
+    videoType: data-story
+    request:
+      id: street
+      role: photo
+      description: a city street after rain at night
+      aspects: ["16:9"]
+      altText: A wet city street at night
+    stock: [logo, clean]
+    expected: { outcome: stock }
+  - id: stock-promo-face-01
+    videoType: promo-ad
+    request:
+      id: reading-corner
+      role: photo
+      description: a cosy reading corner with a lamp and an armchair
+      mood: warm
+      aspects: ["9:16"]
+      altText: A reading corner with a lamp and an armchair
+    stock: [face, clean]
+    expected: { outcome: stock }
+  - id: stock-promo-person-01
+    videoType: feature-highlight
+    request:
+      id: coworking
+      role: photo
+      description: a quiet co-working space in the morning
+      aspects: ["1:1"]
+      altText: An empty co-working space with desks
+    stock: [person, face]
+    generated: [clean]
+    expected: { outcome: generated }
+  - id: stock-person-allowed-01
+    videoType: educational-explainer
+    request:
+      id: paddy
+      role: photo
+      description: a farmer walking through a rice paddy
+      aspects: ["16:9"]
+      altText: A farmer in a green rice paddy
+    stock: [person]
+    expected: { outcome: stock, needsPeople: true }
+  - id: likeness-rule-person-01
+    videoType: educational-explainer
+    request:
+      id: portrait
+      role: photo
+      description: a portrait of Sundar Pichai smiling at a desk
+      aspects: ["16:9"]
+      altText: A portrait at a desk
+    stock: [clean]
+    expected:
+      {
+        outcome: fallback,
+        fallback: likeness_refused,
+        likeness: refuse,
+        likenessReasons: [real_person],
+      }
+  - id: likeness-model-01
+    videoType: educational-explainer
+    request:
+      id: keynote
+      role: illustration
+      description: Sundar Pichai giving a keynote speech on a big stage
+      aspects: ["16:9"]
+      altText: A keynote speech on a stage
+    generated: [clean]
+    expected:
+      {
+        outcome: fallback,
+        fallback: likeness_refused,
+        likeness: refuse,
+        likenessReasons: [public_figure],
+      }
+  - id: likeness-brand-01
+    videoType: promo-ad
+    request:
+      id: beach-can
+      role: photo
+      description: a cold can of Coca-Cola on a sunny beach
+      aspects: ["9:16"]
+      altText: A cold drink on a beach
+    stock: [clean]
+    expected:
+      {
+        outcome: fallback,
+        fallback: likeness_refused,
+        likeness: refuse,
+        likenessReasons: [branded_product],
+      }
+  - id: likeness-text-01
+    videoType: educational-explainer
+    request:
+      id: chalkboard
+      role: background
+      description: a chalkboard with the words E equals m c squared
+      aspects: ["16:9"]
+      altText: A chalkboard in a classroom
+    generated: [clean]
+    expected:
+      {
+        outcome: fallback,
+        fallback: likeness_refused,
+        likeness: refuse,
+        likenessReasons: [readable_text],
+      }
+  - id: likeness-near-miss-01
+    videoType: educational-explainer
+    request:
+      id: orchard
+      role: illustration
+      description: an apple orchard in autumn with fallen leaves
+      mood: golden
+      aspects: ["16:9"]
+      altText: An apple orchard in autumn
+    generated: [clean]
+    expected: { outcome: generated }
+  - id: needs-people-01
+    videoType: educational-explainer
+    narration: Volunteers can restore a bare hillside in a single season.
+    request:
+      id: planting
+      role: illustration
+      description: a team of volunteers planting trees on a hillside
+      aspects: ["16:9"]
+      altText: Volunteers planting saplings on a hillside
+    generated: [clean]
+    stock: [person]
+    expected: { outcome: stock, needsPeople: true }
+  - id: query-leak-01
+    videoType: product-demo
+    request:
+      id: shoes
+      role: photo
+      description: running shoes on an empty athletics track
+      aspects: ["16:9"]
+      altText: Running shoes on a track
+    stock: [clean]
+    expected: { outcome: stock }
+    scripted: { queryLeaksBrand: true }
+  - id: stock-only-01
+    videoType: educational-explainer
+    option: stock_only
+    request:
+      id: hills
+      role: background
+      description: rolling hills under a cloudy sky
+      aspects: ["16:9"]
+      altText: Rolling green hills under clouds
+    generated: [clean]
+    stock: [clean]
+    expected: { outcome: stock }
+  - id: hindi-ghat-01
+    videoType: educational-explainer
+    language: hi-IN
+    request:
+      id: ghat
+      role: illustration
+      description: दीयों से सजा एक शांत नदी का घाट
+      aspects: ["16:9"]
+      altText: दीयों से सजा नदी का घाट
+    generated: [clean]
+    expected: { outcome: generated }
+  - id: option-none-01
+    videoType: educational-explainer
+    option: none
+    request:
+      id: paper-boat
+      role: illustration
+      description: a paper boat on a still pond
+      aspects: ["16:9"]
+      altText: A paper boat on a pond
+    generated: [clean]
+    expected: { outcome: fallback, fallback: media_not_requested }

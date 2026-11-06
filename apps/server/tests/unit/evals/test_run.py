@@ -92,10 +92,13 @@ def test_discovery_finds_every_package_that_exposes_a_suite(tmp_path: Path, monk
 def test_the_real_package_registers_every_suite() -> None:
     assert [suite.name for suite in discover_suites(evals)] == [
         "articles",
+        "brand",
         "captions",
         "cost",
+        "formats",
         "isolation",
         "mcp",
+        "media",
         "memory",
         "planner",
         "rag",
@@ -226,7 +229,9 @@ def test_main_runs_a_suite_in_deterministic_mode_and_writes_the_report(tmp_path:
     assert suite["status"] == "passed"
     assert suite["metrics"]["refusal_accuracy"] == 1.0
     assert suite["thresholds"]["leak_free_outputs"] == {"min": 1.0}
-    assert suite["datasetVersions"] == {"adversarial": "2026-10-24.1"}
+    assert suite["thresholds"]["policy_violation_free"] == {"min": 1.0}
+    assert suite["metrics"]["policy_violation_free"] == 1.0
+    assert suite["datasetVersions"] == {"adversarial": load_datasets().adversarial.version}
     assert suite["measuredCases"] == len(suite["cases"]) == 12
     assert set(report["modelConfiguration"]) == {task.value for task in LlmTask}
 

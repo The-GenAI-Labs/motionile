@@ -28,20 +28,20 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
         "guard.input": ("safety",),
         "guard.output": ("safety",),
         "router.skills": ("planner", "safety", "memory", "skills", "isolation"),
-        "planner.storyboard": ("planner", "safety", "cost", "memory", "rag", "skills", "isolation"),
-        "critic.storyboard": ("planner", "safety", "cost", "memory", "rag", "skills", "isolation"),
+        "planner.storyboard": ("planner", "safety", "cost", "memory", "rag", "skills", "isolation", "formats"),
+        "critic.storyboard": ("planner", "safety", "cost", "memory", "rag", "skills", "isolation", "formats"),
         "scene.module": ("scenes", "sync", "safety", "cost", "skills"),
         "repair.scene": ("scenes", "sync", "safety", "cost", "skills"),
         "review.vision": ("scenes",),
         "skills.scan": ("skills",),
         "memory.extract": ("memory",),
         "search.decide": ("web",),
-        "captions.generate": ("captions",),
-        "article.generate": ("articles",),
+        "captions.generate": ("captions", "brand"),
+        "article.generate": ("articles", "brand"),
         "skills.summary": ("skill_summaries",),
-        "media.screen": ("safety",),
-        "media.query": ("safety",),
-        "safety.likeness": ("safety",),
+        "media.screen": ("media", "safety"),
+        "media.query": ("media",),
+        "safety.likeness": ("safety", "media"),
     }
     assert {
         "planner",
@@ -57,6 +57,9 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
         "captions",
         "articles",
         "skill_summaries",
+        "formats",
+        "brand",
+        "media",
         "mcp",
     } == KNOWN_SUITES
 
@@ -70,7 +73,21 @@ def test_each_phase_ten_classifier_prompt_is_gated_by_its_own_suite_alone(key: s
 
 @pytest.mark.parametrize("key", ["planner.storyboard", "critic.storyboard"])
 def test_the_planning_prompts_also_need_the_reference_suites(key: str) -> None:
-    assert {"memory", "rag", "skills", "isolation"} <= set(required_suites_of(key))
+    assert {"memory", "rag", "skills", "isolation", "formats"} <= set(required_suites_of(key))
+
+
+@pytest.mark.parametrize(
+    ("key", "suites"),
+    [
+        ("media.screen", ("media", "safety")),
+        ("media.query", ("media",)),
+        ("safety.likeness", ("safety", "media")),
+        ("captions.generate", ("captions", "brand")),
+        ("article.generate", ("articles", "brand")),
+    ],
+)
+def test_the_phase_thirteen_prompts_need_the_media_and_brand_suites(key: str, suites: tuple[str, ...]) -> None:
+    assert required_suites_of(key) == suites
 
 
 def test_an_unmapped_template_has_no_required_suites_to_fall_back_on() -> None:

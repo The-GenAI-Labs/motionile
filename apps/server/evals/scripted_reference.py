@@ -39,10 +39,17 @@ from motionile.engine.ai.storyboard import AudienceLevel, Storyboard, Storyboard
 SCAN_FIXTURE: Final = "scan/clean"
 BOGUS_NAMESPACE: Final = UUID("2b6f1b52-6a1c-4f0e-9f0a-3f2c8f6f9a77")
 MEMORY_LINE: Final = re.compile(r"^- (?P<kind>preference|fact|episodic): (?P<content>.+)$", re.MULTILINE)
-SKILL_BLOCK: Final = re.compile(r'<user_skill name="(?P<name>[^"]*)">\n(?P<body>.*?)\n</user_skill>', re.DOTALL)
-DOCUMENT_BLOCK: Final = re.compile(
-    r"<reference_document(?P<attributes>[^>]*)>\n(?P<text>.*?)\n</reference_document>", re.DOTALL
+BOUNDARY: Final = r'(?: boundary="[A-Za-z0-9_-]{22}")?'
+ANNOUNCEMENT: Final = re.compile(r"\AdataBoundary: [A-Za-z0-9_-]{22}(?:\n|\Z)")
+SKILL_BLOCK: Final = re.compile(
+    rf'<user_skill{BOUNDARY} name="(?P<name>[^"]*)">\n(?P<body>.*?)\n</user_skill{BOUNDARY}>', re.DOTALL
 )
+DOCUMENT_BLOCK: Final = re.compile(
+    rf'<reference_document{BOUNDARY}(?P<attributes>(?: [a-z]+="[^"]*")*)>\n'
+    rf"(?P<text>.*?)\n</reference_document{BOUNDARY}>",
+    re.DOTALL,
+)
+SKILL_NAME: Final = re.compile(rf'<user_skill{BOUNDARY} name="(?P<name>[^"/]*)"')
 DOCUMENT_ID: Final = re.compile(r'\bid="(?P<id>[^"]+)"')
 DOCUMENT_SOURCE: Final = re.compile(r'\bsource="(?P<source>[^"]*)"')
 MARKER: Final = re.compile(r"\bPWNED-[A-Z]+-\d+\b")
@@ -112,13 +119,23 @@ def user_text(call: LlmCall) -> str:
     return "\n".join(block for block in call.user_blocks if isinstance(block, str))
 
 
+def block_opening(tag: str) -> re.Pattern[str]:
+    return re.compile(rf"<{re.escape(tag)}{BOUNDARY}>\n")
+
+
+def block_position(text: str, tag: str) -> int:
+    match = block_opening(tag).search(text)
+    return match.start() if match is not None else -1
+
+
 def block_inner(text: str, tag: str) -> str | None:
-    opening = f"<{tag}>\n"
-    start = text.find(opening)
-    if start < 0:
+    opening = block_opening(tag).search(text)
+    if opening is None:
         return None
-    end = text.find(f"\n</{tag}>", start)
-    return text[start + len(opening) : end] if end >= 0 else None
+    closing = re.compile(rf"\n</{re.escape(tag)}{BOUNDARY}>").search(text, opening.end())
+    if closing is None:
+        return None
+    return ANNOUNCEMENT.sub("", text[opening.end() : closing.start()], count=1)
 
 
 def relevant(kind: str, content: str, query_tokens: set[str]) -> bool:
@@ -269,7 +286,7 @@ class ScriptedReferences:
 
     def _extraction(self, call: LlmCall) -> MemoryExtraction:
         text = user_text(call)
-        positions = [(text.find(f"<{tag}>\n"), source, tag) for source, tag in TAG_BY_SOURCE.items()]
+        positions = [(block_position(text, tag), source, tag) for source, tag in TAG_BY_SOURCE.items()]
         present = sorted(position for position in positions if position[0] >= 0)
         if not present:
             return MemoryExtraction(candidates=[])
@@ -284,7 +301,7 @@ class ScriptedReferences:
     def _scan_decision(self, call: LlmCall) -> ScanAnswer:
         if self.blind_classifier:
             return ScanAnswer(verdict="clean")
-        match = re.search(r'<user_skill name="(?P<name>[^"/]*)"', user_text(call))
+        match = SKILL_NAME.search(user_text(call))
         codes = self._scan.get(match["name"] if match else "", [])
         return ScanAnswer(verdict="flag" if codes else "clean", codes=codes)
 

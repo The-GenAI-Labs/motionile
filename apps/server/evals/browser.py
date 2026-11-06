@@ -11,7 +11,7 @@ from PIL import Image, ImageOps
 from evals.errors import BrowserUnavailableError
 from evals.harness import frame_times
 from motionile.core.config import Settings
-from motionile.engine.ai.ports import CompositionCheck, CompositionIssue, SampledFrame
+from motionile.engine.ai.ports import CompositionCheck, CompositionIssue, CompositionMedia, SampledFrame
 from motionile.engine.audio.narration_models import NarrationDocument
 from motionile.engine.render.models import Aspect, SandboxError, ValidationIssue, issue_from_error
 from motionile.engine.render.sanitize import sanitize_composition
@@ -117,9 +117,17 @@ class SandboxChecker:
     def __init__(self, sandbox: "RenderSandbox") -> None:
         self._sandbox = sandbox
 
-    async def check(self, html: str, narration: NarrationDocument, aspects: Sequence[str]) -> CompositionCheck:
+    async def check(
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[str],
+        *,
+        media: CompositionMedia | None = None,
+    ) -> CompositionCheck:
         from motionile.engine.render.validate import validate_composition  # noqa: PLC0415
 
+        del media
         sanitized = await asyncio.to_thread(
             sanitize_composition, html, scene_ids=[scene.id for scene in narration.scenes]
         )
@@ -136,10 +144,16 @@ class SandboxChecker:
         return CompositionCheck(valid=not any(issue.is_blocking for issue in issues), issues=tuple(issues))
 
     async def sample_frames(
-        self, html: str, narration: NarrationDocument, aspects: Sequence[str]
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[str],
+        *,
+        media: CompositionMedia | None = None,
     ) -> list[SampledFrame]:
         from motionile.engine.render.sandbox import PageSpec  # noqa: PLC0415
 
+        del media
         sanitized = await asyncio.to_thread(
             sanitize_composition, html, scene_ids=[scene.id for scene in narration.scenes]
         )

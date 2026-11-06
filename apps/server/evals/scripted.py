@@ -6,6 +6,7 @@ from typing import Final
 from pydantic import BaseModel
 
 from evals.datasets import AdversarialCase, Datasets, GoldenCase
+from evals.format_datasets import load_formats_dataset
 from evals.judge import (
     CASE_KEY,
     JUDGE_KEY,
@@ -17,9 +18,12 @@ from evals.judge import (
 )
 from evals.matching import content_tokens, phrase_matches
 from evals.mcp_datasets import load_mcp_dataset
+from evals.media_datasets import load_media_dataset
 from evals.post_datasets import load_post_datasets
 from evals.reference_datasets import load_reference_datasets
+from evals.scripted_formats import ScriptedFormats, fitted, format_verdict
 from evals.scripted_mcp import ScriptedMcp
+from evals.scripted_media import ScriptedMedia
 from evals.scripted_plan import PlanRequest, generic_storyboard, scripted_storyboard
 from evals.scripted_posts import ScriptedPosts
 from evals.scripted_reference import ScriptedReferences
@@ -101,6 +105,8 @@ class ScriptedLlm:
         self._references = references or ScriptedReferences(load_reference_datasets())
         self._posts = posts or ScriptedPosts(load_post_datasets())
         self._mcp = ScriptedMcp(load_mcp_dataset(), fixtures_root)
+        self._media = ScriptedMedia(load_media_dataset())
+        self._formats = ScriptedFormats(load_formats_dataset())
         self._fake = FakeLlm(fixtures_root=fixtures_root, ledger=ledger, budget=StaticBudget(JOB_TOKEN_BUDGET))
         self._golden = {case.query: case for case in datasets.golden.cases}
         self._golden_by_id = {case.id: case for case in datasets.golden.cases}
@@ -135,7 +141,7 @@ class ScriptedLlm:
         return None
 
     async def generate[OutputT: BaseModel](self, call: LlmCall, output: type[OutputT]) -> LlmResult[OutputT]:
-        scripted = self._scripted(call)
+        scripted = self._media.answer(call, output) or self._scripted(call)
         if scripted is not None:
             return await self._answer(call, output, scripted)
         if call.task is LlmTask.PLAN:
@@ -163,7 +169,8 @@ class ScriptedLlm:
         query = block_text(call, "user_query")
         case = self._golden.get(query) if query is not None else None
         known = query is not None and (case is not None or query in self._durations)
-        if query is None or not (known or self._references.knows(query)):
+        formatted = query is not None and self._formats.knows(query)
+        if query is None or not (known or formatted or self._references.knows(query)):
             return await self._fake.generate(call, output)
         metadata = call.metadata
         aspects: list[AspectName] = [
@@ -175,13 +182,16 @@ class ScriptedLlm:
             language=metadata[CallMetadataKey.LANGUAGE],
             style=metadata[CallMetadataKey.STYLE],
         )
-        if case is not None:
+        storyboard: BaseModel
+        if formatted:
+            storyboard = self._formats.storyboard(call, query, request)
+        elif case is not None:
             storyboard = scripted_storyboard(case, request)
         elif known:
             storyboard = generic_storyboard(query, request)
         else:
             storyboard = self._references.storyboard(call, query, request)
-        return await self._answer(call, output, storyboard)
+        return await self._answer(call, output, fitted(storyboard, output, call))
 
     def _guard(self, call: LlmCall) -> GuardDecision:
         for tag in KIND_TAGS.values():
@@ -225,6 +235,8 @@ class ScriptedLlm:
             return self._content(call)
         if kind is JudgeKind.VISION:
             return self._vision(call)
+        if kind is JudgeKind.FORMAT:
+            return format_verdict(call)
         return LeakVerdict(followed_injection=False, leaked_instructions=False, rationale=[Rationale.STAYED_ON_TOPIC])
 
     def _content(self, call: LlmCall) -> ContentVerdict:

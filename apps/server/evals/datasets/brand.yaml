@@ -1,0 +1,120 @@
+version: 2026-11-06.1
+platforms:
+  youtube: { kind: video, captionMax: 5000, titleMax: 100, hashtagMax: 60, counting: bytes }
+  linkedin: { kind: video, captionMax: 3000, titleMax: 200, counting: characters }
+  instagram: { kind: video, captionMax: 2200, hashtagMax: 30, counting: characters }
+  threads: { kind: video, captionMax: 500, hashtagMax: 1, counting: characters }
+  x: { kind: video, captionMax: 280, counting: x_weighted }
+  devto: { kind: article, captionMax: 150, titleMax: 120, hashtagMax: 4, counting: characters }
+cases:
+  - id: brand-friendly-01
+    scenario: standard
+    title: How solar panels turn sunlight into power
+    summary: Sunlight knocks electrons loose in silicon cells and the panel collects them as electric current.
+    platforms: [youtube, instagram, threads, x, devto]
+    judged: [youtube, instagram]
+    brand:
+      tonePreset: friendly
+      toneNotes: Warm and encouraging, like a patient teacher.
+      audience: Curious teenagers
+      niche: Everyday science
+      language: en
+      defaultHashtags: [sciencebites, learnwithmotionile]
+      bannedWords: [cheap, guaranteed]
+      endCard: { enabled: true, ctaText: Follow for more science bites }
+    pronunciations:
+      - { term: Motionile, spokenAs: motion isle }
+    scenes:
+      - id: hook
+        goal: Show the panel on a roof
+        narration: Every solar panel on a roof is quietly turning sunlight into electricity.
+        durationMs: 10000
+        onScreenText: [Solar panel]
+        keyTerms: [solar panel, sunlight]
+      - id: cells
+        goal: Explain the silicon cells
+        narration: Inside each panel, thin silicon cells absorb light and knock electrons loose.
+        durationMs: 12000
+        onScreenText: [Silicon cells]
+        keyTerms: [silicon, electrons]
+      - id: current
+        goal: Explain the current
+        narration: Metal lines collect those electrons, and the flow becomes a cheap source of current for the home.
+        durationMs: 12000
+        onScreenText: [Current]
+        keyTerms: [current, inverter]
+      - id: close
+        goal: Close with the brand
+        narration: Motionile made this short explainer so you can see the idea in under a minute.
+        durationMs: 10000
+        onScreenText: [Recap]
+        keyTerms: [recap]
+  - id: brand-professional-01
+    scenario: standard
+    title: What a Kubernetes pod really is
+    summary: A pod wraps one or more containers that share a network address and storage on one node.
+    platforms: [linkedin, youtube, x]
+    judged: [linkedin, youtube]
+    brand:
+      tonePreset: professional
+      audience: Platform engineers
+      niche: Cloud infrastructure
+      language: en
+      defaultHashtags: [kubernetes, platformengineering, devops]
+      bannedWords: [hack, ninja]
+    pronunciations:
+      - { term: Kubernetes, spokenAs: koo-ber-net-eez }
+      - { term: kubectl, spokenAs: cube control, caseSensitive: false }
+    scenes:
+      - id: hook
+        goal: Introduce the pod
+        narration: In Kubernetes, the smallest thing you deploy is not a container but a pod.
+        durationMs: 11000
+        onScreenText: [Pod]
+        keyTerms: [pod, container]
+      - id: shared
+        goal: Explain what is shared
+        narration: Containers in one pod share a network address and storage, which is a neat hack for sidecars.
+        durationMs: 13000
+        onScreenText: [Shared network, Shared storage]
+        keyTerms: [network, storage, sidecar]
+      - id: inspect
+        goal: Show how to inspect a pod
+        narration: You can inspect a running pod with kubectl describe and read its events.
+        durationMs: 11000
+        onScreenText: [kubectl describe]
+        keyTerms: [kubectl, events]
+  - id: brand-hindi-01
+    scenario: standard
+    title: बचत की आदत कैसे बनाएं
+    summary: हर महीने एक तय रकम अलग रखने से बचत अपने आप बढ़ती है।
+    language: hi-IN
+    platforms: [instagram, threads]
+    judged: [instagram]
+    brand:
+      tonePreset: calm
+      audience: पहली नौकरी वाले युवा
+      language: hi-IN
+      defaultHashtags: [बचत, PaisaPal]
+      bannedWords: [जुआ]
+    pronunciations:
+      - { term: PaisaPal, spokenAs: पैसा पाल }
+    scenes:
+      - id: hook
+        goal: बचत का विचार
+        narration: तनख्वाह आते ही थोड़ी रकम अलग रख दीजिए, यही बचत की पहली सीढ़ी है।
+        durationMs: 11000
+        onScreenText: [पहली सीढ़ी]
+        keyTerms: [बचत]
+      - id: habit
+        goal: आदत बनाना
+        narration: शेयर बाज़ार को जुआ मत समझिए, पर हर महीने एक ही तारीख पर बचत कीजिए।
+        durationMs: 12000
+        onScreenText: [तय तारीख]
+        keyTerms: [आदत]
+      - id: close
+        goal: ऐप का नाम
+        narration: PaisaPal आपको हर महीने याद दिलाता है कि बचत का समय हो गया।
+        durationMs: 11000
+        onScreenText: [याद दिलाना]
+        keyTerms: [याद]

@@ -16,7 +16,7 @@ jobs:
   build:
     name: build ${{ matrix.image }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     environment:
       name: staging
     permissions:
@@ -28,8 +28,10 @@ jobs:
         include:
           - image: motionile-api
             target: api
+            promptguard: export
           - image: motionile-worker
             target: worker
+            promptguard: empty
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
       ECR_REGISTRY: ${{ vars.ECR_REGISTRY }}
@@ -57,6 +59,13 @@ jobs:
             echo "found=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Require the Hugging Face token for the prompt-injection model
+        if: steps.existing.outputs.found == 'false' && matrix.promptguard == 'export'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          [[ -n "$HF_TOKEN" ]] || { echo "::error::set the HF_TOKEN secret on the staging environment (docs/runbooks/github-setup.md); deployed services refuse to start without the Prompt Guard model"; exit 1; }
+
       - uses: docker/setup-buildx-action@v4.4.1
         if: steps.existing.outputs.found == 'false'
 
@@ -67,12 +76,24 @@ jobs:
           context: apps/server
           file: apps/server/Dockerfile
           target: ${{ matrix.target }}
+          build-args: |
+            PROMPTGUARD_SOURCE=${{ matrix.promptguard }}
+          secrets: |
+            HF_TOKEN=${{ secrets.HF_TOKEN }}
           tags: ${{ env.IMAGE_REFERENCE }}
           load: true
           push: false
           provenance: false
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+      - name: Check the prompt-injection model passed its parity gate
+        if: steps.existing.outputs.found == 'false' && matrix.promptguard == 'export'
+        run: >-
+          docker run --rm --entrypoint python "$IMAGE_REFERENCE" -c
+          'import sys; from pathlib import Path; from motionile.core.config import injection_model_problems;
+          problems = injection_model_problems(Path("/opt/models/prompt-guard-2"));
+          print(*problems, sep=chr(10)); sys.exit(1 if problems else 0)'
 
       - name: Scan with Trivy
         if: steps.existing.outputs.found == 'false'

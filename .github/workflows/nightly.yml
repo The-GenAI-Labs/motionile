@@ -130,6 +130,32 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  clamav-latest:
+    name: clamav latest signatures and image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CLAMAV_IMAGE: clamav/clamav:1.5-debian
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Pull the newest ClamAV 1.5 image
+        run: |
+          docker pull --quiet "$CLAMAV_IMAGE"
+          pinned=$(grep -oE 'clamav/clamav:[^ ]+@sha256:[0-9a-f]{64}' deploy/compose.yml)
+          latest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$CLAMAV_IMAGE")
+          echo "pinned: $pinned"
+          echo "latest: $latest"
+          if [[ "${pinned##*@}" != "${latest##*@}" ]]; then
+            echo "::notice::a newer ClamAV 1.5 image exists; bump the digest in deploy/compose.yml and .github/workflows/ci.yml once this job passes (docs/runbooks/safety-operations.md)"
+          fi
+      - name: pytest integration for upload scanning against the newest image
+        env:
+          PYTEST_ADDOPTS: tests/integration/safety -v --durations=30
+        run: pnpm run test:integration --log-order=stream
+
   zap:
     name: zap full scan
     runs-on: ubuntu-24.04

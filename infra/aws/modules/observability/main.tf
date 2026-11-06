@@ -51,9 +51,10 @@ locals {
     }
   }
   log_metrics = {
-    ApiRequests  = "{ $.event = \"http.request\" }"
-    Api5xx       = "{ $.event = \"http.request\" && $.status >= 500 }"
-    TaskFailures = "{ $.event = \"task.failed\" }"
+    ApiRequests              = "{ $.event = \"http.request\" }"
+    Api5xx                   = "{ $.event = \"http.request\" && $.status >= 500 }"
+    TaskFailures             = "{ $.event = \"task.failed\" }"
+    LegalHoldEvidenceMissing = "{ $.event = \"safety.legal_hold_evidence_missing\" }"
   }
 }
 

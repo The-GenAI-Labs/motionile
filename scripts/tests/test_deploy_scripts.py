@@ -37,6 +37,9 @@ case "$*" in
   *"motionile.scripts.seed_platform_specs"*)
     [[ -n "${FAIL_SEED_PLATFORM_SPECS:-}" ]] && exit 1
     ;;
+  *"motionile.scripts.seed_brand_fonts"*)
+    [[ -n "${FAIL_SEED_BRAND_FONTS:-}" ]] && exit 1
+    ;;
   *" run --rm --no-deps migrate"*)
     [[ -n "${FAIL_MIGRATE:-}" ]] && exit 1
     ;;
@@ -235,6 +238,28 @@ def test_an_unhealthy_scanner_fails_the_deployment_and_keeps_the_previous_tag(se
     assert "failed health checks" in result.stdout
     assert "rolling back from next to good" in result.stdout
     assert sum("--remove-orphans" in call for call in server.log) == 1
+    assert (server.root / "state" / "current-tag").read_text(encoding="utf-8").strip() == "good"
+
+
+def test_deploy_syncs_brand_fonts_after_platform_specifications_and_before_startup(server: Server) -> None:
+    result = server.run("deploy.sh", "abc123")
+
+    calls = server.log
+    specs_index = next(index for index, call in enumerate(calls) if "motionile.scripts.seed_platform_specs" in call)
+    fonts_index = next(index for index, call in enumerate(calls) if "motionile.scripts.seed_brand_fonts" in call)
+    up_index = next(index for index, call in enumerate(calls) if "up --detach --remove-orphans --wait" in call)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert specs_index < fonts_index < up_index
+
+
+def test_failed_brand_font_sync_rolls_back_and_fails(server: Server) -> None:
+    assert server.run("deploy.sh", "good").returncode == 0
+
+    result = server.run("deploy.sh", "next", extra_env={"FAIL_SEED_BRAND_FONTS": "1"})
+
+    assert result.returncode == 1
+    assert "failed while syncing brand fonts" in result.stdout
+    assert "rolling back from next to good" in result.stdout
     assert (server.root / "state" / "current-tag").read_text(encoding="utf-8").strip() == "good"
 
 

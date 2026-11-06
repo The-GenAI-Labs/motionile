@@ -10,9 +10,13 @@ import { formatCredits } from "@/lib/utils/format";
 
 interface EstimatePanelProps {
   estimate: ReturnType<typeof useJobEstimate>;
+  waitingMessage?: string;
 }
 
-export function EstimatePanel({ estimate: result }: EstimatePanelProps) {
+export function EstimatePanel({
+  estimate: result,
+  waitingMessage = "Fill in the details above to see the cost.",
+}: EstimatePanelProps) {
   const wallet = useWallet();
   const { estimate } = result;
   const balance = wallet.data?.available ?? estimate?.availableCredits ?? null;
@@ -25,6 +29,9 @@ export function EstimatePanel({ estimate: result }: EstimatePanelProps) {
         Cost
       </h2>
       <div aria-live="polite" aria-busy={result.isSettling} className="space-y-2">
+        {result.isWaiting ? (
+          <p className="text-sm text-subtle-foreground">{waitingMessage}</p>
+        ) : null}
         {estimate === undefined && result.isPending ? <Skeleton className="h-10 w-full" /> : null}
         {result.isError ? (
           <p role="alert" className="text-sm text-destructive">
@@ -46,6 +53,11 @@ export function EstimatePanel({ estimate: result }: EstimatePanelProps) {
             {estimate.webSearch === "auto"
               ? `Includes up to ${formatCredits(estimate.webSearchCredits)} credits for web search. You are only charged when it runs.`
               : `Includes ${formatCredits(estimate.webSearchCredits)} credits for web search.`}
+          </p>
+        ) : null}
+        {estimate && estimate.mediaCredits > 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {`Includes up to ${formatCredits(estimate.mediaCredits)} credits for up to ${String(estimate.generatedImagesReserved)} generated images. You are only charged for images that are made.`}
           </p>
         ) : null}
         {estimate?.clonedVoice ? (

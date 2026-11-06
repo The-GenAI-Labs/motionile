@@ -165,6 +165,13 @@ main() {
     die "deployment of $tag failed while syncing platform specifications"
   fi
 
+  log "syncing brand fonts"
+  if ! compose run --rm --no-deps migrate python -m motionile.scripts.seed_brand_fonts; then
+    log "brand font sync failed"
+    roll_back "$tag" "$previous_tag" "$previous_release"
+    die "deployment of $tag failed while syncing brand fonts"
+  fi
+
   log "starting services and waiting up to ${WAIT_TIMEOUT_SECONDS}s for health checks"
   if ! start_services || ! wait_until_ready; then
     compose ps --all || true

@@ -22,11 +22,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ClaimsList } from "@/features/generation/components/claims-list";
 import { RegenerateDialog } from "@/features/generation/components/regenerate-dialog";
 import { SceneCard } from "@/features/generation/components/scene-card";
+import type { SceneMediaSettings } from "@/features/generation/components/scene-media-panel";
 import { generationErrorMessage } from "@/features/generation/errors";
+import { findFormat, useFormats } from "@/features/generation/hooks/use-formats";
+import { useJob } from "@/features/generation/hooks/use-job";
+import { useJobMedia } from "@/features/generation/hooks/use-scene-media";
 import { useApproveJob, useSaveStoryboard } from "@/features/generation/hooks/use-storyboard";
 import {
+  mediaRequestsOf,
   newSceneDraft,
   sceneIndexFromField,
   type StoryboardDraft,
@@ -36,7 +42,12 @@ import {
   totalSeconds,
   totalVerdict,
 } from "@/features/generation/schemas/storyboard.schema";
-import type { StoryboardIssue, StoryboardView } from "@/features/generation/types/generation.types";
+import type {
+  StoryboardIssue,
+  StoryboardV3,
+  StoryboardView,
+} from "@/features/generation/types/generation.types";
+import { usePublicSettings } from "@/features/platform/hooks/use-flags";
 import { ApiError } from "@/lib/api/api-error";
 
 interface StoryboardEditorProps {
@@ -69,6 +80,41 @@ const problemsFrom = (
   return [...fromIssues, ...fromFields];
 };
 
+const settingFlag = (value: unknown, fallback: boolean): boolean =>
+  typeof value === "boolean" ? value : fallback;
+
+const settingNumber = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
+
+function ClaimsSection({
+  jobId,
+  storyboard,
+  sceneOrder,
+}: {
+  jobId: string;
+  storyboard: StoryboardV3;
+  sceneOrder: readonly string[];
+}) {
+  const job = useJob(jobId);
+  const formats = useFormats();
+  const promotional = findFormat(formats.formats, storyboard.videoType)?.promotional ?? false;
+  const sources = (job.data?.citations ?? []).flatMap((scene) =>
+    scene.citations.map((citation) => ({
+      chunkId: citation.chunkId,
+      title: citation.sourceTitle,
+      uri: citation.sourceUri,
+    })),
+  );
+  return (
+    <ClaimsList
+      claims={storyboard.claims ?? []}
+      sceneOrder={sceneOrder}
+      promotional={promotional}
+      sources={sources}
+    />
+  );
+}
+
 const TOTAL_LABELS = {
   too_long: "Warning: the scenes add up to more than the requested length.",
   too_short: "Warning: the scenes add up to less than the requested length.",
@@ -91,6 +137,24 @@ export function StoryboardEditor({ jobId, view, onReload }: StoryboardEditorProp
     keyName: "fieldKey",
   });
   const scenes = useWatch({ control, name: "scenes" });
+  const content = view.content;
+  const hasMedia =
+    content.version === 3 && content.scenes.some((scene) => (scene.mediaRequests ?? []).length > 0);
+  const jobMedia = useJobMedia(jobId, hasMedia);
+  const settings = usePublicSettings();
+  const values = settings.data?.settings ?? {};
+  const mediaSettings: SceneMediaSettings = {
+    imageCredits: settingNumber(values["charging.generated_image_credits"]),
+    generationEnabled:
+      settingFlag(values["media.enabled"], true) &&
+      settingFlag(values["media.generation_enabled"], true),
+    stockEnabled:
+      settingFlag(values["media.enabled"], true) &&
+      settingFlag(values["media.stock_enabled"], true),
+    uploadsEnabled:
+      settingFlag(values["media.enabled"], true) &&
+      settingFlag(values["media.uploads_enabled"], false),
+  };
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -288,11 +352,23 @@ export function StoryboardEditor({ jobId, view, onReload }: StoryboardEditorProp
                 canRemove={fields.length > limits.minScenes}
                 onMove={reorder}
                 onRemove={remove}
+                mediaRequests={mediaRequestsOf(content, field.sceneId)}
+                currentMedia={(jobMedia.data?.items ?? []).filter(
+                  (item) => item.sceneId === field.sceneId,
+                )}
+                mediaSettings={mediaSettings}
               />
             ))}
           </ol>
         </SortableContext>
       </DndContext>
+      {content.version === 3 ? (
+        <ClaimsSection
+          jobId={jobId}
+          storyboard={content}
+          sceneOrder={scenes.map((scene) => scene.sceneId)}
+        />
+      ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"

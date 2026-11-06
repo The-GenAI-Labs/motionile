@@ -348,3 +348,18 @@ resource "aws_cloudwatch_metric_alarm" "signing_certificate_expiry" {
     Signer = "c2pa"
   }
 }
+
+resource "aws_cloudwatch_metric_alarm" "legal_hold_evidence_missing" {
+  alarm_name          = "${var.name}-legal-hold-evidence-missing"
+  alarm_description   = "A child-safety match was recorded but its evidence could not be written to legal-hold/ after retries. Runbook: ${local.runbook}#legal-hold-evidence-missing"
+  namespace           = local.metric_namespace
+  metric_name         = "LegalHoldEvidenceMissing"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
+}

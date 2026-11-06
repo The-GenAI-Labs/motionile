@@ -156,11 +156,9 @@ MCP_MAX_REQUEST_BYTES,owner,no,Largest MCP request body in bytes from 65536 to 1
 MCP_VERIFIED_CLIENT_IDS,owner,no,Comma-separated client ID metadata document URLs shown as verified on the consent screen; defaults to the Claude and ChatGPT documents
 SENTRY_DSN,owner,no,Sentry or GlitchTip DSN https://<key>@<host>/<project>; error tracking stays off while it is unset
 SENTRY_TRACES_SAMPLE_RATE,owner,no,Share of requests traced from 0 to 1; defaults to 0 so only errors are sent
-PROVENANCE_CERT_CHAIN_PEM,owner,yes,"PEM certificate chain of the C2PA signing key, leaf first and without the root, stored on one line with 
- escapes; a private CA chain until the conformance programme issues a trusted one"
+PROVENANCE_CERT_CHAIN_PEM,owner,yes,"PEM certificate chain of the C2PA signing key, leaf first and without the root, stored on one line with \n escapes; a private CA chain until the conformance programme issues a trusted one"
 PROVENANCE_TSA_URL,owner,no,RFC 3161 timestamp URL of the CA that issued the signing certificate; the native C2PA library calls it directly (ADR 0074); leave unset to sign without a timestamp
-PROVENANCE_TRUST_ANCHORS_PEM,owner,no,"PEM root certificates the round-trip verification trusts, stored on one line with 
- escapes; set to the private CA root until the certificate is on the C2PA trust list"
+PROVENANCE_TRUST_ANCHORS_PEM,owner,no,"PEM root certificates the round-trip verification trusts, stored on one line with \n escapes; set to the private CA root until the certificate is on the C2PA trust list"
 SAFETY_CHILD_SAFETY_PROVIDER,owner,no,"Child-safety scanner for user images: none, hive, safer or photodna; defaults to none, which keeps every user image upload disabled in production"
 SAFETY_HIVE_CSAM_KEY,owner,no,Key of the Hive CSAM Detection project; required while SAFETY_CHILD_SAFETY_PROVIDER is hive
 SAFETY_HIVE_CALLBACK_SECRET,owner,no,At least 32 random characters that sign Hive scan callbacks; required while SAFETY_CHILD_SAFETY_PROVIDER is hive

@@ -13,6 +13,7 @@ from motionile.core.clock import Clock, SystemClock
 from motionile.core.http.safe_client import SafeResponse
 from motionile.modules.publishing.counting import count_text
 from motionile.modules.publishing.domain import ConnectionKind, CountingMethod, Platform
+from motionile.modules.publishing.providers.article_content import caption_with_disclosure
 from motionile.modules.publishing.providers.base import (
     AccountContext,
     AccountDraft,
@@ -320,7 +321,7 @@ def checked_video(video: MediaSource | None) -> MediaSource:
 
 
 def checked_text(request: PublishRequest) -> str:
-    plain = compose_plain_text(request.caption, request.hashtags)
+    plain = compose_plain_text(caption_with_disclosure(request.caption, request.settings), request.hashtags)
     if count_text(CountingMethod.CHARACTERS, plain) > MAX_COMMENTARY_CHARS:
         raise invalid("FIELD_LENGTH_TOO_LONG", "The post text is longer than LinkedIn allows.")
     title = (request.title or "").strip()
@@ -572,7 +573,9 @@ class LinkedInProvider(OAuthPublisherProvider):
             media["altText"] = alt_text[:MAX_ALT_TEXT_CHARS]
         body: dict[str, JsonValue] = {
             "author": author_urn(context),
-            "commentary": compose_commentary(request.caption, request.hashtags),
+            "commentary": compose_commentary(
+                caption_with_disclosure(request.caption, request.settings), request.hashtags
+            ),
             "visibility": visibility,
             "distribution": {
                 "feedDistribution": "MAIN_FEED",

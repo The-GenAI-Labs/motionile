@@ -228,3 +228,8 @@ class SignedRequestInvalidError(UnauthorizedError):
 class DeletionRequestNotFoundError(NotFoundError):
     default_code = "deletion_request_not_found"
     title = "Deletion request not found"
+
+
+class DisclosureRequiredError(ValidationAppError):
+    default_code = "disclosure_required"
+    title = "This target must disclose that the video was made with AI"

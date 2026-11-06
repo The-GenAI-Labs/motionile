@@ -1,8 +1,12 @@
+import html
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
 from urllib.parse import parse_qs, urlsplit
+
+from pydantic import JsonValue
 
 from motionile.modules.publishing.providers.base import MediaSource, PublishRequest
 from motionile.modules.publishing.providers.json_payload import get_str, invalid_article
@@ -18,6 +22,7 @@ PUBLISHED_STATUS = "published"
 DRAFT_STATUS = "draft"
 STATUS_SETTING = "status"
 EMBED_STYLE_SETTING = "embed_style"
+DISCLOSURE_LINE_SETTING = "ai_disclosure_line"
 
 
 class SignedFetcher(Protocol):
@@ -53,6 +58,33 @@ class ArticleContent:
         return self.html
 
 
+def disclosure_line_of(settings: Mapping[str, JsonValue]) -> str | None:
+    line = settings.get(DISCLOSURE_LINE_SETTING)
+    if not isinstance(line, str):
+        return None
+    return " ".join(line.split()) or None
+
+
+def caption_with_disclosure(caption: str | None, settings: Mapping[str, JsonValue]) -> str | None:
+    line = disclosure_line_of(settings)
+    if line is None:
+        return caption
+    text = (caption or "").strip()
+    return f"{text}\n\n{line}" if text else line
+
+
+def with_markdown_line(markdown: str | None, line: str | None) -> str | None:
+    if markdown is None or line is None:
+        return markdown
+    return f"{markdown.rstrip()}\n\n*{line}*"
+
+
+def with_html_line(markup: str | None, line: str | None) -> str | None:
+    if markup is None or line is None:
+        return markup
+    return f"{markup.rstrip()}\n<p><em>{html.escape(line)}</em></p>"
+
+
 def article_from(request: PublishRequest, *, default_style: EmbedStyle = EmbedStyle.NATIVE) -> ArticleContent:
     article = request.article or {}
     title = " ".join((request.title or get_str(article, "title") or "").split())
@@ -66,10 +98,11 @@ def article_from(request: PublishRequest, *, default_style: EmbedStyle = EmbedSt
     style = request.settings.get(EMBED_STYLE_SETTING, default_style.value)
     if style not in {item.value for item in EmbedStyle}:
         raise invalid_article("The embed style must be native or link.")
+    line = disclosure_line_of(request.settings)
     return ArticleContent(
         title=title,
-        markdown=get_str(article, "markdown"),
-        html=get_str(article, "html"),
+        markdown=with_markdown_line(get_str(article, "markdown"), line),
+        html=with_html_line(get_str(article, "html"), line),
         summary=get_str(article, "summary"),
         tags=clean_tags(request.hashtags),
         cover_url=https_url(get_str(article, "coverImageUrl"), "cover image"),

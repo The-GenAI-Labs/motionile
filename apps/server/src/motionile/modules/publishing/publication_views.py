@@ -3,6 +3,7 @@ from uuid import UUID
 
 from motionile.modules.media import Aspect
 from motionile.modules.publishing.checkpoints import warning_codes
+from motionile.modules.publishing.disclosure import disclosure_view
 from motionile.modules.publishing.domain import (
     IN_FLIGHT_TARGET_STATUSES,
     AccountStatus,
@@ -80,6 +81,7 @@ def target_view(target: PublicationTarget, account: ConnectedAccount | None) -> 
         credits_charged=target.credits_charged,
         stage=stage if isinstance(stage, str) else None,
         warnings=warning_codes(target.state),
+        disclosure=disclosure_view(target),
     )
 
 

@@ -9,6 +9,7 @@ from pydantic import AfterValidator, Field, JsonValue, StringConstraints, field_
 
 from motionile.core.schemas import CursorPage, PageQuery, ResponseModel, StrictModel
 from motionile.engine.ai.articles import sanitize_html
+from motionile.engine.provenance import DisclosureMethod
 from motionile.modules.media import Aspect
 from motionile.modules.publishing.domain import (
     AccountStatus,
@@ -163,6 +164,14 @@ class AccountSummaryView(ResponseModel):
     status: AccountStatus
 
 
+class TargetDisclosureView(ResponseModel):
+    required: bool
+    applied: bool
+    method: DisclosureMethod | None = None
+    field: str | None = None
+    locked: bool
+
+
 class TargetView(ResponseModel):
     id: UUID
     account_id: UUID
@@ -192,6 +201,7 @@ class TargetView(ResponseModel):
     credits_charged: int
     stage: str | None = None
     warnings: list[str]
+    disclosure: TargetDisclosureView
 
 
 class PublicationSummaryView(ResponseModel):

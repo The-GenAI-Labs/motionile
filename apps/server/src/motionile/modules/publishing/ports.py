@@ -6,6 +6,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from motionile.engine.provenance import AiDisclosure
 from motionile.modules.media import Aspect, RenditionFile
 from motionile.modules.publishing.domain import Platform
 from motionile.modules.publishing.providers import MediaSource
@@ -18,6 +19,7 @@ class PublishableJob:
     title: str
     duration_ms: int | None
     aspects: tuple[Aspect, ...]
+    ai_disclosure: AiDisclosure = AiDisclosure.AI_ASSISTED
 
 
 class JobCatalog(Protocol):

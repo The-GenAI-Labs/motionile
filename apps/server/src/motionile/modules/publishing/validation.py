@@ -4,11 +4,14 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
+from motionile.engine.provenance import DisclosureMethod
+from motionile.engine.provenance.disclosure import labels_from_content_credentials
 from motionile.modules.publishing.counting import count_text
 from motionile.modules.publishing.domain import AccountStatus, ContentKind, CountingMethod, Platform
 from motionile.modules.publishing.exceptions import UnknownVariantError
 from motionile.modules.publishing.models import ConnectedAccount, PlatformSpec, PublicationTarget
 from motionile.modules.publishing.providers import ProviderLimits
+from motionile.modules.publishing.providers.article_content import caption_with_disclosure
 from motionile.modules.publishing.scopes import DEFAULT_VARIANT, scopes_for
 
 PRIVACY_SETTINGS = ("privacy_level", "privacy_status")
@@ -54,8 +57,10 @@ class TargetCheck:
 
 
 def composed_caption(target: PublicationTarget, spec: PlatformSpec) -> str:
-    caption = target.caption or ""
-    if ContentKind(spec.content_kind) is ContentKind.ARTICLE or not target.hashtags:
+    if ContentKind(spec.content_kind) is ContentKind.ARTICLE:
+        return target.caption or ""
+    caption = caption_with_disclosure(target.caption, target.settings) or ""
+    if not target.hashtags:
         return caption
     tags = " ".join(f"#{tag}" for tag in target.hashtags)
     return f"{caption}\n\n{tags}" if caption else tags
@@ -150,6 +155,29 @@ def check_settings(target: PublicationTarget, spec: PlatformSpec, live: LiveLimi
     return issues
 
 
+def check_disclosure(target: PublicationTarget) -> list[Issue]:
+    method = target.ai_disclosure_method
+    if method == DisclosureMethod.CREATOR_IN_APP.value:
+        return [
+            Issue(
+                "disclosure_in_app",
+                "Label the post as AI-generated in the platform's app before you post it.",
+                "settings.aiDisclosure",
+                severity="warning",
+            )
+        ]
+    if not target.ai_disclosure_applied and labels_from_content_credentials(target.platform):
+        return [
+            Issue(
+                "disclosure_auto_label",
+                "The platform may still label this post as AI-generated from the video's content credentials.",
+                "settings.aiDisclosure",
+                severity="warning",
+            )
+        ]
+    return []
+
+
 def declared_privacy(limits: ProviderLimits) -> tuple[str, ...]:
     for key in DECLARED_PRIVACY_KEYS:
         value = limits.details.get(key)
@@ -202,6 +230,7 @@ def check_target(  # noqa: PLR0913
         *check_media(target, spec, media, live),
         *check_text(target, spec),
         *check_settings(target, spec, live),
+        *check_disclosure(target),
     ]
     return TargetCheck(target.id, Platform(target.platform), issues)
 

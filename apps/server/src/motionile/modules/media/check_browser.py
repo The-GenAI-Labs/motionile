@@ -8,6 +8,7 @@ from PIL import Image, ImageOps
 
 from motionile.core.config import Settings
 from motionile.engine.audio.narration_models import NarrationDocument
+from motionile.engine.render.media import RenderMedia
 from motionile.engine.render.models import Aspect, ValidationReport
 from motionile.engine.render.sandbox import PageSpec, RenderSandbox
 from motionile.engine.render.validate import validate_composition
@@ -39,15 +40,27 @@ class EngineCheckBrowser:
         self._sandbox = sandbox
 
     async def validate(
-        self, html: str, narration: NarrationDocument, aspects: Sequence[Aspect], seed: int
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[Aspect],
+        seed: int,
+        media: RenderMedia | None = None,
     ) -> ValidationReport:
-        return await validate_composition(self._sandbox, html, narration, aspects, seed=seed)
+        return await validate_composition(self._sandbox, html, narration, aspects, seed=seed, media=media)
 
-    async def capture(
-        self, html: str, narration: NarrationDocument, aspect: Aspect, seed: int, samples: Sequence[FrameSample]
+    async def capture(  # noqa: PLR0913, PLR0917
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspect: Aspect,
+        seed: int,
+        samples: Sequence[FrameSample],
+        media: RenderMedia | None = None,
     ) -> list[CapturedFrame]:
         frames: list[CapturedFrame] = []
-        async with self._sandbox.page(PageSpec(html=html, narration=narration, aspect=aspect, seed=seed)) as page:
+        spec = PageSpec(html=html, narration=narration, aspect=aspect, seed=seed, media=media)
+        async with self._sandbox.page(spec) as page:
             for sample in samples:
                 png = await page.capture_at(sample.time_ms)
                 scaled = await asyncio.to_thread(downscale_png, png)

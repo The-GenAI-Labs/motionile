@@ -20,6 +20,7 @@ from motionile.engine.audio.audio_validation import AudioRejectedError, Containe
 from motionile.engine.audio.narration import SceneAudio, assemble_narration
 from motionile.engine.audio.narration_models import NarrationDocument
 from motionile.engine.audio.providers.base import Transcriber
+from motionile.engine.brand.pronunciation import PronunciationPlan
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent
 from motionile.modules.audit import record as record_audit
 from motionile.modules.media.assets import AssetService, AssetSpec
@@ -195,6 +196,7 @@ class RenderCommands:
         *,
         padding_ms: int | None = None,
         job_id: UUID | None = None,
+        pronunciation: PronunciationPlan | None = None,
     ) -> NarrationDocument:
         del session
         try:
@@ -213,7 +215,13 @@ class RenderCommands:
                 destination = root / f"scene-{index}.wav"
                 audio.append(
                     await self._narrator.synthesized(
-                        user_id, voice, scene.scene_id, scene.text, destination, job_id=job_id
+                        user_id,
+                        voice,
+                        scene.scene_id,
+                        scene.text,
+                        destination,
+                        job_id=job_id,
+                        pronunciation=pronunciation,
                     )
                 )
             document = assemble_narration(audio, padding)

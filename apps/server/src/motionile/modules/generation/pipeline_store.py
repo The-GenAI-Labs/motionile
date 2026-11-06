@@ -8,6 +8,7 @@ from pydantic import JsonValue
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.clock import Clock
+from motionile.engine.ai.graphs.stages import STAGE_STATUS, Stage
 from motionile.engine.ai.job_options import JobOptions, JobStatus
 from motionile.engine.ai.ports import (
     CompositionIssue,
@@ -21,9 +22,11 @@ from motionile.engine.ai.ports import (
     StoryboardOrigin,
 )
 from motionile.engine.ai.scenes.models import SceneModule
-from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.storyboards import AnyStoryboard, read_storyboard
 from motionile.engine.audio.narration_models import NarrationDocument, NarrationScene, NarrationWord
+from motionile.engine.provenance import AiDisclosure
 from motionile.modules.credits import UsageEntry, record_usage
+from motionile.modules.generation.charging import CompletionFacts
 from motionile.modules.generation.event_payloads import sanitize_payload
 from motionile.modules.generation.exceptions import JobNotFoundError
 from motionile.modules.generation.job_events import JobEvents, JobMessage
@@ -31,7 +34,7 @@ from motionile.modules.generation.models import Job, Scene
 from motionile.modules.generation.models import Storyboard as StoryboardRow
 from motionile.modules.generation.pipeline_repository import PipelineStorage, SceneUpsert, SqlPipelineRepository
 from motionile.modules.generation.repository import NewJobEvent, NewStoryboard, sources_for
-from motionile.modules.generation.service import GenerationService
+from motionile.modules.generation.service import GenerationService, HoldResume
 from motionile.modules.generation.views import job_source
 
 type Transaction = Callable[[], AbstractAsyncContextManager[AsyncSession]]
@@ -40,6 +43,8 @@ MAX_VERSION_ATTEMPTS: Final = 5
 CHECKSUM_CHARS: Final = 16
 RENDER_USAGE_STAGE: Final = "render"
 RENDER_USAGE_PROVIDER: Final = "motionile"
+PLANNING_RESUME: Final[HoldResume] = "planning"
+VOICING_RESUME: Final[HoldResume] = "voicing"
 
 
 class SceneRowMissingError(LookupError):
@@ -65,9 +70,16 @@ def stored(row: StoryboardRow) -> StoredStoryboard:
     return StoredStoryboard(
         id=row.id,
         version=row.version,
-        content=Storyboard.model_validate(row.content),
+        content=read_storyboard(row.content),
         approved=row.approved_at is not None,
     )
+
+
+def resume_target(stage: str) -> HoldResume:
+    known = {item.value: item for item in Stage}.get(stage)
+    if known is not None and STAGE_STATUS[known] is JobStatus.PLANNING:
+        return PLANNING_RESUME
+    return VOICING_RESUME
 
 
 def narration_scene(scene: Scene, start_ms: int, duration_ms: int) -> NarrationScene:
@@ -156,7 +168,7 @@ class SqlPipelineStore:
         row = await repo.latest_approved_storyboard(job.parent_job_id)
         if row is None:
             return None
-        return ParentContext(job_id=job.parent_job_id, storyboard=Storyboard.model_validate(row.content))
+        return ParentContext(job_id=job.parent_job_id, storyboard=read_storyboard(row.content))
 
     async def transition(self, job_id: UUID, to: JobStatus, *, stage: str) -> bool:
         async with self._transaction() as session:
@@ -174,7 +186,9 @@ class SqlPipelineStore:
         message = JobMessage(id=None, type=event.type, stage=event.stage, payload=payload, at=self._clock.now())
         await self._events.publish(job_id, message)
 
-    async def save_storyboard(self, job_id: UUID, storyboard: Storyboard, origin: StoryboardOrigin) -> StoredStoryboard:
+    async def save_storyboard(
+        self, job_id: UUID, storyboard: AnyStoryboard, origin: StoryboardOrigin
+    ) -> StoredStoryboard:
         content: dict[str, Any] = storyboard.model_dump(mode="json", by_alias=True)
         async with self._transaction() as session:
             repo = self._repo(session)
@@ -206,7 +220,7 @@ class SqlPipelineStore:
             row = await repo.latest_approved_storyboard(job_id)
             if row is None:
                 raise StoryboardNotApprovedError
-            board = Storyboard.model_validate(row.content)
+            board = read_storyboard(row.content)
             planned = {scene.id: scene for scene in board.scenes}
             upserts = [
                 SceneUpsert(
@@ -229,7 +243,7 @@ class SqlPipelineStore:
             if row is None:
                 return None
             scenes = await repo.scenes_of(row.id)
-        return narration_from(scenes, len(Storyboard.model_validate(row.content).scenes))
+        return narration_from(scenes, len(read_storyboard(row.content).scenes))
 
     async def save_scene_module(
         self, job_id: UUID, module: SceneModule, kind: SceneAttemptKind, issues: Sequence[CompositionIssue]
@@ -278,14 +292,37 @@ class SqlPipelineStore:
         async with self._transaction() as session:
             await self._repo(session).attach_render(job_id, render_id)
 
+    async def hold(self, job_id: UUID, *, stage: str, review_id: UUID | None) -> bool:
+        async with self._transaction() as session:
+            return await self._service.hold_job(session, job_id, review_id=review_id, resume=resume_target(stage))
+
     async def fail(self, job_id: UUID, code: str, message: str) -> None:
         async with self._transaction() as session:
             await self._service.fail_job(session, job_id, code, message)
 
-    async def complete(self, job_id: UUID, *, final_duration_ms: int) -> None:
+    async def complete(
+        self,
+        job_id: UUID,
+        *,
+        final_duration_ms: int,
+        disclosure: AiDisclosure | None = None,
+        generated_images: int = 0,
+    ) -> None:
         async with self._transaction() as session:
             await self._record_render_usage(session, job_id)
-            await self._service.complete_job(session, job_id, final_duration_ms)
+            facts = CompletionFacts(
+                generated_images=generated_images,
+                brand_ms=await self._brand_ms(session, job_id),
+                ai_disclosure=disclosure,
+            )
+            await self._service.complete_job(session, job_id, final_duration_ms, outcome=facts)
+
+    async def _brand_ms(self, session: AsyncSession, job_id: UUID) -> int:
+        repo = self._repo(session)
+        job = await repo.get_for_pipeline(job_id)
+        if job is None or job.render_id is None:
+            return 0
+        return await repo.render_brand_ms(job.render_id)
 
     async def finish_cancellation(self, job_id: UUID) -> None:
         async with self._transaction() as session:

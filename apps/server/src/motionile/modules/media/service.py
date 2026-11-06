@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.engine.audio.narration_models import NarrationDocument
+from motionile.engine.brand.pronunciation import PronunciationPlan
 from motionile.modules.audit import AuditContext
 from motionile.modules.media.assets import AssetService
 from motionile.modules.media.delivery import MediaDelivery, MediaSessionGrant
@@ -115,9 +116,10 @@ class MediaService:
         *,
         padding_ms: int | None = None,
         job_id: UUID | None = None,
+        pronunciation: PronunciationPlan | None = None,
     ) -> NarrationDocument:
         return await self._render_commands().narrate(
-            session, user_id, scenes, voice, padding_ms=padding_ms, job_id=job_id
+            session, user_id, scenes, voice, padding_ms=padding_ms, job_id=job_id, pronunciation=pronunciation
         )
 
     async def selectable_music(self, session: AsyncSession) -> list[MusicTrackView]:

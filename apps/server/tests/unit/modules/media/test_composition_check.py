@@ -12,6 +12,7 @@ from tests.fakes.storage import InMemoryStorage
 from motionile.engine.audio.models import WordTiming
 from motionile.engine.audio.narration import SceneAudio, assemble_narration
 from motionile.engine.audio.narration_models import NarrationDocument
+from motionile.engine.render.media import RenderMedia
 from motionile.engine.render.models import (
     Aspect,
     NetworkViolationError,
@@ -26,16 +27,19 @@ from motionile.modules.media.composition_check import (
     CHECK_RESULT_NAME,
     CapturedFrame,
     CheckBrowser,
+    CheckMedia,
     CompositionCheckMismatchError,
     CompositionCheckRequest,
     CompositionCheckResult,
     CompositionCheckService,
     FrameSample,
+    check_render_id,
     composition_check_id,
     frame_samples,
     seed_for_check,
 )
 from motionile.modules.media.keys import composition_check_key
+from motionile.modules.media.pipeline.media_staging import MediaStagingError
 
 GOLDEN = Path(__file__).resolve().parents[3] / "fixtures" / "compositions" / "kinetic-typography"
 JOB = UUID("0199eb00-0000-7000-8000-0000000000e5")
@@ -77,18 +81,29 @@ class FakeBrowser:
         self.captured: list[tuple[Aspect, int]] = []
 
     async def validate(
-        self, html: str, narration: NarrationDocument, aspects: Sequence[Aspect], seed: int
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[Aspect],
+        seed: int,
+        media: RenderMedia | None = None,
     ) -> ValidationReport:
-        del narration, aspects
+        del narration, aspects, media
         self.validated.append((html, seed))
         if self.failure is not None:
             raise self.failure
         return ValidationReport(issues=self.issues)
 
-    async def capture(
-        self, html: str, narration: NarrationDocument, aspect: Aspect, seed: int, samples: Sequence[FrameSample]
+    async def capture(  # noqa: PLR0913, PLR0917
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspect: Aspect,
+        seed: int,
+        samples: Sequence[FrameSample],
+        media: RenderMedia | None = None,
     ) -> list[CapturedFrame]:
-        del html, narration
+        del html, narration, media
         self.captured.append((aspect, seed))
         if self.failure is not None:
             raise self.failure
@@ -309,3 +324,57 @@ async def test_a_request_that_does_not_match_its_check_id_is_refused() -> None:
         await checker.run(JOB, item.check_id)
 
     assert opener.opened == 0
+
+
+class RecordingStaging:
+    def __init__(self, failure: MediaStagingError | None = None) -> None:
+        self.failure = failure
+        self.calls: list[tuple[str, UUID | None]] = []
+
+    @asynccontextmanager
+    async def __call__(self, check_id: str, request: CompositionCheckRequest) -> AsyncGenerator[RenderMedia | None]:
+        self.calls.append((check_id, request.media.owner_id if request.media is not None else None))
+        if self.failure is not None:
+            raise self.failure
+        yield None
+
+
+def media_request() -> CompositionCheckRequest:
+    return request().model_copy(update={"media": CheckMedia(owner_id=JOB, credits=("Photo by Ada on Pexels",))})
+
+
+def test_media_changes_the_check_id_and_the_render_id_comes_from_it() -> None:
+    plain_id = request().check_id
+    media_id = media_request().check_id
+
+    assert plain_id != media_id
+    assert check_render_id(media_id).hex == media_id[:32]
+
+
+async def test_checks_with_media_stage_it_for_the_owner_before_the_browser_opens() -> None:
+    storage = InMemoryStorage()
+    item = media_request()
+    check_id = await stage(storage, item)
+    staging = RecordingStaging()
+    browser = FakeBrowser()
+    checker = CompositionCheckService(storage, Opener(browser), timeout_seconds=30.0, stage_media=staging)
+
+    result = await checker.run(JOB, check_id)
+
+    assert staging.calls == [(check_id, JOB)]
+    assert result.report.valid
+    assert browser.validated
+
+
+async def test_a_staging_failure_is_a_blocking_page_error_instead_of_a_crash() -> None:
+    storage = InMemoryStorage()
+    check_id = await stage(storage, media_request())
+    staging = RecordingStaging(MediaStagingError("Media asset 1 is not available to this render"))
+    browser = FakeBrowser()
+    checker = CompositionCheckService(storage, Opener(browser), timeout_seconds=30.0, stage_media=staging)
+
+    result = await checker.run(JOB, check_id)
+
+    assert not result.report.valid
+    assert [issue.code for issue in result.report.errors] == [RenderIssueCode.PAGE_ERROR.value]
+    assert not browser.validated

@@ -10,6 +10,7 @@ from motionile.core.config import VoicesSettings
 from motionile.core.db import after_commit
 from motionile.core.ids import new_id
 from motionile.engine.audio.voice_clone import generate_consent_sentence
+from motionile.engine.safety import SubjectType
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent
 from motionile.modules.audit import record as record_audit
 from motionile.modules.credits import CreditsService, ReserveCommand
@@ -44,7 +45,7 @@ from motionile.modules.voices.exceptions import (
     TooManySamplesError,
     VoiceQuotaExceededError,
 )
-from motionile.modules.voices.ports import Transaction
+from motionile.modules.voices.ports import AudioScreen, Transaction
 from motionile.modules.voices.repository import NewClonedVoice, StoreFactory, VoiceStore
 from motionile.modules.voices.reservations import RESERVATION_REF_TYPE, reservation_key
 from motionile.modules.voices.runtime import RuntimeSettings
@@ -79,6 +80,7 @@ class CloneService:
         runtime: RuntimeSettings,
         enqueue: EnqueueClone,
         provider: str,
+        screen: AudioScreen,
     ) -> None:
         self._transaction = transaction
         self._store_factory = store_factory
@@ -91,6 +93,7 @@ class CloneService:
         self._runtime = runtime
         self._enqueue = enqueue
         self._provider = provider
+        self._screen = screen
 
     async def start(self, user_id: UUID, statement_version: str, context: AuditContext) -> CloneStartView:
         async with self._transaction() as session:
@@ -127,6 +130,7 @@ class CloneService:
 
     async def replace_consent_recording(self, user_id: UUID, attempt_id: UUID, data: bytes) -> CloneAttemptView:
         await self._attempt(user_id, attempt_id)
+        await self._screen.screen_audio(user_id, SubjectType.CONSENT_RECORDING, data)
         processed = await self._processor.process(data, consent_limits(self._settings))
         async with self._attempts.locked(attempt_id):
             attempt = await self._attempt(user_id, attempt_id)
@@ -143,6 +147,7 @@ class CloneService:
 
     async def add_sample(self, user_id: UUID, attempt_id: UUID, data: bytes) -> CloneAttemptView:
         await self._attempt(user_id, attempt_id)
+        await self._screen.screen_audio(user_id, SubjectType.VOICE_SAMPLE, data)
         processed = await self._processor.process(data, sample_limits(self._settings))
         async with self._attempts.locked(attempt_id):
             attempt = await self._attempt(user_id, attempt_id)

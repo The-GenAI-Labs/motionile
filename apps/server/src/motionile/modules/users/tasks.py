@@ -5,6 +5,7 @@ from collections.abc import AsyncIterable
 from datetime import datetime, timedelta
 from uuid import UUID
 
+import structlog
 from sqlalchemy import Select, delete, exists, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +19,8 @@ from motionile.modules.users.events import UserPurged
 from motionile.modules.users.exporters import registry
 from motionile.modules.users.models import User, UserContact, UserPreference
 from motionile.modules.users.purge import purge_registry
+
+logger = structlog.get_logger(__name__)
 
 
 @task(name="users.export", queue=Queue.DEFAULT)
@@ -107,7 +110,16 @@ async def delete_or_anonymize(session: AsyncSession, user: User) -> bool:
     return True
 
 
+async def finish_purge(session: AsyncSession, user: User, *, held: bool) -> bool:
+    if held:
+        logger.info("users.purge_held", user_id=str(user.id))
+        await anonymize(session, user)
+        return False
+    return await delete_or_anonymize(session, user)
+
+
 async def purge_user(resources: Resources, session: AsyncSession, user: User) -> bool:
+    held = await purge_registry.held(session, user.id, resources.clock.now())
     await resources.storage.delete_prefix(f"avatars/{user.id}/")
     await resources.storage.delete_prefix(f"exports/{user.id}/")
     await purge_registry.run(resources, session, user.id)
@@ -115,7 +127,7 @@ async def purge_user(resources: Resources, session: AsyncSession, user: User) ->
         select(UserContact.value).where(UserContact.user_id == user.id, UserContact.kind == "email")
     )
     await forget_addresses(session, [str(email) for email in emails])
-    deleted = await delete_or_anonymize(session, user)
+    deleted = await finish_purge(session, user, held=held)
     resources.events.publish_after_commit(session, UserPurged(user_id=user.id))
     return deleted
 

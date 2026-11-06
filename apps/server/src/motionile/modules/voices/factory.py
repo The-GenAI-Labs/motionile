@@ -18,6 +18,7 @@ from motionile.modules.voices.preview import PreviewGenerator
 from motionile.modules.voices.repository import SqlVoiceRepository
 from motionile.modules.voices.runner import CloneRunner
 from motionile.modules.voices.runtime import PlatformRuntimeSettings
+from motionile.modules.voices.screening import RegistryAudioScreen
 from motionile.modules.voices.service import VoicesService
 
 CLONED_PROVIDER = "elevenlabs"
@@ -74,6 +75,7 @@ def build_clone_service(resources: Resources, enqueue: EnqueueClone) -> CloneSer
         runtime=PlatformRuntimeSettings(resources.redis_store),
         enqueue=enqueue,
         provider=cloned_provider(resources),
+        screen=RegistryAudioScreen(resources),
     )
 
 
@@ -91,6 +93,7 @@ def build_clone_runner(resources: Resources, transcriber: Transcriber | None = N
         credit_service=CreditsService(resources.clock, settings.billing),
         settings=settings.voices,
         clock=resources.clock,
+        screen=RegistryAudioScreen(resources),
     )
 
 

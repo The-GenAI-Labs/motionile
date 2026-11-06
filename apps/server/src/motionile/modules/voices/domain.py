@@ -29,6 +29,7 @@ class VoiceFailureCode(StrEnum):
     ATTEMPT_EXPIRED = "attempt_expired"
     CLONE_STALLED = "clone_stalled"
     CREDIT_RESERVATION_EXPIRED = "credit_reservation_expired"
+    CONTENT_REFUSED = "content_refused"
 
 
 STALLED_CLONE_AGE = timedelta(hours=2)

@@ -14,10 +14,11 @@ from motionile.core.errors import ConflictError, NotFoundError, UnauthorizedErro
 from motionile.core.ids import new_id
 from motionile.core.resources import Resources
 from motionile.core.security.identifiers import Identifier, normalize_identifier
+from motionile.engine.safety import SubjectType
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent, record
 from motionile.modules.notifications import Notification, enqueue_notification, suppressed_addresses
 from motionile.modules.platform import PlatformService
-from motionile.modules.users.avatar import process_avatar
+from motionile.modules.users.avatar import process_avatar, sniff_media_type
 from motionile.modules.users.consents import consent_service_for
 from motionile.modules.users.events import UserDeletionRequested, UserSuspended
 from motionile.modules.users.models import User, UserContact, UserPreference
@@ -33,6 +34,7 @@ from motionile.modules.users.schemas import (
     UserProfileResponse,
     UserProfileUpdateRequest,
 )
+from motionile.modules.users.screening import UploadToScreen, content_screening
 
 if TYPE_CHECKING:
     from motionile.modules.auth import OtpService
@@ -195,6 +197,10 @@ class UsersService:
 
     async def set_avatar(self, user_id: UUID, source: bytes) -> AvatarResponse:
         resources = self.require_resources()
+        await content_screening.screen_upload(
+            resources,
+            UploadToScreen(SubjectType.AVATAR, user_id, source, sniff_media_type(source), is_image=True),
+        )
         user = await self.get(user_id, lock=True)
         configured = await PlatformService(self.session, resources.redis_store).setting_value(
             "uploads.avatar_max_bytes"

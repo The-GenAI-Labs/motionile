@@ -207,6 +207,7 @@ RESUME_BY_RUN: Final = "run"
 RESUME_BY_CHECKPOINT: Final = "checkpoint"
 HOLD_SOURCES = frozenset({JobStatus.PLANNING, JobStatus.GENERATING})
 EDIT_TEXT_SEPARATOR: Final = "\n"
+ADMISSION_TEXT_SEPARATOR: Final = "\n\n"
 
 type HoldResume = Literal["planning", "voicing"]
 
@@ -383,6 +384,13 @@ def edit_claim_inputs(query: str, options: JobOptions, previous: AnyStoryboard, 
     return ClaimInputs(user_text=corpus, chunks=chunks, web=web, quotes=quotes)
 
 
+def admission_text(query: str | None, options: JobOptions) -> str | None:
+    parts = [query] if query is not None else []
+    if options.format_fields is not None:
+        parts.append(fields_text(options.format_fields))
+    return ADMISSION_TEXT_SEPARATOR.join(parts) if parts else None
+
+
 def uploaded_asset_ids(storyboard: AnyStoryboard) -> list[UUID]:
     if not isinstance(storyboard, StoryboardV3):
         return []
@@ -428,6 +436,7 @@ class GenerationService:
 
     async def estimate(self, session: AsyncSession, user_id: UUID, request: EstimateRequest) -> EstimateView:
         options = await self._deps.options.resolve(session, user_id, OptionInputs.from_request(request.options))
+        await self._screen_fields(user_id, options)
         parameters = await self._deps.settings.charging(session)
         amount = estimate_for(parameters, options)
         wallet = await self._deps.credits.wallet(session, user_id)
@@ -489,7 +498,9 @@ class GenerationService:
     async def _quoted_options(self, session: AsyncSession, user_id: UUID, request: QuoteRequest) -> JobOptions:
         resolver = self._deps.options
         if isinstance(request, CreateQuoteRequest):
-            return await resolver.resolve(session, user_id, OptionInputs.from_request(request.options))
+            options = await resolver.resolve(session, user_id, OptionInputs.from_request(request.options))
+            await self._screen_fields(user_id, options)
+            return options
         if isinstance(request, CustomQuoteRequest):
             quoted = request.options
             inputs = OptionInputs(
@@ -573,9 +584,10 @@ class GenerationService:
             session, user_id, OptionInputs.from_request(request.options, preview=preview)
         )
         job_id = new_id()
+        text = admission_text(query if source == "query" else None, options)
         verdict = None
-        if source == "query":
-            verdict = await self._screen(TextSubject(SubjectType.QUERY, query, user_id, subject_id=job_id))
+        if text is not None:
+            verdict = await self._screen(TextSubject(SubjectType.QUERY, text, user_id, subject_id=job_id))
         draft = JobDraft(
             user_id,
             source,
@@ -741,6 +753,11 @@ class GenerationService:
         if verdict.blocked:
             raise_for_verdict(verdict)
         return verdict
+
+    async def _screen_fields(self, user_id: UUID, options: JobOptions) -> None:
+        text = admission_text(None, options)
+        if text is not None:
+            await self._screen(TextSubject(SubjectType.QUERY, text, user_id))
 
     async def _screen_awaiting(self, subject: TextSubject) -> None:
         verdict = await self._screen(subject)

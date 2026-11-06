@@ -156,32 +156,31 @@ class Harness:
             brands=self.brands,
             clock=self.clock,
         )
-        self.service = GenerationService(
-            GenerationDeps(
-                credits=self.credits,
-                deletion=self.deletion,
-                settings=self.runtime,
-                options=self.resolver,
-                topics=self.topics,
-                edit_guard=self.guard,
-                renders=self.renders,
-                checkpoints=self.checkpoints,
-                clock=self.clock,
-                events=self.events,
-                dispatch=JobDispatch(run=self.dispatch.run, resume=self.dispatch.resume),
-                store_factory=self.world.factory,
-                audit=self.audit,
-                context_factory=self.context.factory,
-                feedback_factory=self.feedback.factory,
-                on_completed=lambda _session, job_id: self.completed.append(job_id),
-                settlement=self.settlement,
-                submission_guard=self.guard,
-                preflight=self.preflight,
-                admission=self.admission,
-                safety=self.safety,
-                uploads=self.uploads,
-            )
+        self.deps = GenerationDeps(
+            credits=self.credits,
+            deletion=self.deletion,
+            settings=self.runtime,
+            options=self.resolver,
+            topics=self.topics,
+            edit_guard=self.guard,
+            renders=self.renders,
+            checkpoints=self.checkpoints,
+            clock=self.clock,
+            events=self.events,
+            dispatch=JobDispatch(run=self.dispatch.run, resume=self.dispatch.resume),
+            store_factory=self.world.factory,
+            audit=self.audit,
+            context_factory=self.context.factory,
+            feedback_factory=self.feedback.factory,
+            on_completed=lambda _session, job_id: self.completed.append(job_id),
+            settlement=self.settlement,
+            submission_guard=self.guard,
+            preflight=self.preflight,
+            admission=self.admission,
+            safety=self.safety,
+            uploads=self.uploads,
         )
+        self.service = GenerationService(self.deps)
         self.counter = 0
         self.open_transactions = 0
         self.guard.open_transactions = lambda: self.open_transactions

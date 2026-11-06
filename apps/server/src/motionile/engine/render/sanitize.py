@@ -23,7 +23,14 @@ from motionile.engine.render.sanitize_css import (
 )
 from motionile.engine.render.sanitize_html import is_comment, local_name, serialize_document
 from motionile.engine.render.sanitize_script import count_composition_calls, screen_script
-from motionile.engine.render.sanitize_urls import UrlVerdict, check_url, is_runtime_url, snippet, split_srcset
+from motionile.engine.render.sanitize_urls import (
+    UrlVerdict,
+    check_url,
+    is_runtime_url,
+    runtime_version_of_url,
+    snippet,
+    split_srcset,
+)
 
 MAX_HTML_BYTES = 1_048_576
 MAX_DATA_URI_BYTES = 2_097_152
@@ -105,6 +112,11 @@ class SanitizeResult:
     findings: tuple[ValidationIssue, ...]
     composition_calls: int = 0
     scene_ids: tuple[str, ...] = ()
+    runtime_versions: tuple[str, ...] = ()
+
+    @property
+    def runtime_version(self) -> str | None:
+        return self.runtime_versions[0] if len(self.runtime_versions) == 1 else None
 
     @property
     def errors(self) -> tuple[ValidationIssue, ...]:
@@ -133,6 +145,7 @@ class SanitizeRun:
     data_bytes: int = 0
     composition_calls: int = 0
     scene_ids: list[str] = field(default_factory=list[str])
+    runtime_versions: list[str] = field(default_factory=list[str])
 
     def add(
         self,
@@ -256,6 +269,9 @@ def require_runtime_source(run: SanitizeRun, value: str, attribute: str, selecto
     if not judge_attribute_url(run, value, attribute, selector):
         return False
     if is_runtime_url(value):
+        version = runtime_version_of_url(value)
+        if version is not None and version.value not in run.runtime_versions:
+            run.runtime_versions.append(version.value)
         return True
     run.add(
         IssueCode.FORBIDDEN_URL,
@@ -462,6 +478,14 @@ def sanitize_once(html: str, scene_ids: Sequence[str] | None) -> tuple[SanitizeR
             None,
             {"limit": MAX_DATA_URI_BYTES, "bytes": run.data_bytes},
         )
+    if len(run.runtime_versions) > 1:
+        run.add(
+            IssueCode.FORBIDDEN_URL,
+            f"The composition mixes runtime versions {', '.join(run.runtime_versions)}; load every runtime "
+            "script and stylesheet from one version",
+            None,
+            {"versions": json_list(run.runtime_versions)},
+        )
     if run.composition_calls > 1:
         run.add(
             IssueCode.COMPOSITION_MULTIPLE,
@@ -488,4 +512,5 @@ def sanitize_composition(html: str, *, scene_ids: Sequence[str] | None = None) -
         findings=tuple(findings),
         composition_calls=run.composition_calls,
         scene_ids=tuple(run.scene_ids),
+        runtime_versions=tuple(run.runtime_versions),
     )

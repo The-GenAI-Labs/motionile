@@ -100,6 +100,17 @@
     enumerable: true,
   });
 
+  ["brand", "media"].forEach((name) => {
+    if (Object.hasOwn(config, name)) {
+      Object.defineProperty(window, `__${name}`, {
+        value: deepFreeze(config[name]),
+        configurable: false,
+        writable: false,
+        enumerable: true,
+      });
+    }
+  });
+
   Object.defineProperty(Math, "random", {
     value: seededRandom(config.seed),
     configurable: false,
@@ -164,6 +175,10 @@
     }
     seekAnimations(timeMs);
     seekMarkup(timeMs);
+    const seekMedia = window.__mo_seekMedia;
+    if (typeof seekMedia === "function") {
+      return Promise.resolve(seekMedia(timeMs)).then(() => violations.length);
+    }
     return violations.length;
   };
 

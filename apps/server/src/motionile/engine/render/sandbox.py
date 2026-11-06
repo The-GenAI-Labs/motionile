@@ -28,6 +28,7 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from motionile.engine.audio.narration_models import NarrationDocument
+from motionile.engine.render.media import RenderMedia, RenderMediaError, is_asset_url, parse_asset_url
 from motionile.engine.render.models import (
     Aspect,
     BrowserCrashError,
@@ -41,8 +42,8 @@ from motionile.engine.render.reaper import PROCESS_MARKER_FLAG, ProcessReaper, S
 from motionile.engine.render.runtime import (
     COMPOSITION_URL,
     RUNTIME_ORIGIN,
-    RuntimeBundle,
-    load_runtime_bundle,
+    RuntimeAssetSource,
+    load_runtime_catalog,
 )
 
 EPOCH_MS = 1_700_000_000_000
@@ -164,11 +165,14 @@ def load_browser_expression(name: str) -> str:
 
 
 def init_script_source(spec: "PageSpec") -> str:
-    configuration = {
+    configuration: dict[str, Any] = {
         "aspect": spec.aspect.value,
         "seed": spec.seed,
         "narration": spec.narration.window_payload(),
     }
+    if spec.media is not None:
+        configuration["brand"] = spec.media.brand_payload()
+        configuration["media"] = spec.media.media_payload()
     return f"window.__motionileConfig = {json.dumps(configuration)};\n{load_browser_expression('sandbox_init.js')};"
 
 
@@ -180,6 +184,7 @@ class PageSpec:
     seed: int
     language: str = "en-US"
     fps: int | None = None
+    media: RenderMedia | None = None
 
 
 @dataclass(frozen=True)
@@ -191,12 +196,38 @@ class SceneInfo:
 
 
 @dataclass(frozen=True)
+class UnknownAsset:
+    scene_id: str
+    asset_id: str
+    kind: str
+
+
+@dataclass(frozen=True)
 class CompositionInfo:
     duration_ms: int
     timeline_duration_ms: int
     aspects: tuple[str, ...]
     scenes: tuple[SceneInfo, ...]
     scene_elements: tuple[str, ...]
+    runtime: str | None = None
+    unknown_assets: tuple[UnknownAsset, ...] = ()
+
+
+def parse_unknown_assets(composition: Mapping[str, Any]) -> tuple[UnknownAsset, ...]:
+    media = composition.get("media")
+    if not isinstance(media, Mapping):
+        return ()
+    unknown = cast("Mapping[str, Any]", media).get("unknown")
+    if not isinstance(unknown, list):
+        return ()
+    return tuple(
+        UnknownAsset(
+            scene_id=str(item.get("sceneId", "")),
+            asset_id=str(item.get("assetId", "")),
+            kind=str(item.get("kind", "")),
+        )
+        for item in cast("list[Mapping[str, Any]]", unknown)[:MAX_REPORTED_ERRORS]
+    )
 
 
 def parse_composition_info(payload: Mapping[str, Any]) -> CompositionInfo:
@@ -216,6 +247,8 @@ def parse_composition_info(payload: Mapping[str, Any]) -> CompositionInfo:
         aspects=tuple(str(aspect) for aspect in cast("list[str]", composition["aspects"])),
         scenes=scenes,
         scene_elements=tuple(str(item) for item in cast("list[str]", payload["sceneElements"])),
+        runtime=None if composition.get("runtime") is None else str(composition["runtime"]),
+        unknown_assets=parse_unknown_assets(composition),
     )
 
 
@@ -309,6 +342,33 @@ class SandboxPage:
     async def _fulfill_document(self, route: Route) -> None:
         await route.fulfill(status=200, headers=dict(DOCUMENT_HEADERS), body=self._spec.html.encode("utf-8"))
 
+    async def _fulfill_media(self, route: Route, method: str, url: str) -> None:
+        media = self._spec.media
+        request = parse_asset_url(url)
+        served = None
+        if media is not None and request is not None:
+            try:
+                served = await media.serve(request)
+            except RenderMediaError as error:
+                self.record_error(error.message)
+        if served is None:
+            self.record_violation(f"asset {method} {url[:200]} is not staged for this render")
+            await route.fulfill(status=404, headers={"Content-Type": "text/plain"}, body="not staged")
+            return
+        await route.fulfill(status=200, headers=served.headers, body=b"" if method == "HEAD" else served.body)
+
+    async def _fulfill_served(self, route: Route, method: str, url: str) -> bool:
+        if method not in {"GET", "HEAD"}:
+            return False
+        asset = self._runtime.asset_for_url(url)
+        if asset is not None:
+            await route.fulfill(status=200, headers=asset.headers, body=b"" if method == "HEAD" else asset.body)
+            return True
+        if is_asset_url(url):
+            await self._fulfill_media(route, method, url)
+            return True
+        return False
+
     async def handle_route(self, route: Route) -> None:
         request = route.request
         url = request.url
@@ -316,10 +376,7 @@ class SandboxPage:
             if url == COMPOSITION_URL and request.method == "GET":
                 await self._fulfill_document(route)
                 return
-            asset = self._runtime.asset_for_url(url)
-            if asset is not None and request.method in {"GET", "HEAD"}:
-                body = b"" if request.method == "HEAD" else asset.body
-                await route.fulfill(status=200, headers=asset.headers, body=body)
+            if await self._fulfill_served(route, request.method, url):
                 return
             if is_runtime_origin(url) and request.method == "OPTIONS":
                 await route.fulfill(status=204, headers=dict(CORS_PREFLIGHT_HEADERS))
@@ -607,13 +664,13 @@ class RenderSandbox:
         self,
         config: RenderEngineConfig,
         *,
-        runtime: RuntimeBundle | None = None,
+        runtime: RuntimeAssetSource | None = None,
         process_marker: str | None = None,
         reaper: ProcessReaper | None = None,
     ) -> None:
         self.config = config
         self.reaper = reaper or SystemProcessReaper()
-        self.runtime = runtime or load_runtime_bundle()
+        self.runtime = runtime or load_runtime_catalog()
         self.process_marker = process_marker or uuid.uuid4().hex
         self._playwright: Playwright | None = None
         self._browser: Browser | None = None

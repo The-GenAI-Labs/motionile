@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Branded media</title>
+    <link rel="stylesheet" href="https://runtime.motionile.local/v1.1/base.css" />
+    <style>
+      .mo-s-lake .panel {
+        position: absolute;
+        left: var(--mo-safe-left);
+        right: var(--mo-safe-right);
+        bottom: var(--mo-safe-bottom);
+        padding: calc(var(--mo-unit) * 3);
+        background: var(--mo-surface);
+        border-radius: calc(var(--mo-unit) * 2);
+      }
+      .mo-s-waves .frame {
+        width: 70%;
+        height: 60%;
+        border-radius: calc(var(--mo-unit) * 2);
+        overflow: hidden;
+      }
+      .mo-s-waves .label {
+        margin-top: calc(var(--mo-unit) * 3);
+      }
+    </style>
+    <script src="https://runtime.motionile.local/v1.1/gsap/gsap.min.js"></script>
+    <script src="https://runtime.motionile.local/v1.1/motionile.js"></script>
+  </head>
+  <body>
+    <main class="mo-stage">
+      <section class="mo-scene mo-brand-scene" data-scene="brand-intro"></section>
+      <section class="mo-scene mo-s-lake" data-scene="lake">
+        <div class="panel"><h1 class="mo-title" id="lake-title">Calm by design</h1></div>
+      </section>
+      <section class="mo-scene mo-center mo-s-waves" data-scene="waves">
+        <div class="frame" id="waves-frame"></div>
+        <p class="mo-body label" id="waves-label">Frames, not video</p>
+      </section>
+      <section class="mo-scene mo-brand-scene" data-scene="brand-outro"></section>
+    </main>
+    <script>
+      Motionile.composition({
+        aspects: ["16:9", "9:16", "1:1"],
+        scenes: [
+          {
+            id: "brand-intro",
+            build(ctx) {
+              Motionile.templates.logoReveal(ctx);
+            },
+          },
+          {
+            id: "lake",
+            build(ctx) {
+              ctx.root.prepend(ctx.image("0199eb00-0000-7000-8000-0000000000b1"));
+              ctx.timeline.from("#lake-title", { opacity: 0, y: 32, duration: 0.6 }, ctx.at("headline"));
+            },
+          },
+          {
+            id: "waves",
+            build(ctx) {
+              const clip = ctx.sequence("0199eb00-0000-7000-8000-0000000000b2", { start: 0.2, loop: true });
+              document.getElementById("waves-frame").append(clip);
+              ctx.timeline.from("#waves-label", { opacity: 0, duration: 0.5 }, 0.3);
+            },
+          },
+          {
+            id: "brand-outro",
+            build(ctx) {
+              Motionile.templates.endCard(ctx);
+            },
+          },
+        ],
+      });
+    </script>
+  </body>
+</html>

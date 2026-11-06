@@ -1,23 +1,63 @@
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from functools import lru_cache
 from importlib import resources
+from importlib.resources.abc import Traversable
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Protocol, cast
 from urllib.parse import urlsplit
 
 from motionile.engine.render.models import RenderEngineError
-from motionile.engine.render.runtime.manifest import MANIFEST_NAME, RUNTIME_VERSION, sha256_hex
+from motionile.engine.render.runtime.manifest import (
+    MANIFEST_NAME,
+    RUNTIME_V1_1,
+    RUNTIME_VERSION,
+    V1_1_DIRECTORY,
+    sha256_hex,
+)
 
 RUNTIME_ORIGIN = "https://runtime.motionile.local"
 RUNTIME_HOST = "runtime.motionile.local"
 RUNTIME_BASE_PATH = f"/{RUNTIME_VERSION}/"
 RUNTIME_BASE_URL = f"{RUNTIME_ORIGIN}{RUNTIME_BASE_PATH}"
+RUNTIME_V1_1_BASE_PATH = f"/{RUNTIME_V1_1}/"
+RUNTIME_V1_1_BASE_URL = f"{RUNTIME_ORIGIN}{RUNTIME_V1_1_BASE_PATH}"
+ASSET_BASE_PATH = "/assets/"
+ASSET_BASE_URL = f"{RUNTIME_ORIGIN}{ASSET_BASE_PATH}"
 COMPOSITION_PATH = "/composition.html"
 COMPOSITION_URL = f"{RUNTIME_ORIGIN}{COMPOSITION_PATH}"
 FONT_EXTENSION = ".woff2"
 CACHE_CONTROL = "public, max-age=31536000, immutable"
+
+
+class RuntimeVersion(StrEnum):
+    V1 = RUNTIME_VERSION
+    V1_1 = RUNTIME_V1_1
+
+    @property
+    def base_path(self) -> str:
+        return f"/{self.value}/"
+
+    @property
+    def base_url(self) -> str:
+        return f"{RUNTIME_ORIGIN}{self.base_path}"
+
+    @property
+    def contract(self) -> str:
+        return f"runtime@{self.value.removeprefix('v')}"
+
+    @property
+    def directory(self) -> str:
+        return RUNTIME_VERSION if self is RuntimeVersion.V1 else V1_1_DIRECTORY
+
+    @property
+    def sources_from_package_root(self) -> bool:
+        return self is not RuntimeVersion.V1
+
+
+RUNTIME_BASE_PATHS: tuple[str, ...] = tuple(version.base_path for version in RuntimeVersion)
 
 
 class RuntimeBundleError(RenderEngineError):
@@ -43,14 +83,37 @@ class RuntimeAsset:
         }
 
 
+class RuntimeAssetSource(Protocol):
+    def asset_for_url(self, url: str) -> RuntimeAsset | None: ...
+
+
+def is_runtime_authority(url: str) -> bool:
+    parts = urlsplit(url)
+    try:
+        port = parts.port
+    except ValueError:
+        return False
+    return parts.scheme == "https" and parts.hostname == RUNTIME_HOST and port in (None, 443)
+
+
 class RuntimeBundle:
-    def __init__(self, assets: Mapping[str, RuntimeAsset], manifest: Mapping[str, Any]) -> None:
+    def __init__(
+        self,
+        assets: Mapping[str, RuntimeAsset],
+        manifest: Mapping[str, Any],
+        version: RuntimeVersion = RuntimeVersion.V1,
+    ) -> None:
         self._assets = dict(assets)
         self.manifest = dict(manifest)
+        self._version = version
 
     @property
     def version(self) -> str:
-        return RUNTIME_VERSION
+        return self._version.value
+
+    @property
+    def runtime_version(self) -> RuntimeVersion:
+        return self._version
 
     @property
     def paths(self) -> tuple[str, ...]:
@@ -60,12 +123,13 @@ class RuntimeBundle:
         return self._assets.get(path)
 
     def asset_for_url(self, url: str) -> RuntimeAsset | None:
-        parts = urlsplit(url)
-        if parts.scheme != "https" or parts.hostname != RUNTIME_HOST or parts.port not in (None, 443):
+        if not is_runtime_authority(url):
             return None
-        if not parts.path.startswith(RUNTIME_BASE_PATH):
+        path = urlsplit(url).path
+        base = self._version.base_path
+        if not path.startswith(base):
             return None
-        return self._assets.get(parts.path.removeprefix(RUNTIME_BASE_PATH))
+        return self._assets.get(path.removeprefix(base))
 
     def font_assets(self) -> tuple[RuntimeAsset, ...]:
         return tuple(asset for asset in self._assets.values() if asset.path.endswith(FONT_EXTENSION))
@@ -80,16 +144,43 @@ class RuntimeBundle:
         return tuple(written)
 
 
-def read_manifest() -> Mapping[str, Any]:
-    root = resources.files(__name__).joinpath(RUNTIME_VERSION)
-    raw = json.loads(root.joinpath(MANIFEST_NAME).read_text(encoding="utf-8"))
+class RuntimeCatalog:
+    def __init__(self, bundles: Mapping[RuntimeVersion, RuntimeBundle]) -> None:
+        self._bundles = dict(bundles)
+
+    @property
+    def versions(self) -> tuple[RuntimeVersion, ...]:
+        return tuple(self._bundles)
+
+    def bundle(self, version: RuntimeVersion) -> RuntimeBundle:
+        return self._bundles[version]
+
+    def asset_for_url(self, url: str) -> RuntimeAsset | None:
+        for bundle in self._bundles.values():
+            asset = bundle.asset_for_url(url)
+            if asset is not None:
+                return asset
+        return None
+
+
+def version_root(version: RuntimeVersion) -> Traversable:
+    return resources.files(__name__).joinpath(version.directory)
+
+
+def source_root(version: RuntimeVersion) -> Traversable:
+    package = resources.files(__name__)
+    return package if version.sources_from_package_root else package.joinpath(version.directory)
+
+
+def read_manifest(version: RuntimeVersion = RuntimeVersion.V1) -> Mapping[str, Any]:
+    raw = json.loads(version_root(version).joinpath(MANIFEST_NAME).read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise RuntimeBundleError("The runtime manifest is not an object")
     return cast("Mapping[str, Any]", raw)
 
 
-def load_assets(manifest: Mapping[str, Any]) -> dict[str, RuntimeAsset]:
-    root = resources.files(__name__).joinpath(RUNTIME_VERSION)
+def load_assets(manifest: Mapping[str, Any], version: RuntimeVersion = RuntimeVersion.V1) -> dict[str, RuntimeAsset]:
+    root = source_root(version)
     assets: dict[str, RuntimeAsset] = {}
     for entry in cast("list[Mapping[str, Any]]", manifest["files"]):
         path = str(entry["path"])
@@ -101,7 +192,21 @@ def load_assets(manifest: Mapping[str, Any]) -> dict[str, RuntimeAsset]:
     return assets
 
 
+@lru_cache(maxsize=len(RuntimeVersion))
+def load_runtime_bundle(version: RuntimeVersion = RuntimeVersion.V1) -> RuntimeBundle:
+    manifest = read_manifest(version)
+    if manifest.get("runtime") != version.value:
+        raise RuntimeBundleError(f"The {version.value} manifest describes another runtime")
+    return RuntimeBundle(load_assets(manifest, version), manifest, version)
+
+
 @lru_cache(maxsize=1)
-def load_runtime_bundle() -> RuntimeBundle:
-    manifest = read_manifest()
-    return RuntimeBundle(load_assets(manifest), manifest)
+def load_runtime_catalog() -> RuntimeCatalog:
+    return RuntimeCatalog({version: load_runtime_bundle(version) for version in RuntimeVersion})
+
+
+def runtime_version_of_path(path: str) -> RuntimeVersion | None:
+    for version in RuntimeVersion:
+        if path.startswith(version.base_path):
+            return version
+    return None

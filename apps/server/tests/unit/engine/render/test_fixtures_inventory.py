@@ -40,10 +40,27 @@ MALICIOUS_TECHNIQUES = (
 )
 
 
+V1_1_GOLDEN_NAMES = ("branded-media",)
+V1_1_DIRECTORY = "v1_1"
+
+
 def test_exactly_the_documented_golden_compositions_exist() -> None:
     names = {path.name for path in (FIXTURES / "compositions").iterdir() if path.is_dir()}
 
-    assert names == set(GOLDEN_NAMES)
+    assert names == {*GOLDEN_NAMES, V1_1_DIRECTORY}
+
+
+def test_exactly_the_documented_v1_1_golden_compositions_exist() -> None:
+    root = FIXTURES / "compositions" / V1_1_DIRECTORY
+
+    assert {path.name for path in root.iterdir() if path.is_dir()} == set(V1_1_GOLDEN_NAMES)
+    for name in V1_1_GOLDEN_NAMES:
+        html = (root / name / "composition.html").read_text(encoding="utf-8")
+        narration = json.loads((root / name / "narration.json").read_text(encoding="utf-8"))
+        elements = re.findall(r'data-scene="([^"]+)"', html)
+        assert elements == ["brand-intro", *(scene["sceneId"] for scene in narration["scenes"]), "brand-outro"]
+        assert "https://runtime.motionile.local/v1/" not in html
+        assert html.count("Motionile.composition(") == 1
 
 
 @pytest.mark.parametrize("name", GOLDEN_NAMES)

@@ -493,7 +493,7 @@ describe("review, estimate and publish", () => {
             privacy_status: "private",
             made_for_kids: false,
             category_id: "27",
-            contains_synthetic_media: true,
+            aiDisclosure: false,
           },
         },
       ],
@@ -725,7 +725,12 @@ describe("blog articles", () => {
               markdown: "# Edited",
               html: "<h1>Edited</h1>",
             },
-            settings: { status: "draft", embedVideo: true, shareAllowIndexing: false },
+            settings: {
+              status: "draft",
+              embedVideo: true,
+              shareAllowIndexing: false,
+              aiDisclosure: true,
+            },
           }),
         ],
       }),
@@ -741,5 +746,148 @@ describe("blog articles", () => {
 
     expect(await screen.findByText("Write or generate the article first.")).toBeInTheDocument();
     expect(composerApi.createPublication).not.toHaveBeenCalled();
+  });
+});
+
+describe("AI disclosure", () => {
+  const disclosure = (name: string) =>
+    within(target(name).getByRole("group", { name: "AI disclosure" }));
+
+  it("labels most platforms by default, leaves YouTube off for an AI-assisted video and sends the choice", async () => {
+    const user = userEvent.setup();
+    reviewable("youtube", "x");
+    await open();
+    await choose(user, "Explainers Channel");
+    await choose(user, "Explainers on X");
+
+    const youtube = disclosure("YouTube").getByRole("switch", { name: "Label as made with AI" });
+    const x = disclosure("X").getByRole("switch", { name: "Label as made with AI" });
+    expect(youtube).not.toBeChecked();
+    expect(youtube).toBeEnabled();
+    expect(youtube).toHaveAccessibleDescription(
+      "Turns on YouTube's altered or synthetic content label. YouTube asks for it only for realistic content, so it is off by default for this video.",
+    );
+    expect(x).toBeChecked();
+
+    await user.click(youtube);
+    await user.click(x);
+    await answerYouTube(user);
+    await check(user);
+
+    await screen.findByText("Every account passed the checks.");
+    const request = composerApi.createPublication.mock.calls[0]?.[0] as {
+      targets: { accountId: string; settings: Record<string, unknown> }[];
+    };
+    expect(
+      request.targets.map((item) => [item.accountId, item.settings["aiDisclosure"]]),
+    ).toEqual([
+      [accountIds.youtube, true],
+      [accountIds.x, false],
+    ]);
+  });
+
+  it("locks the label on with the reason when the video contains realistic AI media", async () => {
+    const user = userEvent.setup();
+    generationApi.getJob.mockResolvedValue({ ...completed, aiDisclosure: "realistic_synthetic" });
+    reviewable("youtube");
+    await open();
+    await choose(user, "Explainers Channel");
+
+    const youtube = disclosure("YouTube").getByRole("switch", { name: "Label as made with AI" });
+    expect(youtube).toBeChecked();
+    expect(youtube).toBeDisabled();
+    expect(
+      disclosure("YouTube").getByText(
+        "This video contains realistic AI-generated media, so it must be labelled as made with AI on every platform. The label cannot be turned off.",
+      ),
+    ).toBeVisible();
+
+    await answerYouTube(user);
+    await check(user);
+    await screen.findByText("Every account passed the checks.");
+    const request = composerApi.createPublication.mock.calls[0]?.[0] as {
+      targets: { settings: Record<string, unknown> }[];
+    };
+    expect(request.targets[0]?.settings["aiDisclosure"]).toBe(true);
+  });
+
+  it("keeps the DEV article line and offers an optional caption line on LinkedIn", async () => {
+    const user = userEvent.setup();
+    await open();
+    await choose(user, "Ada Lovelace");
+    await choose(user, "Acme Learning");
+
+    const devto = disclosure("DEV").getByRole("switch", {
+      name: "Add a made with AI line to the article",
+    });
+    expect(devto).toBeChecked();
+    expect(devto).toBeDisabled();
+    expect(
+      disclosure("DEV").getByText(
+        "DEV requires articles created with AI to say so, so the disclosure line cannot be removed.",
+      ),
+    ).toBeVisible();
+    const linkedin = disclosure("LinkedIn").getByRole("switch", {
+      name: "Add a made with AI line to the post",
+    });
+    expect(linkedin).not.toBeChecked();
+    expect(linkedin).toBeEnabled();
+    expect(
+      disclosure("LinkedIn").getByText(
+        'Adds "Made with AI." to the end of the post. LinkedIn may also show its own label because the video carries Content Credentials.',
+      ),
+    ).toBeVisible();
+  });
+
+  it("locks a label the server reports as required after the check", async () => {
+    const user = userEvent.setup();
+    const draft = reviewable("youtube");
+    const locked = {
+      ...draft,
+      targets: draft.targets.map((item) => ({
+        ...item,
+        disclosure: { required: true, applied: true, locked: true, method: "platform_field" as const },
+      })),
+    };
+    composerApi.createPublication.mockResolvedValue(locked);
+    await open();
+    await choose(user, "Explainers Channel");
+    await answerYouTube(user);
+    await check(user);
+
+    await screen.findByText("Every account passed the checks.");
+    const youtube = disclosure("YouTube").getByRole("switch", { name: "Label as made with AI" });
+    await waitFor(() => {
+      expect(youtube).toBeChecked();
+    });
+    expect(youtube).toBeDisabled();
+    expect(
+      disclosure("YouTube").getByText(
+        "This platform requires the AI label for this video, so it cannot be turned off.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("explains a refusal to remove a required label", async () => {
+    const user = userEvent.setup();
+    composerApi.createPublication.mockRejectedValue(
+      new ApiError({
+        kind: "http",
+        status: 422,
+        code: "disclosure_required",
+        title: "required",
+        detail: null,
+      }),
+    );
+    await open();
+    await choose(user, "Explainers Channel");
+    await answerYouTube(user);
+    await check(user);
+
+    expect(
+      await screen.findByText(
+        "This video must be labelled as made with AI on this platform, so the label cannot be turned off.",
+      ),
+    ).toBeInTheDocument();
   });
 });

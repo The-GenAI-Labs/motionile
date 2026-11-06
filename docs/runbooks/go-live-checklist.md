@@ -26,6 +26,19 @@ The go/no-go list for the production launch. Every box is the owner's to tick, w
 - [ ] `llm_daily_spend_alarm_usd` and the runtime cap `limits.llm_daily_spend_micros_usd` are set to launch values.
 - [ ] Error tracking decision made: `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` set (and a test error seen in Sentry or GlitchTip), or deliberately left off.
 
+## Safety, content credentials and media
+
+- [ ] A child-safety provider is contracted and configured (`SAFETY_CHILD_SAFETY_PROVIDER` and its keys), or the launch accepts that every user image upload (avatars, logos, scene images, skill images) stays disabled with `image_uploads_unavailable` ([child-safety.md](child-safety.md)).
+- [ ] The child-safety reporting owner is named and legal counsel confirmed every open item of [child-safety.md](child-safety.md#9-items-for-legal-counsel-to-confirm).
+- [ ] ClamAV is healthy (`compose.sh ps clamav`), `malware-signatures-stale` is `OK`, and an EICAR upload built at runtime is refused with `upload_malware_detected` on production, then removed from the audit trail of the test account.
+- [ ] Fail-closed holds: with `clamav` stopped for a minute, an upload is refused (`safety_unavailable`) instead of accepted, and `scanner-unavailable-malware` fires; then restart it.
+- [ ] The API image passed the Prompt Guard parity gate (`parity.json` in the deploy-staging build log) and `safety.injection_model` names a model that passed.
+- [ ] The C2PA signing certificate is installed (`PROVENANCE_CERT_CHAIN_PEM`), its expiry is more than 90 days away, and a production rendition and poster verify in a public verifier ([content-credentials.md](content-credentials.md)). Record whether the certificate is on the C2PA trust list or still from the private CA.
+- [ ] The TSA URL is the one the certificate's CA provides, or signing without a timestamp is a recorded decision.
+- [ ] Pexels and Pixabay attribution is visible wherever stock results are shown ("Photos provided by Pexels", "Images and videos from Pixabay") and per-asset credits appear on the job and share pages.
+- [ ] Image providers and their terms are approved by the owner (OpenAI organisation verification, the second provider or none) and listed as subprocessors in the privacy policy.
+- [ ] "Built with Llama" is shown on the third-party notices page and the Llama 4 licence and NOTICE ship in the API image.
+
 ## Backups
 
 - [ ] Neon history window (or RDS `rds_backup_retention_days`) matches the decision, and a point-in-time restore into a new branch or instance was done on production.

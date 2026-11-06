@@ -10,15 +10,20 @@ All alarms notify `motionile-<ENV>-alerts`, which emails `alert_email`. Treat a 
 - **Log metrics** (`Motionile/<ENV>`, `ApiRequests`, `Api5xx`, `TaskFailures`): metric filters on the JSON access and task logs in `/motionile/<ENV>`.
 - **Application metrics** (`Motionile/<ENV>`, everything else): CloudWatch embedded metric format lines that the API, the MCP server and the workers write to stdout when `METRICS_EMF_ENABLED=true`; the Docker `awslogs` driver ships them and CloudWatch Logs extracts the metrics. The helpers live in `apps/server/src/motionile/core/metrics.py`:
 
-  | Metric                                            | Dimensions                                                                                       | Written by                                                                                      |
-  | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-  | `Requests`, `ServerErrors`, `RequestLatency` (ms) | `Service` = `api` or `mcp`                                                                       | the access log middleware, for every request except `/health/*`; event streams carry no latency |
-  | `QueueDepth`                                      | `Queue` (`default`, `billing`, `publishing`, `generation`, `render`), `Status` (`todo`, `doing`) | the periodic task `ops.publish_queue_depths`, every minute on `worker-default`                  |
-  | `Jobs`, `JobsWithFallback`, `FallbackScenes`      | `Outcome` = `completed`, `failed` or `cancelled`                                                 | `GenerationService` when a video job finishes                                                   |
-  | `Renders`, `RenderSeconds`, `VideoSeconds`        | `Outcome` = `completed` or `failed`                                                              | the render runner when a render finishes                                                        |
-  | `Failures`                                        | `Kind` = `payment`, `webhook` or `publishing`                                                    | failed payment attempts, failed Razorpay webhook processing, failed publication targets         |
-  | `ProviderSpendMicros` (micro-USD)                 | `Kind` = `llm` or `other`                                                                        | every usage record with a cost                                                                  |
-  | `McpRequests`                                     | `Outcome` = `ok` or `error`                                                                      | `emit_mcp_request(tool, outcome)` from the MCP server                                           |
+  | Metric                                            | Dimensions                                                                                       | Written by                                                                                           |
+  | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+  | `Requests`, `ServerErrors`, `RequestLatency` (ms) | `Service` = `api` or `mcp`                                                                       | the access log middleware, for every request except `/health/*`; event streams carry no latency      |
+  | `QueueDepth`                                      | `Queue` (`default`, `billing`, `publishing`, `generation`, `render`), `Status` (`todo`, `doing`) | the periodic task `ops.publish_queue_depths`, every minute on `worker-default`                       |
+  | `Jobs`, `JobsWithFallback`, `FallbackScenes`      | `Outcome` = `completed`, `failed` or `cancelled`                                                 | `GenerationService` when a video job finishes                                                        |
+  | `Renders`, `RenderSeconds`, `VideoSeconds`        | `Outcome` = `completed` or `failed`                                                              | the render runner when a render finishes                                                             |
+  | `Failures`                                        | `Kind` = `payment`, `webhook` or `publishing`                                                    | failed payment attempts, failed Razorpay webhook processing, failed publication targets              |
+  | `ProviderSpendMicros` (micro-USD)                 | `Kind` = `llm` or `other`                                                                        | every usage record with a cost                                                                       |
+  | `McpRequests`                                     | `Outcome` = `ok` or `error`                                                                      | `emit_mcp_request(tool, outcome)` from the MCP server                                                |
+  | `SafetyChecks`, `SafetyCheckLatency` (ms)         | `Check`, `Decision`                                                                              | every safety check (`emit_safety_check`)                                                             |
+  | `ScannerUnavailable`                              | `Check` = `moderation`, `injection`, `child_safety`, `malware` or `likeness`                     | a checker that returned `unavailable` (`emit_scanner_unavailable`); the `provider` property names it |
+  | `MalwareSignatureAgeHours`                        | `Scanner` = `clamav`                                                                             | the age of the ClamAV daily database read from clamd `VERSION`                                       |
+  | `SigningCertificateDaysLeft`                      | `Signer` = `c2pa`                                                                                | the render worker, from the C2PA signing certificate it loads                                        |
+  | `MediaItems`, `MediaSpendMicros` (micro-USD)      | `Kind` = `generated_image`, `stock_search` or `stock_download`                                   | scene media generation and stock requests                                                            |
 
   Properties such as `route`, `status`, `code`, `tool` and `provider` are in the same log line but are not dimensions, so they cost nothing and are searchable in Logs Insights.
 
@@ -105,6 +110,23 @@ All alarms notify `motionile-<ENV>-alerts`, which emails `alert_email`. Treat a 
 ## mcp-5xx
 
 `motionile-<ENV>-mcp-5xx`: the MCP server answered 5 or more requests with a 5xx in 5 minutes. Check `compose.sh logs --tail 200 mcp` and `curl -fsS https://mcp.<DOMAIN>/health/live`.
+
+## scanner-unavailable
+
+`motionile-<ENV>-scanner-unavailable-<check>` (one alarm each for `moderation`, `injection`, `child-safety`, `malware` and `likeness`): the check returned `unavailable` at least once in 5 minutes. In production every guarded action fails closed, so users see `safety_unavailable`, `image_uploads_unavailable` or a held job instead of a skipped check ([safety.md](../safety.md)). The `provider` property in Logs Insights (`filter Check = "<check>"`) says which adapter failed.
+
+1. `malware`: `compose.sh ps clamav` and `compose.sh logs --tail 200 clamav`. A container that is still `starting` is loading signatures (minutes after a restart with a cold volume). An `OOM` kill means the 4 GiB limit was too small during a database reload; see [safety-operations.md](safety-operations.md) for the memory options.
+2. `moderation`: OpenAI 429 or 5xx. Check the OpenAI status page and the usage tier's moderation limits; the adapter retries within the repository retry policy.
+3. `injection`: the Prompt Guard model failed to load or score. `compose.sh logs api | grep -i injection` shows the load reason (`parity_missing`, `model_checksum_mismatch`); the image was built without the model or with a model that failed parity. Rebuild with `PROMPTGUARD_SOURCE=export` ([github-setup.md](github-setup.md)).
+4. `child_safety`: the provider is down or unconfigured. With `SAFETY_CHILD_SAFETY_PROVIDER=none` every image upload attempt counts; that is expected until a provider is contracted ([child-safety.md](child-safety.md)).
+
+## malware-signatures-stale
+
+`motionile-<ENV>-malware-signatures-stale`: the ClamAV daily database is older than 48 hours. freshclam runs six checks a day (`FRESHCLAM_CHECKS=6`); a stale database means it cannot reach the ClamAV mirrors or is rate-limited. Check `compose.sh logs clamav | grep -i freshclam`, outbound HTTPS from the instance, and the disk space of the root volume that holds the `clamav-db` volume. `compose.sh restart clamav` forces an update at start-up. Scanning continues with the old signatures, so this is not an outage, but treat it as urgent in production.
+
+## signing-certificate-expiry
+
+`motionile-<ENV>-signing-certificate-expiry`: the C2PA signing certificate expires in fewer than 30 days. Renew or rotate it before it lapses: after expiry, renditions signed without a trusted timestamp no longer verify and new renders fail with `provenance_failed`. Follow [content-credentials.md](content-credentials.md).
 
 ## task-failures
 

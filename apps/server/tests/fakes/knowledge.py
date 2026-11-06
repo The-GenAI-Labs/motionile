@@ -226,7 +226,7 @@ class InMemoryKnowledgeStore:
     async def replace_chunks(self, source_id: UUID, user_id: UUID, chunks: Sequence[NewChunk], model: str) -> None:
         self._world.chunks[source_id] = [
             RagChunk(
-                id=new_id(),
+                id=chunk.id or new_id(),
                 source_id=source_id,
                 user_id=user_id,
                 position=chunk.position,

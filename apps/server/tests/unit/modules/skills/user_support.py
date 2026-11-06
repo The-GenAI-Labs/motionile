@@ -25,9 +25,11 @@ from motionile.modules.skills.models import EMBEDDING_DIMENSIONS
 from motionile.modules.skills.review_service import ReviewDeps, SkillReviewService
 from motionile.modules.skills.scan_runner import ScanDeps, SkillScanRunner
 from motionile.modules.skills.scanner import SkillScanDecision, SkillScanner
+from motionile.modules.skills.screening import RASTER_KINDS, SkillTextVerdict
 from motionile.modules.skills.user_schemas import SkillDraft
 from motionile.modules.skills.user_service import UserSkillDeps, UserSkillsService
 from motionile.modules.skills.validation_gate import VALIDATION_GATE, ValidationGate
+from motionile.modules.skills.validator import ValidatedFile
 
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures" / "skills"
 USER = UUID("01939a5e-0000-7000-8000-0000000000b1")
@@ -86,6 +88,30 @@ class ScriptedGuard:
 
 
 @dataclass
+class RecordingSkillScreen:
+    archive_error: Exception | None = None
+    image_error: Exception | None = None
+    text_verdict: SkillTextVerdict = field(default_factory=lambda: SkillTextVerdict("allowed"))
+    archives: list[tuple[UUID, int]] = field(default_factory=list[tuple[UUID, int]])
+    images: list[tuple[UUID, str]] = field(default_factory=list[tuple[UUID, str]])
+    texts: list[tuple[UUID, UUID, str]] = field(default_factory=list[tuple[UUID, UUID, str]])
+
+    async def screen_archive(self, user_id: UUID, data: bytes) -> None:
+        self.archives.append((user_id, len(data)))
+        if self.archive_error is not None:
+            raise self.archive_error
+
+    async def screen_images(self, user_id: UUID, files: Sequence[ValidatedFile]) -> None:
+        self.images.extend((user_id, item.path) for item in files if item.kind in RASTER_KINDS)
+        if self.image_error is not None and any(item.kind in RASTER_KINDS for item in files):
+            raise self.image_error
+
+    async def check(self, user_id: UUID, version_id: UUID, text: str) -> SkillTextVerdict:
+        self.texts.append((user_id, version_id, text))
+        return self.text_verdict
+
+
+@dataclass
 class UserHarness:
     world: UserSkillWorld
     assets: FakeAssets
@@ -98,6 +124,7 @@ class UserHarness:
     clock: FrozenClock
     enqueued: list[UUID] = field(default_factory=list[UUID])
     audit: list[AuditEvent] = field(default_factory=list[AuditEvent])
+    screen: RecordingSkillScreen = field(default_factory=RecordingSkillScreen)
 
     async def create(self, draft: SkillDraft, user_id: UUID = USER) -> UUID:
         detail = await self.service.create(user_id, draft, CONTEXT)
@@ -127,6 +154,7 @@ def make_user_harness(
     clock = FrozenClock(EPOCH)
     enqueued: list[UUID] = []
     audit: list[AuditEvent] = []
+    screen = RecordingSkillScreen()
 
     async def record_audit(session: object, event: AuditEvent, context: AuditContext | None = None) -> None:
         del session, context
@@ -143,6 +171,7 @@ def make_user_harness(
             clock=clock,
             settings=FixedSettings(limit, versions, storage),
             enqueue_scan=lambda _session, version_id: enqueued.append(version_id),
+            screen=screen,
             gate=gate or VALIDATION_GATE,
         )
     )
@@ -153,12 +182,13 @@ def make_user_harness(
             scanner=scanner,
             storage=world.storage,
             clock=clock,
+            text_screen=screen,
         )
     )
     review = SkillReviewService(
         ReviewDeps(transaction=world.transaction, store_factory=world.store, scanner=scanner, clock=clock)
     )
-    return UserHarness(world, assets, llm, guard, scanner, service, runner, review, clock, enqueued, audit)
+    return UserHarness(world, assets, llm, guard, scanner, service, runner, review, clock, enqueued, audit, screen)
 
 
 def draft(name: str = "my-skill", **changes: Any) -> SkillDraft:

@@ -143,7 +143,7 @@ async def test_the_scanned_text_is_exactly_what_the_catalog_puts_in_the_prompt(
     scanned = harness.guard.checked[0]
     assert scanned == f"Description: {detail.description}\n\n{loaded.body}"
     assert "never in a prompt" not in scanned
-    block = harness.llm.calls[0].user_blocks[0]
+    block = harness.llm.calls[0].user_blocks[1]
     assert isinstance(block, str)
     assert loaded.body in block
 

@@ -11,6 +11,7 @@ from motionile.modules.skills.repository import SqlSkillRepository
 from motionile.modules.skills.review_service import ReviewDeps, SkillReviewService
 from motionile.modules.skills.runtime import PlatformSkillSettings
 from motionile.modules.skills.scan_runner import ScanDeps, SkillScanRunner
+from motionile.modules.skills.screening import SafetySkillScreen
 from motionile.modules.skills.seed import SkillSeeder
 from motionile.modules.skills.service import SkillsService
 from motionile.modules.skills.usage import LoggedUsageLedger
@@ -61,6 +62,7 @@ def build_user_skills_service(resources: Resources, enqueue_scan: EnqueueScan) -
             clock=resources.clock,
             settings=PlatformSkillSettings(resources.redis_store),
             enqueue_scan=enqueue_scan,
+            screen=SafetySkillScreen(resources),
         )
     )
 
@@ -73,6 +75,7 @@ def build_scan_runner(resources: Resources) -> SkillScanRunner:
             scanner=scanner_for(resources),
             storage=resources.storage,
             clock=resources.clock,
+            text_screen=SafetySkillScreen(resources),
         )
     )
 

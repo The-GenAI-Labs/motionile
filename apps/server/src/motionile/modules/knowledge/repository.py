@@ -57,6 +57,7 @@ class NewChunk:
     token_count: int
     flagged: bool
     embedding: list[float]
+    id: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -295,7 +296,7 @@ class SqlKnowledgeRepository:
         for start in range(0, len(chunks), INSERT_BATCH):
             rows = [
                 {
-                    "id": new_id(),
+                    "id": chunk.id or new_id(),
                     "source_id": source_id,
                     "user_id": user_id,
                     "position": chunk.position,

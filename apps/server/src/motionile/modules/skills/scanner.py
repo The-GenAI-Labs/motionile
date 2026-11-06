@@ -11,7 +11,7 @@ from motionile.engine.ai.base import AiModel
 from motionile.engine.ai.guardrails import ActivePromptSource, GuardResult, InputKind
 from motionile.engine.ai.llm.metadata import CallMetadataKey
 from motionile.engine.ai.llm.models import CallContext, Embedder, LlmCall, LlmClient, LlmTask
-from motionile.engine.ai.prompts import delimit, render_active
+from motionile.engine.ai.prompts import DataBoundary, delimit, render_active
 from motionile.modules.skills.prompt_text import assemble_text, ordered_references
 from motionile.modules.skills.scan_rules import RuleHit, blocking_hits, scan_skill
 from motionile.modules.skills.validator import ValidatedFile, decode_text
@@ -128,9 +128,13 @@ def scan_windows(text: str) -> list[str] | None:
         start += WINDOW_CHARACTERS - WINDOW_OVERLAP
 
 
-def classifier_blocks(subject: ScanSubject, windows: Sequence[str] | None = None) -> list[str]:
+def classifier_blocks(
+    subject: ScanSubject, windows: Sequence[str] | None = None, boundary: DataBoundary | None = None
+) -> list[str]:
     covered = windows if windows is not None else scan_windows(prompt_bound_text(subject)) or []
-    return [delimit("user_skill", window, attributes={"name": subject.name}) for window in covered]
+    marker = boundary or DataBoundary.new()
+    blocks = [delimit("user_skill", window, boundary=marker, attributes={"name": subject.name}) for window in covered]
+    return [delimit("context", "", boundary=marker), *blocks]
 
 
 class SkillScanner:

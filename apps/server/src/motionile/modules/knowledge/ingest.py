@@ -8,6 +8,7 @@ from uuid import UUID
 import structlog
 
 from motionile.core.clock import Clock
+from motionile.core.ids import new_id
 from motionile.core.storage.base import ObjectNotFoundError
 from motionile.engine.ai.llm.models import CallContext, Embedder, LlmError, Tracer
 from motionile.engine.ai.rag import (
@@ -18,7 +19,6 @@ from motionile.engine.ai.rag import (
     ExtractionError,
     ExtractionLimits,
     chunk_document,
-    extract_document,
     scan_text,
 )
 from motionile.modules.knowledge.domain import (
@@ -32,7 +32,13 @@ from motionile.modules.knowledge.domain import (
 )
 from motionile.modules.knowledge.fetcher import FetchLimits, PageFetcher
 from motionile.modules.knowledge.models import RagSource
-from motionile.modules.knowledge.ports import RuntimeSettings, Transaction
+from motionile.modules.knowledge.ports import (
+    ChunkToScreen,
+    DocumentExtractor,
+    KnowledgeScreening,
+    RuntimeSettings,
+    Transaction,
+)
 from motionile.modules.knowledge.repository import DuplicateContentError, NewChunk, ReadyValues, StoreFactory
 from motionile.modules.media import AssetNotFoundError, AssetService
 
@@ -116,6 +122,8 @@ class IngestionRunner:
         tracer: Tracer,
         runtime: RuntimeSettings,
         clock: Clock,
+        screening: KnowledgeScreening,
+        extract: DocumentExtractor,
     ) -> None:
         self._transaction = transaction
         self._store_factory = store_factory
@@ -125,6 +133,8 @@ class IngestionRunner:
         self._tracer = tracer
         self._runtime = runtime
         self._clock = clock
+        self._screening = screening
+        self._extract_document = extract
 
     async def run(
         self,
@@ -157,11 +167,9 @@ class IngestionRunner:
         if snapshot.content_sha256 == digest and snapshot.chunk_count > 0:
             await self._unchanged(snapshot)
             return
-        prepared = await asyncio.to_thread(prepare_chunks, document)
-        if not prepared:
-            raise IngestFailure(FailureCode.NO_EXTRACTABLE_TEXT)
+        prepared = await self._screened(snapshot, await asyncio.to_thread(prepare_chunks, document))
         await self._check_room(snapshot, digest, len(prepared), limits)
-        vectors = await self._embed(snapshot, digest, [chunk.text for chunk, _ in prepared])
+        vectors = await self._embed(snapshot, digest, [chunk.text for _, chunk, _ in prepared])
         rows = [
             NewChunk(
                 position=chunk.position,
@@ -170,8 +178,9 @@ class IngestionRunner:
                 token_count=chunk.token_count,
                 flagged=flagged,
                 embedding=vector,
+                id=chunk_id,
             )
-            for (chunk, flagged), vector in zip(prepared, vectors, strict=True)
+            for (chunk_id, chunk, flagged), vector in zip(prepared, vectors, strict=True)
         ]
         values = ReadyValues(
             title=resolved_title(snapshot, document),
@@ -228,7 +237,7 @@ class IngestionRunner:
         allowed = DOCUMENT_FORMATS if is_document else ALL_FORMATS
         try:
             async with asyncio.timeout(EXTRACT_TIMEOUT_SECONDS):
-                return await asyncio.to_thread(extract_document, data, limits=extraction, allowed=allowed)
+                return await self._extract_document(data, extraction, allowed)
         except TimeoutError:
             raise IngestFailure(FailureCode.EXTRACTION_TIMEOUT) from None
         except ExtractionError as error:
@@ -236,6 +245,27 @@ class IngestionRunner:
                 "knowledge.extraction_rejected", source_id=str(snapshot.id), code=error.code, reason=error.reason
             )
             raise IngestFailure(EXTRACTION_FAILURES.get(error.code, FailureCode.EXTRACTION_FAILED)) from None
+
+    async def _screened(
+        self, snapshot: SourceSnapshot, prepared: list[tuple[Chunk, bool]]
+    ) -> list[tuple[UUID, Chunk, bool]]:
+        if not prepared:
+            raise IngestFailure(FailureCode.NO_EXTRACTABLE_TEXT)
+        identified = [(new_id(), chunk, flagged) for chunk, flagged in prepared]
+        screening = await self._screening.screen_chunks(
+            snapshot.user_id,
+            snapshot.job_id,
+            web=snapshot.job_id is not None and snapshot.kind is SourceKind.URL,
+            chunks=[ChunkToScreen(chunk_id, chunk.text) for chunk_id, chunk, _ in identified],
+        )
+        if screening.unavailable:
+            raise IngestFailure(FailureCode.SAFETY_UNAVAILABLE)
+        kept = [item for item in identified if item[0] not in screening.dropped]
+        if screening.dropped:
+            logger.info("knowledge.chunks_refused", source_id=str(snapshot.id), refused=len(screening.dropped))
+        if not kept:
+            raise IngestFailure(FailureCode.CONTENT_REFUSED)
+        return kept
 
     async def _check_room(
         self, snapshot: SourceSnapshot, digest: bytes, chunk_total: int, limits: KnowledgeLimits

@@ -30,6 +30,7 @@ from motionile.modules.skills.exceptions import (
 from motionile.modules.skills.packager import build_archive, read_archive
 from motionile.modules.skills.runtime import SkillSettings
 from motionile.modules.skills.sanitize import inspect_outcome
+from motionile.modules.skills.screening import SkillUploadScreen
 from motionile.modules.skills.user_domain import ScanStatus
 from motionile.modules.skills.user_repository import (
     NewStoredFile,
@@ -81,6 +82,7 @@ class UserSkillDeps:
     clock: Clock
     settings: SkillSettings
     enqueue_scan: EnqueueScan
+    screen: SkillUploadScreen
     gate: ValidationGate = VALIDATION_GATE
 
 
@@ -105,7 +107,7 @@ class ExportedSkill:
 
 
 def draft_fields(draft: SkillDraft) -> Fields:
-    return Fields(draft.name, draft.description, draft.layer, draft.license, draft.tokens)
+    return Fields(draft.name, draft.description, draft.layer, draft.license, draft.tokens, draft.format_base)
 
 
 def outcome_of_draft(draft: SkillDraft, kept: Sequence[SkillFileData]) -> ValidationOutcome:
@@ -188,18 +190,22 @@ class UserSkillsService:
     async def validate_draft(self, draft: SkillDraft) -> ValidationReportView:
         return report_of(await self._deps.gate.run(partial(outcome_of_draft, draft, ())))
 
-    async def validate_archive(self, data: bytes) -> ValidationReportView:
+    async def validate_archive(self, user_id: UUID, data: bytes) -> ValidationReportView:
+        await self._deps.screen.screen_archive(user_id, data)
         return report_of(await self._deps.gate.run(partial(outcome_of_archive, data)))
 
     async def create(self, user_id: UUID, draft: SkillDraft, context: AuditContext) -> UserSkillDetailView:
         if draft.keep_files:
             raise SkillInvalidError((Finding("keep_files_unavailable", "A new skill has no earlier files to keep."),))
         parsed = require_valid(await self._deps.gate.run(partial(outcome_of_draft, draft, ())))
+        await self._deps.screen.screen_images(user_id, parsed.files)
         return await self._insert(user_id, parsed, SkillAction.USER_CREATED, context)
 
     async def import_archive(self, user_id: UUID, data: bytes, context: AuditContext) -> ImportResultView:
+        await self._deps.screen.screen_archive(user_id, data)
         outcome = await self._deps.gate.run(partial(outcome_of_archive, data))
         parsed = require_valid(outcome)
+        await self._deps.screen.screen_images(user_id, parsed.files)
         detail = await self._insert(user_id, parsed, SkillAction.USER_IMPORTED, context)
         return ImportResultView(skill=detail, warnings=[finding_view(item) for item in outcome.warnings])
 
@@ -208,6 +214,7 @@ class UserSkillsService:
     ) -> UserSkillDetailView:
         kept = await self._kept_files(user_id, skill_id, draft.keep_files)
         parsed = require_valid(await self._deps.gate.run(partial(outcome_of_draft, draft, kept)))
+        await self._deps.screen.screen_images(user_id, parsed.files)
         async with self._deps.transaction() as session:
             store = self._deps.store_factory(session)
             await store.lock_user(user_id)

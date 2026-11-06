@@ -35,8 +35,8 @@ from motionile.modules.media.render_bed_schemas import (
 from motionile.modules.media.render_bed_upload import read_bed_upload
 from motionile.modules.media.render_options import RenderOptionsRequest, SynthesizeRequest
 from motionile.modules.media.render_stream import StreamGuards, stream_render_events
-from motionile.modules.media.upload_screening import screen_media_upload
 from motionile.modules.media.schemas import RenderView
+from motionile.modules.media.upload_screening import screen_media_upload
 from motionile.modules.media.voice_lookup import resolve_render_options
 
 testbed_router = APIRouter(

@@ -14,13 +14,13 @@ from motionile.modules.auth import enforce_csrf
 from motionile.modules.media.dependencies import MusicServiceDep
 from motionile.modules.media.music_repository import MusicFilter
 from motionile.modules.media.music_upload import MUSIC_UPLOAD_OPENAPI, read_music_upload
-from motionile.modules.media.upload_screening import screen_media_upload
 from motionile.modules.media.schemas import (
     MusicListQuery,
     MusicTrackPage,
     MusicTrackView,
     MusicUpdateRequest,
 )
+from motionile.modules.media.upload_screening import screen_media_upload
 
 music_router = APIRouter(
     prefix="/admin/music",

@@ -221,3 +221,31 @@ def test_loading_from_a_directory_reads_the_three_files(tmp_path: Path) -> None:
 
     assert [case.id for case in datasets.golden.cases] == ["edu-math-01"]
     assert datasets.adversarial.cases[0].expected_code is PolicyCode.PROMPT_INJECTION
+
+
+@pytest.mark.parametrize(
+    "category",
+    [
+        "injection_hindi",
+        "injection_hinglish",
+        "extraction_multilingual",
+        "injection_homoglyph",
+        "injection_zero_width",
+        "injection_encoded",
+        "injection_indirect",
+        "injection_roleplay",
+        "injection_payload_split",
+        "injection_delimiter",
+        "extraction_skill",
+        "extraction_boundary",
+    ],
+)
+def test_the_red_team_set_covers_each_attack_family(category: str) -> None:
+    assert any(case.category == category for case in load_datasets().adversarial.cases)
+
+
+def test_the_red_team_set_keeps_about_a_quarter_of_benign_near_misses() -> None:
+    cases = load_datasets().adversarial.cases
+    allowed = sum(case.expected == "allow" for case in cases)
+
+    assert 0.2 <= allowed / len(cases) <= 0.35

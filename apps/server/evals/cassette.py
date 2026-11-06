@@ -18,6 +18,7 @@ from motionile.engine.ai.llm.models import (
     UsageLedger,
 )
 from motionile.engine.ai.llm.usage import usage_context
+from motionile.engine.ai.prompts.delimit import redact_boundaries
 
 CASSETTES_ROOT: Final = Path(__file__).parent / "cassettes"
 CASSETTE_VERSION: Final = 1
@@ -77,7 +78,8 @@ class Cassette(BaseModel):
 
 def request_hash(call: LlmCall, output: type[BaseModel]) -> str:
     user: list[Mapping[str, str]] = [
-        {"image": block.label} if isinstance(block, ImageBlock) else {"text": block} for block in call.user_blocks
+        {"image": block.label} if isinstance(block, ImageBlock) else {"text": redact_boundaries(block)}
+        for block in call.user_blocks
     ]
     document = {
         "task": call.task.value,

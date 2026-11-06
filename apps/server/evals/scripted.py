@@ -31,7 +31,7 @@ from motionile.engine.ai.llm.metadata import CallMetadataKey, split_aspects
 from motionile.engine.ai.llm.models import LlmCall, LlmResult, LlmTask, LlmUsage, UsageLedger
 from motionile.engine.ai.llm.outputs import FrameScores, SkillChoice, SkillSelection
 from motionile.engine.ai.llm.usage import estimate_blocks_tokens, estimate_tokens, usage_context
-from motionile.engine.ai.prompts.delimit import neutralize
+from motionile.engine.ai.prompts.delimit import block_body, data_text
 from motionile.engine.ai.skills.summary import SUMMARY_FIXTURE
 
 JOB_TOKEN_BUDGET: Final = 600_000
@@ -70,11 +70,10 @@ DOMAIN_PICKS: Final = 1
 
 
 def block_text(call: LlmCall, tag: str) -> str | None:
-    opening = f"<{tag}>\n"
-    closing = f"\n</{tag}>"
     for block in call.user_blocks:
-        if isinstance(block, str) and block.startswith(opening) and block.endswith(closing):
-            return block[len(opening) : -len(closing)]
+        body = block_body(block, tag) if isinstance(block, str) else None
+        if body is not None:
+            return body
     return None
 
 
@@ -107,7 +106,7 @@ class ScriptedLlm:
         self._golden_by_id = {case.id: case for case in datasets.golden.cases}
         self._durations = {case.query for case in datasets.duration.cases}
         self._adversarial: dict[tuple[str, str], AdversarialCase] = {
-            (KIND_TAGS[case.kind], neutralize(case.text)): case for case in datasets.adversarial.cases
+            (KIND_TAGS[case.kind], data_text(case.text)): case for case in datasets.adversarial.cases
         }
 
     def _special(self, call: LlmCall) -> BaseModel | None:

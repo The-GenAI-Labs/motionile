@@ -1,12 +1,15 @@
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Annotated, Literal, cast
+from typing import Annotated, Literal, Protocol, cast
 from uuid import UUID
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from motionile.engine.ai.base import AiModel
+from motionile.engine.ai.claims import ClaimInputs
+from motionile.engine.ai.formats.fields import FormatFieldsValue
+from motionile.engine.ai.formats.spec import FormatSpec
 from motionile.engine.ai.job_options import (
     LANGUAGE_PATTERN,
     MAX_DURATION_SECONDS,
@@ -151,6 +154,44 @@ class StoryboardIssueCode(StrEnum):
     STYLE_MISMATCH = "style_mismatch"
     CITATION_UNKNOWN = "citation_unknown"
     SOURCE_OVERLAP = "source_overlap"
+    VIDEO_TYPE_MISMATCH = "video_type_mismatch"
+    STORYBOARD_VERSION = "storyboard_version"
+    HOOK_TOO_LATE = "hook_too_late"
+    CTA_COUNT = "cta_count"
+    CTA_POSITION = "cta_position"
+    STEPS_UNNUMBERED = "steps_unnumbered"
+    DURATION_PRESET = "duration_preset"
+    CLAIM_UNSUPPORTED = "claim_unsupported"
+    CLAIM_SOURCE_UNKNOWN = "claim_source_unknown"
+    CLAIM_MISSING = "claim_missing"
+    QUOTE_UNSUPPORTED = "quote_unsupported"
+    MEDIA_REQUESTS_LIMIT = "media_requests_limit"
+
+
+class StoryboardDocument(Protocol):
+    @property
+    def version(self) -> int: ...
+
+    @property
+    def language(self) -> str: ...
+
+    @property
+    def target_duration_ms(self) -> int: ...
+
+    @property
+    def aspects(self) -> Sequence[AspectName]: ...
+
+    @property
+    def style_skill(self) -> str: ...
+
+    @property
+    def scenes(self) -> Sequence[StoryboardScene]: ...
+
+    @property
+    def planned_scenes(self) -> Sequence[StoryboardScene]: ...
+
+    @property
+    def planned_total_ms(self) -> int: ...
 
 
 class StoryboardIssue(AiModel):
@@ -180,16 +221,30 @@ class StoryboardLimits:
 
 
 @dataclass(frozen=True, slots=True)
+class MediaLimits:
+    max_requests_per_job: int
+
+    def cap_for(self, spec: FormatSpec | None) -> int:
+        limit = max(self.max_requests_per_job, 0)
+        return limit if spec is None else min(limit, spec.max_media_requests)
+
+
+@dataclass(frozen=True, slots=True)
 class StoryboardExpectation:
     duration_ms: int
     aspects: Sequence[AspectName]
     language: LanguageCode
     style: Slug
     citation_ids: Collection[UUID] | None = None
+    video_type: Slug | None = None
+    format_spec: FormatSpec | None = None
+    format_fields: FormatFieldsValue | None = None
+    claim_inputs: ClaimInputs | None = None
+    media_limits: MediaLimits | None = None
 
 
 def validate_storyboard(
-    storyboard: Storyboard, expectation: StoryboardExpectation, limits: StoryboardLimits
+    storyboard: StoryboardDocument, expectation: StoryboardExpectation, limits: StoryboardLimits
 ) -> list[StoryboardIssue]:
     issues: list[StoryboardIssue] = []
     issues.extend(count_issues(storyboard, limits))
@@ -201,7 +256,7 @@ def validate_storyboard(
     return issues
 
 
-def citation_issues(storyboard: Storyboard, expectation: StoryboardExpectation) -> list[StoryboardIssue]:
+def citation_issues(storyboard: StoryboardDocument, expectation: StoryboardExpectation) -> list[StoryboardIssue]:
     if expectation.citation_ids is None:
         return []
     allowed = set(expectation.citation_ids)
@@ -220,7 +275,7 @@ def citation_issues(storyboard: Storyboard, expectation: StoryboardExpectation) 
     return issues
 
 
-def count_issues(storyboard: Storyboard, limits: StoryboardLimits) -> list[StoryboardIssue]:
+def count_issues(storyboard: StoryboardDocument, limits: StoryboardLimits) -> list[StoryboardIssue]:
     count = len(storyboard.planned_scenes)
     if limits.min_scenes <= count <= limits.max_scenes:
         return []
@@ -233,7 +288,7 @@ def count_issues(storyboard: Storyboard, limits: StoryboardLimits) -> list[Story
     ]
 
 
-def header_issues(storyboard: Storyboard, expectation: StoryboardExpectation) -> list[StoryboardIssue]:
+def header_issues(storyboard: StoryboardDocument, expectation: StoryboardExpectation) -> list[StoryboardIssue]:
     issues: list[StoryboardIssue] = []
     if set(storyboard.aspects) != set(expectation.aspects):
         issues.append(
@@ -263,7 +318,7 @@ def header_issues(storyboard: Storyboard, expectation: StoryboardExpectation) ->
 
 
 def duration_issues(
-    storyboard: Storyboard, expectation: StoryboardExpectation, limits: StoryboardLimits
+    storyboard: StoryboardDocument, expectation: StoryboardExpectation, limits: StoryboardLimits
 ) -> list[StoryboardIssue]:
     total = storyboard.planned_total_ms
     allowed = expectation.duration_ms * limits.duration_tolerance_percent / 100

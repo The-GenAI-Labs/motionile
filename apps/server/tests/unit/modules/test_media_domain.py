@@ -177,6 +177,7 @@ def test_the_documented_failure_codes_exist() -> None:
         "music_track_unavailable",
         "render_stalled",
         "unsupported_composition",
+        "provenance_failed",
     }
 
     assert {code.value for code in RenderFailureCode} == documented

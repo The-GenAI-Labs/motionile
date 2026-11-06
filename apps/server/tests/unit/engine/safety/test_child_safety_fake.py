@@ -77,3 +77,12 @@ async def test_an_unconfigured_provider_is_always_unavailable() -> None:
 def test_unconfigured_provider_names_must_be_identifiers() -> None:
     with pytest.raises(ValueError, match="lowercase identifier"):
         UnconfiguredChildSafetyScanner("Not Valid")
+
+
+async def test_the_fake_keeps_only_a_bounded_history() -> None:
+    fake = scanner()
+
+    for _ in range(100):
+        await fake.scan_image(IMAGE, "image/png", CONTEXT)
+
+    assert len(fake.contexts) == 64

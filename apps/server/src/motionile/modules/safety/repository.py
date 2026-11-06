@@ -205,6 +205,10 @@ class SqlSafetyRepository:
         )
         return {subject_id for subject_id in await self.session.scalars(statement) if subject_id is not None}
 
+    async def has_legal_hold(self, user_id: UUID, now: datetime) -> bool:
+        statement = select(exists().where(SafetyReview.user_id == user_id, SafetyReview.legal_hold_until > now))
+        return bool(await self.session.scalar(statement))
+
     async def check_counts(self, since: datetime) -> list[DecisionCount]:
         statement = (
             select(ModerationEvent.check_type, ModerationEvent.decision, func.count())

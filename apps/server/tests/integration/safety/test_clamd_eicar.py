@@ -1,4 +1,5 @@
 import io
+import os
 import socket
 import time
 import zipfile
@@ -14,7 +15,10 @@ from motionile.engine.safety.malware import ClamdClient, eicar_test_bytes
 
 pytestmark = [pytest.mark.slow]
 
-CLAMAV_IMAGE = "clamav/clamav:1.5.4-debian"
+PINNED_CLAMAV_IMAGE = (
+    "clamav/clamav:1.5.4-debian@sha256:c21aa18cc0a358678255a3dfb343a4555b58f71b97d7b869df8fdf7ea0a5b4b1"
+)
+CLAMAV_IMAGE = os.environ.get("CLAMAV_IMAGE", PINNED_CLAMAV_IMAGE)
 CLAMD_PORT = 3310
 STREAM_LIMIT_BYTES = 2 * 1024 * 1024
 STARTUP_TIMEOUT_SECONDS = 600

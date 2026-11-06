@@ -119,6 +119,7 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
     RateLimitPolicy("mcp.validate", (RateLimitRule(60, HOUR, RateLimitScope.PRINCIPAL),)),
     RateLimitPolicy("mcp.validate_scenes", (RateLimitRule(20, HOUR, RateLimitScope.PRINCIPAL),)),
     RateLimitPolicy("webhooks.razorpay", (RateLimitRule(600, MINUTE, RateLimitScope.GLOBAL),)),
+    RateLimitPolicy("webhooks.hive", (RateLimitRule(600, MINUTE, RateLimitScope.GLOBAL),)),
     RateLimitPolicy(
         "reports.create",
         (RateLimitRule(10, HOUR, RateLimitScope.IP), RateLimitRule(30, DAY, RateLimitScope.USER)),

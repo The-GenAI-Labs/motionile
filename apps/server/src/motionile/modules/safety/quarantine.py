@@ -4,10 +4,12 @@ import hashlib
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass
+from http import HTTPStatus
 from typing import Final, Protocol
 from uuid import UUID
 
 import structlog
+from botocore.exceptions import ClientError
 
 from motionile.core.storage.base import Storage
 from motionile.core.storage.s3 import S3Storage
@@ -19,6 +21,7 @@ MEDIA_TYPE_PATTERN: Final = re.compile(r"^[a-z]+/[a-z0-9.+-]{1,80}$")
 UNKNOWN_MEDIA_TYPE: Final = "application/octet-stream"
 DEFAULT_ATTEMPTS: Final = 3
 RETRY_PAUSE_SECONDS: Final = 0.5
+PRECONDITION_FAILED: Final = "PreconditionFailed"
 
 type LegalHoldKeyBuilder = Callable[[UUID, str], str]
 type Pause = Callable[[float], Awaitable[None]]
@@ -37,15 +40,27 @@ class S3EvidenceWriter:
         self._storage = storage
 
     async def write(self, key: str, data: bytes, *, sha256: bytes, metadata: Mapping[str, str]) -> None:
-        await asyncio.to_thread(
-            self._storage.client.put_object,
-            Bucket=self._storage.bucket,
-            Key=key,
-            Body=data,
-            ContentType=EVIDENCE_CONTENT_TYPE,
-            Metadata=dict(metadata),
-            ChecksumSHA256=base64.b64encode(sha256).decode("ascii"),
-        )
+        try:
+            await asyncio.to_thread(
+                self._storage.client.put_object,
+                Bucket=self._storage.bucket,
+                Key=key,
+                Body=data,
+                ContentType=EVIDENCE_CONTENT_TYPE,
+                Metadata=dict(metadata),
+                ChecksumSHA256=base64.b64encode(sha256).decode("ascii"),
+                IfNoneMatch="*",
+            )
+        except ClientError as error:
+            if not already_written(error):
+                raise
+            logger.info("safety.legal_hold_already_present")
+
+
+def already_written(error: ClientError) -> bool:
+    details = error.response.get("Error", {})
+    status = error.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+    return details.get("Code") == PRECONDITION_FAILED or status == HTTPStatus.PRECONDITION_FAILED
 
 
 class StorageEvidenceWriter:

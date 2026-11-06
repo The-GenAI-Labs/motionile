@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.clock import Clock
 from motionile.core.config import AppEnv, Settings
+from motionile.core.http.safe_client import SafeHttpClient
 from motionile.core.ids import new_id
 from motionile.core.resources import Resources
 from motionile.engine.ai.guardrails import InputGuard, PolicyCode
@@ -35,7 +36,13 @@ from motionile.engine.safety import (
     Moderator,
     TextSubject,
 )
-from motionile.engine.safety.child_safety import FakeChildSafetyScanner, UnconfiguredChildSafetyScanner
+from motionile.engine.safety.child_safety import (
+    HIVE_HOST,
+    FakeChildSafetyScanner,
+    HiveConfig,
+    HiveCsamScanner,
+    UnconfiguredChildSafetyScanner,
+)
 from motionile.engine.safety.injection import (
     FakeInjectionClassifier,
     ModelLoadError,
@@ -49,6 +56,7 @@ from motionile.modules.credits import UsageEntry, record_usage
 from motionile.modules.platform import PlatformService
 from motionile.modules.prompts import build_prompt_store
 from motionile.modules.safety.admin_service import SafetyAdmin, SafetyAdminDeps
+from motionile.modules.safety.hive_inbox import RedisHiveInbox
 from motionile.modules.safety.ports import (
     CheckUsage,
     ProviderInfo,
@@ -65,6 +73,9 @@ from motionile.modules.users import UsersService
 SCANNERS_KEY: Final = "safety.scanners"
 TRACER_KEY: Final = "safety.tracer"
 VAULT_KEY: Final = "safety.vault"
+HIVE_INBOX_KEY: Final = "safety.hive_inbox"
+HIVE_CLIENT_NAME: Final = "hive"
+HIVE_CALLBACK_PATH: Final = "/v1/webhooks/safety/hive"
 SERVER_ROOT: Final = Path(__file__).resolve().parents[4]
 LLM_FIXTURES: Final = Path("tests") / "fixtures" / "llm"
 JUDGE_STAGE: Final = "safety_injection"
@@ -314,10 +325,39 @@ def injection_loader(settings: Settings) -> Callable[[str], InjectionClassifier]
     return load
 
 
-def child_safety_scanner_for(settings: Settings) -> ChildSafetyScanner:
+def hive_inbox_for(resources: Resources) -> RedisHiveInbox:
+    return resources.shared_instance(HIVE_INBOX_KEY, lambda: RedisHiveInbox(resources.redis_store))
+
+
+def hive_callback_base_url(settings: Settings) -> str:
+    return settings.auth.api_origin.rstrip("/") + HIVE_CALLBACK_PATH
+
+
+def hive_scanner_for(resources: Resources) -> ChildSafetyScanner:
+    safety = resources.settings.safety
+    if safety.hive_csam_key is None or safety.hive_callback_secret is None:
+        logger.error("safety.hive_not_configured")
+        return UnconfiguredChildSafetyScanner("hive")
+    if HIVE_CLIENT_NAME not in resources.provider_clients:
+        resources.provider_clients[HIVE_CLIENT_NAME] = SafeHttpClient(
+            resources.settings.outbound_http, allowed_hosts=(HIVE_HOST,)
+        )
+    http = resources.provider_clients[HIVE_CLIENT_NAME]
+    config = HiveConfig(
+        api_key=safety.hive_csam_key,
+        callback_secret=safety.hive_callback_secret,
+        callback_base_url=hive_callback_base_url(resources.settings),
+    )
+    return HiveCsamScanner(config, http, hive_inbox_for(resources))
+
+
+def child_safety_scanner_for(resources: Resources) -> ChildSafetyScanner:
+    settings = resources.settings
     provider = settings.safety.child_safety_provider
     if settings.is_fake_providers or provider == "fake":
         return FakeChildSafetyScanner()
+    if provider == "hive":
+        return hive_scanner_for(resources)
     return UnconfiguredChildSafetyScanner(provider)
 
 
@@ -342,7 +382,7 @@ def scanners_for(resources: Resources) -> SafetyScanners:
         return SafetyScanners(
             moderator=moderator_for(resources),
             injection=LocalInjectionRunner(injection_loader(settings), resources.clock),
-            child_safety=child_safety_scanner_for(settings),
+            child_safety=child_safety_scanner_for(resources),
             malware=malware,
             malware_provider=malware_provider,
             judge=GuardJudge(guard),

@@ -28,6 +28,7 @@ FAKE_HASH_SET: Final = "fake"
 SUSPECTED_SCORE: Final = 0.98
 ADULT_SCORE: Final = 0.97
 BENIGN_SCORE: Final = 0.001
+MAX_RECORDED_SCANS: Final = 64
 
 
 def fake_marker(verdict: FakeChildSafetyVerdict) -> bytes:
@@ -100,6 +101,7 @@ class FakeChildSafetyScanner:
 
     async def scan_image(self, data: bytes, media_type: str, context: ScanContext) -> ChildSafetyResult:  # noqa: ARG002
         self.contexts.append(context)
+        del self.contexts[:-MAX_RECORDED_SCANS]
         media_sha256 = hashlib.sha256(data).hexdigest()
         verdict = self.verdicts.get(media_sha256) or marked_verdict(data) or "benign"
         return fake_result(verdict, media_sha256, self.now())

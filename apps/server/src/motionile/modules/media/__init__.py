@@ -128,6 +128,8 @@ from motionile.modules.media.keys import (
     voice_preview_key,
     voice_sample_key,
 )
+from motionile.modules.media.media_store_adapter import JobImageAllowance, media_resolver_for, media_switches_for
+from motionile.modules.media.media_usage_router import media_usage_router
 from motionile.modules.media.models import Asset, MusicTrack, Render, Rendition, TtsCacheEntry
 from motionile.modules.media.music import MusicService, MusicUpload
 from motionile.modules.media.music_repository import MusicFilter
@@ -153,6 +155,16 @@ from motionile.modules.media.render_options import (
     UploadNarration,
 )
 from motionile.modules.media.router import media_router, renders_router
+from motionile.modules.media.scene_media_router import scene_media_router
+from motionile.modules.media.scene_media_service import (
+    MediaDisclosureCounts,
+    SceneMediaOutcome,
+    SceneMediaService,
+    SceneScope,
+    job_resolver_for,
+    scene_media_service_for,
+)
+from motionile.modules.media.scene_upload import scene_upload_router
 from motionile.modules.media.schemas import (
     MediaSessionView,
     MusicAttributionView,
@@ -164,6 +176,7 @@ from motionile.modules.media.schemas import (
 )
 from motionile.modules.media.service import MediaService, RenditionFile, SignedRendition
 from motionile.modules.media.speech import SpeechResult, SpeechService
+from motionile.modules.media.stock_router import stock_router
 from motionile.modules.media.tasks import defer_composition_check
 from motionile.modules.media.testbed_router import testbed_router as render_testbed_router
 from motionile.modules.media.voice_lookup import VoiceLookup, resolve_render_options
@@ -203,9 +216,11 @@ __all__ = [
     "GoldenCatalogDep",
     "GoldenNotFoundError",
     "InvalidRenderTransitionError",
+    "JobImageAllowance",
     "MediaDelivery",
     "MediaDeliveryDep",
     "MediaDeliveryMisconfiguredError",
+    "MediaDisclosureCounts",
     "MediaKeyNotSignableError",
     "MediaService",
     "MediaServiceDep",
@@ -245,6 +260,9 @@ __all__ = [
     "RenditionStatus",
     "RenditionView",
     "ResolvedVoice",
+    "SceneMediaOutcome",
+    "SceneMediaService",
+    "SceneScope",
     "SceneScript",
     "SignedRendition",
     "SpeechResult",
@@ -281,13 +299,17 @@ __all__ = [
     "forbidden",
     "invalid_fields",
     "is_terminal",
+    "job_resolver_for",
     "job_work_prefix",
     "knowledge_document_key",
     "legal_hold_key",
     "legal_hold_prefix",
     "logo_variant",
+    "media_resolver_for",
     "media_router",
     "media_service_for",
+    "media_switches_for",
+    "media_usage_router",
     "missing",
     "mixed_audio_key",
     "multipart_body",
@@ -314,10 +336,14 @@ __all__ = [
     "scene_media_frames_key",
     "scene_media_original_key",
     "scene_media_prefix",
+    "scene_media_router",
+    "scene_media_service_for",
     "scene_media_variant_key",
+    "scene_upload_router",
     "skill_file_key",
     "skill_version_prefix",
     "speech_for",
+    "stock_router",
     "stream_slots_for",
     "subtitles_key",
     "tts_key",

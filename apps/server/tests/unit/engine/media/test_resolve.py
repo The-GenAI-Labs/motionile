@@ -299,7 +299,7 @@ async def test_failing_providers_fall_back_without_raising() -> None:
     assert outcome == MediaFallback("m1", FallbackCode.STOCK_UNAVAILABLE, 0, 0)
 
 
-async def test_b_roll_becomes_a_moderated_frame_sequence_per_aspect() -> None:
+async def test_b_roll_becomes_one_moderated_frame_sequence_at_the_primary_crop() -> None:
     harness = Harness(stock=[FakeStockProvider(video_clip=b"mp4-bytes")])
     job = replace(JOB, scene_duration_ms=20_000)
 
@@ -310,17 +310,23 @@ async def test_b_roll_becomes_a_moderated_frame_sequence_per_aspect() -> None:
     assert outcome.attribution is not None
     assert outcome.attribution.startswith("Video by")
     extractions = harness.clips.extractions if harness.clips is not None else []
-    assert [(item.width, item.height, item.max_ms, item.fps) for item in extractions] == [
-        (1280, 720, 8_000, 30),
-        (720, 1280, 8_000, 30),
-    ]
+    assert [(item.width, item.height, item.max_ms, item.fps) for item in extractions] == [(720, 720, 8_000, 30)]
     item = harness.store.items[0]
-    assert set(item.sequences) == {"16:9", "9:16"}
-    assert item.stills["16:9"].data == item.sequences["16:9"].frames[0]
+    assert set(item.sequences) == {"1:1"}
+    assert item.stills["1:1"].data == item.sequences["1:1"].frames[0]
     frame_checks = [subject for subject in harness.safety.images if subject.subject_type is SubjectType.CLIP_FRAME]
-    assert len(frame_checks) == 4
+    assert len(frame_checks) == 2
     assert isinstance(harness.screener, FakeImageScreener)
     assert len(harness.screener.screened) == 2
+
+
+async def test_a_single_aspect_clip_uses_that_aspect() -> None:
+    harness = Harness(stock=[FakeStockProvider(video_clip=b"mp4-bytes")])
+
+    await harness.resolver().resolve(media_request(role="b-roll", aspects=("9:16",)), JOB)
+
+    extractions = harness.clips.extractions if harness.clips is not None else []
+    assert [(item.width, item.height, item.max_ms) for item in extractions] == [(720, 1280, 5_000)]
 
 
 async def test_a_flagged_clip_frame_rejects_the_clip() -> None:
@@ -380,6 +386,8 @@ async def test_an_owned_upload_is_used_without_new_checks() -> None:
     )
 
     assert isinstance(outcome, ResolvedMedia)
-    assert (outcome.source, outcome.asset) == (MediaSource.USER_UPLOAD, asset)
+    assert outcome.source is MediaSource.USER_UPLOAD
+    assert (outcome.asset.asset_id, outcome.asset.variants) == (asset_id, {"16:9": asset_id})
+    assert (outcome.asset.role, outcome.asset.alt_text) == ("illustration", "A misty pine forest at dawn")
     assert harness.safety.texts == []
     assert missing == MediaFallback("m1", FallbackCode.UPLOAD_NOT_FOUND, 0, 0)

@@ -448,7 +448,8 @@ class MediaResolver:
         stored = await self._deps.store.existing(attempt.job.user_id, asset_id)
         if stored is None or stored.provenance.source is not MediaSource.USER_UPLOAD:
             return FallbackCode.UPLOAD_NOT_FOUND
-        return self._resolved(attempt, MediaSource.USER_UPLOAD, stored.asset, stored.provenance, None)
+        asset = stored.asset.model_copy(update={"role": attempt.request.role, "alt_text": attempt.request.alt_text})
+        return self._resolved(attempt, MediaSource.USER_UPLOAD, asset, stored.provenance, None)
 
     def _stock_query(self, attempt: Attempt, kind: StockKind) -> StockQuery | None:
         request = attempt.request
@@ -554,15 +555,13 @@ class MediaResolver:
         if extractor is None:
             return None
         max_ms = min(attempt.job.scene_duration_ms, self._config.max_clip_ms)
-        sequences: dict[AspectName, FrameSequence] = {}
-        for aspect in dict.fromkeys(attempt.request.aspects):
-            width, height = self._config.clip_sizes[aspect]
-            try:
-                extraction = ClipExtraction(fps=attempt.job.render_fps, width=width, height=height, max_ms=max_ms)
-                sequences[aspect] = await extractor.extract(clip, extraction)
-            except FrameSequenceError:
-                return None
-        return sequences
+        aspect = generation_aspect(attempt.request.aspects)
+        width, height = self._config.clip_sizes[aspect]
+        try:
+            extraction = ClipExtraction(fps=attempt.job.render_fps, width=width, height=height, max_ms=max_ms)
+            return {aspect: await extractor.extract(clip, extraction)}
+        except FrameSequenceError:
+            return None
 
     async def _moderate_frame(self, attempt: Attempt, frame: bytes) -> Rejected | None:
         return await self._moderate(attempt, frame, WEBP_MEDIA_TYPE, SubjectType.CLIP_FRAME, own_generator=False)

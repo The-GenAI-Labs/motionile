@@ -19,6 +19,7 @@ from motionile.engine.ai.llm.images import (
     ImageUnavailableError,
     RenderedImage,
     TracedImageGenerator,
+    is_blocked_attempt,
     safety_identifier,
 )
 from motionile.engine.ai.llm.litellm_gateway import FailureKind, litellm
@@ -125,6 +126,8 @@ async def test_a_moderation_block_is_final_recorded_and_never_retried() -> None:
 
     assert sleeps.delays == []
     assert ledger.records[0][1].cost_micros_usd == 0
+    assert ledger.records[0][0].call_key.endswith(":image:1:blocked")
+    assert is_blocked_attempt(ledger.records[0][0])
     assert tracer.spans[0][2].failures == ["image_blocked"]
 
 

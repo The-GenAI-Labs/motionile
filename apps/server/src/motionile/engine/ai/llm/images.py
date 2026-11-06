@@ -21,6 +21,7 @@ SAFETY_IDENTIFIER_PREFIX: Final = "motionile-user:"
 SAFETY_IDENTIFIER_LENGTH: Final = 64
 IMAGE_SPAN_PREFIX: Final = "image"
 UNEXPECTED_ERROR: Final = "unexpected_error"
+BLOCKED_SUFFIX: Final = ":blocked"
 
 
 class ImageErrorCode(StrEnum):
@@ -142,6 +143,14 @@ def attempt_context(context: CallContext, attempt: int) -> CallContext:
     return replace(context, call_key=f"{context.call_key}:image:{attempt}")
 
 
+def blocked_context(context: CallContext, attempt: int) -> CallContext:
+    return replace(context, call_key=f"{context.call_key}:image:{attempt}{BLOCKED_SUFFIX}")
+
+
+def is_blocked_attempt(context: CallContext) -> bool:
+    return context.call_key.endswith(BLOCKED_SUFFIX)
+
+
 class TracedImageGenerator:
     def __init__(  # noqa: PLR0913
         self,
@@ -193,7 +202,7 @@ class TracedImageGenerator:
             try:
                 rendered = await self._render(request)
             except ImageBlockedError:
-                await self._record(attempt_context(context, attempt), self._usage(0, 0, 0))
+                await self._record(blocked_context(context, attempt), self._usage(0, 0, 0))
                 raise
             except ImageProviderError as failure:
                 failures.append(failure.kind)

@@ -45,7 +45,16 @@ from motionile.modules.integrations import (
     oauth_router,
 )
 from motionile.modules.knowledge import knowledge_router
-from motionile.modules.media import media_router, music_router, render_testbed_router, renders_router
+from motionile.modules.media import (
+    media_router,
+    media_usage_router,
+    music_router,
+    render_testbed_router,
+    renders_router,
+    scene_media_router,
+    scene_upload_router,
+    stock_router,
+)
 from motionile.modules.memory import memory_router
 from motionile.modules.moderation import moderation_admin_router, reports_router
 from motionile.modules.notifications.admin_router import suppressions_admin_router
@@ -96,6 +105,10 @@ V1_ROUTERS: tuple[APIRouter, ...] = (
     renders_router,
     music_router,
     render_testbed_router,
+    scene_media_router,
+    stock_router,
+    scene_upload_router,
+    media_usage_router,
     voices_router,
     voices_admin_router,
     memory_router,

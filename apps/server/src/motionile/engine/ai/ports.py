@@ -35,6 +35,7 @@ class SkillLayer(StrEnum):
     STYLE = "style"
     VISUAL = "visual"
     DOMAIN = "domain"
+    FORMAT = "format"
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,10 +191,12 @@ class SelectedSkills:
     domain: tuple[LoadedSkill, ...]
     reasons: Mapping[str, str]
     pinned: frozenset[str] = frozenset()
+    format_skill: LoadedSkill | None = None
 
     @property
     def all(self) -> tuple[LoadedSkill, ...]:
-        return (self.style, *self.visual, *self.domain)
+        formats = () if self.format_skill is None else (self.format_skill,)
+        return (self.style, *formats, *self.visual, *self.domain)
 
     @property
     def system(self) -> tuple[LoadedSkill, ...]:

@@ -5,6 +5,7 @@ from uuid import UUID
 
 import structlog
 
+from motionile.engine.ai.job_options import DEFAULT_VIDEO_TYPE
 from motionile.engine.ai.llm.models import (
     CallContext,
     Embedder,
@@ -24,7 +25,7 @@ from motionile.engine.ai.ports import (
     SkillSummary,
 )
 from motionile.engine.ai.prompts import delimit, render_active
-from motionile.engine.ai.skills.errors import NoStyleSkillError, PinnedSkillUnavailableError
+from motionile.engine.ai.skills.errors import FormatUnavailableError, NoStyleSkillError, PinnedSkillUnavailableError
 from motionile.engine.ai.skills.ports import PinnedSkill, PinnedSkills, UserSkillCatalog
 from motionile.engine.ai.skills.selection import (
     FALLBACK_DOMAIN,
@@ -40,6 +41,7 @@ from motionile.engine.ai.skills.selection import (
     plan_pins,
     selected_from,
     truncated,
+    with_format,
     within_budget,
 )
 
@@ -48,6 +50,7 @@ NEAREST_PER_LAYER: Final = 8
 NEAREST_USER_PER_LAYER: Final = 6
 MAX_DESCRIPTION_LENGTH: Final = 400
 MAX_EMBEDDING_TEXT: Final = 6_000
+ROUTED_LAYERS: Final[tuple[SkillLayer, ...]] = (SkillLayer.STYLE, SkillLayer.VISUAL, SkillLayer.DOMAIN)
 LAYER_TITLES: Final[Mapping[SkillLayer, str]] = {
     SkillLayer.STYLE: "Style",
     SkillLayer.VISUAL: "Visual",
@@ -60,6 +63,7 @@ __all__ = [
     "FALLBACK_DOMAIN",
     "FALLBACK_VISUAL",
     "NEAREST_PER_LAYER",
+    "ROUTED_LAYERS",
     "ROUTER_PROMPT_KEY",
     "LibrarySkillRouter",
     "embedding_text",
@@ -70,6 +74,7 @@ __all__ = [
 class RoutingPool:
     pool: CandidatePool
     summaries: Mapping[str, SkillSummary]
+    format_summary: SkillSummary | None = None
 
     @property
     def users(self) -> frozenset[str]:
@@ -85,6 +90,11 @@ class RouteRun:
     style: SkillSummary
     token_budget: int
     reference_blocks: Sequence[str]
+    format_summary: SkillSummary | None = None
+
+    @property
+    def fixed_tokens(self) -> int:
+        return self.style.token_count + (self.format_summary.token_count if self.format_summary is not None else 0)
 
 
 def embedding_text(job: JobSnapshot) -> str:
@@ -139,17 +149,20 @@ def job_lines(job: JobSnapshot) -> list[str]:
     return lines
 
 
-def budget_line(token_budget: int, pins: PinPlan, style_tokens: int) -> str:
-    if not pins.all:
+def budget_line(token_budget: int, pins: PinPlan, fixed_tokens: int, *, has_format: bool) -> str:
+    if not pins.all and not has_format:
         return f"Token budget: {token_budget} tokens in total for everything you choose, the style included"
-    remaining = max(token_budget - style_tokens - pins.tokens, 0)
-    return (
-        f"Token budget: {remaining} tokens in total for the skills you add; "
-        "the style and the pinned skills are already counted"
-    )
+    remaining = max(token_budget - fixed_tokens - pins.tokens, 0)
+    counted = ["the style"]
+    if has_format:
+        counted.append("the video type")
+    if pins.all:
+        counted.append("the pinned skills")
+    listed = ", ".join(counted[:-1]) + f" and {counted[-1]}"
+    return f"Token budget: {remaining} tokens in total for the skills you add; {listed} are already counted"
 
 
-def context_text(job: JobSnapshot, routing: RoutingPool, token_budget: int, pins: PinPlan, style_tokens: int) -> str:
+def context_text(job: JobSnapshot, routing: RoutingPool, token_budget: int, pins: PinPlan, fixed_tokens: int) -> str:
     pool = routing.pool
     topic_hints = ", ".join(sorted(pool.hinted)) or "none"
     lines = job_lines(job)
@@ -157,19 +170,22 @@ def context_text(job: JobSnapshot, routing: RoutingPool, token_budget: int, pins
         [
             "",
             f"Style requested by the user: {job.options.style}",
+            f"Video type requested by the user, fixed by the job and not chosen by you: {job.options.video_type}",
             f"Limits: exactly 1 style, at most {pins.visual_left} visual, at most {pins.domain_left} domain",
-            budget_line(token_budget, pins, style_tokens),
+            budget_line(token_budget, pins, fixed_tokens, has_format=routing.format_summary is not None),
             f"Topic skill hints: {topic_hints}",
         ]
     )
     if pins.all:
         pinned = ", ".join(sorted(pin.summary.slug for pin in pins.all))
         lines.append(f"Pinned by the user, already chosen and counted in the limits: {pinned}")
-    for layer in SkillLayer:
+    for layer in ROUTED_LAYERS:
         lines.extend(["", f"Candidates, {LAYER_TITLES[layer]} layer"])
         lines.extend(system_line(summary, pool.hinted) for summary in system_candidates(pool, layer))
     own = sum(
-        1 for summary in routing.summaries.values() if summary.is_user and summary.slug in pool.slugs(summary.layer)
+        1
+        for summary in routing.summaries.values()
+        if summary.is_user and summary.layer in ROUTED_LAYERS and summary.slug in pool.slugs(summary.layer)
     )
     if own:
         lines.extend(["", f"The user's own skill candidates follow in separate blocks: {own}"])
@@ -204,12 +220,14 @@ class LibrarySkillRouter:
     ) -> SelectedSkills:
         requested_style = job.options.style
         pinned = await self._resolve_pins(job)
-        plan = plan_pins(pinned, requested_style)
+        plan = plan_pins(pinned, requested_style, job.options.video_type)
         routing = await self._routing_pool(job, context, plan)
         style = plan.style.summary if plan.style is not None else self._requested_style(routing, requested_style)
-        ensure_pins_fit(plan, style.token_count, token_budget)
-        run = RouteRun(job, context, routing, plan, style, token_budget, reference_blocks)
-        return await self._assemble(run, await self._picks(run))
+        chosen_format = self._requested_format(job, routing, plan)
+        run = RouteRun(job, context, routing, plan, style, token_budget, reference_blocks, chosen_format)
+        ensure_pins_fit(plan, run.fixed_tokens, token_budget)
+        picks = with_format(await self._picks(run), chosen_format, pinned=plan.format_pin is not None)
+        return await self._assemble(run, picks)
 
     async def _resolve_pins(self, job: JobSnapshot) -> list[PinnedSkill]:
         wanted = job.options.pinned_skill_ids
@@ -237,20 +255,36 @@ class LibrarySkillRouter:
             raise NoStyleSkillError(requested_style)
         return style
 
+    @staticmethod
+    def _requested_format(job: JobSnapshot, routing: RoutingPool, plan: PinPlan) -> SkillSummary | None:
+        if plan.format_pin is not None:
+            return plan.format_pin.summary
+        video_type = job.options.video_type
+        if routing.format_summary is None and video_type != DEFAULT_VIDEO_TYPE:
+            raise FormatUnavailableError(video_type)
+        return routing.format_summary
+
     async def _routing_pool(self, job: JobSnapshot, context: CallContext, plan: PinPlan) -> RoutingPool:
         (embedding,) = await self._embedder.embed([embedding_text(job)], context)
         hints = job.topic.skill_hints if job.topic is not None else ()
+        video_type = job.options.video_type
         by_layer: dict[SkillLayer, dict[str, SkillSummary]] = {}
-        for layer in SkillLayer:
+        for layer in ROUTED_LAYERS:
             nearest = await self._catalog.nearest(layer, embedding, NEAREST_PER_LAYER)
             by_layer[layer] = {summary.slug: summary for summary in nearest if summary.layer is layer}
         hinted: set[str] = set()
-        for summary in await self._catalog.by_slugs([*dict.fromkeys([*hints, job.options.style])]):
+        format_summary: SkillSummary | None = None
+        for summary in await self._catalog.by_slugs([*dict.fromkeys([*hints, job.options.style, video_type])]):
+            if summary.layer is SkillLayer.FORMAT:
+                format_summary = summary if summary.slug == video_type else format_summary
+                continue
             by_layer[summary.layer].setdefault(summary.slug, summary)
             if summary.slug in hints:
                 hinted.add(summary.slug)
         await self._add_user_candidates(job, embedding, by_layer)
         summaries = {summary.slug: summary for candidates in by_layer.values() for summary in candidates.values()}
+        if format_summary is not None:
+            summaries[format_summary.slug] = format_summary
         for pin in plan.all:
             summaries[pin.summary.slug] = pin.summary
         return RoutingPool(
@@ -259,6 +293,7 @@ class LibrarySkillRouter:
                 hinted=frozenset(hinted),
             ),
             summaries=summaries,
+            format_summary=format_summary,
         )
 
     async def _add_user_candidates(
@@ -267,7 +302,7 @@ class LibrarySkillRouter:
         if self._user_skills is None:
             return
         taken = {slug for candidates in by_layer.values() for slug in candidates}
-        for layer in SkillLayer:
+        for layer in ROUTED_LAYERS:
             for candidate in await self._user_skills.candidates(job.user_id, layer, embedding, NEAREST_USER_PER_LAYER):
                 summary = replace(candidate.summary, skill_id=candidate.skill_id, is_user=True)
                 if summary.layer is layer and summary.slug not in taken:
@@ -280,9 +315,9 @@ class LibrarySkillRouter:
             return pins_only_picks(job.options.style, run.plan)
         pool = run.routing.pool.without(run.plan.slugs)
         prompt = await self._prompts.active(ROUTER_PROMPT_KEY)
-        offered = RoutingPool(pool, run.routing.summaries)
+        offered = replace(run.routing, pool=pool)
         user_blocks = [
-            delimit("context", context_text(job, offered, run.token_budget, run.plan, run.style.token_count)),
+            delimit("context", context_text(job, offered, run.token_budget, run.plan, run.fixed_tokens)),
             *run.reference_blocks,
             *(
                 user_candidate_block(summary)
@@ -311,10 +346,22 @@ class LibrarySkillRouter:
         styled = loaded.get(picks.style)
         if styled is None:
             raise NoStyleSkillError(picks.style)
+        format_skill = self._loaded_format(run.job, picks, loaded)
         visual = [loaded[slug] for slug in picks.visual if slug in loaded]
         domain = [loaded[slug] for slug in picks.domain if slug in loaded]
-        kept_visual, kept_domain = within_budget(styled, visual, domain, run.token_budget, picks.pinned)
-        return selected_from(styled, kept_visual, kept_domain, picks)
+        kept_visual, kept_domain = within_budget(
+            styled, visual, domain, run.token_budget, picks.pinned, format_skill=format_skill
+        )
+        return selected_from(styled, kept_visual, kept_domain, picks, format_skill=format_skill)
+
+    @staticmethod
+    def _loaded_format(job: JobSnapshot, picks: Picks, loaded: Mapping[str, LoadedSkill]) -> LoadedSkill | None:
+        if picks.format_slug is None:
+            return None
+        format_skill = loaded.get(picks.format_slug)
+        if format_skill is None and job.options.video_type != DEFAULT_VIDEO_TYPE:
+            raise FormatUnavailableError(job.options.video_type)
+        return format_skill
 
     async def _load(self, user_id: UUID, picks: Picks, summaries: Mapping[str, SkillSummary]) -> dict[str, LoadedSkill]:
         system_slugs = [slug for slug in picks.slugs if not summaries[slug].is_user]

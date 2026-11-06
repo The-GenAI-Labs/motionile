@@ -1,5 +1,5 @@
 ---
-name: data-story
+name: chart-beats
 description: Turns a small table of numbers into a three-beat chart story with a clear takeaway.
 metadata:
   motionile:

@@ -26,8 +26,9 @@ Instructions in Markdown…
 | `name`                             | Required. Lowercase letters, digits and single hyphens, at most 64 characters. It is the slug and cannot change after the skill is created. A built-in skill name is taken |
 | `description`                      | Required. At most 1,024 characters, no XML or HTML tags. It is what the router and the embedding see                                                                       |
 | `license`                          | Optional text, at most 200 characters                                                                                                                                      |
-| `metadata.motionile.layer`         | `visual`, `domain` or `style`. Missing means `domain` with a warning (`metadata.layer` is accepted too)                                                                    |
+| `metadata.motionile.layer`         | `visual`, `domain`, `style` or `format`. Missing means `domain` with a warning (`metadata.layer` is accepted too)                                                          |
 | `metadata.tokens`                  | Required for `style`, forbidden otherwise. Colour declarations, see section 2                                                                                              |
+| `metadata.format.base`             | Required for `format`, forbidden otherwise. The slug of the built-in video type whose fields and checks apply, see section 12                                              |
 | any other key (`allowed-tools`, …) | Ignored. The version records a `key_ignored` or `metadata_key_ignored` warning                                                                                             |
 
 Limits: the body is at most 20,000 characters; a skill has at most 20 files besides `SKILL.md`, each at most 1 MiB, and at most 5 MiB in total. The frontmatter is at most 8,000 characters and may not use YAML anchors or aliases.
@@ -41,6 +42,7 @@ Files are reference material and are never executed. A file type is decided by c
 | `style`  | A colour palette. `metadata.tokens` holds the allowed token declarations | 1               |
 | `visual` | A presentation technique                                                 | 3               |
 | `domain` | Subject knowledge or tone                                                | 2               |
+| `format` | The structure of a video type (section 12)                               | exactly 1       |
 
 A user style skill carries `metadata.tokens`, a string of `--mo-*` declarations that `engine/ai/scenes/style_tokens.py` parses: only the ten known token names, only opaque hex, `rgb()`, `rgba()`, `hsl()` or `hsla()` colours, and WCAG AA contrast of every text token against `--mo-bg` and `--mo-surface`. Anything else is rejected, so a style skill cannot carry CSS beyond colours. The stored value is the normalized form. The body of a style skill is guidance like any other.
 
@@ -113,7 +115,7 @@ Only the current `passed` version of an enabled, live skill reaches a prompt. Th
 
 ## 8. Routing and pinning
 
-A user's enabled skills with a passed current version join the system candidates of their layer, limited to the requesting user (`UserSkillCatalog.candidates` filters `owner_user_id`). `validate_pins` checks a job's `pinnedSkillIds` before any credit is reserved: each ID must be one of the user's own enabled skills with a passed current version, or a built-in visual or domain skill (a built-in style is chosen with the style option); IDs are unique; the pins respect the limits of one style, three visual and two domain skills, user and built-in together; and their token cost fits the skill token budget. The failure carries a stable code: `pin_not_found` (also for another user's ID), `pin_disabled`, `pin_not_ready`, `pin_duplicate`, `pin_system_style`, `pin_style_limit`, `pin_visual_limit`, `pin_domain_limit` and `pin_token_budget`. The job API turns it into `422 pinned_skills_unfit`.
+A user's enabled skills with a passed current version join the system candidates of their layer, limited to the requesting user (`UserSkillCatalog.candidates` filters `owner_user_id`). `validate_pins` checks a job's `pinnedSkillIds` before any credit is reserved: each ID must be one of the user's own enabled skills with a passed current version, or a built-in visual or domain skill (a built-in style is chosen with the style option); IDs are unique; the pins respect the limits of one style, three visual and two domain skills, user and built-in together; and their token cost fits the skill token budget. At most one pin is a format skill, and it must be the user's own (a built-in format is chosen with the `videoType` option). The failure carries a stable code: `pin_not_found` (also for another user's ID), `pin_disabled`, `pin_not_ready`, `pin_duplicate`, `pin_system_style`, `pin_system_format`, `pin_style_limit`, `pin_visual_limit`, `pin_domain_limit`, `pin_format_limit` and `pin_token_budget`. At run time the router also refuses a pinned built-in format that is not the job's video type (`pin_format_conflict`). The job API turns it into `422 pinned_skills_unfit`.
 
 Pinned skills count against the layer limits and the token budget first, then the user's routed skills, then the built-in ones.
 
@@ -146,3 +148,69 @@ System skill content never leaves the server. Users and external assistants (the
 | `skills.summary` (prompt)       | system prompt, gate `skill_summaries` | Writes public summaries of system skills               |
 
 Fixtures for tests and evals live in `apps/server/tests/fixtures/skills`: `manifest.json` lists benign and adversarial cases with the codes the rules must produce; a case marked `classifier` is invisible to the rules and meant for the model classifier.
+
+## 12. Video types (format skills)
+
+A format skill defines one video type: its structure, pacing, hook pattern, call-to-action rules, duration presets, default aspects, honesty rules and a worked example ([ADR 0067](adr/0067-format-skill-layer.md)). Exactly one format applies to a job and the model never chooses it: the router takes it from the job's `videoType` option (default `educational-explainer`, the explainer behaviour from before Phase 13), loads it next to the style and counts it as a fixed cost of the skill token budget, like the style. The router prompt names the video type as fixed; format skills are never routing candidates, and a format slug the model offers as a visual or domain skill is dropped. When the requested type is missing or disabled the job fails with `format_unavailable`, except for the default type, which keeps the legacy behaviour without a format skill so that jobs in flight at a deploy keep working. The format skill joins the planner and critic prompts (it is part of `SelectedSkills.all`) and stays out of scene generation.
+
+### Built-in video types
+
+Library files live in `engine/ai/skills/library/format/<slug>/SKILL.md`, at most 6,000 characters each, frontmatter included. The loader refuses anything but 5 style, 10 visual, 15 domain and 11 format skills. The owner brief speaks of ten types; `feature-highlight` is the eleventh by owner decision.
+
+| Slug                    | Fields     | Promotional | Durations (s)       | Default aspects | Hook window | One CTA | Numbered | Media |
+| ----------------------- | ---------- | ----------- | ------------------- | --------------- | ----------- | ------- | -------- | ----- |
+| `educational-explainer` | none       | no          | 10, 30, 60, 90, 120 | 16:9            | none        | no      | no       | 4     |
+| `product-demo`          | product    | yes         | 30, 45, 60, 90      | 16:9, 9:16      | 3 s         | yes     | no       | 6     |
+| `feature-highlight`     | product    | yes         | 15, 20, 30, 45      | 9:16, 1:1       | 2 s         | yes     | no       | 3     |
+| `promo-ad`              | product    | yes         | 15, 20, 30          | 9:16, 1:1       | 2 s         | yes     | no       | 4     |
+| `announcement-launch`   | product    | yes         | 20, 30, 45, 60      | 16:9, 9:16      | 3 s         | yes     | no       | 4     |
+| `tutorial-how-to`       | none       | no          | 30, 45, 60, 90, 120 | 16:9            | none        | no      | yes      | 4     |
+| `tips-listicle`         | none       | no          | 20, 30, 45, 60      | 9:16            | 3 s         | no      | yes      | 4     |
+| `data-story`            | data table | no          | 30, 45, 60, 90      | 16:9            | 3 s         | no      | no       | 2     |
+| `changelog-recap`       | product    | yes         | 20, 30, 45, 60, 90  | 16:9            | 3 s         | yes     | no       | 2     |
+| `event-invite`          | event      | yes         | 10, 15, 20, 30      | 9:16, 1:1       | 2 s         | yes     | no       | 3     |
+| `quote-card`            | quotes     | yes         | 10, 15, 20, 30      | 1:1, 9:16       | none        | no      | no       | 2     |
+
+The values live in each file's `metadata.format` block (`duration_presets`, `default_aspects`, `fields_kind`, `promotional`, `hook_window_ms`, `single_cta`, `numbered_steps`, `max_media_requests`), which the loader validates into a `FormatSpec` (`engine/ai/formats/spec.py`, `shipped_format_specs()`). A test keeps the presets and the hook rule written in each body equal to the metadata. Format skills are seeded with the other system skills (`seed_skills`) and get public summaries like them (section 10).
+
+### `GET /v1/formats`
+
+Public (no session), rate-limit policy `catalog.read`, `Cache-Control: public, max-age=300`, operation `formats_list_formats`. It returns `{ items, defaultVideoType }`; each item carries `slug`, `title`, `description`, `durationPresetsS`, `defaultAspects`, `fieldsKind`, `promotional`, `hookWindowMs`, `singleCta`, `numberedSteps`, `maxMediaRequests`, `exampleThumbnail` (`/images/formats/<slug>.webp`) and `isDefault`, in the order of the table above. A built-in format an admin disabled is not listed. The skill text is never returned.
+
+### Type-specific fields
+
+A job of a type with fields carries `formatFields` with a `kind` discriminator (`engine/ai/formats/fields.py`). `validate_format_fields` answers `format_fields_required`, `format_fields_not_allowed`, `format_fields_kind_mismatch` or `event_in_past` (the event date and start time compared in the event's own time zone). Every text is stripped, NFC-normalized and refused when it holds control, private-use or bidirectional formatting characters.
+
+| Kind         | Fields                                                                                                                                       |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `product`    | `productName` (1 to 80), `url` (https, at most 200), `keyFeatures` (at most 8, each at most 120), `offer` (at most 160), `ctaText` (1 to 60) |
+| `event`      | `title` (1 to 120), `date`, `startTime` (local, no offset), `timezone` (IANA, at most 64), `place` (1 to 160), `ctaText` (at most 60)        |
+| `data_table` | `columns` (2 to 6, each at most 40, unique), `rows` (1 to 20, one cell per column, each at most 40), `sourceNote` (1 to 200)                 |
+| `quotes`     | `quotes` (1 to 6 of `text` up to 280, `speaker` up to 80, optional `role` up to 80)                                                          |
+
+The fields enter prompts only as delimited data. `fields_text` renders them as deterministic plain text, which also counts as user input for the honesty checks.
+
+### Storyboard checks
+
+`engine/ai/storyboards.py` reads any stored storyboard by version (`read_storyboard`: `storyboard@1` and `@2` as `Storyboard`, `@3` as `StoryboardV3`). `validate_any_storyboard` runs the existing checks plus the format checks when `StoryboardExpectation` carries `video_type`, `format_spec`, `format_fields`, `claim_inputs` and `media_limits`. Every check is deterministic.
+
+| Code                   | Rule                                                                                                                                                                                                                                                |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `storyboard_version`   | A promotional, data or quote type needs `storyboard@3` with a claim list; the other types also accept `@1` and `@2`                                                                                                                                 |
+| `video_type_mismatch`  | The storyboard's `videoType` differs from the job's                                                                                                                                                                                                 |
+| `duration_preset`      | The storyboard lasts less than the shortest or more than the longest preset                                                                                                                                                                         |
+| `hook_too_late`        | With a hook window: the first sentence of the first scene, spoken at the fastest allowed rate (2.8 words per second), lands after the window (five words fit 2 s, eight fit 3 s), or the first scene has no on-screen text                          |
+| `cta_count`            | With one CTA: the `ctaText` from the fields (compared ignoring case and spacing) appears in other than exactly one scene                                                                                                                            |
+| `cta_position`         | The CTA scene is not the final scene                                                                                                                                                                                                                |
+| `steps_unnumbered`     | Numbered types: fewer than two step scenes, numbers not 1, 2, 3 in scene order, an unnumbered scene between steps, or more than one opening or closing scene. A step's first on-screen item starts with `1.`, `1)`, `1:`, `Step 1`, `Tip 1` or `#1` |
+| `claim_source_unknown` | A `knowledge_chunk` or `web_source` claim names a reference that was not provided for the job                                                                                                                                                       |
+| `claim_unsupported`    | A claim's figures or endorsement terms are not in its own source; for promotional, data and quote types also any figure or endorsement term in a scene that is not in the user's input or the provided sources                                      |
+| `claim_missing`        | Promotional, data and quote types: a scene states a figure or an endorsement term and no claim lists that scene                                                                                                                                     |
+| `quote_unsupported`    | A quotation of three or more words in quotation marks is not a word-for-word part of a given quote (quote cards) or of the input (other promotional types), or its speaker is not named in the same scene exactly as given                          |
+| `media_requests_limit` | More media requests than the smaller of the type's limit and the job's `media.max_requests_per_job` (0 when media is off)                                                                                                                           |
+
+Figures are compared after normalization (`1,499` equals `1499`). Always allowed: the numbers of the video's own duration, the step numbers of numbered types, and for data stories the differences, sums and percentage changes (whole numbers and one decimal) between two values of one table column. Endorsement terms are a fixed English list in `engine/ai/claims.py`: awards, best-selling, number one, top-rated, star ratings, "trusted by" and similar, testimonials, reviews, "customers say", endorsed or approved by, certified, proven, guaranteed, first-ever and market-leading. A term is allowed when the input itself uses it. Issue messages name scenes, claim IDs and counts, never the user's text.
+
+### Your own format skills
+
+A user creates a format skill through the normal flows with `metadata.motionile.layer: format` and `metadata.format.base` set to a built-in slug. The base defines the fields, the checks and the limits; the user's body replaces the built-in body for the job. The body is at most 6,000 characters. A user format skill is never routed: it applies only when pinned, and the pin must match the job's `videoType`. It enters the prompt as `<user_skill>` data like any other user skill.

@@ -26,12 +26,16 @@ from motionile.engine.ai.skills.router import (
     FALLBACK_DOMAIN,
     FALLBACK_VISUAL,
     NEAREST_PER_LAYER,
+    ROUTED_LAYERS,
     LibrarySkillRouter,
     embedding_text,
 )
 
 BUDGET = 12_000
 TOKENS = {document.slug: document.token_count for document in library()}
+EXPLAINER = "educational-explainer"
+FORMAT_REASON = "The video type requested for this video."
+FIXED = TOKENS["minimal-dark"] + TOKENS[EXPLAINER]
 
 
 async def catalog_for(unavailable: set[str] | None = None) -> InMemorySkillCatalog:
@@ -74,10 +78,14 @@ async def test_the_selection_of_the_model_is_loaded_with_its_reasons() -> None:
     assert slugs_of(selected) == ("minimal-dark", ["flow-diagram"], ["backend"])
     assert dict(selected.reasons) == {
         "minimal-dark": "It helps.",
+        EXPLAINER: FORMAT_REASON,
         "flow-diagram": "It helps.",
         "backend": "It helps.",
     }
-    assert catalog.load_calls == [("minimal-dark", "flow-diagram", "backend")]
+    assert catalog.load_calls == [("minimal-dark", EXPLAINER, "flow-diagram", "backend")]
+    assert selected.format_skill is not None
+    assert selected.format_skill.summary.slug == EXPLAINER
+    assert [skill.summary.slug for skill in selected.all] == ["minimal-dark", EXPLAINER, "flow-diagram", "backend"]
     assert [call.task for call in client.calls] == [LlmTask.ROUTE]
     assert all(skill.body.startswith("# ") for skill in selected.all)
 
@@ -181,8 +189,7 @@ async def test_the_lowest_ranked_skills_are_dropped_to_fit_the_token_budget_and_
     visual = ["flow-diagram", "code-walkthrough", "timeline-sequence"]
     domain = ["backend", "system-design"]
     snapshot = job(hints=[*visual, *domain])
-    style = TOKENS["minimal-dark"]
-    full = style + sum(TOKENS[slug] for slug in (*visual, *domain))
+    full = FIXED + sum(TOKENS[slug] for slug in (*visual, *domain))
     assert full > BUDGET - 1_500
     without_last_domain = full - TOKENS["system-design"]
     without_domain = without_last_domain - TOKENS["backend"]
@@ -199,7 +206,8 @@ async def test_the_lowest_ranked_skills_are_dropped_to_fit_the_token_budget_and_
     assert slugs_of(no_domain) == ("minimal-dark", visual, [])
     assert slugs_of(two_visual) == ("minimal-dark", visual[:2], [])
     assert slugs_of(only_style) == ("minimal-dark", [], [])
-    assert set(only_style.reasons) == {"minimal-dark"}
+    assert set(only_style.reasons) == {"minimal-dark", EXPLAINER}
+    assert only_style.format_skill is not None
 
 
 async def test_the_selected_skills_never_exceed_the_budget_unless_the_style_alone_does() -> None:
@@ -210,7 +218,7 @@ async def test_the_selected_skills_never_exceed_the_budget_unless_the_style_alon
         selected, _, _ = await route(snapshot, selection("minimal-dark", visual), budget=budget)
 
         total = sum(skill.token_count for skill in selected.all)
-        assert total <= max(budget, selected.style.token_count)
+        assert total <= max(budget, FIXED)
 
 
 async def test_an_unparseable_model_output_falls_back_to_the_closest_candidates() -> None:
@@ -229,6 +237,7 @@ async def test_an_unparseable_model_output_falls_back_to_the_closest_candidates(
     )
     assert set(selected.reasons.values()) == {
         "The style requested for this video.",
+        FORMAT_REASON,
         "Closest match to the request by similarity.",
     }
     assert len(client.calls) == 1
@@ -281,14 +290,21 @@ async def test_the_prompt_lists_every_candidate_with_cost_similarity_and_descrip
     assert context_block.startswith("<context>\n")
     assert context_block.endswith("\n</context>")
     assert query_block == f"<user_query>\n{snapshot.query}\n</user_query>"
-    assert f"Token budget: {BUDGET} tokens" in context_block
+    assert (
+        f"Token budget: {BUDGET - FIXED} tokens in total for the skills you add; "
+        "the style and the video type are already counted"
+    ) in context_block
     assert "Style requested by the user: minimal-dark" in context_block
+    assert (
+        "Video type requested by the user, fixed by the job and not chosen by you: educational-explainer"
+    ) in context_block
+    assert "Candidates, Format layer" not in context_block
     assert "at most 3 visual, at most 2 domain" in context_block
     assert "- Duration: 60 seconds" in context_block
     assert "- Aspects: 16:9, 9:16" in context_block
     assert "- Topic: Hash maps (Computer science / Data structures)" in context_block
     assert "- Depth preference: beginner" in context_block
-    for layer in SkillLayer:
+    for layer in ROUTED_LAYERS:
         assert f"Candidates, {layer.value.capitalize()} layer" in context_block
     style_documents = {document.slug: document for document in library() if document.layer is SkillLayer.STYLE}
     assert len(style_documents) == 5
@@ -296,7 +312,7 @@ async def test_the_prompt_lists_every_candidate_with_cost_similarity_and_descrip
         line = next(line for line in context_block.splitlines() if line.startswith(f"- {slug} |"))
         assert f"| {document.name} | cost {document.token_count} tokens | similarity " in line
         assert document.description[:60] in line
-    assert catalog.nearest_calls == [(layer, NEAREST_PER_LAYER) for layer in SkillLayer]
+    assert catalog.nearest_calls == [(layer, NEAREST_PER_LAYER) for layer in ROUTED_LAYERS]
 
 
 async def test_the_system_block_is_the_rendered_router_prompt() -> None:
@@ -356,7 +372,7 @@ async def test_a_job_without_a_topic_routes_on_the_query_alone() -> None:
 
     assert embedding_text(snapshot) == "Explain tides"
     assert "- Topic:" not in str(client.calls[0].user_blocks[0])
-    assert catalog.by_slugs_calls == [("minimal-dark",)]
+    assert catalog.by_slugs_calls == [("minimal-dark", EXPLAINER)]
     assert selected.style.summary.slug == "minimal-dark"
 
 

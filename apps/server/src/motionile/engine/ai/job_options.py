@@ -17,6 +17,7 @@ MAX_SOURCES = 10
 MAX_PINNED_SKILLS = 6
 PREVIEW_DURATION_SECONDS = 10
 PREVIEW_PINNED_SKILLS = 1
+DEFAULT_VIDEO_TYPE = "educational-explainer"
 
 type WebSearchMode = Literal["auto", "on", "off"]
 type AspectName = Literal["16:9", "9:16", "1:1"]
@@ -73,6 +74,7 @@ class JobOptions(AiModel):
     show_sources_card: bool = False
     preview: bool = False
     custom_render: CustomRender | None = None
+    video_type: Slug = DEFAULT_VIDEO_TYPE
 
     @field_validator("aspects")
     @classmethod

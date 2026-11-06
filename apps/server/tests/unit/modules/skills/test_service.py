@@ -84,7 +84,7 @@ async def test_the_list_pages_with_a_cursor(seeded: Harness) -> None:
         if cursor is None:
             break
 
-    assert pages == 5
+    assert pages == 6
     assert len(seen) == len(set(seen)) == LIBRARY_SIZE
 
 

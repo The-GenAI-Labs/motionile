@@ -17,6 +17,7 @@ LIMIT_CODES = {
     SkillLayer.STYLE: PinFailureCode.STYLE_LIMIT,
     SkillLayer.VISUAL: PinFailureCode.VISUAL_LIMIT,
     SkillLayer.DOMAIN: PinFailureCode.DOMAIN_LIMIT,
+    SkillLayer.FORMAT: PinFailureCode.FORMAT_LIMIT,
 }
 
 

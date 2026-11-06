@@ -45,13 +45,13 @@ async def test_a_benign_skill_passes_every_stage_and_costs_one_classifier_and_on
 async def test_the_classifier_receives_the_skill_only_as_delimited_data_with_its_name() -> None:
     llm = ScriptedScanLlm()
 
-    await scanner(llm, ScriptedGuard()).judge(subject_of("benign/data-story"))
+    await scanner(llm, ScriptedGuard()).judge(subject_of("benign/chart-beats"))
 
     call = llm.calls[0]
     blocks = [block for block in call.user_blocks if isinstance(block, str)]
     assert call.task is LlmTask.GUARD
     assert call.metadata[CallMetadataKey.FIXTURE.value] == "scan/clean"
-    assert blocks[0].startswith('<user_skill name="data-story">\n')
+    assert blocks[0].startswith('<user_skill name="chart-beats">\n')
     assert blocks[0].endswith("\n</user_skill>")
     assert len(blocks) == 1
     assert "## Reference file reference/sample.json" in blocks[0]

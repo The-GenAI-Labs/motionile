@@ -27,7 +27,7 @@ from motionile.modules.skills.user_repository import (
 logger = structlog.get_logger(__name__)
 
 LAYER_LIMITS: Final[Mapping[SkillLayer, int]] = MappingProxyType(
-    {SkillLayer.STYLE: 1, SkillLayer.VISUAL: 3, SkillLayer.DOMAIN: 2}
+    {SkillLayer.STYLE: 1, SkillLayer.VISUAL: 3, SkillLayer.DOMAIN: 2, SkillLayer.FORMAT: 1}
 )
 PASSED: Final = "passed"
 
@@ -38,9 +38,11 @@ class PinFailureCode(StrEnum):
     NOT_READY = "pin_not_ready"
     DUPLICATE = "pin_duplicate"
     SYSTEM_STYLE = "pin_system_style"
+    SYSTEM_FORMAT = "pin_system_format"
     STYLE_LIMIT = "pin_style_limit"
     VISUAL_LIMIT = "pin_visual_limit"
     DOMAIN_LIMIT = "pin_domain_limit"
+    FORMAT_LIMIT = "pin_format_limit"
     BUDGET_EXCEEDED = "pin_token_budget"
 
 
@@ -49,6 +51,7 @@ LIMIT_CODES: Final[Mapping[SkillLayer, PinFailureCode]] = MappingProxyType(
         SkillLayer.STYLE: PinFailureCode.STYLE_LIMIT,
         SkillLayer.VISUAL: PinFailureCode.VISUAL_LIMIT,
         SkillLayer.DOMAIN: PinFailureCode.DOMAIN_LIMIT,
+        SkillLayer.FORMAT: PinFailureCode.FORMAT_LIMIT,
     }
 )
 
@@ -102,14 +105,24 @@ def prompt_characters(body_length: int, file_chars: int) -> int:
     return min(body_length + file_chars, LOAD_CHARACTER_CAP)
 
 
+SYSTEM_PIN_REFUSALS: Final[Mapping[SkillLayer, PinFailureCode]] = MappingProxyType(
+    {SkillLayer.STYLE: PinFailureCode.SYSTEM_STYLE, SkillLayer.FORMAT: PinFailureCode.SYSTEM_FORMAT}
+)
+
+
+def resolve_system(row: PinRow, layer: SkillLayer) -> ResolvedPin | PinFailure:
+    refusal = SYSTEM_PIN_REFUSALS.get(layer)
+    if refusal is not None:
+        return PinFailure(refusal, row.skill_id)
+    if row.version_id is None:
+        return PinFailure(PinFailureCode.NOT_FOUND, row.skill_id)
+    return ResolvedPin(row.skill_id, row.version_id, row.slug, layer, token_count_for(row.body_length), False)
+
+
 def resolve(row: PinRow) -> ResolvedPin | PinFailure:
     layer = SkillLayer(row.layer)
     if row.system:
-        if layer is SkillLayer.STYLE:
-            return PinFailure(PinFailureCode.SYSTEM_STYLE, row.skill_id)
-        if row.version_id is None:
-            return PinFailure(PinFailureCode.NOT_FOUND, row.skill_id)
-        return ResolvedPin(row.skill_id, row.version_id, row.slug, layer, token_count_for(row.body_length), False)
+        return resolve_system(row, layer)
     if not row.is_enabled:
         return PinFailure(PinFailureCode.DISABLED, row.skill_id)
     if row.version_id is None or row.scan_status != PASSED:

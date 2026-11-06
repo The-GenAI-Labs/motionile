@@ -5,7 +5,7 @@ from motionile.engine.ai.llm.metadata import CallMetadataKey
 from motionile.engine.ai.llm.models import CallContext, LlmCall, LlmClient, LlmTask
 from motionile.engine.ai.llm.trace_policy import WITHHELD_VALUE
 from motionile.engine.ai.ports import PromptStore
-from motionile.engine.ai.prompts.delimit import delimit
+from motionile.engine.ai.prompts.delimit import DataBoundary, delimit
 from motionile.engine.ai.prompts.render import render_active
 
 SEARCH_DECIDE_KEY: Final = "search.decide"
@@ -23,9 +23,9 @@ class SearchNeedClassifier:
 
     async def needs_search(self, context: CallContext, *, query: str, topic: str | None) -> bool:
         prompt = await self._prompts.active(SEARCH_DECIDE_KEY)
-        blocks = [delimit("user_query", query)]
-        if topic:
-            blocks.insert(0, delimit("context", f"topic: {topic}"))
+        boundary = DataBoundary.new()
+        known = f"topic: {topic}" if topic else ""
+        blocks = [delimit("context", known, boundary=boundary), delimit("user_query", query, boundary=boundary)]
         call = LlmCall(
             task=LlmTask.ROUTE,
             context=context,

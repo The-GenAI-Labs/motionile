@@ -1,5 +1,5 @@
 import json
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Final
 
 from pydantic import JsonValue
@@ -62,16 +62,21 @@ def static_issue(scene_id: str, finding: StaticFinding) -> CompositionIssue:
     )
 
 
-def module_issues(module: SceneModule) -> list[CompositionIssue]:
-    return [static_issue(module.scene_id, finding) for finding in check_scene_module(module)]
+def module_issues(module: SceneModule, available_assets: Collection[str] = ()) -> list[CompositionIssue]:
+    findings = check_scene_module(module, available_assets=available_assets)
+    return [static_issue(module.scene_id, finding) for finding in findings]
 
 
-def static_records(records: Iterable[SceneRecord]) -> list[IssueRecord]:
+def static_records(
+    records: Iterable[SceneRecord], available_assets: Mapping[str, Collection[str]] | None = None
+) -> list[IssueRecord]:
     found: list[IssueRecord] = []
+    assets = available_assets or {}
     for record in records:
         if record.module is None or record.is_fallback:
             continue
-        found.extend(to_record(issue, record.scene_id) for issue in module_issues(record.module)[:MAX_ISSUES_PER_SCENE])
+        issues = module_issues(record.module, assets.get(record.scene_id, ()))[:MAX_ISSUES_PER_SCENE]
+        found.extend(to_record(issue, record.scene_id) for issue in issues)
     return found
 
 

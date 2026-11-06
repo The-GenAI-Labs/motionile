@@ -7,10 +7,11 @@ from motionile.engine.ai.citations import CitationReport, append_sources_card, a
 from motionile.engine.ai.graphs.events import EventType, emit
 from motionile.engine.ai.graphs.stages import Stage
 from motionile.engine.ai.llm.models import ModelOutputInvalidError
-from motionile.engine.ai.nodes.blocks import storyboard_issues_block
+from motionile.engine.ai.nodes.blocks import storyboard_issues_text
 from motionile.engine.ai.nodes.planning import PlanContext
 from motionile.engine.ai.rag.overlap import NarrationSegment, OverlapFinding, SourcePassage, find_verbatim_overlaps
-from motionile.engine.ai.storyboard import Storyboard, StoryboardIssue, StoryboardIssueCode
+from motionile.engine.ai.storyboard import StoryboardIssue, StoryboardIssueCode
+from motionile.engine.ai.storyboards import AnyStoryboard
 
 logger = structlog.get_logger(__name__)
 
@@ -37,7 +38,7 @@ def overlap_issues(runs: Mapping[str, int]) -> list[StoryboardIssue]:
     ]
 
 
-async def measure_overlaps(plan: PlanContext, storyboard: Storyboard) -> dict[str, int]:
+async def measure_overlaps(plan: PlanContext, storyboard: AnyStoryboard) -> dict[str, int]:
     retriever = plan.deps.retriever
     cited = storyboard.cited_chunk_ids
     if retriever is None or not cited:
@@ -50,11 +51,11 @@ async def measure_overlaps(plan: PlanContext, storyboard: Storyboard) -> dict[st
 
 
 async def paraphrased(
-    plan: PlanContext, storyboard: Storyboard, runs: Mapping[str, int], key: str
-) -> Storyboard | None:
-    block = storyboard_issues_block(overlap_issues(runs))
+    plan: PlanContext, storyboard: AnyStoryboard, runs: Mapping[str, int], key: str
+) -> AnyStoryboard | None:
+    text = storyboard_issues_text(overlap_issues(runs))
     try:
-        candidate = await plan.request(key=f"{key}:paraphrase", previous=storyboard, issues_block=block)
+        candidate = await plan.request(key=f"{key}:paraphrase", previous=storyboard, issues_text=text)
     except ModelOutputInvalidError:
         logger.warning("ai.paraphrase_invalid", job_id=str(plan.job.id))
         return None
@@ -65,7 +66,7 @@ async def paraphrased(
     return normalized
 
 
-async def ground(plan: PlanContext, storyboard: Storyboard, *, key: str, stage: Stage) -> Storyboard:
+async def ground(plan: PlanContext, storyboard: AnyStoryboard, *, key: str, stage: Stage) -> AnyStoryboard:
     normalized, report = apply_citations(storyboard, plan.chunk_ids)
     if not plan.grounded:
         return normalized
@@ -95,7 +96,7 @@ async def announce(
         await emit(plan.deps, plan.job.id, EventType.GROUNDING_WARNING, stage, {"sceneIds": scene_ids})
 
 
-async def finalize_storyboard(plan: PlanContext, storyboard: Storyboard, *, key: str, stage: Stage) -> Storyboard:
+async def finalize_storyboard(plan: PlanContext, storyboard: AnyStoryboard, *, key: str, stage: Stage) -> AnyStoryboard:
     grounded = await ground(plan, storyboard, key=key, stage=stage)
     if not plan.card_expected:
         return grounded

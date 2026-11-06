@@ -19,7 +19,12 @@ from motionile.engine.ai.nodes.styles import tokens_of_skill
 from motionile.engine.ai.ports import JobSnapshot, SelectedSkills, SkillUse
 from motionile.engine.ai.references.ports import IsolationViolationError
 from motionile.engine.ai.references.web import effective_mode
-from motionile.engine.ai.skills.errors import NoStyleSkillError, PinnedSkillsUnfitError, PinnedSkillUnavailableError
+from motionile.engine.ai.skills.errors import (
+    FormatUnavailableError,
+    NoStyleSkillError,
+    PinnedSkillsUnfitError,
+    PinnedSkillUnavailableError,
+)
 
 MAX_EVENT_IDS: Final = 50
 
@@ -95,6 +100,15 @@ async def route_skills(deps: PipelineDependencies, job: JobSnapshot, reference: 
         raise pipeline_error(PipelineErrorCode.PINNED_SKILL_UNAVAILABLE) from None
     except PinnedSkillsUnfitError as error:
         raise pipeline_error(PipelineErrorCode.PINNED_SKILLS_UNFIT, error.reason) from None
+    except FormatUnavailableError as error:
+        raise pipeline_error(PipelineErrorCode.FORMAT_UNAVAILABLE, error.video_type) from None
+
+
+async def brand_state(deps: PipelineDependencies, job: JobSnapshot) -> dict[str, JsonValue] | None:
+    if deps.brand is None or job.options.brand_profile_id is None:
+        return None
+    brand = await deps.brand.resolve(job)
+    return brand.model_dump(mode="json", by_alias=True) if brand is not None else None
 
 
 async def run_context(deps: PipelineDependencies, state: PipelineState) -> PipelineState:
@@ -125,4 +139,5 @@ async def run_context(deps: PipelineDependencies, state: PipelineState) -> Pipel
             "context_text": render_sections(sections),
             "memory_ids": [str(memory_id) for memory_id in reference.memory_ids],
             "chunk_ids": [str(chunk_id) for chunk_id in reference.chunk_ids],
+            "brand": await brand_state(deps, job),
         }

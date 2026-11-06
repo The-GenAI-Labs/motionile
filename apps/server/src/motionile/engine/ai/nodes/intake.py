@@ -13,13 +13,13 @@ from motionile.engine.ai.nodes.blocks import module_text
 from motionile.engine.ai.nodes.common import call_context, job_id_of, stage_scope
 from motionile.engine.ai.ports import SceneRecord
 from motionile.engine.ai.scenes.literals import scene_literals
-from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.storyboards import AnyStoryboard
 
 SCANNED_SOURCE: Final = "custom_scene_module"
 STATIC_REPORT_KIND: Final = "static"
 
 
-def submitted_modules(records: Sequence[SceneRecord], storyboard: Storyboard) -> list[SceneRecord]:
+def submitted_modules(records: Sequence[SceneRecord], storyboard: AnyStoryboard) -> list[SceneRecord]:
     expected = [scene.id for scene in storyboard.scenes]
     if sorted(record.scene_id for record in records) != sorted(expected):
         raise pipeline_error(PipelineErrorCode.COMPOSITION_INVALID)

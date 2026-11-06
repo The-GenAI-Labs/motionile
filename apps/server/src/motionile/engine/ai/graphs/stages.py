@@ -13,6 +13,7 @@ class Stage(StrEnum):
     APPROVAL = "approval"
     DECISION = "decision"
     VOICE = "voice"
+    MEDIA = "media"
     SCENES = "scenes"
     COMPOSE = "compose"
     VALIDATE = "validate"
@@ -32,6 +33,7 @@ STAGE_STATUS: Final[dict[Stage, JobStatus]] = {
     Stage.APPROVAL: JobStatus.PLANNING,
     Stage.DECISION: JobStatus.AWAITING_APPROVAL,
     Stage.VOICE: JobStatus.VOICING,
+    Stage.MEDIA: JobStatus.VOICING,
     Stage.SCENES: JobStatus.GENERATING,
     Stage.COMPOSE: JobStatus.GENERATING,
     Stage.VALIDATE: JobStatus.VALIDATING,

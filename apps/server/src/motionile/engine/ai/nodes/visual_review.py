@@ -16,6 +16,7 @@ from motionile.engine.ai.nodes.calls import REVIEW_KEY, system_blocks
 from motionile.engine.ai.nodes.common import call_context, job_id_of, run_bounded, stage_scope
 from motionile.engine.ai.nodes.composition import Composition, load_composition
 from motionile.engine.ai.ports import CompositionIssue, JobSnapshot, SampledFrame
+from motionile.engine.ai.prompts.delimit import DataBoundary
 from motionile.engine.ai.review import review_issues
 from motionile.engine.ai.storyboard import StoryboardScene
 from motionile.engine.render.models import RenderEngineError
@@ -51,11 +52,12 @@ async def review_scene(
     attempts = next(record.attempts for record in composition.records if record.scene_id == scene.id)
     brief = scene_brief(composition.storyboard, composition.narration, scene)
     narration = narration_scene_of(composition.narration, scene.id)
+    boundary = DataBoundary.new()
     call = LlmCall(
         task=LlmTask.VISION_REVIEW,
         context=call_context(job, Stage.VISUAL_REVIEW, f"review:{scene.id}:{attempts}"),
         system_blocks=await system_blocks(deps, REVIEW_KEY),
-        user_blocks=[review_context(brief), narration_block(narration), *frame_blocks(frames)],
+        user_blocks=[review_context(brief, boundary), narration_block(narration, boundary), *frame_blocks(frames)],
     )
     try:
         review = (await deps.llm.generate(call, VisionReview)).output
@@ -82,8 +84,12 @@ def review_report(reviews: Sequence[SceneReview]) -> dict[str, JsonValue]:
 
 
 async def sample(deps: PipelineDependencies, composition: Composition) -> list[SampledFrame] | None:
+    media = composition.media_or_none
+    aspects = composition.storyboard.aspects
     try:
-        return await deps.checker.sample_frames(composition.html, composition.narration, composition.storyboard.aspects)
+        if media is None:
+            return await deps.checker.sample_frames(composition.html, composition.narration, aspects)
+        return await deps.checker.sample_frames(composition.html, composition.narration, aspects, media=media)
     except RenderEngineError:
         return None
 

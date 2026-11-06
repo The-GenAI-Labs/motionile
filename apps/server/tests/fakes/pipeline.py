@@ -10,6 +10,7 @@ from motionile.engine.ai.llm.models import CallContext
 from motionile.engine.ai.ports import (
     CompositionCheck,
     CompositionIssue,
+    CompositionMedia,
     EventPayload,
     JobEventDraft,
     JobSnapshot,
@@ -29,10 +30,12 @@ from motionile.engine.ai.ports import (
     TopicContext,
 )
 from motionile.engine.ai.scenes.models import SceneModule
-from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.storyboards import AnyStoryboard
 from motionile.engine.audio.models import WordTiming
 from motionile.engine.audio.narration import SceneAudio, assemble_narration
 from motionile.engine.audio.narration_models import NarrationDocument
+from motionile.engine.brand.pronunciation import PronunciationPlan
+from motionile.engine.provenance import AiDisclosure
 from motionile.engine.render.sanitize import sanitize_composition
 
 MS_PER_WORD: Final = 350
@@ -40,8 +43,9 @@ SCENE_PADDING_MS: Final = 400
 FALLBACK_MARKER: Final = ".mo-fb-stage"
 ALLOWED_TRANSITIONS: Final[Mapping[JobStatus, frozenset[JobStatus]]] = {
     JobStatus.QUEUED: frozenset({JobStatus.PLANNING}),
-    JobStatus.PLANNING: frozenset({JobStatus.AWAITING_APPROVAL, JobStatus.VOICING}),
+    JobStatus.PLANNING: frozenset({JobStatus.AWAITING_APPROVAL, JobStatus.VOICING, JobStatus.HELD}),
     JobStatus.AWAITING_APPROVAL: frozenset({JobStatus.PLANNING, JobStatus.VOICING}),
+    JobStatus.HELD: frozenset({JobStatus.PLANNING, JobStatus.VOICING}),
     JobStatus.VOICING: frozenset({JobStatus.GENERATING}),
     JobStatus.GENERATING: frozenset({JobStatus.VALIDATING}),
     JobStatus.VALIDATING: frozenset({JobStatus.GENERATING, JobStatus.RENDERING}),
@@ -60,7 +64,7 @@ def make_job(  # noqa: PLR0913
     topic: TopicContext | None = None,
     preferences: PreferenceContext | None = None,
     options: JobOptions | None = None,
-    parent: Storyboard | None = None,
+    parent: AnyStoryboard | None = None,
 ) -> JobSnapshot:
     resolved = options or JobOptions.model_validate(
         {
@@ -109,6 +113,10 @@ class InMemoryPipelineStore:
     cancel_before: set[str] = field(default_factory=set[str])
     failure: tuple[str, str] | None = None
     completed_duration_ms: int | None = None
+    disclosure: AiDisclosure | None = None
+    held_stages: list[str] = field(default_factory=list[str])
+    held_reviews: list[UUID | None] = field(default_factory=list[UUID | None])
+    generated_images: int = 0
     snapshots_taken: int = 0
     reservation_held: bool = True
     reservation_checks: int = 0
@@ -151,7 +159,9 @@ class InMemoryPipelineStore:
         self._own(job_id)
         self.events.append(event)
 
-    async def save_storyboard(self, job_id: UUID, storyboard: Storyboard, origin: StoryboardOrigin) -> StoredStoryboard:
+    async def save_storyboard(
+        self, job_id: UUID, storyboard: AnyStoryboard, origin: StoryboardOrigin
+    ) -> StoredStoryboard:
         self._own(job_id)
         stored = StoredStoryboard(id=uuid4(), version=len(self.storyboards) + 1, content=storyboard, approved=False)
         self.storyboards.append(stored)
@@ -220,10 +230,31 @@ class InMemoryPipelineStore:
         self.failure = (code, message)
         self.events.append(JobEventDraft("job.failed", payload={"code": code, "message": message}))
 
-    async def complete(self, job_id: UUID, *, final_duration_ms: int) -> None:
+    async def hold(self, job_id: UUID, *, stage: str, review_id: UUID | None) -> bool:
         self._own(job_id)
+        self.held_reviews.append(review_id)
+        if self.job.status is not JobStatus.PLANNING or self.job.cancel_requested:
+            return False
+        self.job = replace(self.job, status=JobStatus.HELD)
+        self.held_stages.append(stage)
+        return True
+
+    def release_hold(self) -> None:
+        self.job = replace(self.job, status=JobStatus.PLANNING)
+
+    async def complete(
+        self,
+        job_id: UUID,
+        *,
+        final_duration_ms: int,
+        disclosure: AiDisclosure | None = None,
+        generated_images: int = 0,
+    ) -> None:
+        self._own(job_id)
+        self.generated_images = generated_images
         self.job = replace(self.job, status=JobStatus.COMPLETED)
         self.completed_duration_ms = final_duration_ms
+        self.disclosure = disclosure
         fallbacks = sorted(scene_id for scene_id, record in self.records.items() if record.is_fallback)
         payload: dict[str, JsonValue] = {
             "durationMs": final_duration_ms,
@@ -253,10 +284,18 @@ class FakeNarrator:
         self._ms_per_word = ms_per_word
         self._failure = failure
         self.calls: list[list[NarrationScript]] = []
+        self.pronunciations: list[PronunciationPlan | None] = []
 
-    async def narrate(self, job: JobSnapshot, scenes: Sequence[NarrationScript]) -> NarrationDocument:
+    async def narrate(
+        self,
+        job: JobSnapshot,
+        scenes: Sequence[NarrationScript],
+        *,
+        pronunciation: PronunciationPlan | None = None,
+    ) -> NarrationDocument:
         del job
         self.calls.append(list(scenes))
+        self.pronunciations.append(pronunciation)
         if self._failure is not None:
             raise self._failure
         audio = [self._scene_audio(script) for script in scenes]
@@ -327,9 +366,18 @@ class ScriptedChecker:
         self.checked_html: list[str] = []
         self.sampled_html: list[str] = []
         self.sample_failure: Exception | None = None
+        self.media: list[CompositionMedia | None] = []
 
-    async def check(self, html: str, narration: NarrationDocument, aspects: Sequence[str]) -> CompositionCheck:
+    async def check(
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[str],
+        *,
+        media: CompositionMedia | None = None,
+    ) -> CompositionCheck:
         del aspects
+        self.media.append(media)
         index = len(self.checked_html)
         self.checked_html.append(html)
         sanitized = sanitize_composition(html, scene_ids=[scene.id for scene in narration.scenes])
@@ -350,8 +398,14 @@ class ScriptedChecker:
         return CompositionCheck(valid=not any(issue.is_blocking for issue in issues), issues=tuple(issues))
 
     async def sample_frames(
-        self, html: str, narration: NarrationDocument, aspects: Sequence[str]
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[str],
+        *,
+        media: CompositionMedia | None = None,
     ) -> list[SampledFrame]:
+        del media
         self.sampled_html.append(html)
         if self.sample_failure is not None:
             raise self.sample_failure
@@ -389,8 +443,17 @@ class FakeRenderGateway:
         self.started_scenes: list[list[NarrationScript]] = []
         self.cancelled: list[UUID] = []
         self.followed: list[UUID] = []
+        self.media: list[CompositionMedia | None] = []
 
-    async def start(self, job: JobSnapshot, html: str, scenes: Sequence[NarrationScript]) -> UUID:
+    async def start(
+        self,
+        job: JobSnapshot,
+        html: str,
+        scenes: Sequence[NarrationScript],
+        *,
+        media: CompositionMedia | None = None,
+    ) -> UUID:
+        self.media.append(media)
         self.started.append((job.id, html))
         self.started_scenes.append(list(scenes))
         return self.render_id

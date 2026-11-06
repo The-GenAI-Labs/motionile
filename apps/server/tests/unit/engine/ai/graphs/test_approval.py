@@ -1,6 +1,6 @@
 import pytest
 from tests.fakes.pipeline import make_job
-from tests.unit.engine.ai.graphs.support import SCENE_COUNT_FOR_THIRTY_SECONDS, Harness, build_harness
+from tests.unit.engine.ai.graphs.support import SCENE_COUNT_FOR_THIRTY_SECONDS, Harness, build_harness, plain
 
 from motionile.engine.ai.graphs.resume import ApprovalKind, ApprovalResume
 from motionile.engine.ai.graphs.run import RunOutcome
@@ -93,7 +93,7 @@ async def test_regenerating_returns_to_the_planner_with_the_instructions_as_data
     assert harness.store.origins == [StoryboardOrigin.PLANNER, StoryboardOrigin.REGENERATION]
     first_plan, second_plan = harness.llm.calls_of(LlmTask.PLAN)
     assert not any("<revision_instructions>" in str(block) for block in first_plan.user_blocks)
-    blocks = [str(block) for block in second_plan.user_blocks]
+    blocks = [plain(str(block)) for block in second_plan.user_blocks]
     assert any(block.startswith("<revision_instructions>\nMake the opening shorter") for block in blocks)
     assert any(block.startswith("<previous_attempt>") for block in blocks)
     assert first_plan.context.call_key != second_plan.context.call_key

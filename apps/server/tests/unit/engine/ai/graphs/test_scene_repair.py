@@ -9,7 +9,7 @@ from tests.fakes.pipeline import (
     scene_issue,
 )
 from tests.scene_support import load_scene_fixture
-from tests.unit.engine.ai.graphs.support import Harness, build_harness
+from tests.unit.engine.ai.graphs.support import Harness, build_harness, plain
 
 from motionile.engine.ai.graphs.deps import PipelineConfig
 from motionile.engine.ai.graphs.run import RunOutcome
@@ -46,7 +46,7 @@ async def test_a_statically_broken_module_is_re_asked_once_through_the_repair_pr
     assert harness.tasks[LlmTask.SCENE] == len(SCENE_IDS)
     assert harness.tasks[LlmTask.REPAIR] == 1
     (reask,) = harness.llm.calls_of(LlmTask.REPAIR)
-    blocks = [str(block) for block in reask.user_blocks]
+    blocks = [plain(str(block)) for block in reask.user_blocks]
     assert any("attempt: 1" in block for block in blocks)
     assert any(block.startswith("<previous_attempt>") for block in blocks)
     assert any(block.startswith("<issues>") and "builder_syntax" in block for block in blocks)
@@ -145,7 +145,7 @@ async def test_the_repair_prompt_carries_the_failed_module_and_the_issues_as_dat
     await harness.run()
 
     (repair,) = harness.llm.calls_of(LlmTask.REPAIR)
-    blocks = [str(block) for block in repair.user_blocks]
+    blocks = [plain(str(block)) for block in repair.user_blocks]
     assert blocks[0].startswith("<context>")
     assert "sceneId: example" in blocks[0]
     assert "attempt: 1" in blocks[0]

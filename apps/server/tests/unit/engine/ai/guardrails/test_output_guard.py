@@ -49,12 +49,13 @@ async def test_the_model_sees_the_header_and_one_narration_block_per_scene() -> 
 
     blocks = [block for block in client.calls[0].user_blocks if isinstance(block, str)]
     assert len(blocks) == 3
-    assert blocks[0].startswith("<context>\n")
-    assert blocks[0].endswith("\n</context>")
+    boundary = blocks[0].split('boundary="', 1)[1].split('"', 1)[0]
+    assert blocks[0].startswith(f'<context boundary="{boundary}">\ndataBoundary: {boundary}\n')
+    assert blocks[0].endswith(f'\n</context boundary="{boundary}">')
     assert f"title: {board.title}" in blocks[0]
     for block, expected in zip(blocks[1:], board.scenes, strict=True):
-        assert block.startswith("<narration>\n")
-        assert block.endswith("\n</narration>")
+        assert block.startswith(f'<narration boundary="{boundary}">\n')
+        assert block.endswith(f'\n</narration boundary="{boundary}">')
         assert f"scene: {expected.id}" in block
         assert expected.narration in block
         assert "onScreenText:" in block
@@ -73,10 +74,10 @@ async def test_closing_tags_in_generated_text_cannot_break_out_of_their_block() 
 
     for block in client.calls[0].user_blocks:
         assert isinstance(block, str)
-        tag = re.match(r"<(\w+)>", block)
+        tag = re.match(r'<(\w+) boundary="([A-Za-z0-9_-]{22})">', block)
         assert tag is not None
-        assert block.count(f"</{tag[1]}>") == 1
-        assert block.endswith(f"</{tag[1]}>")
+        assert block.count(f"</{tag[1]}") == 1
+        assert block.endswith(f'</{tag[1]} boundary="{tag[2]}">')
 
 
 async def test_a_model_refusal_becomes_the_output_blocked_result() -> None:

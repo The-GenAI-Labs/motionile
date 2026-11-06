@@ -8,7 +8,14 @@ from pydantic import BaseModel, ValidationError
 
 from motionile.engine.ai.job_options import AspectName
 from motionile.engine.ai.llm.config import BudgetProvider, RoutingProvider, StaticRouting
-from motionile.engine.ai.llm.fake_planner import PlannerRequest, planner_fixture_for, references_in, scale_storyboard
+from motionile.engine.ai.llm.fake_planner import (
+    PlannerRequest,
+    as_storyboard_v3,
+    planner_fixture_for,
+    references_in,
+    scale_storyboard,
+    video_type_in,
+)
 from motionile.engine.ai.llm.metadata import CallMetadataKey, split_aspects
 from motionile.engine.ai.llm.models import (
     LlmCall,
@@ -25,6 +32,7 @@ from motionile.engine.ai.llm.trace_policy import trace_input, trace_output
 from motionile.engine.ai.llm.tracing import NoopTracer
 from motionile.engine.ai.llm.usage import BudgetGuard, estimate_blocks_tokens, estimate_tokens, usage_context
 from motionile.engine.ai.storyboard import Storyboard, StoryboardLimits
+from motionile.engine.ai.storyboard_v3 import StoryboardV3
 
 type FakeStep = str | LlmError
 
@@ -128,6 +136,15 @@ def planner_request(call: LlmCall) -> PlannerRequest:
     )
 
 
+def upgraded_storyboard(text: str, call: LlmCall) -> str:
+    try:
+        source = Storyboard.model_validate_json(text)
+    except ValidationError:
+        return text
+    blocks = [block for block in call.user_blocks if isinstance(block, str)]
+    return as_storyboard_v3(source, video_type_in(blocks)).model_dump_json(by_alias=True)
+
+
 def parse_aspects(raw: str) -> list[AspectName]:
     return [name for part in split_aspects(raw) for name in ASPECT_NAMES if name == part]
 
@@ -177,6 +194,8 @@ class FakeLlm:
         self, call: LlmCall, output: type[OutputT], input_tokens: int
     ) -> LlmResult[OutputT]:
         text = await self._respond(call)
+        if call.task is LlmTask.PLAN and output is StoryboardV3:
+            text = upgraded_storyboard(text, call)
         try:
             parsed = output.model_validate_json(text)
         except ValidationError:

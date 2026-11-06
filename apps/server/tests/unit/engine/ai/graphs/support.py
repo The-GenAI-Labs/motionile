@@ -1,4 +1,5 @@
 import asyncio
+import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -35,7 +36,13 @@ from motionile.engine.ai.references.ports import JobContextRecorder, KnowledgeRe
 from motionile.engine.ai.skills.ports import PinnedSkills, UserSkillCatalog
 
 SCENE_TASKS = frozenset({LlmTask.SCENE, LlmTask.REPAIR})
+BOUNDARY_ATTRIBUTE = re.compile(r' boundary="[A-Za-z0-9_-]{22}"')
+BOUNDARY_LINE = re.compile(r"^dataBoundary: [A-Za-z0-9_-]{22}\n", re.MULTILINE)
 SCENE_COUNT_FOR_THIRTY_SECONDS = 3
+
+
+def plain(text: str) -> str:
+    return BOUNDARY_LINE.sub("", BOUNDARY_ATTRIBUTE.sub("", text))
 
 
 class FakeClock:

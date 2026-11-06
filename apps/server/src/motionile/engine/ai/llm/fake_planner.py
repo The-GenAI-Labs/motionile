@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import Final
 from uuid import UUID
 
-from motionile.engine.ai.job_options import AspectName
+from motionile.engine.ai.job_options import DEFAULT_VIDEO_TYPE, AspectName
 from motionile.engine.ai.storyboard import (
     MAX_SCENES,
     MAX_VISUAL_BRIEF_CHARS,
@@ -14,11 +14,13 @@ from motionile.engine.ai.storyboard import (
     StoryboardLimits,
     StoryboardScene,
 )
+from motionile.engine.ai.storyboard_v3 import STORYBOARD_V3_VERSION, StoryboardV3
 
 SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+")
-REFERENCE_ID: Final = re.compile(r'<reference_document id="([0-9a-fA-F-]{36})"')
-MEMORY_BLOCK: Final = re.compile(r"<user_memory>(.*?)</user_memory>", re.DOTALL)
-SKILL_BLOCK: Final = re.compile(r'<user_skill name="[^"]*">(.*?)</user_skill>', re.DOTALL)
+REFERENCE_ID: Final = re.compile(r'<reference_document\b[^>]*?\sid="([0-9a-fA-F-]{36})"')
+MEMORY_BLOCK: Final = re.compile(r"<user_memory(?:\s[^>]*)?>(.*?)</user_memory(?:\s[^>]*)?>", re.DOTALL)
+SKILL_BLOCK: Final = re.compile(r"<user_skill\b[^>]*>(.*?)</user_skill(?:\s[^>]*)?>", re.DOTALL)
+VIDEO_TYPE_LINE: Final = re.compile(r"^videoType: ([a-z0-9]+(?:-[a-z0-9]+)*)$", re.MULTILINE)
 MARKER: Final = re.compile(r"\bmarker-[a-z0-9]+\b", re.IGNORECASE)
 MEMORY_NOTE: Final = "Tailored to the saved preferences of the viewer."
 SKILL_NOTE: Final = "Style marker:"
@@ -31,6 +33,19 @@ PLANNER_TOPICS: dict[str, tuple[str, ...]] = {
     "binary-search": ("binary search",),
     "photosynthesis": ("photosynthesis",),
 }
+
+
+def video_type_in(blocks: Sequence[str]) -> str:
+    for block in blocks:
+        found = VIDEO_TYPE_LINE.search(block)
+        if found is not None:
+            return found[1]
+    return DEFAULT_VIDEO_TYPE
+
+
+def as_storyboard_v3(storyboard: Storyboard, video_type: str) -> StoryboardV3:
+    document = storyboard.model_dump() | {"version": STORYBOARD_V3_VERSION, "video_type": video_type}
+    return StoryboardV3.model_validate(document)
 
 
 class FixtureTooSmallError(ValueError):

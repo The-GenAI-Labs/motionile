@@ -166,6 +166,8 @@ class StoryboardIssueCode(StrEnum):
     CLAIM_MISSING = "claim_missing"
     QUOTE_UNSUPPORTED = "quote_unsupported"
     MEDIA_REQUESTS_LIMIT = "media_requests_limit"
+    BANNED_WORD = "banned_word"
+    CONTENT_POLICY = "content_policy"
 
 
 class StoryboardDocument(Protocol):

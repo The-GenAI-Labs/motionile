@@ -60,7 +60,7 @@ async def run_repair(deps: PipelineDependencies, state: PipelineState) -> Pipeli
         await run_bounded(deps.config.scene_concurrency, jobs)
         refreshed = await deps.store.scenes(job_id)
         return {
-            "issues": static_records(refreshed),
+            "issues": static_records(refreshed, work.available_assets),
             "attempts": {record.scene_id: record.attempts for record in refreshed},
             "reviewed": reviewed_after(state, failing),
         }

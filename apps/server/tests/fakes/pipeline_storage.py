@@ -10,7 +10,7 @@ from motionile.engine.ai.job_options import JobStatus
 from motionile.engine.ai.ports import PreferenceContext, TopicContext
 from motionile.modules.generation.models import Job, JobEvent, Scene
 from motionile.modules.generation.models import Storyboard as StoryboardRow
-from motionile.modules.generation.pipeline_repository import SceneUpsert
+from motionile.modules.generation.pipeline_repository import SceneMediaRow, SceneSeed, SceneUpsert
 from motionile.modules.generation.repository import NewJobEvent, NewStoryboard
 
 
@@ -21,6 +21,9 @@ class InMemoryPipelineStorage:
         self.topics: dict[UUID, TopicContext] = {}
         self.preferences = PreferenceContext()
         self.timings: Mapping[str, Any] = {}
+        self.brand_ms = 0
+        self.seeded: list[tuple[UUID, str]] = []
+        self.media_rows: list[SceneMediaRow] = []
         self._jobs = InMemoryJobStore(world)
 
     async def get_for_pipeline(self, job_id: UUID, *, lock: bool = False) -> Job | None:
@@ -128,3 +131,17 @@ class InMemoryPipelineStorage:
     async def render_timings(self, render_id: UUID) -> Mapping[str, Any]:
         del render_id
         return self.timings
+
+    async def render_brand_ms(self, render_id: UUID) -> int:
+        del render_id
+        return self.brand_ms
+
+    async def seed_scenes(self, storyboard_id: UUID, rows: Sequence[SceneSeed]) -> None:
+        self.seeded.extend((storyboard_id, row.scene_key) for row in rows)
+
+    async def scene_keys(self, storyboard_id: UUID) -> dict[str, UUID]:
+        return {row.scene_key: row.id for row in self.world.scenes if row.storyboard_id == storyboard_id}
+
+    async def scene_media_rows(self, storyboard_id: UUID, user_id: UUID) -> list[SceneMediaRow]:
+        del storyboard_id, user_id
+        return list(self.media_rows)

@@ -4,7 +4,7 @@ from uuid import UUID
 
 from motionile.engine.ai.memory.models import RecalledMemories
 from motionile.engine.ai.ports import JobSnapshot, SourceUse
-from motionile.engine.ai.prompts.delimit import delimit
+from motionile.engine.ai.prompts.delimit import DataBoundary, delimit
 from motionile.engine.ai.references.ports import RetrievedPassage, RetrievedPassages
 
 MAX_QUERY_CHARACTERS: Final = 400
@@ -21,8 +21,10 @@ def topic_title(job: JobSnapshot) -> str | None:
     return job.topic.title if job.topic is not None else None
 
 
-def memory_block(memories: RecalledMemories) -> str:
-    return delimit("user_memory", "\n".join(f"- {item.kind}: {item.content}" for item in memories.items))
+def memory_block(memories: RecalledMemories, boundary: DataBoundary | None = None) -> str:
+    return delimit(
+        "user_memory", "\n".join(f"- {item.kind}: {item.content}" for item in memories.items), boundary=boundary
+    )
 
 
 def document_attributes(passage: RetrievedPassage) -> dict[str, str]:
@@ -34,12 +36,12 @@ def document_attributes(passage: RetrievedPassage) -> dict[str, str]:
     return attributes
 
 
-def document_block(passage: RetrievedPassage) -> str:
-    return delimit("reference_document", passage.text, attributes=document_attributes(passage))
+def document_block(passage: RetrievedPassage, boundary: DataBoundary | None = None) -> str:
+    return delimit("reference_document", passage.text, boundary=boundary, attributes=document_attributes(passage))
 
 
-def document_blocks(passages: Iterable[RetrievedPassage]) -> list[str]:
-    return [document_block(passage) for passage in passages]
+def document_blocks(passages: Iterable[RetrievedPassage], boundary: DataBoundary | None = None) -> list[str]:
+    return [document_block(passage, boundary) for passage in passages]
 
 
 def within_budget(passages: RetrievedPassages, token_budget: int, limit: int) -> tuple[RetrievedPassage, ...]:

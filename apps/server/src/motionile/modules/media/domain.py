@@ -94,6 +94,7 @@ class RenderFailureCode(StrEnum):
     OUTPUT_CHECK_FAILED = "output_check_failed"
     MUSIC_TRACK_UNAVAILABLE = "music_track_unavailable"
     RENDER_STALLED = "render_stalled"
+    PROVENANCE_FAILED = "provenance_failed"
 
 
 RENDER_PIPELINE: tuple[RenderStage, ...] = (

@@ -6,6 +6,8 @@ from pathlib import Path
 from PIL import Image
 
 from motionile.engine.ffmpeg import FfmpegTools, run_ffmpeg
+from motionile.engine.provenance.manifest import DigitalSourceType
+from motionile.engine.provenance.xmp import ImageFormat, write_digital_source_type
 from motionile.engine.render.models import Aspect
 
 FRAME_EXTRACT_TIMEOUT_SECONDS = 60.0
@@ -39,7 +41,11 @@ def encode_posters(png: bytes) -> PosterBytes:
         jpeg = io.BytesIO()
         rgb.save(webp, format="WEBP", quality=WEBP_QUALITY, method=4)
         rgb.save(jpeg, format="JPEG", quality=JPEG_QUALITY, optimize=True, progressive=True)
-    return PosterBytes(webp=webp.getvalue(), jpeg=jpeg.getvalue())
+    source_type = DigitalSourceType.COMPOSITE_SYNTHETIC
+    return PosterBytes(
+        webp=write_digital_source_type(webp.getvalue(), ImageFormat.WEBP, source_type),
+        jpeg=write_digital_source_type(jpeg.getvalue(), ImageFormat.JPEG, source_type),
+    )
 
 
 async def extract_frame_png(tools: FfmpegTools, video: Path, time_ms: int) -> bytes:

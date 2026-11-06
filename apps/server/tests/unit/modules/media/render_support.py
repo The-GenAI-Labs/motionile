@@ -13,7 +13,7 @@ from tests.fakes.storage import StoredObject
 from tests.unit.modules.media.support import USER_A
 
 from motionile.core.clock import SystemClock
-from motionile.core.config import RenderSettings
+from motionile.core.config import ProvenanceSettings, RenderSettings
 from motionile.core.ids import new_id
 from motionile.core.redis import RedisKeyBuilder, RedisStore
 from motionile.engine.audio.audio_validation import ValidatedAudio
@@ -138,7 +138,14 @@ class Rig:
         return render_channel(RedisKeyBuilder("t"), render_id)
 
 
-def build_rig(tmp_path: Path, *, stall_seconds: int = 900, max_duration_ms: int = 120_000) -> Rig:
+def build_rig(
+    tmp_path: Path,
+    *,
+    stall_seconds: int = 900,
+    max_duration_ms: int = 120_000,
+    provenance: bool = False,
+    toolchain: FakeToolchain | None = None,
+) -> Rig:
     world = World()
     storage = FlakyStorage()
     settings = make_settings().model_copy(
@@ -148,7 +155,8 @@ def build_rig(tmp_path: Path, *, stall_seconds: int = 900, max_duration_ms: int 
                 stall_seconds=stall_seconds,
                 stage_timeout_seconds=600,
                 max_duration_ms=max_duration_ms,
-            )
+            ),
+            "provenance": ProvenanceSettings(enabled=provenance),
         }
     )
     redis = FakeRedis()
@@ -157,12 +165,12 @@ def build_rig(tmp_path: Path, *, stall_seconds: int = 900, max_duration_ms: int 
     music = MusicService(
         assets, storage, StubMusicProcessor(), preview_ttl=timedelta(seconds=60), store_factory=world.music_store
     )
-    toolchain = FakeToolchain()
+    chosen = toolchain or FakeToolchain()
     speech = FakeSpeech()
 
     def toolchain_for(fps: int) -> FakeToolchain:
-        toolchain.fps = fps
-        return toolchain
+        chosen.fps = fps
+        return chosen
 
     def job_store(session: AsyncSession) -> RenderJobStore:
         del session
@@ -181,4 +189,4 @@ def build_rig(tmp_path: Path, *, stall_seconds: int = 900, max_duration_ms: int 
         clock=SystemClock(),
         store_factory=job_store,
     )
-    return Rig(world, storage, toolchain, speech, redis, events, assets, music, deps, RenderPipeline(deps))
+    return Rig(world, storage, chosen, speech, redis, events, assets, music, deps, RenderPipeline(deps))

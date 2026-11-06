@@ -73,6 +73,7 @@ export const zAdjustment = z.enum([
     'caption_replaced',
     'chapters_added',
     'chapters_omitted',
+    'banned_words_removed',
     'regenerated'
 ]);
 
@@ -196,6 +197,13 @@ export const zAdminUserListResponse = z.object({
 });
 
 /**
+ * AiDisclosure
+ */
+export const zAiDisclosure = z.enum(['ai_assisted', 'realistic_synthetic']);
+
+export const zAltText = z.string().min(1).max(200);
+
+/**
  * ApiKeyView
  */
 export const zApiKeyView = z.object({
@@ -240,6 +248,7 @@ export const zArticleAdjustment = z.enum([
     'claims_removed',
     'markup_removed',
     'takeaways_filled',
+    'banned_words_removed',
     'regenerated'
 ]);
 
@@ -268,6 +277,8 @@ export const zAspectName = z.enum([
 export const zAspectChoice = z.array(zAspectName).min(1).max(3);
 
 export const zAttributionText = z.string().min(1).max(500);
+
+export const zAudience = z.string().min(1).max(200);
 
 export const zAudienceLevel = z.enum([
     'beginner',
@@ -334,6 +345,10 @@ export const zAvatarResponse = z.object({
     url: z.string()
 });
 
+export const zBannedWord = z.string().min(1).max(64);
+
+export const zBannedWordList = z.array(zBannedWord).max(200);
+
 /**
  * BedMusicTrackView
  */
@@ -356,11 +371,26 @@ export const zBedMusicTrackList = z.object({
 export const zBody = z.string().min(1).max(5000);
 
 /**
+ * Body_brand_upload_brand_logo
+ */
+export const zBodyBrandUploadBrandLogo = z.object({
+    file: z.string()
+});
+
+/**
  * Body_knowledge_upload_document
  */
 export const zBodyKnowledgeUploadDocument = z.object({
     file: z.string(),
     title: z.string().min(1).max(200).nullish()
+});
+
+/**
+ * Body_media_upload_scene_image
+ */
+export const zBodyMediaUploadSceneImage = z.object({
+    file: z.string(),
+    rightsAttested: z.boolean()
 });
 
 /**
@@ -399,6 +429,20 @@ export const zBodyVoicesReplaceConsentRecording = z.object({
 });
 
 export const zBpm = z.int().gte(30).lte(300);
+
+export const zCallToAction = z.string().min(1).max(60);
+
+export const zCaptionBackground = z.enum([
+    'box',
+    'outline',
+    'none'
+]);
+
+export const zCaptionPosition = z.enum([
+    'bottom',
+    'middle',
+    'top'
+]);
 
 /**
  * CatalogCategoryResponse
@@ -544,6 +588,8 @@ export const zCategoryWriteRequest = z.object({
     sortOrder: z.int().gte(0).lte(100000).optional().default(0)
 });
 
+export const zCellText = z.string().min(1).max(40);
+
 /**
  * ChallengeResponse
  */
@@ -577,9 +623,21 @@ export const zChargingParametersView = z.object({
     clonedVoicePremium: z.int(),
     creditsPerSecond: z.int(),
     extraAspectPercent: z.int(),
+    generatedImageCredits: z.int(),
     previewCredits: z.int(),
     webSearchCredits: z.int()
 });
+
+/**
+ * CheckType
+ */
+export const zCheckType = z.enum([
+    'moderation',
+    'injection',
+    'child_safety',
+    'malware',
+    'likeness'
+]);
 
 /**
  * CheckoutPrefillResponse
@@ -626,6 +684,19 @@ export const zCitationView = z.object({
     sourceTitle: z.string(),
     sourceUri: z.string().nullable()
 });
+
+/**
+ * ClaimSource
+ */
+export const zClaimSource = z.enum([
+    'user_input',
+    'knowledge_chunk',
+    'web_source'
+]);
+
+export const zClaimSourceRef = z.string().min(1).max(120);
+
+export const zClaimText = z.string().min(1).max(300);
 
 /**
  * ClawbackPreviewResponse
@@ -702,6 +773,8 @@ export const zCloneStartView = z.object({
 export const zCodeRequest = z.object({
     code: z.string().regex(/^[0-9]{6}$/)
 });
+
+export const zColumnName = z.string().min(1).max(40);
 
 export const zComment = z.string().max(1000);
 
@@ -890,6 +963,27 @@ export const zContextUsageView = z.object({
 });
 
 /**
+ * ContrastCheckView
+ */
+export const zContrastCheckView = z.object({
+    adjusted: z.boolean(),
+    background: z.string(),
+    foreground: z.string(),
+    pair: z.string(),
+    passes: z.boolean(),
+    ratio: z.number(),
+    target: z.number()
+});
+
+/**
+ * ContrastReportView
+ */
+export const zContrastReportView = z.object({
+    checks: z.array(zContrastCheckView),
+    passes: z.boolean()
+});
+
+/**
  * CountingMethod
  */
 export const zCountingMethod = z.enum([
@@ -939,6 +1033,8 @@ export const zCredentialName = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
 
 export const zCredentialValue = z.string().min(1).max(4096);
 
+export const zCreditLine = z.string().min(1).max(160);
+
 /**
  * CreditsGrantedResponse
  */
@@ -986,6 +1082,8 @@ export const zCreditsAnalyticsResponse = z.object({
     totals: zCreditsTotalsResponse,
     wallets: z.int()
 });
+
+export const zCtaText = z.string().min(1).max(60);
 
 /**
  * CursorPage[CatalogTopicResponse]
@@ -1067,6 +1165,33 @@ export const zDeauthorizationReceipt = z.object({
 });
 
 /**
+ * Decision
+ */
+export const zDecision = z.enum([
+    'allow',
+    'review',
+    'block'
+]);
+
+/**
+ * CategoryDecisionCount
+ */
+export const zCategoryDecisionCount = z.object({
+    category: z.string(),
+    count: z.int(),
+    decision: zDecision
+});
+
+/**
+ * CheckDecisionCount
+ */
+export const zCheckDecisionCount = z.object({
+    check: zCheckType,
+    count: z.int(),
+    decision: zDecision
+});
+
+/**
  * DeletionReceiptView
  */
 export const zDeletionReceiptView = z.object({
@@ -1104,6 +1229,17 @@ export const zDiffView = z.object({
     toVersion: z.int()
 });
 
+/**
+ * DisclosureMethod
+ */
+export const zDisclosureMethod = z.enum([
+    'platform_field',
+    'caption_line',
+    'article_line',
+    'content_credentials',
+    'creator_in_app'
+]);
+
 export const zDisplayName = z.string().min(1).max(80);
 
 export const zDuration = z.int().gte(10).lte(120);
@@ -1116,6 +1252,8 @@ export const zEmbeddingStatus = z.enum([
     'stale',
     'missing'
 ]);
+
+export const zEndCardUrl = z.string().max(200).regex(/^https:\/\/[^\s<>\"']+$/);
 
 /**
  * ErrorClass
@@ -1144,6 +1282,8 @@ export const zEvaluatedFlagsResponse = z.object({
     flags: z.record(z.string(), z.boolean())
 });
 
+export const zEventTitle = z.string().min(1).max(120);
+
 /**
  * ExistingGrantView
  */
@@ -1164,11 +1304,24 @@ export const zExportResponse = z.object({
 export const zExternalAccountId = z.string().min(1).max(255);
 
 /**
+ * FailClosedView
+ */
+export const zFailClosedView = z.object({
+    childSafety: z.boolean(),
+    injection: z.boolean(),
+    likeness: z.boolean(),
+    malware: z.boolean(),
+    moderation: z.boolean()
+});
+
+/**
  * FeatureFlagDeleteRequest
  */
 export const zFeatureFlagDeleteRequest = z.object({
     version: z.int().gte(1)
 });
+
+export const zFeatureText = z.string().min(1).max(120);
 
 /**
  * FeedbackDayView
@@ -1227,6 +1380,14 @@ export const zFieldError = z.object({
     message: z.string(),
     type: z.string()
 });
+
+export const zFieldsKind = z.enum([
+    'none',
+    'product',
+    'event',
+    'data_table',
+    'quotes'
+]);
 
 export const zFilePath = z.string().min(1).max(255);
 
@@ -1308,21 +1469,101 @@ export const zFeatureFlagWriteRequest = z.object({
     rules: z.array(zFlagRule).max(20).optional()
 });
 
+export const zFontCategory = z.enum([
+    'sans',
+    'serif',
+    'display',
+    'mono'
+]);
+
+export const zFontFamily = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 ]{0,79}$/);
+
+export const zFontScript = z.enum(['latin', 'devanagari']);
+
+/**
+ * AdminBrandFontView
+ */
+export const zAdminBrandFontView = z.object({
+    category: zFontCategory,
+    createdAt: z.iso.datetime(),
+    family: z.string(),
+    isEnabled: z.boolean(),
+    isVariable: z.boolean(),
+    key: z.string(),
+    licenseName: z.string(),
+    licenseUrl: z.string(),
+    profilesUsing: z.int(),
+    reservedFontName: z.string().nullable(),
+    scripts: z.array(zFontScript),
+    sortOrder: z.int(),
+    sourcePackage: z.string(),
+    sourceVersion: z.string(),
+    updatedAt: z.iso.datetime(),
+    upstreamUrl: z.string(),
+    weights: z.array(z.int())
+});
+
+/**
+ * AdminBrandFontList
+ */
+export const zAdminBrandFontList = z.object({
+    items: z.array(zAdminBrandFontView)
+});
+
+/**
+ * BrandFontView
+ */
+export const zBrandFontView = z.object({
+    category: zFontCategory,
+    family: z.string(),
+    isVariable: z.boolean(),
+    key: z.string(),
+    licenseName: z.string(),
+    licenseUrl: z.string(),
+    scripts: z.array(zFontScript),
+    sourcePackage: z.string(),
+    sourceVersion: z.string(),
+    upstreamUrl: z.string(),
+    weights: z.array(z.int())
+});
+
+/**
+ * BrandFontList
+ */
+export const zBrandFontList = z.object({
+    items: z.array(zBrandFontView)
+});
+
+/**
+ * FormatSummary
+ */
+export const zFormatSummary = z.object({
+    defaultAspects: z.array(zAspectName),
+    description: z.string(),
+    durationPresetsS: z.array(z.int()),
+    exampleThumbnail: z.string(),
+    fieldsKind: zFieldsKind,
+    hookWindowMs: z.int().nullable(),
+    isDefault: z.boolean(),
+    maxMediaRequests: z.int(),
+    numberedSteps: z.boolean(),
+    promotional: z.boolean(),
+    singleCta: z.boolean(),
+    slug: z.string(),
+    title: z.string()
+});
+
+/**
+ * FormatListView
+ */
+export const zFormatListView = z.object({
+    defaultVideoType: z.string().optional().default('educational-explainer'),
+    items: z.array(zFormatSummary)
+});
+
 export const zFps = z.int().gte(24).lte(60);
 
 export const zGoldenName = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/);
-
-/**
- * GoldenRenderRequest
- */
-export const zGoldenRenderRequest = z.object({
-    aspects: z.array(zAspect).min(1).max(3).optional(),
-    burnInSubtitles: z.boolean().optional().default(false),
-    fps: zFps.nullish(),
-    musicTrackId: z.uuid().nullish(),
-    subtitles: z.boolean().optional().default(true),
-    voiceId: z.uuid()
-});
 
 /**
  * GoldenSceneView
@@ -1382,7 +1623,47 @@ export const zGrantPage = z.object({
     nextCursor: z.string().nullish()
 });
 
-export const zHashtag = z.string().min(1).max(100);
+export const zHandle = z.string().regex(/^[^\s<>\"']{1,40}$/);
+
+/**
+ * EndCard
+ */
+export const zEndCard = z.object({
+    ctaText: zCallToAction.nullish(),
+    durationMs: z.int().gte(2000).lte(5000).optional().default(3000),
+    enabled: z.boolean().optional().default(false),
+    handle: zHandle.nullish(),
+    showCredits: z.boolean().optional().default(true),
+    url: zEndCardUrl.nullish()
+});
+
+export const zHexColorInput = z.string();
+
+/**
+ * BrandPalette
+ */
+export const zBrandPaletteInput = z.object({
+    accent: zHexColorInput,
+    background: zHexColorInput,
+    mutedText: zHexColorInput,
+    secondary: zHexColorInput,
+    surface: zHexColorInput,
+    text: zHexColorInput
+});
+
+export const zHexColorOutput = z.string().regex(/^#[0-9A-F]{6}$/);
+
+/**
+ * BrandPalette
+ */
+export const zBrandPaletteOutput = z.object({
+    accent: zHexColorOutput,
+    background: zHexColorOutput,
+    mutedText: zHexColorOutput,
+    secondary: zHexColorOutput,
+    surface: zHexColorOutput,
+    text: zHexColorOutput
+});
 
 export const zHistoryTypeName = z.enum([
     'order',
@@ -1414,7 +1695,12 @@ export const zHistoryPageResponse = z.object({
     nextCursor: z.string().nullish()
 });
 
-export const zHttpsUrl = z.string().min(9).max(2000);
+/**
+ * HiveCallbackResponse
+ */
+export const zHiveCallbackResponse = z.object({
+    outcome: z.enum(['accepted', 'ignored'])
+});
 
 /**
  * IdentifierRequest
@@ -1422,6 +1708,8 @@ export const zHttpsUrl = z.string().min(9).max(2000);
 export const zIdentifierRequest = z.object({
     identifier: z.string().min(3).max(254)
 });
+
+export const zInjectionModelId = z.enum(['pg2-86m-int8', 'pg2-22m-int8']);
 
 /**
  * InstagramQuotaView
@@ -1460,6 +1748,30 @@ export const zDuplicateProductRequest = z.object({
     pricePaise: z.int().gte(1).lte(10000000000).nullish()
 });
 
+export const zIntroMotion = z.enum([
+    'fade',
+    'scale',
+    'slide'
+]);
+
+/**
+ * IntroSpec
+ */
+export const zIntroSpec = z.object({
+    durationMs: z.int().gte(1000).lte(3000).optional().default(2000),
+    enabled: z.boolean().optional().default(false),
+    motion: zIntroMotion.optional().default('fade')
+});
+
+/**
+ * JobHoldView
+ */
+export const zJobHoldView = z.object({
+    expiresAt: z.iso.datetime().nullable(),
+    heldAt: z.iso.datetime(),
+    reason: z.literal('safety_review')
+});
+
 export const zJobSource = z.enum([
     'catalog',
     'query',
@@ -1473,6 +1785,7 @@ export const zJobStatus = z.enum([
     'queued',
     'planning',
     'awaiting_approval',
+    'held',
     'voicing',
     'generating',
     'validating',
@@ -1635,6 +1948,32 @@ export const zLoginRequest = z.object({
     identifier: z.string().min(3).max(254)
 });
 
+export const zLogoVariant = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
+
+/**
+ * LogoRef
+ */
+export const zLogoRef = z.object({
+    assetId: z.uuid(),
+    height: z.int().gte(1).lte(4096),
+    variants: z.record(z.string(), z.uuid()).optional(),
+    width: z.int().gte(1).lte(4096)
+});
+
+/**
+ * LogoView
+ */
+export const zLogoView = z.object({
+    assetId: z.uuid(),
+    expiresAt: z.iso.datetime(),
+    format: z.enum(['png', 'svg']),
+    height: z.int(),
+    svgUrl: z.string().nullish(),
+    thumbnailUrl: z.string(),
+    url: z.string(),
+    width: z.int()
+});
+
 export const zLotSourceName = z.enum([
     'purchase',
     'subscription',
@@ -1679,12 +2018,97 @@ export const zMasterCaption = z.string().max(5000);
  */
 export const zMediaDeliveryMode = z.enum(['cloudfront', 'presigned']);
 
+export const zMediaDescription = z.string().min(1).max(300);
+
+export const zMediaMood = z.string().min(1).max(60);
+
+export const zMediaOption = z.enum([
+    'auto',
+    'stock_only',
+    'none'
+]);
+
+export const zMediaRole = z.enum([
+    'background',
+    'illustration',
+    'photo',
+    'b-roll',
+    'icon'
+]);
+
+/**
+ * MediaRequestSummaryView
+ */
+export const zMediaRequestSummaryView = z.object({
+    failureCode: z.string().nullable(),
+    requestId: z.string(),
+    role: zMediaRole,
+    sceneId: z.string(),
+    source: z.enum([
+        'generated',
+        'stock',
+        'user_upload'
+    ]).nullable(),
+    status: z.enum([
+        'pending',
+        'ready',
+        'fallback',
+        'removed'
+    ])
+});
+
+/**
+ * JobMediaSummaryView
+ */
+export const zJobMediaSummaryView = z.object({
+    fallback: z.int(),
+    generated: z.int(),
+    generatedImagesReserved: z.int(),
+    items: z.array(zMediaRequestSummaryView),
+    option: zMediaOption,
+    ready: z.int(),
+    requested: z.int(),
+    stock: z.int(),
+    uploaded: z.int()
+});
+
+export const zMediaSelectionKind = z.enum([
+    'auto',
+    'stock',
+    'upload',
+    'none',
+    'regenerate'
+]);
+
 /**
  * MediaSessionView
  */
 export const zMediaSessionView = z.object({
     expiresAt: z.iso.datetime().nullish(),
     mode: zMediaDeliveryMode
+});
+
+export const zMediaUsageKind = z.enum(['generated_image', 'stock_search']);
+
+/**
+ * MediaUsageRow
+ */
+export const zMediaUsageRow = z.object({
+    costMicrosUsd: z.int(),
+    count: z.int(),
+    kind: zMediaUsageKind,
+    provider: z.string()
+});
+
+/**
+ * MediaUsageView
+ */
+export const zMediaUsageView = z.object({
+    costMicrosUsd: z.int(),
+    generatedImages: z.int(),
+    rows: z.array(zMediaUsageRow),
+    since: z.iso.datetime(),
+    stockSearches: z.int()
 });
 
 /**
@@ -1789,6 +2213,26 @@ export const zMemoryPage = z.object({
     nextCursor: z.string().nullish()
 });
 
+export const zMilli = z.int().gte(0).lte(1000);
+
+export const zModelName = z.string().min(1).max(100);
+
+export const zModerationCategory = z.enum([
+    'harassment',
+    'harassment/threatening',
+    'hate',
+    'hate/threatening',
+    'illicit',
+    'illicit/violent',
+    'self-harm',
+    'self-harm/intent',
+    'self-harm/instructions',
+    'sexual',
+    'sexual/minors',
+    'violence',
+    'violence/graphic'
+]);
+
 export const zMood = z.string().regex(/^[a-z][a-z0-9-]{1,39}$/);
 
 /**
@@ -1834,6 +2278,10 @@ export const zName = z.string().min(1).max(120);
 
 export const zNarration = z.string().min(1).max(2000);
 
+export const zNiche = z.string().min(1).max(120);
+
+export const zNotes = z.string().min(1).max(2000);
+
 /**
  * OAuthErrorResponse
  */
@@ -1865,6 +2313,8 @@ export const zOAuthStartResponse = z.object({
 export const zOAuthStartView = z.object({
     authorizationUrl: z.string()
 });
+
+export const zOfferText = z.string().min(1).max(160);
 
 /**
  * OnScreenLimitView
@@ -2055,6 +2505,8 @@ export const zPermissionResponse = z.object({
 });
 
 export const zPinnedIdList = z.array(z.uuid()).max(6);
+
+export const zPlaceText = z.string().min(1).max(160);
 
 /**
  * PlanCountResponse
@@ -2251,6 +2703,12 @@ export const zPlatformListView = z.object({
     items: z.array(zPlatformView)
 });
 
+export const zPreviewMethod = z.enum([
+    'dictionary',
+    'substitution',
+    'none'
+]);
+
 /**
  * ProblemDetails
  */
@@ -2357,6 +2815,8 @@ export const zAdminProductDetailResponse = z.object({
     version: z.int()
 });
 
+export const zProductName = z.string().min(1).max(80);
+
 /**
  * ProductResponse
  */
@@ -2373,6 +2833,20 @@ export const zProductResponse = z.object({
     sortOrder: z.int()
 });
 
+export const zProductUrl = z.string().max(200).regex(/^https:\/\/[^\s<>\"'`]+$/);
+
+/**
+ * ProductFields
+ */
+export const zProductFields = z.object({
+    ctaText: zCtaText,
+    keyFeatures: z.array(zFeatureText).max(8).optional(),
+    kind: z.literal('product'),
+    offer: zOfferText.nullish(),
+    productName: zProductName,
+    url: zProductUrl.nullish()
+});
+
 /**
  * ProductsResponse
  */
@@ -2381,7 +2855,33 @@ export const zProductsResponse = z.object({
     subscriptions: z.array(zProductResponse)
 });
 
+export const zProfileName = z.string().min(1).max(80);
+
 export const zProfileNotice = z.enum(['email_suppressed', 'consent_required']);
+
+export const zPronouncedTerm = z.string().min(1).max(64);
+
+/**
+ * PronunciationPreviewView
+ */
+export const zPronunciationPreviewView = z.object({
+    audioUrl: z.string(),
+    durationMs: z.int(),
+    expiresAt: z.iso.datetime(),
+    method: zPreviewMethod
+});
+
+export const zProviderIdentifier = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
+
+/**
+ * DictionaryLocator
+ */
+export const zDictionaryLocator = z.object({
+    dictionaryId: zProviderIdentifier,
+    model: zModelName,
+    provider: z.literal('elevenlabs').optional().default('elevenlabs'),
+    versionId: zProviderIdentifier
+});
 
 /**
  * PublicSummaryUpdateRequest
@@ -2477,6 +2977,8 @@ export const zPublicationPage = z.object({
     items: z.array(zPublicationItemView),
     nextCursor: z.string().nullish()
 });
+
+export const zQuoteText = z.string().min(1).max(280);
 
 /**
  * RatingBucketView
@@ -2826,6 +3328,8 @@ export const zReseedView = z.object({
     updated: z.int()
 });
 
+export const zReservedFontName = z.string().min(1).max(80);
+
 /**
  * ResetPasswordRequest
  */
@@ -2881,6 +3385,19 @@ export const zRevenueAnalyticsResponse = z.object({
     rangeStart: z.iso.date(),
     totals: zRevenueDayTotalsResponse
 });
+
+/**
+ * ReviewResolutionRequest
+ */
+export const zReviewResolutionRequest = z.object({
+    notes: zNotes.nullish()
+});
+
+export const zReviewStatus = z.enum([
+    'open',
+    'approved',
+    'rejected'
+]);
 
 /**
  * RevisionView
@@ -3029,6 +3546,43 @@ export const zAdminRunPageResponse = z.object({
     nextCursor: z.string().nullish()
 });
 
+export const zRuntimeChoice = z.enum(['1', '1.1']);
+
+/**
+ * SafetyProvidersView
+ */
+export const zSafetyProvidersView = z.object({
+    childSafety: z.string(),
+    childSafetyConfigured: z.boolean(),
+    moderation: z.string(),
+    moderationModel: z.string()
+});
+
+/**
+ * SafetySettingVersions
+ */
+export const zSafetySettingVersions = z.object({
+    failClosed: z.int(),
+    injectionModel: z.int(),
+    injectionThresholdMilli: z.int(),
+    reviewHoldHours: z.int(),
+    thresholds: z.int()
+});
+
+/**
+ * SafetyStatistics
+ */
+export const zSafetyStatistics = z.object({
+    categories: z.array(zCategoryDecisionCount),
+    checks: z.array(zCheckDecisionCount),
+    openReviews: z.int(),
+    since: z.iso.datetime(),
+    unavailable: z.int(),
+    until: z.iso.datetime()
+});
+
+export const zSampleText = z.string().min(1).max(200);
+
 /**
  * ScanStatus
  */
@@ -3037,6 +3591,22 @@ export const zScanStatus = z.enum([
     'passed',
     'flagged'
 ]);
+
+export const zSceneAssetKind = z.enum(['image', 'sequence']);
+
+/**
+ * SceneAssetRef
+ */
+export const zSceneAssetRef = z.object({
+    altText: zAltText,
+    assetId: z.uuid(),
+    durationMs: z.int().gte(1).lte(30000).nullish(),
+    fps: z.int().gte(1).lte(60).nullish(),
+    frameCount: z.int().gte(1).lte(1800).nullish(),
+    kind: zSceneAssetKind,
+    role: zMediaRole,
+    variants: z.record(z.string(), z.uuid()).optional()
+});
 
 /**
  * SceneCitationsView
@@ -3047,6 +3617,75 @@ export const zSceneCitationsView = z.object({
 });
 
 export const zSceneIdentifier = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
+
+/**
+ * Claim
+ */
+export const zClaim = z.object({
+    id: zSceneIdentifier,
+    sceneIds: z.array(zSceneIdentifier).min(1).max(12),
+    source: zClaimSource,
+    sourceRef: zClaimSourceRef.nullish(),
+    text: zClaimText
+});
+
+export const zSceneMediaSource = z.enum([
+    'generated',
+    'stock',
+    'user_upload'
+]);
+
+/**
+ * SceneMediaCredit
+ */
+export const zSceneMediaCredit = z.object({
+    attribution: z.string().nullish(),
+    authorName: z.string().nullish(),
+    authorUrl: z.string().nullish(),
+    licenseName: z.string().nullish(),
+    licenseUrl: z.string().nullish(),
+    pageUrl: z.string().nullish(),
+    provider: z.string().nullish(),
+    source: zSceneMediaSource
+});
+
+export const zSceneMediaStatus = z.enum([
+    'pending',
+    'ready',
+    'fallback',
+    'removed'
+]);
+
+/**
+ * SceneMediaView
+ */
+export const zSceneMediaView = z.object({
+    aiGenerated: z.boolean().optional().default(false),
+    assetId: z.uuid().nullish(),
+    credit: zSceneMediaCredit.nullish(),
+    failureCode: z.string().nullish(),
+    id: z.uuid(),
+    kind: zSceneAssetKind.nullish(),
+    position: z.int(),
+    previewUrl: z.string().nullish(),
+    requestId: z.string(),
+    role: zMediaRole,
+    sceneId: z.string(),
+    source: zSceneMediaSource.nullish(),
+    status: zSceneMediaStatus
+});
+
+/**
+ * SceneUploadView
+ */
+export const zSceneUploadView = z.object({
+    assetId: z.uuid(),
+    height: z.int(),
+    kind: zSceneAssetKind,
+    previewUrl: z.string(),
+    variants: z.record(z.string(), z.uuid()),
+    width: z.int()
+});
 
 export const zScopeName = z.enum([
     'catalog:read',
@@ -3227,6 +3866,40 @@ export const zSettingUpdateRequest = z.object({
     version: z.int().gte(1)
 });
 
+export const zSettingVersion = z.int().gte(1).lte(2147483647);
+
+/**
+ * FailClosedUpdate
+ */
+export const zFailClosedUpdate = z.object({
+    value: zFailClosedView,
+    version: zSettingVersion
+});
+
+/**
+ * InjectionModelUpdate
+ */
+export const zInjectionModelUpdate = z.object({
+    value: zInjectionModelId,
+    version: zSettingVersion
+});
+
+/**
+ * InjectionThresholdUpdate
+ */
+export const zInjectionThresholdUpdate = z.object({
+    value: z.int().gte(500).lte(1000),
+    version: zSettingVersion
+});
+
+/**
+ * ReviewHoldUpdate
+ */
+export const zReviewHoldUpdate = z.object({
+    value: z.int().gte(1).lte(720),
+    version: zSettingVersion
+});
+
 /**
  * ShareBlockView
  */
@@ -3300,7 +3973,8 @@ export const zSkillBody = z.string().min(1).max(40000);
 export const zSkillLayer = z.enum([
     'style',
     'visual',
-    'domain'
+    'domain',
+    'format'
 ]);
 
 /**
@@ -3334,6 +4008,7 @@ export const zSkillDraft = z.object({
     body: zSkillBody,
     description: z.string().min(1).max(1024),
     files: z.array(zDraftFile).max(20).optional(),
+    formatBase: z.string().min(1).max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).nullish(),
     keepFiles: z.array(zFilePath).max(20).optional(),
     layer: zSkillLayer,
     license: z.string().min(1).max(200).nullish(),
@@ -3401,7 +4076,32 @@ export const zSkillPage = z.object({
 
 export const zSlugOutput = z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
+/**
+ * CaptionStyle
+ */
+export const zCaptionStyleOutput = z.object({
+    background: zCaptionBackground.optional().default('box'),
+    backgroundColor: zHexColorOutput,
+    backgroundOpacityPercent: z.int().gte(0).lte(100).optional().default(70),
+    font: zSlugOutput,
+    position: zCaptionPosition.optional().default('bottom'),
+    sizePercent: z.int().gte(80).lte(140).optional().default(100),
+    textColor: zHexColorOutput
+});
+
 export const zSourceIdList = z.array(z.uuid()).max(10);
+
+export const zSourceNote = z.string().min(1).max(200);
+
+/**
+ * DataTableFields
+ */
+export const zDataTableFields = z.object({
+    columns: z.array(zColumnName).min(2).max(6),
+    kind: z.literal('data_table'),
+    rows: z.array(z.array(zCellText)).min(1).max(20),
+    sourceNote: zSourceNote
+});
 
 /**
  * SourcePreview
@@ -3450,6 +4150,61 @@ export const zSourceView = z.object({
 export const zSourcePage = z.object({
     items: z.array(zSourceView),
     nextCursor: z.string().nullish()
+});
+
+export const zSpeakerName = z.string().min(1).max(80);
+
+export const zSpeakerRole = z.string().min(1).max(80);
+
+/**
+ * Quote
+ */
+export const zQuote = z.object({
+    role: zSpeakerRole.nullish(),
+    speaker: zSpeakerName,
+    text: zQuoteText
+});
+
+/**
+ * QuoteFields
+ */
+export const zQuoteFields = z.object({
+    kind: z.literal('quotes'),
+    quotes: z.array(zQuote).min(1).max(6)
+});
+
+export const zSpokenForm = z.string().min(1).max(128);
+
+/**
+ * Pronunciation
+ */
+export const zPronunciation = z.object({
+    caseSensitive: z.boolean().optional().default(true),
+    ipa: zSpokenForm.nullish(),
+    spokenAs: zSpokenForm.nullish(),
+    term: zPronouncedTerm,
+    wholeWord: z.boolean().optional().default(true)
+});
+
+export const zPronunciationList = z.array(zPronunciation).max(200);
+
+/**
+ * PronunciationPlan
+ */
+export const zPronunciationPlan = z.object({
+    dictionary: zDictionaryLocator.nullish(),
+    entries: z.array(zPronunciation).max(200).optional()
+});
+
+/**
+ * PronunciationPreviewRequest
+ */
+export const zPronunciationPreviewRequest = z.object({
+    ipa: zSpokenForm.nullish(),
+    sampleText: zSampleText.nullish(),
+    spokenAs: zSpokenForm.nullish(),
+    term: zPronouncedTerm,
+    voiceId: z.uuid()
 });
 
 export const zStage = z.string().regex(/^[a-z][a-z_]{0,39}$/);
@@ -3501,6 +4256,106 @@ export const zStatisticsView = z.object({
     totalTargets: z.int()
 });
 
+export const zStockId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+
+export const zStockKind = z.enum(['photo', 'video']);
+
+export const zStockOrientationParam = z.enum([
+    'landscape',
+    'portrait',
+    'square'
+]);
+
+export const zStockProviderName = z.enum(['pexels', 'pixabay']);
+
+/**
+ * AttributionLinkView
+ */
+export const zAttributionLinkView = z.object({
+    provider: zStockProviderName,
+    text: z.string(),
+    url: z.string()
+});
+
+/**
+ * JobMediaView
+ */
+export const zJobMediaView = z.object({
+    attributionLinks: z.array(zAttributionLinkView),
+    credits: z.array(z.string()),
+    items: z.array(zSceneMediaView)
+});
+
+/**
+ * MediaSelection
+ */
+export const zMediaSelection = z.object({
+    assetId: z.uuid().nullish(),
+    descriptionOverride: zMediaDescription.nullish(),
+    kind: zMediaSelectionKind.optional().default('auto'),
+    provider: zStockProviderName.nullish(),
+    stockId: zStockId.nullish()
+});
+
+/**
+ * MediaRequest
+ */
+export const zMediaRequest = z.object({
+    altText: zAltText,
+    aspects: z.array(zAspectName).min(1).max(3),
+    description: zMediaDescription,
+    id: zSceneIdentifier,
+    mood: zMediaMood.nullish(),
+    role: zMediaRole,
+    selection: zMediaSelection.optional()
+});
+
+/**
+ * StockItemView
+ */
+export const zStockItemView = z.object({
+    attribution: z.string(),
+    authorName: z.string(),
+    authorUrl: z.string(),
+    durationMs: z.int().nullish(),
+    height: z.int(),
+    kind: zStockKind,
+    licenseName: z.string(),
+    licenseUrl: z.string(),
+    pageUrl: z.string(),
+    previewUrl: z.string(),
+    provider: zStockProviderName,
+    stockId: z.string(),
+    width: z.int()
+});
+
+/**
+ * StockResolveRequest
+ */
+export const zStockResolveRequest = z.object({
+    kind: zStockKind.optional().default('photo'),
+    provider: zStockProviderName,
+    stockId: zStockId
+});
+
+/**
+ * StockResolveResponse
+ */
+export const zStockResolveResponse = z.object({
+    attributionLinks: z.array(zAttributionLinkView),
+    item: zStockItemView
+});
+
+/**
+ * StockSearchResult
+ */
+export const zStockSearchResult = z.object({
+    attributionLinks: z.array(zAttributionLinkView),
+    items: z.array(zStockItemView)
+});
+
+export const zStockSearchText = z.string().min(2).max(100);
+
 /**
  * StoryboardIssueCode
  */
@@ -3515,7 +4370,21 @@ export const zStoryboardIssueCode = z.enum([
     'language_mismatch',
     'style_mismatch',
     'citation_unknown',
-    'source_overlap'
+    'source_overlap',
+    'video_type_mismatch',
+    'storyboard_version',
+    'hook_too_late',
+    'cta_count',
+    'cta_position',
+    'steps_unnumbered',
+    'duration_preset',
+    'claim_unsupported',
+    'claim_source_unknown',
+    'claim_missing',
+    'quote_unsupported',
+    'media_requests_limit',
+    'banned_word',
+    'content_policy'
 ]);
 
 /**
@@ -3544,6 +4413,10 @@ export const zStoryboardLimitsView = z.object({
     nominalWordsPerSecond: z.number(),
     onScreenText: z.array(zOnScreenLimitView)
 });
+
+export const zStoryboardSummary = z.string().min(1).max(600);
+
+export const zStoryboardTitle = z.string().min(1).max(120);
 
 export const zStoryboardVersion = z.int().gte(1).lte(1000000);
 
@@ -3595,10 +4468,42 @@ export const zContactCreateRequest = z.object({
     subject: zSubject
 });
 
-export const zSubjectType = z.enum([
-    'share_link',
-    'voice',
-    'account'
+/**
+ * SubjectType
+ */
+export const zSubjectTypeInput = z.enum([
+    'query',
+    'revision_instruction',
+    'storyboard_edit',
+    'storyboard',
+    'narration',
+    'on_screen_text',
+    'caption',
+    'article',
+    'memory',
+    'skill',
+    'knowledge_chunk',
+    'web_result',
+    'mcp_input',
+    'contact_message',
+    'content_report',
+    'publish_caption',
+    'generation_prompt',
+    'stock_query',
+    'brand_text',
+    'pronunciation',
+    'image_generated',
+    'image_stock',
+    'clip_frame',
+    'avatar',
+    'logo',
+    'skill_file',
+    'scene_image',
+    'knowledge_document',
+    'voice_sample',
+    'consent_recording',
+    'music_track',
+    'render_upload'
 ]);
 
 /**
@@ -3813,6 +4718,40 @@ export const zSuppressionPage = z.object({
 });
 
 /**
+ * SwatchView
+ */
+export const zSwatchView = z.object({
+    color: z.string(),
+    share: z.number()
+});
+
+/**
+ * PaletteSuggestionView
+ */
+export const zPaletteSuggestionView = z.object({
+    palette: zBrandPaletteOutput,
+    report: zContrastReportView,
+    swatches: z.array(zSwatchView),
+    warnings: z.array(z.string())
+});
+
+export const zSyncStatus = z.enum([
+    'none',
+    'pending',
+    'synced',
+    'failed'
+]);
+
+/**
+ * PronunciationSyncView
+ */
+export const zPronunciationSyncView = z.object({
+    provider: z.string().nullish(),
+    status: zSyncStatus,
+    syncedAt: z.iso.datetime().nullish()
+});
+
+/**
  * SystemSkillView
  */
 export const zSystemSkillView = z.object({
@@ -3846,6 +4785,17 @@ export const zFeedbackOverviewView = z.object({
 });
 
 export const zTargetCaption = z.string().max(20000);
+
+/**
+ * TargetDisclosureView
+ */
+export const zTargetDisclosureView = z.object({
+    applied: z.boolean(),
+    field: z.string().nullish(),
+    locked: z.boolean(),
+    method: zDisclosureMethod.nullish(),
+    required: z.boolean()
+});
 
 /**
  * TargetEstimateView
@@ -3953,19 +4903,6 @@ export const zAdminPublicationView = z.object({
 export const zTargetTitle = z.string().max(300);
 
 /**
- * TargetInput
- */
-export const zTargetInput = z.object({
-    accountId: z.uuid(),
-    article: zArticleBody.optional(),
-    aspect: zAspect.nullish(),
-    caption: zTargetCaption.nullish(),
-    hashtags: z.array(zHashtag).max(100).optional(),
-    settings: zTargetSettings.optional(),
-    title: zTargetTitle.nullish()
-});
-
-/**
  * TargetView
  */
 export const zTargetView = z.object({
@@ -3978,6 +4915,7 @@ export const zTargetView = z.object({
     creditsCharged: z.int(),
     creditsReserved: z.int(),
     dependsOn: z.array(z.uuid()),
+    disclosure: zTargetDisclosureView,
     errorClass: zErrorClass.nullish(),
     externalPostId: z.string().nullish(),
     externalUrl: z.string().nullish(),
@@ -4037,6 +4975,44 @@ export const zTemplateList = z.object({
 });
 
 /**
+ * ThresholdPair
+ */
+export const zThresholdPair = z.object({
+    block: zMilli,
+    review: zMilli
+});
+
+export const zCategoryThresholds = z.record(z.string(), zThresholdPair);
+
+/**
+ * ModerationThresholds
+ */
+export const zModerationThresholdsInput = z.object({
+    defaults: zCategoryThresholds,
+    subjects: z.record(z.string(), zCategoryThresholds).optional(),
+    version: z.literal(1).optional().default(1)
+});
+
+/**
+ * ThresholdsUpdate
+ */
+export const zThresholdsUpdate = z.object({
+    value: zModerationThresholdsInput,
+    version: zSettingVersion
+});
+
+/**
+ * SafetySettingsUpdate
+ */
+export const zSafetySettingsUpdate = z.object({
+    failClosed: zFailClosedUpdate.nullish(),
+    injectionModel: zInjectionModelUpdate.nullish(),
+    injectionThresholdMilli: zInjectionThresholdUpdate.nullish(),
+    reviewHoldHours: zReviewHoldUpdate.nullish(),
+    thresholds: zThresholdsUpdate.nullish()
+});
+
+/**
  * TikTokCreatorView
  */
 export const zTikTokCreatorView = z.object({
@@ -4070,25 +5046,24 @@ export const zAccountLimitsView = z.object({
 export const zTimeZoneName = z.string().min(1).max(64);
 
 /**
- * PublicationCreateRequest
+ * EventFields
  */
-export const zPublicationCreateRequest = z.object({
-    jobId: z.uuid(),
-    masterCaption: zMasterCaption.nullish(),
-    scheduledAt: z.iso.datetime().nullish(),
-    targets: z.array(zTargetInput).min(1).max(20),
-    timezone: zTimeZoneName.optional().default('UTC')
+export const zEventFields = z.object({
+    ctaText: zCtaText.nullish(),
+    date: z.iso.date(),
+    kind: z.literal('event'),
+    place: zPlaceText,
+    startTime: z.iso.time().nullish(),
+    timezone: zTimeZoneName,
+    title: zEventTitle
 });
 
-/**
- * PublicationUpdateRequest
- */
-export const zPublicationUpdateRequest = z.object({
-    masterCaption: zMasterCaption.nullish(),
-    scheduledAt: z.iso.datetime().nullish(),
-    targets: z.array(zTargetInput).min(1).max(20).nullish(),
-    timezone: zTimeZoneName.nullish()
-});
+export const zFormatFields = z.discriminatedUnion('kind', [
+    zProductFields,
+    zEventFields,
+    zDataTableFields,
+    zQuoteFields
+]);
 
 export const zTitle = z.string().min(1).max(120);
 
@@ -4101,21 +5076,9 @@ export const zBodyAdminMusicUploadMusicTrack = z.object({
     bpm: zBpm.nullish(),
     file: z.string(),
     licenseName: zLicenseName,
-    licenseUrl: zHttpsUrl,
+    licenseUrl: z.unknown(),
     mood: zMood,
     title: zTitle
-});
-
-/**
- * MusicUpdateRequest
- */
-export const zMusicUpdateRequest = z.object({
-    attributionText: zAttributionText.nullish(),
-    bpm: zBpm.nullish(),
-    licenseName: zLicenseName.nullish(),
-    licenseUrl: zHttpsUrl.nullish(),
-    mood: zMood.nullish(),
-    title: zTitle.nullish()
 });
 
 /**
@@ -4130,6 +5093,18 @@ export const zTokenResponse = z.object({
 });
 
 export const zTone = z.string().min(1).max(120);
+
+export const zToneNotes = z.string().min(1).max(500);
+
+export const zTonePreset = z.enum([
+    'friendly',
+    'professional',
+    'playful',
+    'bold',
+    'calm',
+    'authoritative',
+    'custom'
+]);
 
 /**
  * TopicDetailResponse
@@ -4372,55 +5347,6 @@ export const zReportReason = z.union([
 ]);
 
 /**
- * AdminReportDetail
- */
-export const zAdminReportDetail = z.object({
-    action: zReportAction.nullable(),
-    createdAt: z.iso.datetime(),
-    details: z.string().nullable(),
-    handledAt: z.iso.datetime().nullable(),
-    handledBy: z.uuid().nullable(),
-    id: z.uuid(),
-    jobId: z.uuid().nullable(),
-    owner: zOwnerSummaryView.nullable(),
-    reason: zReportReason,
-    reporterEmail: z.string().nullable(),
-    reporterId: z.uuid().nullable(),
-    resolution: z.string().nullable(),
-    share: zShareSubjectView.nullable(),
-    shareLinkId: z.uuid().nullable(),
-    source: z.enum(['user', 'system']),
-    status: zReportStatus,
-    subjectType: zSubjectType,
-    subjectUserId: z.uuid()
-});
-
-/**
- * AdminReportSummary
- */
-export const zAdminReportSummary = z.object({
-    action: zReportAction.nullable(),
-    createdAt: z.iso.datetime(),
-    handledAt: z.iso.datetime().nullable(),
-    id: z.uuid(),
-    jobId: z.uuid().nullable(),
-    reason: zReportReason,
-    shareLinkId: z.uuid().nullable(),
-    source: z.enum(['user', 'system']),
-    status: zReportStatus,
-    subjectType: zSubjectType,
-    subjectUserId: z.uuid()
-});
-
-/**
- * AdminReportPage
- */
-export const zAdminReportPage = z.object({
-    items: z.array(zAdminReportSummary),
-    nextCursor: z.string().nullish()
-});
-
-/**
  * UserRoleMutationRequest
  */
 export const zUserRoleMutationRequest = z.object({
@@ -4650,6 +5576,24 @@ export const zVersionPage = z.object({
 export const zVisualBrief = z.string().min(1).max(4000);
 
 /**
+ * SceneV3
+ */
+export const zSceneV3 = z.object({
+    citations: z.array(z.uuid()).max(6).optional(),
+    goal: zLine,
+    id: zSceneIdentifier,
+    keyTerms: z.array(zKeyTerm).max(8).optional(),
+    layoutNotes: z.record(z.string(), zLayoutNote),
+    mediaRequests: z.array(zMediaRequest).max(3).optional(),
+    narration: zNarration,
+    onScreenText: z.array(zOnScreenText).max(6).optional(),
+    position: z.int().gte(0).lt(12),
+    targetDurationMs: z.int().gte(1000).lte(120000),
+    visualBrief: zVisualBrief,
+    visualSkills: z.array(zSlugOutput).max(3).optional()
+});
+
+/**
  * StoryboardScene
  */
 export const zStoryboardScene = z.object({
@@ -4682,10 +5626,31 @@ export const zStoryboard = z.object({
 });
 
 /**
+ * StoryboardV3
+ */
+export const zStoryboardV3 = z.object({
+    aspects: z.array(zAspectName).min(1).max(3),
+    audienceLevel: zAudienceLevel,
+    brandProfileId: z.uuid().nullish(),
+    claims: z.array(zClaim).max(40).optional(),
+    language: zLanguageCode,
+    scenes: z.array(zSceneV3).min(2).max(12),
+    styleSkill: zSlugOutput,
+    summary: zStoryboardSummary,
+    targetDurationMs: z.int().gte(10000).lte(120000),
+    title: zStoryboardTitle,
+    version: z.literal(3),
+    videoType: zSlugOutput
+});
+
+/**
  * StoryboardUpdateRequest
  */
 export const zStoryboardUpdateRequest = z.object({
-    content: zStoryboard,
+    content: z.union([
+        zStoryboard,
+        zStoryboardV3
+    ]),
     expectedVersion: zStoryboardVersion
 });
 
@@ -4694,7 +5659,10 @@ export const zStoryboardUpdateRequest = z.object({
  */
 export const zStoryboardView = z.object({
     approved: z.boolean(),
-    content: zStoryboard,
+    content: z.union([
+        zStoryboard,
+        zStoryboardV3
+    ]),
     issues: z.array(zStoryboardIssue),
     limits: zStoryboardLimitsView,
     origin: z.string(),
@@ -4819,6 +5787,59 @@ export const zWalletResponse = z.object({
     reserved: z.int()
 });
 
+export const zWatermarkPosition = z.enum([
+    'top-left',
+    'top-right',
+    'bottom-left',
+    'bottom-right'
+]);
+
+/**
+ * Watermark
+ */
+export const zWatermark = z.object({
+    enabled: z.boolean().optional().default(false),
+    opacityPercent: z.int().gte(10).lte(80).optional().default(40),
+    position: zWatermarkPosition.optional().default('bottom-right'),
+    scalePercent: z.int().gte(5).lte(20).optional().default(10)
+});
+
+/**
+ * BrandProfileView
+ */
+export const zBrandProfileView = z.object({
+    audience: z.string().nullable(),
+    bannedWords: z.array(z.string()),
+    bodyFont: z.string(),
+    captionStyle: zCaptionStyleOutput,
+    createdAt: z.iso.datetime(),
+    defaultHashtags: z.array(z.string()),
+    endCard: zEndCard,
+    headingFont: z.string(),
+    id: z.uuid(),
+    intro: zIntroSpec,
+    isDefault: z.boolean(),
+    language: z.string(),
+    logo: zLogoView.nullable(),
+    name: z.string(),
+    niche: z.string().nullable(),
+    palette: zBrandPaletteOutput,
+    pronunciationSync: zPronunciationSyncView,
+    pronunciations: z.array(zPronunciation),
+    toneNotes: z.string().nullable(),
+    tonePreset: zTonePreset,
+    updatedAt: z.iso.datetime(),
+    watermark: zWatermark
+});
+
+/**
+ * BrandProfilePage
+ */
+export const zBrandProfilePage = z.object({
+    items: z.array(zBrandProfileView),
+    nextCursor: z.string().nullish()
+});
+
 export const zWebSearchDefault = z.enum([
     'auto',
     'on',
@@ -4868,12 +5889,17 @@ export const zEstimateView = z.object({
     affordable: z.boolean(),
     aspectCount: z.int(),
     availableCredits: z.int(),
+    brandProfileId: z.uuid().nullable(),
     clonedVoice: z.boolean(),
     credits: z.int(),
+    generatedImagesReserved: z.int(),
+    media: zMediaOption,
+    mediaCredits: z.int(),
     parameters: zChargingParametersView,
     preview: z.boolean(),
     previewCredits: z.int(),
     seconds: z.int(),
+    videoType: z.string(),
     webSearch: zWebSearchMode,
     webSearchCredits: z.int()
 });
@@ -4883,10 +5909,14 @@ export const zEstimateView = z.object({
  */
 export const zJobOptionsView = z.object({
     aspects: z.array(zAspectName),
+    brandProfileId: z.uuid().nullish(),
     burnInSubtitles: z.boolean(),
     customRender: zCustomRenderView.nullish(),
     durationSeconds: z.int(),
+    formatFields: zFormatFields.nullish(),
+    generatedImagesReserved: z.int(),
     language: z.string(),
+    media: zMediaOption,
     musicTrackId: z.uuid().nullable(),
     pinnedSkillIds: z.array(z.uuid()),
     preview: z.boolean(),
@@ -4896,6 +5926,7 @@ export const zJobOptionsView = z.object({
     sourceIds: z.array(z.uuid()),
     style: z.string(),
     subtitles: z.boolean(),
+    videoType: z.string(),
     voiceId: z.uuid(),
     voiceIsCloned: z.boolean(),
     webSearch: zWebSearchMode.nullable()
@@ -4905,6 +5936,8 @@ export const zJobOptionsView = z.object({
  * JobView
  */
 export const zJobView = z.object({
+    aiDisclosure: zAiDisclosure.nullable(),
+    brandProfileId: z.uuid().nullable(),
     cancelRequestedAt: z.iso.datetime().nullable(),
     completedAt: z.iso.datetime().nullable(),
     createdAt: z.iso.datetime(),
@@ -4916,6 +5949,7 @@ export const zJobView = z.object({
     errorMessage: z.string().nullable(),
     errorTitle: z.string().nullable(),
     fallbackSceneIds: z.array(z.string()),
+    hold: zJobHoldView.nullable(),
     id: z.uuid(),
     options: zJobOptionsView,
     parentJobId: z.uuid().nullable(),
@@ -4925,14 +5959,18 @@ export const zJobView = z.object({
     startedAt: z.iso.datetime().nullable(),
     status: zJobStatus,
     topicId: z.uuid().nullable(),
-    updatedAt: z.iso.datetime()
+    updatedAt: z.iso.datetime(),
+    videoType: z.string()
 });
 
 /**
  * AdminJobDetail
  */
 export const zAdminJobDetail = z.object({
-    approvedStoryboard: zStoryboard.nullable(),
+    approvedStoryboard: z.union([
+        zStoryboard,
+        zStoryboardV3
+    ]).nullable(),
     cost: zAdminCostView,
     events: z.array(zAdminEventView),
     job: zJobView,
@@ -5028,7 +6066,35 @@ export const zWebhookReprocessResponse = z.object({
     queued: z.boolean()
 });
 
-export const zMotionileEngineAiJobOptionsSlug = z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+export const zMotionileEngineAiOptionTypesSlug = z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+
+/**
+ * CaptionStyle
+ */
+export const zCaptionStyleInput = z.object({
+    background: zCaptionBackground.optional().default('box'),
+    backgroundColor: zHexColorInput,
+    backgroundOpacityPercent: z.int().gte(0).lte(100).optional().default(70),
+    font: zMotionileEngineAiOptionTypesSlug,
+    position: zCaptionPosition.optional().default('bottom'),
+    sizePercent: z.int().gte(80).lte(140).optional().default(100),
+    textColor: zHexColorInput
+});
+
+/**
+ * BrandTokens
+ */
+export const zBrandTokens = z.object({
+    bodyFamily: zFontFamily,
+    captionStyle: zCaptionStyleInput,
+    endCard: zEndCard.optional(),
+    headingFamily: zFontFamily,
+    intro: zIntroSpec.optional(),
+    logo: zLogoRef.nullish(),
+    palette: zBrandPaletteInput,
+    version: z.literal(1).optional().default(1),
+    watermark: zWatermark.optional()
+});
 
 /**
  * JobOptionsOverrides
@@ -5038,12 +6104,13 @@ export const zJobOptionsOverrides = z.object({
     burnInSubtitles: z.boolean().nullish(),
     durationSeconds: zDuration.nullish(),
     language: zLanguageCode.nullish(),
+    media: zMediaOption.nullish(),
     musicTrackId: z.uuid().nullish(),
     pinnedSkillIds: zPinnedIdList.nullish(),
     reviewStoryboard: z.boolean().nullish(),
     showSourcesCard: z.boolean().nullish(),
     sourceIds: zSourceIdList.nullish(),
-    style: zMotionileEngineAiJobOptionsSlug.nullish(),
+    style: zMotionileEngineAiOptionTypesSlug.nullish(),
     subtitles: z.boolean().nullish(),
     voiceId: z.uuid().nullish(),
     webSearch: zWebSearchMode.nullish()
@@ -5054,16 +6121,21 @@ export const zJobOptionsOverrides = z.object({
  */
 export const zJobOptionsRequest = z.object({
     aspects: zAspectChoice.nullish(),
+    brandProfileId: z.uuid().nullish(),
     burnInSubtitles: z.boolean().optional().default(false),
     durationSeconds: zDuration,
+    formatFields: zFormatFields.nullish(),
     language: zLanguageCode.nullish(),
+    media: zMediaOption.optional().default('auto'),
     musicTrackId: z.uuid().nullish(),
     pinnedSkillIds: zPinnedIdList.optional(),
     reviewStoryboard: z.boolean().optional().default(false),
     showSourcesCard: z.boolean().optional().default(false),
     sourceIds: zSourceIdList.optional(),
-    style: zMotionileEngineAiJobOptionsSlug.nullish(),
+    style: zMotionileEngineAiOptionTypesSlug.nullish(),
     subtitles: z.boolean().nullish(),
+    useBrand: z.boolean().optional().default(true),
+    videoType: zMotionileEngineAiOptionTypesSlug.nullish(),
     voiceId: z.uuid().nullish(),
     webSearch: zWebSearchMode.nullish()
 });
@@ -5082,6 +6154,255 @@ export const zJobCreateRequest = z.object({
     options: zJobOptionsRequest,
     query: zUserQuery.nullish(),
     topicId: z.uuid().nullish()
+});
+
+/**
+ * PaletteCheckRequest
+ */
+export const zPaletteCheckRequest = z.object({
+    captionStyle: zCaptionStyleInput.nullish(),
+    palette: zBrandPaletteInput
+});
+
+/**
+ * RenderBrand
+ */
+export const zRenderBrand = z.object({
+    credits: z.array(zCreditLine).max(12).optional(),
+    tokens: zBrandTokens
+});
+
+/**
+ * GoldenRenderRequest
+ */
+export const zGoldenRenderRequest = z.object({
+    aspects: z.array(zAspect).min(1).max(3).optional(),
+    assets: z.array(zSceneAssetRef).max(24).optional(),
+    brand: zRenderBrand.nullish(),
+    burnInSubtitles: z.boolean().optional().default(false),
+    fps: zFps.nullish(),
+    musicTrackId: z.uuid().nullish(),
+    pronunciation: zPronunciationPlan.nullish(),
+    runtimeVersion: zRuntimeChoice.optional().default('1'),
+    subtitles: z.boolean().optional().default(true),
+    voiceId: z.uuid()
+});
+
+export const zMotionileEngineBrandTypesHashtag = z.string().regex(/^[^\s#,]{1,100}$/);
+
+export const zHashtagInput = zMotionileEngineBrandTypesHashtag;
+
+export const zHashtagList = z.array(zMotionileEngineBrandTypesHashtag).max(30);
+
+/**
+ * BrandProfileCreateRequest
+ */
+export const zBrandProfileCreateRequest = z.object({
+    audience: zAudience.nullish(),
+    bannedWords: zBannedWordList.optional(),
+    bodyFont: zMotionileEngineAiOptionTypesSlug.optional().default('inter'),
+    captionStyle: zCaptionStyleInput.optional().default({
+        background: 'box',
+        backgroundColor: '#000000',
+        backgroundOpacityPercent: 60,
+        font: 'inter',
+        position: 'bottom',
+        sizePercent: 100,
+        textColor: '#FFFFFF'
+    }),
+    defaultHashtags: zHashtagList.optional(),
+    endCard: zEndCard.optional(),
+    headingFont: zMotionileEngineAiOptionTypesSlug.optional().default('inter'),
+    intro: zIntroSpec.optional(),
+    isDefault: z.boolean().optional().default(false),
+    language: zLanguageCode.optional().default('en'),
+    name: zProfileName,
+    niche: zNiche.nullish(),
+    palette: zBrandPaletteInput.optional().default({
+        accent: '#E5E5E5',
+        background: '#0A0A0A',
+        mutedText: '#A3A3A3',
+        secondary: '#8A8A8A',
+        surface: '#171717',
+        text: '#FAFAFA'
+    }),
+    pronunciations: zPronunciationList.optional(),
+    toneNotes: zToneNotes.nullish(),
+    tonePreset: zTonePreset.optional().default('friendly'),
+    watermark: zWatermark.optional()
+});
+
+/**
+ * BrandProfileUpdateRequest
+ */
+export const zBrandProfileUpdateRequest = z.object({
+    audience: zAudience.nullish(),
+    bannedWords: zBannedWordList.nullish(),
+    bodyFont: zMotionileEngineAiOptionTypesSlug.nullish(),
+    captionStyle: zCaptionStyleInput.nullish(),
+    defaultHashtags: zHashtagList.nullish(),
+    endCard: zEndCard.nullish(),
+    headingFont: zMotionileEngineAiOptionTypesSlug.nullish(),
+    intro: zIntroSpec.nullish(),
+    language: zLanguageCode.nullish(),
+    name: zProfileName.nullish(),
+    niche: zNiche.nullish(),
+    palette: zBrandPaletteInput.nullish(),
+    pronunciations: zPronunciationList.nullish(),
+    toneNotes: zToneNotes.nullish(),
+    tonePreset: zTonePreset.nullish(),
+    watermark: zWatermark.nullish()
+});
+
+/**
+ * SubjectType
+ */
+export const zMotionileEngineSafetyTypesSubjectType = z.enum([
+    'query',
+    'revision_instruction',
+    'storyboard_edit',
+    'storyboard',
+    'narration',
+    'on_screen_text',
+    'caption',
+    'article',
+    'memory',
+    'skill',
+    'knowledge_chunk',
+    'web_result',
+    'mcp_input',
+    'contact_message',
+    'content_report',
+    'publish_caption',
+    'generation_prompt',
+    'stock_query',
+    'brand_text',
+    'pronunciation',
+    'image_generated',
+    'image_stock',
+    'clip_frame',
+    'avatar',
+    'logo',
+    'skill_file',
+    'scene_image',
+    'knowledge_document',
+    'voice_sample',
+    'consent_recording',
+    'music_track',
+    'render_upload'
+]);
+
+/**
+ * ModerationThresholds
+ */
+export const zModerationThresholdsOutput = z.object({
+    defaults: zCategoryThresholds,
+    subjects: z.record(z.string(), zCategoryThresholds).optional(),
+    version: z.literal(1).optional().default(1)
+});
+
+/**
+ * SafetyHistoryItem
+ */
+export const zSafetyHistoryItem = z.object({
+    check: zCheckType,
+    createdAt: z.iso.datetime(),
+    decision: zDecision,
+    id: z.uuid(),
+    reasonCode: z.string().nullable(),
+    subjectType: zMotionileEngineSafetyTypesSubjectType
+});
+
+/**
+ * SafetyReviewSummary
+ */
+export const zSafetyReviewSummary = z.object({
+    check: zCheckType,
+    createdAt: z.iso.datetime(),
+    decision: zDecision,
+    id: z.uuid(),
+    isRestricted: z.boolean(),
+    jobId: z.uuid().nullable(),
+    reasonCode: z.string().nullable(),
+    resolvedAt: z.iso.datetime().nullable(),
+    status: zReviewStatus,
+    subjectId: z.uuid().nullable(),
+    subjectType: zMotionileEngineSafetyTypesSubjectType,
+    topCategory: z.string().nullable(),
+    userId: z.uuid().nullable()
+});
+
+/**
+ * SafetyReviewPage
+ */
+export const zSafetyReviewPage = z.object({
+    items: z.array(zSafetyReviewSummary),
+    nextCursor: z.string().nullish()
+});
+
+/**
+ * SafetySettingsView
+ */
+export const zSafetySettingsView = z.object({
+    failClosed: zFailClosedView,
+    injectionModel: zInjectionModelId,
+    injectionThresholdMilli: z.int(),
+    lockedChecks: z.array(zCheckType),
+    providers: zSafetyProvidersView,
+    reviewHoldHours: z.int(),
+    thresholds: zModerationThresholdsOutput,
+    versions: zSafetySettingVersions
+});
+
+/**
+ * SafetyUserView
+ */
+export const zSafetyUserView = z.object({
+    flaggedLast90Days: z.int(),
+    history: z.array(zSafetyHistoryItem),
+    id: z.uuid()
+});
+
+/**
+ * SafetyReviewDetail
+ */
+export const zSafetyReviewDetail = z.object({
+    categoryScores: z.record(z.string(), z.number()),
+    check: zCheckType,
+    createdAt: z.iso.datetime(),
+    decision: zDecision,
+    excerpt: z.string().nullable(),
+    id: z.uuid(),
+    isRestricted: z.boolean(),
+    jobId: z.uuid().nullable(),
+    legalHoldUntil: z.iso.datetime().nullable(),
+    model: z.string().nullable(),
+    notes: z.string().nullable(),
+    provider: z.string(),
+    reasonCode: z.string().nullable(),
+    requestId: z.string().nullable(),
+    resolvedAt: z.iso.datetime().nullable(),
+    reviewerId: z.uuid().nullable(),
+    status: zReviewStatus,
+    subjectId: z.uuid().nullable(),
+    subjectType: zMotionileEngineSafetyTypesSubjectType,
+    topCategory: z.string().nullable(),
+    user: zSafetyUserView.nullable(),
+    userId: z.uuid().nullable()
+});
+
+export const zMotionileModulesBrandSchemasHttpsUrl = z.string().max(2000).regex(/^https:\/\/\S+$/);
+
+/**
+ * BrandFontUpdateRequest
+ */
+export const zBrandFontUpdateRequest = z.object({
+    category: zFontCategory.nullish(),
+    isEnabled: z.boolean().nullish(),
+    licenseName: zLicenseName.nullish(),
+    licenseUrl: zMotionileModulesBrandSchemasHttpsUrl.nullish(),
+    reservedFontName: zReservedFontName.nullish(),
+    sortOrder: z.int().gte(0).lte(32767).nullish()
 });
 
 export const zMotionileModulesGenerationSchemasInstructions = z.string().min(1).max(2000);
@@ -5129,8 +6450,11 @@ export const zJobValidationView = z.object({
  * JobDetailView
  */
 export const zJobDetailView = z.object({
+    aiDisclosure: zAiDisclosure.nullable(),
+    brandProfileId: z.uuid().nullable(),
     cancelRequestedAt: z.iso.datetime().nullable(),
     citations: z.array(zSceneCitationsView),
+    claims: z.array(zClaim).optional(),
     completedAt: z.iso.datetime().nullable(),
     createdAt: z.iso.datetime(),
     creditsCharged: z.int().nullable(),
@@ -5142,7 +6466,9 @@ export const zJobDetailView = z.object({
     errorTitle: z.string().nullable(),
     fallbackSceneIds: z.array(z.string()),
     feedback: zFeedbackView.nullable(),
+    hold: zJobHoldView.nullable(),
     id: z.uuid(),
+    mediaSummary: zJobMediaSummaryView.nullish(),
     options: zJobOptionsView,
     parentJobId: z.uuid().nullable(),
     query: z.string(),
@@ -5156,6 +6482,7 @@ export const zJobDetailView = z.object({
     usedSkills: z.array(zUsedSkillView),
     usedSources: z.array(zUsedSourceView),
     validationReport: zJobValidationView.nullish(),
+    videoType: z.string(),
     webSearch: zWebSearchSummaryView
 });
 
@@ -5166,6 +6493,75 @@ export const zMotionileModulesKnowledgeSchemasSourceUrl = z.string().min(8).max(
  */
 export const zAddUrlRequest = z.object({
     url: zMotionileModulesKnowledgeSchemasSourceUrl
+});
+
+export const zMotionileModulesMediaSchemasHttpsUrl = z.string().min(9).max(2000);
+
+/**
+ * MusicUpdateRequest
+ */
+export const zMusicUpdateRequest = z.object({
+    attributionText: zAttributionText.nullish(),
+    bpm: zBpm.nullish(),
+    licenseName: zLicenseName.nullish(),
+    licenseUrl: zMotionileModulesMediaSchemasHttpsUrl.nullish(),
+    mood: zMood.nullish(),
+    title: zTitle.nullish()
+});
+
+export const zMotionileModulesModerationDomainSubjectType = z.enum([
+    'share_link',
+    'voice',
+    'account'
+]);
+
+/**
+ * AdminReportDetail
+ */
+export const zAdminReportDetail = z.object({
+    action: zReportAction.nullable(),
+    createdAt: z.iso.datetime(),
+    details: z.string().nullable(),
+    handledAt: z.iso.datetime().nullable(),
+    handledBy: z.uuid().nullable(),
+    id: z.uuid(),
+    jobId: z.uuid().nullable(),
+    owner: zOwnerSummaryView.nullable(),
+    reason: zReportReason,
+    reporterEmail: z.string().nullable(),
+    reporterId: z.uuid().nullable(),
+    resolution: z.string().nullable(),
+    share: zShareSubjectView.nullable(),
+    shareLinkId: z.uuid().nullable(),
+    source: z.enum(['user', 'system']),
+    status: zReportStatus,
+    subjectType: zMotionileModulesModerationDomainSubjectType,
+    subjectUserId: z.uuid()
+});
+
+/**
+ * AdminReportSummary
+ */
+export const zAdminReportSummary = z.object({
+    action: zReportAction.nullable(),
+    createdAt: z.iso.datetime(),
+    handledAt: z.iso.datetime().nullable(),
+    id: z.uuid(),
+    jobId: z.uuid().nullable(),
+    reason: zReportReason,
+    shareLinkId: z.uuid().nullable(),
+    source: z.enum(['user', 'system']),
+    status: zReportStatus,
+    subjectType: zMotionileModulesModerationDomainSubjectType,
+    subjectUserId: z.uuid()
+});
+
+/**
+ * AdminReportPage
+ */
+export const zAdminReportPage = z.object({
+    items: z.array(zAdminReportSummary),
+    nextCursor: z.string().nullish()
 });
 
 export const zMotionileModulesModerationSchemasSlug = z.string().regex(/^[A-Za-z0-9_-]{10,32}$/);
@@ -5202,6 +6598,42 @@ export const zCaptionGenerateRequest = z.object({
     platform: zPlatform,
     publicationId: z.uuid().nullish(),
     tone: zTone.nullish()
+});
+
+export const zMotionileModulesPublishingPublicationSchemasHashtag = z.string().min(1).max(100);
+
+/**
+ * TargetInput
+ */
+export const zTargetInput = z.object({
+    accountId: z.uuid(),
+    article: zArticleBody.optional(),
+    aspect: zAspect.nullish(),
+    caption: zTargetCaption.nullish(),
+    hashtags: z.array(zMotionileModulesPublishingPublicationSchemasHashtag).max(100).optional(),
+    settings: zTargetSettings.optional(),
+    title: zTargetTitle.nullish()
+});
+
+/**
+ * PublicationCreateRequest
+ */
+export const zPublicationCreateRequest = z.object({
+    jobId: z.uuid(),
+    masterCaption: zMasterCaption.nullish(),
+    scheduledAt: z.iso.datetime().nullish(),
+    targets: z.array(zTargetInput).min(1).max(20),
+    timezone: zTimeZoneName.optional().default('UTC')
+});
+
+/**
+ * PublicationUpdateRequest
+ */
+export const zPublicationUpdateRequest = z.object({
+    masterCaption: zMasterCaption.nullish(),
+    scheduledAt: z.iso.datetime().nullish(),
+    targets: z.array(zTargetInput).min(1).max(20).nullish(),
+    timezone: zTimeZoneName.nullish()
 });
 
 /**
@@ -5270,6 +6702,12 @@ export const zPlatformSpecUpdateRequest = z.object({
 export const zArticleBodyWritable = z.record(z.string(), zJsonValue).nullable();
 
 export const zAspectChoiceWritable = z.array(zAspectName).min(1).max(3);
+
+export const zBannedWordListWritable = z.array(zBannedWord).max(200);
+
+export const zHashtagInputWritable = zMotionileEngineBrandTypesHashtag;
+
+export const zHashtagListWritable = z.array(zMotionileEngineBrandTypesHashtag).max(30);
 
 /**
  * LoginRequest
@@ -5741,6 +7179,31 @@ export const zAdminBillingReprocessWebhookEventPath = z.object({
  */
 export const zAdminBillingReprocessWebhookEventResponse = zWebhookReprocessResponse;
 
+/**
+ * Successful Response
+ */
+export const zAdminBrandListFontLibraryResponse = zAdminBrandFontList;
+
+export const zAdminBrandGetFontLibraryEntryPath = z.object({
+    key: z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminBrandGetFontLibraryEntryResponse = zAdminBrandFontView;
+
+export const zAdminBrandUpdateFontLibraryEntryBody = zBrandFontUpdateRequest;
+
+export const zAdminBrandUpdateFontLibraryEntryPath = z.object({
+    key: z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminBrandUpdateFontLibraryEntryResponse = zAdminBrandFontView;
+
 export const zAdminCatalogCreateCategoryBody = zCategoryWriteRequest;
 
 /**
@@ -5907,6 +7370,15 @@ export const zAdminJobsGetAdminJobPath = z.object({
  * Successful Response
  */
 export const zAdminJobsGetAdminJobResponse = zAdminJobDetail;
+
+export const zAdminMediaGetMediaUsageQuery = z.object({
+    days: z.int().gte(1).lte(90).optional().default(30)
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminMediaGetMediaUsageResponse = zMediaUsageView;
 
 export const zAdminModerationListReportsQuery = z.object({
     cursor: z.string().max(512).nullish(),
@@ -6297,6 +7769,77 @@ export const zAdminRolesUpdateRolePath = z.object({
  * Successful Response
  */
 export const zAdminRolesUpdateRoleResponse = zRoleResponse;
+
+export const zAdminSafetyListSafetyReviewsQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    status: zReviewStatus.nullish(),
+    check: zCheckType.nullish(),
+    subjectType: zSubjectTypeInput.nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSafetyListSafetyReviewsResponse = zSafetyReviewPage;
+
+export const zAdminSafetyGetSafetyReviewPath = z.object({
+    review_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSafetyGetSafetyReviewResponse = zSafetyReviewDetail;
+
+/**
+ * Body
+ */
+export const zAdminSafetyApproveSafetyReviewBody = zReviewResolutionRequest.nullable();
+
+export const zAdminSafetyApproveSafetyReviewPath = z.object({
+    review_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSafetyApproveSafetyReviewResponse = zSafetyReviewDetail;
+
+/**
+ * Body
+ */
+export const zAdminSafetyRejectSafetyReviewBody = zReviewResolutionRequest.nullable();
+
+export const zAdminSafetyRejectSafetyReviewPath = z.object({
+    review_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSafetyRejectSafetyReviewResponse = zSafetyReviewDetail;
+
+/**
+ * Successful Response
+ */
+export const zAdminSafetyGetSafetySettingsResponse = zSafetySettingsView;
+
+export const zAdminSafetyUpdateSafetySettingsBody = zSafetySettingsUpdate;
+
+/**
+ * Successful Response
+ */
+export const zAdminSafetyUpdateSafetySettingsResponse = zSafetySettingsView;
+
+export const zAdminSafetyGetSafetyStatisticsQuery = z.object({
+    days: z.int().gte(1).lte(90).optional().default(7)
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminSafetyGetSafetyStatisticsResponse = zSafetyStatistics;
 
 /**
  * Response Platform List Settings
@@ -6824,6 +8367,109 @@ export const zBillingVerifySubscriptionBody = zVerifySubscriptionRequest;
  */
 export const zBillingVerifySubscriptionResponse = zSubscriptionResponse;
 
+export const zBrandListBrandProfilesQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20)
+});
+
+/**
+ * Successful Response
+ */
+export const zBrandListBrandProfilesResponse = zBrandProfilePage;
+
+export const zBrandCreateBrandProfileBody = zBrandProfileCreateRequest;
+
+/**
+ * Successful Response
+ */
+export const zBrandCreateBrandProfileResponse = zBrandProfileView;
+
+export const zBrandCheckBrandPaletteBody = zPaletteCheckRequest;
+
+/**
+ * Successful Response
+ */
+export const zBrandCheckBrandPaletteResponse = zContrastReportView;
+
+export const zBrandPreviewBrandPronunciationBody = zPronunciationPreviewRequest;
+
+/**
+ * Successful Response
+ */
+export const zBrandPreviewBrandPronunciationResponse = zPronunciationPreviewView;
+
+export const zBrandDeleteBrandProfilePath = z.object({
+    profile_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zBrandDeleteBrandProfileResponse = z.void();
+
+export const zBrandGetBrandProfilePath = z.object({
+    profile_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zBrandGetBrandProfileResponse = zBrandProfileView;
+
+export const zBrandUpdateBrandProfileBody = zBrandProfileUpdateRequest;
+
+export const zBrandUpdateBrandProfilePath = z.object({
+    profile_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zBrandUpdateBrandProfileResponse = zBrandProfileView;
+
+export const zBrandSetDefaultBrandProfilePath = z.object({
+    profile_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zBrandSetDefaultBrandProfileResponse = zBrandProfileView;
+
+export const zBrandDeleteBrandLogoPath = z.object({
+    profile_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zBrandDeleteBrandLogoResponse = zBrandProfileView;
+
+export const zBrandUploadBrandLogoBody = zBodyBrandUploadBrandLogo;
+
+export const zBrandUploadBrandLogoPath = z.object({
+    profile_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zBrandUploadBrandLogoResponse = zBrandProfileView;
+
+export const zBrandSuggestBrandPalettePath = z.object({
+    profile_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zBrandSuggestBrandPaletteResponse = zPaletteSuggestionView;
+
+/**
+ * Successful Response
+ */
+export const zBrandListBrandFontsResponse = zBrandFontList;
+
 export const zCatalogCatalogCategoryPath = z.object({
     category: z.string()
 });
@@ -6933,6 +8579,11 @@ export const zCreditsWalletResponse = zWalletResponse;
  * Successful Response
  */
 export const zPlatformEvaluatedFlagsResponse = zEvaluatedFlagsResponse;
+
+/**
+ * Successful Response
+ */
+export const zFormatsListFormatsResponse = zFormatListView;
 
 export const zIntegrationsListApiKeysQuery = z.object({
     cursor: z.string().max(512).nullish(),
@@ -7087,6 +8738,15 @@ export const zJobsSubmitFeedbackPath = z.object({
  * Successful Response
  */
 export const zJobsSubmitFeedbackResponse = zFeedbackView;
+
+export const zMediaListJobMediaPath = z.object({
+    job_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zMediaListJobMediaResponse = zJobMediaView;
 
 export const zJobsReviseJobBody = zReviseRequest;
 
@@ -7256,10 +8916,36 @@ export const zMcpConfirmationsDeclineMcpActionPath = z.object({
  */
 export const zMcpConfirmationsDeclineMcpActionResponse = z.void();
 
+export const zMediaUploadSceneImageBody = zBodyMediaUploadSceneImage;
+
+/**
+ * Successful Response
+ */
+export const zMediaUploadSceneImageResponse = zSceneUploadView;
+
 /**
  * Successful Response
  */
 export const zMediaGetSessionResponse = zMediaSessionView;
+
+export const zMediaResolveStockMediaBody = zStockResolveRequest;
+
+/**
+ * Successful Response
+ */
+export const zMediaResolveStockMediaResponse = zStockResolveResponse;
+
+export const zMediaSearchStockMediaQuery = z.object({
+    q: zStockSearchText,
+    kind: zStockKind.optional().default('photo'),
+    orientation: zStockOrientationParam.optional().default('landscape'),
+    page: z.int().gte(1).lte(20).optional().default(1)
+});
+
+/**
+ * Successful Response
+ */
+export const zMediaSearchStockMediaResponse = zStockSearchResult;
 
 export const zMemoryClearMemoriesQuery = z.object({
     status: zMemoryStatus.nullish()
@@ -8075,6 +9761,16 @@ export const zWebhooksReceiveRazorpayWebhookHeaders = z.object({
  * Successful Response
  */
 export const zWebhooksReceiveRazorpayWebhookResponse = zWebhookReceiptResponse;
+
+export const zWebhooksReceiveHiveCallbackPath = z.object({
+    correlation_id: z.string().min(32).max(64).regex(/^[A-Za-z0-9_-]{32,64}$/),
+    signature: z.string().length(43).regex(/^[A-Za-z0-9_-]{43}$/)
+});
+
+/**
+ * Successful Response
+ */
+export const zWebhooksReceiveHiveCallbackResponse = zHiveCallbackResponse;
 
 export const zWebhooksReceiveSesNotificationHeaders = z.object({
     'x-amz-sns-message-type': z.string().max(64).nullish()

@@ -18,11 +18,20 @@ from motionile.engine.ai.articles.models import (
 from motionile.engine.ai.articles.overlap import longest_overlap, passages_of, remove_overlapping_sentences
 from motionile.engine.ai.articles.placeholder import VIDEO_PLACEHOLDER
 from motionile.engine.ai.articles.sanitize import safe_url
+from motionile.engine.ai.captions.brand import (
+    banned_found,
+    banned_words_of,
+    brand_hashtags,
+    without_banned,
+    without_banned_words,
+)
 from motionile.engine.ai.captions.models import CaptionLimits
 from motionile.engine.ai.claims import drop_sentences_with, duration_numbers, unsupported_numbers
 from motionile.engine.ai.fitting import clean_hashtags, single_line, trim_to_limit
 from motionile.engine.ai.material import PostMaterial, SceneMaterial
 from motionile.engine.ai.rag.overlap import SourcePassage
+from motionile.engine.brand import BrandCopyRules
+from motionile.engine.brand.banned_words import contains_banned
 
 HEADING_CHARS: Final = 80
 LANGUAGE_PATTERN: Final = re.compile(r"^[a-z0-9+#-]+$")
@@ -239,7 +248,7 @@ def call_to_action(brand: BrandCopyRules | None, tracker: Tracker) -> str:
     return f"[{label}]({link_target(link)})" if label and link else ""
 
 
-def compose_markdown(  # noqa: PLR0913, PLR0917
+def compose_markdown(
     intro: str, sections: list[BuiltSection], takeaways: list[str], sources: str, cta: str = ""
 ) -> str:
     parts = [intro, VIDEO_PLACEHOLDER, *(section_markdown(section) for section in sections)]
@@ -312,7 +321,9 @@ def assemble_article(output: ArticleOutput, context: ArticleContext) -> Assemble
         if (section := built_section(scene, written.get(scene.scene_id), context, tracker)) is not None
     ]
     takeaways = fit_takeaways(output.takeaways, context, tracker, passages)
-    markdown = compose_markdown(intro, built, takeaways, sources_section(material))
+    markdown = compose_markdown(
+        intro, built, takeaways, sources_section(material), call_to_action(context.brand, tracker)
+    )
     draft = ArticleDraft(
         platform=context.platform,
         title=title,

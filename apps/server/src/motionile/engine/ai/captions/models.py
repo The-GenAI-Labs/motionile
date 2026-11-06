@@ -28,6 +28,7 @@ class Adjustment(StrEnum):
     CAPTION_REPLACED = "caption_replaced"
     CHAPTERS_ADDED = "chapters_added"
     CHAPTERS_OMITTED = "chapters_omitted"
+    BANNED_WORDS_REMOVED = "banned_words_removed"
     REGENERATED = "regenerated"
 
 
@@ -36,6 +37,7 @@ class IssueCode(StrEnum):
     CAPTION_TOO_LONG = "caption_too_long"
     UNSUPPORTED_NUMBER = "unsupported_number"
     MISSING_TITLE = "missing_title"
+    BANNED_WORD = "banned_word"
 
 
 class CaptionChapter(AiModel):

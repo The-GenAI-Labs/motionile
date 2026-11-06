@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.engine.ai.material import PostMaterial, SourceMaterial, material_from
 from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.storyboard_v3 import StoryboardV3
+from motionile.engine.brand import BrandCopyRules
 from motionile.modules.knowledge import RetrievedPassage
 from motionile.modules.publishing.captions_repository import SceneTimings, SqlSceneTimings
 from motionile.modules.publishing.ports import JobCatalog
@@ -25,7 +27,7 @@ class MaterialSource(Protocol):
 
 class StoryboardContent(Protocol):
     @property
-    def content(self) -> Storyboard: ...
+    def content(self) -> Storyboard | StoryboardV3: ...
 
 
 class StoryboardReader(Protocol):
@@ -36,6 +38,34 @@ class SourceChunks(Protocol):
     async def chunks_by_ids(
         self, session: AsyncSession, *, user_id: UUID, chunk_ids: Collection[UUID]
     ) -> dict[UUID, RetrievedPassage]: ...
+
+
+class BrandCopySource(Protocol):
+    async def copy_rules(self, session: AsyncSession, job: JobRef) -> BrandCopyRules | None: ...
+
+
+class ResolvedCopy(Protocol):
+    @property
+    def copy_rules(self) -> BrandCopyRules: ...
+
+
+class BrandResolver(Protocol):
+    async def resolve_in(
+        self, session: AsyncSession, user_id: UUID, brand_profile_id: UUID | None
+    ) -> ResolvedCopy | None: ...
+
+
+class JobBrandCopy:
+    def __init__(self, catalog: JobCatalog, brands: BrandResolver) -> None:
+        self._catalog = catalog
+        self._brands = brands
+
+    async def copy_rules(self, session: AsyncSession, job: JobRef) -> BrandCopyRules | None:
+        publishable = await self._catalog.publishable(session, job.user_id, job.job_id)
+        if publishable.brand_profile_id is None:
+            return None
+        resolved = await self._brands.resolve_in(session, job.user_id, publishable.brand_profile_id)
+        return resolved.copy_rules if resolved is not None else None
 
 
 class GenerationMaterialSource:

@@ -1,7 +1,7 @@
 import re
 
 import pytest
-from tests.unit.engine.ai.posts.support import CONTEXT, RecordingGuard, limits, material
+from tests.unit.engine.ai.posts.support import CONTEXT, RecordingGuard, limits, material, unbounded
 from tests.unit.engine.ai.support import ScriptedClient, StaticPrompts
 
 from motionile.engine.ai.captions import (
@@ -119,7 +119,7 @@ async def test_the_user_blocks_carry_context_every_scene_the_sources_and_the_wis
         assert line in context
     assert "scene: route" in blocks[2]
     assert 'id="5d1c5a1e-3b0f-4a52-9a1f-0b7d6f1f2e11"' in blocks[5]
-    assert blocks[6].splitlines() == [
+    assert unbounded(blocks[6]).splitlines() == [
         "<revision_instructions>",
         "tone: playful",
         "instructions: Mention the hook",
@@ -153,10 +153,10 @@ async def test_instruction_text_cannot_close_its_block_or_open_another() -> None
 
     (call,) = client.calls
     block = next(
-        item for item in call.user_blocks if isinstance(item, str) and item.startswith("<revision_instructions>")
+        item for item in call.user_blocks if isinstance(item, str) and item.startswith("<revision_instructions")
     )
-    assert block.count("</revision_instructions>") == 1
-    assert block.count("<context>") == 0
+    assert block.count("</revision_instructions") == 1
+    assert block.count("<context") == 0
 
 
 async def test_an_over_long_caption_is_asked_again_with_the_issues_and_the_previous_answer() -> None:
@@ -167,8 +167,8 @@ async def test_an_over_long_caption_is_asked_again_with_the_issues_and_the_previ
 
     assert len(client.calls) == 2
     retry = [block for block in client.calls[1].user_blocks if isinstance(block, str)]
-    assert retry[-2].startswith("<previous_attempt>")
-    assert retry[-1] == "<issues>\ncaption_too_long: 399 counted, limit 280\n</issues>"
+    assert unbounded(retry[-2]).startswith("<previous_attempt>")
+    assert unbounded(retry[-1]) == "<issues>\ncaption_too_long: 399 counted, limit 280\n</issues>"
     assert client.calls[1].context.call_key == "captions:test:attempt:1"
     assert draft.adjustments == [Adjustment.REGENERATED]
     assert draft.length <= 280
@@ -225,8 +225,8 @@ async def test_output_that_repeats_a_prompt_canary_is_blocked() -> None:
 
 async def test_output_that_quotes_the_system_prompt_is_blocked() -> None:
     prompts = StaticPrompts()
-    rules = prompts.prompts[CAPTION_KEY].body.split("# Rules", maxsplit=1)[1]
-    quoted = rules.split("\n\n")[1]
+    task = prompts.prompts[CAPTION_KEY].body.split("# Task and output", maxsplit=1)[1]
+    quoted = next(line for line in task.splitlines() if line.startswith("3. "))
     generator, _, _, _ = build(produced(quoted), prompts=prompts)
 
     with pytest.raises(OutputBlockedError):

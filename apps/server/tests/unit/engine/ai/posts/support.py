@@ -1,3 +1,4 @@
+import re
 from uuid import uuid4
 
 from motionile.engine.ai.captions import CaptionLimits
@@ -110,3 +111,11 @@ class RecordingGuard:
     async def check(self, text: str, context: CallContext, kind: InputKind) -> GuardResult:
         self.checked.append((text, kind, context.stage))
         return GuardResult.refuse(PolicyCode.PROMPT_INJECTION) if self.refuse else GuardResult.allow()
+
+
+BOUNDARY_ATTRIBUTE = re.compile(r' boundary="[A-Za-z0-9_-]{22}"')
+BOUNDARY_LINE = re.compile(r"^dataBoundary: [A-Za-z0-9_-]{22}\n", re.MULTILINE)
+
+
+def unbounded(block: str) -> str:
+    return BOUNDARY_LINE.sub("", BOUNDARY_ATTRIBUTE.sub("", block))

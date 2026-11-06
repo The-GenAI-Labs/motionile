@@ -347,6 +347,15 @@ Captions (`engine/ai/captions`, prompt `captions.generate`):
 
 Articles (`engine/ai/articles`, prompt `article.generate`): title, intro, one section per scene, code blocks copied from code-walkthrough scenes, key takeaways, a sources section and a marker where the video is embedded. The output is Markdown plus HTML sanitized by an allowlist sanitizer; sentences that repeat a cited passage verbatim for 12 words or more are removed (the Phase 10 overlap check). Both go through the output scanner for canaries and system prompt text.
 
+Brand profiles ([ADR 0070](adr/0070-brand-profiles-fonts-and-pronunciations.md)): when the job was made with a brand profile (`jobs.brand_profile_id`, read by `JobBrandCopy` through `BrandService.resolve_in`), its `BrandCopyRules` shape both captions and articles. A job without a brand never falls back to the user's default profile, and a profile deleted since the job ran means no brand.
+
+- The rules reach the model only as a delimited `<brand_profile>` block: tone preset and notes, audience, niche, language, default hashtags, banned words and the end-card call to action (never its URL). The brand's free text (tone notes, audience, niche, call to action) passes the input guard with the user's wishes.
+- Default hashtags come first, then the model's, without duplicates (case-insensitive) and within the platform cap.
+- Banned words are checked with `find_banned` (NFKC, casefolded, whole words and phrases) in every field: title, caption, hashtags, chapter titles, article title, excerpt, intro, headings, sections, takeaways and tags. A hit is a `banned_word` issue that sends the answer back to the model; whatever is still there after the last attempt is removed by code (sentences with a banned word are dropped, a banned title falls back to the video title, banned tags and chapter titles are left out) and reported as `banned_words_removed`.
+- Articles end with the brand's call to action as a link when the end card is enabled and has a URL.
+
+Every caption and article call uses one fresh `DataBoundary` for all of its blocks, announced in its `<context>` block ([ADR 0061](adr/0061-spotlighting-untrusted-text.md)); a retry gets a new one.
+
 Both prompts are versioned in the prompt registry and activated only through the eval gate ([ADR 0033](adr/0033-eval-gated-prompt-activation.md)): `captions.generate` needs the `captions` suite and `article.generate` the `articles` suite (`modules/prompts/gate.py`, [`evals.md`](evals.md)). Every call writes a `usage_records` row linked to the job and the publication.
 
 ## 19. Per-platform matrix

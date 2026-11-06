@@ -20,6 +20,7 @@ class PublishableJob:
     duration_ms: int | None
     aspects: tuple[Aspect, ...]
     ai_disclosure: AiDisclosure = AiDisclosure.AI_ASSISTED
+    brand_profile_id: UUID | None = None
 
 
 class JobCatalog(Protocol):

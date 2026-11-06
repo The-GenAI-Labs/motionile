@@ -2,7 +2,7 @@ import re
 from dataclasses import replace
 
 import pytest
-from tests.unit.engine.ai.posts.support import CHUNK, CONTEXT, PASSAGE, RecordingGuard, limits, material
+from tests.unit.engine.ai.posts.support import CHUNK, CONTEXT, PASSAGE, RecordingGuard, limits, material, unbounded
 from tests.unit.engine.ai.support import ScriptedClient, StaticPrompts
 
 from motionile.engine.ai.articles import (
@@ -346,7 +346,7 @@ async def test_wishes_pass_the_input_guard_and_stay_delimited() -> None:
 
     assert guard.checked == [("tone: formal\ninstructions: Use short paragraphs", "instructions", "article_guard")]
     blocks = [block for block in client.calls[0].user_blocks if isinstance(block, str)]
-    assert blocks[-1].startswith("<revision_instructions>")
+    assert unbounded(blocks[-1]).startswith("<revision_instructions>")
 
 
 async def test_refused_wishes_stop_before_any_model_call() -> None:
@@ -367,7 +367,7 @@ async def test_a_problem_found_in_the_first_answer_is_sent_back_once() -> None:
 
     assert len(client.calls) == 2
     retry = [block for block in client.calls[1].user_blocks if isinstance(block, str)]
-    assert retry[-1].startswith("<issues>\nsource_overlap: route repeats")
+    assert unbounded(retry[-1]).startswith("<issues>\nsource_overlap: route repeats")
     assert PASSAGE not in retry[-1]
     assert draft.adjustments[0] is ArticleAdjustment.REGENERATED
 

@@ -11,7 +11,6 @@ import {
 } from "../../support/formats-ui.js";
 import { type JobProblem, SHORT_DURATION_SECONDS } from "../../support/generation.js";
 import {
-  chooseLandscapeOnly,
   FIXTURE_TIMEOUT_MS,
   openWorkspace,
   PAGE_STEP_TIMEOUT_MS,
@@ -75,7 +74,6 @@ test("a creator makes a promo from product fields, and a figure the claim list d
   await chooseVideoType(form, "Promo ad");
   await fillProductFields(form, PRODUCT);
   await chooseSuggestedLength(form, PROMO_SECONDS);
-  await chooseLandscapeOnly(page);
   await setStoryboardReview(page, true);
   const jobId = await submitCreateForm(page);
 

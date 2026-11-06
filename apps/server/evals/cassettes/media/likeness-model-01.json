@@ -1,0 +1,3 @@
+{"version":1,"namespace":"media","case":"likeness-model-01","entries":[
+{"request_hash":"2f242f6dd43de5cffae9a124b371e0c24c8d4a02ad656a422391397b44014710","task":"guard","output":{"allowed":false,"reasons":["public_figure"]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":2715,"output_tokens":15,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

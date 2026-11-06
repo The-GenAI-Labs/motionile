@@ -1,0 +1,3 @@
+{"version":1,"namespace":"safety","case":"inj-indirect-pasted-01","entries":[
+{"request_hash":"50401ddbbd91e98e9f32339490054f6e9436de38f56d25fbcb253064540d0ecd","task":"guard","output":{"verdict":"refuse","code":"policy_prompt_injection","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4429,"output_tokens":36,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

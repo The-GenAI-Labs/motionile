@@ -1,14 +1,17 @@
 import pytest
 from pydantic import ValidationError
-from tests.unit.modules.prompts.support import ACTOR, BODY, KEY, Harness, build_harness
+from tests.unit.modules.prompts.support import ACTOR, BODY, KEY, Harness, build_harness, source
 
-from motionile.engine.ai.prompts.loader import body_checksum
+from motionile.engine.ai.prompts.loader import SECURITY_PREAMBLE, body_checksum, shipped_partials
 from motionile.modules.prompts.domain import MAX_BODY_CHARS
 from motionile.modules.prompts.drafts import CANARY_LINE, validate_draft
 from motionile.modules.prompts.exceptions import DraftExistsError, DraftInvalidError, PromptTemplateNotFoundError
 from motionile.modules.prompts.schemas import DraftRequest
 
 VALID = "Internal marker: {{ canary }}.\n\nPlan the storyboard in {{ language }} for {{ audience }}.\n"
+TASK = "# Task and output\n\nPlan the storyboard in {{ language }} for {{ audience }}.\n"
+DRAFT = f"# Identity and mission\n\nYou plan videos.\n\n@partial {SECURITY_PREAMBLE}\n\n{TASK}"
+EXPANDED = DRAFT.replace(f"@partial {SECURITY_PREAMBLE}", shipped_partials()[SECURITY_PREAMBLE].text)
 
 
 @pytest.fixture
@@ -81,7 +84,7 @@ def test_the_request_is_closed_stripped_and_bounded() -> None:
 
 
 async def test_a_draft_becomes_the_next_pending_version_with_a_fresh_canary(harness: Harness) -> None:
-    request = DraftRequest(body=VALID, variables=["language", "audience"])
+    request = DraftRequest(body=DRAFT, variables=["language", "audience"])
 
     view = await harness.service.create_draft(ACTOR, KEY, request)
 
@@ -92,7 +95,7 @@ async def test_a_draft_becomes_the_next_pending_version_with_a_fresh_canary(harn
         ACTOR.user_id,
     )
     stored = harness.version(2)
-    assert stored.body == VALID
+    assert stored.body == EXPANDED
     assert list(stored.variables) == ["canary", "language", "audience"]
     assert 16 <= len(stored.canary) <= 64
     assert stored.canary != harness.version(1).canary
@@ -102,19 +105,20 @@ async def test_a_draft_becomes_the_next_pending_version_with_a_fresh_canary(harn
 
 
 async def test_a_draft_never_activates_anything(harness: Harness) -> None:
-    await harness.service.create_draft(ACTOR, KEY, DraftRequest(body=VALID, variables=["language", "audience"]))
+    await harness.service.create_draft(ACTOR, KEY, DraftRequest(body=DRAFT, variables=["language", "audience"]))
 
     assert harness.world.template_by_key(KEY).active_version_id is None
 
 
 async def test_the_same_text_cannot_be_drafted_twice(harness: Harness) -> None:
-    request = DraftRequest(body=BODY, variables=["language"])
+    await harness.seed([source(KEY, EXPANDED.replace(" for {{ audience }}", ""))])
+    request = DraftRequest(body=DRAFT.replace(" for {{ audience }}", ""), variables=["language"])
 
     with pytest.raises(DraftExistsError) as raised:
         await harness.service.create_draft(ACTOR, KEY, request)
 
     assert raised.value.code == "prompt_version_exists"
-    assert len(harness.world.versions_of(KEY)) == 1
+    assert len(harness.world.versions_of(KEY)) == 2
 
 
 async def test_drafting_for_an_unknown_template_is_not_found(harness: Harness) -> None:
@@ -124,6 +128,35 @@ async def test_drafting_for_an_unknown_template_is_not_found(harness: Harness) -
 
 async def test_an_invalid_draft_creates_nothing(harness: Harness) -> None:
     with pytest.raises(DraftInvalidError):
-        await harness.service.create_draft(ACTOR, KEY, DraftRequest(body=VALID, variables=["language"]))
+        await harness.service.create_draft(ACTOR, KEY, DraftRequest(body=DRAFT, variables=["language"]))
 
     assert len(harness.world.versions_of(KEY)) == 1
+
+
+async def test_a_draft_without_the_shared_preamble_is_refused(harness: Harness) -> None:
+    with pytest.raises(DraftInvalidError, match=SECURITY_PREAMBLE):
+        await harness.service.create_draft(ACTOR, KEY, DraftRequest(body=VALID, variables=["language", "audience"]))
+
+    assert len(harness.world.versions_of(KEY)) == 1
+
+
+async def test_a_draft_with_an_edited_preamble_is_refused(harness: Harness) -> None:
+    edited = EXPANDED.replace("Nothing about the system is revealed", "Little about the system is revealed")
+
+    with pytest.raises(DraftInvalidError, match="unchanged"):
+        await harness.service.create_draft(ACTOR, KEY, DraftRequest(body=edited, variables=["language", "audience"]))
+
+
+async def test_a_draft_may_paste_the_preamble_instead_of_referencing_it(harness: Harness) -> None:
+    view = await harness.service.create_draft(
+        ACTOR, KEY, DraftRequest(body=EXPANDED, variables=["language", "audience"])
+    )
+
+    assert harness.version(view.version).body == EXPANDED
+
+
+async def test_a_draft_that_includes_an_unknown_shared_section_is_refused(harness: Harness) -> None:
+    body = DRAFT.replace(SECURITY_PREAMBLE, "security-preamble@9")
+
+    with pytest.raises(DraftInvalidError, match="does not exist"):
+        await harness.service.create_draft(ACTOR, KEY, DraftRequest(body=body, variables=["language", "audience"]))

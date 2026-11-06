@@ -33,7 +33,10 @@ from motionile.scripts import seed_prompts
 
 ADMIN = "/v1/admin/prompts"
 KEY = "planner.storyboard"
-DRAFT_BODY = "Internal marker: {{ canary }}.\n\nPlan a concise storyboard in {{ language }}.\n"
+DRAFT_BODY = (
+    "# Identity and mission\n\nYou plan videos.\n\n@partial security-preamble@1\n\n"
+    "# Task and output\n\nPlan a concise storyboard in {{ language }}.\n"
+)
 DELETE_PROMPT_ROWS = (
     "DELETE FROM eval_runs",
     "UPDATE prompt_templates SET active_version_id = NULL",

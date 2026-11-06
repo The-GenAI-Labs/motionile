@@ -84,3 +84,19 @@ class SkillSelection(AiModel):
         default_factory=list[SkillChoice]
     )
     domain: Annotated[list[SkillChoice], Field(max_length=2)] = Field(default_factory=list[SkillChoice])
+
+
+MAX_STOCK_QUERY_CHARS = 100
+MAX_GENERATION_PROMPT_CHARS = 1200
+
+
+class MediaQueryPlan(AiModel):
+    stock_query: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_STOCK_QUERY_CHARS, pattern=r"^[^\r\n]+$"),
+    ]
+    generation_prompt: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_GENERATION_PROMPT_CHARS)
+    ]
+    photographic: bool
+    needs_people: bool

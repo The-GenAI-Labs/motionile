@@ -39,6 +39,9 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
         "captions.generate": ("captions",),
         "article.generate": ("articles",),
         "skills.summary": ("skill_summaries",),
+        "media.screen": ("safety",),
+        "media.query": ("safety",),
+        "safety.likeness": ("safety",),
     }
     assert {
         "planner",

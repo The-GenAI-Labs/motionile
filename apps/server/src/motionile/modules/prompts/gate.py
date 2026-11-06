@@ -23,6 +23,9 @@ REQUIRED_SUITES: Final[Mapping[str, tuple[str, ...]]] = {
     "captions.generate": ("captions",),
     "article.generate": ("articles",),
     "skills.summary": ("skill_summaries",),
+    "media.screen": ("safety",),
+    "media.query": ("safety",),
+    "safety.likeness": ("safety",),
 }
 CODE_SUITES: Final[tuple[str, ...]] = ("mcp",)
 KNOWN_SUITES: Final[frozenset[str]] = frozenset(

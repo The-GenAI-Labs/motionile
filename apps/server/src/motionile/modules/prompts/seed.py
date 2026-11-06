@@ -27,6 +27,9 @@ DESCRIPTIONS: Final[Mapping[str, str]] = {
     "captions.generate": "Writes the title, caption and hashtags of a video post for one platform",
     "article.generate": "Writes the article that accompanies a video for a blogging platform",
     "skills.summary": "Writes the public summary of a built-in skill without revealing its instructions",
+    "media.screen": "Reports text, people, faces, logos, minors and unsafe content found in scene media",
+    "media.query": "Turns a scene media request into a stock search query and an image generation prompt",
+    "safety.likeness": "Refuses media requests that would show real people, public figures, brands or readable text",
 }
 
 

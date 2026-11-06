@@ -38,6 +38,7 @@ module "environment" {
   budget_email                     = var.budget_email
   llm_daily_spend_alarm_usd        = var.llm_daily_spend_alarm_usd
   ses_feedback_webhook_enabled     = var.ses_feedback_webhook_enabled
+  legal_hold_custodian_arns        = var.legal_hold_custodian_arns
   parameter_catalog_path           = "${path.root}/../../../../deploy/parameters.csv"
   systemd_unit_directory           = "${path.root}/../../../../deploy/systemd"
 }

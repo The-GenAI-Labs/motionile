@@ -155,6 +155,30 @@ data "aws_iam_policy_document" "instance" {
   }
 
   statement {
+    sid       = "SignContentCredentials"
+    actions   = ["kms:Sign"]
+    resources = [var.signing_key_arn]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:SigningAlgorithm"
+      values   = ["ECDSA_SHA_256"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:MessageType"
+      values   = ["DIGEST"]
+    }
+  }
+
+  statement {
+    sid       = "ReadContentCredentialsPublicKey"
+    actions   = ["kms:GetPublicKey"]
+    resources = [var.signing_key_arn]
+  }
+
+  statement {
     sid       = "SendEmail"
     actions   = ["ses:SendEmail", "ses:SendRawEmail"]
     resources = [var.ses_identity_arn, var.ses_configuration_set_arn]

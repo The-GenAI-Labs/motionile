@@ -289,3 +289,62 @@ resource "aws_cloudwatch_metric_alarm" "mcp_server_errors" {
     Service = "mcp"
   }
 }
+
+resource "aws_cloudwatch_metric_alarm" "scanner_unavailable" {
+  for_each = toset(var.safety_checks)
+
+  alarm_name          = "${var.name}-scanner-unavailable-${replace(each.key, "_", "-")}"
+  alarm_description   = "The ${each.key} safety check was unavailable at least ${var.scanner_unavailable_threshold} times in 5 minutes, so the actions it guards fail closed. Runbook: ${local.runbook}#scanner-unavailable"
+  namespace           = local.metric_namespace
+  metric_name         = "ScannerUnavailable"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = var.scanner_unavailable_threshold
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
+
+  dimensions = {
+    Check = each.key
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "malware_signatures_stale" {
+  alarm_name          = "${var.name}-malware-signatures-stale"
+  alarm_description   = "The ClamAV signature database is older than ${var.malware_signature_age_threshold_hours} hours, so freshclam is not updating it. Runbook: ${local.runbook}#malware-signatures-stale"
+  namespace           = local.metric_namespace
+  metric_name         = "MalwareSignatureAgeHours"
+  statistic           = "Maximum"
+  period              = 3600
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = var.malware_signature_age_threshold_hours
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
+
+  dimensions = {
+    Scanner = "clamav"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "signing_certificate_expiry" {
+  alarm_name          = "${var.name}-signing-certificate-expiry"
+  alarm_description   = "The C2PA signing certificate expires in fewer than ${var.signing_certificate_days_threshold} days. Runbook: ${local.runbook}#signing-certificate-expiry"
+  namespace           = local.metric_namespace
+  metric_name         = "SigningCertificateDaysLeft"
+  statistic           = "Minimum"
+  period              = 21600
+  evaluation_periods  = 1
+  comparison_operator = "LessThanThreshold"
+  threshold           = var.signing_certificate_days_threshold
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
+
+  dimensions = {
+    Signer = "c2pa"
+  }
+}

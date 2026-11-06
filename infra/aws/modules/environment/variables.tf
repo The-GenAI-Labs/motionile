@@ -237,3 +237,9 @@ variable "systemd_unit_directory" {
   description = "Directory holding the systemd units installed by cloud-init."
   type        = string
 }
+
+variable "legal_hold_custodian_arns" {
+  description = "IAM role ARNs allowed to read or delete child-safety evidence under legal-hold/ during a release described in docs/runbooks/child-safety.md; keep empty otherwise."
+  type        = list(string)
+  default     = []
+}

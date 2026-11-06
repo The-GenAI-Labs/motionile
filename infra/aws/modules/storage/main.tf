@@ -1,6 +1,7 @@
 data "aws_caller_identity" "current" {}
 
 locals {
+  legal_hold_prefix = "legal-hold/"
   buckets = {
     media  = "${var.name}-media"
     backup = "${var.name}-backup"
@@ -224,6 +225,58 @@ data "aws_iam_policy_document" "tls_only" {
 
 data "aws_iam_policy_document" "media" {
   source_policy_documents = [data.aws_iam_policy_document.tls_only["media"].json]
+
+  statement {
+    sid    = "DenyLegalHoldReadsAndDeletes"
+    effect = "Deny"
+    actions = [
+      "s3:GetObject*",
+      "s3:DeleteObject*",
+      "s3:RestoreObject",
+      "s3:PutObjectAcl",
+      "s3:PutObjectVersionAcl",
+    ]
+    resources = ["${aws_s3_bucket.this["media"].arn}/${local.legal_hold_prefix}*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    dynamic "condition" {
+      for_each = length(var.legal_hold_custodian_arns) > 0 ? [var.legal_hold_custodian_arns] : []
+
+      content {
+        test     = "ArnNotEquals"
+        variable = "aws:PrincipalArn"
+        values   = condition.value
+      }
+    }
+  }
+
+  statement {
+    sid       = "DenyLegalHoldOverwrites"
+    effect    = "Deny"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.this["media"].arn}/${local.legal_hold_prefix}*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "Null"
+      variable = "s3:if-none-match"
+      values   = ["true"]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "s3:ObjectCreationOperation"
+      values   = ["true"]
+    }
+  }
 
   dynamic "statement" {
     for_each = var.enable_cloudfront_reads ? [var.cloudfront_distribution_arn] : []

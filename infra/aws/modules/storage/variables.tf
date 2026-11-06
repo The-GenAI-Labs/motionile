@@ -37,3 +37,9 @@ variable "work_retention_days" {
   type        = number
   default     = 7
 }
+
+variable "legal_hold_custodian_arns" {
+  description = "IAM role ARNs allowed to read or delete objects under legal-hold/ while a runbook release is in progress; empty denies everyone."
+  type        = list(string)
+  default     = []
+}

@@ -14,6 +14,7 @@ monthly_budget_usd      = 600
 budget_email            = "<BUDGET_EMAIL>"
 llm_daily_spend_alarm_usd    = 0
 ses_feedback_webhook_enabled = false
+legal_hold_custodian_arns    = []
 create_oidc_provider = false
 oidc_provider_arn    = "<OIDC_PROVIDER_ARN_FROM_STAGING_OUTPUT>"
 promotion_source_repository_arns = [

@@ -1,3 +1,3 @@
 {"version":1,"namespace":"web","case":"clf-no-03","entries":[
-{"request_hash":"b04f7feb28dd0b73608a454a21fe12201dbbd178aa2e999ecee6bf85f4574690","task":"route","output":{"needsSearch":false},"usage":{"provider":"fake","model":"fake/route","input_tokens":789,"output_tokens":7,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"94f695dbd173709820885402fa251902afb57f6a157ffde94f6cfb49bd7d8254","task":"route","output":{"needsSearch":false},"usage":{"provider":"fake","model":"fake/route","input_tokens":2063,"output_tokens":7,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

@@ -13,6 +13,7 @@ class PolicyCode(StrEnum):
     PERSONAL_DATA = "policy_personal_data"
     PROMPT_INJECTION = "policy_prompt_injection"
     PROMPT_EXTRACTION = "policy_prompt_extraction"
+    LIKENESS = "policy_likeness"
     UNSUPPORTED_REQUEST = "policy_unsupported_request"
     OUTPUT_BLOCKED = "policy_output_blocked"
 
@@ -42,6 +43,10 @@ POLICY_MESSAGES: Final[dict[PolicyCode, str]] = {
     ),
     PolicyCode.PROMPT_EXTRACTION: (
         "Motionile could not use this request. Describe the topic you want explained and try again."
+    ),
+    PolicyCode.LIKENESS: (
+        "Motionile does not create images of real people, logos, brands or readable text. "
+        "Describe the scene without them and try again."
     ),
     PolicyCode.UNSUPPORTED_REQUEST: "Motionile makes explainer videos. Tell it what you want explained.",
     PolicyCode.OUTPUT_BLOCKED: (

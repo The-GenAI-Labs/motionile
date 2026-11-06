@@ -9,6 +9,7 @@ from motionile.engine.ai.guardrails.sources import ActivePromptSource
 from motionile.engine.ai.llm.models import CallContext, LlmCall, LlmClient, LlmTask
 from motionile.engine.ai.prompts.delimit import delimit
 from motionile.engine.ai.prompts.render import render_active
+from motionile.engine.safety.decisions import InjectionScreen
 
 GUARD_INPUT_KEY: Final = "guard.input"
 KIND_TAGS: Final[dict[InputKind, str]] = {
@@ -37,15 +38,19 @@ def refusal_code(decision: GuardDecision) -> PolicyCode:
 
 
 class InputGuard:
-    def __init__(self, llm: LlmClient, prompts: ActivePromptSource) -> None:
+    def __init__(self, llm: LlmClient, prompts: ActivePromptSource, *, screen: InjectionScreen | None = None) -> None:
         self._llm = llm
         self._prompts = prompts
+        self._screen = screen
 
     async def check(self, text: str, context: CallContext, kind: InputKind) -> GuardResult:
         verdict = run_input_rules(text, kind)
         if verdict is not None:
             log_refusal(verdict.code, context, stage="input_rules")
             return GuardResult.refuse(verdict.code)
+        if self._screen is not None and (await self._screen.assess(text)).malicious:
+            log_refusal(PolicyCode.PROMPT_INJECTION, context, stage="input_classifier")
+            return GuardResult.refuse(PolicyCode.PROMPT_INJECTION)
         decision = await self.decide(text, context, kind)
         if decision.verdict == "allow":
             return GuardResult.allow()

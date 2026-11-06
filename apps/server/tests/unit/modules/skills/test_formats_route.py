@@ -1,3 +1,4 @@
+import sys
 from typing import cast
 
 import pytest
@@ -13,12 +14,12 @@ from motionile.core.resources import Resources
 from motionile.engine.ai.formats import FORMAT_SLUGS
 from motionile.engine.ai.llm.embeddings import FakeEmbedder
 from motionile.modules.access import RequirePermission
-from motionile.modules.skills import formats_router as formats_module
 from motionile.modules.skills.format_schemas import FormatListView
+from motionile.modules.skills.formats_router import formats_router, list_formats
 
 
 def only_route() -> APIRoute:
-    (route,) = formats_module.formats_router.routes
+    (route,) = formats_router.routes
     assert isinstance(route, APIRoute)
     return route
 
@@ -31,9 +32,9 @@ async def listed(monkeypatch: pytest.MonkeyPatch, unavailable: set[str]) -> tupl
         del resources
         return catalog
 
-    monkeypatch.setattr(formats_module, "build_skill_catalog", build)
+    monkeypatch.setattr(sys.modules[list_formats.__module__], "build_skill_catalog", build)
     response = Response()
-    view = await formats_module.list_formats(cast("Resources", object()), response)
+    view = await list_formats(cast("Resources", object()), response)
     return view, response
 
 
@@ -48,7 +49,7 @@ def test_the_route_is_public_cached_and_rate_limited_by_the_catalog_policy() -> 
     assert route.status_code == 200
     assert route.response_model is FormatListView
     assert route.summary
-    assert formats_module.formats_router.tags == ["formats"]
+    assert formats_router.tags == ["formats"]
     assert "rate_limit_catalog_read" in names
     assert not any(isinstance(call, RequirePermission) for call in calls)
     assert not any("principal" in name for name in names)

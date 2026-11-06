@@ -187,3 +187,27 @@ type = "forbidden"
 source_modules = ["motionile.modules.credits"]
 forbidden_modules = ["motionile.modules.publishing"]
 allow_indirect_imports = false
+
+[[tool.importlinter.contracts]]
+id = "users-and-voices-are-independent-of-safety-and-brand"
+name = "users and voices import nothing from safety or brand"
+type = "forbidden"
+source_modules = ["motionile.modules.users", "motionile.modules.voices"]
+forbidden_modules = ["motionile.modules.safety", "motionile.modules.brand"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "media-is-independent-of-brand"
+name = "media imports nothing from brand"
+type = "forbidden"
+source_modules = ["motionile.modules.media"]
+forbidden_modules = ["motionile.modules.brand"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "safety-is-independent-of-generation"
+name = "safety imports nothing from generation"
+type = "forbidden"
+source_modules = ["motionile.modules.safety"]
+forbidden_modules = ["motionile.modules.generation"]
+allow_indirect_imports = true

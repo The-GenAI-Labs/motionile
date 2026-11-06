@@ -8,6 +8,8 @@ from motionile.modules.skills.factory import (
     build_skill_seeder,
     build_user_skill_catalog,
 )
+from motionile.modules.skills.format_schemas import FormatListView, FormatSummary
+from motionile.modules.skills.formats_router import formats_router
 from motionile.modules.skills.hooks import register_hooks
 from motionile.modules.skills.models import EMBEDDING_DIMENSIONS, Skill, SkillEmbedding, SkillFile, SkillVersion
 from motionile.modules.skills.public_summaries import PublicSkillSummaries, PublicSkillSummary
@@ -39,6 +41,8 @@ __all__ = [
     "EMBEDDING_DIMENSIONS",
     "LAYER_LIMITS",
     "DatabaseSkillCatalog",
+    "FormatListView",
+    "FormatSummary",
     "PinFailure",
     "PinFailureCode",
     "PinValidation",
@@ -62,6 +66,7 @@ __all__ = [
     "build_skill_catalog",
     "build_skill_seeder",
     "build_user_skill_catalog",
+    "formats_router",
     "public_summary_service_for",
     "skill_summaries_admin_router",
     "skills_router",

@@ -24,6 +24,7 @@ from motionile.modules.auth import (
 from motionile.modules.billing.admin_router import billing_admin_router
 from motionile.modules.billing.router import billing_router
 from motionile.modules.billing.webhook_router import webhook_router
+from motionile.modules.brand import brand_admin_router, brand_fonts_router, brand_router
 from motionile.modules.catalog.router import catalog_admin_router, catalog_router
 from motionile.modules.credits.router import credits_router
 from motionile.modules.generation import (
@@ -60,7 +61,14 @@ from motionile.modules.publishing import (
     publishing_platforms_router,
     publishing_router,
 )
-from motionile.modules.skills import admin_skills_router, skill_summaries_admin_router, skills_router, styles_router
+from motionile.modules.safety import safety_admin_router
+from motionile.modules.skills import (
+    admin_skills_router,
+    formats_router,
+    skill_summaries_admin_router,
+    skills_router,
+    styles_router,
+)
 from motionile.modules.support import contact_router, support_admin_router
 from motionile.modules.users.router import users_admin_router, users_router
 from motionile.modules.voices import VoiceLookupImpl, voices_admin_router, voices_router
@@ -110,6 +118,11 @@ V1_ROUTERS: tuple[APIRouter, ...] = (
     skills_router,
     skills_try_router,
     styles_router,
+    formats_router,
+    brand_router,
+    brand_fonts_router,
+    brand_admin_router,
+    safety_admin_router,
     reports_router,
     moderation_admin_router,
     contact_router,

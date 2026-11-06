@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import Field, StringConstraints, model_validator
 
 from motionile.core.schemas import CursorPage, PageQuery, ResponseModel, StrictModel
+from motionile.engine.ai.formats import FormatFields
 from motionile.engine.ai.job_options import (
     MAX_ASPECTS,
     MAX_DURATION_SECONDS,
@@ -14,12 +15,15 @@ from motionile.engine.ai.job_options import (
     AspectName,
     JobStatus,
     LanguageCode,
+    MediaOption,
     SceneIdentifier,
     Slug,
     WebSearchMode,
 )
 from motionile.engine.ai.ports import JobSource
 from motionile.engine.ai.storyboard import Storyboard, StoryboardIssue
+from motionile.engine.ai.storyboard_v3 import Claim, MediaRole, StoryboardV3
+from motionile.engine.provenance import AiDisclosure
 
 MAX_QUERY_CHARS = 2_000
 MAX_SCENE_SELECTION = 12
@@ -43,6 +47,11 @@ def require_unique_ids(values: list[UUID] | None, name: str) -> None:
         raise ValueError(f"{name} must be unique")
 
 
+def require_brand_choice(use_brand: bool, brand_profile_id: UUID | None) -> None:
+    if not use_brand and brand_profile_id is not None:
+        raise ValueError("brandProfileId requires useBrand")
+
+
 def require_captions_for_burn_in(subtitles: bool | None, burn_in_subtitles: bool | None) -> None:
     if burn_in_subtitles and subtitles is False:
         raise ValueError("burnInSubtitles requires subtitles")
@@ -62,6 +71,11 @@ class JobOptionsRequest(StrictModel):
     web_search: WebSearchMode | None = None
     pinned_skill_ids: PinnedIdList = Field(default_factory=list[UUID])
     show_sources_card: bool = False
+    video_type: Slug | None = None
+    format_fields: FormatFields | None = None
+    brand_profile_id: UUID | None = None
+    use_brand: bool = True
+    media: MediaOption = "auto"
 
     @model_validator(mode="after")
     def check_choices(self) -> Self:
@@ -69,6 +83,7 @@ class JobOptionsRequest(StrictModel):
         require_captions_for_burn_in(self.subtitles, self.burn_in_subtitles)
         require_unique_ids(self.source_ids, "sourceIds")
         require_unique_ids(self.pinned_skill_ids, "pinnedSkillIds")
+        require_brand_choice(self.use_brand, self.brand_profile_id)
         return self
 
 
@@ -86,6 +101,7 @@ class JobOptionsOverrides(StrictModel):
     web_search: WebSearchMode | None = None
     pinned_skill_ids: PinnedIdList | None = None
     show_sources_card: bool | None = None
+    media: MediaOption | None = None
 
     @model_validator(mode="after")
     def check_choices(self) -> Self:
@@ -107,6 +123,7 @@ class ChargingParametersView(ResponseModel):
     cloned_voice_premium: int
     web_search_credits: int
     preview_credits: int
+    generated_image_credits: int
 
 
 class EstimateView(ResponseModel):
@@ -120,6 +137,11 @@ class EstimateView(ResponseModel):
     web_search_credits: int
     preview: bool
     preview_credits: int
+    video_type: str
+    media: MediaOption
+    media_credits: int
+    generated_images_reserved: int
+    brand_profile_id: UUID | None
     parameters: ChargingParametersView
 
 
@@ -169,7 +191,7 @@ class ApproveRequest(StrictModel):
 
 class StoryboardUpdateRequest(StrictModel):
     expected_version: StoryboardVersion
-    content: Storyboard
+    content: Storyboard | StoryboardV3
 
 
 class RevisionView(ResponseModel):
@@ -199,6 +221,17 @@ class JobOptionsView(ResponseModel):
     show_sources_card: bool
     preview: bool
     custom_render: CustomRenderView | None = None
+    video_type: str
+    format_fields: FormatFields | None = None
+    brand_profile_id: UUID | None = None
+    media: MediaOption
+    generated_images_reserved: int
+
+
+class JobHoldView(ResponseModel):
+    reason: Literal["safety_review"]
+    held_at: datetime
+    expires_at: datetime | None
 
 
 class JobView(ResponseModel):
@@ -221,6 +254,10 @@ class JobView(ResponseModel):
     render_id: UUID | None
     parent_job_id: UUID | None
     fallback_scene_ids: list[str]
+    video_type: str
+    brand_profile_id: UUID | None
+    ai_disclosure: AiDisclosure | None
+    hold: JobHoldView | None
     created_at: datetime
     updated_at: datetime
 
@@ -291,6 +328,27 @@ class JobValidationView(ResponseModel):
     issues: list[ValidationIssueView]
 
 
+class MediaRequestSummaryView(ResponseModel):
+    scene_id: str
+    request_id: str
+    role: MediaRole
+    status: Literal["pending", "ready", "fallback", "removed"]
+    source: Literal["generated", "stock", "user_upload"] | None
+    failure_code: str | None
+
+
+class JobMediaSummaryView(ResponseModel):
+    option: MediaOption
+    generated_images_reserved: int
+    requested: int
+    ready: int
+    fallback: int
+    generated: int
+    stock: int
+    uploaded: int
+    items: list[MediaRequestSummaryView]
+
+
 class JobDetailView(JobView):
     used_memories: list[UsedMemoryView]
     used_sources: list[UsedSourceView]
@@ -299,6 +357,8 @@ class JobDetailView(JobView):
     web_search: WebSearchSummaryView
     feedback: FeedbackView | None
     validation_report: JobValidationView | None = None
+    claims: list[Claim] = Field(default_factory=list[Claim])
+    media_summary: JobMediaSummaryView | None = None
 
 
 class JobPage(CursorPage[JobView]):
@@ -330,7 +390,7 @@ class StoryboardView(ResponseModel):
     version: int
     approved: bool
     origin: str
-    content: Storyboard
+    content: Storyboard | StoryboardV3
     issues: list[StoryboardIssue]
     limits: StoryboardLimitsView
     updated_at: datetime

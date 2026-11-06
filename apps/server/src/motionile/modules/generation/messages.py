@@ -68,6 +68,19 @@ KNOWN_FAILURES: Final[dict[str, ErrorDescription]] = {
         "The storyboard was not approved in time",
         "The storyboard waited too long for your approval. Your credits were returned.",
     ),
+    "safety_review_rejected": ErrorDescription(
+        POLICY_TITLE,
+        "A safety review found that this video cannot be made. Your credits were returned. "
+        "Change the topic or wording and try again.",
+    ),
+    "safety_review_expired": ErrorDescription(
+        "The safety review did not finish in time",
+        "This video waited too long for a safety review and was stopped. Your credits were returned. Try again.",
+    ),
+    "format_unavailable": ErrorDescription(
+        "The video type is unavailable",
+        "The video type you picked is not available any more. Your credits were returned. Pick another type.",
+    ),
 }
 RENDER_FAILURES: Final[dict[str, ErrorDescription]] = {
     code.value: ErrorDescription(RENDER_TITLE, RENDER_MESSAGE) for code in RenderFailureCode

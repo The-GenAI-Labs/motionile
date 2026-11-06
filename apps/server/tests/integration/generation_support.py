@@ -291,6 +291,6 @@ async def purge_generation_data(database: Database) -> None:
         await session.execute(text("DELETE FROM topics"))
         await session.execute(text("DELETE FROM categories WHERE level = 'subcategory'"))
         await session.execute(text("DELETE FROM categories"))
-        await session.execute(text("DELETE FROM system_settings WHERE key LIKE 'jobs.%'"))
+        await session.execute(text("DELETE FROM system_settings WHERE key LIKE 'jobs.%' OR key LIKE 'media.%'"))
         await session.execute(text("DELETE FROM audit_log WHERE action LIKE 'job.%' OR action LIKE 'feedback.%'"))
     await purge_credit_data(database, [])

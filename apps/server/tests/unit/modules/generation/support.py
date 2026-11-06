@@ -7,8 +7,11 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.fakes.credits import FakeAudit, FakeCreditsStore
 from tests.fakes.generation import (
+    FakeBrands,
     FakeCheckpoints,
+    FakeContentSafety,
     FakeEditGuard,
+    FakeFormats,
     FakeMusic,
     FakePreferences,
     FakePreflight,
@@ -16,6 +19,7 @@ from tests.fakes.generation import (
     FakeSettingsReader,
     FakeSkills,
     FakeTopics,
+    FakeUploads,
     FakeVoices,
     GenerationWorld,
     RecordingAudit,
@@ -47,6 +51,7 @@ CUSTOM_CHARGING: dict[str, SettingValue] = {
     "charging.custom_base_credits": 10,
     "charging.custom_credits_per_second": 1,
     "charging.custom_repair_percent": 50,
+    "media.generation_enabled": False,
 }
 SCENE_COUNT = 4
 SCENE_MS = 15_000
@@ -135,6 +140,10 @@ class Harness:
         self.events = EventBus()
         self.user_id = new_id()
         self.other_id = new_id()
+        self.formats = FakeFormats()
+        self.brands = FakeBrands()
+        self.uploads = FakeUploads()
+        self.safety = FakeContentSafety()
         self.resolver = OptionResolver(
             self.runtime,
             self.preferences,
@@ -143,6 +152,9 @@ class Harness:
             self.music,
             sources=self.sources,
             pins=self.pins,
+            formats=self.formats,
+            brands=self.brands,
+            clock=self.clock,
         )
         self.service = GenerationService(
             GenerationDeps(
@@ -166,6 +178,8 @@ class Harness:
                 submission_guard=self.guard,
                 preflight=self.preflight,
                 admission=self.admission,
+                safety=self.safety,
+                uploads=self.uploads,
             )
         )
         self.counter = 0

@@ -12,7 +12,7 @@ from motionile.core.ids import new_id
 from motionile.core.pagination import Cursor, keyset_page
 from motionile.engine.ai.job_options import JobStatus
 from motionile.modules.generation.domain import ACTIVE_JOB_STATUSES, JOB_TRANSITIONS, TERMINAL_JOB_STATUSES
-from motionile.modules.generation.models import Job, JobEvent, Scene, Storyboard
+from motionile.modules.generation.models import Job, JobEvent, Scene, SceneMedia, Storyboard
 
 FRESH_ROWS = {"populate_existing": True}
 ACTIVE_VALUES = tuple(status.value for status in ACTIVE_JOB_STATUSES)
@@ -43,6 +43,17 @@ class NewJob:
     credits_estimated: int
     credits_reserved: int
     idempotency_key: str | None
+    brand_profile_id: UUID | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SceneMediaRow:
+    scene_key: str
+    request_key: str
+    role: str
+    status: str
+    source: str | None
+    failure_code: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +132,10 @@ class JobStore(Protocol):
 
     async def events_for_admin(self, job_id: UUID, limit: int) -> list[JobEvent]: ...
 
+    async def latest_event(self, job_id: UUID, event_type: str) -> JobEvent | None: ...
+
+    async def scene_media(self, user_id: UUID, job_id: UUID) -> list[SceneMediaRow]: ...
+
 
 class SqlJobRepository:
     def __init__(self, session: AsyncSession) -> None:
@@ -149,6 +164,7 @@ class SqlJobRepository:
             credits_estimated=row.credits_estimated,
             credits_reserved=row.credits_reserved,
             idempotency_key=row.idempotency_key,
+            brand_profile_id=row.brand_profile_id,
             reports={},
         )
         self.session.add(job)
@@ -338,3 +354,46 @@ class SqlJobRepository:
             .execution_options(**FRESH_ROWS)
         )
         return list(await self.session.scalars(statement))
+
+    async def latest_event(self, job_id: UUID, event_type: str) -> JobEvent | None:
+        statement = (
+            select(JobEvent)
+            .where(JobEvent.job_id == job_id, JobEvent.type == event_type)
+            .order_by(JobEvent.id.desc())
+            .limit(1)
+            .execution_options(**FRESH_ROWS)
+        )
+        return await self.session.scalar(statement)
+
+    async def scene_media(self, user_id: UUID, job_id: UUID) -> list[SceneMediaRow]:
+        latest = (
+            select(Storyboard.id)
+            .where(Storyboard.job_id == job_id)
+            .order_by(Storyboard.version.desc())
+            .limit(1)
+            .scalar_subquery()
+        )
+        statement = (
+            select(
+                Scene.scene_key,
+                SceneMedia.request_key,
+                SceneMedia.role,
+                SceneMedia.status,
+                SceneMedia.source,
+                SceneMedia.failure_code,
+            )
+            .join(Scene, Scene.id == SceneMedia.scene_id)
+            .where(Scene.storyboard_id == latest, SceneMedia.user_id == user_id)
+            .order_by(Scene.position, SceneMedia.request_key)
+        )
+        return [
+            SceneMediaRow(
+                scene_key=row.scene_key,
+                request_key=row.request_key,
+                role=row.role,
+                status=row.status,
+                source=row.source,
+                failure_code=row.failure_code,
+            )
+            for row in await self.session.execute(statement)
+        ]

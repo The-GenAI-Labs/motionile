@@ -66,6 +66,12 @@ class Sweeper:
         before = self._clock.now() - timeout
         return await self._sweep(lambda store, after: store.expired_approvals(before, after, PAGE_SIZE), self._expire)
 
+    async def expire_held_jobs(self) -> int:
+        async with self._transaction() as session:
+            hours = await self._settings.review_hold_hours(session)
+        before = self._clock.now() - timedelta(hours=hours)
+        return await self._sweep(lambda store, after: store.expired_holds(before, after, PAGE_SIZE), self._release)
+
     async def finalize_cancelled_jobs(self) -> int:
         before = self._clock.now() - CANCEL_GRACE
         return await self._sweep(lambda store, after: store.cancelling(before, after, PAGE_SIZE), self._finalize)
@@ -120,6 +126,10 @@ class Sweeper:
         if current is None or current.status != JobStatus.AWAITING_APPROVAL.value or await store.is_approved(job.id):
             return False
         return await self._service.finish_cancellation(session, job.id, APPROVAL_EXPIRED)
+
+    async def _release(self, session: AsyncSession, store: SweepStore, job: SweptJob) -> bool:
+        del store
+        return await self._service.expire_hold(session, job.id)
 
     async def _finalize(self, session: AsyncSession, store: SweepStore, job: SweptJob) -> bool:
         current = await store.locked(job.id)

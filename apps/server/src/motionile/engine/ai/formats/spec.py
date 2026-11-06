@@ -5,7 +5,7 @@ from typing import Annotated, Final, Literal, Self, cast
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from motionile.engine.ai.base import AiModel
-from motionile.engine.ai.job_options import (
+from motionile.engine.ai.option_types import (
     DEFAULT_VIDEO_TYPE,
     MAX_ASPECTS,
     MAX_DURATION_SECONDS,

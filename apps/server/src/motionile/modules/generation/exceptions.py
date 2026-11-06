@@ -14,6 +14,7 @@ from motionile.core.errors import (
     ValidationAppError,
 )
 from motionile.engine.ai.byom import SubmissionProblem
+from motionile.engine.ai.formats import FieldIssue
 from motionile.engine.ai.graphs.errors import LLM_FAILURE_MESSAGES
 from motionile.engine.ai.guardrails import PolicyCode, policy_message
 from motionile.engine.ai.llm.models import LlmErrorCode
@@ -298,4 +299,44 @@ class ShareBlockedError(ConflictError):
         super().__init__(
             "A moderator disabled the public link of this video, so it cannot be shared again until the review "
             "is lifted. Contact support if you think this is a mistake."
+        )
+
+
+class FormatUnavailableError(ValidationAppError):
+    default_code = "format_unavailable"
+    title = "Video type unavailable"
+
+    def __init__(self, video_type: str) -> None:
+        super().__init__(
+            "This video type is not available. Choose another type from the list of video types.",
+            extensions={"videoType": video_type},
+        )
+        self.video_type = video_type
+
+
+def field_error_of(issue: FieldIssue) -> FieldError:
+    return FieldError(field=f"options.{issue.path or 'formatFields'}", message=issue.message, type=issue.code.value)
+
+
+class FormatFieldsInvalidError(ValidationAppError):
+    default_code = "format_fields_invalid"
+    title = "Video type fields invalid"
+
+    def __init__(self, issues: Sequence[FieldIssue]) -> None:
+        super().__init__(
+            "The fields for this video type are missing or do not fit it.",
+            errors=[field_error_of(issue) for issue in issues],
+            extensions={"problemCount": len(issues)},
+        )
+        self.issues = tuple(issues)
+
+
+class FormatDurationNotAllowedError(ValidationAppError):
+    default_code = "format_duration_not_allowed"
+    title = "Duration not allowed for this video type"
+
+    def __init__(self, *, video_type: str, minimum: int, maximum: int) -> None:
+        super().__init__(
+            f"A {video_type} video lasts between {minimum} and {maximum} seconds.",
+            extensions={"videoType": video_type, "minSeconds": minimum, "maxSeconds": maximum},
         )

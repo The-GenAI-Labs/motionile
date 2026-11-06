@@ -12,7 +12,7 @@ from motionile.modules.generation.models import Job, Storyboard
 from motionile.modules.generation.repository import FRESH_ROWS
 
 TERMINAL_VALUES = tuple(status.value for status in TERMINAL_JOB_STATUSES)
-STALL_EXEMPT_VALUES = (*TERMINAL_VALUES, JobStatus.AWAITING_APPROVAL.value)
+STALL_EXEMPT_VALUES = (*TERMINAL_VALUES, JobStatus.AWAITING_APPROVAL.value, JobStatus.HELD.value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +30,8 @@ class SweepStore(Protocol):
     async def unresumed_approvals(self, before: datetime, after: UUID | None, limit: int) -> list[SweptJob]: ...
 
     async def cancelling(self, before: datetime, after: UUID | None, limit: int) -> list[SweptJob]: ...
+
+    async def expired_holds(self, before: datetime, after: UUID | None, limit: int) -> list[SweptJob]: ...
 
     async def locked(self, job_id: UUID) -> Job | None: ...
 
@@ -80,6 +82,9 @@ class SqlSweepRepository:
             after,
             limit,
         )
+
+    async def expired_holds(self, before: datetime, after: UUID | None, limit: int) -> list[SweptJob]:
+        return await self._page([Job.status == JobStatus.HELD.value, Job.updated_at < before], after, limit)
 
     async def locked(self, job_id: UUID) -> Job | None:
         statement = select(Job).where(Job.id == job_id).with_for_update().execution_options(**FRESH_ROWS)

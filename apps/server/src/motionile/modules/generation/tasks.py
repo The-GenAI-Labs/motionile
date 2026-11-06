@@ -63,6 +63,11 @@ async def cancel_expired_approvals() -> None:
     await sweep("cancel_expired_approvals", lambda sweeper: sweeper.cancel_expired_approvals())
 
 
+@periodic_task(name="generation.expire_held_jobs", queue=Queue.GENERATION, cron="7 * * * *")
+async def expire_held_jobs() -> None:
+    await sweep("expire_held_jobs", lambda sweeper: sweeper.expire_held_jobs())
+
+
 @periodic_task(name="generation.finalize_cancelled_jobs", queue=Queue.GENERATION, cron="*/2 * * * *")
 async def finalize_cancelled_jobs() -> None:
     await sweep("finalize_cancelled_jobs", lambda sweeper: sweeper.finalize_cancelled_jobs())

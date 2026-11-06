@@ -37,7 +37,9 @@ async def generation_api(media_api: MediaApi) -> AsyncIterator[GenerationApi]:
     guard = FakeEditGuard()
     service = build_generation_service(media_api, dispatch, guard)
     media_api.app.dependency_overrides[get_generation_service] = lambda: service
-    yield GenerationApi(media_api, service, dispatch, guard, voice_id)
+    api = GenerationApi(media_api, service, dispatch, guard, voice_id)
+    await api.set_setting("media.generation_enabled", False)
+    yield api
     media_api.app.dependency_overrides.pop(get_generation_service)
     await purge_generation_data(media_api.database)
 
@@ -122,7 +124,35 @@ async def test_the_estimate_reports_the_price_and_whether_it_is_affordable(gener
         "clonedVoicePremium": 10,
         "webSearchCredits": 5,
         "previewCredits": 15,
+        "generatedImageCredits": 5,
     }
+    assert (body["videoType"], body["media"], body["mediaCredits"], body["generatedImagesReserved"]) == (
+        "educational-explainer",
+        "auto",
+        0,
+        0,
+    )
+
+
+async def test_automatic_media_reserves_generated_image_credits(generation_api: GenerationApi) -> None:
+    await generation_api.set_setting("media.generation_enabled", True)
+    await generation_api.fund(generation_api.primary_id, 500)
+
+    estimate = await generation_api.post(
+        generation_api.primary, f"{JOBS}/estimate", {"options": generation_api.body()["options"]}
+    )
+    created = await generation_api.create(key="media-1")
+
+    assert estimate.status_code == 200, estimate.text
+    assert (estimate.json()["generatedImagesReserved"], estimate.json()["mediaCredits"]) == (4, 20)
+    assert created.status_code == 202, created.text
+    body = created.json()
+    assert body["creditsReserved"] == estimate.json()["credits"]
+    assert (body["videoType"], body["options"]["generatedImagesReserved"], body["hold"]) == (
+        "educational-explainer",
+        4,
+        None,
+    )
 
 
 async def test_concurrent_creation_cannot_exceed_the_active_job_limit(generation_api: GenerationApi) -> None:

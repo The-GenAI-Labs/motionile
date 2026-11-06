@@ -18,6 +18,7 @@ from motionile.modules.skills import PinValidation
 class ResumeKind(StrEnum):
     APPROVE = "approve"
     REGENERATE = "regenerate"
+    RELEASE = "release"
 
 
 type RunDispatch = Callable[[AsyncSession, UUID], None]

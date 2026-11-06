@@ -2,6 +2,7 @@ from functools import cache
 
 from motionile.mcp.registry import ToolRegistry
 from motionile.mcp.tools.account import account_tools
+from motionile.mcp.tools.brand import brand_tools
 from motionile.mcp.tools.catalog import catalog_tools
 from motionile.mcp.tools.creation import creation_tools
 from motionile.mcp.tools.knowledge import knowledge_tools
@@ -16,6 +17,7 @@ def core_registry() -> ToolRegistry:
         [
             *catalog_tools(),
             *skills_tools(),
+            *brand_tools(),
             *account_tools(),
             *creation_tools(),
             *videos_tools(),

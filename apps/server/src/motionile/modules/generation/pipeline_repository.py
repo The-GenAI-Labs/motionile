@@ -1,10 +1,10 @@
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,10 +15,35 @@ from motionile.engine.ai.ports import PreferenceContext, TopicContext
 from motionile.modules.catalog import published_topic
 from motionile.modules.generation.job_events import JobEvents, JobMessage
 from motionile.modules.generation.lookups import web_search_mode
-from motionile.modules.generation.models import Job, JobEvent, Scene, Storyboard
+from motionile.modules.generation.models import Job, JobEvent, Scene, SceneMedia, Storyboard
 from motionile.modules.generation.repository import FRESH_ROWS, NewJobEvent, NewStoryboard, SqlJobRepository
 from motionile.modules.media import Render
 from motionile.modules.users import UserPreference
+
+VOICING_CHECKPOINT = "voicing"
+BRAND_MS_FIELD = "brandMs"
+PENDING_SCENE = "pending"
+VOICED_SCENE = "voiced"
+
+
+@dataclass(frozen=True, slots=True)
+class SceneSeed:
+    scene_key: str
+    position: int
+    narration: str
+    visual_brief: str
+    target_duration_ms: int
+
+
+@dataclass(frozen=True, slots=True)
+class SceneMediaRow:
+    scene_key: str
+    request_key: str
+    status: str
+    source: str | None
+    asset_id: UUID | None
+    sequence_asset_id: UUID | None
+    failure_code: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +89,14 @@ class PipelineStorage(Protocol):
     async def topic_of(self, topic_id: UUID) -> TopicContext | None: ...
 
     async def render_timings(self, render_id: UUID) -> Mapping[str, Any]: ...
+
+    async def render_brand_ms(self, render_id: UUID) -> int: ...
+
+    async def seed_scenes(self, storyboard_id: UUID, rows: Sequence[SceneSeed]) -> None: ...
+
+    async def scene_keys(self, storyboard_id: UUID) -> dict[str, UUID]: ...
+
+    async def scene_media_rows(self, storyboard_id: UUID, user_id: UUID) -> list[SceneMediaRow]: ...
 
 
 def message_of(event: JobEvent) -> JobMessage:
@@ -153,12 +186,51 @@ class SqlPipelineRepository(PublishingJobRepository):
                 status="voiced",
                 **values,
             )
+            voiced = case((Scene.status == PENDING_SCENE, VOICED_SCENE), else_=Scene.status)
             await self.session.execute(
                 statement.on_conflict_do_update(
                     index_elements=[Scene.storyboard_id, Scene.scene_key],
-                    set_={**values, "updated_at": func.now()},
+                    set_={**values, "status": voiced, "updated_at": func.now()},
                 )
             )
+
+    async def seed_scenes(self, storyboard_id: UUID, rows: Sequence[SceneSeed]) -> None:
+        for row in rows:
+            statement = insert(Scene).values(
+                id=new_id(),
+                storyboard_id=storyboard_id,
+                scene_key=row.scene_key,
+                position=row.position,
+                status=PENDING_SCENE,
+                narration=row.narration,
+                visual_brief=row.visual_brief,
+                target_duration_ms=row.target_duration_ms,
+            )
+            await self.session.execute(
+                statement.on_conflict_do_nothing(index_elements=[Scene.storyboard_id, Scene.scene_key])
+            )
+
+    async def scene_keys(self, storyboard_id: UUID) -> dict[str, UUID]:
+        statement = select(Scene.scene_key, Scene.id).where(Scene.storyboard_id == storyboard_id)
+        return dict((await self.session.execute(statement)).tuples())
+
+    async def scene_media_rows(self, storyboard_id: UUID, user_id: UUID) -> list[SceneMediaRow]:
+        statement = (
+            select(
+                Scene.scene_key,
+                SceneMedia.request_key,
+                SceneMedia.status,
+                SceneMedia.source,
+                SceneMedia.asset_id,
+                SceneMedia.sequence_asset_id,
+                SceneMedia.failure_code,
+            )
+            .join(Scene, Scene.id == SceneMedia.scene_id)
+            .where(Scene.storyboard_id == storyboard_id, SceneMedia.user_id == user_id)
+            .order_by(Scene.position, SceneMedia.request_key)
+            .execution_options(**FRESH_ROWS)
+        )
+        return [SceneMediaRow(*row) for row in (await self.session.execute(statement)).tuples()]
 
     async def scenes_of(self, storyboard_id: UUID) -> list[Scene]:
         statement = (
@@ -226,3 +298,9 @@ class SqlPipelineRepository(PublishingJobRepository):
     async def render_timings(self, render_id: UUID) -> Mapping[str, Any]:
         timings = await self.session.scalar(select(Render.stage_timings).where(Render.id == render_id))
         return timings or {}
+
+    async def render_brand_ms(self, render_id: UUID) -> int:
+        checkpoints = await self.session.scalar(select(Render.checkpoints).where(Render.id == render_id))
+        voicing: object = (checkpoints or {}).get(VOICING_CHECKPOINT)
+        value = cast("Mapping[str, object]", voicing).get(BRAND_MS_FIELD) if isinstance(voicing, Mapping) else None
+        return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0

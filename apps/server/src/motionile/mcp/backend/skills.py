@@ -1,3 +1,4 @@
+import asyncio
 from typing import Final
 from uuid import UUID
 
@@ -9,9 +10,20 @@ from motionile.engine.ai.byom import (
     scene_module_schema,
     storyboard_schema,
 )
+from motionile.engine.ai.formats import DEFAULT_VIDEO_TYPE, FORMAT_SLUGS, FormatSpec
 from motionile.engine.ai.ports import SkillLayer
+from motionile.engine.ai.skills import shipped_format_specs
 from motionile.mcp.links import skill_uri
-from motionile.mcp.models.skills import AuthoringGuide, SkillDocument, SkillItem, SkillList, StyleItem, StylePalette
+from motionile.mcp.models.skills import (
+    AuthoringGuide,
+    FormatItem,
+    FormatList,
+    SkillDocument,
+    SkillItem,
+    SkillList,
+    StyleItem,
+    StylePalette,
+)
 from motionile.mcp.resource_catalog import CONTRACT_URI, SCENE_MODULE_SCHEMA_URI, STORYBOARD_SCHEMA_URI
 from motionile.modules.skills import (
     PublicSkillSummaries,
@@ -33,6 +45,23 @@ def palette_of(values: dict[str, str]) -> StylePalette | None:
         surface=values["--mo-surface"],
         text=values["--mo-text"],
         accent=values["--mo-accent"],
+    )
+
+
+def format_item(spec: FormatSpec) -> FormatItem:
+    return FormatItem(
+        slug=spec.slug,
+        title=spec.title,
+        description=spec.description,
+        duration_presets_seconds=list(spec.duration_presets_s),
+        default_aspects=list(spec.default_aspects),
+        fields_kind=spec.fields_kind,
+        promotional=spec.promotional,
+        hook_window_ms=spec.hook_window_ms,
+        single_cta=spec.single_cta,
+        numbered_steps=spec.numbered_steps,
+        max_media_requests=spec.max_media_requests,
+        is_default=spec.slug == DEFAULT_VIDEO_TYPE,
     )
 
 
@@ -158,6 +187,15 @@ class SkillsAdapter:
                 return None
             cursor = listing.next_cursor
         return None
+
+    async def formats(self) -> FormatList:
+        specs = await asyncio.to_thread(shipped_format_specs)
+        served = await build_skill_catalog(self._resources).by_slugs(list(FORMAT_SLUGS))
+        enabled = {summary.slug for summary in served if summary.layer is SkillLayer.FORMAT}
+        return FormatList(
+            formats=[format_item(specs[slug]) for slug in FORMAT_SLUGS if slug in enabled and slug in specs],
+            default_video_type=DEFAULT_VIDEO_TYPE,
+        )
 
     def authoring_guide(self) -> AuthoringGuide:
         return engine_authoring_guide()

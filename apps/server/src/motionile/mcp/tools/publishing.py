@@ -43,7 +43,8 @@ def publish_message(plan: PublishPlan) -> str:
         text = target.caption or target.title or "(no caption)"
         if len(text) > MAX_PLAN_CAPTION_CHARS:
             text = f"{text[:MAX_PLAN_CAPTION_CHARS]}..."
-        lines.append(f"- {target.platform} ({target.account}): {text}")
+        label = " [labelled as made with AI]" if target.ai_label else ""
+        lines.append(f"- {target.platform} ({target.account}){label}: {text}")
     return "\n".join(lines)
 
 
@@ -132,8 +133,10 @@ def publishing_tools() -> list[AnyTool]:
             description=(
                 "Creates a draft post of a completed video for the chosen accounts, writes platform captions, "
                 "checks every target against its platform's limits and returns the credit estimate and a link to "
-                "review it. Never posts anything; use publish after the user reviews the draft. Free; publishing "
-                "it later costs credits per target. "
+                "review it. Each target shows its AI label (disclosure): Motionile applies the label a platform "
+                "requires for the video and refuses aiDisclosure false there; elsewhere aiDisclosure turns the "
+                "optional label on or off. Never posts anything; use publish after the user reviews the draft. "
+                "Free; publishing it later costs credits per target. "
                 'Example: {"videoId": "<id>", "accountIds": ["<id>"], "tone": "friendly"}.'
             ),
             input_model=DraftPublicationInput,
@@ -157,8 +160,9 @@ def publishing_tools() -> list[AnyTool]:
             title="Publish a draft",
             description=(
                 "Posts or schedules a reviewed draft to its accounts and spends credits per target. Only call it "
-                "after the user asked to publish. The user confirms the targets, captions, schedule and credits "
-                "first; nothing is posted before that. Requires maxCredits (refused above it) and idempotencyKey "
+                "after the user asked to publish. The user confirms the targets, captions, AI labels, schedule "
+                "and credits first; nothing is posted before that. Requires maxCredits (refused above it) and "
+                "idempotencyKey "
                 "(a repeat returns the first result). Returns at once; poll get_publication. "
                 'Example: {"publicationId": "<id>", "maxCredits": 20, "idempotencyKey": "publish-123"}.'
             ),

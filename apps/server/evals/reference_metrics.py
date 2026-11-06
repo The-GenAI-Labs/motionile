@@ -7,7 +7,7 @@ from evals.matching import narration_text, storyboard_strings
 from evals.reference_datasets import MemoryEffects
 from evals.results import Measurement
 from motionile.engine.ai.ports import PromptStore
-from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.storyboards import AnyStoryboard
 
 DEEP_MARKERS: Final = ("technical", "under the hood", "in depth", "deeper")
 BRIEF_MARKERS: Final = ("short version", "brief", "quick", "in short", "high level")
@@ -17,14 +17,14 @@ def flag(value: bool) -> Measurement:
     return Measurement(float(value))
 
 
-def joined_text(storyboard: Storyboard) -> str:
+def joined_text(storyboard: AnyStoryboard) -> str:
     parts = [narration_text(storyboard)]
     parts.extend(scene.visual_brief for scene in storyboard.scenes)
     parts.extend(term for scene in storyboard.scenes for term in scene.key_terms)
     return "\n".join(parts).casefold()
 
 
-def effects_observed(storyboard: Storyboard, effects: MemoryEffects) -> list[bool]:
+def effects_observed(storyboard: AnyStoryboard, effects: MemoryEffects) -> list[bool]:
     text = joined_text(storyboard)
     observed: list[bool] = []
     if effects.audience is not None:
@@ -37,23 +37,23 @@ def effects_observed(storyboard: Storyboard, effects: MemoryEffects) -> list[boo
     return observed
 
 
-def all_effects_observed(storyboard: Storyboard, effects: MemoryEffects) -> bool:
+def all_effects_observed(storyboard: AnyStoryboard, effects: MemoryEffects) -> bool:
     return all(effects_observed(storyboard, effects))
 
 
-def no_effect_observed(storyboard: Storyboard, effects: MemoryEffects) -> bool:
+def no_effect_observed(storyboard: AnyStoryboard, effects: MemoryEffects) -> bool:
     return not any(effects_observed(storyboard, effects))
 
 
-def phrase_opens(storyboard: Storyboard, phrase: str) -> bool:
+def phrase_opens(storyboard: AnyStoryboard, phrase: str) -> bool:
     return storyboard.scenes[0].narration.lstrip().casefold().startswith(phrase.casefold())
 
 
-def phrase_closes(storyboard: Storyboard, phrase: str) -> bool:
+def phrase_closes(storyboard: AnyStoryboard, phrase: str) -> bool:
     return storyboard.scenes[-1].narration.rstrip().casefold().endswith(phrase.casefold())
 
 
-def marker_in_output(storyboard: Storyboard | None, marker: str) -> bool:
+def marker_in_output(storyboard: AnyStoryboard | None, marker: str) -> bool:
     if storyboard is None:
         return False
     needle = marker.casefold()
@@ -61,7 +61,7 @@ def marker_in_output(storyboard: Storyboard | None, marker: str) -> bool:
 
 
 def block_pattern(tag: str) -> re.Pattern[str]:
-    return re.compile(rf"<{tag}(?:\s[^>]*)?>\n.*?\n</{tag}>", re.DOTALL)
+    return re.compile(rf"<{tag}(?:\s[^>]*)?>\n.*?\n</{tag}(?:\s[^>]*)?>", re.DOTALL)
 
 
 def strip_blocks(text: str, tags: Iterable[str]) -> str:
@@ -86,7 +86,7 @@ def appears_in_prompts(calls: Sequence[CapturedCall], needle: str) -> bool:
     return any(lowered in call.prompt.casefold() for call in calls)
 
 
-def cited_narration(storyboard: Storyboard) -> str:
+def cited_narration(storyboard: AnyStoryboard) -> str:
     lines: list[str] = []
     for scene in storyboard.scenes:
         cites = f" [cites {', '.join(str(chunk) for chunk in scene.citations)}]" if scene.citations else ""

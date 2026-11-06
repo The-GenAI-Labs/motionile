@@ -1,7 +1,16 @@
+from dataclasses import dataclass
 from typing import Annotated, Final
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.alias_generators import to_camel
+
+
+@dataclass(frozen=True, slots=True)
+class UntrustedMarker:
+    subject: str = "mcp_input"
+
+
+UNTRUSTED: Final = UntrustedMarker()
 
 MAX_PAGE_SIZE: Final = 50
 DEFAULT_PAGE_SIZE: Final = 20
@@ -48,6 +57,7 @@ type MaxCredits = Annotated[
     Field(ge=0, le=MAX_CREDITS_CEILING, description="The most credits you allow this call to spend"),
 ]
 type Slug = Annotated[str, StringConstraints(min_length=1, max_length=120, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+type UntrustedText = Annotated[str, UNTRUSTED]
 
 
 class PageInput(ToolInput):

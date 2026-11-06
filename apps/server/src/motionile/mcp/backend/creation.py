@@ -3,12 +3,14 @@ from uuid import UUID
 
 from motionile.core.resources import Resources
 from motionile.engine.ai.job_options import JobStatus
+from motionile.engine.ai.storyboard_v3 import StoryboardV3
 from motionile.mcp.backend.videos import poll_after, title_of
 from motionile.mcp.errors import FieldProblem, ToolFailed, ToolFailure
 from motionile.mcp.links import WebLinks, video_uri
 from motionile.mcp.models.creation import (
     ApproveStoryboardInput,
     CreateVideoInput,
+    EditableStoryboard,
     RegenerateStoryboardInput,
     RenderCustomVideoInput,
     ReviseVideoInput,
@@ -64,6 +66,11 @@ def next_step_for(view: JobView) -> str:
     poll = poll_after(view)
     if view.status.is_terminal:
         return f"The video is {view.status.value}. Call get_video for its renditions or its error."
+    if view.status is JobStatus.HELD:
+        return (
+            "A safety review is checking this video's content. It continues on its own once approved, or fails "
+            f"and releases its credits. Poll get_video every {poll} seconds; nothing needs to be done meanwhile."
+        )
     if view.status is JobStatus.AWAITING_APPROVAL:
         return (
             "The storyboard is ready. Call get_storyboard, show it to the user, apply their edits with "
@@ -109,6 +116,22 @@ def scenes_next_step(report: SceneValidationReport) -> str:
     return (
         "The scenes passed. Call estimate with kind custom, confirm the cost with the user, then render_custom_video."
     )
+
+
+def scene_timings(content: EditableStoryboard) -> list[SceneTiming]:
+    requests = (
+        {scene.id: len(scene.media_requests) for scene in content.scenes} if isinstance(content, StoryboardV3) else {}
+    )
+    return [
+        SceneTiming(
+            scene_id=scene.id,
+            position=scene.position,
+            target_seconds=scene.target_duration_ms / MILLISECONDS,
+            words=len(scene.narration.split()),
+            media_requests=requests.get(scene.id, 0),
+        )
+        for scene in content.scenes
+    ]
 
 
 class CreationAdapter:
@@ -256,6 +279,7 @@ class CreationAdapter:
             job = await self._service.get(session, user_id, video_id)
         content = view.content
         limits = view.limits
+        v3 = content if isinstance(content, StoryboardV3) else None
         return StoryboardDetail(
             video_id=str(video_id),
             video_status=job.status.value,
@@ -265,15 +289,7 @@ class CreationAdapter:
             origin=view.origin,
             valid=not view.issues,
             total_seconds=content.target_duration_ms / MILLISECONDS,
-            scenes=[
-                SceneTiming(
-                    scene_id=scene.id,
-                    position=scene.position,
-                    target_seconds=scene.target_duration_ms / MILLISECONDS,
-                    words=len(scene.narration.split()),
-                )
-                for scene in content.scenes
-            ],
+            scenes=scene_timings(content),
             issues=list(view.issues),
             limits=StoryboardRules(
                 min_scenes=limits.min_scenes,
@@ -282,6 +298,8 @@ class CreationAdapter:
                 min_words_per_second=limits.min_words_per_second,
                 max_words_per_second=limits.max_words_per_second,
             ),
+            video_type=v3.video_type if v3 is not None else None,
+            claims=list(v3.claims) if v3 is not None else [],
             content=content,
             updated_at=view.updated_at.isoformat(),
             web_url=self._links.video(video_id),

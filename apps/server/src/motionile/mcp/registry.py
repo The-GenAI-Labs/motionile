@@ -1,8 +1,9 @@
 import json
 import time
+import types
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import Annotated, Any, Final, TypeAliasType, Union, cast, get_args, get_origin
 
 import structlog
 from mcp_types import CallToolResult, ContentBlock, ElicitResult, ResourceLink, TextContent, Tool, ToolAnnotations
@@ -17,7 +18,7 @@ from motionile.mcp.errors import (
     app_error_failure,
     validation_failure,
 )
-from motionile.mcp.models.common import ToolInput, ToolOutput
+from motionile.mcp.models.common import UNTRUSTED, ToolInput, ToolOutput
 from motionile.mcp.principal import McpPrincipal
 from motionile.mcp.scopes import TOOL_SCOPES
 from motionile.mcp.ui.resources import tool_ui_meta
@@ -30,7 +31,54 @@ INTERNAL_FAILURE: Final = ToolFailure(
     message="Motionile could not complete this request. Try again later and quote the request ID.",
 )
 
+UNION_ORIGINS: Final[frozenset[object]] = frozenset({Union, types.UnionType})
+SEQUENCE_ORIGINS: Final[frozenset[object]] = frozenset({list, tuple})
+
 logger = structlog.get_logger(__name__)
+
+
+def unwrapped(annotation: object) -> object:
+    while isinstance(annotation, TypeAliasType):
+        annotation = annotation.__value__
+    return annotation
+
+
+def composite_texts(value: object, origin: object, arguments: tuple[object, ...]) -> list[str]:
+    if origin is Annotated:
+        if UNTRUSTED in arguments[1:] and isinstance(value, str):
+            return [value]
+        return annotation_texts(value, arguments[0])
+    if origin in UNION_ORIGINS:
+        for argument in arguments:
+            found = annotation_texts(value, argument)
+            if found:
+                return found
+        return []
+    if origin in SEQUENCE_ORIGINS and isinstance(value, list | tuple) and arguments:
+        items = cast("Sequence[object]", value)
+        return [text for item in items for text in annotation_texts(item, arguments[0])]
+    return []
+
+
+def annotation_texts(value: object, annotation: object) -> list[str]:
+    if value is None:
+        return []
+    resolved = unwrapped(annotation)
+    origin = get_origin(resolved)
+    if origin is not None:
+        return composite_texts(value, origin, get_args(resolved))
+    return marked_texts(value) if isinstance(value, BaseModel) else []
+
+
+def marked_texts(model: BaseModel) -> list[str]:
+    texts: list[str] = []
+    for name, info in type(model).model_fields.items():
+        value: object = getattr(model, name)
+        if UNTRUSTED in info.metadata and isinstance(value, str):
+            texts.append(value)
+        else:
+            texts.extend(annotation_texts(value, info.annotation))
+    return [text for text in texts if text.strip()]
 
 
 @dataclass(frozen=True)
@@ -67,6 +115,7 @@ class ToolSpec[InputT: ToolInput, OutputT: ToolOutput]:
     rate_policies: tuple[str, ...] = (READ_POLICY,)
     ui_resource: str | None = None
     confirmable: bool = False
+    screened_texts: Callable[[InputT], list[str]] = marked_texts
 
     @property
     def scopes(self) -> tuple[str, ...]:
@@ -234,6 +283,9 @@ class ToolRegistry:
 
     async def _invoke(self, spec: AnyTool, ctx: ToolContext, parsed: ToolInput) -> CallOutcome:
         try:
+            texts = spec.screened_texts(parsed)
+            if texts:
+                await ctx.runtime.screen.screen(ctx.principal, texts)
             output = await spec.handler(ctx, parsed)
         except ToolFailed as failed:
             return CallOutcome(failure_result(failed.failure, ctx.request_id), failed.failure.code)

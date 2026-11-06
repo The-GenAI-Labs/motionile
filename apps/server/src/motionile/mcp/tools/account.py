@@ -106,7 +106,8 @@ def account_tools() -> list[AnyTool]:
             description=(
                 "Prices a request before it runs: create (Motionile AI video), custom (your own storyboard and "
                 "scenes), revise or publish. Returns the credits, the available balance and whether it fits "
-                "today's limit for this connection. Use it before any spending tool and tell the user the cost. "
+                "today's limit for this connection; for create the breakdown shows mediaCredits, the generated "
+                "scene images reserved with media auto. Use it before any spending tool and tell the user the cost. "
                 'Reserves nothing. Free. Example: {"request": {"kind": "publish", "publicationId": "<id>"}}.'
             ),
             input_model=EstimateInput,

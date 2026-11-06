@@ -1,6 +1,8 @@
 from typing import Final
 from uuid import UUID
 
+from pydantic import JsonValue
+
 from motionile.core.resources import Resources
 from motionile.mcp.links import WebLinks, publication_uri
 from motionile.mcp.models.publishing import (
@@ -15,6 +17,7 @@ from motionile.mcp.models.publishing import (
     PublishPlan,
     PublishPlanTarget,
     PublishResult,
+    TargetDisclosure,
     TargetIssue,
 )
 from motionile.mcp.ports import ReservationHook
@@ -35,6 +38,7 @@ from motionile.modules.publishing import (
 ACCOUNT_SCAN_LIMIT: Final = 100
 POLL_SECONDS: Final = 15
 ACTIVE_ACCOUNT: Final = "active"
+DISCLOSURE_SETTING: Final = "aiDisclosure"
 TERMINAL: Final = frozenset(
     {
         PublicationStatus.COMPLETED,
@@ -82,13 +86,22 @@ class PublishingAdapter:
             raise AccountNotFoundError
         captions = caption_service_for(self._resources)
         settings = {"tone": request.tone} if request.tone else None
+        disclosure: dict[str, JsonValue] = (
+            {DISCLOSURE_SETTING: request.ai_disclosure} if request.ai_disclosure is not None else {}
+        )
         targets: list[TargetInput] = []
         for account_id in request.account_ids:
             draft = await captions.generate(
                 JobRef(user_id, request.video_id), platforms[account_id], settings, request.instructions
             )
             targets.append(
-                TargetInput(account_id=account_id, title=draft.title, caption=draft.caption, hashtags=draft.hashtags)
+                TargetInput(
+                    account_id=account_id,
+                    title=draft.title,
+                    caption=draft.caption,
+                    hashtags=draft.hashtags,
+                    settings=dict(disclosure),
+                )
             )
         service = publications_service_for(self._resources)
         created = await service.create(
@@ -118,6 +131,13 @@ class PublishingAdapter:
                     title=target.title,
                     caption=target.caption,
                     hashtags=list(target.hashtags),
+                    disclosure=TargetDisclosure(
+                        required=target.disclosure.required,
+                        applied=target.disclosure.applied,
+                        method=target.disclosure.method.value if target.disclosure.method is not None else None,
+                        field=target.disclosure.field,
+                        locked=target.disclosure.locked,
+                    ),
                     valid=issues[target.id].valid if target.id in issues else True,
                     issues=[
                         TargetIssue(code=issue.code, message=issue.message, severity=issue.severity)
@@ -155,6 +175,7 @@ class PublishingAdapter:
                     else str(target.account_id),
                     title=target.title,
                     caption=target.caption,
+                    ai_label=target.disclosure.applied,
                 )
                 for target in view.targets
             ],

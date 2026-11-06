@@ -10,6 +10,7 @@ type VideoStatus = Literal[
     "queued",
     "planning",
     "awaiting_approval",
+    "held",
     "voicing",
     "generating",
     "validating",
@@ -96,6 +97,32 @@ class VideoValidation(ToolOutput):
     issues: list[ValidationIssueView]
 
 
+class VideoHold(ToolOutput):
+    reason: str
+    held_at: str
+    expires_at: str | None = Field(description="The video fails and its credits are released if not reviewed by then")
+
+
+class VideoMediaItem(ToolOutput):
+    scene_id: str
+    request_id: str
+    role: str
+    status: str
+    source: str | None
+
+
+class VideoMedia(ToolOutput):
+    option: str
+    generated_images_reserved: int
+    requested: int
+    ready: int
+    fallback: int
+    generated: int
+    stock: int
+    uploaded: int
+    items: list[VideoMediaItem]
+
+
 class VideoDetail(ToolOutput):
     id: str
     title: str
@@ -115,6 +142,15 @@ class VideoDetail(ToolOutput):
     used_sources: list[UsedSource]
     used_skills: list[UsedSkill]
     poll_after_seconds: int | None
+    video_type: str
+    brand_profile_id: str | None = None
+    ai_disclosure: str | None = Field(
+        default=None,
+        description="ai_assisted or realistic_synthetic once completed; platforms label the posts accordingly",
+    )
+    hold: VideoHold | None = Field(default=None, description="Set while a safety review holds the video")
+    media: VideoMedia | None = None
+    claims: int = Field(default=0, description="Facts the storyboard states with their recorded source")
     validation: VideoValidation | None = None
 
 

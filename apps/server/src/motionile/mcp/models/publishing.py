@@ -4,7 +4,15 @@ from uuid import UUID
 
 from pydantic import Field, StringConstraints, field_validator
 
-from motionile.mcp.models.common import IdempotencyKey, MaxCredits, PageInfo, PageInput, ToolInput, ToolOutput
+from motionile.mcp.models.common import (
+    UNTRUSTED,
+    IdempotencyKey,
+    MaxCredits,
+    PageInfo,
+    PageInput,
+    ToolInput,
+    ToolOutput,
+)
 
 MAX_DRAFT_ACCOUNTS = 10
 
@@ -36,11 +44,18 @@ class DraftPublicationInput(ToolInput):
     timezone: Annotated[str, StringConstraints(min_length=1, max_length=64)] = Field(
         default="UTC", description="IANA time zone of the schedule"
     )
-    tone: Annotated[str, StringConstraints(min_length=1, max_length=40)] | None = Field(
-        default=None, description="Caption tone, such as friendly or formal"
+    tone: Annotated[str, StringConstraints(min_length=1, max_length=40), UNTRUSTED] | None = Field(
+        default=None, description="Caption tone, such as friendly or formal; the brand's tone when omitted"
     )
-    instructions: Annotated[str, StringConstraints(min_length=1, max_length=500)] | None = Field(
+    instructions: Annotated[str, StringConstraints(min_length=1, max_length=500), UNTRUSTED] | None = Field(
         default=None, description="What the captions should mention"
+    )
+    ai_disclosure: bool | None = Field(
+        default=None,
+        description=(
+            "Label the posts as made with AI. Omit it for each platform's default; a label a platform requires "
+            "for this video is always applied and false is refused"
+        ),
     )
 
     @field_validator("account_ids")
@@ -57,6 +72,16 @@ class TargetIssue(ToolOutput):
     severity: str
 
 
+class TargetDisclosure(ToolOutput):
+    required: bool = Field(description="The platform requires the AI label for this video; it cannot be removed")
+    applied: bool
+    method: str | None = Field(
+        description="platform_field, caption_line, article_line, content_credentials or creator_in_app"
+    )
+    field: str | None = Field(description="The platform's own label field when the method is platform_field")
+    locked: bool
+
+
 class DraftTarget(ToolOutput):
     target_id: str
     account_id: str
@@ -65,6 +90,7 @@ class DraftTarget(ToolOutput):
     title: str | None
     caption: str | None
     hashtags: list[str]
+    disclosure: TargetDisclosure
     valid: bool
     issues: list[TargetIssue]
 
@@ -135,6 +161,7 @@ class PublishPlanTarget(ToolOutput):
     account: str
     title: str | None
     caption: str | None
+    ai_label: bool = False
 
 
 class PublishPlan(ToolOutput):

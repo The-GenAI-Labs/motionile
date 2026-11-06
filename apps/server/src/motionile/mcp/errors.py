@@ -35,6 +35,7 @@ LIMIT_CODES: Final = frozenset(
     }
 )
 REFUSAL_PREFIXES: Final = ("policy_", "input_refused", "account_limited", "generation_paused")
+REFUSAL_CODES: Final = frozenset({"content_blocked", "content_held", "disclosure_required"})
 MAX_FIELD_ERRORS: Final = 20
 MAX_MESSAGE_CHARS: Final = 500
 
@@ -128,7 +129,7 @@ def tool_code_for(error: AppError) -> ToolErrorCode:
         return "insufficient_credits"
     if code in LIMIT_CODES:
         return "limit_exceeded"
-    if code.startswith(REFUSAL_PREFIXES):
+    if code in REFUSAL_CODES or code.startswith(REFUSAL_PREFIXES):
         return "refused"
     return STATUS_CODES.get(error.status_code, "refused")
 

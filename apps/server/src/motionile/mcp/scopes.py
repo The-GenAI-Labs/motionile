@@ -35,6 +35,8 @@ TOOL_SCOPES: Final[Mapping[str, tuple[str, ...]]] = {
     "search_topics": (CATALOG_READ,),
     "get_topic": (CATALOG_READ,),
     "list_styles": (SKILLS_READ,),
+    "list_formats": (SKILLS_READ,),
+    "list_brand_profiles": (SKILLS_READ,),
     "list_skills": (SKILLS_READ,),
     "get_skill": (SKILLS_READ,),
     "get_authoring_guide": (SKILLS_READ,),

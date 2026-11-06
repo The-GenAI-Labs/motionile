@@ -6,7 +6,8 @@ from pydantic import Field, StringConstraints, model_validator
 from motionile.engine.ai.job_options import MAX_SOURCES, AspectName, SceneIdentifier
 from motionile.engine.ai.scenes.models import SceneModule
 from motionile.engine.ai.storyboard import MAX_SCENES, Storyboard, StoryboardIssue
-from motionile.mcp.models.common import IdempotencyKey, MaxCredits, ToolInput, ToolOutput
+from motionile.engine.ai.storyboard_v3 import Claim, StoryboardV3
+from motionile.mcp.models.common import UNTRUSTED, IdempotencyKey, MaxCredits, ToolInput, ToolOutput
 from motionile.mcp.models.videos import VideoIdInput
 from motionile.modules.generation import (
     CustomRenderOptions,
@@ -25,8 +26,9 @@ MAX_INSTRUCTION_CHARS = 2_000
 MAX_REVISED_SCENES = 12
 MAX_STORYBOARD_VERSION = 1_000_000
 
-type Query = Annotated[str, StringConstraints(min_length=MIN_QUERY_CHARS, max_length=MAX_QUERY_CHARS)]
-type Instructions = Annotated[str, StringConstraints(min_length=1, max_length=MAX_INSTRUCTION_CHARS)]
+type Query = Annotated[str, StringConstraints(min_length=MIN_QUERY_CHARS, max_length=MAX_QUERY_CHARS), UNTRUSTED]
+type Instructions = Annotated[str, StringConstraints(min_length=1, max_length=MAX_INSTRUCTION_CHARS), UNTRUSTED]
+type EditableStoryboard = Storyboard | StoryboardV3
 type StoryboardVersion = Annotated[
     int,
     Field(ge=1, le=MAX_STORYBOARD_VERSION, description="The version from get_storyboard; edits of an older one fail"),
@@ -53,7 +55,10 @@ class CreateVideoInput(ToolInput):
     topic_id: UUID | None = Field(default=None, description="A catalog topic ID from search_topics or get_topic")
     query: Query | None = Field(default=None, description="The question or topic in the user's words, without a topic")
     options: JobOptionsRequest = Field(
-        description="The same options the web app offers; pass the same object to estimate first"
+        description=(
+            "The same options the web app offers, including videoType (from list_formats), formatFields, "
+            "brandProfileId (from list_brand_profiles) and media; pass the same object to estimate first"
+        )
     )
     max_credits: MaxCredits
     idempotency_key: IdempotencyKey
@@ -117,8 +122,12 @@ class GetStoryboardInput(VideoIdInput):
 
 class UpdateStoryboardInput(VideoIdInput):
     expected_version: StoryboardVersion
-    content: Storyboard = Field(
-        description="The whole edited storyboard: narration, visual briefs, order, added or removed scenes"
+    content: EditableStoryboard = Field(
+        description=(
+            "The whole edited storyboard: narration, visual briefs, order, added or removed scenes, and for "
+            "storyboard@3 the claims and each scene's mediaRequests with their selection (auto, stock, none or "
+            "regenerate; upload selections only as already chosen in the web app)"
+        )
     )
 
 
@@ -152,6 +161,7 @@ class SceneTiming(ToolOutput):
     position: int
     target_seconds: float
     words: int
+    media_requests: int = 0
 
 
 class StoryboardRules(ToolOutput):
@@ -174,7 +184,11 @@ class StoryboardDetail(ToolOutput):
     scenes: list[SceneTiming]
     issues: list[StoryboardIssue]
     limits: StoryboardRules
-    content: Storyboard
+    video_type: str | None = Field(default=None, description="The video type of a storyboard@3")
+    claims: list[Claim] = Field(
+        default_factory=list[Claim], description="Every figure, endorsement and quotation with its source"
+    )
+    content: EditableStoryboard
     updated_at: str
     web_url: str
     resource_uri: str

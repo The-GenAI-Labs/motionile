@@ -371,6 +371,34 @@ describe("edit skill", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("no longer exists");
     expect(screen.getByRole("link", { name: "Back to skills" })).toHaveAttribute("href", "/skills");
   });
+
+  it("sends a format skill to import instead of the editor", async () => {
+    api.getSkill.mockResolvedValue(skillDetail({ latestVersion: 2 }));
+    api.getSkillVersion.mockResolvedValue(versionDetail({ version: 2, layer: "format" }));
+    renderWithQuery(<EditSkill skillId={SKILL_ID} />);
+
+    expect(await screen.findByRole("note")).toHaveTextContent(
+      "Format skills name the built-in video type they build on in their frontmatter",
+    );
+    expect(screen.getByRole("link", { name: "Import a skill" })).toHaveAttribute(
+      "href",
+      "/skills/import",
+    );
+    expect(screen.queryByRole("textbox", { name: "Instructions" })).not.toBeInTheDocument();
+  });
+
+  it("offers only the classic layers in the editor", async () => {
+    api.getSkill.mockResolvedValue(skillDetail({ latestVersion: 2 }));
+    api.getSkillVersion.mockResolvedValue(versionDetail({ version: 2 }));
+    renderWithQuery(<EditSkill skillId={SKILL_ID} />);
+
+    const layer = await screen.findByRole("combobox", { name: "Layer" });
+    expect(
+      within(layer)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Style", "Visual", "Domain"]);
+  });
 });
 
 describe("skill detail", () => {

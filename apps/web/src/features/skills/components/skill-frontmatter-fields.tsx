@@ -14,12 +14,12 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  editableSkillLayers,
   layerHints,
   layerLabels,
   parseLayer,
   SKILL_DESCRIPTION_MAX,
   type SkillFormValues,
-  skillLayers,
 } from "@/features/skills/schemas/skills.schema";
 
 interface SkillFrontmatterFieldsProps {
@@ -73,7 +73,7 @@ export function SkillFrontmatterFields({ nameLocked }: SkillFrontmatterFieldsPro
                   field.onChange(parseLayer(event.target.value) ?? field.value);
                 }}
               >
-                {skillLayers.map((option) => (
+                {editableSkillLayers.map((option) => (
                   <option key={option} value={option}>
                     {layerLabels[option]}
                   </option>

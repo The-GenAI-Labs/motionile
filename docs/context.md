@@ -176,7 +176,7 @@ motionile/
 
 ```
 apps/web/
-├── public/                   images/  icons/  fonts/brand/  images/formats/
+├── public/                   images/  icons/  fonts/brand/ (runtime@1.1 font copies, hash-checked)  images/formats/
 ├── src/
 │   ├── app/
 │   │   ├── layout.tsx  providers.tsx  globals.css  not-found.tsx  error.tsx  global-error.tsx
@@ -205,13 +205,13 @@ apps/web/
 │   │   │   ├── users/  roles/  analytics/  audit-logs/  settings/  flags/
 │   │   │   ├── billing/  catalog/  prompts/  skills/  skill-reviews/  jobs/  render/  music/  voices/  publishing/
 │   │   │   ├── moderation/[reportId]/  support/[messageId]/  support/suppressions/  integrations/
-│   │   │   └── safety/  fonts/  media-usage/
+│   │   │   └── safety/  reviews/[reviewId]/  statistics/  settings/   fonts/   media-usage/
 │   │   ├── forbidden.tsx  not-found.tsx  error.tsx  global-error.tsx  providers.tsx
 │   │   └── api/health/route.ts
 │   ├── components/           ui/  layouts/  shared/
 │   ├── features/             auth/  catalog/  generation/  library/  publishing/  skills/  knowledge/  billing/  voices/  memory/  integrations/  brand/
 │   │                         oauth-consent/  mcp-confirmations/  onboarding/  consents/  reports/  support/  admin/  admin-*/  …
-│   │                         (Phase 13 adds admin-safety/, admin-brand-fonts/ and admin-media/)
+│   │                         (Phase 13 adds brand/, admin-safety/, admin-brand-fonts/ and admin-media/)
 │   ├── lib/                  api/  auth/  query/  razorpay/  revalidation/  seo/  analytics/  error-tracking/  hooks/  utils/
 │   ├── hooks/
 │   ├── stores/
@@ -226,6 +226,8 @@ apps/web/
 ```
 
 Every feature folder follows the same shape: `api/<feature>.api.ts`, `components/`, `hooks/`, `schemas/<feature>.schema.ts`, `types/<feature>.types.ts`, `query-keys.ts`.
+
+Phase 13 web: `/create` gains the video type picker, format fields, brand select and media option; the storyboard editor on `/jobs/<id>` edits storyboard@3 media requests (stock picker, uploads with a rights attestation) and shows claims and their sources, and its nonce policy alone allows the Pixabay and Pexels preview hosts in `img-src` (ADR 0010); the job page shows the held panel, "Made with AI" and media credits; library cards and the share page show "Made with AI"; the publish composer has one "AI disclosure" switch per target, locked when the server requires it. `public/fonts/brand/` holds copies of the `runtime@1.1` fonts that `tests/unit/brand-assets.test.ts` hash-checks against the runtime manifest. Root tests add the Playwright projects `brand-browser`, `formats-browser` and `trust-browser`.
 
 ### Backend: `apps/server`
 
@@ -293,10 +295,11 @@ apps/server/
 ```
 tests/
 ├── package.json  playwright.config.ts
-├── e2e/                      pages/  fixtures/  auth/  generation/  billing/  skills/  publishing/  workspace/  media/  a11y/
+├── e2e/                      pages/  fixtures/  auth/  generation/  billing/  skills/  publishing/  workspace/  media/  brand/  formats/  trust/  a11y/
 ├── security/
 │   ├── api/                  csrf  origin  cors  rate-limit  idor  ssrf  jwt-tamper  refresh-reuse  turnstile  webhook-signature  skill-upload  token-leak
-│   │                         upload-malware  injection-paths  likeness  logo-svg-injection  runtime-asset-route  brand-idor  scene-media-idor  disclosure-lock
+│   │                         upload-malware  injection-paths  likeness  logo-svg-injection  brand-idor  scene-media-idor
+│   │                         (security-render project: runtime-asset-route  disclosure-lock)
 │   └── zap/
 ├── load/                     lib/  scenarios/  thresholds.js        (scenarios/launch.js: browse, app, jobs and the MCP burst)
 └── support/                  seed.ts  api.ts  signed-webhook.ts  otp-inbox.ts

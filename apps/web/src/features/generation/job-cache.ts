@@ -62,6 +62,16 @@ export const applyEventToJob = (job: Job, event: JobEvent): Job => {
       return { ...job, status: "awaiting_approval", currentStage: "approval" };
     case "approval.granted":
       return { ...job, status: "voicing", currentStage: "voice" };
+    case "job.held":
+      return { ...job, status: "held" };
+    case "job.released": {
+      const resumeTo = payloadString(payload, "resumeTo");
+      return {
+        ...job,
+        status: resumeTo === "voicing" ? "voicing" : "planning",
+        hold: null,
+      };
+    }
     case "job.cancel_requested":
       return { ...job, cancelRequestedAt: event.at };
     case "job.completed":
@@ -123,6 +133,8 @@ export const hasTerminalEvent = (events: readonly JobEvent[] | undefined): boole
 export const REFRESH_EVENT_TYPES: ReadonlySet<string> = new Set([
   "approval.requested",
   "approval.granted",
+  "job.held",
+  "job.released",
   "job.cancel_requested",
   "job.completed",
   "job.failed",

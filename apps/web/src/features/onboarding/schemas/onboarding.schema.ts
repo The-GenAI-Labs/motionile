@@ -38,7 +38,7 @@ export const guideStageForStatus = (status: JobStatus): GuideStage | null => {
   if (status === "completed") {
     return "completed";
   }
-  if (status === "failed" || status === "cancelled") {
+  if (status === "failed" || status === "cancelled" || status === "held") {
     return null;
   }
   return "rendering";

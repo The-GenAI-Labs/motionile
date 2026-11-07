@@ -5,6 +5,8 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { CitationsSection } from "@/features/generation/components/citations-section";
+import { CreditsSection } from "@/features/generation/components/credits-section";
+import { DisclosurePanel } from "@/features/generation/components/disclosure-panel";
 import { Downloads } from "@/features/generation/components/downloads";
 import { FallbackNotices } from "@/features/generation/components/fallback-notices";
 import { FeedbackWidget } from "@/features/generation/components/feedback-widget";
@@ -81,9 +83,11 @@ export function CompletedPanel({ job }: { job: CachedJob }) {
           </p>
         )}
       </section>
+      <DisclosurePanel job={job} />
       <FallbackNotices job={job} />
       <CitationsSection job={job} scenes={storyboard.data?.content.scenes ?? []} />
       <UsedInVideo job={job} />
+      <CreditsSection job={job} />
       {job.renderId === null ? null : <Downloads renderId={job.renderId} />}
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Video actions">
         {job.renderId === null ? null : (

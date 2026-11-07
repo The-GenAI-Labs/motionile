@@ -52,6 +52,110 @@ export const generationErrorMessages: Readonly<Record<string, string>> = {
     "This video would take you over the credits you can spend in one day. You can spend more tomorrow.",
   share_blocked:
     "A moderator disabled the public link of this video, so it cannot be shared again until the review is lifted. Contact support if you think this is a mistake.",
+  content_blocked:
+    "Motionile's safety checks refused this content, so nothing was saved or charged. Change the wording or the file and try again.",
+  content_held:
+    "This needs a safety review before Motionile can use it, so it was not saved. Rephrase it and try again, or wait for the review.",
+  safety_unavailable:
+    "Motionile's safety checks are unavailable right now, so this could not be processed and nothing was charged. Try again in a few minutes.",
+  upload_malware_detected:
+    "This file was refused because the malware scan found a threat in it. Upload a different file.",
+  upload_too_large_to_scan: "This file is too large for the safety scan. Upload a smaller file.",
+  image_uploads_unavailable:
+    "Image uploads are turned off until image safety scanning is available. Use a stock or generated image instead, or try again later.",
+  policy_likeness:
+    "Motionile does not create images of real people, logos, brands or readable text. Describe the scene without them and try again.",
+  format_unavailable: "That video type is not available right now. Choose another video type.",
+  format_duration_not_allowed:
+    "This length is not available for the chosen video type. Pick one of its suggested lengths.",
+  format_fields_invalid:
+    "Some details for this video type are missing or not valid. Check the highlighted fields.",
+  disclosure_required:
+    "This video must be labelled as made with AI on this platform, so the label cannot be turned off.",
+  rights_attestation_required:
+    "Confirm that you own this image or have permission to use it before uploading it.",
+  scene_upload_invalid:
+    "This file is not an image Motionile can use. Upload a PNG, JPEG or WebP image.",
+  scene_upload_too_large: "This image is larger than 10 MB. Upload a smaller image.",
+  media_unavailable:
+    "Scene images are turned off right now. Your video uses animated layouts instead.",
+  stock_unavailable:
+    "Stock photo and video search is not available right now. Try again later or upload your own image.",
+  stock_item_not_found: "That stock photo or video is no longer available. Pick another one.",
+  brand_profile_not_found:
+    "That brand profile no longer exists. Choose another profile or make the video without a brand.",
+  brand_profile_limit:
+    "You already have the most brand profiles allowed. Delete one before you create another.",
+  brand_profile_name_taken: "You already have a brand profile with this name. Choose another name.",
+  logo_invalid: "This logo could not be used. Upload a PNG or SVG image.",
+  logo_too_large: "This logo file is too large. Upload a smaller file.",
+  svg_unsafe:
+    "This SVG uses features Motionile does not allow, such as scripts, text or links to other files. Export it again with text converted to outlines and try again.",
+  palette_contrast_low:
+    "Some colours in this palette do not contrast enough to be readable. Adjust the colours marked as too low.",
+  font_unavailable: "That font is no longer available. Choose another font.",
+  brand_logo_required: "Upload a logo before you turn on the watermark or the logo intro.",
+  brand_list_too_long:
+    "One of the lists has more entries than allowed. Remove some and save again.",
+  pronunciation_duplicate:
+    "A word has more than one pronunciation. Keep one pronunciation for each word.",
+  pronunciation_preview_unavailable:
+    "The pronunciation preview could not be played right now. Try again in a moment.",
+};
+
+export const logoReasonMessages: Readonly<Record<string, string>> = {
+  logo_type_unsupported: "Upload the logo as a PNG or SVG file.",
+  logo_animated: "Animated PNG files cannot be used as a logo. Upload a still image.",
+  logo_polyglot:
+    "This PNG file contains extra data after the image. Export it again and upload it.",
+  logo_dimensions_too_small:
+    "This logo is too small. Upload an image at least 16 pixels wide and high.",
+  logo_dimensions_too_large:
+    "This logo is too large. Upload an image at most 4,096 pixels wide and high.",
+  logo_too_complex: "This logo is too complex to prepare in time. Simplify it and try again.",
+  logo_empty: "This logo is empty. Upload an image with visible content.",
+  svg_script: "This SVG contains a script. Remove it and upload the file again.",
+  svg_event_handler: "This SVG contains event handlers. Remove them and upload the file again.",
+  svg_foreign_content:
+    "This SVG embeds other documents or web content. Remove them and upload the file again.",
+  svg_external_reference:
+    "This SVG links to files outside itself. Embed everything in the SVG and try again.",
+  svg_text_unsupported:
+    "This SVG contains text. Convert the text to outlines in your design tool and upload it again.",
+  svg_dtd_forbidden: "This SVG declares a document type, which is not allowed. Export it again.",
+  svg_compressed: "Compressed SVG files cannot be used. Upload an uncompressed SVG.",
+  svg_too_large: "This SVG file is too large. Simplify it and try again.",
+  svg_too_complex: "This SVG has too many elements. Simplify it and try again.",
+  svg_too_deep: "This SVG is nested too deeply. Simplify it and try again.",
+  svg_path_too_long: "This SVG has paths that are too long. Simplify it and try again.",
+  svg_attribute_too_long: "This SVG has an attribute that is too long. Simplify it and try again.",
+  svg_dimensions_invalid: "This SVG has no usable width and height. Set its size and try again.",
+  svg_malformed: "This SVG file is damaged or not valid. Export it again.",
+  svg_not_svg: "This file is not an SVG image.",
+  svg_empty: "This SVG is empty. Upload a logo with visible shapes.",
+};
+
+export const formatFieldIssueMessages: Readonly<Record<string, string>> = {
+  format_fields_required: "Fill in the details this video type needs.",
+  format_fields_not_allowed: "This video type does not take these details.",
+  format_fields_kind_mismatch: "These details belong to a different video type.",
+  event_in_past: "Choose a date and time in the future.",
+};
+
+export interface FormatFieldProblem {
+  field: string;
+  message: string;
+}
+
+export const formatFieldProblems = (error: unknown): FormatFieldProblem[] => {
+  const normalized = ApiError.from(error);
+  if (normalized.code !== "format_fields_invalid") {
+    return [];
+  }
+  return normalized.fieldErrors.map((problem) => ({
+    field: problem.field,
+    message: formatFieldIssueMessages[problem.type] ?? problem.message,
+  }));
 };
 
 const extensionTime = (error: ApiError, key: string): string | null => {
@@ -93,6 +197,39 @@ const admissionMessage = (normalized: ApiError): string | null => {
   return null;
 };
 
+const extensionNumber = (error: ApiError, key: string): number | null => {
+  const value = error.extensions[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+};
+
+const safetyMessage = (normalized: ApiError): string | null => {
+  if (normalized.code.startsWith("policy_") && normalized.code !== "policy_output_blocked") {
+    return (
+      generationErrorMessages[normalized.code] ??
+      normalized.detail ??
+      "Motionile cannot make this request into a video. Change the topic or wording and try again."
+    );
+  }
+  if (normalized.code === "format_duration_not_allowed") {
+    const min = extensionNumber(normalized, "minSeconds");
+    const max = extensionNumber(normalized, "maxSeconds");
+    return min === null || max === null
+      ? null
+      : `This video type must be between ${String(min)} and ${String(max)} seconds long. Choose a length in that range.`;
+  }
+  if (normalized.code === "svg_unsafe" || normalized.code === "logo_invalid") {
+    const reason = normalized.extensions["reason"];
+    return typeof reason === "string" ? (logoReasonMessages[reason] ?? null) : null;
+  }
+  if (normalized.code === "brand_profile_limit") {
+    const limit = extensionNumber(normalized, "limit");
+    return limit === null
+      ? null
+      : `You can have up to ${String(limit)} brand profiles. Delete one before you create another.`;
+  }
+  return null;
+};
+
 export const pinnedSkillReasonMessages: Readonly<Record<string, string>> = {
   pin_not_found: "One of the pinned skills no longer exists. Remove it and try again.",
   pin_disabled: "One of the pinned skills is turned off. Turn it on or unpin it.",
@@ -105,6 +242,10 @@ export const pinnedSkillReasonMessages: Readonly<Record<string, string>> = {
   pin_token_budget: "The pinned skills are too long to be used together. Unpin one.",
   pin_style_conflict: "The chosen style differs from the pinned style skill.",
   preview_needs_own_skill: "A preview needs one of your own skills.",
+  pin_system_format: "Built-in video types are chosen with the video type option, not pinned.",
+  pin_format_limit: "Pin at most one format skill.",
+  pin_format_conflict:
+    "The pinned format skill is built for a different video type. Choose its video type or unpin it.",
 };
 
 export const policyRefusalCodes = [
@@ -119,8 +260,14 @@ export const policyRefusalCodes = [
   "policy_prompt_injection",
   "policy_prompt_extraction",
   "policy_unsupported_request",
+  "policy_likeness",
   "policy_output_blocked",
 ] as const;
+
+const SAFETY_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  "content_blocked",
+  "safety_review_rejected",
+]);
 
 export const failureGuidance: Readonly<Record<string, string>> = {
   policy_output_blocked:
@@ -146,13 +293,23 @@ export const failureGuidance: Readonly<Record<string, string>> = {
     "The pinned skills no longer fit together. Your credits were returned. Review your pinned skills and try again.",
   context_isolation_violation:
     "The video was stopped because a source did not belong to your account. Your credits were returned.",
+  content_blocked:
+    "Motionile's safety checks stopped this video while it was being made. Your credits were returned. Change the topic or wording and try again.",
+  safety_review_rejected:
+    "A safety reviewer found that this video cannot be made. Your credits were returned. Change the topic or wording and try again.",
+  safety_review_expired:
+    "This video waited too long for a safety review and was stopped. Your credits were returned. Try again.",
+  format_unavailable:
+    "The video type you picked was turned off before the video started. Your credits were returned. Choose another video type.",
+  provenance_failed:
+    "The content credentials that mark this video as made with AI could not be added, so it was not delivered. Your credits were returned. Try again.",
 };
 
 export const isPolicyRefusal = (code: string | null | undefined): boolean =>
   code !== null &&
   code !== undefined &&
-  code.startsWith("policy_") &&
-  code !== "policy_output_blocked";
+  ((code.startsWith("policy_") && code !== "policy_output_blocked") ||
+    SAFETY_REFUSAL_CODES.has(code));
 
 export interface PinnedSkillsFailure {
   reason: string;
@@ -195,6 +352,10 @@ export const generationErrorMessage = (error: unknown): string => {
       normalized.detail ??
       "Motionile could not use this request. Describe the topic you want explained and try again."
     );
+  }
+  const safety = safetyMessage(normalized);
+  if (safety !== null) {
+    return safety;
   }
   if (normalized.code === "insufficient_credits") {
     const shortfall = normalized.extensions["shortfall"];

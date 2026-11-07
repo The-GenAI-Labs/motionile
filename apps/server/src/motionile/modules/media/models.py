@@ -61,7 +61,9 @@ class Asset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     metadata_: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB, server_default=text("'{}'::jsonb"))
     provenance_source: Mapped[str | None]
     provenance: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
-    moderation_event_id: Mapped[UUID | None] = mapped_column(ForeignKey("moderation_events.id", ondelete="SET NULL"))
+    moderation_event_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("moderation_events.id", ondelete="SET NULL", use_alter=True)
+    )
 
 
 class Render(UUIDPrimaryKeyMixin, TimestampMixin, Base):

@@ -127,9 +127,26 @@ def choose_sentences(pools: Sequence[list[str]], seconds: float, limits: Storybo
                 taken[index] += 1
                 total += count_words(pool[rank])
         rank += 1
+    chosen = [pool[:count] for pool, count in zip(pools, taken, strict=True)]
+    if total < low:
+        total += fill_with_a_partial_sentence(pools, taken, chosen, math.ceil(low - total))
     if not low <= total <= high:
         raise FixtureTooSmallError(f"the fixture yields {total} words for {seconds:.0f} seconds")
-    return [pool[:count] for pool, count in zip(pools, taken, strict=True)]
+    return chosen
+
+
+def fill_with_a_partial_sentence(
+    pools: Sequence[list[str]], taken: Sequence[int], chosen: list[list[str]], missing: int
+) -> int:
+    for index, pool in enumerate(pools):
+        if taken[index] >= len(pool):
+            continue
+        words = pool[taken[index]].split()
+        if len(words) < missing:
+            continue
+        chosen[index] = [*chosen[index], f"{' '.join(words[:missing]).rstrip(',;:.')}."]
+        return missing
+    return 0
 
 
 def split_durations(word_counts: Sequence[int], duration_ms: int) -> list[int]:

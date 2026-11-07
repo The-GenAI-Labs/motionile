@@ -11,6 +11,11 @@ export const memoryGuidance: Readonly<Record<string, string>> = {
   memory_content_too_long: "This memory is too long. Shorten it and try again.",
   memory_content_rejected:
     "This text cannot be saved as a memory. Remove contact details, personal data and anything that reads like an instruction to an AI.",
+  content_blocked:
+    "This text cannot be saved as a memory. A safety check refused it, so rewrite it as a plain preference or fact.",
+  content_held:
+    "This memory is waiting for a safety review and cannot be used until it is approved.",
+  safety_unavailable: "Safety checks are unavailable right now. Try again in a few minutes.",
   invalid_cursor: "The list changed while you were reading it. Reload it.",
   rate_limited: "You are saving memories too quickly. Wait a moment and try again.",
   forbidden: "Your account is not allowed to do this.",

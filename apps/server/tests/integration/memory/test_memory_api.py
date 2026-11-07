@@ -73,7 +73,7 @@ async def test_content_rules_return_stable_problem_codes(memory_api: MemoryApi) 
     extra = await primary.post(BASE, json={"content": "Ok.", "status": "proposed"}, headers=csrf(primary))
 
     assert (too_long.status_code, too_long.json()["code"]) == (422, "memory_content_too_long")
-    assert (unsafe.status_code, unsafe.json()["code"]) == (422, "memory_content_rejected")
+    assert (unsafe.status_code, unsafe.json()["code"]) == (422, "content_blocked")
     assert first.status_code == 201
     assert (duplicate.status_code, duplicate.json()["code"]) == (409, "memory_duplicate")
     assert invalid_kind.status_code == 422

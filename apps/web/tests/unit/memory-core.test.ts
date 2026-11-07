@@ -214,6 +214,9 @@ describe("memory error mapping", () => {
       "memory_not_editable",
       "memory_content_too_long",
       "memory_content_rejected",
+      "content_blocked",
+      "content_held",
+      "safety_unavailable",
     ]) {
       expect(memoryGuidance[code]).toBeTruthy();
       expect(memoryErrorMessage(problem(code, 409))).toBe(memoryGuidance[code]);

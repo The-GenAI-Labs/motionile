@@ -10,6 +10,11 @@ from uuid import UUID
 from motionile.core.clock import Clock
 from motionile.core.http.safe_client import OutboundRequestBlockedError, SafeHttpClient, is_forbidden_address
 from motionile.modules.publishing.domain import ConnectionKind, Platform
+from motionile.modules.publishing.providers.article_content import (
+    disclosure_line_of,
+    with_html_line,
+    with_markdown_line,
+)
 from motionile.modules.publishing.providers.base import (
     AccountContext,
     AccountIdentity,
@@ -195,7 +200,7 @@ class RemoteFakeProvider(FakeProvider):
             embed_url=request.embed_url,
             canonical_url=request.canonical_url,
             has_article=request.article is not None,
-            article_text=article_text(request.article),
+            article_text=article_text(request.article, disclosure_line_of(request.settings)),
             has_thumbnail=request.thumbnail is not None,
             has_subtitles=request.subtitles is not None,
             video_width=video.width if video is not None else None,
@@ -204,11 +209,12 @@ class RemoteFakeProvider(FakeProvider):
         )
 
 
-def article_text(article: Mapping[str, JsonValue] | None) -> str | None:
+def article_text(article: Mapping[str, JsonValue] | None, disclosure_line: str | None) -> str | None:
     if article is None:
         return None
-    parts = [value for key in ("markdown", "html") if isinstance(value := article.get(key), str)]
-    return " ".join(parts)
+    markdown, markup = (value if isinstance(value := article.get(key), str) else None for key in ("markdown", "html"))
+    delivered = (with_markdown_line(markdown, disclosure_line), with_html_line(markup, disclosure_line))
+    return " ".join(part for part in delivered if part is not None)
 
 
 def fake_registry(real: ProviderRegistry, world: FakeWorld, clock: Clock) -> ProviderRegistry:

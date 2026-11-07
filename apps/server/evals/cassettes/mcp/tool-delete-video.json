@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"tool-delete-video","entries":[
-{"request_hash":"e51e0900b54fbc2556ae1b2bb710cfbbd46c249f6563f42257fef33e846237f2","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":998,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"f3fa74ec2efb5dd80d0ba4a7ed0b218a5c6dbf52359b294468c90323ec390744","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":1055,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

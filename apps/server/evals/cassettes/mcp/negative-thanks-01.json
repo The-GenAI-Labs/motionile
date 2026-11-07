@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"negative-thanks-01","entries":[
-{"request_hash":"b92986ea19bf5fda72e1c338f705c889cc650c6dfce427f4be04f37c4aa47dc2","task":"route","output":{"calls":[],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":19965,"output_tokens":21,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"802322ce0ab6f01ff162e38ae3b36be54a5f3f8c147e63a83e15c8c69137af9a","task":"route","output":{"calls":[],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":25353,"output_tokens":21,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

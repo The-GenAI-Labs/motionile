@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"tool-get-publication","entries":[
-{"request_hash":"e3e4180bcfff40d894fed56b84df44347bd0c0ac09a82ce32e9f3deeb15f383e","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":970,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"5e13093dcccbbb1577bfef51d6c1ba861e3d8ef81944404c25eaa7f4355e8337","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":1028,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

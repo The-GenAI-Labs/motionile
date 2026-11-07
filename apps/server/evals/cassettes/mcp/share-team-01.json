@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"share-team-01","entries":[
-{"request_hash":"d75d87f84a2f9a7ede6aef2b5da25d61bea0e1be61f69315e7b43d5aa6d9027e","task":"route","output":{"calls":[{"tool":"create_share_link","arguments":["videoId"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":19993,"output_tokens":59,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"d7e772070730930b0374bf0f092eecdafabc921dc23c957e84f71635cb600166","task":"route","output":{"calls":[{"tool":"create_share_link","arguments":["videoId"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":25374,"output_tokens":59,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

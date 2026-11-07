@@ -430,6 +430,8 @@ export const zBodyVoicesReplaceConsentRecording = z.object({
 
 export const zBpm = z.int().gte(30).lte(300);
 
+export const zBrandHttpsUrl = z.string().max(2000).regex(/^https:\/\/\S+$/);
+
 export const zCallToAction = z.string().min(1).max(60);
 
 export const zCaptionBackground = z.enum([
@@ -931,6 +933,22 @@ export const zContactStatusRequest = z.object({
 export const zContactVerifyRequest = z.object({
     challengeToken: z.string().min(20).max(128),
     code: z.string().regex(/^[0-9]{6}$/)
+});
+
+export const zContentCredentialsStatus = z.enum([
+    'unsigned',
+    'verified',
+    'failed'
+]);
+
+export const zContentCredentialsTrust = z.enum(['trusted', 'untrusted']);
+
+/**
+ * ContentCredentialsView
+ */
+export const zContentCredentialsView = z.object({
+    status: zContentCredentialsStatus,
+    trust: zContentCredentialsTrust.nullable()
 });
 
 /**
@@ -1702,6 +1720,8 @@ export const zHiveCallbackResponse = z.object({
     outcome: z.enum(['accepted', 'ignored'])
 });
 
+export const zHttpsUrl = z.string().min(9).max(2000);
+
 /**
  * IdentifierRequest
  */
@@ -2012,6 +2032,21 @@ export const zArticleRenderRequest = z.object({
 });
 
 export const zMasterCaption = z.string().max(5000);
+
+/**
+ * MediaCreditView
+ */
+export const zMediaCreditView = z.object({
+    authorName: z.string().nullable(),
+    authorUrl: z.string().nullable(),
+    generated: z.boolean(),
+    licenseName: z.string().nullable(),
+    licenseUrl: z.string().nullable(),
+    pageUrl: z.string().nullable(),
+    provider: z.string()
+});
+
+export const zMediaCreditList = z.array(zMediaCreditView).max(36);
 
 /**
  * MediaDeliveryMode
@@ -3214,6 +3249,7 @@ export const zRenditionView = z.object({
     aspect: zAspect,
     attribution: zMusicAttributionView.nullish(),
     burnedInSubtitles: z.boolean(),
+    contentCredentials: zContentCredentialsView,
     durationMs: z.int().nullish(),
     height: z.int(),
     id: z.uuid(),
@@ -3230,12 +3266,14 @@ export const zRenditionView = z.object({
  * LibraryItem
  */
 export const zLibraryItem = z.object({
+    aiDisclosure: zAiDisclosure.nullable(),
     aspects: z.array(zAspectName),
     completedAt: z.iso.datetime().nullable(),
     createdAt: z.iso.datetime(),
     durationMs: z.int().nullable(),
     fallbackSceneIds: z.array(z.string()),
     jobId: z.uuid(),
+    mediaCredits: zMediaCreditList,
     query: z.string(),
     renditions: z.array(zRenditionView),
     shareSlug: z.string().nullable(),
@@ -3329,6 +3367,18 @@ export const zReseedView = z.object({
 });
 
 export const zReservedFontName = z.string().min(1).max(80);
+
+/**
+ * BrandFontUpdateRequest
+ */
+export const zBrandFontUpdateRequest = z.object({
+    category: zFontCategory.nullish(),
+    isEnabled: z.boolean().nullish(),
+    licenseName: zLicenseName.nullish(),
+    licenseUrl: zBrandHttpsUrl.nullish(),
+    reservedFontName: zReservedFontName.nullish(),
+    sortOrder: z.int().gte(0).lte(32767).nullish()
+});
 
 /**
  * ResetPasswordRequest
@@ -3950,11 +4000,13 @@ export const zShareSubjectView = z.object({
  * SharedVideoView
  */
 export const zSharedVideoView = z.object({
+    aiDisclosure: zAiDisclosure.nullable(),
     allowIndexing: z.boolean(),
     aspect: zAspectName,
     durationMs: z.int().nullable(),
     height: z.int(),
     language: z.string().nullable(),
+    mediaCredits: zMediaCreditList,
     musicAttribution: z.string().nullish(),
     playbackExpiresInSeconds: z.int(),
     playbackUrl: z.string(),
@@ -5076,9 +5128,21 @@ export const zBodyAdminMusicUploadMusicTrack = z.object({
     bpm: zBpm.nullish(),
     file: z.string(),
     licenseName: zLicenseName,
-    licenseUrl: z.unknown(),
+    licenseUrl: zHttpsUrl,
     mood: zMood,
     title: zTitle
+});
+
+/**
+ * MusicUpdateRequest
+ */
+export const zMusicUpdateRequest = z.object({
+    attributionText: zAttributionText.nullish(),
+    bpm: zBpm.nullish(),
+    licenseName: zLicenseName.nullish(),
+    licenseUrl: zHttpsUrl.nullish(),
+    mood: zMood.nullish(),
+    title: zTitle.nullish()
 });
 
 /**
@@ -5363,6 +5427,7 @@ export const zUserSkillVersionDetailView = z.object({
     createdAt: z.iso.datetime(),
     description: z.string(),
     files: z.array(zFileView),
+    formatBase: z.string().nullable(),
     isCurrent: z.boolean(),
     layer: zSkillLayer,
     license: z.string().nullable(),
@@ -6391,20 +6456,6 @@ export const zSafetyReviewDetail = z.object({
     userId: z.uuid().nullable()
 });
 
-export const zMotionileModulesBrandSchemasHttpsUrl = z.string().max(2000).regex(/^https:\/\/\S+$/);
-
-/**
- * BrandFontUpdateRequest
- */
-export const zBrandFontUpdateRequest = z.object({
-    category: zFontCategory.nullish(),
-    isEnabled: z.boolean().nullish(),
-    licenseName: zLicenseName.nullish(),
-    licenseUrl: zMotionileModulesBrandSchemasHttpsUrl.nullish(),
-    reservedFontName: zReservedFontName.nullish(),
-    sortOrder: z.int().gte(0).lte(32767).nullish()
-});
-
 export const zMotionileModulesGenerationSchemasInstructions = z.string().min(1).max(2000);
 
 /**
@@ -6493,20 +6544,6 @@ export const zMotionileModulesKnowledgeSchemasSourceUrl = z.string().min(8).max(
  */
 export const zAddUrlRequest = z.object({
     url: zMotionileModulesKnowledgeSchemasSourceUrl
-});
-
-export const zMotionileModulesMediaSchemasHttpsUrl = z.string().min(9).max(2000);
-
-/**
- * MusicUpdateRequest
- */
-export const zMusicUpdateRequest = z.object({
-    attributionText: zAttributionText.nullish(),
-    bpm: zBpm.nullish(),
-    licenseName: zLicenseName.nullish(),
-    licenseUrl: zMotionileModulesMediaSchemasHttpsUrl.nullish(),
-    mood: zMood.nullish(),
-    title: zTitle.nullish()
 });
 
 export const zMotionileModulesModerationDomainSubjectType = z.enum([

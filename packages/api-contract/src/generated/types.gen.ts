@@ -2737,7 +2737,7 @@ export type BodyAdminMusicUploadMusicTrack = {
      */
     file: Blob | File;
     licenseName: LicenseName;
-    licenseUrl: unknown;
+    licenseUrl: HttpsUrl;
     mood: Mood;
     title: Title;
 };
@@ -2854,7 +2854,7 @@ export type BrandFontUpdateRequest = {
      */
     isEnabled?: boolean | null;
     licenseName?: LicenseName | null;
-    licenseUrl?: MotionileModulesBrandSchemasHttpsUrl | null;
+    licenseUrl?: BrandHttpsUrl | null;
     reservedFontName?: ReservedFontName | null;
     /**
      * Sortorder
@@ -2908,6 +2908,8 @@ export type BrandFontView = {
      */
     weights: Array<number>;
 };
+
+export type BrandHttpsUrl = string;
 
 /**
  * BrandPalette
@@ -4425,6 +4427,24 @@ export type ContactVerifyRequest = {
      * Code
      */
     code: string;
+};
+
+export type ContentCredentialsStatus = 'unsigned' | 'verified' | 'failed';
+
+export type ContentCredentialsTrust = 'trusted' | 'untrusted';
+
+/**
+ * ContentCredentialsView
+ */
+export type ContentCredentialsView = {
+    /**
+     * Whether the rendition carries verified C2PA Content Credentials
+     */
+    status: ContentCredentialsStatus;
+    /**
+     * Whether the signing certificate chains to a trusted root; null unless verified
+     */
+    trust: ContentCredentialsTrust | null;
 };
 
 /**
@@ -6104,6 +6124,8 @@ export type HiveCallbackResponse = {
     outcome: 'accepted' | 'ignored';
 };
 
+export type HttpsUrl = string;
+
 /**
  * IdentifierRequest
  */
@@ -6816,6 +6838,7 @@ export type LegalVersion = string;
  * LibraryItem
  */
 export type LibraryItem = {
+    aiDisclosure: AiDisclosure | null;
     /**
      * Aspects
      */
@@ -6840,6 +6863,7 @@ export type LibraryItem = {
      * Jobid
      */
     jobId: string;
+    mediaCredits: MediaCreditList;
     /**
      * Query
      */
@@ -7017,6 +7041,50 @@ export type ManualClientCreatedView = {
 export type MarkdownBody = string;
 
 export type MasterCaption = string;
+
+export type MediaCreditList = Array<MediaCreditView>;
+
+/**
+ * MediaCreditView
+ */
+export type MediaCreditView = {
+    /**
+     * Authorname
+     */
+    authorName: string | null;
+    /**
+     * Authorurl
+     *
+     * An https URL or null
+     */
+    authorUrl: string | null;
+    /**
+     * Generated
+     *
+     * True for AI-generated scene media, which has no author or licence
+     */
+    generated: boolean;
+    /**
+     * Licensename
+     */
+    licenseName: string | null;
+    /**
+     * Licenseurl
+     *
+     * An https URL or null
+     */
+    licenseUrl: string | null;
+    /**
+     * Pageurl
+     *
+     * An https URL or null
+     */
+    pageUrl: string | null;
+    /**
+     * Provider
+     */
+    provider: string;
+};
 
 /**
  * MediaDeliveryMode
@@ -7437,7 +7505,7 @@ export type MusicUpdateRequest = {
     attributionText?: AttributionText | null;
     bpm?: Bpm | null;
     licenseName?: LicenseName | null;
-    licenseUrl?: MotionileModulesMediaSchemasHttpsUrl | null;
+    licenseUrl?: HttpsUrl | null;
     mood?: Mood | null;
     title?: Title | null;
 };
@@ -8946,6 +9014,7 @@ export type RenditionView = {
      * Burnedinsubtitles
      */
     burnedInSubtitles: boolean;
+    contentCredentials: ContentCredentialsView;
     /**
      * Durationms
      */
@@ -10178,6 +10247,7 @@ export type ShareSubjectView = {
  * SharedVideoView
  */
 export type SharedVideoView = {
+    aiDisclosure: AiDisclosure | null;
     /**
      * Allowindexing
      */
@@ -10195,6 +10265,7 @@ export type SharedVideoView = {
      * Language
      */
     language: string | null;
+    mediaCredits: MediaCreditList;
     /**
      * Musicattribution
      */
@@ -12211,6 +12282,12 @@ export type UserSkillVersionDetailView = {
      */
     files: Array<FileView>;
     /**
+     * Formatbase
+     *
+     * The built-in format slug a format skill extends; null for other layers
+     */
+    formatBase: string | null;
+    /**
      * Iscurrent
      */
     isCurrent: boolean;
@@ -12800,8 +12877,6 @@ export type MotionileEngineBrandTypesHashtag = string;
  */
 export type MotionileEngineSafetyTypesSubjectType = 'query' | 'revision_instruction' | 'storyboard_edit' | 'storyboard' | 'narration' | 'on_screen_text' | 'caption' | 'article' | 'memory' | 'skill' | 'knowledge_chunk' | 'web_result' | 'mcp_input' | 'contact_message' | 'content_report' | 'publish_caption' | 'generation_prompt' | 'stock_query' | 'brand_text' | 'pronunciation' | 'image_generated' | 'image_stock' | 'clip_frame' | 'avatar' | 'logo' | 'skill_file' | 'scene_image' | 'knowledge_document' | 'voice_sample' | 'consent_recording' | 'music_track' | 'render_upload';
 
-export type MotionileModulesBrandSchemasHttpsUrl = string;
-
 export type MotionileModulesGenerationSchemasInstructions = string;
 
 /**
@@ -12839,8 +12914,6 @@ export type MotionileModulesGenerationSchemasValidationIssueView = {
 };
 
 export type MotionileModulesKnowledgeSchemasSourceUrl = string;
-
-export type MotionileModulesMediaSchemasHttpsUrl = string;
 
 export type MotionileModulesModerationDomainSubjectType = 'share_link' | 'voice' | 'account';
 

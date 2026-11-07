@@ -5619,7 +5619,7 @@
           "licenseUrl": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/motionile__modules__brand__schemas__HttpsUrl"
+                "$ref": "#/components/schemas/BrandHttpsUrl"
               },
               {
                 "type": "null"
@@ -5720,6 +5720,11 @@
         ],
         "title": "BrandFontView",
         "type": "object"
+      },
+      "BrandHttpsUrl": {
+        "maxLength": 2000,
+        "pattern": "^https://\\S+$",
+        "type": "string"
       },
       "BrandPalette-Input": {
         "additionalProperties": false,
@@ -8728,6 +8733,46 @@
         "title": "ContactVerifyRequest",
         "type": "object"
       },
+      "ContentCredentialsStatus": {
+        "enum": [
+          "unsigned",
+          "verified",
+          "failed"
+        ],
+        "type": "string"
+      },
+      "ContentCredentialsTrust": {
+        "enum": [
+          "trusted",
+          "untrusted"
+        ],
+        "type": "string"
+      },
+      "ContentCredentialsView": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ContentCredentialsStatus",
+            "description": "Whether the rendition carries verified C2PA Content Credentials"
+          },
+          "trust": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentCredentialsTrust"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the signing certificate chains to a trusted root; null unless verified"
+          }
+        },
+        "required": [
+          "status",
+          "trust"
+        ],
+        "title": "ContentCredentialsView",
+        "type": "object"
+      },
       "ContentKind": {
         "enum": [
           "video",
@@ -11653,6 +11698,11 @@
         "title": "HiveCallbackResponse",
         "type": "object"
       },
+      "HttpsUrl": {
+        "maxLength": 2000,
+        "minLength": 9,
+        "type": "string"
+      },
       "IdentifierRequest": {
         "additionalProperties": false,
         "properties": {
@@ -13320,6 +13370,16 @@
       },
       "LibraryItem": {
         "properties": {
+          "aiDisclosure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiDisclosure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "aspects": {
             "items": {
               "$ref": "#/components/schemas/AspectName"
@@ -13366,6 +13426,9 @@
             "format": "uuid",
             "title": "Jobid",
             "type": "string"
+          },
+          "mediaCredits": {
+            "$ref": "#/components/schemas/MediaCreditList"
           },
           "query": {
             "title": "Query",
@@ -13415,6 +13478,8 @@
           "fallbackSceneIds",
           "renditions",
           "shareSlug",
+          "aiDisclosure",
+          "mediaCredits",
           "createdAt",
           "completedAt"
         ],
@@ -13714,6 +13779,95 @@
       "MasterCaption": {
         "maxLength": 5000,
         "type": "string"
+      },
+      "MediaCreditList": {
+        "items": {
+          "$ref": "#/components/schemas/MediaCreditView"
+        },
+        "maxItems": 36,
+        "type": "array"
+      },
+      "MediaCreditView": {
+        "properties": {
+          "authorName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authorname"
+          },
+          "authorUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An https URL or null",
+            "title": "Authorurl"
+          },
+          "generated": {
+            "description": "True for AI-generated scene media, which has no author or licence",
+            "title": "Generated",
+            "type": "boolean"
+          },
+          "licenseName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licensename"
+          },
+          "licenseUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An https URL or null",
+            "title": "Licenseurl"
+          },
+          "pageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An https URL or null",
+            "title": "Pageurl"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "generated",
+          "authorName",
+          "authorUrl",
+          "pageUrl",
+          "licenseName",
+          "licenseUrl"
+        ],
+        "title": "MediaCreditView",
+        "type": "object"
       },
       "MediaDeliveryMode": {
         "enum": [
@@ -14571,7 +14725,7 @@
           "licenseUrl": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/motionile__modules__media__schemas__HttpsUrl"
+                "$ref": "#/components/schemas/HttpsUrl"
               },
               {
                 "type": "null"
@@ -17630,6 +17784,9 @@
             "title": "Burnedinsubtitles",
             "type": "boolean"
           },
+          "contentCredentials": {
+            "$ref": "#/components/schemas/ContentCredentialsView"
+          },
           "durationMs": {
             "anyOf": [
               {
@@ -17719,7 +17876,8 @@
           "width",
           "height",
           "status",
-          "burnedInSubtitles"
+          "burnedInSubtitles",
+          "contentCredentials"
         ],
         "title": "RenditionView",
         "type": "object"
@@ -20092,6 +20250,16 @@
       },
       "SharedVideoView": {
         "properties": {
+          "aiDisclosure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiDisclosure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "allowIndexing": {
             "title": "Allowindexing",
             "type": "boolean"
@@ -20124,6 +20292,9 @@
               }
             ],
             "title": "Language"
+          },
+          "mediaCredits": {
+            "$ref": "#/components/schemas/MediaCreditList"
           },
           "musicAttribution": {
             "anyOf": [
@@ -20192,7 +20363,9 @@
           "playbackUrl",
           "playbackExpiresInSeconds",
           "allowIndexing",
-          "uploadedAt"
+          "uploadedAt",
+          "aiDisclosure",
+          "mediaCredits"
         ],
         "title": "SharedVideoView",
         "type": "object"
@@ -24062,6 +24235,18 @@
             "title": "Files",
             "type": "array"
           },
+          "formatBase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The built-in format slug a format skill extends; null for other layers",
+            "title": "Formatbase"
+          },
           "isCurrent": {
             "title": "Iscurrent",
             "type": "boolean"
@@ -24170,7 +24355,8 @@
           "tokens",
           "body",
           "files",
-          "overrideReason"
+          "overrideReason",
+          "formatBase"
         ],
         "title": "UserSkillVersionDetailView",
         "type": "object"
@@ -25199,11 +25385,6 @@
         "title": "SubjectType",
         "type": "string"
       },
-      "motionile__modules__brand__schemas__HttpsUrl": {
-        "maxLength": 2000,
-        "pattern": "^https://\\S+$",
-        "type": "string"
-      },
       "motionile__modules__generation__schemas__Instructions": {
         "maxLength": 2000,
         "minLength": 1,
@@ -25277,11 +25458,6 @@
       "motionile__modules__knowledge__schemas__SourceUrl": {
         "maxLength": 2048,
         "minLength": 8,
-        "type": "string"
-      },
-      "motionile__modules__media__schemas__HttpsUrl": {
-        "maxLength": 2000,
-        "minLength": 9,
         "type": "string"
       },
       "motionile__modules__moderation__domain__SubjectType": {

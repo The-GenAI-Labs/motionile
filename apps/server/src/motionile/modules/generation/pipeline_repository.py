@@ -212,7 +212,7 @@ class SqlPipelineRepository(PublishingJobRepository):
 
     async def scene_keys(self, storyboard_id: UUID) -> dict[str, UUID]:
         statement = select(Scene.scene_key, Scene.id).where(Scene.storyboard_id == storyboard_id)
-        return dict((await self.session.execute(statement)).tuples())
+        return dict((await self.session.execute(statement)).all())
 
     async def scene_media_rows(self, storyboard_id: UUID, user_id: UUID) -> list[SceneMediaRow]:
         statement = (
@@ -230,7 +230,7 @@ class SqlPipelineRepository(PublishingJobRepository):
             .order_by(Scene.position, SceneMedia.request_key)
             .execution_options(**FRESH_ROWS)
         )
-        return [SceneMediaRow(*row) for row in (await self.session.execute(statement)).tuples()]
+        return [SceneMediaRow(*row) for row in await self.session.execute(statement)]
 
     async def scenes_of(self, storyboard_id: UUID) -> list[Scene]:
         statement = (

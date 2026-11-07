@@ -23,7 +23,7 @@ test.beforeAll(async ({ playwright }) => {
   test.setTimeout(FIXTURE_TIMEOUT_MS);
   workspace = await openWorkspace(playwright);
   adminRequest = await playwright.request.newContext();
-  admin = await signupWithRole(adminRequest, "admin");
+  admin = await signupWithRole(adminRequest, "super_admin");
   reviews = new SafetyAdminApi(admin);
 });
 

@@ -74,6 +74,9 @@ test("an imported skill is tried on the skill page and the preview plays inline"
     .fill("How does binary search work?");
   await tryIt.getByRole("button", { name: "Try this skill" }).click();
   await expect(tryIt.getByRole("status")).toContainText("Making the preview");
+  await expect(tryIt.getByRole("link", { name: "Open the video page" })).toBeVisible({
+    timeout: COMPLETION_TIMEOUT_MS,
+  });
   await expectVideoLoads(tryIt.locator("video"));
   await expect(tryIt.getByRole("button", { name: "Try another question" })).toBeVisible();
   await expect(tryIt.getByRole("link", { name: "Open the video page" })).toHaveAttribute(

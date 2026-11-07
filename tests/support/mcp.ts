@@ -390,6 +390,21 @@ export interface StoryboardDocument {
   [field: string]: unknown;
 }
 
+const STORYBOARD_V3_FIELDS = new Set(["videoType", "claims", "brandProfileId"]);
+const SCENE_V3_FIELDS = new Set(["mediaRequests"]);
+
+function without<T extends Record<string, unknown>>(record: T, fields: Set<string>): T {
+  return Object.fromEntries(Object.entries(record).filter(([key]) => !fields.has(key))) as T;
+}
+
+export function authoredStoryboard(storyboard: StoryboardDocument): StoryboardDocument {
+  return {
+    ...without(storyboard, STORYBOARD_V3_FIELDS),
+    version: 2,
+    scenes: storyboard.scenes.map((scene) => without(scene, SCENE_V3_FIELDS)),
+  };
+}
+
 export function sceneModulesFor(storyboard: StoryboardDocument): Record<string, unknown>[] {
   const template = readFileSync(SCENE_FIXTURE, "utf8");
   return storyboard.scenes.map(

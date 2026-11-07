@@ -459,7 +459,9 @@ test("a draft cannot be activated without a passing evaluation run and the activ
 
 test("the prompt diff carries no-store caching and redacts every canary line", async () => {
   const draft = await manager().call("POST", `/v1/admin/prompts/templates/${TEMPLATE}/versions`, {
-    body: draftBody(`Another draft written by the security suite ${randomUUID()}.`),
+    body: draftBody(
+      `Another draft written by the security suite ${randomUUID()}.\n\nInternal marker: {{ canary }}.`,
+    ),
     variables: [],
   });
   const created = (await draft.json()) as VersionItem;

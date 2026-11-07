@@ -1,7 +1,14 @@
 import { expect, test } from "@playwright/test";
 
 import { configureBrowser } from "../../support/browser-auth.js";
-import { FIXTURE_TIMEOUT_MS, openWorkspace, type Workspace } from "../../support/generation-ui.js";
+import { COMPLETION_TIMEOUT_MS } from "../../support/generation.js";
+import {
+  BINARY_SEARCH_QUERY,
+  FIXTURE_TIMEOUT_MS,
+  openWorkspace,
+  startShortJob,
+  type Workspace,
+} from "../../support/generation-ui.js";
 import { PublishingApi, type SeededAccount } from "../../support/publishing.js";
 import {
   checkAndEstimate,
@@ -37,7 +44,11 @@ test.beforeAll(async ({ playwright }) => {
   await api.enable(["devto", "youtube"]);
   devto = await seedLabelled(api, "devto");
   youtube = await seedLabelled(api, "youtube");
-  jobId = await api.seedJob(["16:9"]);
+  const started = await startShortJob(workspace.creator, BINARY_SEARCH_QUERY, {
+    aspects: ["16:9"],
+    media: "none",
+  });
+  jobId = (await workspace.creator.waitForJob(started.id, ["completed"], COMPLETION_TIMEOUT_MS)).id;
 });
 
 test.afterAll(async () => {

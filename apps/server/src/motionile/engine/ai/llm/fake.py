@@ -11,6 +11,7 @@ from motionile.engine.ai.llm.config import BudgetProvider, RoutingProvider, Stat
 from motionile.engine.ai.llm.fake_planner import (
     PlannerRequest,
     as_storyboard_v3,
+    format_cues_in,
     planner_fixture_for,
     references_in,
     scale_storyboard,
@@ -127,12 +128,14 @@ def planner_request(call: LlmCall) -> PlannerRequest:
     metadata = call.metadata
     duration = metadata.get(CallMetadataKey.DURATION_MS.value)
     aspects = parse_aspects(metadata.get(CallMetadataKey.ASPECTS.value, ""))
+    blocks = [block for block in call.user_blocks if isinstance(block, str)]
     return PlannerRequest(
         duration_ms=int(duration) if duration is not None else DEFAULT_PLAN_DURATION_MS,
         aspects=aspects or list(DEFAULT_ASPECTS),
         language=metadata.get(CallMetadataKey.LANGUAGE.value, "en"),
         style=metadata.get(CallMetadataKey.STYLE.value),
-        references=references_in([block for block in call.user_blocks if isinstance(block, str)]),
+        references=references_in(blocks),
+        cues=format_cues_in(blocks),
     )
 
 

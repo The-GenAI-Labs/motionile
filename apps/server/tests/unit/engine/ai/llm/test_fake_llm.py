@@ -1,4 +1,6 @@
+import datetime as dt
 import json
+from dataclasses import replace
 from itertools import combinations
 from pathlib import Path
 from uuid import uuid4
@@ -8,11 +10,13 @@ from pydantic import BaseModel
 from tests.fakes.llm import InMemoryUsageLedger
 from tests.unit.engine.ai.llm.support import FIXTURES_ROOT, RecordingTracer, context, make_call
 
+from motionile.engine.ai.formats.fields import EventFields, FormatFieldsValue, ProductFields
+from motionile.engine.ai.formats.structure import cta_issues, hook_issues
 from motionile.engine.ai.guardrails.decision import GuardDecision
 from motionile.engine.ai.job_options import AspectName
 from motionile.engine.ai.llm.config import StaticBudget
 from motionile.engine.ai.llm.fake import FakeFixtureMissingError, FakeLlm, FakeScript
-from motionile.engine.ai.llm.fake_planner import FixtureTooSmallError, planner_fixture_for
+from motionile.engine.ai.llm.fake_planner import FixtureTooSmallError, as_storyboard_v3, planner_fixture_for
 from motionile.engine.ai.llm.litellm_gateway import litellm
 from motionile.engine.ai.llm.metadata import CallMetadataKey, join_aspects
 from motionile.engine.ai.llm.models import (
@@ -25,6 +29,8 @@ from motionile.engine.ai.llm.models import (
 )
 from motionile.engine.ai.llm.outputs import SkillSelection, StoryboardCritique, VisionReview
 from motionile.engine.ai.memory import EXTRACT_FIXTURE, MemoryExtraction
+from motionile.engine.ai.nodes.blocks import format_fields_block
+from motionile.engine.ai.prompts.delimit import DataBoundary
 from motionile.engine.ai.scenes.models import SceneModule
 from motionile.engine.ai.search.decide import SEARCH_DECIDE_FIXTURE, SearchNeed
 from motionile.engine.ai.skills.loader import shipped_format_specs
@@ -164,6 +170,54 @@ async def test_every_plan_fixture_fills_every_format_duration(fixture: str, seco
         result.output, StoryboardExpectation(seconds * 1000, ["16:9"], "en-IN", "whiteboard"), StoryboardLimits()
     )
     assert issues == []
+
+
+CUED_FORMATS: tuple[tuple[str, FormatFieldsValue], ...] = (
+    (
+        "promo-ad",
+        ProductFields(
+            kind="product",
+            product_name="Motionile Studio",
+            key_features=["Narrated explainers from one question"],
+            cta_text="Start a free trial",
+        ),
+    ),
+    (
+        "event-invite",
+        EventFields(
+            kind="event",
+            title="The Motionile spring launch for creators and teams",
+            date=dt.date(2026, 12, 1),
+            timezone="Asia/Kolkata",
+            place="Online",
+            cta_text="Save your seat",
+        ),
+    ),
+)
+CUED_CASES = [
+    (slug, fields, fixture, seconds)
+    for slug, fields in CUED_FORMATS
+    for fixture in PLAN_FIXTURES
+    for seconds in shipped_format_specs()[slug].duration_presets_s
+]
+
+
+@pytest.mark.parametrize(("slug", "fields", "fixture", "seconds"), CUED_CASES)
+async def test_a_plan_with_format_fields_opens_on_a_hook_and_ends_on_its_one_call_to_action(
+    slug: str, fields: FormatFieldsValue, fixture: str, seconds: int
+) -> None:
+    spec = shipped_format_specs()[slug]
+    limits = StoryboardLimits()
+    block = format_fields_block(fields, DataBoundary.new())
+    call = replace(plan_call(seconds, ("16:9",), fixture=fixture), user_blocks=(block, "Explain the product"))
+
+    result = await fake_llm().generate(call, Storyboard)
+
+    storyboard = as_storyboard_v3(result.output, slug)
+    expectation = StoryboardExpectation(seconds * 1000, ["16:9"], "en-IN", "whiteboard")
+    assert validate_storyboard(result.output, expectation, limits) == []
+    assert hook_issues(storyboard, spec, limits) == []
+    assert cta_issues(storyboard, spec, fields) == []
 
 
 async def test_the_same_call_gives_identical_output_and_usage() -> None:

@@ -70,7 +70,7 @@ class ToolFailure:
             body["reason"] = self.reason
         if self.field_errors:
             body["errors"] = [problem.content() for problem in self.field_errors[:MAX_FIELD_ERRORS]]
-        body.update({key: value for key, value in self.details.items() if value is not None})
+        body.update({key: value for key, value in self.details.items() if value is not None and key not in body})
         if request_id is not None:
             body["requestId"] = request_id
         return body

@@ -33,7 +33,7 @@ from motionile.mcp.registry import marked_texts
 from motionile.mcp.resource_catalog import STORYBOARD_V3_SCHEMA_URI
 from motionile.mcp.scopes import CATALOG_READ, SCOPES, SKILLS_READ, TOOL_SCOPES, VIDEOS_READ
 from motionile.mcp.tools.creation import creation_texts
-from motionile.modules.safety import ContentBlockedError, ContentHeldError, SafetyUnavailableError
+from motionile.modules.safety import ContentBlockedError, ContentHeldError, SafetyUnavailableError, raise_for_verdict
 
 ACCOUNT = "0199eb00-0000-7000-8000-0000000000f1"
 UPLOADED_ASSET = UUID("0199eb00-0000-7000-8000-0000000000aa")
@@ -290,6 +290,16 @@ async def test_draft_publication_passes_an_optional_label_choice() -> None:
     assert world.publishing.drafts[0].ai_disclosure is True
     assert drafted["targets"][0]["disclosure"]["applied"] is True
     assert world.screen.screened == []
+
+
+def test_a_blocked_injection_keeps_its_policy_code_as_the_reason() -> None:
+    verdict = SafetyVerdict(Decision.BLOCK, reason_code="prompt_injection", policy_code="policy_prompt_injection")
+    with pytest.raises(AppError) as raised:
+        raise_for_verdict(verdict)
+
+    content = app_error_failure(raised.value, billing_url="https://app.motionile.test").content("request-1")
+
+    assert (content["code"], content["reason"]) == ("refused", "policy_prompt_injection")
 
 
 def test_safety_and_disclosure_codes_map_to_refusals() -> None:

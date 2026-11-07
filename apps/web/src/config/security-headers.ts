@@ -1,6 +1,10 @@
 export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 export const RAZORPAY_CHECKOUT_ORIGIN = "https://checkout.razorpay.com";
 export const RAZORPAY_API_ORIGIN = "https://api.razorpay.com";
+export const STOCK_PREVIEW_ORIGINS = [
+  "https://cdn.pixabay.com",
+  "https://images.pexels.com",
+] as const;
 
 export interface SecurityHeaderOptions {
   isDevelopment: boolean;
@@ -12,6 +16,7 @@ export interface SecurityHeaderOptions {
   analyticsScriptUrl?: string | undefined;
   noIndex?: boolean | undefined;
   scriptNonce?: string | undefined;
+  stockPreviews?: boolean | undefined;
 }
 
 const SCRIPT_NONCE_PATTERN = /^[A-Za-z0-9+/]{22,}={0,2}$/;
@@ -66,7 +71,12 @@ export const buildCspDirectives = (options: SecurityHeaderOptions): CspDirective
       ...analyticsOrigins,
     ]),
     "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "data:", ...mediaOrigins],
+    "img-src": [
+      "'self'",
+      "data:",
+      ...mediaOrigins,
+      ...(options.stockPreviews === true ? STOCK_PREVIEW_ORIGINS : []),
+    ],
     "media-src": ["'self'", "blob:", ...mediaOrigins],
     "font-src": ["'self'"],
     "connect-src": unique([

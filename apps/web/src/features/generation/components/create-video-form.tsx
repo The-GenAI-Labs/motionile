@@ -11,10 +11,17 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AspectField } from "@/features/generation/components/aspect-field";
+import { BrandSelect } from "@/features/generation/components/brand-select";
 import { ContextFields } from "@/features/generation/components/context-fields";
 import { CreateOptions } from "@/features/generation/components/create-options";
 import { DurationField } from "@/features/generation/components/duration-field";
 import { EstimatePanel } from "@/features/generation/components/estimate-panel";
+import { LazyFormatFields } from "@/features/generation/components/lazy-format-fields";
+import { LazyVideoTypePicker } from "@/features/generation/components/lazy-video-type-picker";
+import {
+  MediaOptionField,
+  type MediaSwitches,
+} from "@/features/generation/components/media-option-field";
 import { MemoryIndicator } from "@/features/generation/components/memory-indicator";
 import { StylePicker } from "@/features/generation/components/style-picker";
 import { type SelectedTopic, TopicField } from "@/features/generation/components/topic-field";
@@ -25,34 +32,61 @@ import {
   pinnedSkillsFailure,
 } from "@/features/generation/errors";
 import { useCreateJob } from "@/features/generation/hooks/use-create-job";
+import { durationRangeOf, findFormat, useFormats } from "@/features/generation/hooks/use-formats";
 import { useJobEstimate } from "@/features/generation/hooks/use-job-estimate";
 import { useStyles } from "@/features/generation/hooks/use-styles";
 import { useTopicReference } from "@/features/generation/hooks/use-topic-reference";
 import {
+  emptyFormatFieldsDraft,
+  formatFieldServerMessages,
+  readyFormatFields,
+} from "@/features/generation/schemas/format-fields.schema";
+import {
   ALL_ASPECTS,
+  BRAND_DEFAULT,
   createJobFormSchema,
   type CreateJobFormValues,
   DEFAULT_DURATION_SECONDS,
+  DEFAULT_MEDIA_OPTION,
   DEFAULT_STYLE_SLUG,
+  DEFAULT_VIDEO_TYPE,
   DEFAULT_WEB_SEARCH_MODE,
   DURATION_MAX_SECONDS,
   DURATION_MIN_SECONDS,
   DURATION_STEP_SECONDS,
   pinnedStyleOf,
 } from "@/features/generation/schemas/generation.schema";
-import type { Aspect, StyleOption } from "@/features/generation/types/generation.types";
+import type {
+  Aspect,
+  StyleOption,
+  VideoFormat,
+} from "@/features/generation/types/generation.types";
 import { usePublicSettings } from "@/features/platform/hooks/use-flags";
 import { useUserPreferences } from "@/features/users/hooks/use-user-settings";
+import { ApiError } from "@/lib/api/api-error";
 
 const stringList = (value: unknown, fallback: readonly string[]): readonly string[] =>
   Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === "string")
     ? value
     : fallback;
 
-const clampDuration = (seconds: number): number => {
+const clampDuration = (
+  seconds: number,
+  min: number = DURATION_MIN_SECONDS,
+  max: number = DURATION_MAX_SECONDS,
+): number => {
   const stepped = Math.round(seconds / DURATION_STEP_SECONDS) * DURATION_STEP_SECONDS;
-  return Math.min(DURATION_MAX_SECONDS, Math.max(DURATION_MIN_SECONDS, stepped));
+  return Math.min(max, Math.max(min, stepped));
 };
+
+const settingFlag = (value: unknown): boolean => (typeof value === "boolean" ? value : true);
+
+const PLACED_CODES: ReadonlySet<string> = new Set([
+  "format_unavailable",
+  "format_duration_not_allowed",
+  "format_fields_invalid",
+  "brand_profile_not_found",
+]);
 
 const pickStyle = (
   styles: readonly StyleOption[],
@@ -70,11 +104,13 @@ interface FormBodyProps {
   languages: readonly string[];
   aspects: readonly Aspect[];
   notice: string | null;
+  switches: MediaSwitches;
 }
 
-function CreateVideoFormBody({ defaults, languages, aspects, notice }: FormBodyProps) {
+function CreateVideoFormBody({ defaults, languages, aspects, notice, switches }: FormBodyProps) {
   const router = useRouter();
   const styles = useStyles();
+  const formats = useFormats();
   const create = useCreateJob();
   const [topic, setTopic] = useState<SelectedTopic | null>(
     defaults.topicId === null
@@ -86,19 +122,78 @@ function CreateVideoFormBody({ defaults, languages, aspects, notice }: FormBodyP
     defaultValues: defaults,
   });
   const { control, formState, setValue } = form;
-  const [query, durationSeconds, selectedAspects, voiceId, webSearch, pinnedSkills] = useWatch({
-    control,
-    name: ["query", "durationSeconds", "aspects", "voiceId", "webSearch", "pinnedSkills"],
-  });
-  const estimate = useJobEstimate({
+  const [
+    query,
     durationSeconds,
-    aspects: selectedAspects,
+    selectedAspects,
     voiceId,
     webSearch,
+    pinnedSkills,
+    videoType,
+    fieldsKind,
+    formatFields,
+    brand,
+    media,
+  ] = useWatch({
+    control,
+    name: [
+      "query",
+      "durationSeconds",
+      "aspects",
+      "voiceId",
+      "webSearch",
+      "pinnedSkills",
+      "videoType",
+      "fieldsKind",
+      "formatFields",
+      "brand",
+      "media",
+    ],
   });
+  const selectedFormat = findFormat(formats.formats, videoType);
+  const range = durationRangeOf(selectedFormat);
+  const readyFields = readyFormatFields(fieldsKind, formatFields);
+  const fieldsReady = fieldsKind === "none" || readyFields !== null;
+  const estimate = useJobEstimate(
+    {
+      durationSeconds,
+      aspects: selectedAspects,
+      voiceId,
+      webSearch,
+      videoType,
+      media,
+      brand,
+      formatFields: readyFields,
+    },
+    fieldsReady,
+  );
   const unaffordable = estimate.estimate?.affordable === false;
   const pinnedFailure = pinnedSkillsFailure(create.error);
   const pinnedStyle = pinnedStyleOf({ pinnedSkills });
+  const failure = create.error === null ? null : ApiError.from(create.error);
+  const placedMessage = (code: string): string | null =>
+    failure?.code === code ? generationErrorMessage(failure) : null;
+  const fieldServerMessages =
+    failure?.code === "format_fields_invalid" ? formatFieldServerMessages(failure.fieldErrors) : [];
+  const generalFailure =
+    failure !== null &&
+    pinnedFailure === null &&
+    !isSourceFailure(failure) &&
+    !PLACED_CODES.has(failure.code);
+  const imageCredits = estimate.estimate?.parameters.generatedImageCredits ?? null;
+
+  const chooseFormat = (format: VideoFormat) => {
+    setValue("videoType", format.slug, { shouldDirty: true });
+    setValue("fieldsKind", format.fieldsKind, { shouldValidate: formState.isSubmitted });
+    const next = durationRangeOf(format);
+    if (next !== null) {
+      setValue("durationSeconds", clampDuration(durationSeconds, next.min, next.max));
+    }
+    const preferred = format.defaultAspects.filter((aspect) => aspects.includes(aspect));
+    if (preferred.length > 0) {
+      setValue("aspects", preferred, { shouldValidate: formState.isSubmitted });
+    }
+  };
 
   const selectTopic = (next: SelectedTopic) => {
     setTopic(next);
@@ -142,10 +237,33 @@ function CreateVideoFormBody({ defaults, languages, aspects, notice }: FormBodyP
           notice={notice}
           error={formState.errors.query?.message}
         />
+        <LazyVideoTypePicker
+          formats={formats.formats}
+          isPending={formats.isPending}
+          isError={formats.isError}
+          value={videoType}
+          onChange={chooseFormat}
+          onRetry={() => {
+            void formats.refetch();
+          }}
+          error={placedMessage("format_unavailable")}
+        />
+        {fieldsKind === "none" ? null : (
+          <LazyFormatFields form={form} kind={fieldsKind} serverMessages={fieldServerMessages} />
+        )}
         <Controller
           control={control}
           name="durationSeconds"
-          render={({ field }) => <DurationField value={field.value} onChange={field.onChange} />}
+          render={({ field }) => (
+            <DurationField
+              value={field.value}
+              onChange={field.onChange}
+              min={range?.min ?? DURATION_MIN_SECONDS}
+              max={range?.max ?? DURATION_MAX_SECONDS}
+              presets={selectedFormat?.durationPresetsS ?? []}
+              error={placedMessage("format_duration_not_allowed")}
+            />
+          )}
         />
         <Controller
           control={control}
@@ -180,12 +298,35 @@ function CreateVideoFormBody({ defaults, languages, aspects, notice }: FormBodyP
         )}
         <Controller
           control={control}
+          name="brand"
+          render={({ field }) => (
+            <BrandSelect
+              value={field.value}
+              onChange={field.onChange}
+              error={placedMessage("brand_profile_not_found")}
+            />
+          )}
+        />
+        <Controller
+          control={control}
           name="voiceId"
           render={({ field }) => (
             <VoiceField
               value={field.value}
               onChange={field.onChange}
               clonedPremium={estimate.estimate?.parameters.clonedVoicePremium ?? null}
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="media"
+          render={({ field }) => (
+            <MediaOptionField
+              value={field.value}
+              onChange={field.onChange}
+              imageCredits={imageCredits}
+              switches={switches}
             />
           )}
         />
@@ -200,10 +341,13 @@ function CreateVideoFormBody({ defaults, languages, aspects, notice }: FormBodyP
       </div>
       <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
         <MemoryIndicator />
-        <EstimatePanel estimate={estimate} />
-        {create.error && pinnedFailure === null && !isSourceFailure(create.error) ? (
+        <EstimatePanel
+          estimate={estimate}
+          waitingMessage="Fill in the details for this video type to see the cost."
+        />
+        {generalFailure ? (
           <p role="alert" className="text-sm text-destructive">
-            {generationErrorMessage(create.error)}
+            {generationErrorMessage(failure)}
           </p>
         ) : null}
         {unaffordable ? (
@@ -281,6 +425,16 @@ export function CreateVideoForm({ topicReference, initialQuery }: CreateVideoFor
     webSearch: preferences.data?.webSearchDefault ?? DEFAULT_WEB_SEARCH_MODE,
     pinnedSkills: [],
     showSourcesCard: false,
+    videoType: DEFAULT_VIDEO_TYPE,
+    fieldsKind: "none",
+    formatFields: emptyFormatFieldsDraft(),
+    brand: BRAND_DEFAULT,
+    media: DEFAULT_MEDIA_OPTION,
+  };
+  const switches: MediaSwitches = {
+    mediaEnabled: settingFlag(values["media.enabled"]),
+    generationEnabled: settingFlag(values["media.generation_enabled"]),
+    stockEnabled: settingFlag(values["media.stock_enabled"]),
   };
   const notice =
     topicReference !== null && topic.isSuccess && resolved === null
@@ -292,6 +446,7 @@ export function CreateVideoForm({ topicReference, initialQuery }: CreateVideoFor
       languages={languages}
       aspects={aspects}
       notice={notice}
+      switches={switches}
     />
   );
 }

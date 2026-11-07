@@ -14,7 +14,7 @@ import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 
 export const ESTIMATE_STALE_MS = 15_000;
 
-export const useJobEstimate = (input: EstimateInput) => {
+export const useJobEstimate = (input: EstimateInput, enabled = true) => {
   const signature = estimateSignature(input);
   const settled = useDebouncedValue(signature, ESTIMATE_DEBOUNCE_MS);
   const query = useQuery({
@@ -22,12 +22,14 @@ export const useJobEstimate = (input: EstimateInput) => {
     queryFn: () => estimateJob(decodeEstimateSignature(settled)),
     placeholderData: keepPreviousData,
     staleTime: ESTIMATE_STALE_MS,
+    enabled,
   });
   return {
-    estimate: query.data,
-    isPending: query.isPending,
-    isError: query.isError,
+    estimate: enabled ? query.data : undefined,
+    isPending: enabled && query.isPending,
+    isError: enabled && query.isError,
     error: query.error,
-    isSettling: settled !== signature || query.isFetching,
+    isSettling: enabled && (settled !== signature || query.isFetching),
+    isWaiting: !enabled,
   };
 };

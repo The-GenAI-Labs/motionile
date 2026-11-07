@@ -3,10 +3,10 @@ import { z } from "zod";
 
 import { buildEstimateRequest } from "@/features/generation/schemas/generation.schema";
 import type {
+  AnyStoryboard,
   EstimateInput,
   FeedbackInput,
   JobFilters,
-  Storyboard,
 } from "@/features/generation/types/generation.types";
 import { apiClient } from "@/lib/api/client";
 
@@ -74,7 +74,7 @@ export const getStoryboard = async (jobId: string) =>
 
 export const updateStoryboard = async (
   jobId: string,
-  input: { content: Storyboard; expectedVersion: number },
+  input: { content: AnyStoryboard; expectedVersion: number },
 ) =>
   contract.zJobsUpdateStoryboardResponse.parse(
     (

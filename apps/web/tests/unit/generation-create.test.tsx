@@ -8,6 +8,7 @@ import { CreateVideoForm } from "@/features/generation/components/create-video-f
 import { useJobEstimate } from "@/features/generation/hooks/use-job-estimate";
 import { ApiError } from "@/lib/api/api-error";
 
+import { formatList } from "./format-fixtures";
 import {
   CLONED_VOICE_ID,
   estimateView,
@@ -34,6 +35,8 @@ const memoryApi = vi.hoisted(() => ({ memorySummary: vi.fn(), listMemories: vi.f
 const knowledgeApi = vi.hoisted(() => ({ listSources: vi.fn() }));
 const skillsApi = vi.hoisted(() => ({ listSkills: vi.fn() }));
 const catalogApi = vi.hoisted(() => ({ searchCatalog: vi.fn() }));
+const formatsApi = vi.hoisted(() => ({ listFormats: vi.fn() }));
+const brandApi = vi.hoisted(() => ({ listBrandProfiles: vi.fn() }));
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 
 vi.mock("@/features/generation/api/generation.api", () => api);
@@ -46,6 +49,8 @@ vi.mock("@/features/memory/api/memory.api", () => memoryApi);
 vi.mock("@/features/knowledge/api/knowledge.api", () => knowledgeApi);
 vi.mock("@/features/skills/api/skills.api", () => skillsApi);
 vi.mock("@/features/catalog/api/catalog.api", () => catalogApi);
+vi.mock("@/features/generation/api/formats.api", () => formatsApi);
+vi.mock("@/features/brand/api/brand.api", () => brandApi);
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const KEY_ONE = "11111111-1111-4111-8111-111111111111";
@@ -69,6 +74,8 @@ let randomUuid: MockInstance<Crypto["randomUUID"]>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  formatsApi.listFormats.mockResolvedValue(formatList);
+  brandApi.listBrandProfiles.mockResolvedValue({ items: [], nextCursor: null });
   api.listStyles.mockResolvedValue({ items: styles });
   api.estimateJob.mockResolvedValue(estimateView());
   api.createJob.mockResolvedValue(job());
@@ -228,6 +235,10 @@ describe("CreateVideoForm", () => {
         aspects: ["16:9"],
         voiceId: null,
         webSearch: "auto",
+        videoType: "educational-explainer",
+        media: "auto",
+        brand: "default",
+        formatFields: null,
       });
     });
     expect(await screen.findByText("145 credits")).toBeInTheDocument();
@@ -248,6 +259,10 @@ describe("CreateVideoForm", () => {
       aspects: ["16:9"],
       voiceId: null,
       webSearch: "auto",
+      videoType: "educational-explainer",
+      media: "auto",
+      brand: "default",
+      formatFields: null,
     });
   });
 
@@ -288,6 +303,11 @@ describe("CreateVideoForm", () => {
           webSearch: "auto",
           pinnedSkillIds: [],
           showSourcesCard: false,
+          videoType: "educational-explainer",
+          formatFields: null,
+          media: "auto",
+          useBrand: true,
+          brandProfileId: null,
         },
       },
     });
@@ -474,6 +494,10 @@ describe("useJobEstimate", () => {
       aspects: ["16:9"],
       voiceId: null,
       webSearch: "auto",
+      videoType: null,
+      media: null,
+      brand: "default",
+      formatFields: null,
     });
   });
 });

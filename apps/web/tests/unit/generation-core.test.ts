@@ -13,6 +13,7 @@ import {
   mergeEvent,
   newerJob,
 } from "@/features/generation/job-cache";
+import { emptyFormatFieldsDraft } from "@/features/generation/schemas/format-fields.schema";
 import {
   buildCreateRequest,
   createJobFormSchema,
@@ -55,6 +56,11 @@ const validForm = {
   webSearch: "auto",
   pinnedSkills: [],
   showSourcesCard: false,
+  videoType: "educational-explainer",
+  fieldsKind: "none",
+  formatFields: emptyFormatFieldsDraft(),
+  brand: "default",
+  media: "auto",
 };
 
 describe("generation error mapping", () => {
@@ -158,12 +164,27 @@ describe("create form schema", () => {
       voiceId: null,
       webSearch: "auto",
     });
-    expect(signature).toBe("45|16:9,9:16||auto");
+    expect(signature).toBe(
+      estimateSignature({
+        durationSeconds: 45,
+        aspects: ["16:9", "9:16"],
+        voiceId: null,
+        webSearch: "auto",
+        videoType: null,
+        media: null,
+        brand: "default",
+        formatFields: null,
+      }),
+    );
     expect(decodeEstimateSignature(signature)).toEqual({
       durationSeconds: 45,
       aspects: ["16:9", "9:16"],
       voiceId: null,
       webSearch: "auto",
+      videoType: null,
+      media: null,
+      brand: "default",
+      formatFields: null,
     });
   });
 });

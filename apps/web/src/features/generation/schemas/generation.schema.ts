@@ -1,19 +1,29 @@
 import {
   zAspectName,
   zFeedbackTag,
+  zFieldsKind,
+  zFormatFields,
   zJobsCreateJobBody,
   zJobsEstimateJobBody,
   zJobsSubmitFeedbackBody,
+  zMediaOption,
   zSkillLayer,
   zWebSearchMode,
 } from "@motionile/api-contract";
 import { z } from "zod";
 
+import {
+  buildFormatFields,
+  draftKeyOf,
+  formatDraftIssues,
+  formatFieldsDraftSchema,
+} from "@/features/generation/schemas/format-fields.schema";
 import type {
   Aspect,
   EstimateInput,
   FeedbackTag,
   JobStatus,
+  MediaOption,
   PinnedSkillLayer,
   WebSearchMode,
 } from "@/features/generation/types/generation.types";
@@ -34,6 +44,11 @@ export const FEEDBACK_COMMENT_MAX_CHARS = 1000;
 export const FEEDBACK_TAGS_MAX = 8;
 export const FEEDBACK_RATING_MAX = 5;
 export const DEFAULT_WEB_SEARCH_MODE: WebSearchMode = "auto";
+export const DEFAULT_VIDEO_TYPE = "educational-explainer";
+export const DEFAULT_MEDIA_OPTION: MediaOption = "auto";
+export const BRAND_DEFAULT = "default";
+export const BRAND_NONE = "none";
+export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const ALL_ASPECTS = ["16:9", "9:16", "1:1"] as const satisfies readonly Aspect[];
 
 export const aspectChoices = [
@@ -44,15 +59,36 @@ export const aspectChoices = [
 
 export const pinnedLayerLimits = {
   style: 1,
+  format: 1,
   visual: 3,
   domain: 2,
 } as const satisfies Record<PinnedSkillLayer, number>;
 
 export const pinnedLayerLabels = {
   style: "Style",
+  format: "Video type",
   visual: "Visual",
   domain: "Domain",
 } as const satisfies Record<PinnedSkillLayer, string>;
+
+export const mediaChoices = [
+  {
+    value: "auto",
+    label: "Stock and generated images",
+    description:
+      "Licensed stock photos and clips where they fit, and generated illustrations where they help.",
+  },
+  {
+    value: "stock_only",
+    label: "Stock media only",
+    description: "Only licensed stock photos and clips. Stock media is free.",
+  },
+  {
+    value: "none",
+    label: "No images",
+    description: "Every scene is drawn with shapes, text and charts only.",
+  },
+] as const satisfies readonly { value: MediaOption; label: string; description: string }[];
 
 export const webSearchChoices = [
   {
@@ -119,8 +155,23 @@ export const createJobFormSchema = z
       .array(z.object({ id: z.uuid(), slug: z.string().min(1), layer: zSkillLayer }))
       .max(MAX_PINNED_SKILLS, "Pin at most 6 skills."),
     showSourcesCard: z.boolean(),
+    videoType: z.string().regex(SLUG_PATTERN, "Choose a video type."),
+    fieldsKind: zFieldsKind,
+    formatFields: formatFieldsDraftSchema,
+    brand: z.string().min(1),
+    media: zMediaOption,
   })
   .superRefine((values, context) => {
+    if (values.fieldsKind !== "none") {
+      const key = draftKeyOf[values.fieldsKind];
+      for (const issue of formatDraftIssues(values.fieldsKind, values.formatFields)) {
+        context.addIssue({
+          code: "custom",
+          path: ["formatFields", key, ...issue.path],
+          message: issue.message,
+        });
+      }
+    }
     if (values.topicId === null && values.query.length < QUERY_MIN_CHARS) {
       context.addIssue({
         code: "custom",
@@ -146,6 +197,15 @@ export const canShowSourcesCard = (
   values: Pick<CreateJobFormValues, "sourceIds" | "webSearch">,
 ): boolean => values.sourceIds.length > 0 || values.webSearch !== "off";
 
+export const brandRequestOptions = (
+  brand: string,
+): { useBrand: boolean; brandProfileId: string | null } => {
+  if (brand === BRAND_NONE) {
+    return { useBrand: false, brandProfileId: null };
+  }
+  return { useBrand: true, brandProfileId: brand === BRAND_DEFAULT ? null : z.uuid().parse(brand) };
+};
+
 export const buildCreateRequest = (values: CreateJobFormValues) =>
   zJobsCreateJobBody.parse({
     topicId: values.topicId,
@@ -163,31 +223,58 @@ export const buildCreateRequest = (values: CreateJobFormValues) =>
       webSearch: values.webSearch,
       pinnedSkillIds: values.pinnedSkills.map((skill) => skill.id),
       showSourcesCard: values.showSourcesCard && canShowSourcesCard(values),
+      videoType: values.videoType,
+      formatFields: buildFormatFields(values.fieldsKind, values.formatFields),
+      media: values.media,
+      ...brandRequestOptions(values.brand),
     },
   });
+
+const estimateInputSchema = z.object({
+  durationSeconds: z.number().int(),
+  aspects: z.array(zAspectName),
+  voiceId: z.string().nullable(),
+  webSearch: zWebSearchMode.nullable(),
+  videoType: z.string().nullable(),
+  media: zMediaOption.nullable(),
+  brand: z.string(),
+  formatFields: zFormatFields.nullable(),
+});
+
+type CompleteEstimateInput = z.output<typeof estimateInputSchema>;
+
+const completeEstimateInput = (input: EstimateInput): CompleteEstimateInput => ({
+  durationSeconds: input.durationSeconds,
+  aspects: input.aspects.toSorted(),
+  voiceId: input.voiceId,
+  webSearch: input.webSearch,
+  videoType: input.videoType ?? null,
+  media: input.media ?? null,
+  brand: input.brand ?? BRAND_DEFAULT,
+  formatFields: input.formatFields ?? null,
+});
 
 export const estimateSignature = (input: EstimateInput): string =>
-  `${String(input.durationSeconds)}|${input.aspects.toSorted().join(",")}|${input.voiceId ?? ""}|${input.webSearch ?? ""}`;
+  JSON.stringify(completeEstimateInput(input));
 
-export const decodeEstimateSignature = (signature: string): EstimateInput => {
-  const [seconds = "", aspects = "", voice = "", webSearch = ""] = signature.split("|");
-  return {
-    durationSeconds: Number(seconds),
-    aspects: z.array(zAspectName).parse(aspects.split(",")),
-    voiceId: voice === "" ? null : voice,
-    webSearch: webSearch === "" ? null : zWebSearchMode.parse(webSearch),
-  };
-};
+export const decodeEstimateSignature = (signature: string): EstimateInput =>
+  estimateInputSchema.parse(JSON.parse(signature));
 
-export const buildEstimateRequest = (input: EstimateInput) =>
-  zJobsEstimateJobBody.parse({
+export const buildEstimateRequest = (input: EstimateInput) => {
+  const complete = completeEstimateInput(input);
+  return zJobsEstimateJobBody.parse({
     options: {
-      durationSeconds: input.durationSeconds,
+      durationSeconds: complete.durationSeconds,
       aspects: input.aspects,
-      voiceId: input.voiceId,
-      webSearch: input.webSearch,
+      voiceId: complete.voiceId,
+      webSearch: complete.webSearch,
+      ...(complete.videoType === null ? {} : { videoType: complete.videoType }),
+      ...(complete.media === null ? {} : { media: complete.media }),
+      ...(complete.formatFields === null ? {} : { formatFields: complete.formatFields }),
+      ...brandRequestOptions(complete.brand),
     },
   });
+};
 
 export const feedbackFormSchema = z.object({
   rating: z

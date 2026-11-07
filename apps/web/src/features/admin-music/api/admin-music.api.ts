@@ -15,7 +15,9 @@ const BASE = "/v1/admin/music";
 
 const pathId = (value: string): string => z.uuid().parse(value);
 
-const uploadMetadataSchema = contract.zBodyAdminMusicUploadMusicTrack.omit({ file: true });
+const uploadMetadataSchema = contract.zBodyAdminMusicUploadMusicTrack
+  .omit({ file: true })
+  .extend({ licenseUrl: contract.zMotionileModulesMediaSchemasHttpsUrl });
 
 export const listMusicTracks = async (filters: MusicFilters, cursor?: string) =>
   contract.zAdminMusicListMusicTracksResponse.parse(

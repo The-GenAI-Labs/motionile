@@ -15,7 +15,10 @@ import {
   useSkillFilterState,
 } from "@/features/admin-skills/hooks/use-skill-filters";
 import { adminSkillsPaths } from "@/features/admin-skills/paths";
-import { checksumPrefix } from "@/features/admin-skills/schemas/admin-skills.schema";
+import {
+  checksumPrefix,
+  skillLayerLabels,
+} from "@/features/admin-skills/schemas/admin-skills.schema";
 import type { SystemSkill } from "@/features/admin-skills/types/admin-skills.types";
 import { flattenCursorPages } from "@/lib/api/pagination";
 import { formatCredits, formatDate } from "@/lib/utils/format";
@@ -41,7 +44,11 @@ const columns = [
   column.display({
     id: "layer",
     header: "Layer",
-    cell: ({ row }) => <Badge variant="outline">{row.original.layer}</Badge>,
+    cell: ({ row }) => (
+      <Badge variant={row.original.layer === "format" ? "secondary" : "outline"}>
+        {skillLayerLabels[row.original.layer]}
+      </Badge>
+    ),
   }),
   column.display({
     id: "version",
@@ -87,7 +94,7 @@ export function SkillsTable() {
           id="skill-layer"
           label="Layer"
           value={state.layer ?? ""}
-          options={optionsFromValues(zSkillLayer.options)}
+          options={optionsFromValues(zSkillLayer.options, skillLayerLabels)}
           onChange={(value) => {
             const layer = zSkillLayer.safeParse(value);
             void setState({ layer: layer.success ? layer.data : null });

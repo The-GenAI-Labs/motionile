@@ -52,7 +52,7 @@ type PronunciationList = Annotated[list[Pronunciation], Field(max_length=MAX_PRO
 type SampleText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_PREVIEW_SAMPLE_CHARS)
 ]
-type HttpsUrl = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000, pattern=r"^https://\S+$")]
+type BrandHttpsUrl = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000, pattern=r"^https://\S+$")]
 type LicenseName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 type ReservedFontName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 type SyncStatus = Literal["none", "pending", "synced", "failed"]
@@ -238,7 +238,7 @@ class BrandFontUpdateRequest(StrictModel):
     sort_order: Annotated[int, Field(ge=0, le=32767)] | None = None
     category: FontCategory | None = None
     license_name: LicenseName | None = None
-    license_url: HttpsUrl | None = None
+    license_url: BrandHttpsUrl | None = None
     reserved_font_name: ReservedFontName | None = None
 
     @model_validator(mode="after")

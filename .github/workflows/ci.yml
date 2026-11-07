@@ -214,12 +214,45 @@ jobs:
           render: "true"
       - name: pytest integration
         env:
-          PYTEST_ADDOPTS: --ignore=tests/integration/pipeline --ignore=tests/integration/publishing --ignore=tests/integration/safety -v --durations=30
-        run: pnpm run test:integration --log-order=stream
+          PYTEST_ADDOPTS: --ignore=tests/integration/pipeline --ignore=tests/integration/publishing --ignore=tests/integration/safety --ignore=tests/integration/engine --ignore=tests/integration/evals --ignore=tests/integration/knowledge --ignore=tests/integration/memory --ignore=tests/integration/skills -v --durations=30
+        run: |
+          ( while sleep 60; do echo "resources $(free -m | awk 'NR==2 {print $3 "/" $2 " MiB used"}') $(ps -eo rss=,comm= --sort=-rss | head -5 | awk '{printf "%s:%d MiB ", $2, $1 / 1024}')"; done ) &
+          monitor=$!
+          trap 'kill "$monitor"' EXIT
+          pnpm run test:integration --log-order=stream
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: integration-coverage
+          path: apps/server/coverage/
+          if-no-files-found: warn
+          retention-days: 14
+
+  integration-context:
+    name: integration-context
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          render: "true"
+      - name: pytest integration
+        env:
+          PYTEST_ADDOPTS: tests/integration/engine tests/integration/evals tests/integration/knowledge tests/integration/memory tests/integration/skills -v --durations=30
+        run: |
+          ( while sleep 60; do echo "resources $(free -m | awk 'NR==2 {print $3 "/" $2 " MiB used"}') $(ps -eo rss=,comm= --sort=-rss | head -5 | awk '{printf "%s:%d MiB ", $2, $1 / 1024}')"; done ) &
+          monitor=$!
+          trap 'kill "$monitor"' EXIT
+          pnpm run test:integration --log-order=stream
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: integration-context-coverage
           path: apps/server/coverage/
           if-no-files-found: warn
           retention-days: 14
@@ -678,6 +711,7 @@ jobs:
         typecheck,
         unit,
         integration,
+        integration-context,
         integration-pipeline,
         integration-publishing,
         integration-safety,

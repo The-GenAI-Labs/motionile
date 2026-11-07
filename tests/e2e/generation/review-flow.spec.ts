@@ -102,8 +102,10 @@ test("a creator edits, reorders and fixes the storyboard, then approves it and g
   await expect(editor.getByRole("button", { name: "Save changes" })).toBeDisabled();
   await expect(editor.getByRole("list", { name: "Problems with scene 1" })).toHaveCount(0);
   await expect(editor.getByRole("alert")).toHaveCount(0);
+  await expect
+    .poll(async () => (await creator.storyboardView(jobId)).version)
+    .toBe(original.version + 1);
   const saved = await creator.storyboardView(jobId);
-  expect(saved.version).toBe(original.version + 1);
   expect(saved.approved).toBe(false);
   expect(saved.content.scenes.map((scene) => scene.id)).toEqual([second.id, first.id]);
   expect(saved.content.scenes.map((scene) => scene.narration)).toEqual([

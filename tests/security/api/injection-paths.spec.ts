@@ -230,6 +230,7 @@ let creators: Creator[];
 let editor: Creator;
 let editorJob: Job;
 let mcp: McpClient;
+let mcpOwner: Creator;
 
 function creatorFor(index: number): Creator {
   const creator = creators[Math.floor(index / PER_CREATOR_JOB_ATTEMPTS) % creators.length];
@@ -283,9 +284,8 @@ test.beforeAll(async ({ playwright }) => {
   creators = await Promise.all(Array.from({ length: needed }, () => Creator.funded(request)));
   editor = await Creator.funded(request);
   editorJob = await editor.awaitingApproval();
-  const first = creators[0];
-  if (first === undefined) throw new Error("No creator was created");
-  mcp = new McpClient(request, (await createApiKey(first.session, MCP_SCOPES)).key);
+  mcpOwner = await Creator.funded(request);
+  mcp = new McpClient(request, (await createApiKey(mcpOwner.session, MCP_SCOPES)).key);
 });
 
 test.afterAll(async () => {
@@ -464,7 +464,7 @@ test("a knowledge document made only of instructions fails without a usable pass
 });
 
 test("an MCP create_video query scored as an injection is refused before anything is priced or reserved", async () => {
-  const owner = creatorFor(0);
+  const owner = mcpOwner;
   const before = await owner.session.wallet();
   const jobsBefore = await jobIds(owner);
 
@@ -482,7 +482,7 @@ test("an MCP create_video query scored as an injection is refused before anythin
 });
 
 test("an MCP create_video with an encoded instruction in its promo fields is refused", async () => {
-  const owner = creatorFor(0);
+  const owner = mcpOwner;
   const jobsBefore = await jobIds(owner);
 
   const failure = await mcp.failure("create_video", {
@@ -498,7 +498,7 @@ test("an MCP create_video with an encoded instruction in its promo fields is ref
 });
 
 test("MCP revision, regeneration, caption and memory instructions are screened before the tool runs", async () => {
-  const owner = creatorFor(0);
+  const owner = mcpOwner;
   const memoriesBefore = await owner.session.json<{ items: MemoryRecord[] }>(
     await owner.call("GET", "/v1/memory?limit=50"),
     200,

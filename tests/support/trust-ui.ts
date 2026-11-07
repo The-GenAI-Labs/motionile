@@ -32,7 +32,7 @@ export async function resolveReviewInAdmin(
 ): Promise<void> {
   await page.goto(`/admin/safety/reviews/${reviewId}`);
   await page.getByRole("button", { name: outcome, exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: `${outcome} this content?` });
+  const dialog = page.getByRole("alertdialog", { name: `${outcome} this content?` });
   await dialog.getByLabel("Notes (optional)", { exact: true }).fill(notes);
   await dialog.getByRole("button", { name: outcome, exact: true }).click();
   await expect(dialog).toBeHidden({ timeout: 30000 });

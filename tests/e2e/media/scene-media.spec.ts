@@ -85,6 +85,7 @@ test("a creator replaces one scene image from stock and another with an upload, 
     timeout: PAGE_STEP_TIMEOUT_MS,
   });
   const editor = storyboardEditor(page);
+  const opened = await creator.storyboardView(job.id);
   await expect(mediaCard(editor, STOCK_CARD)).toContainText("Motionile chooses an image");
 
   const attribution = await chooseStockPhoto(page, editor, STOCK_CARD, "forest lake");
@@ -96,6 +97,9 @@ test("a creator replaces one scene image from stock and another with an upload, 
   await expect(editor.getByRole("button", { name: "Save changes" })).toBeDisabled({
     timeout: 30000,
   });
+  await expect
+    .poll(async () => (await creator.storyboardView(job.id)).version, { timeout: 30000 })
+    .toBe(opened.version + 1);
   const saved = storyboardV3(await creator.storyboardView(job.id));
   const requests = saved.scenes.flatMap((scene) => scene.mediaRequests ?? []);
   expect(requests.find((item) => item.id === STOCK_REQUEST)?.selection.kind).toBe("stock");

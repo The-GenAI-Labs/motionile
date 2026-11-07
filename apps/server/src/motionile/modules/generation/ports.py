@@ -10,7 +10,7 @@ from motionile.engine.ai.guardrails import GuardResult
 from motionile.engine.ai.job_options import WebSearchMode
 from motionile.engine.render.models import ValidationReport
 from motionile.modules.catalog import TopicBrief
-from motionile.modules.media import CompositionCheckRequest
+from motionile.modules.media import CompositionCheckRequest, MediaCreditView
 from motionile.modules.platform import SettingValue
 from motionile.modules.skills import PinValidation
 
@@ -19,6 +19,10 @@ class ResumeKind(StrEnum):
     APPROVE = "approve"
     REGENERATE = "regenerate"
     RELEASE = "release"
+
+
+class MediaCreditSource(Protocol):
+    async def media_credits(self, session: AsyncSession, user_id: UUID, job_id: UUID) -> list[MediaCreditView]: ...
 
 
 type RunDispatch = Callable[[AsyncSession, UUID], None]

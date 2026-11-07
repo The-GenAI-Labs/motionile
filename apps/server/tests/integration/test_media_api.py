@@ -168,6 +168,28 @@ async def test_the_music_attribution_is_part_of_the_rendition(media_api: MediaAp
     }
 
 
+async def test_renditions_report_their_content_credentials_status_only(media_api: MediaApi) -> None:
+    render_id = await media_api.seed_render(media_api.primary_id, aspects=("16:9", "9:16"))
+    manifest_digest = bytes(range(32))
+    async with media_api.database.transaction() as session:
+        await session.execute(
+            text(
+                "UPDATE renditions SET c2pa_status = 'verified', c2pa_trust = 'untrusted', "
+                "c2pa_manifest_sha256 = :digest, c2pa_signed_at = now() "
+                "WHERE render_id = :render AND aspect = '16:9'"
+            ),
+            {"digest": manifest_digest, "render": render_id},
+        )
+
+    response = await media_api.primary.get(f"/v1/renders/{render_id}/renditions")
+
+    assert response.status_code == 200, response.text
+    signed, unsigned = response.json()["items"]
+    assert signed["contentCredentials"] == {"status": "verified", "trust": "untrusted"}
+    assert unsigned["contentCredentials"] == {"status": "unsigned", "trust": None}
+    assert manifest_digest.hex() not in response.text
+
+
 async def media_api_track(media_api: MediaApi) -> UUID:
     track_id = new_id()
     audio_id = new_id()

@@ -1,6 +1,7 @@
 import re
+from collections.abc import Mapping
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
 from pydantic import AfterValidator, Field, StringConstraints, model_validator
@@ -46,6 +47,32 @@ class MusicAttributionView(ResponseModel):
     attribution_text: str | None = None
 
 
+type ContentCredentialsStatus = Literal["unsigned", "verified", "failed"]
+type ContentCredentialsTrust = Literal["trusted", "untrusted"]
+
+CREDENTIAL_STATUSES: Final[Mapping[str, ContentCredentialsStatus]] = {
+    "unsigned": "unsigned",
+    "verified": "verified",
+    "failed": "failed",
+}
+CREDENTIAL_TRUST: Final[Mapping[str, ContentCredentialsTrust]] = {"trusted": "trusted", "untrusted": "untrusted"}
+
+
+class ContentCredentialsView(ResponseModel):
+    status: ContentCredentialsStatus = Field(
+        description="Whether the rendition carries verified C2PA Content Credentials"
+    )
+    trust: ContentCredentialsTrust | None = Field(
+        description="Whether the signing certificate chains to a trusted root; null unless verified"
+    )
+
+
+def content_credentials_view(status: str | None, trust: str | None) -> ContentCredentialsView:
+    resolved = CREDENTIAL_STATUSES.get(status or "", "unsigned")
+    resolved_trust = CREDENTIAL_TRUST.get(trust or "") if resolved == "verified" else None
+    return ContentCredentialsView(status=resolved, trust=resolved_trust)
+
+
 class RenditionView(ResponseModel):
     id: UUID
     aspect: Aspect
@@ -60,6 +87,7 @@ class RenditionView(ResponseModel):
     subtitles_url: str | None = None
     subtitles_srt_url: str | None = None
     attribution: MusicAttributionView | None = None
+    content_credentials: ContentCredentialsView
 
 
 class RenditionListView(ResponseModel):

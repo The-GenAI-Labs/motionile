@@ -23,7 +23,13 @@ from motionile.modules.media.render_commands import RenderCommands
 from motionile.modules.media.render_options import RenderOptions, ResolvedVoice, SceneScript, UploadNarration
 from motionile.modules.media.render_view import music_track_id, render_view
 from motionile.modules.media.repository import RenderStore, SqlRenderRepository
-from motionile.modules.media.schemas import MusicAttributionView, MusicTrackView, RenderView, RenditionView
+from motionile.modules.media.schemas import (
+    MusicAttributionView,
+    MusicTrackView,
+    RenderView,
+    RenditionView,
+    content_credentials_view,
+)
 
 type RenderStoreFactory = Callable[[AsyncSession], RenderStore]
 
@@ -322,4 +328,5 @@ class MediaService:
             subtitles_url=subtitles_url,
             subtitles_srt_url=subtitles_srt_url,
             attribution=attribution,
+            content_credentials=content_credentials_view(rendition.c2pa_status, rendition.c2pa_trust),
         )

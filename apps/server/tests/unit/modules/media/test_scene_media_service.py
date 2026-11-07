@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from PIL import Image
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.unit.engine.media.support import media_request, verdict, webp_frame
 from tests.unit.modules.media.scene_media_support import (
     JOB_ID,
@@ -50,6 +51,7 @@ from motionile.modules.media.scene_media_service import (
     SceneUploadService,
     StockSearchService,
     SwitchSource,
+    media_credit_of,
     sniff_image_type,
 )
 from motionile.modules.safety import ContentBlockedError, ImageUploadsUnavailableError, SafetyService
@@ -257,6 +259,66 @@ async def test_job_media_lists_credits_previews_and_ready_assets() -> None:
     assert (second.kind, second.ai_generated) == ("sequence", True)
     assert {reference.asset_id for reference in references} == {stock.asset_id, generated.asset_id}
     assert (counts.photographic_generated_images, counts.generated_clips) == (0, 1)
+
+
+async def test_media_credits_list_stock_and_generated_media_once_each_for_the_owner_only() -> None:
+    repository = owned()
+    authored = STOCK.model_copy(update={"author_name": "A", "author_url": "https://www.pexels.com/@a"})
+    upload = AssetProvenance(source=MediaSource.USER_UPLOAD, rights_attested_at=NOW)
+    first_stock = seeded_image(repository, authored)
+    second_stock = seeded_image(repository, authored)
+    generated = seeded_sequence(repository, GENERATED)
+    uploaded = seeded_image(repository, upload)
+    resolver = ScriptedResolver(
+        [
+            resolved(first_stock, authored),
+            resolved(second_stock, authored),
+            resolved(generated, GENERATED),
+            resolved(uploaded, upload),
+        ]
+    )
+    scene_media = service(repository)
+    requests = [media_request(role="photo", request_id=f"m{index}") for index in range(1, 5)]
+    await scene_media.resolve_scene(SCOPE, requests, JOB, cast("MediaResolver", resolver))
+    session = cast("AsyncSession", object())
+
+    listed = await scene_media.media_credits(session, USER_ID, JOB_ID)
+
+    assert [credit.model_dump(mode="json", by_alias=True) for credit in listed] == [
+        {
+            "provider": "pexels",
+            "generated": False,
+            "authorName": "A",
+            "authorUrl": "https://www.pexels.com/@a",
+            "pageUrl": "https://www.pexels.com/photo/42/",
+            "licenseName": "Pexels License (Terms 2026-10-20)",
+            "licenseUrl": "https://www.pexels.com/license/",
+        },
+        {
+            "provider": "openai",
+            "generated": True,
+            "authorName": None,
+            "authorUrl": None,
+            "pageUrl": None,
+            "licenseName": None,
+            "licenseUrl": None,
+        },
+    ]
+    serialized = "".join(credit.model_dump_json() for credit in listed)
+    assert "media/u/" not in serialized
+    assert "private/u/" not in serialized
+    assert GENERATED.prompt_sha256 is not None
+    assert GENERATED.prompt_sha256 not in serialized
+    assert await scene_media.media_credits(session, OTHER_ID, JOB_ID) == []
+
+
+def test_media_credits_drop_links_that_are_not_https() -> None:
+    credit = media_credit_of(STOCK.model_copy(update={"author_url": "http://insecure.example/a"}))
+
+    assert credit is not None
+    assert credit.author_url is None
+    assert credit.page_url == "https://www.pexels.com/photo/42/"
+    assert media_credit_of(AssetProvenance(source=MediaSource.USER_UPLOAD, rights_attested_at=NOW)) is None
 
 
 async def test_generated_image_counts_and_resets_are_owner_scoped() -> None:

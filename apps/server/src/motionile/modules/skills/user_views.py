@@ -1,6 +1,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from motionile.engine.ai.formats import format_base_of
 from motionile.engine.ai.ports import SkillLayer
 from motionile.modules.skills.domain import checksum_prefix
 from motionile.modules.skills.user_domain import ScanStatus, SkillStatus
@@ -69,6 +70,7 @@ def version_detail(
         body=row.body,
         files=[file_view(item) for item in files],
         override_reason=row.override_reason,
+        format_base=format_base_of(row.frontmatter) if row.layer == SkillLayer.FORMAT.value else None,
     )
 
 

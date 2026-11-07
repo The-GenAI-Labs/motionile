@@ -1,12 +1,13 @@
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from pydantic import Field, StringConstraints
 
 from motionile.core.schemas import ResponseModel, StrictModel
 from motionile.engine.ai.job_options import AspectName
-from motionile.engine.ai.storyboard_v3 import MediaRole, StockId, StockProviderName
+from motionile.engine.ai.storyboard import MAX_SCENES
+from motionile.engine.ai.storyboard_v3 import MAX_MEDIA_REQUESTS_PER_SCENE, MediaRole, StockId, StockProviderName
 from motionile.engine.media.types import SceneAssetKind, StockKind
 
 type StockOrientationParam = Literal["landscape", "portrait", "square"]
@@ -14,6 +15,8 @@ type SceneMediaStatus = Literal["pending", "ready", "fallback", "removed"]
 type SceneMediaSource = Literal["generated", "stock", "user_upload"]
 type MediaUsageKind = Literal["generated_image", "stock_search"]
 type StockSearchText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+
+MAX_MEDIA_CREDITS: Final = MAX_SCENES * MAX_MEDIA_REQUESTS_PER_SCENE
 
 
 class StockSearchQuery(StrictModel):
@@ -79,6 +82,19 @@ class SceneMediaCredit(ResponseModel):
     page_url: str | None = None
     license_name: str | None = None
     license_url: str | None = None
+
+
+class MediaCreditView(ResponseModel):
+    provider: str
+    generated: bool = Field(description="True for AI-generated scene media, which has no author or licence")
+    author_name: str | None
+    author_url: str | None = Field(description="An https URL or null")
+    page_url: str | None = Field(description="An https URL or null")
+    license_name: str | None
+    license_url: str | None = Field(description="An https URL or null")
+
+
+type MediaCreditList = Annotated[list[MediaCreditView], Field(max_length=MAX_MEDIA_CREDITS)]
 
 
 class SceneMediaView(ResponseModel):

@@ -6,7 +6,8 @@ from pydantic import StringConstraints
 
 from motionile.core.schemas import CursorPage, PageQuery, ResponseModel
 from motionile.engine.ai.job_options import AspectName
-from motionile.modules.media import RenditionView
+from motionile.engine.provenance import AiDisclosure
+from motionile.modules.media import MediaCreditList, RenditionView
 
 MAX_SEARCH_CHARS = 100
 
@@ -28,6 +29,8 @@ class LibraryItem(ResponseModel):
     fallback_scene_ids: list[str]
     renditions: list[RenditionView]
     share_slug: str | None
+    ai_disclosure: AiDisclosure | None
+    media_credits: MediaCreditList
     created_at: datetime
     completed_at: datetime | None
 

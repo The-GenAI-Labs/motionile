@@ -14,6 +14,8 @@ from motionile.modules.generation.library_repository import (
     SqlLibraryRepository,
 )
 from motionile.modules.generation.library_schemas import LibraryItem
+from motionile.modules.generation.ports import MediaCreditSource
+from motionile.modules.generation.views import disclosure_of
 from motionile.modules.media import RenderNotFoundError, RenditionView
 
 type LibraryStoreFactory = Callable[[AsyncSession], LibraryStore]
@@ -41,8 +43,14 @@ class LibraryMedia(Protocol):
 
 
 class LibraryService:
-    def __init__(self, media: LibraryMedia, store_factory: LibraryStoreFactory = SqlLibraryRepository) -> None:
+    def __init__(
+        self,
+        media: LibraryMedia,
+        media_credits: MediaCreditSource,
+        store_factory: LibraryStoreFactory = SqlLibraryRepository,
+    ) -> None:
         self._media = media
+        self._credits = media_credits
         self._store_factory = store_factory
 
     async def page(
@@ -70,6 +78,8 @@ class LibraryService:
             fallback_scene_ids=fallbacks,
             renditions=renditions,
             share_slug=row.share_slug,
+            ai_disclosure=disclosure_of(job),
+            media_credits=await self._credits.media_credits(session, user_id, job.id),
             created_at=job.created_at,
             completed_at=job.completed_at,
         )

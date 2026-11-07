@@ -22,7 +22,15 @@ from motionile.modules.generation.models import Job, ShareLink
 from motionile.modules.generation.share_schemas import ShareCreateRequest
 from motionile.modules.generation.share_service import ShareService, pick_rendition
 from motionile.modules.generation.slugs import SLUG_PATTERN, UNKNOWN_SLUG, is_valid_slug, lookup_slug, new_slug
-from motionile.modules.media import Aspect, MusicAttributionView, RenditionStatus, RenditionView, SignedRendition
+from motionile.modules.media import (
+    Aspect,
+    ContentCredentialsView,
+    MediaCreditView,
+    MusicAttributionView,
+    RenditionStatus,
+    RenditionView,
+    SignedRendition,
+)
 
 NOW = datetime(2026, 10, 25, 12, 0, tzinfo=UTC)
 TTL = timedelta(minutes=15)
@@ -39,6 +47,7 @@ def rendition(aspect: Aspect = Aspect.LANDSCAPE, status: RenditionStatus = Rendi
         status=status,
         burned_in_subtitles=False,
         url="https://cdn.example/owner-cookie-url.mp4",
+        content_credentials=ContentCredentialsView(status="unsigned", trust=None),
     )
 
 
@@ -158,6 +167,17 @@ class FakeShareStore:
         return True
 
 
+class FakeCredits:
+    def __init__(self) -> None:
+        self.credits: dict[tuple[UUID, UUID], list[MediaCreditView]] = {}
+        self.asked: list[tuple[UUID, UUID]] = []
+
+    async def media_credits(self, session: AsyncSession, user_id: UUID, job_id: UUID) -> list[MediaCreditView]:
+        del session
+        self.asked.append((user_id, job_id))
+        return self.credits.get((user_id, job_id), [])
+
+
 class FakeViews:
     def __init__(self) -> None:
         self.seen: set[tuple[str, str]] = set()
@@ -179,12 +199,14 @@ class Fixture:
         self.renditions = [rendition(Aspect.LANDSCAPE), rendition(Aspect.PORTRAIT)]
         self.media = FakeMedia(self.renditions)
         self.views = FakeViews()
+        self.credits = FakeCredits()
         queue = list(slugs or [])
         self.job = self.world.add_job(self.owner, status="completed", render_id=new_id(), query="How does TCP work?")
         self.service = ShareService(
             self.media,
             self.clock,
             self.views,
+            media_credits=self.credits,
             web_origin=ORIGIN + "/",
             playback_ttl=TTL,
             store_factory=lambda _session: self.store,
@@ -427,6 +449,72 @@ async def test_the_page_carries_the_upload_date_and_the_music_credit(fixture: Fi
 
     assert page.music_attribution == "Slow Morning (CC BY 4.0)"
     assert page.uploaded_at == (fixture.job.completed_at or NOW)
+
+
+STOCK_CREDIT = MediaCreditView(
+    provider="pexels",
+    generated=False,
+    author_name="Ada Photographer",
+    author_url="https://www.pexels.com/@ada",
+    page_url="https://www.pexels.com/photo/123/",
+    license_name="Pexels License",
+    license_url="https://www.pexels.com/license/",
+)
+GENERATED_CREDIT = MediaCreditView(
+    provider="openai",
+    generated=True,
+    author_name=None,
+    author_url=None,
+    page_url=None,
+    license_name=None,
+    license_url=None,
+)
+
+
+async def test_the_page_carries_the_owners_media_credits_and_reads_a_legacy_disclosure_as_ai_assisted(
+    fixture: Fixture,
+) -> None:
+    view = await fixture.service.create(fixture.session, fixture.owner, fixture.job.id, fixture.request())
+    fixture.credits.credits[(fixture.owner, fixture.job.id)] = [STOCK_CREDIT, GENERATED_CREDIT]
+
+    page = await fixture.service.view(fixture.session, view.slug, "viewer-1")
+
+    assert page.ai_disclosure == "ai_assisted"
+    assert page.media_credits == [STOCK_CREDIT, GENERATED_CREDIT]
+    assert fixture.credits.asked == [(fixture.owner, fixture.job.id)]
+    wire = page.model_dump(mode="json", by_alias=True)
+    assert wire["aiDisclosure"] == "ai_assisted"
+    assert wire["mediaCredits"][0] == {
+        "provider": "pexels",
+        "generated": False,
+        "authorName": "Ada Photographer",
+        "authorUrl": "https://www.pexels.com/@ada",
+        "pageUrl": "https://www.pexels.com/photo/123/",
+        "licenseName": "Pexels License",
+        "licenseUrl": "https://www.pexels.com/license/",
+    }
+    assert str(fixture.owner) not in page.model_dump_json(by_alias=True)
+
+
+async def test_the_page_reports_realistic_synthetic_media(fixture: Fixture) -> None:
+    view = await fixture.service.create(fixture.session, fixture.owner, fixture.job.id, fixture.request())
+    fixture.job.ai_disclosure = "realistic_synthetic"
+
+    page = await fixture.service.view(fixture.session, view.slug, "viewer-1")
+
+    assert page.ai_disclosure == "realistic_synthetic"
+    assert page.media_credits == []
+
+
+async def test_a_blocked_link_never_reveals_its_media_credits(fixture: Fixture) -> None:
+    view = await fixture.service.create(fixture.session, fixture.owner, fixture.job.id, fixture.request())
+    fixture.credits.credits[(fixture.owner, fixture.job.id)] = [STOCK_CREDIT]
+    await fixture.service.block(fixture.session, fixture.store.links[0].id, None, "Copyright")
+
+    with pytest.raises(ShareNotFoundError):
+        await fixture.service.view(fixture.session, view.slug, "viewer-1")
+
+    assert fixture.credits.asked == []
 
 
 async def test_a_view_that_asks_not_to_be_counted_leaves_the_counter_alone(fixture: Fixture) -> None:

@@ -62,8 +62,10 @@ from motionile.modules.media.scene_media_repository import (
     SqlSceneMediaRepository,
 )
 from motionile.modules.media.scene_media_schemas import (
+    MAX_MEDIA_CREDITS,
     AttributionLinkView,
     JobMediaView,
+    MediaCreditView,
     MediaUsageRow,
     MediaUsageView,
     SceneMediaCredit,
@@ -90,6 +92,7 @@ UPLOAD_REQUEST_ID: Final = "upload"
 PROCESSING_TIMEOUT_SECONDS: Final = 30.0
 UNKNOWN_MEDIA_TYPE: Final = "application/octet-stream"
 MAX_CLIP_SECONDS_KEY: Final = "media.max_clip_seconds"
+HTTPS_PREFIX: Final = "https://"
 PNG_MAGIC: Final = b"\x89PNG\r\n\x1a\n"
 JPEG_MAGIC: Final = b"\xff\xd8\xff"
 RIFF_MAGIC: Final = b"RIFF"
@@ -224,6 +227,50 @@ def credit_of(provenance: AssetProvenance) -> SceneMediaCredit:
     )
 
 
+def https_only(value: str | None) -> str | None:
+    return value if value is not None and value.startswith(HTTPS_PREFIX) else None
+
+
+def media_credit_of(provenance: AssetProvenance) -> MediaCreditView | None:
+    if provenance.provider is None:
+        return None
+    if provenance.source is MediaSource.GENERATED:
+        return MediaCreditView(
+            provider=provenance.provider,
+            generated=True,
+            author_name=None,
+            author_url=None,
+            page_url=None,
+            license_name=None,
+            license_url=None,
+        )
+    if provenance.source is not MediaSource.STOCK:
+        return None
+    return MediaCreditView(
+        provider=provenance.provider,
+        generated=False,
+        author_name=provenance.author_name,
+        author_url=https_only(provenance.author_url),
+        page_url=https_only(provenance.page_url),
+        license_name=provenance.license_name,
+        license_url=https_only(provenance.license_url),
+    )
+
+
+def media_credits_from(records: Sequence[JobMediaRecord], assets: Mapping[UUID, Asset]) -> list[MediaCreditView]:
+    found: list[MediaCreditView] = []
+    for item in records:
+        record = item.media
+        main_id = record.sequence_asset_id or record.asset_id
+        if not record.ready or main_id is None or main_id not in assets:
+            continue
+        provenance = provenance_from(assets[main_id])
+        credit = media_credit_of(provenance) if provenance is not None else None
+        if credit is not None:
+            found.append(credit)
+    return list(dict.fromkeys(found))[:MAX_MEDIA_CREDITS]
+
+
 def attribution_links(providers: Sequence[StockProviderName]) -> list[AttributionLinkView]:
     return [
         AttributionLinkView(provider=link.provider, text=link.text, url=link.url)
@@ -342,10 +389,18 @@ class SceneMediaService:
             repository = self._repository(session)
             if not await repository.job_owned(user_id, job_id):
                 raise JobMediaNotFoundError
-            records = await repository.job_records(user_id, job_id)
-            wanted = [asset_id for item in records for asset_id in record_asset_ids(item.media)]
-            assets = await repository.assets(user_id, wanted)
-        return records, assets
+            return await self._records_with_assets(repository, user_id, job_id)
+
+    async def _records_with_assets(
+        self, repository: SceneMediaRepository, user_id: UUID, job_id: UUID
+    ) -> tuple[list[JobMediaRecord], dict[UUID, Asset]]:
+        records = await repository.job_records(user_id, job_id)
+        wanted = [asset_id for item in records for asset_id in record_asset_ids(item.media)]
+        return records, await repository.assets(user_id, wanted)
+
+    async def media_credits(self, session: AsyncSession, user_id: UUID, job_id: UUID) -> list[MediaCreditView]:
+        records, assets = await self._records_with_assets(self._repository(session), user_id, job_id)
+        return media_credits_from(records, assets)
 
     async def ready_assets(self, user_id: UUID, job_id: UUID) -> list[SceneAssetRef]:
         records, assets = await self._job_records(user_id, job_id)

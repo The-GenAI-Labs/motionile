@@ -147,6 +147,19 @@ async def test_a_format_draft_carries_its_base(harness: UserHarness) -> None:
     assert version.frontmatter["metadata"]["format"] == {"base": base}
 
 
+async def test_the_version_detail_returns_the_format_base_only_for_format_skills(harness: UserHarness) -> None:
+    base = FORMAT_SLUGS[1]
+    format_id = await harness.create(draft("launch-format", layer="format", format_base=base))
+    visual_id = await harness.create(draft("pacing"))
+
+    format_detail = await harness.service.version(USER, format_id, 1)
+    visual_detail = await harness.service.version(USER, visual_id, 1)
+
+    assert format_detail.format_base == base
+    assert format_detail.model_dump(mode="json", by_alias=True)["formatBase"] == base
+    assert visual_detail.format_base is None
+
+
 def test_the_layer_message_names_the_format_layer() -> None:
     skill = SKILL_MD.replace("layer: visual", "layer: nonsense")
 

@@ -156,6 +156,7 @@ from motionile.modules.media.render_options import (
 )
 from motionile.modules.media.router import media_router, renders_router
 from motionile.modules.media.scene_media_router import scene_media_router
+from motionile.modules.media.scene_media_schemas import MediaCreditList, MediaCreditView
 from motionile.modules.media.scene_media_service import (
     MediaDisclosureCounts,
     SceneMediaOutcome,
@@ -166,6 +167,7 @@ from motionile.modules.media.scene_media_service import (
 )
 from motionile.modules.media.scene_upload import scene_upload_router
 from motionile.modules.media.schemas import (
+    ContentCredentialsView,
     MediaSessionView,
     MusicAttributionView,
     MusicTrackPage,
@@ -209,6 +211,7 @@ __all__ = [
     "CompositionCheckResult",
     "CompositionCheckService",
     "CompositionTooLargeError",
+    "ContentCredentialsView",
     "DeliveryCookie",
     "FakeConsentTranscripts",
     "FormLimits",
@@ -217,6 +220,8 @@ __all__ = [
     "GoldenNotFoundError",
     "InvalidRenderTransitionError",
     "JobImageAllowance",
+    "MediaCreditList",
+    "MediaCreditView",
     "MediaDelivery",
     "MediaDeliveryDep",
     "MediaDeliveryMisconfiguredError",

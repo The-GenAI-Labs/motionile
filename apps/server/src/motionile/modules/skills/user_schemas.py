@@ -112,6 +112,9 @@ class UserSkillVersionDetailView(UserSkillVersionView):
     body: str
     files: list[FileView]
     override_reason: str | None
+    format_base: str | None = Field(
+        description="The built-in format slug a format skill extends; null for other layers"
+    )
 
 
 class UserSkillView(ResponseModel):

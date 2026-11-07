@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
 import { loadSharedVideo } from "@/features/library/api/share.server.api";
+import { SharedDisclosure } from "@/features/library/components/shared-disclosure";
 import { SharedVideoPlayer } from "@/features/library/components/shared-video-player";
 import { ReportDialog } from "@/features/reports/components/report-dialog";
 import { QueryProvider } from "@/lib/query/query-provider";
@@ -87,12 +88,8 @@ export default async function SharedVideoPage({ params }: SharePageProps) {
         {video.summary ? <p className="text-subtle-foreground">{video.summary}</p> : null}
       </header>
       <SharedVideoPlayer slug={shareId} video={video} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {video.musicAttribution ? (
-          <p className="text-sm text-muted-foreground">Music: {video.musicAttribution}</p>
-        ) : (
-          <span />
-        )}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <SharedDisclosure musicAttribution={video.musicAttribution} />
         <QueryProvider>
           <ReportDialog shareSlug={shareId} />
         </QueryProvider>

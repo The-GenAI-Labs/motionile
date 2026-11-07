@@ -162,6 +162,16 @@ describe("shared video page", () => {
     expect(screen.getByText("Music: Slow Morning (CC BY 4.0)")).toBeInTheDocument();
   });
 
+  it("discloses that the video was made with AI", async () => {
+    loadSharedVideo.mockResolvedValue(video());
+    render(await sharePage.default(params()));
+
+    expect(screen.getByRole("heading", { level: 2, name: "Made with AI" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Made with AI" })).toHaveTextContent(
+      "The video files carry Content Credentials (C2PA)",
+    );
+  });
+
   it("responds with not found for a missing or revoked link", async () => {
     loadSharedVideo.mockResolvedValue(null);
 

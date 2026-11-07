@@ -74,6 +74,30 @@ def test_contracts_fail_when_credits_import_publishing(tmp_path: Path) -> None:
     assert "credits imports nothing from publishing BROKEN" in result.stdout
 
 
+@pytest.mark.parametrize(
+    ("importer", "imported", "broken_contract"),
+    [
+        ("users", "safety", "users and voices import nothing from safety or brand BROKEN"),
+        ("voices", "brand", "users and voices import nothing from safety or brand BROKEN"),
+        ("media", "brand", "media imports nothing from brand BROKEN"),
+        ("safety", "generation", "safety imports nothing from generation BROKEN"),
+    ],
+)
+def test_contracts_fail_on_forbidden_phase_13_imports(
+    tmp_path: Path, importer: str, imported: str, broken_contract: str
+) -> None:
+    source_root = tmp_path / "tree"
+    shutil.copytree(FIXTURES / "passing", source_root)
+    (source_root / "motionile" / "modules" / importer / "service.py").write_text(
+        f"import motionile.modules.{imported}\n\nDEPENDENCY = motionile.modules.{imported}\n", encoding="utf-8"
+    )
+
+    result = lint_imports(source_root, tmp_path / "cache")
+
+    assert result.returncode == 1
+    assert broken_contract in result.stdout
+
+
 def test_contracts_pass_on_real_code(tmp_path: Path) -> None:
     result = lint_imports(SERVER_ROOT / "src", tmp_path)
 

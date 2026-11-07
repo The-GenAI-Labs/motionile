@@ -55,6 +55,7 @@ async def generation_api(media_api: MediaApi) -> AsyncIterator[GenerationApi]:
     service = build_generation_service(media_api, dispatch, guard)
     media_api.app.dependency_overrides[get_generation_service] = lambda: service
     api = GenerationApi(media_api, service, dispatch, guard, voice_id)
+    await api.set_setting("media.generation_enabled", False)
     yield api
     media_api.app.dependency_overrides.pop(get_generation_service, None)
     media_api.app.dependency_overrides.pop(get_feedback_service, None)

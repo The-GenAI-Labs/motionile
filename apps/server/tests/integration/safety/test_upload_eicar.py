@@ -81,7 +81,9 @@ async def test_the_hive_callback_accepts_only_signed_pending_deliveries(
     media_api: MediaApi, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     secret = SecretStr("c" * 48)
-    monkeypatch.setattr(media_api.resources.settings.safety, "hive_callback_secret", secret)
+    settings = media_api.resources.settings
+    safety = settings.safety.model_copy(update={"hive_callback_secret": secret})
+    monkeypatch.setattr(media_api.resources, "settings", settings.model_copy(update={"safety": safety}))
     media_api.app.include_router(safety_webhook_router, prefix="/v1")
     client = media_api.anonymous
     signature = callback_signature(secret, CORRELATION_ID)

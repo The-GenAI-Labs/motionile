@@ -20,8 +20,8 @@ async def make_job(session: AsyncSession, user_id: UUID, disclosure: str | None)
     job_id = new_id()
     await session.execute(
         text(
-            "INSERT INTO jobs (id, user_id, source, query, status, ai_disclosure) "
-            "VALUES (:id, :user_id, 'web', 'How tides work', 'completed', :disclosure)"
+            "INSERT INTO jobs (id, user_id, source, query, status, completed_at, ai_disclosure) "
+            "VALUES (:id, :user_id, 'query', 'How tides work', 'completed', now(), :disclosure)"
         ),
         {"id": job_id, "user_id": user_id, "disclosure": disclosure},
     )

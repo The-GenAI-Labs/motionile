@@ -50,7 +50,7 @@ function PlatformSettings({ index, account, limits, issues, blockers }: TargetSe
     case "instagram":
       return <InstagramSettings index={index} accountName={nameOf(account)} limits={limits} />;
     case "facebook":
-      return <FacebookSettings index={index} />;
+      return <FacebookSettings />;
     case "linkedin":
       return <LinkedInSettings index={index} account={account} />;
     case "threads":

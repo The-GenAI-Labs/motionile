@@ -81,16 +81,13 @@ export function InstagramSettings({ index, accountName, limits }: InstagramSetti
         type="number"
         maxLength={8}
       />
-      <SwitchSetting index={index} settingKey="is_ai_generated" label="Label as AI-generated" />
     </div>
   );
 }
 
-export function FacebookSettings({ index }: { index: number }) {
+export function FacebookSettings() {
   return (
-    <div className="space-y-4">
-      <SwitchSetting index={index} settingKey="is_ai_generated" label="Label as AI-generated" />
-    </div>
+    <p className="text-sm text-muted-foreground">Facebook needs no other settings for this post.</p>
   );
 }
 
@@ -104,7 +101,6 @@ export function ThreadsSettings({ index }: { index: number }) {
         hint="Optional. One tag per post, without periods or ampersands. The first hashtag is used when this is empty."
         maxLength={THREADS_TOPIC_MAX}
       />
-      <SwitchSetting index={index} settingKey="is_made_with_ai" label="Label as made with AI" />
     </div>
   );
 }
@@ -116,7 +112,6 @@ export function XSettings({ index }: { index: number }) {
         Posts that contain a link cost more to publish on X, so the credit estimate rises when your
         text holds a link.
       </p>
-      <SwitchSetting index={index} settingKey="made_with_ai" label="Label as made with AI" />
       <SwitchSetting
         index={index}
         settingKey="paid_partnership"

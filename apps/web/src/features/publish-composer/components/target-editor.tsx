@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { aspectDescriptions, aspectLabels } from "@/features/library/schemas/library.schema";
-import type { Aspect } from "@/features/library/types/library.types";
+import type { AiDisclosure, Aspect } from "@/features/library/types/library.types";
 import { ArticleEditor } from "@/features/publish-composer/components/article-editor";
 import {
   CharacterCounter,
@@ -17,6 +17,7 @@ import {
 import { HashtagField } from "@/features/publish-composer/components/hashtag-field";
 import { PreviewCard } from "@/features/publish-composer/components/preview-card";
 import { RegenerateControl } from "@/features/publish-composer/components/regenerate-control";
+import { DisclosureSetting } from "@/features/publish-composer/components/settings/disclosure-setting";
 import { isPrivacyIssue } from "@/features/publish-composer/components/settings/privacy-issues";
 import { TargetSettingsPanel } from "@/features/publish-composer/components/target-settings-panel";
 import { composedCaption, countText } from "@/features/publish-composer/counting";
@@ -27,6 +28,7 @@ import { controlledSettingKeys } from "@/features/publish-composer/schemas/compo
 import type {
   CaptionDraft,
   ComposerFormValues,
+  TargetDisclosure,
   ValidationIssue,
 } from "@/features/publish-composer/types/composer.types";
 import { ConnectedAvatar } from "@/features/publishing/components/connected-avatar";
@@ -43,6 +45,8 @@ interface TargetEditorProps {
   jobId: string;
   posters: Readonly<Partial<Record<Aspect, string | null>>>;
   issues: readonly ValidationIssue[];
+  jobDisclosure: AiDisclosure;
+  disclosure: TargetDisclosure | undefined;
 }
 
 function FieldProblem({ id, message }: { id: string; message: string | undefined }) {
@@ -65,6 +69,8 @@ export function TargetEditor({
   jobId,
   posters,
   issues,
+  jobDisclosure,
+  disclosure,
 }: TargetEditorProps) {
   const base = useId();
   const { register, setValue, control, formState } = useFormContext<ComposerFormValues>();
@@ -253,6 +259,12 @@ export function TargetEditor({
               <FieldProblem id={`${base}-article-message`} message={articleProblem} />
             </div>
           ) : null}
+          <DisclosureSetting
+            index={index}
+            platform={account.platform}
+            jobDisclosure={jobDisclosure}
+            view={disclosure}
+          />
           <TargetSettingsPanel
             index={index}
             account={account}

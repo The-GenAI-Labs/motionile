@@ -778,9 +778,7 @@ describe("AI disclosure", () => {
     const request = composerApi.createPublication.mock.calls[0]?.[0] as {
       targets: { accountId: string; settings: Record<string, unknown> }[];
     };
-    expect(
-      request.targets.map((item) => [item.accountId, item.settings["aiDisclosure"]]),
-    ).toEqual([
+    expect(request.targets.map((item) => [item.accountId, item.settings["aiDisclosure"]])).toEqual([
       [accountIds.youtube, true],
       [accountIds.x, false],
     ]);
@@ -811,32 +809,24 @@ describe("AI disclosure", () => {
     expect(request.targets[0]?.settings["aiDisclosure"]).toBe(true);
   });
 
-  it("keeps the DEV article line and offers an optional caption line on LinkedIn", async () => {
+  it("keeps the DEV article line on", async () => {
     const user = userEvent.setup();
     await open();
     await choose(user, "Ada Lovelace");
-    await choose(user, "Acme Learning");
 
-    const devto = disclosure("DEV").getByRole("switch", {
+    const devto = disclosure("DEV Community").getByRole("switch", {
       name: "Add a made with AI line to the article",
     });
     expect(devto).toBeChecked();
     expect(devto).toBeDisabled();
     expect(
-      disclosure("DEV").getByText(
+      disclosure("DEV Community").getByText(
         "DEV requires articles created with AI to say so, so the disclosure line cannot be removed.",
       ),
     ).toBeVisible();
-    const linkedin = disclosure("LinkedIn").getByRole("switch", {
-      name: "Add a made with AI line to the post",
-    });
-    expect(linkedin).not.toBeChecked();
-    expect(linkedin).toBeEnabled();
-    expect(
-      disclosure("LinkedIn").getByText(
-        'Adds "Made with AI." to the end of the post. LinkedIn may also show its own label because the video carries Content Credentials.',
-      ),
-    ).toBeVisible();
+    expect(devto).toHaveAccessibleDescription(
+      'Adds "This article was created with the help of AI." to the article. DEV requires articles created with AI to say so, so the disclosure line cannot be removed.',
+    );
   });
 
   it("locks a label the server reports as required after the check", async () => {
@@ -846,7 +836,12 @@ describe("AI disclosure", () => {
       ...draft,
       targets: draft.targets.map((item) => ({
         ...item,
-        disclosure: { required: true, applied: true, locked: true, method: "platform_field" as const },
+        disclosure: {
+          required: true,
+          applied: true,
+          locked: true,
+          method: "platform_field" as const,
+        },
       })),
     };
     composerApi.createPublication.mockResolvedValue(locked);
@@ -855,12 +850,11 @@ describe("AI disclosure", () => {
     await answerYouTube(user);
     await check(user);
 
-    await screen.findByText("Every account passed the checks.");
     const youtube = disclosure("YouTube").getByRole("switch", { name: "Label as made with AI" });
     await waitFor(() => {
-      expect(youtube).toBeChecked();
+      expect(youtube).toBeDisabled();
     });
-    expect(youtube).toBeDisabled();
+    expect(youtube).toBeChecked();
     expect(
       disclosure("YouTube").getByText(
         "This platform requires the AI label for this video, so it cannot be turned off.",

@@ -45,6 +45,7 @@ const defaults = {
   title: "Hash maps",
   masterCaption: "Shared",
   availableAspects: ["9:16", "16:9"] as const,
+  aiDisclosure: "ai_assisted" as const,
 };
 
 const withTargets = (...targets: TargetFormValues[]): ComposerFormValues => ({

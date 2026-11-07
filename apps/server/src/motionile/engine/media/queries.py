@@ -12,6 +12,7 @@ from motionile.engine.media.ports import QueryRequest
 
 QUERY_PROMPT_KEY: Final = "media.query"
 MAX_NARRATION_CHARACTERS: Final = 4_000
+GENERATION_PROMPT_CLOSING: Final = "No text, letters, numbers, logos, watermarks, signs or people."
 
 
 class QueryUnavailableError(Exception):
@@ -49,9 +50,20 @@ def media_request_text(request: QueryRequest) -> str:
     return "\n".join(lines)
 
 
+def prompt_description(generation_prompt: str) -> str:
+    return generation_prompt.strip().removesuffix(GENERATION_PROMPT_CLOSING).rstrip()
+
+
+def accepted_prompt(generation_prompt: str) -> str | None:
+    description = prompt_description(generation_prompt)
+    if not description or rule_reasons(description):
+        return None
+    return description
+
+
 def accepted_queries(plan: MediaQueryPlan) -> WrittenQueries:
     stock = plan.stock_query if not rule_reasons(plan.stock_query) else None
-    prompt = plan.generation_prompt if not rule_reasons(plan.generation_prompt) else None
+    prompt = accepted_prompt(plan.generation_prompt)
     return WrittenQueries(stock_query=stock, generation_prompt=prompt, needs_people=plan.needs_people)
 
 

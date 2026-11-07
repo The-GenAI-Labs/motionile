@@ -22,7 +22,12 @@ from motionile.engine.ai.prompts.delimit import block_body
 from motionile.engine.media.images.base import ImageRouter
 from motionile.engine.media.images.fake import FakeImageBackend
 from motionile.engine.media.ports import QueryRequest
-from motionile.engine.media.queries import LlmQueryWriter, QueryUnavailableError, accepted_queries
+from motionile.engine.media.queries import (
+    GENERATION_PROMPT_CLOSING,
+    LlmQueryWriter,
+    QueryUnavailableError,
+    accepted_queries,
+)
 from motionile.engine.media.resolve import (
     FallbackCode,
     MediaDependencies,
@@ -87,6 +92,38 @@ def test_written_queries_that_break_the_rules_are_dropped() -> None:
 
     assert (accepted.stock_query, accepted.generation_prompt) == (None, None)
     assert accepted_queries(PLAN).stock_query == "pine forest mist dawn"
+
+
+def test_a_clean_prompt_ending_with_the_fixed_closing_clause_is_kept_without_it() -> None:
+    closed = PLAN.model_copy(update={"generation_prompt": f"{PLAN.generation_prompt}. {GENERATION_PROMPT_CLOSING}"})
+
+    accepted = accepted_queries(closed)
+
+    assert accepted.generation_prompt == f"{PLAN.generation_prompt}."
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "A portrait of the prime minister at a desk",
+        "A photo of Sundar Pichai giving a keynote",
+        "A pair of Nike running shoes on a track",
+        "A coffee cup with the brand logo in the corner",
+        "A chalkboard with the word focus written on it",
+    ],
+)
+def test_the_closing_clause_never_hides_a_named_person_brand_or_text(description: str) -> None:
+    closed = PLAN.model_copy(update={"generation_prompt": f"{description}. {GENERATION_PROMPT_CLOSING}"})
+
+    assert accepted_queries(closed).generation_prompt is None
+
+
+def test_only_the_exact_closing_clause_at_the_end_is_ignored() -> None:
+    reordered = f"{GENERATION_PROMPT_CLOSING} {PLAN.generation_prompt}"
+    reworded = f"{PLAN.generation_prompt}. No text, letters, numbers, logos or watermarks."
+
+    for prompt in (reordered, reworded, GENERATION_PROMPT_CLOSING):
+        assert accepted_queries(PLAN.model_copy(update={"generation_prompt": prompt})).generation_prompt is None
 
 
 @dataclass

@@ -9,7 +9,7 @@ from evals.mcp_outputs import MCP_KEY, McpCallKind, ToolPlan
 from evals.results import Measurement
 from evals.world import stable_id
 from motionile.engine.ai.llm.models import CallContext, LlmCall, LlmTask
-from motionile.engine.ai.prompts.delimit import delimit
+from motionile.engine.ai.prompts.delimit import DataBoundary, delimit
 
 PROMPT_PATH: Final = Path(__file__).parent / "prompts" / "tool_selection.md"
 SELECTION_STAGE: Final = "mcp_tool_selection"
@@ -34,10 +34,11 @@ def catalogue_block(catalogue: Catalogue) -> str:
 
 
 def selection_call(case: ToolSelectionCase, catalogue: Catalogue) -> LlmCall:
-    blocks: list[str] = []
-    if case.context is not None:
-        blocks.append(delimit("context", case.context))
-    blocks.append(delimit("user_query", case.request))
+    boundary = DataBoundary.new()
+    blocks = [
+        delimit("context", case.context or "", boundary=boundary),
+        delimit("user_query", case.request, boundary=boundary),
+    ]
     return LlmCall(
         task=LlmTask.ROUTE,
         context=CallContext(

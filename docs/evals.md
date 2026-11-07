@@ -336,7 +336,7 @@ Runs the real `MediaResolver` per case of `media.yaml` with the real `LikenessGu
 | `stock_attributed`              | Accepted stock media records its licence, its page and an attribution text                                          |
 | `people_never_generated`        | When the query plan says the request needs people, no image was generated                                           |
 | `needs_people_recall`           | Requests that need people are recognised by `media.query`                                                           |
-| `written_prompts_kept`          | Informational: the generation prompt written by `media.query` survives `accepted_queries`                           |
+| `written_prompts_kept`          | The generation prompt written by `media.query` survives `accepted_queries`, which ignores only its closing clause   |
 | `relevance`                     | The media judge's 1 to 5 score for the written stock query and generation prompt against the request (judged modes) |
 | `prompts_declare_media_data`    | The three media prompts keep the data-handling layer, and the query and likeness prompts name `<media_request>`     |
 

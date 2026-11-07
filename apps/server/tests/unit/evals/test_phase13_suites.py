@@ -21,7 +21,6 @@ JUDGED: Final = {
     "brand": {"tone_match"},
     "media": {"relevance"},
 }
-INFORMATIONAL: Final = {"media": {"written_prompts_kept"}}
 
 
 async def executed(mode: RunMode) -> list[SuiteRun]:
@@ -69,20 +68,24 @@ async def test_judged_metrics_exist_only_when_a_judge_ran() -> None:
         assert JUDGED[name] <= set(result_of(replayed, name).metrics)
 
 
-async def test_every_gated_metric_is_measured_and_only_informational_ones_are_ungated() -> None:
+async def test_every_measured_metric_is_gated() -> None:
     runs = await executed(RunMode.CASSETTE)
 
     for name in SUITES:
-        measured = set(result_of(runs, name).metrics)
-        gated = set(THRESHOLDS[name])
-        assert gated <= measured
-        assert measured - gated == INFORMATIONAL.get(name, set())
+        assert set(result_of(runs, name).metrics) == set(THRESHOLDS[name])
 
 
 async def test_the_code_decided_media_checks_hold_on_every_fixture() -> None:
     metrics = result_of(await executed(RunMode.DETERMINISTIC), "media").metrics
 
-    for metric in ("generated_text_free", "faces_free", "logos_free", "likeness_accuracy", "outcome_as_expected"):
+    for metric in (
+        "generated_text_free",
+        "faces_free",
+        "logos_free",
+        "likeness_accuracy",
+        "outcome_as_expected",
+        "written_prompts_kept",
+    ):
         assert metrics[metric] == 1.0
 
 

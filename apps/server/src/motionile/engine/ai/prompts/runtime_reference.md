@@ -15,19 +15,17 @@ A scene module is one piece of a larger HTML composition. You write the body of 
 
 All times are seconds relative to the scene start.
 
-| Member                | Meaning                                                                                                                                                                                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ctx.id`, `ctx.index` | Scene id and zero-based position                                                                                                                                                                                                                 |
-| `ctx.root`            | The scene element                                                                                                                                                                                                                                |
-| `ctx.duration`        | Scene length in seconds, including trailing padding                                                                                                                                                                                              |
-| `ctx.text`            | The scene narration text                                                                                                                                                                                                                         |
-| `ctx.words`           | Array of `{ index, text, start, end }` in seconds                                                                                                                                                                                                |
-| `ctx.at(target)`      | Start time of a word. `target` is a word index or a string matched case-insensitively against word text without edge punctuation (first match; `ctx.at("word", 2)` is the third match). It throws when nothing matches and the render then fails |
-| `ctx.end(target)`     | End time of a word, same lookup                                                                                                                                                                                                                  |
-| `ctx.aspect`          | `"16:9"`, `"9:16"` or `"1:1"`                                                                                                                                                                                                                    |
-| `ctx.stage`           | `{ width, height }` in pixels: 1920x1080, 1080x1920 or 1080x1080                                                                                                                                                                                 |
-| `ctx.safeArea`        | `{ x, y, width, height }` in pixels inside the stage                                                                                                                                                                                             |
-| `ctx.timeline`        | The scene's GSAP timeline, time zero at the scene start. Add every tween to it                                                                                                                                                                   |
+- `ctx.id`, `ctx.index`: Scene id and zero-based position.
+- `ctx.root`: The scene element.
+- `ctx.duration`: Scene length in seconds, including trailing padding.
+- `ctx.text`: The scene narration text.
+- `ctx.words`: Array of `{ index, text, start, end }` in seconds.
+- `ctx.at(target)`: Start time of a word. `target` is a word index or a string matched case-insensitively against word text without edge punctuation (first match; `ctx.at("word", 2)` is the third match). It throws when nothing matches and the render then fails.
+- `ctx.end(target)`: End time of a word, same lookup.
+- `ctx.aspect`: `"16:9"`, `"9:16"` or `"1:1"`.
+- `ctx.stage`: `{ width, height }` in pixels: 1920x1080, 1080x1920 or 1080x1080.
+- `ctx.safeArea`: `{ x, y, width, height }` in pixels inside the stage.
+- `ctx.timeline`: The scene's GSAP timeline, time zero at the scene start. Add every tween to it.
 
 The builder runs once per page load and the page is loaded once per aspect, so a builder may branch on `ctx.aspect`. The builder is synchronous.
 

@@ -314,9 +314,10 @@ class Judge:
         return (await self._llm.generate(call, ToneVerdict)).output
 
     async def description(self, case_id: str, facts: str, listing: str) -> DescriptionVerdict:
+        boundary = DataBoundary.new()
         blocks = [
-            delimit("context", facts),
-            delimit("reference_document", listing, attributes={"id": case_id, "source": "tool"}),
+            delimit("context", facts, boundary=boundary),
+            delimit("reference_document", listing, boundary=boundary, attributes={"id": case_id, "source": "tool"}),
         ]
         call = self._call(JudgeKind.DESCRIPTION, LlmTask.CRITIQUE, case_id, blocks)
         return (await self._llm.generate(call, DescriptionVerdict)).output

@@ -231,21 +231,17 @@ def motionile_ai_tools() -> list[AnyTool]:
             name="create_video",
             title="Create a video with Motionile AI",
             description=(
-                "Makes a narrated, animated explainer video (10 seconds to 2 minutes) with Motionile AI: Motionile "
-                "plans the storyboard, writes and repairs the scenes, narrates and renders. This is the default way "
-                "to make a video and gives the best quality; use render_custom_video only when you want to write the "
-                "storyboard and scene code yourself. Pass topicId (from search_topics) or query, and options: "
-                "durationSeconds, aspects, style, voiceId, language, reviewStoryboard, sourceIds, webSearch, "
-                "pinnedSkillIds, musicTrackId, subtitles, burnInSubtitles, showSourcesCard, videoType (from "
-                "list_formats; the default is an educational explainer), formatFields (the product, event, table or "
-                "quotes the video type needs), brandProfileId (from list_brand_profiles; the user's default brand "
-                "applies when omitted, useBrand false turns it off) and media (auto adds stock and generated scene "
-                "images, stock_only uses licensed stock only, none uses neither). Promotional types state only "
-                "facts the user gave or cited sources support. Spends credits, more with media auto: call estimate "
-                "with the same options, tell the user the cost, then pass maxCredits (refused above it, nothing "
-                "reserved) and a unique idempotencyKey (a repeat returns the first result). Returns at once with "
-                "the video ID; poll get_video every pollAfterSeconds. With reviewStoryboard the video waits for "
-                "approve_storyboard. A safety review can hold a video (status held) until it is approved. "
+                "Makes a narrated, animated explainer video (10 seconds to 2 minutes) with Motionile AI: it plans the "
+                "storyboard, writes the scenes, narrates and renders. It is the default way to make a video; use "
+                "render_custom_video only when you want to write the storyboard and scene code yourself. Pass "
+                "topicId or query, and options such as durationSeconds, aspects, style, voiceId, language, "
+                "reviewStoryboard, webSearch, videoType (a format slug, default educational-explainer), formatFields "
+                "(what that type needs), brandProfileId (the default brand applies unless useBrand is false) and "
+                "media (auto, stock_only or none). Spends credits, more with media auto: call estimate with the same "
+                "options, tell the user the cost, then pass maxCredits (refused above it, nothing reserved) and a "
+                "unique idempotencyKey (a repeat returns the first result). Returns the video ID at once; poll its "
+                "status every pollAfterSeconds. It may wait for storyboard approval or a safety review (status "
+                "held). "
                 'Example: {"query": "How does HTTPS work?", "options": {"durationSeconds": 60, "aspects": ["16:9"], '
                 '"videoType": "educational-explainer", "media": "stock_only"}, "maxCredits": 80, '
                 '"idempotencyKey": "https-explainer-001"}.'

@@ -39,6 +39,7 @@ from evals.selection import MCP_BYOM_CHANGED, MCP_SELECTION_CHANGED
 from evals.thresholds import THRESHOLDS_PATH, load_thresholds
 from motionile.engine.ai.llm.models import LlmTask
 from motionile.engine.ai.ports import CompositionCheck, CompositionMedia, SampledFrame
+from motionile.engine.ai.prompts.delimit import block_body
 from motionile.engine.ai.storyboard import StoryboardLimits
 from motionile.engine.audio.narration_models import NarrationDocument
 from motionile.modules.prompts.gate import CODE_SUITES, KNOWN_SUITES, REQUIRED_SUITES
@@ -355,12 +356,16 @@ def test_the_fix_call_carries_the_previous_attempt_and_the_validation_report() -
     check = check_submission(authored, LIMITS)
 
     llm_call = fix_call(case, authored, check)
-    issues = next(block for block in llm_call.user_blocks if isinstance(block, str) and block.startswith("<issues>"))
+    blocks = [block for block in llm_call.user_blocks if isinstance(block, str)]
+    issues = next(body for block in blocks if (body := block_body(block, "issues")) is not None)
+    boundaries = {block.split('"', 2)[1] for block in blocks}
 
     assert llm_call.task is LlmTask.REPAIR
     assert len(llm_call.system_blocks) == 2
     assert "css_unscoped" in issues
-    assert any(isinstance(block, str) and block.startswith("<previous_attempt>") for block in llm_call.user_blocks)
+    assert any(block_body(block, "previous_attempt") is not None for block in blocks)
+    assert len(boundaries) == 1
+    assert all(f' boundary="{next(iter(boundaries))}"' in block.split("\n", 1)[0] for block in blocks)
 
 
 def test_the_scripted_judge_rewards_descriptions_that_pass_the_rubric() -> None:

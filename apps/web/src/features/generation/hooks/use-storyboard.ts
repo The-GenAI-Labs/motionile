@@ -9,7 +9,7 @@ import {
   updateStoryboard,
 } from "@/features/generation/api/generation.api";
 import { generationKeys } from "@/features/generation/query-keys";
-import type { Storyboard } from "@/features/generation/types/generation.types";
+import type { AnyStoryboard } from "@/features/generation/types/generation.types";
 
 export const useStoryboard = (jobId: string, enabled: boolean) =>
   useQuery({
@@ -22,7 +22,7 @@ export const useStoryboard = (jobId: string, enabled: boolean) =>
 export const useSaveStoryboard = (jobId: string) => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { content: Storyboard; expectedVersion: number }) =>
+    mutationFn: (input: { content: AnyStoryboard; expectedVersion: number }) =>
       updateStoryboard(jobId, input),
     onSuccess: (view) => {
       client.setQueryData(generationKeys.storyboard(jobId), view);

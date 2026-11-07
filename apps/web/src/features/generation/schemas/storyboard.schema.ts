@@ -1,11 +1,18 @@
-import { zStoryboard } from "@motionile/api-contract";
+import {
+  zMediaSelectionKind,
+  zStockProviderName,
+  zStoryboard,
+  zStoryboardV3,
+} from "@motionile/api-contract";
 import { z } from "zod";
 
 import type {
+  AnyStoryboard,
   Aspect,
-  Storyboard,
+  Claim,
+  MediaRequest,
+  MediaSelection,
   StoryboardLimits,
-  StoryboardScene,
 } from "@/features/generation/types/generation.types";
 
 export const MAX_ON_SCREEN_LINES = 6;
@@ -19,6 +26,25 @@ export const parseLines = (text: string): string[] =>
     .split(/\r\n|\n|\r/)
     .map((line) => line.trim())
     .filter((line) => line !== "");
+
+export const mediaSelectionDraftSchema = z
+  .object({
+    requestId: z.string(),
+    kind: zMediaSelectionKind,
+    provider: zStockProviderName.nullable(),
+    stockId: z.string().nullable(),
+    assetId: z.string().nullable(),
+  })
+  .superRefine((selection, context) => {
+    if (selection.kind === "stock" && (selection.provider === null || selection.stockId === null)) {
+      context.addIssue({ code: "custom", message: "Pick a stock photo or clip for this image." });
+    }
+    if (selection.kind === "upload" && selection.assetId === null) {
+      context.addIssue({ code: "custom", message: "Upload an image for this request." });
+    }
+  });
+
+export type MediaSelectionDraft = z.output<typeof mediaSelectionDraftSchema>;
 
 export const sceneDraftSchema = z.object({
   sceneId: z.string(),
@@ -53,6 +79,7 @@ export const sceneDraftSchema = z.object({
     .number({ error: "Enter a duration in seconds." })
     .min(1, "Use at least 1 second.")
     .max(120, "Use at most 120 seconds."),
+  media: z.array(mediaSelectionDraftSchema),
 });
 
 export const storyboardDraftSchema = z.object({
@@ -75,7 +102,25 @@ export const storyboardDraftSchema = z.object({
 export type SceneDraft = z.output<typeof sceneDraftSchema>;
 export type StoryboardDraft = z.output<typeof storyboardDraftSchema>;
 
-export const toDraft = (storyboard: Storyboard): StoryboardDraft => ({
+export const selectionDraftOf = (request: MediaRequest): MediaSelectionDraft => ({
+  requestId: request.id,
+  kind: request.selection?.kind ?? "auto",
+  provider: request.selection?.provider ?? null,
+  stockId: request.selection?.stockId ?? null,
+  assetId: request.selection?.assetId ?? null,
+});
+
+export const mediaRequestsOf = (
+  storyboard: AnyStoryboard,
+  sceneId: string,
+): readonly MediaRequest[] => {
+  if (storyboard.version !== 3) {
+    return [];
+  }
+  return storyboard.scenes.find((scene) => scene.id === sceneId)?.mediaRequests ?? [];
+};
+
+export const toDraft = (storyboard: AnyStoryboard): StoryboardDraft => ({
   title: storyboard.title,
   summary: storyboard.summary,
   scenes: storyboard.scenes.map((scene) => ({
@@ -85,33 +130,92 @@ export const toDraft = (storyboard: Storyboard): StoryboardDraft => ({
     visualBrief: scene.visualBrief,
     onScreenText: (scene.onScreenText ?? []).join("\n"),
     durationSeconds: scene.targetDurationMs / 1000,
+    media: mediaRequestsOf(storyboard, scene.id).map(selectionDraftOf),
   })),
 });
 
 const defaultLayoutNotes = (aspects: readonly Aspect[]): Record<string, string> =>
   Object.fromEntries(aspects.map((aspect) => [aspect, DEFAULT_LAYOUT_NOTE]));
 
-export const toStoryboard = (base: Storyboard, draft: StoryboardDraft): Storyboard =>
-  zStoryboard.parse({
+export const selectionFromDraft = (
+  draft: MediaSelectionDraft,
+  previous: MediaSelection | undefined,
+): MediaSelection => {
+  const override =
+    previous?.descriptionOverride === undefined || previous.descriptionOverride === null
+      ? {}
+      : { descriptionOverride: previous.descriptionOverride };
+  if (draft.kind === "stock") {
+    return { kind: "stock", provider: draft.provider, stockId: draft.stockId, ...override };
+  }
+  if (draft.kind === "upload") {
+    return { kind: "upload", assetId: draft.assetId, ...override };
+  }
+  return { kind: draft.kind, ...override };
+};
+
+const sameSelection = (draft: MediaSelectionDraft, request: MediaRequest): boolean => {
+  const current = selectionDraftOf(request);
+  return (
+    current.kind === draft.kind &&
+    current.provider === draft.provider &&
+    current.stockId === draft.stockId &&
+    current.assetId === draft.assetId
+  );
+};
+
+export const mergeMediaRequests = (
+  requests: readonly MediaRequest[],
+  drafts: readonly MediaSelectionDraft[],
+): MediaRequest[] =>
+  requests.map((request) => {
+    const draft = drafts.find((candidate) => candidate.requestId === request.id);
+    if (draft === undefined || sameSelection(draft, request)) {
+      return request;
+    }
+    return { ...request, selection: selectionFromDraft(draft, request.selection) };
+  });
+
+export const keepClaims = (claims: readonly Claim[], sceneIds: ReadonlySet<string>): Claim[] =>
+  claims
+    .map((claim) => ({ ...claim, sceneIds: claim.sceneIds.filter((id) => sceneIds.has(id)) }))
+    .filter((claim) => claim.sceneIds.length > 0);
+
+export const toStoryboard = (base: AnyStoryboard, draft: StoryboardDraft): AnyStoryboard => {
+  const scenes = draft.scenes.map((scene, position) => {
+    const original = base.scenes.find((candidate) => candidate.id === scene.sceneId);
+    return {
+      id: scene.sceneId,
+      position,
+      goal: scene.goal,
+      narration: scene.narration,
+      visualBrief: scene.visualBrief,
+      onScreenText: parseLines(scene.onScreenText),
+      targetDurationMs: Math.round(scene.durationSeconds * 1000),
+      layoutNotes: original?.layoutNotes ?? defaultLayoutNotes(base.aspects),
+      keyTerms: original?.keyTerms ?? [],
+      visualSkills: original?.visualSkills ?? [],
+      ...(original?.citations === undefined ? {} : { citations: original.citations }),
+    };
+  });
+  if (base.version !== 3) {
+    return zStoryboard.parse({ ...base, title: draft.title, summary: draft.summary, scenes });
+  }
+  const ids = new Set(scenes.map((scene) => scene.id));
+  return zStoryboardV3.parse({
     ...base,
     title: draft.title,
     summary: draft.summary,
-    scenes: draft.scenes.map((scene, position): StoryboardScene => {
-      const original = base.scenes.find((candidate) => candidate.id === scene.sceneId);
-      return {
-        id: scene.sceneId,
-        position,
-        goal: scene.goal,
-        narration: scene.narration,
-        visualBrief: scene.visualBrief,
-        onScreenText: parseLines(scene.onScreenText),
-        targetDurationMs: Math.round(scene.durationSeconds * 1000),
-        layoutNotes: original?.layoutNotes ?? defaultLayoutNotes(base.aspects),
-        keyTerms: original?.keyTerms ?? [],
-        visualSkills: original?.visualSkills ?? [],
-      };
+    scenes: scenes.map((scene) => {
+      const requests = mediaRequestsOf(base, scene.id);
+      const drafted = draft.scenes.find((candidate) => candidate.sceneId === scene.id);
+      return requests.length === 0
+        ? scene
+        : { ...scene, mediaRequests: mergeMediaRequests(requests, drafted?.media ?? []) };
     }),
+    claims: keepClaims(base.claims ?? [], ids),
   });
+};
 
 export const nextSceneId = (existing: readonly string[]): string => {
   const highest = existing.reduce((max, id) => {
@@ -128,6 +232,7 @@ export const newSceneDraft = (existing: readonly string[]): SceneDraft => ({
   visualBrief: "",
   onScreenText: "",
   durationSeconds: NEW_SCENE_SECONDS,
+  media: [],
 });
 
 export const wordCount = (text: string): number => {

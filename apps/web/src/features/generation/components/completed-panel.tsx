@@ -15,6 +15,7 @@ import { ReviseDialog } from "@/features/generation/components/revise-dialog";
 import { UsedInVideo } from "@/features/generation/components/used-in-video";
 import { useStoryboard } from "@/features/generation/hooks/use-storyboard";
 import type { CachedJob, Job } from "@/features/generation/types/generation.types";
+import { contentCredentialsNote } from "@/features/library/ai-disclosure";
 import { RenderPlayer } from "@/features/library/components/render-player";
 import { ShareLinkDialog } from "@/features/library/components/share-link-dialog";
 import { useRenditions } from "@/features/library/hooks/use-renditions";
@@ -40,6 +41,7 @@ function PublishCallToAction({ job }: { job: Job }) {
 function ShareAction({ job, renderId, title }: { job: Job; renderId: string; title: string }) {
   const renditions = useRenditions(renderId);
   const item: LibraryItem = {
+    aiDisclosure: job.aiDisclosure,
     aspects: job.options.aspects,
     completedAt: job.completedAt,
     createdAt: job.createdAt,
@@ -49,6 +51,7 @@ function ShareAction({ job, renderId, title }: { job: Job; renderId: string; tit
       )?.durationMs ?? null,
     fallbackSceneIds: job.fallbackSceneIds,
     jobId: job.id,
+    mediaCredits: [],
     query: job.query,
     renditions: renditions.data ?? [],
     shareSlug: null,
@@ -56,6 +59,14 @@ function ShareAction({ job, renderId, title }: { job: Job; renderId: string; tit
     title,
   };
   return <ShareLinkDialog item={item} />;
+}
+
+function JobDisclosure({ job }: { job: CachedJob }) {
+  const renditions = useRenditions(job.renderId ?? "", { enabled: job.renderId !== null });
+  const note = contentCredentialsNote(
+    (renditions.data ?? []).map((rendition) => rendition.contentCredentials),
+  );
+  return <DisclosurePanel job={job} credentialsNote={note} />;
 }
 
 export function CompletedPanel({ job }: { job: CachedJob }) {
@@ -83,7 +94,7 @@ export function CompletedPanel({ job }: { job: CachedJob }) {
           </p>
         )}
       </section>
-      <DisclosurePanel job={job} />
+      <JobDisclosure job={job} />
       <FallbackNotices job={job} />
       <CitationsSection job={job} scenes={storyboard.data?.content.scenes ?? []} />
       <UsedInVideo job={job} />

@@ -2,9 +2,11 @@ import type {
   zAiDisclosure,
   zAspect,
   zAttributionLinkView,
+  zContentCredentialsView,
   zJobMediaView,
   zJobView,
   zLibraryItem,
+  zMediaCreditView,
   zMediaDeliveryMode,
   zMediaSessionView,
   zMusicAttributionView,
@@ -32,6 +34,8 @@ export type JobMedia = z.output<typeof zJobMediaView>;
 export type SceneMedia = z.output<typeof zSceneMediaView>;
 export type SceneMediaCredit = z.output<typeof zSceneMediaCredit>;
 export type AttributionLink = z.output<typeof zAttributionLinkView>;
+export type MediaCredit = z.output<typeof zMediaCreditView>;
+export type ContentCredentials = z.output<typeof zContentCredentialsView>;
 
 export interface LibraryFilters {
   q?: string;

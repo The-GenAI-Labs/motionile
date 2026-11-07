@@ -27,17 +27,7 @@ export const SCAN_POLL_INTERVAL_MS = 4_000;
 export const REVIEW_REASON_MAX = 1000;
 export const FLAGGED_PAGE_SIZE = 20;
 
-export const editableSkillLayers = [
-  "style",
-  "visual",
-  "domain",
-] as const satisfies readonly SkillLayer[];
-
-export const FORMAT_SKILL_IMPORT_MESSAGE =
-  "Format skills name the built-in video type they build on in their frontmatter, which this editor cannot change yet. Import a skill file to create a format skill.";
-
-export const isEditableLayer = (layer: SkillLayer): boolean =>
-  (editableSkillLayers as readonly SkillLayer[]).includes(layer);
+export const skillLayers = zSkillLayer.options;
 
 export const skillSlugPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const filePathSegmentPattern = /^[A-Za-z0-9._-]+$/;
@@ -63,7 +53,7 @@ export const layerHints = {
   visual: "A presentation technique. Up to three visual skills per video.",
   domain: "Subject knowledge or tone. Up to two domain skills per video.",
   format:
-    "The structure of a video type, built on one of the built-in types. One format skill per video.",
+    "The structure of a video type, built on one of the built-in video types. One format skill per video.",
 } as const satisfies Record<SkillLayer, string>;
 
 export const scanStatusLabels = {
@@ -185,15 +175,16 @@ export const skillFormSchema = z
       .trim()
       .min(1, "Write the instructions.")
       .max(SKILL_BODY_MAX, `Use at most ${String(SKILL_BODY_MAX)} characters.`),
+    formatBase: z.string(),
     files: z.array(z.object({ path: z.string(), content: z.string() })),
     keepFiles: z.array(z.string()),
   })
   .superRefine((value, context) => {
-    if (!isEditableLayer(value.layer)) {
+    if (value.layer === "format" && !skillSlugPattern.test(value.formatBase)) {
       context.addIssue({
         code: "custom",
-        path: ["layer"],
-        message: FORMAT_SKILL_IMPORT_MESSAGE,
+        path: ["formatBase"],
+        message: "Choose the built-in video type this format builds on.",
       });
     }
     if (value.layer === "style" && value.tokens === "") {
@@ -255,6 +246,7 @@ export const emptySkillForm: SkillFormValues = {
   layer: "domain",
   tokens: "",
   body: "",
+  formatBase: "",
   files: [],
   keepFiles: [],
 };
@@ -273,6 +265,7 @@ export const toSkillDraft = (values: SkillFormValues): SkillDraft => {
     body: values.body,
     ...(values.license === "" ? {} : { license: values.license }),
     ...(values.layer === "style" && values.tokens !== "" ? { tokens: values.tokens } : {}),
+    ...(values.layer === "format" ? { formatBase: values.formatBase } : {}),
     ...(files.length === 0 ? {} : { files }),
     ...(keepFiles.length === 0 ? {} : { keepFiles }),
   };

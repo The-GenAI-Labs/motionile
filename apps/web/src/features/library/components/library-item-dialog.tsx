@@ -70,7 +70,7 @@ export function LibraryItemDialog({ item, onClose }: LibraryItemDialogProps) {
                 be checked. You can revise the video to try again.
               </p>
             )}
-            <VideoCredits jobId={item.jobId} />
+            <VideoCredits item={item} />
             <VideoActions item={item} />
           </>
         )}

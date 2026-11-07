@@ -161,6 +161,7 @@ describe("user shell", () => {
       "Library",
       "Publications",
       "Skills",
+      "Brand",
       "Knowledge",
       "Billing",
       "Settings",

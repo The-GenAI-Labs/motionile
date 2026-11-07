@@ -56,6 +56,16 @@ vi.mock("@/features/generation/api/generation.api", async (importOriginal) => ({
   estimateJob: () => new Promise<never>(() => undefined),
 }));
 
+vi.mock("@/features/generation/api/formats.api", () => ({
+  listFormats: vi.fn().mockResolvedValue({
+    defaultVideoType: "educational-explainer",
+    items: [
+      { slug: "educational-explainer", title: "Educational explainer" },
+      { slug: "product-demo", title: "Product demo" },
+    ],
+  }),
+}));
+
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 vi.mock("@/lib/utils/download", () => ({ downloadBlob: download }));
@@ -372,32 +382,57 @@ describe("edit skill", () => {
     expect(screen.getByRole("link", { name: "Back to skills" })).toHaveAttribute("href", "/skills");
   });
 
-  it("sends a format skill to import instead of the editor", async () => {
+  it("keeps the video type of a format skill and sends it with the new version", async () => {
     api.getSkill.mockResolvedValue(skillDetail({ latestVersion: 2 }));
-    api.getSkillVersion.mockResolvedValue(versionDetail({ version: 2, layer: "format" }));
+    api.getSkillVersion.mockResolvedValue(
+      versionDetail({ version: 2, layer: "format", formatBase: "product-demo" }),
+    );
+    api.validateSkillDraft.mockResolvedValue(validReport);
+    api.updateSkill.mockResolvedValue(skillDetail());
     renderWithQuery(<EditSkill skillId={SKILL_ID} />);
 
-    expect(await screen.findByRole("note")).toHaveTextContent(
-      "Format skills name the built-in video type they build on in their frontmatter",
-    );
-    expect(screen.getByRole("link", { name: "Import a skill" })).toHaveAttribute(
-      "href",
-      "/skills/import",
-    );
-    expect(screen.queryByRole("textbox", { name: "Instructions" })).not.toBeInTheDocument();
+    const base = await screen.findByRole("combobox", { name: "Video type it builds on" });
+    await waitFor(() => {
+      expect(base).toHaveValue("product-demo");
+    });
+    expect(within(base).getByRole("option", { name: "Product demo" })).toBeInTheDocument();
+    await userEvent.selectOptions(base, "Educational explainer");
+    await userEvent.click(screen.getByRole("button", { name: "Save as new version" }));
+
+    await waitFor(() => {
+      expect(api.updateSkill).toHaveBeenCalledWith(
+        SKILL_ID,
+        expect.objectContaining({ layer: "format", formatBase: "educational-explainer" }),
+      );
+    });
   });
 
-  it("offers only the classic layers in the editor", async () => {
-    api.getSkill.mockResolvedValue(skillDetail({ latestVersion: 2 }));
-    api.getSkillVersion.mockResolvedValue(versionDetail({ version: 2 }));
-    renderWithQuery(<EditSkill skillId={SKILL_ID} />);
+  it("offers every layer and asks a new format skill for its video type", async () => {
+    renderWithQuery(<NewSkillForm initialValues={emptySkillForm} />);
 
-    const layer = await screen.findByRole("combobox", { name: "Layer" });
+    const layer = screen.getByRole("combobox", { name: "Layer" });
     expect(
       within(layer)
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["Style", "Visual", "Domain"]);
+    ).toEqual(["Style", "Visual", "Domain", "Format"]);
+    expect(
+      screen.queryByRole("combobox", { name: "Video type it builds on" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(layer, "Format");
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "my-demo");
+    await userEvent.type(screen.getByRole("textbox", { name: "Description" }), "A demo format.");
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Instructions" }),
+      "Open on the product.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Create skill" }));
+
+    expect(
+      await screen.findByText("Choose the built-in video type this format builds on."),
+    ).toBeVisible();
+    expect(api.createSkill).not.toHaveBeenCalled();
   });
 });
 

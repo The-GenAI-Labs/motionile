@@ -17,6 +17,8 @@ export const libraryItem = (overrides: Partial<LibraryItem> = {}): LibraryItem =
   fallbackSceneIds: [],
   renditions: [landscape, portrait],
   shareSlug: null,
+  aiDisclosure: "ai_assisted",
+  mediaCredits: [],
   createdAt: "2026-10-20T09:00:00.000Z",
   completedAt: "2026-10-20T09:05:00.000Z",
   ...overrides,

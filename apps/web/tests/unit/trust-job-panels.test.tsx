@@ -165,7 +165,12 @@ describe("held state", () => {
 
 describe("made with AI details", () => {
   it("describes an AI-assisted video and what made it", () => {
-    render(<DisclosurePanel job={completed({ mediaSummary: mediaSummary() })} />);
+    render(
+      <DisclosurePanel
+        job={completed({ mediaSummary: mediaSummary() })}
+        credentialsNote="The video files carry Content Credentials (C2PA)."
+      />,
+    );
 
     const section = screen.getByRole("region", { name: "Made with AI" });
     expect(within(section).queryByText("Contains realistic AI media")).not.toBeInTheDocument();
@@ -191,6 +196,7 @@ describe("made with AI details", () => {
     const base = completed();
     render(
       <DisclosurePanel
+        credentialsNote={null}
         job={{
           ...base,
           aiDisclosure: "realistic_synthetic",
@@ -208,10 +214,10 @@ describe("made with AI details", () => {
   });
 
   it("reads a missing disclosure as AI-assisted", () => {
-    render(<DisclosurePanel job={completed({ aiDisclosure: null })} />);
-    expect(screen.getByRole("region", { name: "Made with AI" })).toHaveTextContent(
-      "It contains no realistic AI-generated photos",
-    );
+    render(<DisclosurePanel job={completed({ aiDisclosure: null })} credentialsNote={null} />);
+    const section = screen.getByRole("region", { name: "Made with AI" });
+    expect(section).toHaveTextContent("It contains no realistic AI-generated photos");
+    expect(section).not.toHaveTextContent("Content Credentials");
   });
 });
 

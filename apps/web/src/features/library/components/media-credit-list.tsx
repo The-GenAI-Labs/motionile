@@ -1,4 +1,4 @@
-import { countLabel, type CreditLink, type MediaCredits } from "@/features/library/media-credits";
+import type { CreditLink, MediaCredits } from "@/features/library/media-credits";
 
 const linkClass =
   "rounded-sm underline underline-offset-4 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none";
@@ -15,15 +15,7 @@ function CreditAnchor({ link }: { link: CreditLink }) {
 }
 
 export function MediaCreditList({ credits }: { credits: MediaCredits }) {
-  const made = [
-    credits.generatedImages > 0
-      ? `${countLabel(credits.generatedImages, "image", "images")} generated with AI`
-      : null,
-    credits.generatedClips > 0
-      ? `${countLabel(credits.generatedClips, "video clip", "video clips")} generated with AI`
-      : null,
-    credits.uploads > 0 ? `${countLabel(credits.uploads, "image", "images")} you uploaded` : null,
-  ].filter((line) => line !== null);
+  const made = credits.other;
   return (
     <div className="space-y-3 text-sm">
       {credits.stock.length === 0 ? null : (

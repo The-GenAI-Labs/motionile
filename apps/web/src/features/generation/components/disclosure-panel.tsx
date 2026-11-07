@@ -3,7 +3,6 @@ import { SparklesIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { CachedJob } from "@/features/generation/types/generation.types";
 import {
-  CONTENT_CREDENTIALS_NOTE,
   disclosureLabels,
   disclosureSummaries,
   effectiveDisclosure,
@@ -34,7 +33,12 @@ export const disclosureFacts = (job: CachedJob): string[] => {
   ].filter((fact) => fact !== null);
 };
 
-export function DisclosurePanel({ job }: { job: CachedJob }) {
+interface DisclosurePanelProps {
+  job: CachedJob;
+  credentialsNote: string | null;
+}
+
+export function DisclosurePanel({ job, credentialsNote }: DisclosurePanelProps) {
   const disclosure = effectiveDisclosure(job.aiDisclosure);
   return (
     <section
@@ -56,7 +60,9 @@ export function DisclosurePanel({ job }: { job: CachedJob }) {
           <li key={fact}>{fact}</li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">{CONTENT_CREDENTIALS_NOTE}</p>
+      {credentialsNote === null ? null : (
+        <p className="text-xs text-muted-foreground">{credentialsNote}</p>
+      )}
     </section>
   );
 }

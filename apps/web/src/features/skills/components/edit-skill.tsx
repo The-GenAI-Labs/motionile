@@ -8,11 +8,7 @@ import { EditSkillForm } from "@/features/skills/components/skill-form";
 import { skillErrorMessage } from "@/features/skills/errors";
 import { useSkill, useSkillVersion } from "@/features/skills/hooks/use-skills";
 import { skillsPaths } from "@/features/skills/paths";
-import {
-  FORMAT_SKILL_IMPORT_MESSAGE,
-  isEditableLayer,
-  type SkillFormValues,
-} from "@/features/skills/schemas/skills.schema";
+import type { SkillFormValues } from "@/features/skills/schemas/skills.schema";
 import type { SkillVersionDetail } from "@/features/skills/types/skills.types";
 
 const initialValuesOf = (version: SkillVersionDetail): SkillFormValues => ({
@@ -22,6 +18,7 @@ const initialValuesOf = (version: SkillVersionDetail): SkillFormValues => ({
   layer: version.layer,
   tokens: version.tokens ?? "",
   body: version.body,
+  formatBase: version.formatBase ?? "",
   files: [],
   keepFiles: version.files.map((file) => file.path),
 });
@@ -42,21 +39,6 @@ export function EditSkill({ skillId }: { skillId: string }) {
   }
   if (version.data === undefined) {
     return <LoadingSpinner label="Loading the skill" showLabel />;
-  }
-  if (!isEditableLayer(version.data.layer)) {
-    return (
-      <div role="note" className="space-y-3 rounded-lg border bg-surface p-4 text-sm">
-        <p className="text-subtle-foreground">{FORMAT_SKILL_IMPORT_MESSAGE}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild size="sm">
-            <Link href={skillsPaths.import}>Import a skill</Link>
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href={skillsPaths.skill(skillId)}>Back to the skill</Link>
-          </Button>
-        </div>
-      </div>
-    );
   }
   return (
     <EditSkillForm

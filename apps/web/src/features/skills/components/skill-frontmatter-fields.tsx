@@ -13,14 +13,53 @@ import {
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { useFormats } from "@/features/generation/hooks/use-formats";
 import {
-  editableSkillLayers,
   layerHints,
   layerLabels,
   parseLayer,
   SKILL_DESCRIPTION_MAX,
   type SkillFormValues,
+  skillLayers,
 } from "@/features/skills/schemas/skills.schema";
+
+function FormatBaseField() {
+  const form = useFormContext<SkillFormValues>();
+  const { formats, isPending, isError } = useFormats();
+  const current = useWatch({ control: form.control, name: "formatBase" });
+  const options = formats.map((format) => ({ value: format.slug, label: format.title }));
+  const known = current === "" || options.some((option) => option.value === current);
+  return (
+    <FormField
+      control={form.control}
+      name="formatBase"
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>Video type it builds on</FormLabel>
+          <FormControl>
+            <NativeSelect {...field}>
+              <option value="" disabled>
+                {isPending ? "Loading video types" : "Choose a video type"}
+              </option>
+              {known ? null : <option value={current}>{current}</option>}
+              {options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </FormControl>
+          <FormDescription>
+            {isError
+              ? "The video types could not be loaded. Reload the page to choose one."
+              : "A video that pins this skill is made as this video type, with its fields and checks."}
+          </FormDescription>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
 
 interface SkillFrontmatterFieldsProps {
   nameLocked: boolean;
@@ -73,7 +112,7 @@ export function SkillFrontmatterFields({ nameLocked }: SkillFrontmatterFieldsPro
                   field.onChange(parseLayer(event.target.value) ?? field.value);
                 }}
               >
-                {editableSkillLayers.map((option) => (
+                {skillLayers.map((option) => (
                   <option key={option} value={option}>
                     {layerLabels[option]}
                   </option>
@@ -85,6 +124,7 @@ export function SkillFrontmatterFields({ nameLocked }: SkillFrontmatterFieldsPro
           </FormItem>
         )}
       />
+      {layer === "format" ? <FormatBaseField /> : null}
       <FormField
         control={form.control}
         name="description"

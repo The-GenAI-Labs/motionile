@@ -1,41 +1,47 @@
-"use client";
-
 import Link from "next/link";
-import { useId } from "react";
 
-import { useJobMedia } from "@/features/generation/hooks/use-scene-media";
+import { Badge } from "@/components/ui/badge";
 import {
-  CONTENT_CREDENTIALS_NOTE,
-  GENERAL_DISCLOSURE,
+  contentCredentialsNote,
+  disclosureLabels,
+  effectiveDisclosure,
   MADE_WITH_AI,
+  viewerDisclosureSummaries,
 } from "@/features/library/ai-disclosure";
 import { MediaCreditList } from "@/features/library/components/media-credit-list";
-import { hasMediaCredits, mediaCreditsFrom } from "@/features/library/media-credits";
+import { hasMediaCredits, mediaCreditsFromList } from "@/features/library/media-credits";
 import { jobPath } from "@/features/library/schemas/library.schema";
+import type { LibraryItem } from "@/features/library/types/library.types";
 
-export function VideoCredits({ jobId }: { jobId: string }) {
-  const headingId = useId();
-  const media = useJobMedia(jobId);
-  const credits = media.data === undefined ? null : mediaCreditsFrom(media.data);
+type VideoCreditsItem = Pick<LibraryItem, "jobId" | "aiDisclosure" | "mediaCredits" | "renditions">;
+
+export function VideoCredits({ item }: { item: VideoCreditsItem }) {
+  const headingId = `video-credits-${item.jobId}`;
+  const kind = effectiveDisclosure(item.aiDisclosure);
+  const credits = mediaCreditsFromList(item.mediaCredits);
+  const note = contentCredentialsNote(
+    item.renditions.map((rendition) => rendition.contentCredentials),
+  );
   return (
     <section aria-labelledby={headingId} className="space-y-2 rounded-lg border bg-surface p-4">
-      <h3 id={headingId} className="text-sm font-semibold">
-        {MADE_WITH_AI}
-      </h3>
-      <p className="text-sm text-subtle-foreground">{`${GENERAL_DISCLOSURE} ${CONTENT_CREDENTIALS_NOTE}`}</p>
-      {credits !== null && hasMediaCredits(credits) ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 id={headingId} className="text-sm font-semibold">
+          {MADE_WITH_AI}
+        </h3>
+        {kind === "realistic_synthetic" ? (
+          <Badge variant="outline">{disclosureLabels.realistic_synthetic}</Badge>
+        ) : null}
+      </div>
+      <p className="text-sm text-subtle-foreground">{viewerDisclosureSummaries[kind]}</p>
+      {note === null ? null : <p className="text-xs text-muted-foreground">{note}</p>}
+      {hasMediaCredits(credits) ? (
         <div className="space-y-2">
           <h4 className="text-xs font-medium text-muted-foreground">Media credits</h4>
           <MediaCreditList credits={credits} />
         </div>
       ) : null}
-      {media.isError ? (
-        <p className="text-xs text-muted-foreground">
-          The media credits could not be loaded. They are listed on the video page.
-        </p>
-      ) : null}
       <Link
-        href={jobPath(jobId)}
+        href={jobPath(item.jobId)}
         className="inline-block rounded-sm text-sm underline underline-offset-4 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
       >
         See how this video was made

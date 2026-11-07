@@ -89,7 +89,11 @@ export default async function SharedVideoPage({ params }: SharePageProps) {
       </header>
       <SharedVideoPlayer slug={shareId} video={video} />
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <SharedDisclosure musicAttribution={video.musicAttribution} />
+        <SharedDisclosure
+          disclosure={video.aiDisclosure}
+          mediaCredits={video.mediaCredits}
+          musicAttribution={video.musicAttribution}
+        />
         <QueryProvider>
           <ReportDialog shareSlug={shareId} />
         </QueryProvider>

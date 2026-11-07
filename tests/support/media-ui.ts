@@ -49,7 +49,12 @@ export async function chooseStockPhoto(
     /^https:\/\/www\.pexels\.com\/?$/,
   );
   const first = results.getByRole("listitem").first();
-  const attribution = (await first.getByText(/ (from Pixabay|on Pexels)$/).innerText()).trim();
+  const attribution = (
+    await first
+      .getByRole("paragraph")
+      .filter({ hasText: / (from Pixabay|on Pexels)$/ })
+      .innerText()
+  ).trim();
   await first.getByRole("button", { name: /^Use this photo by / }).click();
   await expect(dialog).toBeHidden({ timeout: 60000 });
   return attribution;

@@ -414,10 +414,19 @@ test("prompt listings carry versions and checksums but never prompt text or cana
   }
 });
 
+function draftBody(task: string): string {
+  return `# Identity and mission
+
+${task}
+
+@partial security-preamble@1
+`;
+}
+
 test("a draft cannot be activated without a passing evaluation run and the active version stays", async () => {
   const before = await templateOf(manager());
   const draft = await manager().call("POST", `/v1/admin/prompts/templates/${TEMPLATE}/versions`, {
-    body: `Draft prompt written by the security suite ${randomUUID()}.`,
+    body: draftBody(`Draft prompt written by the security suite ${randomUUID()}.`),
     variables: [],
   });
   const created = (await draft.json()) as VersionItem & Record<string, unknown>;
@@ -450,7 +459,7 @@ test("a draft cannot be activated without a passing evaluation run and the activ
 
 test("the prompt diff carries no-store caching and redacts every canary line", async () => {
   const draft = await manager().call("POST", `/v1/admin/prompts/templates/${TEMPLATE}/versions`, {
-    body: `Another draft written by the security suite ${randomUUID()}.`,
+    body: draftBody(`Another draft written by the security suite ${randomUUID()}.`),
     variables: [],
   });
   const created = (await draft.json()) as VersionItem;

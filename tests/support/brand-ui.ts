@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import type { BrandPalette } from "./brand.js";
+import { chooseCardRadio } from "./formats-ui.js";
 
 export const brandEditUrl =
   /\/brand\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -36,8 +37,7 @@ export async function chooseFont(form: Locator, legend: string, family: string):
   const font = form
     .getByRole("group", { name: legend, exact: true })
     .getByRole("radio", { name: new RegExp(`^${family}\\b`) });
-  await font.check();
-  await expect(font).toBeChecked();
+  await chooseCardRadio(font);
 }
 
 export async function createProfileInEditor(

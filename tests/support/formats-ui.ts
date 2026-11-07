@@ -7,6 +7,12 @@ export interface ProductFieldsInput {
   offer?: string;
 }
 
+export async function chooseCardRadio(radio: Locator): Promise<void> {
+  await radio.focus();
+  await radio.press("Space");
+  await expect(radio).toBeChecked();
+}
+
 export function createForm(page: Page): Locator {
   return page.getByRole("form", { name: "Create a video" });
 }
@@ -15,8 +21,7 @@ export async function chooseVideoType(form: Locator, title: string): Promise<voi
   const type = form
     .getByRole("group", { name: "Video type", exact: true })
     .getByRole("radio", { name: new RegExp(`^${title}\\b`) });
-  await type.check();
-  await expect(type).toBeChecked();
+  await chooseCardRadio(type);
 }
 
 export async function fillProductFields(form: Locator, fields: ProductFieldsInput): Promise<void> {
@@ -47,8 +52,7 @@ export async function chooseImagesOption(form: Locator, label: string): Promise<
   const option = form
     .getByRole("group", { name: "Images in scenes", exact: true })
     .getByRole("radio", { name: new RegExp(`^${label}\\b`) });
-  await option.check();
-  await expect(option).toBeChecked();
+  await chooseCardRadio(option);
 }
 
 export function claimsSection(page: Page): Locator {

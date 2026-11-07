@@ -125,6 +125,7 @@ class MemoryService:
     async def create_memory(
         self, user_id: UUID, request: MemoryCreateRequest, *, status: MemoryStatus = MemoryStatus.ACTIVE
     ) -> MemoryView:
+        await self._check_locally(request.content)
         if await self._screened(user_id, request.content) == "held":
             status = MemoryStatus.PROPOSED
         async with self._transaction() as session:
@@ -148,6 +149,8 @@ class MemoryService:
             return view_of(memory)
 
     async def update_memory(self, user_id: UUID, memory_id: UUID, request: MemoryUpdateRequest) -> MemoryView:
+        if request.content is not None:
+            await self._check_locally(request.content)
         held = request.content is not None and await self._screened(user_id, request.content) == "held"
         async with self._transaction() as session:
             store = self._store_factory(session)
@@ -170,6 +173,7 @@ class MemoryService:
             if memory.status != MemoryStatus.PROPOSED.value:
                 raise MemoryNotProposedError
             final_content = content if content is not None else memory.content
+            checked_content(final_content, (await self._runtime.limits(session)).max_length)
         if await self._screened(user_id, final_content) == "held":
             raise ContentHeldError
         async with self._transaction() as session:
@@ -305,6 +309,11 @@ class MemoryService:
             logger.warning("memory.recall_embedding_unavailable", code=error.code.value)
             return None
         return vector
+
+    async def _check_locally(self, content: str) -> None:
+        async with self._transaction() as session:
+            limits = await self._runtime.limits(session)
+        checked_content(content, limits.max_length)
 
     async def _screened(self, user_id: UUID, content: str) -> MemoryVerdict:
         verdict = await self._screen.screen(user_id, content)

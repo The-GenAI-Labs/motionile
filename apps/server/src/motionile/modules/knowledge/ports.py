@@ -76,6 +76,7 @@ class ChunkToScreen:
 class ChunkScreening:
     dropped: frozenset[UUID]
     unavailable: bool = False
+    flagged: frozenset[UUID] = frozenset()
 
 
 class KnowledgeScreening(Protocol):

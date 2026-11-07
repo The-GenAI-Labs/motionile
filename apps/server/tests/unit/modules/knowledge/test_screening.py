@@ -73,6 +73,22 @@ async def test_refused_chunks_are_dropped_from_the_source() -> None:
     assert len(contents) == probe.chunk_count - 1
 
 
+async def test_a_chunk_refused_only_as_an_injection_is_kept_and_flagged() -> None:
+    probe_harness = build_harness()
+    serve(probe_harness)
+    probe = await run(probe_harness, add_url(probe_harness))
+    marked = first_chunk_text(probe_harness)
+    harness = build_harness()
+    harness.screening.flagged_texts = frozenset({marked})
+    serve(harness)
+
+    source = await run(harness, add_url(harness))
+
+    chunks = harness.world.chunks[source.id]
+    assert len(chunks) == probe.chunk_count
+    assert [chunk.content for chunk in chunks if chunk.flagged] == [marked]
+
+
 async def test_web_results_of_a_job_are_screened_as_web_results() -> None:
     harness = build_harness()
     serve(harness)

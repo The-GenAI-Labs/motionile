@@ -67,6 +67,9 @@ class SkillScanRunner:
         if loaded is None:
             return ScanOutcome.SKIPPED
         target, subject = loaded
+        ruled = self._deps.scanner.rule_verdict(subject)
+        if ruled is not None:
+            return await self._finish(target, ruled, None)
         safety = await self._deps.text_screen.check(target.user_id, target.version_id, safety_text(subject))
         if safety.outcome == "unavailable":
             logger.warning("skills.scan_safety_unavailable", version_id=str(target.version_id))

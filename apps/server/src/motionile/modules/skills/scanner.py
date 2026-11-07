@@ -160,6 +160,13 @@ class SkillScanner:
             call_key=f"skills.scan:{subject.version_id}:{purpose}",
         )
 
+    def rule_verdict(self, subject: ScanSubject) -> ScanVerdict | None:
+        hits = scan_skill(subject.description, subject.body, subject.files)
+        if not blocking_hits(hits):
+            return None
+        blocking, soft = reasons_of(hits)
+        return ScanVerdict(tuple(blocking), tuple(soft))
+
     async def judge(self, subject: ScanSubject) -> ScanVerdict:
         hits = scan_skill(subject.description, subject.body, subject.files)
         blocking, soft = reasons_of(hits)

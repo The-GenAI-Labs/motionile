@@ -9,7 +9,8 @@ from motionile.core.config import Settings
 from motionile.core.resources import Resources
 from motionile.engine.ai.rag import ContentFormat, ExtractedDocument, ExtractionLimits
 from motionile.engine.ai.rag.sandboxed import ParseProcessConfig, extract_in_subprocess
-from motionile.engine.safety import UNAVAILABLE_REASON, ImageSubject, SubjectType, TextSubject
+from motionile.engine.safety import UNAVAILABLE_REASON, ImageSubject, SafetyVerdict, SubjectType, TextSubject
+from motionile.engine.safety.decisions import INJECTION_REASON
 from motionile.modules.knowledge.ports import ChunkScreening, ChunkToScreen, DocumentExtractor
 from motionile.modules.safety import safety_service_for, screen_upload_or_raise
 
@@ -38,6 +39,10 @@ def sandboxed_extractor(settings: Settings) -> DocumentExtractor:
     return extract
 
 
+def only_injection(verdict: SafetyVerdict) -> bool:
+    return verdict.blocked and verdict.reason_code == INJECTION_REASON
+
+
 class SafetyKnowledgeScreening:
     def __init__(self, resources: Resources) -> None:
         self._resources = resources
@@ -55,12 +60,14 @@ class SafetyKnowledgeScreening:
         ]
         verdicts = await safety_service_for(None, self._resources).check_texts(subjects)
         unavailable = any(verdict.reason_code == UNAVAILABLE_REASON and not verdict.allowed for verdict in verdicts)
+        paired = list(zip(chunks, verdicts, strict=True))
+        flagged = frozenset(chunk.chunk_id for chunk, verdict in paired if only_injection(verdict))
         dropped = frozenset(
             chunk.chunk_id
-            for chunk, verdict in zip(chunks, verdicts, strict=True)
-            if verdict.blocked or (web and verdict.held)
+            for chunk, verdict in paired
+            if chunk.chunk_id not in flagged and (verdict.blocked or (web and verdict.held))
         )
-        return ChunkScreening(dropped=dropped, unavailable=unavailable)
+        return ChunkScreening(dropped=dropped, unavailable=unavailable, flagged=flagged)
 
     async def excluded_chunks(self, session: AsyncSession, chunk_ids: Collection[UUID]) -> frozenset[UUID]:
         service = safety_service_for(session, self._resources)

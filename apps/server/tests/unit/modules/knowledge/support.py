@@ -39,6 +39,7 @@ USER_AGENT = "MotionileBot/1.0 (+https://motionile.com/bot)"
 class RecordingScreening:
     refused_documents: bool = False
     dropped_texts: frozenset[str] = frozenset()
+    flagged_texts: frozenset[str] = frozenset()
     held_ids: set[UUID] = field(default_factory=set[UUID])
     unavailable: bool = False
     documents: list[tuple[UUID, int]] = field(default_factory=list[tuple[UUID, int]])
@@ -58,7 +59,8 @@ class RecordingScreening:
         self.batches.append((job_id, web, len(chunks)))
         self.screened_ids.extend(chunk.chunk_id for chunk in chunks)
         dropped = frozenset(chunk.chunk_id for chunk in chunks if chunk.text in self.dropped_texts)
-        return ChunkScreening(dropped=dropped, unavailable=self.unavailable)
+        flagged = frozenset(chunk.chunk_id for chunk in chunks if chunk.text in self.flagged_texts)
+        return ChunkScreening(dropped=dropped, unavailable=self.unavailable, flagged=flagged)
 
     async def excluded_chunks(self, session: AsyncSession, chunk_ids: Collection[UUID]) -> frozenset[UUID]:
         del session

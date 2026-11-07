@@ -260,7 +260,11 @@ class IngestionRunner:
         )
         if screening.unavailable:
             raise IngestFailure(FailureCode.SAFETY_UNAVAILABLE)
-        kept = [item for item in identified if item[0] not in screening.dropped]
+        kept = [
+            (chunk_id, chunk, flagged or chunk_id in screening.flagged)
+            for chunk_id, chunk, flagged in identified
+            if chunk_id not in screening.dropped
+        ]
         if screening.dropped:
             logger.info("knowledge.chunks_refused", source_id=str(snapshot.id), refused=len(screening.dropped))
         if not kept:

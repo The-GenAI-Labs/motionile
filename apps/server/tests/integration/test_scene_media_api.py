@@ -37,6 +37,7 @@ async def scene_api(media_api: MediaApi) -> AsyncIterator[MediaApi]:
         media_api.app.include_router(router, prefix="/v1")
     yield media_api
     async with media_api.database.transaction() as session:
+        await session.execute(text("SET LOCAL motionile.allow_purge = 'on'"))
         await session.execute(
             text("DELETE FROM jobs WHERE user_id = ANY(:users)"), {"users": [media_api.primary_id, media_api.other_id]}
         )

@@ -371,7 +371,7 @@ def test_moderation_events_allow_the_retention_purge_and_referential_actions(con
     ("overrides", "constraint"),
     [
         ({"subject_type": "tweet"}, "ck_safety_reviews_subject_type"),
-        ({"status": "pending"}, "ck_safety_reviews_status"),
+        ({"status": "pending", "resolved_at": NOW}, "ck_safety_reviews_status"),
         ({"status": "approved"}, "ck_safety_reviews_resolution_consistent"),
         ({"resolved_at": NOW}, "ck_safety_reviews_resolution_consistent"),
         ({"legal_hold_until": NOW + timedelta(days=180)}, "ck_safety_reviews_legal_hold_restricted"),

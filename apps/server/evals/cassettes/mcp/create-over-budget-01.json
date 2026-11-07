@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"create-over-budget-01","entries":[
-{"request_hash":"cf7ccc3b51d66ad604aed0f579ddfc775da092c43ed1f4c7442e8b5390431da0","task":"route","output":{"calls":[{"tool":"get_credits","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":20007,"output_tokens":54,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"167a0710128b13d8f717cceb2954a2351db5a339c4b2d84c820eac18ea67b308","task":"route","output":{"calls":[{"tool":"get_credits","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":25387,"output_tokens":54,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

@@ -34,7 +34,7 @@ dependencies = [
     "python-multipart>=0.0.32",
     "pyyaml>=6.0.3",
     "redis>=8.1.0",
-    "sentry-sdk==2.72.0",
+    "sentry-sdk==2.74.0",
     "sqlalchemy[asyncio]>=2.1.4",
     "structlog>=26.1.0",
     "tinycss2>=1.5.1",

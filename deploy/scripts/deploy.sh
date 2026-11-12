@@ -172,6 +172,13 @@ main() {
     die "deployment of $tag failed while syncing brand fonts"
   fi
 
+  log "syncing runtime assets"
+  if ! compose run --rm --no-deps migrate python -m motionile.scripts.seed_runtime_assets; then
+    log "runtime asset sync failed"
+    roll_back "$tag" "$previous_tag" "$previous_release"
+    die "deployment of $tag failed while syncing runtime assets"
+  fi
+
   log "starting services and waiting up to ${WAIT_TIMEOUT_SECONDS}s for health checks"
   if ! start_services || ! wait_until_ready; then
     compose ps --all || true

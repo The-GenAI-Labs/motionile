@@ -40,6 +40,9 @@ case "$*" in
   *"motionile.scripts.seed_brand_fonts"*)
     [[ -n "${FAIL_SEED_BRAND_FONTS:-}" ]] && exit 1
     ;;
+  *"motionile.scripts.seed_runtime_assets"*)
+    [[ -n "${FAIL_SEED_RUNTIME_ASSETS:-}" ]] && exit 1
+    ;;
   *" run --rm --no-deps migrate"*)
     [[ -n "${FAIL_MIGRATE:-}" ]] && exit 1
     ;;
@@ -259,6 +262,28 @@ def test_failed_brand_font_sync_rolls_back_and_fails(server: Server) -> None:
 
     assert result.returncode == 1
     assert "failed while syncing brand fonts" in result.stdout
+    assert "rolling back from next to good" in result.stdout
+    assert (server.root / "state" / "current-tag").read_text(encoding="utf-8").strip() == "good"
+
+
+def test_deploy_syncs_runtime_assets_after_brand_fonts_and_before_startup(server: Server) -> None:
+    result = server.run("deploy.sh", "abc123")
+
+    calls = server.log
+    fonts_index = next(index for index, call in enumerate(calls) if "motionile.scripts.seed_brand_fonts" in call)
+    assets_index = next(index for index, call in enumerate(calls) if "motionile.scripts.seed_runtime_assets" in call)
+    up_index = next(index for index, call in enumerate(calls) if "up --detach --remove-orphans --wait" in call)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert fonts_index < assets_index < up_index
+
+
+def test_failed_runtime_asset_sync_rolls_back_and_fails(server: Server) -> None:
+    assert server.run("deploy.sh", "good").returncode == 0
+
+    result = server.run("deploy.sh", "next", extra_env={"FAIL_SEED_RUNTIME_ASSETS": "1"})
+
+    assert result.returncode == 1
+    assert "failed while syncing runtime assets" in result.stdout
     assert "rolling back from next to good" in result.stdout
     assert (server.root / "state" / "current-tag").read_text(encoding="utf-8").strip() == "good"
 

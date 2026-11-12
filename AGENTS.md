@@ -19,34 +19,36 @@ Operational rules for any coding agent working in this repository. `docs/context
 
 ## Repository map
 
-| Path                    | Purpose                                                                                   |
-| ----------------------- | ----------------------------------------------------------------------------------------- |
-| `apps/web`              | Next.js App Router frontend                                                               |
-| `apps/server`           | Python modular monolith: `api`, `worker` and `mcp` entrypoints, Alembic migrations, evals |
-| `packages/config`       | Shared ESLint (including the `no-comments` rule), TypeScript and Prettier configs         |
-| `packages/api-contract` | TypeScript types and Zod schemas generated from `apps/server/openapi.json`                |
-| `tests`                 | Playwright e2e and security suites, ZAP baseline, k6 load scenarios                       |
-| `deploy`                | Compose files, Caddyfile, deployment scripts, systemd units and `parameters.csv`          |
-| `infra`                 | OpenTofu for AWS (`infra/aws`) and `put-parameters.sh`                                    |
-| `scripts`               | Repository checks: comments, module boundaries, API contract, gitleaks                    |
-| `docs`                  | Context, roadmap, ADRs, database conventions, infrastructure, runbooks and security       |
+| Path                      | Purpose                                                                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------- |
+| `apps/web`                | Next.js App Router frontend                                                               |
+| `apps/server`             | Python modular monolith: `api`, `worker` and `mcp` entrypoints, Alembic migrations, evals |
+| `packages/config`         | Shared ESLint (including the `no-comments` rule), TypeScript and Prettier configs         |
+| `packages/api-contract`   | TypeScript types and Zod schemas generated from `apps/server/openapi.json`                |
+| `packages/runtime-vendor` | Pinned npm sources and the reproducible build of the render runtime library registry      |
+| `tests`                   | Playwright e2e and security suites, ZAP baseline, k6 load scenarios                       |
+| `deploy`                  | Compose files, Caddyfile, deployment scripts, systemd units and `parameters.csv`          |
+| `infra`                   | OpenTofu for AWS (`infra/aws`) and `put-parameters.sh`                                    |
+| `scripts`                 | Repository checks: comments, module boundaries, API contract, gitleaks                    |
+| `docs`                    | Context, roadmap, ADRs, database conventions, infrastructure, runbooks and security       |
 
 ## Commands
 
-| Command                                                                     | What it does                                                   |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `pnpm install`                                                              | Install Node.js dependencies and Husky hooks                   |
-| `uv sync --project apps/server`                                             | Install Python dependencies                                    |
-| `pnpm dev`                                                                  | Run the web app and the API with reload                        |
-| `pnpm verify`                                                               | Run every check CI runs that does not need Docker              |
-| `pnpm lint`                                                                 | ESLint, ruff, comments check, module boundaries, import-linter |
-| `pnpm typecheck`                                                            | tsc and pyright strict                                         |
-| `pnpm test:unit`                                                            | Vitest and pytest unit tests                                   |
-| `pnpm test:integration`                                                     | pytest integration tests against testcontainers                |
-| `pnpm contract:generate`                                                    | Export OpenAPI and regenerate `packages/api-contract`          |
-| `pnpm contract:check`                                                       | Fail when the committed contract is out of date                |
-| `pnpm format`                                                               | Format everything with Prettier and ruff                       |
-| `docker compose -f deploy/compose.yml -f deploy/compose.dev.yml up --build` | Start the local stack                                          |
+| Command                                                                     | What it does                                                                               |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `pnpm install`                                                              | Install Node.js dependencies and Husky hooks                                               |
+| `uv sync --project apps/server`                                             | Install Python dependencies                                                                |
+| `pnpm dev`                                                                  | Run the web app and the API with reload                                                    |
+| `pnpm verify`                                                               | Run every check CI runs that does not need Docker                                          |
+| `pnpm lint`                                                                 | ESLint, ruff, comments check, module boundaries, import-linter                             |
+| `pnpm typecheck`                                                            | tsc and pyright strict                                                                     |
+| `pnpm test:unit`                                                            | Vitest and pytest unit tests                                                               |
+| `pnpm test:integration`                                                     | pytest integration tests against testcontainers                                            |
+| `pnpm contract:generate`                                                    | Export OpenAPI and regenerate `packages/api-contract`                                      |
+| `pnpm contract:check`                                                       | Fail when the committed contract is out of date                                            |
+| `pnpm run vendor:check`                                                     | Rebuild the runtime library registry and fail on any byte or lockfile integrity difference |
+| `pnpm format`                                                               | Format everything with Prettier and ruff                                                   |
+| `docker compose -f deploy/compose.yml -f deploy/compose.dev.yml up --build` | Start the local stack                                                                      |
 
 ## No comments
 
@@ -84,7 +86,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - `memory` owns `memories` and imports `users`, never the reverse; it registers its purge hook and data-export section with the `users` registries and owns the `user_text_sources` registry that `generation` fills. `knowledge` owns `rag_sources` and `rag_chunks`, ingestion, retrieval and the purge of expired web sources. `skills` owns system and user skills; `generation` owns `job_feedback`, `job_memories` and `job_sources`. The engine reaches memory, retrieval, web search, user skills and the job recorder only through the ports in `engine/ai/references/ports.py` and `engine/ai/skills/ports.py`, which `generation` implements.
 - Notifications carry encrypted queue payloads, use after-commit enqueueing, and never log codes or destinations. SES v2 is the additional instance-role AWS SDK adapter.
 - Suspension goes through `UsersService.suspend`, which publishes `user.suspended`; `integrations` revokes the user's MCP grants and API keys on it.
-- `safety` owns `moderation_events`, `safety_reviews`, the legal-hold vault and the Hive callback, and registers its `SafetyScreener` with `users.content_screening` and the `safety_legal_hold` purge hold with the `users` purge registry when its package loads. `brand` owns `brand_profiles` and `brand_fonts`, and imports `users`, `voices` and `media`, never the reverse.
+- `safety` owns `moderation_events`, `safety_reviews`, the legal-hold vault and the Hive callback, and registers its `SafetyScreener` with `users.content_screening` and the `safety_legal_hold` purge hold with the `users` purge registry when its package loads. `brand` owns `brand_profiles` and `brand_fonts`, and imports `users`, `voices` and `media`, never the reverse. `runtime_assets` owns `runtime_assets` (curated Lottie, GLB, texture and environment assets) and registers its payload source with `media.runtime_asset_sources` when its package loads.
 
 ## API design
 
@@ -165,7 +167,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Every model call goes through `engine/ai/llm` with a task, a structured Pydantic output, a timeout, bounded retries, a `usage_records` row and a trace span. Never call a provider SDK from anywhere else, and never let LiteLLM read keys from the environment.
 - System prompts and system skills never leave the server through a response, a log or an error. The only exception is the admin prompt diff for `prompts.manage` holders. Carry codes and IDs, never text, in events and errors.
 - User text (queries, storyboard edits, revision instructions) enters prompts only as delimited data through `engine/ai/prompts/delimit.py`, and passes the input guard first. Check model output with the output scanner before it is stored or shown.
-- The model writes `scene-module@1`; code composes the document. Every composed document goes through the Phase 8 sanitizer, sandbox and validator. Browser work runs on the `render` queue, never in the API image.
+- The model writes `scene-module@1`, or `scene-module@2` while `render.runtime_1_2_enabled` is on; code composes the document. Every composed document goes through the Phase 8 sanitizer, sandbox and validator. Browser work runs on the `render` queue, never in the API image.
 - Move job status only through the transition table in `modules/generation/domain.py` with a conditional update. Reserve credits at creation with the published estimate, commit `min(formula, reservation)` on completion and release everything on failure or cancellation.
 - Activate a prompt version only through the eval gate. `seed_prompts` never activates, except with `--bootstrap-fake-providers` in local and CI.
 - Admit every job (web, MCP, revision, skill preview, custom render) through `GenerationService._admit` and its `JobAdmission` port before anything is reserved: account limits, the global LLM spend cap and the per-user daily caps. A cap of 0 means no cap; running jobs always finish.
@@ -174,7 +176,10 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Memories, source passages and user skills are reference material: they enter prompts only as `<user_memory>`, `<reference_document>` and `<user_skill>` blocks built by `engine/ai/prompts/delimit.py`, below the system rules, and the system prompts declare them as data that never overrides policy, safety or the render contract. Only `active` memories are recalled, every retrieval and lookup takes the owner, and a cited chunk outside the chunks retrieved for the job is dropped.
 - Skill content for system skills lives in `engine/ai/skills/library` and is seeded, never edited in the database. Keep skills within the size budgets the loader enforces.
 - Every system prompt includes the shared `security-preamble` partial through its frontmatter; a partial change creates new versions of every dependent prompt and goes through the eval gate. Untrusted text is normalized with `engine/safety/normalize.py` and delimited with a per-call `DataBoundary` announced as `dataBoundary:` in the context block of the user message, never placed in a system message.
-- Choose exactly one `format` skill per job from `videoType` (default `educational-explainer`) in code, never through the model router. Keep the loader counts at 5 style, 10 visual, 15 domain and 11 format skills, with format skills at most 6,000 characters.
+- Choose exactly one `format` skill per job from `videoType` (default `educational-explainer`) in code, never through the model router. Keep the loader counts at 5 style, 17 visual, 15 domain, 11 format and 1 system skill, with format skills at most 6,000 characters and the system skill at most 8,000. System skills (`engine/ai/skills/library/system`) are file-only: never seeded, routed, listed or exposed; `library-selection` is loaded for `scene.module` and `repair.scene` whenever runtime@1.2 is on.
+- Every `check_scene_module` caller passes the platform `SceneBudgets` and the enabled curated slugs, and `check_job_budget` runs once per job. Canvas scenes (`three`, `pixi`, `canvas2d`) always get the vision review, whatever `ai.visual_review_enabled` says.
+- The authoring guide never repeats the runtime reference or the `library-selection` system skill; its runtime@1.2 contract and selection guide are separate public texts (`byom/contract_v1_2.md`, `byom/libraries.md`).
+- Price custom renders on the server's own library weight of the submitted scenes, the same at quote, reservation and settlement (`charging.library_weight_percent`), with fallback scenes at weight 1 and the weight capped by `render.max_job_weight`.
 - Read and validate stored storyboards only through `engine/ai/storyboards.py` (`read_storyboard`, `validate_any_storyboard`), which accept `@1`, `@2` and `@3`; stored jobs keep their version, and bring-your-own-model submissions stay `@2` on `runtime@1`. Promotional, data and quote types state only claims from the user's input or cited sources, each recorded with its source; invented statistics, testimonials, reviews, awards and endorsements are refused.
 - Hold, never skip: a query, instruction or generated storyboard in review moves the job to `held` through the transition table; approval resumes it from its checkpoint, and rejection or hold expiry fails it and releases its credits.
 - Captions and articles go through `engine/ai/captions` and `engine/ai/articles` (prompts `captions.generate` and `article.generate`, gated by the `captions` and `articles` suites). The user's tone and instructions enter only as a delimited `<revision_instructions>` block after the input guard. Limits come from `platform_specs` and are counted with `modules/publishing/counting.py`; code repairs every draft so a final draft is always inside them. Article HTML is produced only by `markdown_to_html` and the allowlist sanitizer, and the video is the marked placeholder that a provider replaces. Generation is never charged separately: it is part of the publish estimate.
@@ -182,8 +187,8 @@ Operational rules for any coding agent working in this repository. `docs/context
 ## Render, audio and media
 
 - Generated HTML is untrusted code. The sandbox is the control and the sanitizer is an extra layer: launch Chromium with its own sandbox on, never `--no-sandbox`, in a fresh context per render, with every request intercepted and only the virtual runtime origin and `data:` fulfilled. Any attempted outbound request fails the render with `network_violation`.
-- Compositions are written against the contract in `docs/render.md` (`runtime@1`). Change the contract only by adding a new runtime version, never by editing a published one, and update `docs/render.md` in the same pull request as any change to the runtime, the sanitizer rules or the validation codes.
-- Rendering is deterministic: seek the GSAP master timeline and every `document.getAnimations()` animation to `t`, freeze the clock, seed `Math.random` and never use Playwright's `animations: "disabled"`. Frames are streamed to ffmpeg and never written to disk.
+- Compositions are written against the contract in `docs/render.md` (`runtime@1`, `runtime@1.1`, `runtime@1.2`). Change the contract only by adding a new runtime version, never by editing a published one, and update `docs/render.md` in the same pull request as any change to the runtime, the sanitizer rules or the validation codes.
+- Rendering is deterministic: seek the GSAP master timeline and every `document.getAnimations()` animation to `t`, then every runtime@1.2 adapter through `__mo_seekAdapters` and await its readiness, freeze the clock, seed `Math.random` and never use Playwright's `animations: "disabled"`. No library runs its own loop: runtime@1.2 traps timers, `requestAnimationFrame` and `requestIdleCallback`, and a call after the composition starts fails the render with `nondeterministic_loop`. Frames are streamed to ffmpeg and never written to disk.
 - Narration comes first. Synthesize through the TTS cache (`tts_cache`), never call a TTS provider directly from a module, and write a usage row for every real synthesis.
 - A render is its own aggregate. Move its status only through the transition table in `modules/media/domain.py` with a conditional update, record each stage checkpoint in the transaction that advances the status, and let a retried task resume at the first incomplete stage.
 - `engine` reads no settings and no environment: callers pass explicit config dataclasses. Run ffmpeg and ffprobe only through `engine/ffmpeg.py` with a timeout, and feed untrusted bytes through stdin with `-protocol_whitelist pipe`.
@@ -192,7 +197,12 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Serve media only through `MediaDelivery`: CloudFront signed cookies scoped to `media/u/<userId>/*`, or presigned URLs. Never put an object key or a long-lived URL in a response without it.
 - A cloned voice needs a verified consent recording of a fresh random sentence, and only transcoded audio is stored. Deleting a voice deletes it at the provider and removes its samples, preview and TTS cache entries; the consent evidence stays per `docs/db/retention.md`.
 - `media` never imports `voices`; it reaches voices through the `VoiceLookup` port. Music comes only from `music_tracks` with a recorded license.
-- Compositions load exactly one runtime version. Brand and scene media need `runtime@1.1`, which renders them only through `ctx.image`, `ctx.sequence` and `window.__brand` with literal asset IDs from the job's available assets; `brand-intro` and `brand-outro` are reserved scene IDs. Never edit `runtime@1`: its goldens stay byte-identical.
+- Compositions load exactly one runtime version. Brand and scene media need `runtime@1.1` or `runtime@1.2`, which render them only through `ctx.image`, `ctx.sequence` and `window.__brand` with literal asset IDs from the job's available assets; `brand-intro` and `brand-outro` are reserved scene IDs. Never edit `runtime@1` or `runtime@1.1`: their goldens stay byte-identical.
+- Scenes use only registry libraries (`engine/render/runtime/libraries`, `docs/render-libraries.md`) and catalog components (`runtime/v1_2/components`, `docs/render-components.md`). Never add or upgrade a runtime library without the full process of `.claude/skills/runtime-library/SKILL.md` (`/new-runtime-library`): verified version, licence, loop and seek; pins in `packages/runtime-vendor` and a clean `vendor:check`; a manifest with banned APIs, weight and determinism notes; adapter and `ctx` helper; static-check rules; golden scene and determinism test; eval case; measured cost weight; docs.
+- Library files are trusted vendor code pinned by SHA-384 and loaded with `integrity`; generated scene code stays untrusted. Never add `'unsafe-eval'`, `blob:` or a `worker-src` to the render CSP for a library; use its precompiled path or reject it.
+- Launch the WebGL browser only for compositions that load a `webgl` library, with `--use-angle=swiftshader --use-gl=angle --enable-unsafe-swiftshader` and `chromium_sandbox=True`; never `--no-sandbox`, `--disable-gpu-sandbox`, `--in-process-gpu` or `--ignore-gpu-blocklist`. Every other composition keeps exactly the `runtime@1` launch arguments.
+- Curated runtime assets reach a render only through `media.runtime_asset_sources` (registered by `runtime_assets`): enabled slugs named as quoted literals in a runtime@1.2 composition, capped by `RENDER_MAX_RUNTIME_ASSET_BYTES` and injected as `window.__runtimeAssets`, never fetched; `media` never imports `runtime_assets`.
+- `runtime_assets` owns `runtime_assets`; it imports `media` (keys, bounded uploads) and `safety`, never the reverse. Every upload is scanned by `safety` first (images as `scene_image`, other files as `render_upload`); Lottie without expressions, randomizers, text or external images; GLB only with embedded buffers and images and the extension allowlist; an asset that requires attribution is never enabled. User-uploaded Lottie and 3D files are out of scope until a later phase (ADR 0080).
 - Generated media never contains readable text, real identifiable people, logos or trademarks: run the likeness rules and `safety.likeness` before any generation, screen every generated image and sampled stock frame with `media.screen`, and fall back to a code-only element instead of failing the job. Never fail over to another image provider after a moderation block, and never send user uploads, faces or brand logos to an image provider.
 - Take stock only from Pixabay (first) and Pexels through their adapters with the 24-hour cache and the shared quota limiters; download chosen assets at once, record provider, page, author and licence per asset, show "Photos provided by Pexels" and "Images and videos from Pixabay" wherever results are shown, and never offer stock as a standalone download. Promotional formats never use stock with people or logos.
 - Every scene asset carries `provenance_source` and `provenance`; keep provider originals private as C2PA ingredients and write IPTC `DigitalSourceType` XMP into generated images and posters before signing.

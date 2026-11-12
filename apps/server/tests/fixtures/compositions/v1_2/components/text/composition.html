@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Text components</title>
+<link rel="stylesheet" href="https://runtime.motionile.local/v1.2/base.css">
+<script src="https://runtime.motionile.local/v1.2/motionile.js"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/gsap@3.15.0/gsap.min.js" integrity="sha384-XmJ9SoHtVOHoQUcKvFAzVXwdkKo1Ie3bhmSoIAkcdsHGaIrVJIkmozyq0FJeb/Ly" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/components/text.js"></script>
+</head>
+<body>
+<main class="mo-stage">
+<section class="mo-scene mo-s-kinetic" data-scene="kinetic">
+</section>
+<section class="mo-scene mo-s-typed" data-scene="typed">
+</section>
+<section class="mo-scene mo-s-marked" data-scene="marked">
+</section>
+<section class="mo-scene mo-s-quoted" data-scene="quoted">
+</section>
+</main>
+<script>
+Motionile.composition({
+  aspects: ["16:9", "9:16", "1:1"],
+  scenes: [
+    {
+      id: "kinetic",
+      libraries: [],
+      components: [{"id":"line","name":"kineticText","props":{"emphasis":["question"],"text":"Every great video begins with a question"}}],
+      build(ctx) {
+ctx.use("line");
+      },
+    },
+    {
+      id: "typed",
+      libraries: [],
+      components: [{"id":"cmd","name":"typewriter","props":{"at":{"seconds":0.3},"mono":true,"text":"npm install motionile --save"}}],
+      build(ctx) {
+ctx.use("cmd");
+      },
+    },
+    {
+      id: "marked",
+      libraries: [],
+      components: [{"id":"hl","name":"highlightWords","props":{"highlights":[{"text":"hot data"},{"text":"processor"}],"text":"Caching keeps the hot data close to the processor"}}],
+      build(ctx) {
+ctx.use("hl");
+      },
+    },
+    {
+      id: "quoted",
+      libraries: [],
+      components: [{"id":"q","name":"quote","props":{"attribution":"Edsger W. Dijkstra","text":"Simplicity is prerequisite for reliability."}}],
+      build(ctx) {
+ctx.use("q");
+      },
+    },
+  ],
+});
+</script>
+</body>
+</html>

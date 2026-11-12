@@ -1,0 +1,149 @@
+[
+  {
+    "sceneId": "title",
+    "builder": "ctx.use(\"t\");",
+    "components": [
+      {
+        "id": "t",
+        "name": "titleCard",
+        "props": {
+          "title": "How DNS works",
+          "eyebrow": "Networking basics",
+          "subtitle": "From a name to an address"
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "lower",
+    "builder": "ctx.use(\"t\"); ctx.use(\"l\");",
+    "components": [
+      {
+        "id": "t",
+        "name": "titleCard",
+        "props": {
+          "title": "Recursive resolvers",
+          "region": "top",
+          "align": "start"
+        }
+      },
+      {
+        "id": "l",
+        "name": "lowerThird",
+        "props": {
+          "title": "Step one",
+          "subtitle": "Resolve the name",
+          "at": {
+            "seconds": 0.5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "split",
+    "builder": "ctx.use(\"s\");",
+    "components": [
+      {
+        "id": "s",
+        "name": "splitScreen",
+        "props": {
+          "first": {
+            "heading": "Polling",
+            "label": "Before",
+            "body": "Ask again and again",
+            "tone": "negative",
+            "items": [
+              "Wastes requests",
+              "Slow to notice"
+            ]
+          },
+          "second": {
+            "heading": "Webhooks",
+            "label": "After",
+            "body": "Get told once",
+            "tone": "positive",
+            "items": [
+              "One request",
+              "Instant"
+            ]
+          },
+          "divider": "versus",
+          "secondAt": {
+            "text": "webhooks"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "cards",
+    "builder": "ctx.use(\"g\");",
+    "components": [
+      {
+        "id": "g",
+        "name": "grid",
+        "props": {
+          "items": [
+            {
+              "title": "Fast",
+              "body": "Answers in milliseconds",
+              "value": "8 ms",
+              "at": {
+                "text": "fast"
+              }
+            },
+            {
+              "title": "Cheap",
+              "body": "Runs on one machine",
+              "value": "$5",
+              "at": {
+                "text": "cheap"
+              }
+            },
+            {
+              "title": "Simple",
+              "body": "One file to configure",
+              "value": "1",
+              "at": {
+                "text": "simple"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "pointer",
+    "builder": "ctx.use(\"c\");",
+    "components": [
+      {
+        "id": "c",
+        "name": "callout",
+        "props": {
+          "text": "The cache sits here",
+          "target": {
+            "x": 0.3,
+            "y": 0.6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "closing",
+    "builder": "ctx.use(\"card\");",
+    "components": [
+      {
+        "id": "card",
+        "name": "endCard",
+        "props": {
+          "cta": "Follow for more explainers",
+          "handle": "@motionile",
+          "url": "https://motionile.com/"
+        }
+      }
+    ]
+  }
+]

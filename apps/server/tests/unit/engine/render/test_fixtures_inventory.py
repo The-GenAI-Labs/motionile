@@ -42,12 +42,20 @@ MALICIOUS_TECHNIQUES = (
 
 V1_1_GOLDEN_NAMES = ("branded-media",)
 V1_1_DIRECTORY = "v1_1"
+V1_2_DIRECTORY = "v1_2"
+V1_2_GOLDEN_GROUPS = ("components",)
 
 
 def test_exactly_the_documented_golden_compositions_exist() -> None:
     names = {path.name for path in (FIXTURES / "compositions").iterdir() if path.is_dir()}
 
-    assert names == {*GOLDEN_NAMES, V1_1_DIRECTORY}
+    assert names == {*GOLDEN_NAMES, V1_1_DIRECTORY, V1_2_DIRECTORY}
+
+
+def test_exactly_the_documented_v1_2_golden_groups_exist() -> None:
+    root = FIXTURES / "compositions" / V1_2_DIRECTORY
+
+    assert {path.name for path in root.iterdir() if path.is_dir()} == set(V1_2_GOLDEN_GROUPS)
 
 
 def test_exactly_the_documented_v1_1_golden_compositions_exist() -> None:

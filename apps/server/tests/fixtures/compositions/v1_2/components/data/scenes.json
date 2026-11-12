@@ -1,0 +1,235 @@
+[
+  {
+    "sceneId": "bars",
+    "libraries": [
+      "d3"
+    ],
+    "builder": "ctx.use(\"chart\");",
+    "components": [
+      {
+        "id": "chart",
+        "name": "barChart",
+        "props": {
+          "title": "Requests per second",
+          "bars": [
+            {
+              "label": "Python",
+              "value": 1200,
+              "at": {
+                "text": "python"
+              }
+            },
+            {
+              "label": "Go",
+              "value": 5400,
+              "highlight": true,
+              "at": {
+                "text": "go"
+              }
+            },
+            {
+              "label": "Rust",
+              "value": 6100,
+              "at": {
+                "text": "rust"
+              }
+            }
+          ],
+          "format": {
+            "compact": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "lines",
+    "libraries": [
+      "d3"
+    ],
+    "builder": "ctx.use(\"chart\");",
+    "components": [
+      {
+        "id": "chart",
+        "name": "lineChart",
+        "props": {
+          "title": "Monthly users",
+          "series": [
+            {
+              "name": "Users",
+              "points": [
+                120,
+                180,
+                260,
+                410,
+                600,
+                880
+              ],
+              "highlight": true
+            },
+            {
+              "name": "Paid",
+              "points": [
+                10,
+                30,
+                60,
+                120,
+                200,
+                340
+              ]
+            }
+          ],
+          "labels": [
+            "Jan",
+            "Feb",
+            "Mar",
+            "Apr",
+            "May",
+            "Jun"
+          ],
+          "format": {
+            "compact": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "donut",
+    "libraries": [
+      "d3"
+    ],
+    "builder": "ctx.use(\"chart\");",
+    "components": [
+      {
+        "id": "chart",
+        "name": "donutChart",
+        "props": {
+          "title": "Where the money goes",
+          "segments": [
+            {
+              "label": "Compute",
+              "value": 55,
+              "highlight": true
+            },
+            {
+              "label": "Storage",
+              "value": 30
+            },
+            {
+              "label": "Network",
+              "value": 15
+            }
+          ],
+          "centerValue": "55%",
+          "centerLabel": "compute"
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "count",
+    "builder": "ctx.use(\"n\");",
+    "components": [
+      {
+        "id": "n",
+        "name": "counter",
+        "props": {
+          "to": 1000000,
+          "label": "requests every day",
+          "format": {
+            "compact": true,
+            "suffix": "+"
+          },
+          "at": {
+            "text": "million"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "plans",
+    "builder": "ctx.use(\"t\");",
+    "components": [
+      {
+        "id": "t",
+        "name": "table",
+        "props": {
+          "title": "Plans",
+          "columns": [
+            {
+              "label": "Plan"
+            },
+            {
+              "label": "Seats",
+              "align": "center"
+            },
+            {
+              "label": "Price",
+              "align": "end"
+            }
+          ],
+          "rows": [
+            [
+              "Free",
+              "1",
+              "0"
+            ],
+            [
+              "Pro",
+              "10",
+              "499"
+            ],
+            [
+              "Team",
+              "50",
+              "1,999"
+            ]
+          ],
+          "highlightRow": 1,
+          "highlightAt": {
+            "text": "pro"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "history",
+    "builder": "ctx.use(\"t\");",
+    "components": [
+      {
+        "id": "t",
+        "name": "timeline",
+        "props": {
+          "events": [
+            {
+              "label": "1969",
+              "title": "ARPANET",
+              "body": "Four computers talk",
+              "at": {
+                "text": "arpanet"
+              }
+            },
+            {
+              "label": "1983",
+              "title": "TCP/IP",
+              "at": {
+                "text": "eighty"
+              }
+            },
+            {
+              "label": "1991",
+              "title": "The web",
+              "body": "Pages and links",
+              "at": {
+                "text": "web"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

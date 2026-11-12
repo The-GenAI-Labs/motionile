@@ -1,0 +1,135 @@
+[
+  {
+    "sceneId": "sketch",
+    "libraries": [
+      "rough"
+    ],
+    "builder": "ctx.use(\"s\");",
+    "components": [
+      {
+        "id": "s",
+        "name": "sketchify",
+        "props": {
+          "shapes": [
+            {
+              "kind": "rectangle",
+              "x": 0.05,
+              "y": 0.3,
+              "width": 0.28,
+              "height": 0.4,
+              "label": "Client"
+            },
+            {
+              "kind": "arrow",
+              "points": [
+                {
+                  "x": 0.36,
+                  "y": 0.5
+                },
+                {
+                  "x": 0.64,
+                  "y": 0.5
+                }
+              ],
+              "tone": "text"
+            },
+            {
+              "kind": "ellipse",
+              "x": 0.67,
+              "y": 0.28,
+              "width": 0.3,
+              "height": 0.44,
+              "label": "Server",
+              "fill": true,
+              "tone": "secondary"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "verdict",
+    "libraries": [
+      "rough"
+    ],
+    "builder": "ctx.use(\"marks\");",
+    "components": [
+      {
+        "id": "marks",
+        "name": "sketchify",
+        "props": {
+          "seed": 7,
+          "shapes": [
+            {
+              "kind": "circle",
+              "x": 0.08,
+              "y": 0.2,
+              "width": 0.3,
+              "height": 0.6,
+              "tone": "accent"
+            },
+            {
+              "kind": "check",
+              "x": 0.14,
+              "y": 0.32,
+              "width": 0.18,
+              "height": 0.36,
+              "tone": "text",
+              "at": {
+                "text": "works"
+              }
+            },
+            {
+              "kind": "polygon",
+              "points": [
+                {
+                  "x": 0.6,
+                  "y": 0.2
+                },
+                {
+                  "x": 0.9,
+                  "y": 0.2
+                },
+                {
+                  "x": 0.9,
+                  "y": 0.8
+                },
+                {
+                  "x": 0.6,
+                  "y": 0.8
+                }
+              ],
+              "tone": "secondary"
+            },
+            {
+              "kind": "cross",
+              "x": 0.66,
+              "y": 0.32,
+              "width": 0.18,
+              "height": 0.36,
+              "tone": "text",
+              "at": {
+                "text": "fails"
+              }
+            },
+            {
+              "kind": "line",
+              "points": [
+                {
+                  "x": 0.42,
+                  "y": 0.9
+                },
+                {
+                  "x": 0.58,
+                  "y": 0.9
+                }
+              ],
+              "tone": "text"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

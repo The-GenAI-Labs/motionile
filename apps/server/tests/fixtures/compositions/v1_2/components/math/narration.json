@@ -1,0 +1,14 @@
+{
+  "language": "en",
+  "title": "Math components",
+  "scenes": [
+    {
+      "sceneId": "euler",
+      "text": "Euler's identity links five constants, and the quadratic formula solves any quadratic."
+    },
+    {
+      "sceneId": "plot",
+      "text": "The parabola x squared passes through two comma four, while the sine wave keeps repeating."
+    }
+  ]
+}

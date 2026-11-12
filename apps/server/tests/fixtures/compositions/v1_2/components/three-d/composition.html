@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>3D components</title>
+<link rel="stylesheet" href="https://runtime.motionile.local/v1.2/base.css">
+<script src="https://runtime.motionile.local/v1.2/motionile.js"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/gsap@3.15.0/gsap.min.js" integrity="sha384-XmJ9SoHtVOHoQUcKvFAzVXwdkKo1Ie3bhmSoIAkcdsHGaIrVJIkmozyq0FJeb/Ly" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/three@0.186.1/three.min.js" integrity="sha384-Lxc8cWFf2RL0QgSftIb9ZQUSpBEaYuRUqjizJNWzW2BWId4JVi1YamXJley7HYQ/" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/components/three-d.js"></script>
+</head>
+<body>
+<main class="mo-stage">
+<section class="mo-scene mo-s-phone" data-scene="phone">
+</section>
+<section class="mo-scene mo-s-laptop" data-scene="laptop">
+</section>
+<section class="mo-scene mo-s-globe" data-scene="globe">
+</section>
+<section class="mo-scene mo-s-word" data-scene="word">
+</section>
+<section class="mo-scene mo-s-stars" data-scene="stars">
+</section>
+<section class="mo-scene mo-s-stack" data-scene="stack">
+</section>
+</main>
+<script>
+Motionile.composition({
+  aspects: ["16:9", "9:16", "1:1"],
+  scenes: [
+    {
+      id: "phone",
+      libraries: ["three"],
+      components: [{"id":"d","name":"deviceMockup3D","props":{"angle":-24,"device":"phone"}}],
+      build(ctx) {
+ctx.use("d");
+      },
+    },
+    {
+      id: "laptop",
+      libraries: ["three"],
+      components: [{"id":"d","name":"deviceMockup3D","props":{"device":"laptop","motion":"float"}}],
+      build(ctx) {
+ctx.use("d");
+      },
+    },
+    {
+      id: "globe",
+      libraries: ["three"],
+      components: [{"id":"g","name":"globe3D","props":{"arcs":[{"from":0,"to":1},{"from":1,"to":2}],"markers":[{"label":"Mumbai","lat":19.08,"lon":72.88},{"label":"London","lat":51.51,"lon":-0.13},{"label":"New York","lat":40.71,"lon":-74.0}],"turns":0.3}}],
+      build(ctx) {
+ctx.use("g");
+      },
+    },
+    {
+      id: "word",
+      libraries: ["three"],
+      components: [{"id":"t","name":"text3D","props":{"text":"404"}}],
+      build(ctx) {
+ctx.use("t");
+      },
+    },
+    {
+      id: "stars",
+      libraries: ["three"],
+      components: [{"id":"p","name":"particles3D","props":{"count":2500,"shape":"galaxy"}}],
+      build(ctx) {
+ctx.use("p");
+      },
+    },
+    {
+      id: "stack",
+      libraries: ["three"],
+      components: [{"id":"s","name":"isometricStack","props":{"layers":[{"label":"Hardware"},{"label":"Operating system"},{"label":"Runtime"},{"detail":"What users see","label":"Your app"}]}}],
+      build(ctx) {
+ctx.use("s");
+      },
+    },
+  ],
+});
+</script>
+</body>
+</html>

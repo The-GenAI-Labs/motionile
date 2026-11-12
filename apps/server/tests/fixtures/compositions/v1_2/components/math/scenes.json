@@ -1,0 +1,73 @@
+[
+  {
+    "sceneId": "euler",
+    "libraries": [
+      "katex"
+    ],
+    "builder": "ctx.use(\"e\");",
+    "components": [
+      {
+        "id": "e",
+        "name": "equation",
+        "props": {
+          "lines": [
+            {
+              "tex": "e^{i\\pi} + 1 = 0",
+              "note": "Euler's identity"
+            },
+            {
+              "tex": "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
+              "note": "The quadratic formula",
+              "at": {
+                "text": "quadratic"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "plot",
+    "libraries": [
+      "d3"
+    ],
+    "builder": "ctx.use(\"g\");",
+    "components": [
+      {
+        "id": "g",
+        "name": "graphPlot",
+        "props": {
+          "curves": [
+            {
+              "kind": "polynomial",
+              "coefficients": [
+                0,
+                0,
+                1
+              ],
+              "label": "x²",
+              "highlight": true
+            },
+            {
+              "kind": "sine",
+              "a": 2,
+              "label": "2 sin x"
+            }
+          ],
+          "x": {
+            "min": -3,
+            "max": 3
+          },
+          "points": [
+            {
+              "x": 2,
+              "y": 4,
+              "label": "(2, 4)"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

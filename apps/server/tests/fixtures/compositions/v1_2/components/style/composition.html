@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Style components</title>
+<link rel="stylesheet" href="https://runtime.motionile.local/v1.2/base.css">
+<script src="https://runtime.motionile.local/v1.2/motionile.js"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/gsap@3.15.0/gsap.min.js" integrity="sha384-XmJ9SoHtVOHoQUcKvFAzVXwdkKo1Ie3bhmSoIAkcdsHGaIrVJIkmozyq0FJeb/Ly" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/rough@4.6.6/rough.js" integrity="sha384-1NLkwxMO2sOqcq7rQkFBhIAUJtbt8ziLxhVKVgKfFGMEU8pF+GEq5LVogviveup6" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/components/style.js"></script>
+</head>
+<body>
+<main class="mo-stage">
+<section class="mo-scene mo-s-sketch" data-scene="sketch">
+</section>
+<section class="mo-scene mo-s-verdict" data-scene="verdict">
+</section>
+</main>
+<script>
+Motionile.composition({
+  aspects: ["16:9", "9:16", "1:1"],
+  scenes: [
+    {
+      id: "sketch",
+      libraries: ["rough"],
+      components: [{"id":"s","name":"sketchify","props":{"shapes":[{"height":0.4,"kind":"rectangle","label":"Client","width":0.28,"x":0.05,"y":0.3},{"kind":"arrow","points":[{"x":0.36,"y":0.5},{"x":0.64,"y":0.5}],"tone":"text"},{"fill":true,"height":0.44,"kind":"ellipse","label":"Server","tone":"secondary","width":0.3,"x":0.67,"y":0.28}]}}],
+      build(ctx) {
+ctx.use("s");
+      },
+    },
+    {
+      id: "verdict",
+      libraries: ["rough"],
+      components: [{"id":"marks","name":"sketchify","props":{"seed":7,"shapes":[{"height":0.6,"kind":"circle","tone":"accent","width":0.3,"x":0.08,"y":0.2},{"at":{"text":"works"},"height":0.36,"kind":"check","tone":"text","width":0.18,"x":0.14,"y":0.32},{"kind":"polygon","points":[{"x":0.6,"y":0.2},{"x":0.9,"y":0.2},{"x":0.9,"y":0.8},{"x":0.6,"y":0.8}],"tone":"secondary"},{"at":{"text":"fails"},"height":0.36,"kind":"cross","tone":"text","width":0.18,"x":0.66,"y":0.32},{"kind":"line","points":[{"x":0.42,"y":0.9},{"x":0.58,"y":0.9}],"tone":"text"}]}}],
+      build(ctx) {
+ctx.use("marks");
+      },
+    },
+  ],
+});
+</script>
+</body>
+</html>

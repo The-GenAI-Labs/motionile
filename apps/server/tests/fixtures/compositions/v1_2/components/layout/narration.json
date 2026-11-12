@@ -1,0 +1,30 @@
+{
+  "language": "en",
+  "title": "Layout components",
+  "scenes": [
+    {
+      "sceneId": "title",
+      "text": "How DNS works, from a name to an address in a few steps."
+    },
+    {
+      "sceneId": "lower",
+      "text": "Step one is to resolve the name with a recursive resolver."
+    },
+    {
+      "sceneId": "split",
+      "text": "Polling asks again and again, while webhooks tell you once."
+    },
+    {
+      "sceneId": "cards",
+      "text": "It is fast, it is cheap, and it is simple to run anywhere."
+    },
+    {
+      "sceneId": "pointer",
+      "text": "The cache sits right here between the app and the database."
+    },
+    {
+      "sceneId": "closing",
+      "text": "Follow along for more short explainers like this one."
+    }
+  ]
+}

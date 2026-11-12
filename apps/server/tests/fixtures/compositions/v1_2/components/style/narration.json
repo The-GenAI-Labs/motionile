@@ -1,0 +1,14 @@
+{
+  "language": "en",
+  "title": "Style components",
+  "scenes": [
+    {
+      "sceneId": "sketch",
+      "text": "The client sends a request to the server, which answers back."
+    },
+    {
+      "sceneId": "verdict",
+      "text": "One approach works, the other one fails, so pick the first."
+    }
+  ]
+}

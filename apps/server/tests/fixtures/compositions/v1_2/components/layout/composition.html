@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Layout components</title>
+<link rel="stylesheet" href="https://runtime.motionile.local/v1.2/base.css">
+<script src="https://runtime.motionile.local/v1.2/motionile.js"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/gsap@3.15.0/gsap.min.js" integrity="sha384-XmJ9SoHtVOHoQUcKvFAzVXwdkKo1Ie3bhmSoIAkcdsHGaIrVJIkmozyq0FJeb/Ly" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/components/layout.js"></script>
+</head>
+<body>
+<main class="mo-stage">
+<section class="mo-scene mo-s-title" data-scene="title">
+</section>
+<section class="mo-scene mo-s-lower" data-scene="lower">
+</section>
+<section class="mo-scene mo-s-split" data-scene="split">
+</section>
+<section class="mo-scene mo-s-cards" data-scene="cards">
+</section>
+<section class="mo-scene mo-s-pointer" data-scene="pointer">
+</section>
+<section class="mo-scene mo-s-closing" data-scene="closing">
+</section>
+</main>
+<script>
+Motionile.composition({
+  aspects: ["16:9", "9:16", "1:1"],
+  scenes: [
+    {
+      id: "title",
+      libraries: [],
+      components: [{"id":"t","name":"titleCard","props":{"eyebrow":"Networking basics","subtitle":"From a name to an address","title":"How DNS works"}}],
+      build(ctx) {
+ctx.use("t");
+      },
+    },
+    {
+      id: "lower",
+      libraries: [],
+      components: [{"id":"t","name":"titleCard","props":{"align":"start","region":"top","title":"Recursive resolvers"}},{"id":"l","name":"lowerThird","props":{"at":{"seconds":0.5},"subtitle":"Resolve the name","title":"Step one"}}],
+      build(ctx) {
+ctx.use("t"); ctx.use("l");
+      },
+    },
+    {
+      id: "split",
+      libraries: [],
+      components: [{"id":"s","name":"splitScreen","props":{"divider":"versus","first":{"body":"Ask again and again","heading":"Polling","items":["Wastes requests","Slow to notice"],"label":"Before","tone":"negative"},"second":{"body":"Get told once","heading":"Webhooks","items":["One request","Instant"],"label":"After","tone":"positive"},"secondAt":{"text":"webhooks"}}}],
+      build(ctx) {
+ctx.use("s");
+      },
+    },
+    {
+      id: "cards",
+      libraries: [],
+      components: [{"id":"g","name":"grid","props":{"items":[{"at":{"text":"fast"},"body":"Answers in milliseconds","title":"Fast","value":"8 ms"},{"at":{"text":"cheap"},"body":"Runs on one machine","title":"Cheap","value":"$5"},{"at":{"text":"simple"},"body":"One file to configure","title":"Simple","value":"1"}]}}],
+      build(ctx) {
+ctx.use("g");
+      },
+    },
+    {
+      id: "pointer",
+      libraries: [],
+      components: [{"id":"c","name":"callout","props":{"target":{"x":0.3,"y":0.6},"text":"The cache sits here"}}],
+      build(ctx) {
+ctx.use("c");
+      },
+    },
+    {
+      id: "closing",
+      libraries: [],
+      components: [{"id":"card","name":"endCard","props":{"cta":"Follow for more explainers","handle":"@motionile","url":"https://motionile.com/"}}],
+      build(ctx) {
+ctx.use("card");
+      },
+    },
+  ],
+});
+</script>
+</body>
+</html>

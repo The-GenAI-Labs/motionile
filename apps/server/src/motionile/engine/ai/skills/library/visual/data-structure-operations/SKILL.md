@@ -48,6 +48,10 @@ Moving ring: `gsap.set(ring, { x, y, width, height, opacity: 0 })` from measured
 
 Element enters or leaves a stack: `from(slot, { opacity: 0, y: -160 })` to push, `to(slot, { opacity: 0, y: -160 })` to pop; a pointer follows the top by tweening `y` to the measured center of the top slot.
 
+## runtime@1.2 patterns
+
+With `runtimeVersion: 1.2`, `grid` and `table` lay out cells and rows and `flowDiagram` connects nodes. Keep the operations themselves (swaps, inserts, pointer moves) as GSAP tweens on your own elements.
+
 ## Examples
 
 #### Example: Bubble sort swaps

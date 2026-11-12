@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 import pytest
 import tinycss2
@@ -8,8 +9,8 @@ from tinycss2.ast import AtRule, QualifiedRule
 
 from motionile.engine.ai.ports import SkillLayer
 from motionile.engine.ai.scenes.js_analysis import parse_builder, walk
-from motionile.engine.ai.scenes.models import SceneModule
-from motionile.engine.ai.scenes.static_checks import check_scene_module
+from motionile.engine.ai.scenes.models import SceneModule, SceneModuleV2
+from motionile.engine.ai.scenes.static_checks import check_job_budget, check_scene_module, runtime_asset_ids
 from motionile.engine.ai.skills.examples import (
     EXAMPLE_SCENE_ID,
     SkillExample,
@@ -38,12 +39,17 @@ def document_with(body: str) -> SkillDocument:
     )
 
 
-def test_the_library_ships_twenty_examples_two_for_every_visual_skill() -> None:
+LIBRARY_SKILLS = frozenset(
+    {"3d-scenes", "lottie-motion", "data-viz", "math-visuals", "particles-effects", "sketch-style", "generative-canvas"}
+)
+
+
+def test_the_library_ships_two_examples_for_every_visual_skill() -> None:
     by_skill = {
         skill: [example for example in EXAMPLES if example.skill == skill] for skill in {e.skill for e in EXAMPLES}
     }
 
-    assert len(EXAMPLES) == 20
+    assert len(EXAMPLES) == 34
     assert set(by_skill) == {document.slug for document in documents_in(SkillLayer.VISUAL)}
     assert {len(examples) for examples in by_skill.values()} == {2}
     assert len(set(EXAMPLE_IDS)) == len(EXAMPLE_IDS)
@@ -66,13 +72,20 @@ def test_an_example_has_no_comments_in_its_code(example: SkillExample) -> None:
     assert "//" not in re.sub(r"https?://[^\s\"'`]+", "", example.builder)
 
 
+def test_the_library_skills_carry_runtime_one_two_examples_and_the_others_runtime_one() -> None:
+    for example in EXAMPLES:
+        assert example.runtime_one_two is (example.skill in LIBRARY_SKILLS), example_id(example)
+        assert bool(example.libraries) is example.runtime_one_two, example_id(example)
+
+
 @pytest.mark.parametrize("example", EXAMPLES, ids=EXAMPLE_IDS)
 def test_an_example_becomes_a_valid_scene_module_for_the_demo_scene(example: SkillExample) -> None:
     module = example.scene_module()
+    model = SceneModuleV2 if example.runtime_one_two else SceneModule
 
-    assert isinstance(module, SceneModule)
+    assert isinstance(module, model)
     assert module.scene_id == EXAMPLE_SCENE_ID == "demo"
-    assert SceneModule.model_validate_json(module.model_dump_json(by_alias=True)) == module
+    assert model.model_validate_json(module.model_dump_json(by_alias=True)) == module
 
 
 @pytest.mark.parametrize("example", EXAMPLES, ids=EXAMPLE_IDS)
@@ -177,7 +190,7 @@ def test_a_heading_inside_a_code_fence_does_not_end_an_example() -> None:
 
     sections = example_sections(body)
 
-    assert [title for title, _ in sections] == ["Fenced"]
+    assert [section.title for section in sections] == ["Fenced"]
 
 
 @pytest.mark.parametrize(
@@ -196,3 +209,68 @@ def test_a_heading_inside_a_code_fence_does_not_end_an_example() -> None:
 def test_a_malformed_example_is_rejected_with_a_clear_message(body: str, expected: str) -> None:
     with pytest.raises(SkillLibraryError, match=expected):
         extract_examples(document_with(body))
+
+
+def test_a_runtime_one_two_example_carries_its_libraries_and_components() -> None:
+    body = "\n".join(
+        [
+            "#### Example (runtime@1.2): Chart",
+            'Narration: "Sales grew."',
+            "Libraries: d3, rough",
+            "```json",
+            '[{"id": "sales", "name": "barChart", "props": {"title": "Sales"}}]',
+            "```",
+            "```js",
+            'ctx.use("sales");',
+            "```",
+        ]
+    )
+
+    (example,) = extract_examples(document_with(body))
+    module = example.scene_module()
+
+    assert example.runtime_one_two
+    assert isinstance(module, SceneModuleV2)
+    assert module.libraries == ["d3", "rough"]
+    assert [(component.id, component.name, component.props) for component in module.components] == [
+        ("sales", "barChart", {"title": "Sales"})
+    ]
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ('#### Example: A\nNarration: "a b"\nLibraries: d3\n```js\nx;\n```\n', "only a runtime@1.2 example"),
+        ('#### Example: A\nNarration: "a b"\n```js\nx;\n```\n```json\n[]\n```\n', "unsupported code blocks: json"),
+        (
+            '#### Example (runtime@1.2): A\nNarration: "a b"\n```js\nx;\n```\n```json\n{"id": 1}\n```\n',
+            "must be a list of components",
+        ),
+        (
+            '#### Example (runtime@1.2): A\nNarration: "a b"\nLibraries: webgpu\n```js\nx;\n```\n',
+            "not a valid scene module",
+        ),
+    ],
+)
+def test_a_malformed_runtime_one_two_example_is_rejected(body: str, expected: str) -> None:
+    with pytest.raises(SkillLibraryError, match=expected):
+        extract_examples(document_with(body))
+
+
+@pytest.mark.parametrize("example", [e for e in EXAMPLES if e.runtime_one_two], ids=example_id)
+def test_a_runtime_one_two_example_stays_within_the_default_budgets(example: SkillExample) -> None:
+    assert check_job_budget([example.scene_module()]) == []
+    assert 'class="mo-scene mo-s-demo" data-scene="demo"' in compose_example(example).html
+
+
+SEEDED_ASSETS = Path(__file__).resolve().parents[5] / "seeds" / "runtime_assets"
+
+
+def test_every_curated_slug_an_example_uses_is_in_the_seeded_starter_set() -> None:
+    seeded = {path.name for path in SEEDED_ASSETS.iterdir() if path.is_dir()}
+    used = {
+        slug for example in EXAMPLES if example.runtime_one_two for slug in runtime_asset_ids([example.scene_module()])
+    }
+
+    assert used
+    assert used <= seeded

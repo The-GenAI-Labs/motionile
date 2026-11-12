@@ -68,6 +68,10 @@ ctx.timeline.to(loserText, { opacity: 0.6, duration: 0.5 }, beat("better", 0.5))
 ctx.timeline.to(outline, { opacity: 1, duration: 0.5 }, beat("better", 0.5));
 ```
 
+## runtime@1.2 patterns
+
+With `runtimeVersion: 1.2`, `splitScreen` lays out the two sides for every aspect. Add a `counter` or a `barChart` (declare `d3`) as a second component when the comparison is numeric, never a 3D library for a side-by-side.
+
 ## Examples
 
 #### Example: Manual editing versus narration first

@@ -53,6 +53,10 @@ const light = (keys, at) =>
   });
 ```
 
+## runtime@1.2 patterns
+
+With `runtimeVersion: 1.2`, prefer `equation` or `ctx.katex` (declare `katex`) for real typesetting: fractions, roots, sums and Greek letters. The math-visuals skill covers derivations and plots.
+
 ## Examples
 
 #### Example: Pythagorean theorem with a triangle

@@ -45,6 +45,10 @@ Moving bar: `gsap.set(bar, { y, height, opacity: 0 })` once, then `to(bar, { y, 
 
 Value cross-fade: for spans stacked in one grid cell, `from(span, { opacity: 0, y: 16 })` on its cue and `to(previous, { opacity: 0, y: -16 })` on the same cue.
 
+## runtime@1.2 patterns
+
+With `runtimeVersion: 1.2`, prefer `codeBlock` for highlighted code with line focus on words and `terminal` for commands and their output. Never send the `highlighted` prop: the composer writes it from `code` and `language`.
+
 ## Examples
 
 #### Example: Three lines of Python

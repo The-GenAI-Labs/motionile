@@ -44,6 +44,10 @@ Create SVG nodes with one `node(name, attrs, parent, text)` helper built on `doc
 
 Draw a path on a cue: with `length = path.getTotalLength()`, `ctx.timeline.set(path, { strokeDasharray: length, strokeDashoffset: length }, 0)`, then `ctx.timeline.to(path, { strokeDashoffset: 0, duration, ease: "none" }, at)`. Draw one path in phases by ending each phase at the cumulative length so far; never overlay two paths on the same point.
 
+## runtime@1.2 patterns
+
+With `runtimeVersion: 1.2`, prefer `barChart`, `lineChart`, `donutChart` and `counter` with a word reference per value (declare `d3` for the charts). The data-viz skill covers raw D3 layout.
+
 ## Examples
 
 #### Example: Bar chart with a peak

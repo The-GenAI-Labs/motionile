@@ -49,6 +49,10 @@ ctx.timeline.to(water, { ...level(150), duration: 1.2 }, cue);
 
 Repeating motion bounded by the scene: `duration * (repeat + 1) + stagger * (count - 1)` must fit between the cue and `ctx.duration`.
 
+## runtime@1.2 patterns
+
+With `runtimeVersion: 1.2`, a `lottieIcon` with a curated slug from `runtimeAssets` can carry a small metaphor icon, and `sketchify` (declare `rough`) gives the metaphor a hand-drawn look. Build the metaphor itself with SVG and GSAP as above.
+
 ## Examples
 
 #### Example: Rate limiter as a leaky bucket

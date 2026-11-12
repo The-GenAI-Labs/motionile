@@ -58,7 +58,7 @@ def test_the_script_syncs_the_shipped_library_and_prints_the_report(
 
     assert seed_skills.main([]) == 0
 
-    assert len(seeder.libraries[0]) == 41
+    assert len(seeder.libraries[0]) == 48
     assert capsys.readouterr().out == "Created 41 skills, updated 0, left 0 unchanged, embedded 41.\n"
     assert resources.closed
 

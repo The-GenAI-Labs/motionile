@@ -47,6 +47,10 @@ Trim an edge to the box borders in any direction: take the center-to-center vect
 
 Moving halo: one halo rect per node, `opacity` 0 to 1 on its cue and back to 0 on the next cue.
 
+## runtime@1.2 patterns
+
+With `runtimeVersion: 1.2`, prefer `flowDiagram` for more than four steps (nodes and arrows revealed on words) and `sequenceDiagram` for messages between actors. Add `sketchify` (declare `rough`) for a whiteboard look.
+
 ## Examples
 
 #### Example: Three step pipeline

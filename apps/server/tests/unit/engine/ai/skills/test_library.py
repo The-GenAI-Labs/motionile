@@ -42,10 +42,10 @@ def problems_of(text: str, layer: SkillLayer = SkillLayer.STYLE, folder: str = "
 def test_the_shipped_library_loads_with_exactly_the_documented_skills() -> None:
     documents = library()
 
-    assert len(documents) == 41
+    assert len(documents) == 48
     for layer, slugs in SHIPPED_SKILLS.items():
         assert {document.slug for document in documents_in(layer)} == set(slugs)
-    assert [len(documents_in(layer)) for layer in SkillLayer] == [5, 10, 15, 11]
+    assert [len(documents_in(layer)) for layer in SkillLayer] == [5, 17, 15, 11]
 
 
 def test_the_library_is_returned_in_layer_then_slug_order() -> None:
@@ -263,7 +263,10 @@ def test_extra_files_and_unknown_layers_are_reported(tmp_path: Path) -> None:
         load_library(root)
 
     assert "domain/physics: the folder must hold only SKILL.md" in raised.value.problems
-    assert "misc: only the style, visual, domain and format folders may sit in the library" in raised.value.problems
+    assert (
+        "misc: only the style, visual, domain, format and system folders may sit in the library"
+        in raised.value.problems
+    )
 
 
 def test_a_slug_in_two_layers_is_reported(tmp_path: Path) -> None:

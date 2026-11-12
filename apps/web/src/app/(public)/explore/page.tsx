@@ -59,7 +59,7 @@ export default async function ExplorePage() {
       href: null,
     }));
   return (
-    <div className="pb-24">
+    <div className="-mt-16 pt-16 pb-24">
       <div className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6">
         <CatalogBreadcrumbs items={[{ name: "Explore", path: "/explore" }]} />
       </div>

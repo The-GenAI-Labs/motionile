@@ -11,7 +11,7 @@ export default function PublicLayout({ children }: Readonly<{ children: ReactNod
     <div className="flex min-h-dvh flex-col bg-ink text-foreground">
       <SkipLink />
       <PublicHeader />
-      <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 outline-none">
+      <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 pt-16 outline-none">
         {children}
       </main>
       <PublicFooter />

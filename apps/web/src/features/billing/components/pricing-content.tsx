@@ -84,7 +84,7 @@ const faqEntries: readonly FaqEntry[] = [
 
 export function PricingContent({ products }: PricingContentProps) {
   return (
-    <div className="relative overflow-hidden pb-24">
+    <div className="relative -mt-16 overflow-hidden pt-16 pb-24">
       <div
         aria-hidden="true"
         className="bg-grid-lines absolute inset-x-0 top-0 h-[40rem] [mask-image:radial-gradient(ellipse_at_top,black_15%,transparent_70%)]"

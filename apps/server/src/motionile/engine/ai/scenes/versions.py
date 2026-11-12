@@ -48,6 +48,12 @@ class JobWeight:
     def units_above_baseline(self) -> int:
         return max(self.total - self.scenes, 0)
 
+    def with_missing(self, scenes: int) -> "JobWeight":
+        return JobWeight(total=self.total + scenes, scenes=self.scenes + scenes)
+
+    def capped(self, max_total: int) -> "JobWeight":
+        return JobWeight(total=min(self.total, max(max_total, 0)), scenes=self.scenes)
+
     @property
     def timeout_scale(self) -> int:
         if self.scenes == 0:

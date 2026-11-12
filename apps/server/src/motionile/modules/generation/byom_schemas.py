@@ -83,6 +83,13 @@ class CustomQuoteOptions(StrictModel):
 class CustomQuoteRequest(StrictModel):
     kind: Literal["custom"]
     options: CustomQuoteOptions
+    scenes: Annotated[list[SubmittedSceneModule], Field(max_length=MAX_SCENES)] = Field(
+        default_factory=list[SubmittedSceneModule],
+        description=(
+            "The scene modules the render will submit; their registry libraries and components are priced "
+            "with the library surcharge, exactly as the render reserves"
+        ),
+    )
 
 
 class ReviseQuoteRequest(StrictModel):
@@ -149,6 +156,7 @@ class CustomChargingParametersView(ResponseModel):
     repair_percent: int
     extra_aspect_percent: int
     cloned_voice_premium: int
+    library_weight_percent: int
 
 
 class QuoteView(ResponseModel):

@@ -105,6 +105,7 @@ def custom_quote(args: RenderCustomVideoInput) -> CustomQuoteRequest:
             voice_id=args.options.voice_id,
             auto_repair=args.options.auto_repair,
         ),
+        scenes=list(args.scenes),
     )
 
 
@@ -443,7 +444,8 @@ def custom_model_tools() -> list[AnyTool]:
                 "musicTrackId, subtitles, burnInSubtitles, sourceIds and autoRepair. An invalid submission is "
                 "rejected with a report and nothing is charged; problems found while rendering stop the video and "
                 "release the credits, unless autoRepair lets Motionile repair the scenes for a higher estimate. "
-                "Spends credits: call estimate with kind custom, tell the user the cost, then pass maxCredits and a "
+                "Spends credits: call estimate with kind custom and the same scenes, tell the user the cost, then "
+                "pass maxCredits and a "
                 "unique idempotencyKey. Returns at once; poll get_video. "
                 'Example: {"storyboard": {...}, "scenes": [{"sceneId": "intro", "builder": "..."}], '
                 '"options": {"autoRepair": false}, "maxCredits": 40, "idempotencyKey": "custom-https-001"}.'

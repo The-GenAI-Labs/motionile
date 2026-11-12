@@ -105,3 +105,11 @@ def test_component_props_are_scanned_and_checked_as_on_screen_text() -> None:
     literals = scene_literals(module)
     assert "Ship small" in literals
     assert "Daily" in literals
+
+
+def test_a_weight_is_capped_at_the_budget_and_missing_scenes_weigh_one() -> None:
+    weight = JobWeight(total=28, scenes=4)
+
+    assert weight.capped(8) == JobWeight(total=8, scenes=4)
+    assert weight.capped(60) == weight
+    assert JobWeight(total=7, scenes=1).with_missing(3) == JobWeight(total=10, scenes=4)

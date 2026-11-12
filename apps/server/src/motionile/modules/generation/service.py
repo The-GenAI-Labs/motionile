@@ -302,9 +302,9 @@ class Submission:
     storyboard: Storyboard
     modules: tuple[ComposableModule, ...]
 
-    @property
-    def weight(self) -> JobWeight:
-        return job_weight(self.modules)
+
+def quoted_scenes(request: QuoteRequest) -> Sequence[ComposableModule]:
+    return request.scenes if isinstance(request, CustomQuoteRequest) else ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -428,6 +428,7 @@ def charging_view(parameters: ChargingParameters) -> ChargingParametersView:
         web_search_credits=parameters.web_search_credits,
         preview_credits=parameters.preview_credits,
         generated_image_credits=parameters.generated_image_credits,
+        library_weight_percent=parameters.library_weight_percent,
     )
 
 
@@ -479,14 +480,18 @@ class GenerationService:
             amount = estimate_for(parameters, options)
         else:
             custom = await self._deps.settings.custom_charging(session)
-            amount = custom_estimate_for(parameters, custom, options, auto_repair=auto_repair_of(options))
-            repair_credits = amount - custom_estimate_for(parameters, custom, options, auto_repair=False)
+            weight = await self._submitted_weight(session, quoted_scenes(request))
+            amount = custom_estimate_for(
+                parameters, custom, options, auto_repair=auto_repair_of(options), weight=weight
+            )
+            repair_credits = amount - custom_estimate_for(parameters, custom, options, auto_repair=False, weight=weight)
             custom_parameters = CustomChargingParametersView(
                 base_credits=custom.base_credits,
                 credits_per_second=custom.credits_per_second,
                 repair_percent=custom.repair_percent,
                 extra_aspect_percent=parameters.extra_aspect_percent,
                 cloned_voice_premium=parameters.cloned_voice_premium,
+                library_weight_percent=parameters.library_weight_percent,
             )
         return QuoteView(
             kind=request.kind,
@@ -1283,7 +1288,7 @@ class GenerationService:
         limit = await self._deps.settings.max_active_jobs(session)
         if await store.count_active(draft.user_id) >= limit:
             raise TooManyActiveJobsError(limit)
-        weight = draft.submission.weight if draft.submission is not None else None
+        weight = None if draft.submission is None else await self._submitted_weight(session, draft.submission.modules)
         amount = await self._price(session, draft.options, weight)
         if spend.max_credits is not None and amount > spend.max_credits:
             raise MaxCreditsExceededError(estimate=amount, max_credits=spend.max_credits)
@@ -1342,15 +1347,21 @@ class GenerationService:
             parameters, custom, options, auto_repair=options.custom_render.auto_repair, weight=weight
         )
 
+    async def _max_job_weight(self, session: AsyncSession) -> int:
+        policy = await self._deps.settings.library_policy(session, self._deps.render_caps)
+        return policy.budgets.max_job_weight
+
+    async def _submitted_weight(self, session: AsyncSession, modules: Sequence[ComposableModule]) -> JobWeight | None:
+        if not modules:
+            return None
+        return job_weight(modules).capped(await self._max_job_weight(session))
+
     async def _stored_weight(self, session: AsyncSession, job: Job) -> JobWeight:
         rows = await self._store(session).scenes(job.user_id, job.id)
-        latest = rows[0].storyboard_id if rows else None
-        modules = [
-            parse_scene_module(row.module)
-            for row in rows
-            if row.storyboard_id == latest and row.module is not None and not row.is_fallback
-        ]
-        return job_weight(modules)
+        latest = [row for row in rows if row.storyboard_id == rows[0].storyboard_id] if rows else []
+        modules = [parse_scene_module(row.module) for row in latest if row.module is not None]
+        weight = job_weight(modules).with_missing(len(latest) - len(modules))
+        return weight.capped(await self._max_job_weight(session))
 
     async def _seed(self, store: JobStore, job: Job, submission: Submission) -> None:
         storyboard = submission.storyboard

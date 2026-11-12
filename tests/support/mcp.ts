@@ -236,6 +236,7 @@ export class McpClient {
       Authorization: `Bearer ${this.token}`,
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
+      Connection: "close",
       "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
       "Mcp-Method": method,
     };

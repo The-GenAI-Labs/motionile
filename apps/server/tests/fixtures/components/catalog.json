@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "components": [
+    {
+      "name": "barChart",
+      "group": "data",
+      "script": "components/data.js",
+      "schema": "schemas/barChart.json",
+      "description": "Animated bar chart laid out with d3 scales",
+      "renderCostWeight": 1,
+      "libraries": ["d3"],
+      "examples": [{ "bars": [{ "label": "Rust", "value": 3 }], "reveal": { "word": 2 } }]
+    },
+    {
+      "name": "codeBlock",
+      "group": "tech",
+      "script": "components/tech.js",
+      "schema": "schemas/codeBlock.json",
+      "description": "Highlighted code with focused lines",
+      "renderCostWeight": 1,
+      "composedProps": ["highlighted"],
+      "examples": [{ "code": "print(1)", "language": "python", "focusLines": [1] }]
+    },
+    {
+      "name": "endCard",
+      "group": "layout",
+      "script": "components/layout.js",
+      "schema": "schemas/endCard.json",
+      "description": "Closing card with the brand call to action",
+      "renderCostWeight": 1
+    },
+    {
+      "name": "globe3D",
+      "group": "three-d",
+      "script": "components/three-d.js",
+      "schema": "schemas/globe3D.json",
+      "description": "Rotating globe",
+      "renderCostWeight": 2,
+      "libraries": ["three"]
+    },
+    {
+      "name": "lottieIcon",
+      "group": "media",
+      "script": "components/media.js",
+      "schema": "schemas/lottieIcon.json",
+      "description": "Curated Lottie icon",
+      "renderCostWeight": 1,
+      "libraries": ["lottie"],
+      "assetProps": ["assetId"],
+      "static": false
+    }
+  ]
+}

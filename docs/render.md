@@ -761,4 +761,21 @@ The render-cost weight of a library is the render time of a 10-second 1080p scen
 2. Render it on the `worker-render` host of staging in 16:9 at 30 fps with the production settings (`RENDER_PARALLEL_PAGES`, `RENDER_WEBGL_PARALLEL_PAGES`, `RENDER_X264_PRESET`), three times, and keep the median wall time of the capture and encoding stages.
 3. Divide by the GSAP-only scene's median, round, and set `renderCostWeight` in `packages/runtime-vendor/libraries.mjs` (or `renderCostWeight` in `components/catalog.json`), then regenerate the registry.
 
-`benchmark_render.py` renders only its synthetic GSAP composition today, so the library scenes are rendered through the test bed (`POST /v1/admin/render/testbed`) and timed from the render's stage timings. The weights in use are the initial design values of [`render-libraries.md`](render-libraries.md) section 1 (GSAP 1, D3 1, noise 1, Rough.js 1, KaTeX 1, Anime.js 1, Lottie 2, Canvas 2D 2, PixiJS 4, three.js 6). No staging measurement has been made yet: the staging numbers, and whether 3D on SwiftShader is fast enough or needs the GPU worker of [`infrastructure.md`](infrastructure.md), are an owner follow-up after the deployment, and the results replace this paragraph when they exist. During component development on a Windows development machine, building a PMREM from a 2048-pixel environment map took more than 10 seconds on SwiftShader and failed the frame with `shader_timeout`, which is why `deviceMockup3D` downscales environment maps to 512 pixels.
+`scripts/benchmark_libraries.py` implements steps 1 and 2 for capture only (page load, seeks and screenshots; encoding is out of scope because it does not depend on the library). It captures every frame of each library's scene through the real sandbox, the WebGL libraries in the separate SwiftShader browser exactly as production does, and reports seconds per video second, milliseconds per frame and the measured weight. Because every library scene also loads GSAP and `scene_weight` already adds 1 for it, set `renderCostWeight` to the measured weight minus 1, never below 1. Run it on staging with `uv run python scripts/benchmark_libraries.py --seconds 10 --fps 30 --pages 1 --runs 3`.
+
+Local measurement, 2026-11-12, Windows development machine with 8 CPUs, one capture page, one run (indicative only; the WebGL probe reported `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))` with WebGL 2 available):
+
+| Library  | Scene libraries       | ms per frame | s per video s | Ratio to GSAP | Weight in use |
+| -------- | --------------------- | ------------ | ------------- | ------------- | ------------- |
+| gsap     | gsap                  | 91.1         | 2.733         | 1.00          | 1             |
+| three    | gsap, three           | 151.5        | 4.544         | 1.66          | 6             |
+| pixi     | gsap, pixi            | 109.6        | 3.288         | 1.20          | 4             |
+| canvas2d | gsap, canvas2d, noise | 100.6        | 3.017         | 1.10          | 2             |
+| noise    | gsap, noise           | 84.2         | 2.526         | 0.92          | 1             |
+| anime    | gsap, anime           | 82.8         | 2.485         | 0.91          | 1             |
+| d3       | gsap, d3              | 71.7         | 2.151         | 0.79          | 1             |
+| rough    | gsap, rough           | 70.8         | 2.123         | 0.78          | 1             |
+| lottie   | gsap, lottie          | 70.6         | 2.119         | 0.78          | 2             |
+| katex    | gsap, katex           | 70.6         | 2.118         | 0.77          | 1             |
+
+On this machine 3D on SwiftShader costs about 1.7 times a GSAP scene, so CPU rendering is fast enough and the GPU worker of [`infrastructure.md`](infrastructure.md) is not needed now. The weights in use stay at the initial design values of [`render-libraries.md`](render-libraries.md) section 1, which are higher than these ratios and therefore keep the job budgets conservative, until the staging run replaces them. During component development, building a PMREM from a 2048-pixel environment map took more than 10 seconds on SwiftShader and failed the frame with `shader_timeout`, which is why `deviceMockup3D` downscales environment maps to 512 pixels.

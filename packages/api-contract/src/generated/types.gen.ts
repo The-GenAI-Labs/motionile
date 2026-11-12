@@ -2743,6 +2743,62 @@ export type BodyAdminMusicUploadMusicTrack = {
 };
 
 /**
+ * Body_admin_runtime_assets_upload_runtime_asset
+ */
+export type BodyAdminRuntimeAssetsUploadRuntimeAsset = {
+    /**
+     * Attribution required
+     */
+    attributionRequired?: boolean;
+    /**
+     * Author
+     */
+    author: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * File
+     */
+    file: Blob | File;
+    /**
+     * Kind
+     */
+    kind: 'lottie' | 'gltf' | 'texture' | 'environment';
+    /**
+     * Licence
+     */
+    licence: string;
+    /**
+     * Licence URL
+     */
+    licenceUrl: string;
+    /**
+     * Preview
+     */
+    preview?: Blob | File;
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Source URL
+     */
+    sourceUrl: string;
+    /**
+     * Tags
+     *
+     * Comma-separated lowercase tags, at most 12
+     */
+    tags?: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
  * Body_brand_upload_brand_logo
  */
 export type BodyBrandUploadBrandLogo = {
@@ -9379,7 +9435,147 @@ export type RunTrigger = 'ci' | 'nightly' | 'admin';
 
 export type RunTypeName = 'pending_orders' | 'subscriptions' | 'settlement';
 
-export type RuntimeChoice = '1' | '1.1';
+export type RuntimeAssetAuthor = string;
+
+export type RuntimeAssetDescription = string;
+
+export type RuntimeAssetKind = 'lottie' | 'gltf' | 'texture' | 'environment';
+
+export type RuntimeAssetLicence = string;
+
+/**
+ * RuntimeAssetPage
+ */
+export type RuntimeAssetPage = {
+    /**
+     * Items
+     */
+    items: Array<RuntimeAssetView>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+export type RuntimeAssetTag = string;
+
+export type RuntimeAssetTags = Array<RuntimeAssetTag>;
+
+export type RuntimeAssetTitle = string;
+
+/**
+ * RuntimeAssetUpdateRequest
+ */
+export type RuntimeAssetUpdateRequest = {
+    /**
+     * Attributionrequired
+     */
+    attributionRequired?: boolean | null;
+    author?: RuntimeAssetAuthor | null;
+    description?: RuntimeAssetDescription | null;
+    licence?: RuntimeAssetLicence | null;
+    licenceUrl?: RuntimeAssetUrl | null;
+    sourceUrl?: RuntimeAssetUrl | null;
+    tags?: RuntimeAssetTags | null;
+    title?: RuntimeAssetTitle | null;
+};
+
+export type RuntimeAssetUrl = string;
+
+/**
+ * RuntimeAssetView
+ */
+export type RuntimeAssetView = {
+    /**
+     * Attributionrequired
+     */
+    attributionRequired: boolean;
+    /**
+     * Author
+     */
+    author: string;
+    /**
+     * Contenttype
+     */
+    contentType: string;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Createdby
+     */
+    createdBy?: string | null;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Downloadurl
+     */
+    downloadUrl: string;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Id
+     */
+    id: string;
+    kind: RuntimeAssetKind;
+    /**
+     * Licence
+     */
+    licence: string;
+    /**
+     * Licenceurl
+     */
+    licenceUrl: string;
+    /**
+     * Metadata
+     */
+    metadata: {
+        [key: string]: unknown;
+    };
+    /**
+     * Previewurl
+     */
+    previewUrl?: string | null;
+    /**
+     * Sha256
+     *
+     * Lowercase hexadecimal SHA-256 of the stored file
+     */
+    sha256: string;
+    /**
+     * Sizebytes
+     */
+    sizeBytes: number;
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Sourceurl
+     */
+    sourceUrl: string;
+    /**
+     * Tags
+     */
+    tags: Array<string>;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+};
+
+export type RuntimeChoice = '1' | '1.1' | '1.2';
 
 /**
  * SafetyHistoryItem
@@ -13063,6 +13259,8 @@ export type ResetPasswordRequestWritable = {
 export type RevocationResponseWritable = {
     [key: string]: unknown;
 };
+
+export type RuntimeAssetTagsWritable = Array<RuntimeAssetTag>;
 
 export type ScopeListWritable = Array<ScopeName>;
 
@@ -19027,6 +19225,373 @@ export type AdminRolesUpdateRoleResponses = {
 };
 
 export type AdminRolesUpdateRoleResponse = AdminRolesUpdateRoleResponses[keyof AdminRolesUpdateRoleResponses];
+
+export type AdminRuntimeAssetsListRuntimeAssetsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Kind
+         */
+        kind?: RuntimeAssetKind | null;
+        /**
+         * Enabled
+         */
+        enabled?: boolean | null;
+    };
+    url: '/v1/admin/runtime-assets';
+};
+
+export type AdminRuntimeAssetsListRuntimeAssetsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminRuntimeAssetsListRuntimeAssetsError = AdminRuntimeAssetsListRuntimeAssetsErrors[keyof AdminRuntimeAssetsListRuntimeAssetsErrors];
+
+export type AdminRuntimeAssetsListRuntimeAssetsResponses = {
+    /**
+     * Successful Response
+     */
+    200: RuntimeAssetPage;
+};
+
+export type AdminRuntimeAssetsListRuntimeAssetsResponse = AdminRuntimeAssetsListRuntimeAssetsResponses[keyof AdminRuntimeAssetsListRuntimeAssetsResponses];
+
+export type AdminRuntimeAssetsUploadRuntimeAssetData = {
+    body: BodyAdminRuntimeAssetsUploadRuntimeAsset;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/runtime-assets';
+};
+
+export type AdminRuntimeAssetsUploadRuntimeAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminRuntimeAssetsUploadRuntimeAssetError = AdminRuntimeAssetsUploadRuntimeAssetErrors[keyof AdminRuntimeAssetsUploadRuntimeAssetErrors];
+
+export type AdminRuntimeAssetsUploadRuntimeAssetResponses = {
+    /**
+     * Successful Response
+     */
+    201: RuntimeAssetView;
+};
+
+export type AdminRuntimeAssetsUploadRuntimeAssetResponse = AdminRuntimeAssetsUploadRuntimeAssetResponses[keyof AdminRuntimeAssetsUploadRuntimeAssetResponses];
+
+export type AdminRuntimeAssetsGetRuntimeAssetData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/runtime-assets/{asset_id}';
+};
+
+export type AdminRuntimeAssetsGetRuntimeAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminRuntimeAssetsGetRuntimeAssetError = AdminRuntimeAssetsGetRuntimeAssetErrors[keyof AdminRuntimeAssetsGetRuntimeAssetErrors];
+
+export type AdminRuntimeAssetsGetRuntimeAssetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RuntimeAssetView;
+};
+
+export type AdminRuntimeAssetsGetRuntimeAssetResponse = AdminRuntimeAssetsGetRuntimeAssetResponses[keyof AdminRuntimeAssetsGetRuntimeAssetResponses];
+
+export type AdminRuntimeAssetsUpdateRuntimeAssetData = {
+    body: RuntimeAssetUpdateRequest;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/runtime-assets/{asset_id}';
+};
+
+export type AdminRuntimeAssetsUpdateRuntimeAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminRuntimeAssetsUpdateRuntimeAssetError = AdminRuntimeAssetsUpdateRuntimeAssetErrors[keyof AdminRuntimeAssetsUpdateRuntimeAssetErrors];
+
+export type AdminRuntimeAssetsUpdateRuntimeAssetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RuntimeAssetView;
+};
+
+export type AdminRuntimeAssetsUpdateRuntimeAssetResponse = AdminRuntimeAssetsUpdateRuntimeAssetResponses[keyof AdminRuntimeAssetsUpdateRuntimeAssetResponses];
+
+export type AdminRuntimeAssetsDisableRuntimeAssetData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/runtime-assets/{asset_id}/disable';
+};
+
+export type AdminRuntimeAssetsDisableRuntimeAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminRuntimeAssetsDisableRuntimeAssetError = AdminRuntimeAssetsDisableRuntimeAssetErrors[keyof AdminRuntimeAssetsDisableRuntimeAssetErrors];
+
+export type AdminRuntimeAssetsDisableRuntimeAssetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RuntimeAssetView;
+};
+
+export type AdminRuntimeAssetsDisableRuntimeAssetResponse = AdminRuntimeAssetsDisableRuntimeAssetResponses[keyof AdminRuntimeAssetsDisableRuntimeAssetResponses];
+
+export type AdminRuntimeAssetsEnableRuntimeAssetData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/runtime-assets/{asset_id}/enable';
+};
+
+export type AdminRuntimeAssetsEnableRuntimeAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminRuntimeAssetsEnableRuntimeAssetError = AdminRuntimeAssetsEnableRuntimeAssetErrors[keyof AdminRuntimeAssetsEnableRuntimeAssetErrors];
+
+export type AdminRuntimeAssetsEnableRuntimeAssetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RuntimeAssetView;
+};
+
+export type AdminRuntimeAssetsEnableRuntimeAssetResponse = AdminRuntimeAssetsEnableRuntimeAssetResponses[keyof AdminRuntimeAssetsEnableRuntimeAssetResponses];
 
 export type AdminSafetyListSafetyReviewsData = {
     body?: never;

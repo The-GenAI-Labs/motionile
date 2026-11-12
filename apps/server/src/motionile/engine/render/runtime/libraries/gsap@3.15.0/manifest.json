@@ -1,0 +1,49 @@
+{
+  "name": "gsap",
+  "version": "3.15.0",
+  "license": "GSAP Standard No Charge License",
+  "licenseUrl": "https://gsap.com/standard-license",
+  "packages": [
+    {
+      "name": "gsap",
+      "version": "3.15.0",
+      "license": "GSAP Standard No Charge License",
+      "licenseUrl": "https://gsap.com/standard-license",
+      "tarballSha512": "sha512-dMW4CWBTUK1AEEDeZc1g4xpPGIrSf9fJF960qbTZmN/QwZIWY5wgliS6JWl9/25fpTGJrMRtSjGtOmPnfjZB+A=="
+    }
+  ],
+  "files": [
+    {
+      "path": "gsap.min.js",
+      "source": "v1/vendor/gsap/gsap.min.js",
+      "kind": "script",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 72927,
+      "sha384": "XmJ9SoHtVOHoQUcKvFAzVXwdkKo1Ie3bhmSoIAkcdsHGaIrVJIkmozyq0FJeb/Ly"
+    }
+  ],
+  "licenseFiles": [
+    {
+      "package": "gsap",
+      "source": "v1/vendor/gsap/LICENSE.md",
+      "sha384": "Dzth/8IdrzjFGQrnmzGzGU2oJLX+2f5WySJ7KN8zRFm9RHzgNMQFdKEm37xXIdMY"
+    }
+  ],
+  "globals": [
+    "gsap",
+    "gsapVersions",
+    "TweenLite",
+    "TweenMax",
+    "TimelineLite",
+    "TimelineMax",
+    "CSSPlugin"
+  ],
+  "exposedGlobals": ["gsap"],
+  "adapter": null,
+  "capabilities": [],
+  "renderCostWeight": 1,
+  "bannedApis": ["delayedCall", "exportRoot", "globalTimeline", "ticker", "updateRoot"],
+  "determinismNotes": "Driven by the paused master timeline that the sandbox seeks on every frame. The runtime@1 vendor bytes are served unchanged.",
+  "verifiedOn": "2026-11-08",
+  "loadOrder": 0
+}

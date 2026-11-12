@@ -1,0 +1,53 @@
+{
+  "name": "noise",
+  "version": "4.0.3",
+  "license": "MIT",
+  "licenseUrl": "https://opensource.org/license/mit",
+  "packages": [
+    {
+      "name": "alea",
+      "version": "1.0.1",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit",
+      "tarballSha512": "sha512-QU+wv+ziDXaMxRdsQg/aH7sVfWdhKps5YP97IIwFkHCsbDZA3k87JXoZ5/iuemf4ntytzIWeScrRpae8+lDrXA=="
+    },
+    {
+      "name": "simplex-noise",
+      "version": "4.0.3",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit",
+      "tarballSha512": "sha512-qSE2I4AngLQG7BXqoZj51jokT4WUXe8mOBrvfOXpci8+6Yu44+/dD5zqDpOx3Ux792eamTd2lLcI8jqFntk/lg=="
+    }
+  ],
+  "files": [
+    {
+      "path": "noise.min.js",
+      "source": "libraries/noise@4.0.3/vendor/noise.min.js",
+      "kind": "script",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 3937,
+      "sha384": "7R6I5mlvbn8MQmEOFTHQe5I4H27FiWL7GK/oEnCDE4qbDXJQOoHF+DGF3e38tB0l"
+    }
+  ],
+  "licenseFiles": [
+    {
+      "package": "alea",
+      "source": "libraries/noise@4.0.3/LICENSES/alea",
+      "sha384": "8GcJpq1+D2ZCI3Tw3POTTrJYY7MtU9A9YhtawNCGURbMYjiHXa67dgXU25RqrM2M"
+    },
+    {
+      "package": "simplex-noise",
+      "source": "libraries/noise@4.0.3/LICENSES/simplex-noise",
+      "sha384": "ZNsA6ppK9j+yPVpCRjJ2FriL89AONT+eukmWZFNfrycTJj7yR7FbtR3woxWNJypz"
+    }
+  ],
+  "globals": ["MotionileNoise"],
+  "exposedGlobals": [],
+  "adapter": null,
+  "capabilities": [],
+  "renderCostWeight": 1,
+  "bannedApis": ["alea", "createNoise2D", "createNoise3D", "createNoise4D"],
+  "determinismNotes": "simplex-noise seeded with an alea PRNG per call. Without a seed createNoise* falls back to Math.random, so scene code reaches it only through ctx.noise(seed).",
+  "verifiedOn": "2026-11-08",
+  "loadOrder": 20
+}

@@ -1,0 +1,218 @@
+{
+  "name": "katex",
+  "version": "0.19.1",
+  "license": "MIT AND OFL-1.1",
+  "licenseUrl": "https://github.com/KaTeX/KaTeX#license",
+  "packages": [
+    {
+      "name": "katex",
+      "version": "0.19.1",
+      "license": "MIT AND OFL-1.1",
+      "licenseUrl": "https://github.com/KaTeX/KaTeX#license",
+      "tarballSha512": "sha512-jG8uKntjSEcm2EpQOh0XturpPuuC9r3Sq5HLHdsFdWZT27E672SF19QEi+of0/YeOy15lDgRhKvr5614uRrEfA=="
+    }
+  ],
+  "files": [
+    {
+      "path": "katex.min.css",
+      "source": "libraries/katex@0.19.1/vendor/katex.min.css",
+      "kind": "style",
+      "contentType": "text/css; charset=utf-8",
+      "size": 22659,
+      "sha384": "3BJYc6jswUb5sMSjMp3dbVWq4Oe6rbgdEldi+NtrnfxwzIMY6+/LmM1Lx6bmCrym"
+    },
+    {
+      "path": "katex.min.js",
+      "source": "libraries/katex@0.19.1/vendor/katex.min.js",
+      "kind": "script",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 273081,
+      "sha384": "a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE"
+    },
+    {
+      "path": "fonts/KaTeX_AMS-Regular.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_AMS-Regular.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 28076,
+      "sha384": "PY9KakbvJJoGRFr9TsImY6e9PzVmMRFtphQ0xTPhQj7VgIR9nnPXP2nA4P49sNux"
+    },
+    {
+      "path": "fonts/KaTeX_Caligraphic-Bold.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Caligraphic-Bold.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 6912,
+      "sha384": "GhFwF3Lk94gRRX3fKvK8qVRIaPRKBawaOWoLpTeJCC1rYaTrY7A8sjVjyaJCdvb0"
+    },
+    {
+      "path": "fonts/KaTeX_Caligraphic-Regular.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Caligraphic-Regular.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 6908,
+      "sha384": "0LpsQdZ8FRkW+0vIhMl+kNMsgYPhTA7pbCJDt43k6AHTpq7dv67sLl+bIaMuOiON"
+    },
+    {
+      "path": "fonts/KaTeX_Fraktur-Bold.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Fraktur-Bold.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 11348,
+      "sha384": "23N9yDc6628Shv+2pdeDIDYIXemJPKfZaANtneHGjhBoaxqeQsZQFBRLj+0/drG9"
+    },
+    {
+      "path": "fonts/KaTeX_Fraktur-Regular.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Fraktur-Regular.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 11316,
+      "sha384": "N4B5/o3aSwC8EE7MIGghu2mB6cSIwYHNyiY9bhuVnozyLoHpYT+VEEjdYqJ+7mN7"
+    },
+    {
+      "path": "fonts/KaTeX_Main-Bold.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Main-Bold.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 25324,
+      "sha384": "MnzwPa3V5+Sly78huHTxfNszB+vQQmvhX4O4+m3UZ7LzQoA9wxEhsgxQsvW1y8dV"
+    },
+    {
+      "path": "fonts/KaTeX_Main-BoldItalic.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Main-BoldItalic.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 16780,
+      "sha384": "XtHiL6YLLShFl6oq2ZOcqTQBsloU+AvJDaGE7Xz/76bt4BWZuJn8tsj7dHnKndKi"
+    },
+    {
+      "path": "fonts/KaTeX_Main-Italic.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Main-Italic.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 16988,
+      "sha384": "pZ+saBD2/qiUjsKqk1z1NqixWQMZGxYCRcit0Dqfscp5Mj2xUX8bxMm8iKOYsAsQ"
+    },
+    {
+      "path": "fonts/KaTeX_Main-Regular.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Main-Regular.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 26272,
+      "sha384": "K4rU/m6R4ygdFA2s4iphVuNOm4ksiQlo7BPut2DKbuGQFsmOTsh1vie2QdS8+qD/"
+    },
+    {
+      "path": "fonts/KaTeX_Math-BoldItalic.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Math-BoldItalic.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 16400,
+      "sha384": "/bG/IuB65SsDidFgz28e7vwT1pxHih+EkPgQpjqmDVtOaSsPi/CXI7uT4nJnozAI"
+    },
+    {
+      "path": "fonts/KaTeX_Math-Italic.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Math-Italic.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 16440,
+      "sha384": "ahAgpD3waV7F+QiHuM0WaQnVF/FMS0RXhS0dsThbGBuwv3RPHoxvT/8UGwzyOATH"
+    },
+    {
+      "path": "fonts/KaTeX_SansSerif-Bold.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_SansSerif-Bold.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 12216,
+      "sha384": "FWRmzdMUcxpbgWzOqA1THk/7QOuMshS6cTUeprW3TVnzjVrGnO9oCvWhE9lEwgGX"
+    },
+    {
+      "path": "fonts/KaTeX_SansSerif-Italic.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_SansSerif-Italic.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 12028,
+      "sha384": "cIAn4buHZvRkXL5LFuK8pAPVzxv0niY78zTOBRHvRmalHZh9IYFAzZQPwNnHj05g"
+    },
+    {
+      "path": "fonts/KaTeX_SansSerif-Regular.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_SansSerif-Regular.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 10344,
+      "sha384": "hFb2fFUxKsM3r80syP3hRUPdmRjMS09eYDF7almTU926xWabYjc1wdbrC7CaV5N/"
+    },
+    {
+      "path": "fonts/KaTeX_Script-Regular.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Script-Regular.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 9644,
+      "sha384": "A6AdZ/mywRJao07EiGdwk4swWZyx+X1pi9aYMAdEYNUcIzbZzbrOlEnIBFn2tUvI"
+    },
+    {
+      "path": "fonts/KaTeX_Size1-Regular.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Size1-Regular.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 5468,
+      "sha384": "vXXP3yBdT6+htUbz5gNLFqA/PE6AUmW++GDGZTnxOaHX2IFPIG1ie1qo3Ra6QXHy"
+    },
+    {
+      "path": "fonts/KaTeX_Size2-Regular.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Size2-Regular.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 5208,
+      "sha384": "hCKAtKJzh4FhbOKEWInGgZoaS+sek0VFv7B866K51w2+KRZ5E6GJcpWQHbEPGPZz"
+    },
+    {
+      "path": "fonts/KaTeX_Size3-Regular.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Size3-Regular.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 3624,
+      "sha384": "dJES0vnXQqt06SV8gVM87Qsddvp2jjMCSjJ/jfADNWOP1feq4AqxkHeo/HZRTeya"
+    },
+    {
+      "path": "fonts/KaTeX_Size4-Regular.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Size4-Regular.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 4928,
+      "sha384": "N0i7aW7M3/ioHKtRjR78Td+YATjbmUh0waMuUQOjBtv/bp4qTWd58I4etzZ71USy"
+    },
+    {
+      "path": "fonts/KaTeX_Typewriter-Regular.woff2",
+      "source": "libraries/katex@0.19.1/vendor/fonts/KaTeX_Typewriter-Regular.woff2",
+      "kind": "font",
+      "contentType": "font/woff2",
+      "size": 13568,
+      "sha384": "EwGF1si4JOX2592vVUMe7CnToRBlq2lo+w+8tVWLrJW5ZiwBuSry7Ozgs+cGHjmB"
+    }
+  ],
+  "licenseFiles": [
+    {
+      "package": "katex",
+      "source": "libraries/katex@0.19.1/LICENSE",
+      "sha384": "8/FKNbIH5mozwy+sV5pgpgutNbMMGyLRBrS03uW5zky5crMM84tQVBEjiOEkDuqL"
+    }
+  ],
+  "globals": ["katex"],
+  "exposedGlobals": ["katex"],
+  "adapter": null,
+  "capabilities": [],
+  "renderCostWeight": 1,
+  "bannedApis": [
+    "__defineFunction",
+    "__defineMacro",
+    "__defineSymbol",
+    "__parse",
+    "__renderToDomTree",
+    "__renderToHTMLTree",
+    "__setFontMetrics",
+    "trust"
+  ],
+  "determinismNotes": "Static output with no timers or randomness. Render once in build with trust false and wait for document.fonts.ready. Only the woff2 fonts are shipped and the stylesheet references them by relative path. Fonts are SIL OFL 1.1 and unmodified.",
+  "verifiedOn": "2026-11-08",
+  "loadOrder": 40
+}

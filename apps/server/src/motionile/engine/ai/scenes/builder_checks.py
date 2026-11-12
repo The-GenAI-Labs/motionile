@@ -168,6 +168,10 @@ LIBRARY_HELPERS: Mapping[str, str] = {
 LIBRARY_LOOKUP_METHOD = "library"
 COMPONENT_METHOD = "use"
 RUNTIME_ASSET_METHODS = frozenset({"lottie"})
+THREE_HELPER = "three"
+THREE_ASSET_METHODS = frozenset({"gltf", "texture"})
+UNWRAPPED_TYPES = frozenset({"parenthesized_expression"})
+BINDING_FIELDS = {"variable_declarator": ("name", "value"), "assignment_expression": ("left", "right")}
 CHAIN_FIELDS = {
     "member_expression": "object",
     "subscript_expression": "object",
@@ -577,15 +581,136 @@ def library_findings(parsed: ParsedBuilder, context_ids: frozenset[int], policy:
     return findings
 
 
+def unwrapped(node: Node | None) -> Node | None:
+    current = node
+    while current is not None and current.type in UNWRAPPED_TYPES:
+        current = current.named_children[0] if current.named_children else None
+    return current
+
+
+def is_three_call(node: Node | None, context_ids: frozenset[int]) -> bool:
+    target = unwrapped(node)
+    return (
+        target is not None and target.type == "call_expression" and context_method(target, context_ids) == THREE_HELPER
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class ThreeBindings:
+    objects: frozenset[str] = frozenset()
+    loaders: Mapping[str, str] = field(default_factory=dict[str, str])
+
+
+def destructured_loaders(pattern: Node) -> Iterator[tuple[str, str]]:
+    for child in pattern.named_children:
+        if child.type == "shorthand_property_identifier_pattern" and text_of(child) in THREE_ASSET_METHODS:
+            yield text_of(child), text_of(child)
+        elif child.type == "pair_pattern":
+            key = child.child_by_field_name("key")
+            value = child.child_by_field_name("value")
+            if key is not None and value is not None and value.type == "identifier":
+                method = string_value(key) if key.type in STRING_TYPES else text_of(key)
+                if method is not None and method in THREE_ASSET_METHODS:
+                    yield text_of(value), method
+
+
+def three_bindings(body: Node, context_ids: frozenset[int]) -> ThreeBindings:
+    objects: set[str] = set()
+    loaders: dict[str, str] = {}
+    for node in walk(body):
+        fields = BINDING_FIELDS.get(node.type)
+        if fields is None:
+            continue
+        target = node.child_by_field_name(fields[0])
+        if target is None or not is_three_call(node.child_by_field_name(fields[1]), context_ids):
+            continue
+        if target.type == "identifier":
+            objects.add(text_of(target))
+        elif target.type == "object_pattern":
+            loaders.update(destructured_loaders(target))
+    return ThreeBindings(frozenset(objects), loaders)
+
+
+def is_three_api(node: Node | None, context_ids: frozenset[int], bindings: ThreeBindings) -> bool:
+    target = unwrapped(node)
+    if target is None:
+        return False
+    if target.type == "identifier":
+        return text_of(target) in bindings.objects
+    return is_three_call(target, context_ids)
+
+
+def three_asset_method(node: Node, context_ids: frozenset[int], bindings: ThreeBindings) -> str | None:
+    function = node.child_by_field_name("function")
+    if function is not None and function.type == "identifier":
+        return bindings.loaders.get(text_of(function))
+    if function is None or function.type != "member_expression":
+        return None
+    property_node = function.child_by_field_name("property")
+    if property_node is None or text_of(property_node) not in THREE_ASSET_METHODS:
+        return None
+    return (
+        text_of(property_node) if is_three_api(function.child_by_field_name("object"), context_ids, bindings) else None
+    )
+
+
+def three_asset_calls(body: Node, context_ids: frozenset[int]) -> Iterator[tuple[Node, str]]:
+    bindings = three_bindings(body, context_ids)
+    for node in walk(body):
+        if node.type != "call_expression":
+            continue
+        method = three_asset_method(node, context_ids, bindings)
+        if method is not None:
+            yield node, method
+
+
+def three_asset_findings(
+    parsed: ParsedBuilder, context_ids: frozenset[int], policy: BuilderPolicy
+) -> list[StaticFinding]:
+    body = parsed.body
+    if body is None or not policy.libraries_enabled:
+        return []
+    findings: list[StaticFinding] = []
+    for node, method in three_asset_calls(body, context_ids):
+        asset_id = string_value(first_argument(node))
+        if asset_id is None:
+            findings.append(
+                builder_finding(
+                    StaticFindingCode.ASSET_REFERENCE,
+                    f"three.{method} takes the asset ID as a string literal",
+                    line_of(node),
+                    method,
+                )
+            )
+        elif policy.runtime_assets is not None and asset_id not in policy.runtime_assets:
+            findings.append(
+                builder_finding(
+                    StaticFindingCode.ASSET_UNKNOWN,
+                    f"three.{method} asks for runtime asset {asset_id[:SNIPPET_CHARS]}, "
+                    "which is not in the curated catalog",
+                    line_of(node),
+                    asset_id[:SNIPPET_CHARS],
+                )
+            )
+    return findings
+
+
+def runtime_asset_calls(body: Node, context_ids: frozenset[int]) -> Iterator[Node]:
+    three_calls = {node.id for node, _ in three_asset_calls(body, context_ids)}
+    for node in walk(body):
+        if node.type != "call_expression":
+            continue
+        if node.id in three_calls or context_method(node, context_ids) in RUNTIME_ASSET_METHODS:
+            yield node
+
+
 def runtime_asset_literals(parsed: ParsedBuilder) -> list[str]:
     body = parsed.body
     if body is None or parsed.problems:
         return []
     context_ids = analyze_references(parsed).context_ids
     found: list[str] = []
-    for node in walk(body):
-        if node.type != "call_expression" or context_method(node, context_ids) not in RUNTIME_ASSET_METHODS:
-            continue
+    for node in runtime_asset_calls(body, context_ids):
         asset_id = string_value(first_argument(node))
         if asset_id is not None:
             found.append(asset_id)
@@ -616,6 +741,7 @@ def policy_findings(
     findings.extend(comment_marker_findings(parsed.lines))
     findings.extend(media_findings(parsed, analysis.context_ids, available_assets))
     findings.extend(library_findings(parsed, analysis.context_ids, policy))
+    findings.extend(three_asset_findings(parsed, analysis.context_ids, policy))
     return findings
 
 

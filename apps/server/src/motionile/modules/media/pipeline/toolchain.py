@@ -1,6 +1,6 @@
 import asyncio
 import hashlib
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -14,7 +14,7 @@ from motionile.engine.render.encode import ffmpeg_sink_factory, join_segments, s
 from motionile.engine.render.models import Aspect, RenderEngineConfig, RenderLimits, ValidationReport
 from motionile.engine.render.mux import MuxRequest, OutputExpectation, mux_video, verify_output
 from motionile.engine.render.runtime import RuntimeVersion, load_runtime_bundle
-from motionile.engine.render.sandbox import RenderSandbox
+from motionile.engine.render.sandbox import RenderSandbox, RuntimeAssetPayload
 from motionile.engine.render.thumbnails import PosterFiles, PosterTiming, write_posters
 from motionile.engine.render.validate import validate_composition
 from motionile.modules.media.browser_environment import browser_environment
@@ -27,6 +27,7 @@ from motionile.modules.media.pipeline.ports import (
     SegmentPlan,
 )
 from motionile.modules.media.providers import ffmpeg_tools
+from motionile.modules.media.runtime_asset_source import RuntimeAssetData
 
 FINGERPRINT_LENGTH = 16
 
@@ -48,6 +49,10 @@ def scene_budgets(settings: Settings, max_job_weight: int) -> SceneBudgets:
         max_job_weight=max_job_weight,
         max_library_bytes=render.max_library_bytes,
     )
+
+
+def engine_runtime_assets(assets: Mapping[str, RuntimeAssetData]) -> dict[str, RuntimeAssetPayload]:
+    return {slug: RuntimeAssetPayload(item.kind, item.content_type, item.body) for slug, item in assets.items()}
 
 
 def engine_config(settings: Settings, fps: int) -> RenderEngineConfig:
@@ -89,12 +94,20 @@ class EngineBrowser:
             seed=job.seed,
             should_cancel=job.should_cancel,
             media=job.media,
+            runtime_assets=engine_runtime_assets(job.runtime_assets),
         )
 
     async def capture(self, job: CaptureJob) -> None:
         await capture_aspect(
             self._sandbox,
-            CaptureRequest(job.html, job.narration, job.aspect, job.seed, job.media),
+            CaptureRequest(
+                job.html,
+                job.narration,
+                job.aspect,
+                job.seed,
+                job.media,
+                runtime_assets=engine_runtime_assets(job.runtime_assets),
+            ),
             self._config,
             ffmpeg_sink_factory(self._config, job.segment_directory),
             CaptureHooks(

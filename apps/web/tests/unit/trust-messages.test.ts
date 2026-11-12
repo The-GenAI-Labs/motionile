@@ -158,6 +158,16 @@ describe("safety and format messages", () => {
     expect(explainFailure("failed", "nondeterministic_loop", null, null).refusal).toBe(false);
   });
 
+  it("explains render failures from curated runtime assets", () => {
+    expect(explainFailure("failed", "runtime_assets_too_large", null, null).message).toContain(
+      "more animated icons, 3D models and textures",
+    );
+    expect(explainFailure("failed", "runtime_asset_integrity", null, null).message).toContain(
+      "could not be loaded",
+    );
+    expect(explainFailure("failed", "runtime_asset_integrity", null, null).refusal).toBe(false);
+  });
+
   it("explains a disclosure refusal in the composer", () => {
     expect(composerErrorMessage(problem("disclosure_required"))).toBe(
       "This video must be labelled as made with AI on this platform, so the label cannot be turned off.",

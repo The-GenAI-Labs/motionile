@@ -99,6 +99,8 @@ class RenderFailureCode(StrEnum):
     SCENE_TOO_HEAVY = "scene_too_heavy"
     WEBGL_UNAVAILABLE = "webgl_unavailable"
     SHADER_TIMEOUT = "shader_timeout"
+    RUNTIME_ASSETS_TOO_LARGE = "runtime_assets_too_large"
+    RUNTIME_ASSET_INTEGRITY = "runtime_asset_integrity"
 
 
 RENDER_PIPELINE: tuple[RenderStage, ...] = (

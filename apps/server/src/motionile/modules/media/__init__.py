@@ -158,6 +158,12 @@ from motionile.modules.media.render_options import (
     UploadNarration,
 )
 from motionile.modules.media.router import media_router, renders_router
+from motionile.modules.media.runtime_asset_source import (
+    RuntimeAssetData,
+    RuntimeAssetSource,
+    RuntimeAssetSourceFactory,
+    runtime_asset_sources,
+)
 from motionile.modules.media.scene_media_router import scene_media_router
 from motionile.modules.media.scene_media_schemas import MediaCreditList, MediaCreditView
 from motionile.modules.media.scene_media_service import (
@@ -268,6 +274,9 @@ __all__ = [
     "RenditionStatus",
     "RenditionView",
     "ResolvedVoice",
+    "RuntimeAssetData",
+    "RuntimeAssetSource",
+    "RuntimeAssetSourceFactory",
     "SceneMediaOutcome",
     "SceneMediaService",
     "SceneScope",
@@ -344,6 +353,7 @@ __all__ = [
     "runtime_asset_key",
     "runtime_asset_prefix",
     "runtime_asset_preview_key",
+    "runtime_asset_sources",
     "scene_media_frames_key",
     "scene_media_original_key",
     "scene_media_prefix",

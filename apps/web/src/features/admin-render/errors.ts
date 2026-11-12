@@ -36,6 +36,10 @@ export const renderFailureGuidance: Readonly<Record<string, string>> = {
     "The render worker could not create a WebGL 2 context, so scenes that use Three.js or PixiJS cannot be rendered there. Try again later or ask an operator to check the worker.",
   shader_timeout:
     "A WebGL frame or shader took too long. Look for heavy shaders, loops in shader code or very large scenes.",
+  runtime_assets_too_large:
+    "The curated Lottie, glTF and texture assets this composition names add up to more than the per-render limit. Use fewer or smaller runtime assets, or raise RENDER_MAX_RUNTIME_ASSET_BYTES.",
+  runtime_asset_integrity:
+    "A curated runtime asset in storage no longer matches its recorded size or checksum, so it was not loaded. Re-upload or reseed the asset, then try again.",
 };
 
 export const renderStatusGuidance: Readonly<Record<string, string>> = {

@@ -2,7 +2,7 @@ import asyncio
 import hashlib
 import math
 import shutil
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -18,7 +18,7 @@ from motionile.engine.render.models import (
     RenderEngineConfig,
     SandboxError,
 )
-from motionile.engine.render.sandbox import PageSpec
+from motionile.engine.render.sandbox import PageSpec, RuntimeAssetPayload
 
 BYTES_PER_MB = 1024 * 1024
 KIB_PER_MB = 1024
@@ -247,6 +247,7 @@ class CaptureRequest:
     seed: int
     media: RenderMedia | None = None
     webgl: bool | None = None
+    runtime_assets: Mapping[str, RuntimeAssetPayload] = field(default_factory=dict[str, RuntimeAssetPayload])
 
     @property
     def needs_webgl(self) -> bool:
@@ -292,6 +293,7 @@ async def capture_aspect(
             seed=request.seed,
             fps=config.fps,
             media=request.media,
+            runtime_assets=request.runtime_assets,
         )
         queue = ChunkQueue(pending)
         webgl = request.needs_webgl

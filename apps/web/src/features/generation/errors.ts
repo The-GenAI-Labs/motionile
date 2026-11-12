@@ -311,6 +311,10 @@ export const failureGuidance: Readonly<Record<string, string>> = {
     "The 3D renderer is unavailable right now. Your credits were returned. Try again in a few minutes.",
   shader_timeout:
     "A 3D or effects scene took too long to render. Your credits were returned. Try again or ask for a simpler visual style.",
+  runtime_assets_too_large:
+    "This video used more animated icons, 3D models and textures than one video may load. Your credits were returned. Try again or ask for a simpler visual style.",
+  runtime_asset_integrity:
+    "An animated icon, 3D model or texture this video needed could not be loaded. Your credits were returned. Try again in a few minutes.",
 };
 
 export const isPolicyRefusal = (code: string | null | undefined): boolean =>

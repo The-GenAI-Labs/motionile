@@ -1,7 +1,7 @@
 import asyncio
 import hashlib
 import io
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
@@ -22,7 +22,7 @@ from motionile.engine.render.models import (
     Where,
     make_issue,
 )
-from motionile.engine.render.sandbox import CompositionInfo, PageSpec, load_browser_expression
+from motionile.engine.render.sandbox import CompositionInfo, PageSpec, RuntimeAssetPayload, load_browser_expression
 
 SAMPLE_EDGE_MS = 50
 FRAME_MS = 33
@@ -713,6 +713,7 @@ class ValidationRun:
     should_cancel: CancelCheck | None
     script: str
     media: RenderMedia | None = None
+    runtime_assets: Mapping[str, RuntimeAssetPayload] = field(default_factory=dict[str, RuntimeAssetPayload])
     issues: list[ValidationIssue] = field(default_factory=list[ValidationIssue])
     samples: int = 0
     canvases: dict[str, CanvasRecord] = field(default_factory=dict[str, CanvasRecord])
@@ -829,7 +830,14 @@ async def validate_aspect(
     seed: int,
 ) -> None:
     page = await opener.open_page(
-        PageSpec(html=html, narration=run.narration, aspect=aspect, seed=seed, media=run.media)
+        PageSpec(
+            html=html,
+            narration=run.narration,
+            aspect=aspect,
+            seed=seed,
+            media=run.media,
+            runtime_assets=run.runtime_assets,
+        )
     )
     try:
         contract = contract_issues(page.composition, run.narration, aspect)
@@ -851,6 +859,7 @@ async def validate_composition(  # noqa: PLR0913
     seed: int,
     should_cancel: CancelCheck | None = None,
     media: RenderMedia | None = None,
+    runtime_assets: Mapping[str, RuntimeAssetPayload] | None = None,
 ) -> ValidationReport:
     run = ValidationRun(
         narration=narration,
@@ -858,6 +867,7 @@ async def validate_composition(  # noqa: PLR0913
         should_cancel=should_cancel,
         script=load_browser_expression("layout_probe.js"),
         media=media,
+        runtime_assets=runtime_assets or {},
     )
     for aspect in aspects:
         await run.checkpoint()

@@ -450,6 +450,8 @@ describe("render guidance", () => {
       "scene_too_heavy",
       "webgl_unavailable",
       "shader_timeout",
+      "runtime_assets_too_large",
+      "runtime_asset_integrity",
     ]) {
       expect(renderFailureGuidance[code]).toBeTruthy();
     }

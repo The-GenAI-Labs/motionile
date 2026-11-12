@@ -26,6 +26,7 @@ from motionile.engine.render.models import (
 )
 from motionile.modules.media.domain import RenderFailureCode
 from motionile.modules.media.exceptions import MusicTrackUnavailableError
+from motionile.modules.media.runtime_asset_source import RuntimeAssetStagingError
 
 MAX_MESSAGE_CHARS = 500
 MAX_LISTED_CODES = 8
@@ -133,6 +134,8 @@ def described_failure(error: BaseException) -> RenderFailedError | None:
 def classify(error: BaseException) -> RenderFailedError | None:
     if isinstance(error, RenderFailedError):
         return error
+    if isinstance(error, RuntimeAssetStagingError):
+        return RenderFailedError(error.code, error.message)
     if isinstance(error, SandboxError):
         return sandbox_failure(error)
     if isinstance(error, ProviderError):

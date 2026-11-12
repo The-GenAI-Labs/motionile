@@ -178,6 +178,12 @@ def test_the_documented_failure_codes_exist() -> None:
         "render_stalled",
         "unsupported_composition",
         "provenance_failed",
+        "nondeterministic_loop",
+        "scene_too_heavy",
+        "webgl_unavailable",
+        "shader_timeout",
+        "runtime_assets_too_large",
+        "runtime_asset_integrity",
     }
 
     assert {code.value for code in RenderFailureCode} == documented

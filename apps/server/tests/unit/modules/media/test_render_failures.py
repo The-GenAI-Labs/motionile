@@ -30,6 +30,7 @@ from motionile.engine.render.models import (
 from motionile.modules.media.domain import RenderFailureCode
 from motionile.modules.media.exceptions import MusicTrackUnavailableError
 from motionile.modules.media.pipeline import RenderFailedError, classify
+from motionile.modules.media.runtime_asset_source import staging_error
 
 CASES: list[tuple[Exception, RenderFailureCode]] = [
     (InvalidCompositionError([make_issue(IssueCode.FORBIDDEN_URL, "x")]), RenderFailureCode.INVALID_COMPOSITION),
@@ -50,6 +51,8 @@ CASES: list[tuple[Exception, RenderFailureCode]] = [
     (SceneTooHeavyError("globe", "drawCalls", 900, 400), RenderFailureCode.SCENE_TOO_HEAVY),
     (WebglUnavailableError("no webgl2"), RenderFailureCode.WEBGL_UNAVAILABLE),
     (ShaderTimeoutError("slow shader"), RenderFailureCode.SHADER_TIMEOUT),
+    (staging_error(RenderFailureCode.RUNTIME_ASSETS_TOO_LARGE), RenderFailureCode.RUNTIME_ASSETS_TOO_LARGE),
+    (staging_error(RenderFailureCode.RUNTIME_ASSET_INTEGRITY), RenderFailureCode.RUNTIME_ASSET_INTEGRITY),
 ]
 
 

@@ -1,3 +1,4 @@
+from motionile.modules.media import runtime_asset_sources
 from motionile.modules.runtime_assets.catalog import (
     RuntimeAssetBody,
     RuntimeAssetCatalog,
@@ -29,6 +30,8 @@ from motionile.modules.runtime_assets.seeding import (
     load_seed_directory,
 )
 from motionile.modules.runtime_assets.service import RuntimeAssetService
+
+runtime_asset_sources.register(RuntimeAssetPayloads)
 
 __all__ = [
     "RUNTIME_ASSET_KINDS",

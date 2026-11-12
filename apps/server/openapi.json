@@ -7428,6 +7428,10 @@
             "title": "Generatedimagecredits",
             "type": "integer"
           },
+          "libraryWeightPercent": {
+            "title": "Libraryweightpercent",
+            "type": "integer"
+          },
           "previewCredits": {
             "title": "Previewcredits",
             "type": "integer"
@@ -7444,7 +7448,8 @@
           "clonedVoicePremium",
           "webSearchCredits",
           "previewCredits",
-          "generatedImageCredits"
+          "generatedImageCredits",
+          "libraryWeightPercent"
         ],
         "title": "ChargingParametersView",
         "type": "object"

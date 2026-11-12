@@ -649,6 +649,7 @@ export const zChargingParametersView = z.object({
     creditsPerSecond: z.int(),
     extraAspectPercent: z.int(),
     generatedImageCredits: z.int(),
+    libraryWeightPercent: z.int(),
     previewCredits: z.int(),
     webSearchCredits: z.int()
 });

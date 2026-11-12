@@ -3690,6 +3690,10 @@ export type ChargingParametersView = {
      */
     generatedImageCredits: number;
     /**
+     * Libraryweightpercent
+     */
+    libraryWeightPercent: number;
+    /**
      * Previewcredits
      */
     previewCredits: number;

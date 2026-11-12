@@ -36,7 +36,9 @@ export function ResetPasswordForm() {
   });
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Reset your password</h1>
+      <h1 className="font-display text-5xl leading-[1.05] font-normal tracking-[-0.01em] italic">
+        Reset your password
+      </h1>
       <p className="text-muted-foreground">
         {challenge
           ? `Enter the code sent to ${challenge.destination}.`
@@ -74,7 +76,12 @@ export function ResetPasswordForm() {
           <FieldError message={form.formState.errors.confirmPassword?.message} />
         </div>
         <FormFeedback message={feedback.message} errorRef={feedback.errorRef} />
-        <Button type="submit" disabled={mutation.isPending || feedback.wait > 0}>
+        <Button
+          type="submit"
+          variant="brand"
+          className="h-11 w-full rounded-lg"
+          disabled={mutation.isPending || feedback.wait > 0}
+        >
           Reset password
         </Button>
       </form>

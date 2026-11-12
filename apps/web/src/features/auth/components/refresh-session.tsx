@@ -34,7 +34,9 @@ export function RefreshSession() {
   }, [next]);
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Restoring your session</h1>
+      <h1 className="font-display text-5xl leading-[1.05] font-normal tracking-[-0.01em] italic">
+        Restoring your session
+      </h1>
       <p role="status">Please wait while we securely reconnect you.</p>
     </div>
   );

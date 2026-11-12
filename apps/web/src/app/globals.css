@@ -135,6 +135,48 @@
   }
 }
 
+@keyframes mo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4rem);
+    clip-path: inset(100% 0 0 0 round 1rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 0 0 round 1rem);
+  }
+}
+
+@keyframes mo-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.6rem);
+  }
+}
+
+@keyframes mo-typing {
+  0% {
+    max-width: 0;
+  }
+  45%,
+  85% {
+    max-width: 100%;
+  }
+  100% {
+    max-width: 0;
+  }
+}
+
+@keyframes mo-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
 @keyframes mo-glow-pulse {
   0%,
   100% {
@@ -150,6 +192,11 @@
   background-image:
     repeating-linear-gradient(45deg, rgb(255 255 255 / 0.16) 0 1px, transparent 1px 14px),
     repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.16) 0 1px, transparent 1px 14px);
+}
+
+@utility bg-column-lines {
+  background-image: linear-gradient(to right, rgb(255 255 255 / 0.03) 1px, transparent 1px);
+  background-size: 2.5rem 100%;
 }
 
 @utility bg-grid-lines {
@@ -179,6 +226,22 @@
 
     .glow-pulse {
       animation: mo-glow-pulse 6s ease-in-out infinite;
+    }
+
+    .auth-card-rise {
+      animation: mo-rise 1s cubic-bezier(0.22, 1, 0.36, 1) var(--rise-delay, 0ms) both;
+    }
+
+    .auth-card-float {
+      animation: mo-float 7s ease-in-out var(--float-delay, 0ms) infinite;
+    }
+
+    .auth-typing {
+      animation: mo-typing 9s steps(46, end) 1.2s infinite both;
+    }
+
+    .auth-caret {
+      animation: mo-caret 1s step-end infinite;
     }
 
     @supports (animation-timeline: view()) {

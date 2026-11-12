@@ -594,6 +594,15 @@ class RenderSettings(GroupSettings):
     golden_directory: OptionalPath = None
     ffmpeg_path: str = Field(default="ffmpeg", min_length=1, max_length=1_024)
     ffprobe_path: str = Field(default="ffprobe", min_length=1, max_length=1_024)
+    max_libraries_per_scene: int = Field(default=3, ge=0, le=10)
+    max_library_bytes: int = Field(default=6_291_456, ge=0, le=67_108_864)
+    webgl_parallel_pages: int = Field(default=2, ge=1, le=MAX_RENDER_PAGES)
+    webgl_page_memory_mb: int = Field(default=512, ge=128, le=16_384)
+    max_draw_calls: int = Field(default=400, ge=1, le=100_000)
+    max_triangles: int = Field(default=1_500_000, ge=1, le=100_000_000)
+    max_texture_bytes: int = Field(default=268_435_456, ge=1_048_576, le=4_294_967_296)
+    max_pixi_objects: int = Field(default=20_000, ge=1, le=1_000_000)
+    max_runtime_asset_bytes: int = Field(default=16_777_216, ge=0, le=268_435_456)
 
     @field_validator("parallel_pages")
     @classmethod

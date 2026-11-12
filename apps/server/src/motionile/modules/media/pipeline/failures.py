@@ -12,12 +12,16 @@ from motionile.engine.render.models import (
     InsufficientDiskError,
     InvalidCompositionError,
     NetworkViolationError,
+    NondeterministicLoopError,
     OutputCheckError,
     PageError,
     SandboxError,
     SandboxTimeoutError,
+    SceneTooHeavyError,
+    ShaderTimeoutError,
     ValidationIssue,
     ValidationReport,
+    WebglUnavailableError,
     issue_from_error,
 )
 from motionile.modules.media.domain import RenderFailureCode
@@ -55,8 +59,23 @@ def listed(codes: Iterable[str]) -> str:
     return shown + (", ..." if len(unique) > MAX_LISTED_CODES else "")
 
 
+LIBRARY_FAILURES: tuple[tuple[type[SandboxError], RenderFailureCode, str], ...] = (
+    (
+        NondeterministicLoopError,
+        RenderFailureCode.NONDETERMINISTIC_LOOP,
+        "The composition started an animation loop or timer outside the scene timeline.",
+    ),
+    (SceneTooHeavyError, RenderFailureCode.SCENE_TOO_HEAVY, "A scene exceeded the render limits for 3D or 2D effects."),
+    (WebglUnavailableError, RenderFailureCode.WEBGL_UNAVAILABLE, "The render worker cannot provide WebGL 2."),
+    (ShaderTimeoutError, RenderFailureCode.SHADER_TIMEOUT, "A WebGL frame or shader did not finish in time."),
+)
+
+
 def sandbox_failure(error: SandboxError) -> RenderFailedError | None:
     issue = issue_from_error(error)
+    for kind, code, message in LIBRARY_FAILURES:
+        if isinstance(error, kind):
+            return RenderFailedError(code, message, issues=[issue])
     if isinstance(error, NetworkViolationError):
         message = "The composition tried to reach a resource outside the render sandbox."
         return RenderFailedError(RenderFailureCode.NETWORK_VIOLATION, message, issues=[issue])

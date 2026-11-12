@@ -26,6 +26,16 @@ export const renderFailureGuidance: Readonly<Record<string, string>> = {
     "The chosen music track is no longer active. Pick another track or render without music.",
   render_stalled:
     "The render stopped making progress and was failed automatically. The worker may have crashed; try again.",
+  provenance_failed:
+    "The content credentials could not be signed or verified, so the video was not stored. Try again; if it repeats, check the signing key.",
+  nondeterministic_loop:
+    "A scene or library started its own animation loop or timer. Drive every animation from the scene timeline or a runtime adapter instead of requestAnimationFrame, setInterval or a library clock.",
+  scene_too_heavy:
+    "A 3D or 2D effects scene went over the render limits for draw calls, triangles, texture memory or objects. Simplify the scene or use fewer, smaller objects.",
+  webgl_unavailable:
+    "The render worker could not create a WebGL 2 context, so scenes that use Three.js or PixiJS cannot be rendered there. Try again later or ask an operator to check the worker.",
+  shader_timeout:
+    "A WebGL frame or shader took too long. Look for heavy shaders, loops in shader code or very large scenes.",
 };
 
 export const renderStatusGuidance: Readonly<Record<string, string>> = {

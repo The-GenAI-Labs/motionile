@@ -145,6 +145,19 @@ describe("safety and format messages", () => {
     );
   });
 
+  it("explains render failures from runtime libraries", () => {
+    expect(explainFailure("failed", "scene_too_heavy", null, null).message).toContain(
+      "too heavy to render",
+    );
+    expect(explainFailure("failed", "shader_timeout", null, null).message).toContain(
+      "took too long to render",
+    );
+    expect(explainFailure("failed", "webgl_unavailable", null, null).message).toContain(
+      "3D renderer is unavailable",
+    );
+    expect(explainFailure("failed", "nondeterministic_loop", null, null).refusal).toBe(false);
+  });
+
   it("explains a disclosure refusal in the composer", () => {
     expect(composerErrorMessage(problem("disclosure_required"))).toBe(
       "This video must be labelled as made with AI on this platform, so the label cannot be turned off.",

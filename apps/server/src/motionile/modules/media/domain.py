@@ -95,6 +95,10 @@ class RenderFailureCode(StrEnum):
     MUSIC_TRACK_UNAVAILABLE = "music_track_unavailable"
     RENDER_STALLED = "render_stalled"
     PROVENANCE_FAILED = "provenance_failed"
+    NONDETERMINISTIC_LOOP = "nondeterministic_loop"
+    SCENE_TOO_HEAVY = "scene_too_heavy"
+    WEBGL_UNAVAILABLE = "webgl_unavailable"
+    SHADER_TIMEOUT = "shader_timeout"
 
 
 RENDER_PIPELINE: tuple[RenderStage, ...] = (

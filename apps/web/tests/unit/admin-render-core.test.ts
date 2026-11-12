@@ -445,6 +445,11 @@ describe("render guidance", () => {
       "browser_crash",
       "insufficient_disk",
       "music_track_unavailable",
+      "provenance_failed",
+      "nondeterministic_loop",
+      "scene_too_heavy",
+      "webgl_unavailable",
+      "shader_timeout",
     ]) {
       expect(renderFailureGuidance[code]).toBeTruthy();
     }

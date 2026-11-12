@@ -23,14 +23,19 @@ PROVIDER_PATTERN = r"^[a-z][a-z0-9_]{1,39}$"
 MAX_RENDER_ASSETS = 24
 MAX_CREDIT_LINES = 12
 MAX_CREDIT_CHARS = 160
-RUNTIME_CHOICES: dict[str, RuntimeVersion] = {"1": RuntimeVersion.V1, "1.1": RuntimeVersion.V1_1}
+RUNTIME_CHOICES: dict[str, RuntimeVersion] = {
+    "1": RuntimeVersion.V1,
+    "1.1": RuntimeVersion.V1_1,
+    "1.2": RuntimeVersion.V1_2,
+}
+MEDIA_RUNTIME_CHOICES = frozenset({"1.1", "1.2"})
 
 type SceneId = Annotated[str, StringConstraints(strip_whitespace=True, pattern=IDENTIFIER_PATTERN)]
 type PartName = Annotated[str, StringConstraints(strip_whitespace=True, pattern=IDENTIFIER_PATTERN)]
 type SceneText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_SCENE_TEXT_CHARS)]
 type Fps = Annotated[int, Field(ge=MIN_FPS, le=MAX_FPS)]
 type AspectList = Annotated[list[Aspect], Field(min_length=1, max_length=MAX_ASPECTS)]
-type RuntimeChoice = Literal["1", "1.1"]
+type RuntimeChoice = Literal["1", "1.1", "1.2"]
 type CreditLine = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_CREDIT_CHARS)]
 
 
@@ -127,8 +132,8 @@ class RenderChoices(StrictModel):
 
     @model_validator(mode="after")
     def media_needs_runtime_one_one(self) -> "RenderChoices":
-        if (self.brand is not None or self.assets) and self.runtime_version != "1.1":
-            raise ValueError("brand tokens and scene assets need runtimeVersion 1.1")
+        if (self.brand is not None or self.assets) and self.runtime_version not in MEDIA_RUNTIME_CHOICES:
+            raise ValueError("brand tokens and scene assets need runtimeVersion 1.1 or 1.2")
         identifiers = [asset.asset_id for asset in self.assets]
         require_unique([str(identifier) for identifier in identifiers], "asset IDs")
         logo = self.brand.tokens.logo if self.brand is not None else None

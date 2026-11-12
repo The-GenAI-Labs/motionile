@@ -303,6 +303,14 @@ export const failureGuidance: Readonly<Record<string, string>> = {
     "The video type you picked was turned off before the video started. Your credits were returned. Choose another video type.",
   provenance_failed:
     "The content credentials that mark this video as made with AI could not be added, so it was not delivered. Your credits were returned. Try again.",
+  nondeterministic_loop:
+    "An animation in this video could not be rendered frame by frame. Your credits were returned. Try again.",
+  scene_too_heavy:
+    "A 3D or effects scene in this video was too heavy to render. Your credits were returned. Try again or ask for a simpler visual style.",
+  webgl_unavailable:
+    "The 3D renderer is unavailable right now. Your credits were returned. Try again in a few minutes.",
+  shader_timeout:
+    "A 3D or effects scene took too long to render. Your credits were returned. Try again or ask for a simpler visual style.",
 };
 
 export const isPolicyRefusal = (code: string | null | undefined): boolean =>

@@ -18,9 +18,13 @@ from motionile.engine.render.models import (
     InvalidCompositionError,
     IssueCode,
     NetworkViolationError,
+    NondeterministicLoopError,
     OutputCheckError,
     PageError,
     SandboxTimeoutError,
+    SceneTooHeavyError,
+    ShaderTimeoutError,
+    WebglUnavailableError,
     make_issue,
 )
 from motionile.modules.media.domain import RenderFailureCode
@@ -42,6 +46,10 @@ CASES: list[tuple[Exception, RenderFailureCode]] = [
     (NarrationError("scene has no audio"), RenderFailureCode.TTS_FAILED),
     (MixError("loudness"), RenderFailureCode.OUTPUT_CHECK_FAILED),
     (MusicTrackUnavailableError(), RenderFailureCode.MUSIC_TRACK_UNAVAILABLE),
+    (NondeterministicLoopError(["setInterval after start"]), RenderFailureCode.NONDETERMINISTIC_LOOP),
+    (SceneTooHeavyError("globe", "drawCalls", 900, 400), RenderFailureCode.SCENE_TOO_HEAVY),
+    (WebglUnavailableError("no webgl2"), RenderFailureCode.WEBGL_UNAVAILABLE),
+    (ShaderTimeoutError("slow shader"), RenderFailureCode.SHADER_TIMEOUT),
 ]
 
 

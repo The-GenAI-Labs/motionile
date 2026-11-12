@@ -1,0 +1,18 @@
+{
+  "slug": "icon-play",
+  "file": "asset.json",
+  "sha256": "62e9e6bbad89e133197b23aed5a8d289468bd915d1f808a3ad64e5063afffced",
+  "kind": "lottie",
+  "title": "Play",
+  "description": "A circle that draws itself, then a play triangle that scales in. Introduces a demo, a start or a video.",
+  "tags": ["icon", "play", "start", "begin", "demo"],
+  "licence": "CC0-1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sourceUrl": "https://github.com/The-GenAI-Labs/motionile/tree/develop/apps/server/seeds/runtime_assets/icon-play",
+  "author": "Motionile",
+  "attributionRequired": false,
+  "retrievedOn": "2026-11-12",
+  "origin": "in-house",
+  "notes": "Authored in-house as plain shape layers: no expressions, randomizers, text or images. White strokes and fills, 120 x 120, 30 fps, 2 seconds.",
+  "sources": []
+}

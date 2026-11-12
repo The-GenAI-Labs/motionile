@@ -1,5 +1,5 @@
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from motionile.engine.audio.narration_models import NarrationDocument
@@ -17,6 +17,12 @@ from motionile.modules.media.pipeline.failures import RenderFailedError, listed
 from motionile.modules.media.pipeline.media_staging import MediaStager, MediaStagingError
 from motionile.modules.media.pipeline.ports import BrowserValidation, CaptureJob, RenderBrowser
 from motionile.modules.media.pipeline.reports import report_bytes, report_from_bytes, report_payload
+from motionile.modules.media.runtime_asset_source import (
+    RuntimeAssetData,
+    RuntimeAssetSourceFactory,
+    runtime_asset_sources,
+    stage_runtime_assets,
+)
 
 REPORT_NAME = "report.json"
 JSON_CONTENT_TYPE = "application/json"
@@ -42,24 +48,30 @@ class AspectJob:
     html: str
     narration: NarrationDocument
     media: RenderMedia | None = None
+    runtime_assets: Mapping[str, RuntimeAssetData] = field(default_factory=dict[str, RuntimeAssetData])
 
 
 class CapturingStage:
     stage = RenderStage.CAPTURING
 
-    def __init__(self, deps: PipelineDeps) -> None:
+    def __init__(
+        self, deps: PipelineDeps, runtime_assets: RuntimeAssetSourceFactory = runtime_asset_sources.source
+    ) -> None:
         self._deps = deps
+        self._runtime_asset_source = runtime_assets
 
     async def execute(self, run: RenderRun) -> StageResult:
         narration = await run.load_narration()
         html = await run.load_clean_html()
         aspects = run.options.engine_aspects
         media = await self._staged_media(run)
+        runtime_assets = await self._staged_runtime_assets(run, html)
         totals: dict[str, int] = {}
         async with run.toolchain.browser() as browser:
-            report = await self._validated(run, browser, AspectJob(aspects[0], 0, html, narration, media), aspects)
+            first = AspectJob(aspects[0], 0, html, narration, media, runtime_assets)
+            report = await self._validated(run, browser, first, aspects)
             for position, aspect in enumerate(aspects):
-                job = AspectJob(aspect, position, html, narration, media)
+                job = AspectJob(aspect, position, html, narration, media, runtime_assets)
                 totals[aspect.label] = await self._capture(run, browser, job)
         return StageResult(
             keys={VALIDATION_REPORT: run.workspace.key(REPORT_NAME)},
@@ -75,6 +87,12 @@ class CapturingStage:
         except MediaStagingError as error:
             raise RenderFailedError(RenderFailureCode.UNSUPPORTED_COMPOSITION, error.message) from error
 
+    async def _staged_runtime_assets(self, run: RenderRun, html: str) -> Mapping[str, RuntimeAssetData]:
+        deps = self._deps
+        limit = deps.settings.render.max_runtime_asset_bytes
+        source = self._runtime_asset_source(deps.transaction, deps.storage, max_total_bytes=limit)
+        return await stage_runtime_assets(source, html, run.options.engine_runtime, max_total_bytes=limit)
+
     async def _validated(
         self, run: RenderRun, browser: RenderBrowser, job: AspectJob, aspects: list[Aspect]
     ) -> ValidationReport:
@@ -83,7 +101,9 @@ class CapturingStage:
             return report_from_bytes(await run.workspace.get_bytes(key))
         await run.checkpoint()
         found = await browser.validate(
-            BrowserValidation(job.html, job.narration, aspects, run.seed, run.cancel.requested, job.media)
+            BrowserValidation(
+                job.html, job.narration, aspects, run.seed, run.cancel.requested, job.media, job.runtime_assets
+            )
         )
         report = ValidationReport.merge(await run.load_sanitize_report(), found)
         async with self._deps.transaction() as session:
@@ -125,6 +145,7 @@ class CapturingStage:
                 on_progress=frame_progress(run, job.position, len(run.options.aspects)),
                 should_cancel=run.cancel.requested,
                 media=job.media,
+                runtime_assets=job.runtime_assets,
             )
         )
         return plan.total_frames

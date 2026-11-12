@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "sceneId": "{{sceneId}}",
+  "builder": "const settle = (time) => Math.min(Math.max(time, 0), Math.max(ctx.duration - 0.9, 0));\nconst cue = (term, fallbackIndex) => {\n  const key = String(term).toLowerCase();\n  const hit = ctx.words.find((word) => word.text.toLowerCase().replace(/[^\\p{L}\\p{N}]/gu, \"\") === key);\n  const word = hit ?? ctx.words[Math.min(fallbackIndex, ctx.words.length - 1)];\n  return settle(word.start);\n};\nconst row = document.createElement(\"div\");\nrow.className = \"mo-card result\";\nconst label = document.createElement(\"p\");\nlabel.className = \"mo-title label\";\nlabel.textContent = \"All tests pass\";\nconst icon = ctx.lottie(\"icon-check\");\nicon.classList.add(\"badge\");\nrow.append(icon, label);\nctx.root.append(row);\nconst at = cue(\"passes\", 9);\nctx.timeline.from(row, { opacity: 0, y: 32, duration: 0.5, ease: \"power3.out\" }, settle(at - 0.4));\nctx.timeline.from(icon, { scale: 0.6, opacity: 0, duration: 0.4, ease: \"back.out(2)\" }, at);",
+  "css": ".mo-s-{{sceneId}} {\n  display: flex;\n  justify-content: center;\n  align-items: center;\n}\n.mo-s-{{sceneId}} .result {\n  display: flex;\n  flex-direction: row;\n  align-items: center;\n  gap: calc(var(--mo-unit) * 3);\n  padding: calc(var(--mo-unit) * 3) calc(var(--mo-unit) * 5);\n}\n.mo-s-{{sceneId}} .badge {\n  width: calc(var(--mo-unit) * 14);\n  height: calc(var(--mo-unit) * 14);\n  flex: none;\n}\n.mo-s-{{sceneId}} .label {\n  color: var(--mo-text);\n  min-width: 0;\n}\n@container stage (aspect-ratio <= 1) {\n  .mo-s-{{sceneId}} .result {\n    flex-direction: column;\n  }\n}",
+  "assets": [],
+  "libraries": [
+    "lottie"
+  ],
+  "components": []
+}

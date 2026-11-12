@@ -11,6 +11,7 @@ from motionile.engine.ai.graphs.stages import Stage
 from motionile.engine.ai.graphs.state import IssueRecord, PipelineState
 from motionile.engine.ai.nodes.blocks import module_text
 from motionile.engine.ai.nodes.common import call_context, job_id_of, stage_scope
+from motionile.engine.ai.nodes.scene_work import enabled_runtime_asset_slugs
 from motionile.engine.ai.ports import SceneRecord
 from motionile.engine.ai.scenes.literals import scene_literals
 from motionile.engine.ai.storyboards import AnyStoryboard
@@ -82,7 +83,9 @@ async def run_custom_scenes(deps: PipelineDependencies, state: PipelineState) ->
         if approved is None:
             raise pipeline_error(PipelineErrorCode.STORYBOARD_INVALID)
         records = submitted_modules(await deps.store.scenes(job_id), approved.content)
-        issues = static_records(records)
+        issues = static_records(
+            records, budgets=deps.config.budgets, runtime_assets=await enabled_runtime_asset_slugs(deps)
+        )
         if issues and not state.get("auto_repair", False):
             await deps.store.save_reports(job_id, validation=static_report(issues), review={})
         return {"issues": issues, "attempts": {record.scene_id: record.attempts for record in records}}

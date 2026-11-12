@@ -1,0 +1,18 @@
+{
+  "slug": "icon-gear",
+  "file": "asset.json",
+  "sha256": "6ec3bd1362a9ee00a9e1363f44d52850db88c43fd67c1f64e540dcd6980bb7ef",
+  "kind": "lottie",
+  "title": "Gear",
+  "description": "A gear that turns steadily and loops seamlessly. Shows a process, settings, engineering or work in progress.",
+  "tags": ["icon", "gear", "process", "settings", "engineering"],
+  "licence": "CC0-1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sourceUrl": "https://github.com/The-GenAI-Labs/motionile/tree/develop/apps/server/seeds/runtime_assets/icon-gear",
+  "author": "Motionile",
+  "attributionRequired": false,
+  "retrievedOn": "2026-11-12",
+  "origin": "in-house",
+  "notes": "Authored in-house as plain shape layers: no expressions, randomizers, text or images. White strokes and fills, 120 x 120, 30 fps, 2 seconds.",
+  "sources": []
+}

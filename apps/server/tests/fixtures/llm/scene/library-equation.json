@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "sceneId": "{{sceneId}}",
+  "builder": "const settle = (time) => Math.min(Math.max(time, 0), Math.max(ctx.duration - 0.9, 0));\nconst cue = (term, fallbackIndex) => {\n  const key = String(term).toLowerCase();\n  const hit = ctx.words.find((word) => word.text.toLowerCase().replace(/[^\\p{L}\\p{N}]/gu, \"\") === key);\n  const word = hit ?? ctx.words[Math.min(fallbackIndex, ctx.words.length - 1)];\n  return settle(word.start);\n};\nconst steps = [\n  { tex: \"2x + 3 = 11\", at: 0.2 },\n  { tex: \"2x = 8\", at: cue(\"so\", 13) },\n  { tex: \"x = 4\", at: cue(\"therefore\", 18) },\n];\nconst column = document.createElement(\"div\");\ncolumn.className = \"steps\";\nctx.root.append(column);\nconst lines = steps.map((step, index) => {\n  const row = document.createElement(\"div\");\n  row.className = index === steps.length - 1 ? \"row result\" : \"row\";\n  row.append(ctx.katex(step.tex, { displayMode: true }));\n  column.append(row);\n  ctx.timeline.from(row, { opacity: 0, y: 28, duration: 0.5, ease: \"power3.out\" }, step.at);\n  return row;\n});\nlines.slice(0, -1).forEach((row, index) => {\n  ctx.timeline.to(row, { opacity: 0.72, duration: 0.3 }, steps[index + 1].at);\n});",
+  "css": ".mo-s-{{sceneId}} {\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  align-items: center;\n}\n.mo-s-{{sceneId}} .steps {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: calc(var(--mo-unit) * 2);\n}\n.mo-s-{{sceneId}} .row {\n  font-size: var(--mo-text-title);\n  color: var(--mo-text);\n  padding: calc(var(--mo-unit) * 0.5) calc(var(--mo-unit) * 2);\n  border-radius: calc(var(--mo-unit) * 1);\n}\n.mo-s-{{sceneId}} .result {\n  color: var(--mo-accent);\n  background: var(--mo-surface);\n}",
+  "assets": [],
+  "libraries": [
+    "katex"
+  ],
+  "components": []
+}

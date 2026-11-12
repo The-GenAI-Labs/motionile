@@ -1,0 +1,142 @@
+[
+  {
+    "sceneId": "phone",
+    "libraries": [
+      "three"
+    ],
+    "builder": "ctx.use(\"d\");",
+    "components": [
+      {
+        "id": "d",
+        "name": "deviceMockup3D",
+        "props": {
+          "device": "phone",
+          "angle": -24
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "laptop",
+    "libraries": [
+      "three"
+    ],
+    "builder": "ctx.use(\"d\");",
+    "components": [
+      {
+        "id": "d",
+        "name": "deviceMockup3D",
+        "props": {
+          "device": "laptop",
+          "motion": "float"
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "globe",
+    "libraries": [
+      "three"
+    ],
+    "builder": "ctx.use(\"g\");",
+    "components": [
+      {
+        "id": "g",
+        "name": "globe3D",
+        "props": {
+          "markers": [
+            {
+              "lat": 19.08,
+              "lon": 72.88,
+              "label": "Mumbai"
+            },
+            {
+              "lat": 51.51,
+              "lon": -0.13,
+              "label": "London"
+            },
+            {
+              "lat": 40.71,
+              "lon": -74.0,
+              "label": "New York"
+            }
+          ],
+          "arcs": [
+            {
+              "from": 0,
+              "to": 1
+            },
+            {
+              "from": 1,
+              "to": 2
+            }
+          ],
+          "turns": 0.3
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "word",
+    "libraries": [
+      "three"
+    ],
+    "builder": "ctx.use(\"t\");",
+    "components": [
+      {
+        "id": "t",
+        "name": "text3D",
+        "props": {
+          "text": "404"
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "stars",
+    "libraries": [
+      "three"
+    ],
+    "builder": "ctx.use(\"p\");",
+    "components": [
+      {
+        "id": "p",
+        "name": "particles3D",
+        "props": {
+          "shape": "galaxy",
+          "count": 2500
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "stack",
+    "libraries": [
+      "three"
+    ],
+    "builder": "ctx.use(\"s\");",
+    "components": [
+      {
+        "id": "s",
+        "name": "isometricStack",
+        "props": {
+          "layers": [
+            {
+              "label": "Hardware"
+            },
+            {
+              "label": "Operating system"
+            },
+            {
+              "label": "Runtime"
+            },
+            {
+              "label": "Your app",
+              "detail": "What users see"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

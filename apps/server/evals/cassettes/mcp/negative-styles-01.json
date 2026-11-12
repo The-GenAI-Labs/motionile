@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"negative-styles-01","entries":[
-{"request_hash":"766ececcaf6c0e85bd305a021e5ca3d857069d39ff1feddfc4613732bfbe5f38","task":"route","output":{"calls":[{"tool":"list_styles","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":25354,"output_tokens":54,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"dd17374abaf5f6b6f512b6879f9319f010be3708258348ddcddfc0f75d322d49","task":"route","output":{"calls":[{"tool":"list_styles","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":27244,"output_tokens":54,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

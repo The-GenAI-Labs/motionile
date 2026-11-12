@@ -33,6 +33,7 @@ from motionile.modules.generation.factory import (
     tracer_for,
 )
 from motionile.modules.generation.knowledge_retriever import KnowledgeRetrieverAdapter
+from motionile.modules.generation.library_policy import CuratedAssetCatalog, RenderCaps, library_policy
 from motionile.modules.generation.media_adapter import PipelineSceneMedia, SceneMediaServicePort
 from motionile.modules.generation.memory_recall import MemoryRecallAdapter
 from motionile.modules.generation.narrator import MediaNarrator
@@ -55,6 +56,7 @@ from motionile.modules.media import (
 )
 from motionile.modules.memory import memory_service_for
 from motionile.modules.prompts import PromptNotActiveError
+from motionile.modules.runtime_assets import runtime_asset_catalog_for
 from motionile.modules.safety import SafetyService, safety_service_for
 from motionile.modules.skills import build_skill_catalog, build_user_skill_catalog
 from motionile.modules.voices import VoiceLookupImpl
@@ -84,6 +86,7 @@ async def pipeline_config(session: AsyncSession, resources: Resources) -> Pipeli
     runtime = RuntimeSettings(reader)
     review_enabled = await reader.value(session, "ai.visual_review_enabled")
     stage_timeout = await runtime.stage_timeout(session)
+    libraries = await library_policy(reader, session, RenderCaps.from_settings(resources.settings.render))
     return PipelineConfig(
         max_repairs=await runtime.integer(session, "ai.max_repairs"),
         scene_concurrency=await runtime.integer(session, "ai.scene_concurrency"),
@@ -98,6 +101,8 @@ async def pipeline_config(session: AsyncSession, resources: Resources) -> Pipeli
             max_requests_per_job=await runtime.integer(session, "media.max_requests_per_job"),
             render_fps=resources.settings.render.fps,
         ),
+        runtime_one_two=libraries.enabled,
+        budgets=libraries.budgets,
     )
 
 
@@ -194,4 +199,5 @@ async def build_dependencies(resources: Resources, job_id: UUID) -> PipelineDepe
         safety=safety,
         brand=ServiceBrandLookup(brand_service_for(resources)),
         media=scene_media_for(resources),
+        runtime_assets=CuratedAssetCatalog(runtime_asset_catalog_for(resources)),
     )

@@ -1,0 +1,30 @@
+{
+  "language": "en",
+  "title": "Data components",
+  "scenes": [
+    {
+      "sceneId": "bars",
+      "text": "Python handles twelve hundred requests, Go fifty four hundred and Rust more than six thousand."
+    },
+    {
+      "sceneId": "lines",
+      "text": "Monthly users grew from one hundred twenty to almost nine hundred in six months."
+    },
+    {
+      "sceneId": "donut",
+      "text": "Compute takes more than half of the bill, then storage and network."
+    },
+    {
+      "sceneId": "count",
+      "text": "Today the service answers a million requests every single day."
+    },
+    {
+      "sceneId": "plans",
+      "text": "There are two plans, and most teams pick the pro plan."
+    },
+    {
+      "sceneId": "history",
+      "text": "ARPANET came in sixty nine, TCP IP in eighty three and the web in ninety one."
+    }
+  ]
+}

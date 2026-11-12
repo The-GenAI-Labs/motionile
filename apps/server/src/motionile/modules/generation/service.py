@@ -28,10 +28,11 @@ from motionile.engine.ai.job_options import (
     RevisionRequest,
 )
 from motionile.engine.ai.llm.models import LlmErrorCode
-from motionile.engine.ai.ports import JobSource
+from motionile.engine.ai.ports import JobSource, RuntimeAssetCatalog
 from motionile.engine.ai.scenes.composer import ComposeError, compose
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.models import ComposableModule
 from motionile.engine.ai.scenes.style_tokens import style_tokens_for
+from motionile.engine.ai.scenes.versions import JobWeight, job_weight, parse_scene_module
 from motionile.engine.ai.skills.loader import shipped_format_specs
 from motionile.engine.ai.storyboard import MediaLimits, Storyboard
 from motionile.engine.ai.storyboard_v3 import ClaimSource, StoryboardV3
@@ -98,6 +99,7 @@ from motionile.modules.generation.exceptions import (
     TopicNotFoundError,
 )
 from motionile.modules.generation.feedback_repository import FeedbackStore, SqlFeedbackRepository
+from motionile.modules.generation.library_policy import RenderCaps, curated_slugs
 from motionile.modules.generation.lookups import SqlUploadChecks
 from motionile.modules.generation.models import Job
 from motionile.modules.generation.models import Storyboard as StoryboardRow
@@ -154,6 +156,7 @@ from motionile.modules.generation.settlement import JobSettlementHooks, Reservat
 from motionile.modules.generation.submissions import (
     OPTIONS_PATH,
     SandboxResult,
+    StaticPolicy,
     aspect_problems,
     custom_inputs,
     custom_key,
@@ -162,6 +165,7 @@ from motionile.modules.generation.submissions import (
     preflight_scope,
     problem_for_compose,
     refusal_problems,
+    runtime_problems,
     scene_report,
     storyboard_checks,
     storyboard_report,
@@ -277,6 +281,8 @@ class GenerationDeps:
     admission: JobAdmission | None = None
     safety: ContentSafety | None = None
     uploads: UploadChecks = field(default_factory=SqlUploadChecks)
+    render_caps: RenderCaps = field(default_factory=RenderCaps)
+    runtime_assets: RuntimeAssetCatalog | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,7 +300,11 @@ class SpendControl:
 @dataclass(frozen=True, slots=True)
 class Submission:
     storyboard: Storyboard
-    modules: tuple[SceneModule, ...]
+    modules: tuple[ComposableModule, ...]
+
+
+def quoted_scenes(request: QuoteRequest) -> Sequence[ComposableModule]:
+    return request.scenes if isinstance(request, CustomQuoteRequest) else ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -418,6 +428,7 @@ def charging_view(parameters: ChargingParameters) -> ChargingParametersView:
         web_search_credits=parameters.web_search_credits,
         preview_credits=parameters.preview_credits,
         generated_image_credits=parameters.generated_image_credits,
+        library_weight_percent=parameters.library_weight_percent,
     )
 
 
@@ -469,14 +480,18 @@ class GenerationService:
             amount = estimate_for(parameters, options)
         else:
             custom = await self._deps.settings.custom_charging(session)
-            amount = custom_estimate_for(parameters, custom, options, auto_repair=auto_repair_of(options))
-            repair_credits = amount - custom_estimate_for(parameters, custom, options, auto_repair=False)
+            weight = await self._submitted_weight(session, quoted_scenes(request))
+            amount = custom_estimate_for(
+                parameters, custom, options, auto_repair=auto_repair_of(options), weight=weight
+            )
+            repair_credits = amount - custom_estimate_for(parameters, custom, options, auto_repair=False, weight=weight)
             custom_parameters = CustomChargingParametersView(
                 base_credits=custom.base_credits,
                 credits_per_second=custom.credits_per_second,
                 repair_percent=custom.repair_percent,
                 extra_aspect_percent=parameters.extra_aspect_percent,
                 cloned_voice_premium=parameters.cloned_voice_premium,
+                library_weight_percent=parameters.library_weight_percent,
             )
         return QuoteView(
             kind=request.kind,
@@ -672,21 +687,31 @@ class GenerationService:
         aspect = request.aspect or storyboard.aspects[0]
         async with transaction() as session:
             limits = await self._deps.settings.storyboard_limits(session)
+            policy = await self._static_policy(session)
         problems = [
             *coverage_problems(storyboard, modules),
             *aspect_problems(storyboard, aspect),
             *style_problems(storyboard),
+            *runtime_problems(modules, policy),
         ]
         tokens = style_tokens_for(storyboard.style_skill)
-        if problems or tokens is None or module_static_problems(modules):
-            return scene_report(storyboard, modules, aspect, problems, SandboxResult("not_run"))
+        if problems or tokens is None or module_static_problems(modules, policy):
+            return scene_report(storyboard, modules, aspect, problems, SandboxResult("not_run"), policy=policy)
         try:
             html = compose(modules, storyboard, tokens)
         except ComposeError as error:
             problems.append(problem_for_compose(str(error)))
-            return scene_report(storyboard, modules, aspect, problems, SandboxResult("not_run"))
+            return scene_report(storyboard, modules, aspect, problems, SandboxResult("not_run"), policy=policy)
         sandbox = await self._sandbox(user_id, html, aspect, estimated_narration(storyboard, limits))
-        return scene_report(storyboard, modules, aspect, problems, sandbox)
+        return scene_report(storyboard, modules, aspect, problems, sandbox, policy=policy)
+
+    async def _static_policy(self, session: AsyncSession) -> StaticPolicy:
+        libraries = await self._deps.settings.library_policy(session, self._deps.render_caps)
+        return StaticPolicy(
+            budgets=libraries.budgets,
+            runtime_assets=await curated_slugs(self._deps.runtime_assets),
+            runtime_one_two=libraries.enabled,
+        )
 
     async def create_custom_job(  # noqa: PLR0913
         self,
@@ -713,7 +738,8 @@ class GenerationService:
             allowed = await self._deps.context_factory(session).source_chunk_ids(
                 user_id, options.source_ids, storyboard.cited_chunk_ids
             )
-        problems = submission_problems(storyboard, modules, limits, allowed, auto_repair=auto_repair)
+            policy = await self._static_policy(session)
+        problems = submission_problems(storyboard, modules, limits, allowed, auto_repair=auto_repair, policy=policy)
         if problems:
             raise SubmissionInvalidError(problems)
         guard = self._submission_guard()
@@ -1262,7 +1288,8 @@ class GenerationService:
         limit = await self._deps.settings.max_active_jobs(session)
         if await store.count_active(draft.user_id) >= limit:
             raise TooManyActiveJobsError(limit)
-        amount = await self._price(session, draft.options)
+        weight = None if draft.submission is None else await self._submitted_weight(session, draft.submission.modules)
+        amount = await self._price(session, draft.options, weight)
         if spend.max_credits is not None and amount > spend.max_credits:
             raise MaxCreditsExceededError(estimate=amount, max_credits=spend.max_credits)
         if self._deps.admission is not None:
@@ -1311,12 +1338,30 @@ class GenerationService:
         await self._record_hold(store, held, review_id, "planning", by_run=True)
         return held
 
-    async def _price(self, session: AsyncSession, options: JobOptions) -> int:
+    async def _price(self, session: AsyncSession, options: JobOptions, weight: JobWeight | None = None) -> int:
         parameters = await self._deps.settings.charging(session)
         if options.custom_render is None:
             return estimate_for(parameters, options)
         custom = await self._deps.settings.custom_charging(session)
-        return custom_estimate_for(parameters, custom, options, auto_repair=options.custom_render.auto_repair)
+        return custom_estimate_for(
+            parameters, custom, options, auto_repair=options.custom_render.auto_repair, weight=weight
+        )
+
+    async def _max_job_weight(self, session: AsyncSession) -> int:
+        policy = await self._deps.settings.library_policy(session, self._deps.render_caps)
+        return policy.budgets.max_job_weight
+
+    async def _submitted_weight(self, session: AsyncSession, modules: Sequence[ComposableModule]) -> JobWeight | None:
+        if not modules:
+            return None
+        return job_weight(modules).capped(await self._max_job_weight(session))
+
+    async def _stored_weight(self, session: AsyncSession, job: Job) -> JobWeight:
+        rows = await self._store(session).scenes(job.user_id, job.id)
+        latest = [row for row in rows if row.storyboard_id == rows[0].storyboard_id] if rows else []
+        modules = [parse_scene_module(row.module) for row in latest if row.module is not None]
+        weight = job_weight(modules).with_missing(len(latest) - len(modules))
+        return weight.capped(await self._max_job_weight(session))
 
     async def _seed(self, store: JobStore, job: Job, submission: Submission) -> None:
         storyboard = submission.storyboard
@@ -1396,6 +1441,7 @@ class GenerationService:
                 options.voice_is_cloned,
                 reserved=reserved,
                 auto_repair=options.custom_render.auto_repair,
+                weight=await self._stored_weight(session, job),
             )
         priced = web_search_priced(options)
         searched = priced and await self._deps.context_factory(session).web_searched(job.id)

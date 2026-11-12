@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Media components</title>
+<link rel="stylesheet" href="https://runtime.motionile.local/v1.2/base.css">
+<script src="https://runtime.motionile.local/v1.2/motionile.js"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/gsap@3.15.0/gsap.min.js" integrity="sha384-XmJ9SoHtVOHoQUcKvFAzVXwdkKo1Ie3bhmSoIAkcdsHGaIrVJIkmozyq0FJeb/Ly" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/lottie@5.13.0/lottie_light.min.js" integrity="sha384-Gr3FGWSrOz4fzm9bvrWwhuQH87JMUCLlOTaHhpddbnlHHWCZPxMeQ3KUPsomzIii" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/components/layout.js"></script>
+<script src="https://runtime.motionile.local/v1.2/components/media.js"></script>
+</head>
+<body>
+<main class="mo-stage">
+<section class="mo-scene mo-brand-scene" data-scene="brand-intro">
+</section>
+<section class="mo-scene mo-s-lake" data-scene="lake">
+</section>
+<section class="mo-scene mo-s-waves" data-scene="waves">
+</section>
+<section class="mo-scene mo-s-done" data-scene="done">
+</section>
+<section class="mo-scene mo-brand-scene" data-scene="brand-outro">
+</section>
+</main>
+<script>
+Motionile.composition({
+  aspects: ["16:9", "9:16", "1:1"],
+  scenes: [
+    {
+      id: "brand-intro",
+      build(ctx) {
+        Motionile.templates.logoReveal(ctx);
+      },
+    },
+    {
+      id: "lake",
+      libraries: [],
+      components: [{"id":"photo","name":"imageFrame","props":{"caption":"A calm lake","image":"0199eb00-0000-7000-8000-0000000000c1","motion":"kenBurns"}}],
+      build(ctx) {
+ctx.use("photo");
+      },
+    },
+    {
+      id: "waves",
+      libraries: [],
+      components: [{"id":"clip","name":"sequencePlayer","props":{"caption":"Waves, frame by frame","loop":true,"sequence":"0199eb00-0000-7000-8000-0000000000c2"}}],
+      build(ctx) {
+ctx.use("clip");
+      },
+    },
+    {
+      id: "done",
+      libraries: ["lottie"],
+      components: [{"id":"icon","name":"lottieIcon","props":{"asset":"icon-check","at":{"text":"check"},"label":"Ready to ship","size":"large"}}],
+      build(ctx) {
+ctx.use("icon");
+      },
+    },
+    {
+      id: "brand-outro",
+      build(ctx) {
+        Motionile.templates.endCard(ctx);
+      },
+    },
+  ],
+});
+</script>
+</body>
+</html>

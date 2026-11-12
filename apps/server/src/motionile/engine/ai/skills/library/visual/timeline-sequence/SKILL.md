@@ -52,6 +52,10 @@ Current-event marker: each dot owns an inner fill; `ctx.timeline.set(fill, { sca
 
 Proportional positions need a minimum gap on a vertical axis: `previous = Math.max(previous + minGap, proportional)` (second example).
 
+## runtime@1.2 patterns
+
+With `runtimeVersion: 1.2`, prefer `timeline` for dated events revealed on words, with `counter` for a running year.
+
 ## Examples
 
 #### Example: Four moments, even spacing

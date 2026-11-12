@@ -419,3 +419,14 @@ suites:
       live: { min: 3.5 }
     prompts_declare_brand_data:
       default: { min: 1.0 }
+  libraries:
+    selection_accuracy:
+      default: { min: 1.0 }
+      live: { min: 0.8 }
+    budget_violations:
+      default: { max: 0 }
+    determinism_rate:
+      default: { min: 1.0 }
+    vision_quality:
+      cassette: { min: 4.0 }
+      live: { min: 3.5 }

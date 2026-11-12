@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.engine.ai.ports import CompositionMedia, JobSnapshot, NarrationScript, RenderProgress
+from motionile.engine.render.runtime import RuntimeVersion
 from motionile.modules.generation.pipeline_repository import SqlPipelineRepository
 from motionile.modules.media import (
     Aspect,
@@ -30,14 +31,20 @@ RECHECK_SECONDS: Final = 5.0
 CANCELLED_CODE: Final = "render_cancelled"
 FAILED_STATUSES: Final = frozenset({RenderStatus.FAILED, RenderStatus.CANCELLED})
 RUNTIME_ONE_ONE: Final = "1.1"
+RUNTIME_ONE_TWO: Final = "1.2"
+RUNTIME_ONE_TWO_MARKER: Final = RuntimeVersion.V1_2.base_url
 
 
-def media_options(media: CompositionMedia | None) -> dict[str, Any]:
+def composition_runtime(html: str) -> str | None:
+    return RUNTIME_ONE_TWO if RUNTIME_ONE_TWO_MARKER in html else None
+
+
+def media_options(media: CompositionMedia | None, runtime: str | None = None) -> dict[str, Any]:
+    options: dict[str, Any] = {} if runtime is None else {"runtime_version": runtime}
     if media is None or media.empty:
-        return {}
-    options: dict[str, Any] = {}
+        return options
     if media.needs_runtime_one_one:
-        options["runtime_version"] = RUNTIME_ONE_ONE
+        options["runtime_version"] = runtime or RUNTIME_ONE_ONE
         options["assets"] = list(media.assets)
     if media.brand is not None:
         options["brand"] = {"tokens": media.brand, "credits": list(media.credits)}
@@ -142,7 +149,7 @@ class MediaRenderGateway:
             "music_track_id": options.music_track_id,
             "subtitles": options.subtitles,
             "burn_in_subtitles": options.burn_in_subtitles,
-            **media_options(media),
+            **media_options(media, composition_runtime(html)),
         }
         request = RenderOptionsRequest.model_validate(document)
         async with self._transaction() as session:

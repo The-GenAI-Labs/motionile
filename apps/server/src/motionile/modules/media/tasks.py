@@ -17,6 +17,7 @@ from motionile.modules.media.builders import assets_for, render_events_for, rend
 from motionile.modules.media.composition_check import CompositionCheckService, media_staging_for
 from motionile.modules.media.pipeline import fail_stalled_renders as sweep_stalled_renders
 from motionile.modules.media.render_repository import SqlRenderJobRepository
+from motionile.modules.media.runtime_asset_source import runtime_asset_sources
 
 TTS_CACHE_RETENTION = timedelta(days=90)
 RENDER_RUN_TASK = "render.run"
@@ -60,7 +61,14 @@ async def check_composition(job_id: str, check_id: str) -> None:
     try:
         service = CompositionCheckService(
             resources.storage,
-            check_browser_opener(settings),
+            check_browser_opener(
+                settings,
+                runtime_asset_sources.source(
+                    resources.database.transaction,
+                    resources.storage,
+                    max_total_bytes=settings.render.max_runtime_asset_bytes,
+                ),
+            ),
             timeout_seconds=float(settings.render.stage_timeout_seconds),
             stage_media=media_staging_for(
                 resources.database.transaction,

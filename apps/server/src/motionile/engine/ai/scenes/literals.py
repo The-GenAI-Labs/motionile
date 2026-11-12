@@ -2,10 +2,11 @@ import html
 import re
 from collections.abc import Iterator
 
+from pydantic import JsonValue
 from tree_sitter import Node, Parser
 
 from motionile.engine.ai.scenes.js_analysis import JAVASCRIPT, text_of, walk
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.models import ComposableModule, declared_components
 
 STRING_NODE_TYPES = frozenset({"string", "template_string"})
 STRING_PART_TYPES = frozenset({"string_fragment"})
@@ -40,10 +41,23 @@ def svg_literals(svg: str) -> Iterator[str]:
         yield text
 
 
-def scene_literals(module: SceneModule) -> str:
+def prop_literals(value: JsonValue) -> Iterator[str]:
+    if isinstance(value, str):
+        if value.strip():
+            yield value
+    elif isinstance(value, list):
+        for item in value:
+            yield from prop_literals(item)
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from prop_literals(item)
+
+
+def scene_literals(module: ComposableModule) -> str:
     parts = [
         *builder_literals(module.builder),
         *css_literals(module.css),
         *(text for asset in module.assets for text in svg_literals(asset.svg)),
+        *(text for component in declared_components(module) for text in prop_literals(component.props)),
     ]
     return SEPARATOR.join(parts)

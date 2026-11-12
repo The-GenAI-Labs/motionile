@@ -1,0 +1,867 @@
+{
+  "runtime": "v1.2",
+  "components": [
+    {
+      "name": "gsap",
+      "package": "gsap",
+      "version": "3.15.0",
+      "license": "GSAP Standard No Charge License",
+      "licenseUrl": "https://gsap.com/standard-license"
+    },
+    {
+      "name": "Geist",
+      "package": "@fontsource-variable/geist",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Inter",
+      "package": "@fontsource-variable/inter",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "DM Sans",
+      "package": "@fontsource-variable/dm-sans",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Montserrat",
+      "package": "@fontsource-variable/montserrat",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Poppins",
+      "package": "@fontsource/poppins",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Space Grotesk",
+      "package": "@fontsource-variable/space-grotesk",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Mukta",
+      "package": "@fontsource/mukta",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Hind",
+      "package": "@fontsource/hind",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Anek Devanagari",
+      "package": "@fontsource-variable/anek-devanagari",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Noto Sans",
+      "package": "@fontsource-variable/noto-sans",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Noto Sans Devanagari",
+      "package": "@fontsource-variable/noto-sans-devanagari",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Baloo 2",
+      "package": "@fontsource-variable/baloo-2",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Teko",
+      "package": "@fontsource-variable/teko",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Oswald",
+      "package": "@fontsource-variable/oswald",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Bebas Neue",
+      "package": "@fontsource/bebas-neue",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Fraunces",
+      "package": "@fontsource-variable/fraunces",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Noto Serif",
+      "package": "@fontsource-variable/noto-serif",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Noto Serif Devanagari",
+      "package": "@fontsource-variable/noto-serif-devanagari",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "Roboto Slab",
+      "package": "@fontsource-variable/roboto-slab",
+      "version": "5.3.0",
+      "license": "Apache License 2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    {
+      "name": "Geist Mono",
+      "package": "@fontsource-variable/geist-mono",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://openfontlicense.org"
+    },
+    {
+      "name": "alea",
+      "package": "alea",
+      "version": "1.0.1",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit"
+    },
+    {
+      "name": "animejs",
+      "package": "animejs",
+      "version": "4.5.0",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit"
+    },
+    {
+      "name": "d3-array",
+      "package": "d3-array",
+      "version": "3.2.4",
+      "license": "ISC",
+      "licenseUrl": "https://opensource.org/license/isc-license-txt"
+    },
+    {
+      "name": "d3-color",
+      "package": "d3-color",
+      "version": "3.1.0",
+      "license": "ISC",
+      "licenseUrl": "https://opensource.org/license/isc-license-txt"
+    },
+    {
+      "name": "d3-format",
+      "package": "d3-format",
+      "version": "3.1.2",
+      "license": "ISC",
+      "licenseUrl": "https://opensource.org/license/isc-license-txt"
+    },
+    {
+      "name": "d3-geo",
+      "package": "d3-geo",
+      "version": "3.1.1",
+      "license": "ISC",
+      "licenseUrl": "https://opensource.org/license/isc-license-txt"
+    },
+    {
+      "name": "d3-hierarchy",
+      "package": "d3-hierarchy",
+      "version": "3.1.2",
+      "license": "ISC",
+      "licenseUrl": "https://opensource.org/license/isc-license-txt"
+    },
+    {
+      "name": "d3-interpolate",
+      "package": "d3-interpolate",
+      "version": "3.0.1",
+      "license": "ISC",
+      "licenseUrl": "https://opensource.org/license/isc-license-txt"
+    },
+    {
+      "name": "d3-path",
+      "package": "d3-path",
+      "version": "3.1.0",
+      "license": "ISC",
+      "licenseUrl": "https://opensource.org/license/isc-license-txt"
+    },
+    {
+      "name": "d3-scale",
+      "package": "d3-scale",
+      "version": "4.0.2",
+      "license": "ISC",
+      "licenseUrl": "https://opensource.org/license/isc-license-txt"
+    },
+    {
+      "name": "d3-shape",
+      "package": "d3-shape",
+      "version": "3.2.0",
+      "license": "ISC",
+      "licenseUrl": "https://opensource.org/license/isc-license-txt"
+    },
+    {
+      "name": "d3-time",
+      "package": "d3-time",
+      "version": "3.1.0",
+      "license": "ISC",
+      "licenseUrl": "https://opensource.org/license/isc-license-txt"
+    },
+    {
+      "name": "d3-time-format",
+      "package": "d3-time-format",
+      "version": "4.1.0",
+      "license": "ISC",
+      "licenseUrl": "https://opensource.org/license/isc-license-txt"
+    },
+    {
+      "name": "internmap",
+      "package": "internmap",
+      "version": "2.0.3",
+      "license": "ISC",
+      "licenseUrl": "https://opensource.org/license/isc-license-txt"
+    },
+    {
+      "name": "katex",
+      "package": "katex",
+      "version": "0.19.1",
+      "license": "MIT AND OFL-1.1",
+      "licenseUrl": "https://github.com/KaTeX/KaTeX#license"
+    },
+    {
+      "name": "lottie-web",
+      "package": "lottie-web",
+      "version": "5.13.0",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit"
+    },
+    {
+      "name": "pixi.js",
+      "package": "pixi.js",
+      "version": "8.22.0",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit"
+    },
+    {
+      "name": "roughjs",
+      "package": "roughjs",
+      "version": "4.6.6",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit"
+    },
+    {
+      "name": "simplex-noise",
+      "package": "simplex-noise",
+      "version": "4.0.3",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit"
+    },
+    {
+      "name": "three",
+      "package": "three",
+      "version": "0.186.1",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit"
+    }
+  ],
+  "libraries": [
+    {
+      "name": "anime",
+      "version": "4.5.0",
+      "manifest": "libraries/anime@4.5.0/manifest.json",
+      "sha256": "2b97c1b2738c29b720a1f6289d1fc75fb22ef2d3419573e2fe04377484814d93"
+    },
+    {
+      "name": "canvas2d",
+      "version": "1",
+      "manifest": "libraries/canvas2d@1/manifest.json",
+      "sha256": "d3bec6d38a2f1611921861c0c34fc0731e30170b06c1fd9471e0feff240c4a89"
+    },
+    {
+      "name": "d3",
+      "version": "1.0.0",
+      "manifest": "libraries/d3@1.0.0/manifest.json",
+      "sha256": "9242f56cca605e2bd19b7c52645adfd267544e66226e66e08a9608ace712e90e"
+    },
+    {
+      "name": "gsap",
+      "version": "3.15.0",
+      "manifest": "libraries/gsap@3.15.0/manifest.json",
+      "sha256": "afacf856e548d87d932e11190a48267b71793d9db7b0671acb8075226583b07c"
+    },
+    {
+      "name": "katex",
+      "version": "0.19.1",
+      "manifest": "libraries/katex@0.19.1/manifest.json",
+      "sha256": "5dddd5fde5acb44e2cb5db1aacee1993746e816a2475cb2f75c650b9d534118a"
+    },
+    {
+      "name": "lottie",
+      "version": "5.13.0",
+      "manifest": "libraries/lottie@5.13.0/manifest.json",
+      "sha256": "5fd6af415e1159a4c8603d20b899f496a58371d33cc57e637402f60f2c235b71"
+    },
+    {
+      "name": "noise",
+      "version": "4.0.3",
+      "manifest": "libraries/noise@4.0.3/manifest.json",
+      "sha256": "ba8215a6cd31991687321226c4dda6b55671436ca3c517ba6df68c3b673da2e9"
+    },
+    {
+      "name": "pixi",
+      "version": "8.22.0",
+      "manifest": "libraries/pixi@8.22.0/manifest.json",
+      "sha256": "f2c2eb0e3eadf32bfab83a43cd4c21f14c8d3c4ef3c37eff21e6561b7f346771"
+    },
+    {
+      "name": "rough",
+      "version": "4.6.6",
+      "manifest": "libraries/rough@4.6.6/manifest.json",
+      "sha256": "35d08e9704e5b584028a26d702b0a0bf7f5f12ef94fa0d833256106db7a0713b"
+    },
+    {
+      "name": "three",
+      "version": "0.186.1",
+      "manifest": "libraries/three@0.186.1/manifest.json",
+      "sha256": "98c4a1ebfdcdf23c5873fd6b640836a0dfe7ca1c56321c714cb0869851ac9555"
+    }
+  ],
+  "files": [
+    {
+      "path": "base.css",
+      "source": "v1_2/base.css",
+      "contentType": "text/css; charset=utf-8",
+      "size": 39330,
+      "sha256": "39e00a2a50815f8296a57735dd4aa450260b9fb48015a1de64cfa530c119add2"
+    },
+    {
+      "path": "components/catalog.json",
+      "source": "v1_2/components/catalog.json",
+      "contentType": "application/json; charset=utf-8",
+      "size": 20712,
+      "sha256": "6e4d18bd6ef71d5de0f8878f6cf58bd4653c578d0525aacc8632db624c6667da"
+    },
+    {
+      "path": "components/data.js",
+      "source": "v1_2/components/data.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 29375,
+      "sha256": "b71f5b152f058f03a27d04c108125a11f6528ff09d8de28366e50da7698204cf"
+    },
+    {
+      "path": "components/layout.js",
+      "source": "v1_2/components/layout.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 18910,
+      "sha256": "61ece92ec8a98f2444eb36496c8e3d8e09dbd8ebe4c7b6377854033ee76f3ba3"
+    },
+    {
+      "path": "components/math.js",
+      "source": "v1_2/components/math.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 15803,
+      "sha256": "5389599602e22cd64ac9af71bad69e8671de187d59017061100e7c3f863a6d14"
+    },
+    {
+      "path": "components/media.js",
+      "source": "v1_2/components/media.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 7484,
+      "sha256": "792bc98061d182361d892648eeb842160191dc14004d9a6bc8ab403f7dbbdedf"
+    },
+    {
+      "path": "components/style.js",
+      "source": "v1_2/components/style.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 9640,
+      "sha256": "61b927a8c5b7946598ae1b91b1ce75e042e12afb7fffaae9bedcf5a15cec92c4"
+    },
+    {
+      "path": "components/tech.js",
+      "source": "v1_2/components/tech.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 30371,
+      "sha256": "b127ccb27b132ac93c986a2d337183a9a2ea1397a03c8c93b9622846c06d17b3"
+    },
+    {
+      "path": "components/text.js",
+      "source": "v1_2/components/text.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 14182,
+      "sha256": "4255235fb6a8750cefc5a29883c97eb1c3a1ea06d16d7315defe513a29bf1771"
+    },
+    {
+      "path": "components/three-d.js",
+      "source": "v1_2/components/three-d.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 32880,
+      "sha256": "055c635230cf50a33f28166430e296763d5713e90b404a41feb0b558f1c579aa"
+    },
+    {
+      "path": "fonts/LICENSE-anek-devanagari.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-anek-devanagari.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4375,
+      "sha256": "bbb7ff2609b44e3784df302414e2e6bda6a1ecc46cf800a3ac0d933b7840a234"
+    },
+    {
+      "path": "fonts/LICENSE-baloo-2.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-baloo-2.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4380,
+      "sha256": "273d4bb4d30d7f7011adfa11ee858b1d70a6b1f94cae89e6fa261ed8f1b8839a"
+    },
+    {
+      "path": "fonts/LICENSE-bebas-neue.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-bebas-neue.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4391,
+      "sha256": "66c436339f7490c1a99e4f6a7b8aef5c176676edfd071a31638e7d54c1b0aeda"
+    },
+    {
+      "path": "fonts/LICENSE-dm-sans.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-dm-sans.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4502,
+      "sha256": "6fbd040a29c2037a765dfb9f2561e9965b5c95c6dcb5dce516089d63d5f17af7"
+    },
+    {
+      "path": "fonts/LICENSE-fraunces.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-fraunces.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4504,
+      "sha256": "cd3384cafac6f2bddc3955273958a2e029f97027c8037ac539ef5744a77b579e"
+    },
+    {
+      "path": "fonts/LICENSE-geist-mono.txt",
+      "source": "v1/vendor/fonts/LICENSE-geist-mono.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4498,
+      "sha256": "cc815ed4fc045f0e991abb10395b7932bd028c6a067deb13316d6002105074e6"
+    },
+    {
+      "path": "fonts/LICENSE-geist.txt",
+      "source": "v1/vendor/fonts/LICENSE-geist.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4486,
+      "sha256": "71609cbb5c78b5870d712eab73a31d76622635c6ed034ab5cee3b9ecbda8685f"
+    },
+    {
+      "path": "fonts/LICENSE-hind.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-hind.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4711,
+      "sha256": "e19dc95cd31ced9d333a46e462ef7fab94bfe9c5ee4df12af4020fc879a58323"
+    },
+    {
+      "path": "fonts/LICENSE-inter.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-inter.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4477,
+      "sha256": "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345"
+    },
+    {
+      "path": "fonts/LICENSE-montserrat.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-montserrat.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4509,
+      "sha256": "f429f739351287574c0c3175a9222bb3e49c7cad3f568a04f2c08d74c107724e"
+    },
+    {
+      "path": "fonts/LICENSE-mukta.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-mukta.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4861,
+      "sha256": "5de9205a3b72fc3cabcc374c93cad75f82d60aa7516caa77ffdb76d7b6ed09ed"
+    },
+    {
+      "path": "fonts/LICENSE-noto-sans-devanagari.txt",
+      "source": "v1/vendor/fonts/LICENSE-noto-sans-devanagari.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4384,
+      "sha256": "79c44862256af9a67fc23df7c45ae289e730c7f6d4f8fb8ef593bd3c314b6d6d"
+    },
+    {
+      "path": "fonts/LICENSE-noto-sans.txt",
+      "source": "v1/vendor/fonts/LICENSE-noto-sans.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4518,
+      "sha256": "54ec7b5a35310ad66f9f3091426f7028484cbf9ae1ab5da30122ee412a3009e1"
+    },
+    {
+      "path": "fonts/LICENSE-noto-serif-devanagari.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-noto-serif-devanagari.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4384,
+      "sha256": "79c44862256af9a67fc23df7c45ae289e730c7f6d4f8fb8ef593bd3c314b6d6d"
+    },
+    {
+      "path": "fonts/LICENSE-noto-serif.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-noto-serif.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4519,
+      "sha256": "45d545469122348b916bfa4d362f691c3f7f3af7169fd46f920845cae97923df"
+    },
+    {
+      "path": "fonts/LICENSE-oswald.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-oswald.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4388,
+      "sha256": "23916cdee678823c3c517c699cb2e043088de0d46c959eeaa168b54bb84534df"
+    },
+    {
+      "path": "fonts/LICENSE-poppins.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-poppins.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 6175,
+      "sha256": "5c4a92c8f8ce0ab211f4c72889d82383c9644546115d9ba39a4f2d5b8f37014b"
+    },
+    {
+      "path": "fonts/LICENSE-roboto-slab.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-roboto-slab.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 11404,
+      "sha256": "58fde637cb64b89166884b28067832233d8440e409b1666d6455c578bf135cf8"
+    },
+    {
+      "path": "fonts/LICENSE-space-grotesk.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-space-grotesk.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4401,
+      "sha256": "18a4de52385f6b988782639d5d0cc1326e5a8c2de9a7f01d7b20d9aedcc60943"
+    },
+    {
+      "path": "fonts/LICENSE-teko.txt",
+      "source": "v1_1/vendor/fonts/LICENSE-teko.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "size": 4384,
+      "sha256": "87373a80b1915a60ddb8386983b57c403c210c3bfa29742eeccf88f9cd27b5ea"
+    },
+    {
+      "path": "fonts/anek-devanagari-devanagari-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/anek-devanagari-devanagari-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 257652,
+      "sha256": "4bdaada4341337f03789937df9dcbc0d848fffb94cf39b763732c9af3dd64e89"
+    },
+    {
+      "path": "fonts/anek-devanagari-latin-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/anek-devanagari-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 45508,
+      "sha256": "54644643f5c3ac9ddc1c969e278268d8e81159ce9e1582ef7d82fa44a487e97c"
+    },
+    {
+      "path": "fonts/baloo-2-devanagari-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/baloo-2-devanagari-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 115148,
+      "sha256": "5fb797102a3b9462d5ad4b9e937660a8c6a888fa25556045806ff8f97bb9d9be"
+    },
+    {
+      "path": "fonts/baloo-2-latin-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/baloo-2-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 33188,
+      "sha256": "26fb4610d4bc976d2584ca15e66c11465dbc1f267a10dca668fcb3080dfe59c1"
+    },
+    {
+      "path": "fonts/bebas-neue-latin-400-normal.woff2",
+      "source": "v1_1/vendor/fonts/bebas-neue-latin-400-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 13768,
+      "sha256": "a7c90c89240c134f7fdd33d40c000ec90b79d675ea53e8cc5a6d423c073de412"
+    },
+    {
+      "path": "fonts/dm-sans-latin-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/dm-sans-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 36932,
+      "sha256": "9fea608a947e67020c33cad9a6fe3d60c54119dfb8cff87768a8117a15ed7543"
+    },
+    {
+      "path": "fonts/fonts.css",
+      "source": "v1_1/fonts/fonts.css",
+      "contentType": "text/css; charset=utf-8",
+      "size": 14445,
+      "sha256": "b1846d84afc9ccb7cf5e48480986e06acaeb49f5450c65b55720bf54bd12c951"
+    },
+    {
+      "path": "fonts/fraunces-latin-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/fraunces-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 36620,
+      "sha256": "7f9d191d999336d3b9790afa72e1358e50a13b06d4f289341e92a311967a80f9"
+    },
+    {
+      "path": "fonts/geist-latin-wght-normal.woff2",
+      "source": "v1/vendor/fonts/geist-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 29400,
+      "sha256": "19f9c92546aa300c312235e3125af1b81394d8db9a4bc4a425cd5b641d2d54e1"
+    },
+    {
+      "path": "fonts/geist-mono-latin-wght-normal.woff2",
+      "source": "v1/vendor/fonts/geist-mono-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 23128,
+      "sha256": "684ad5b531f81d43c1e8c7038262d5db7cdc1f68006e04d6c7769efa8d33c8cc"
+    },
+    {
+      "path": "fonts/hind-devanagari-400-normal.woff2",
+      "source": "v1_1/vendor/fonts/hind-devanagari-400-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 74936,
+      "sha256": "6939ca4cd32f9ec67af18f76e054dd63d9de0a4fafac9f0aca1e1bf652257aa8"
+    },
+    {
+      "path": "fonts/hind-devanagari-600-normal.woff2",
+      "source": "v1_1/vendor/fonts/hind-devanagari-600-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 71512,
+      "sha256": "732a7089dc1c3eedf9112838b73c024fabc3cd92da41752a8c3e594a6a2291c2"
+    },
+    {
+      "path": "fonts/hind-devanagari-700-normal.woff2",
+      "source": "v1_1/vendor/fonts/hind-devanagari-700-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 70428,
+      "sha256": "30b5ca4fdc95c2bfd2b806a700c59bbda959333035edd73285f0617264c45455"
+    },
+    {
+      "path": "fonts/hind-latin-400-normal.woff2",
+      "source": "v1_1/vendor/fonts/hind-latin-400-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 16216,
+      "sha256": "aca5dec430a7470ff1d8a16f9e7bb3ca30f2ff58f3bd60432cf1dddfa30c9d71"
+    },
+    {
+      "path": "fonts/hind-latin-600-normal.woff2",
+      "source": "v1_1/vendor/fonts/hind-latin-600-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 16612,
+      "sha256": "078751117ee4d17e09b4d4ac5d9f7358bc4487cb94561df738c6ee000eeffb4d"
+    },
+    {
+      "path": "fonts/hind-latin-700-normal.woff2",
+      "source": "v1_1/vendor/fonts/hind-latin-700-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 16268,
+      "sha256": "5aed4a8f357d7edc1ac50eb4de07867c83e69a10a1711e10053bddce99294b7e"
+    },
+    {
+      "path": "fonts/inter-latin-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/inter-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 48256,
+      "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62"
+    },
+    {
+      "path": "fonts/montserrat-latin-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/montserrat-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 37956,
+      "sha256": "06b16db7a969135d48d38c49183be7fb88d4452e2a3011957c7851941f4e4879"
+    },
+    {
+      "path": "fonts/mukta-devanagari-400-normal.woff2",
+      "source": "v1_1/vendor/fonts/mukta-devanagari-400-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 99352,
+      "sha256": "afc56ae914fef150c28299cd40e295a61f41598615e8aa9a833cd7478167f5d5"
+    },
+    {
+      "path": "fonts/mukta-devanagari-600-normal.woff2",
+      "source": "v1_1/vendor/fonts/mukta-devanagari-600-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 102628,
+      "sha256": "872b98024fdb31249450d57cefeb65970602711c329f58afdc57e0a2f73cd320"
+    },
+    {
+      "path": "fonts/mukta-devanagari-700-normal.woff2",
+      "source": "v1_1/vendor/fonts/mukta-devanagari-700-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 105040,
+      "sha256": "c043d23a6d8c45eff1b01268a60e3a130468fcfb7abcafcf4363d966c8a1f0b9"
+    },
+    {
+      "path": "fonts/mukta-latin-400-normal.woff2",
+      "source": "v1_1/vendor/fonts/mukta-latin-400-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 20480,
+      "sha256": "510168c767781af2e91c8c62b29baef5673b3b00445e9ab97fc2d0cdc99fd8c3"
+    },
+    {
+      "path": "fonts/mukta-latin-600-normal.woff2",
+      "source": "v1_1/vendor/fonts/mukta-latin-600-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 21176,
+      "sha256": "1e86a6af02aed7cee7e326ba92128aa3f738f1e92f17cd3726757819a420b2fe"
+    },
+    {
+      "path": "fonts/mukta-latin-700-normal.woff2",
+      "source": "v1_1/vendor/fonts/mukta-latin-700-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 21604,
+      "sha256": "1907b5bc922c15f4eb0543ea00704cb366745b913656dd3264d5e6db03e1e276"
+    },
+    {
+      "path": "fonts/noto-sans-devanagari-devanagari-wght-normal.woff2",
+      "source": "v1/vendor/fonts/noto-sans-devanagari-devanagari-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 121192,
+      "sha256": "3b3cae4d2600cb502286577fcfbc7f0caa05d9bb3c28d6699aeb56302d35e730"
+    },
+    {
+      "path": "fonts/noto-sans-latin-wght-normal.woff2",
+      "source": "v1/vendor/fonts/noto-sans-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 35820,
+      "sha256": "51ca196f49a33e79e7870ff88ebd2829a3f627a51e7d690986618f0e7ad2b52d"
+    },
+    {
+      "path": "fonts/noto-serif-devanagari-devanagari-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/noto-serif-devanagari-devanagari-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 126864,
+      "sha256": "bab9ee27c0141b4ccfcbea74684d4707ac97d4eaf0640ec1663c6e161b9eeb1f"
+    },
+    {
+      "path": "fonts/noto-serif-devanagari-latin-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/noto-serif-devanagari-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 29472,
+      "sha256": "418625164348b62f41c1840d638cb5b1bbc9cdc9fff5361ce2e5295de6d9eb17"
+    },
+    {
+      "path": "fonts/noto-serif-latin-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/noto-serif-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 36756,
+      "sha256": "46281456234014ceb2a79bff447245de0f76b8d803be0738972ed374c3206c5b"
+    },
+    {
+      "path": "fonts/oswald-latin-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/oswald-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 28488,
+      "sha256": "bd73278ee0c50041b91b4c03d1229e35b501637f46b6409e7da2d3a758446ea5"
+    },
+    {
+      "path": "fonts/poppins-devanagari-400-normal.woff2",
+      "source": "v1_1/vendor/fonts/poppins-devanagari-400-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 39660,
+      "sha256": "6b986471df6084ba6f89749100b2731200a722d3de0e00f48e1967f21eb2adc0"
+    },
+    {
+      "path": "fonts/poppins-devanagari-500-normal.woff2",
+      "source": "v1_1/vendor/fonts/poppins-devanagari-500-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 39084,
+      "sha256": "f018c9ad67dc6c2ca9743ba407d879a251e778bfb3f1cced9dd59a9214ea0350"
+    },
+    {
+      "path": "fonts/poppins-devanagari-600-normal.woff2",
+      "source": "v1_1/vendor/fonts/poppins-devanagari-600-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 39292,
+      "sha256": "58dba357cb1e89bf36e83f19227293f35d5d7de91215d0fcf394e705634837b5"
+    },
+    {
+      "path": "fonts/poppins-devanagari-700-normal.woff2",
+      "source": "v1_1/vendor/fonts/poppins-devanagari-700-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 39252,
+      "sha256": "de10eb6f1f452594080f69e1e4925fc68f2d594b4837c70b6c8e6ac0e8384916"
+    },
+    {
+      "path": "fonts/poppins-latin-400-normal.woff2",
+      "source": "v1_1/vendor/fonts/poppins-latin-400-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 7884,
+      "sha256": "7d93459d86585bfcdbb7e0376056226adb25821ee54b96236fe2123e9560929f"
+    },
+    {
+      "path": "fonts/poppins-latin-500-normal.woff2",
+      "source": "v1_1/vendor/fonts/poppins-latin-500-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 7748,
+      "sha256": "cd36de204aca2d5fa263a731f7c20009b5e3d754ba1f1e03c33e93a48f3e7446"
+    },
+    {
+      "path": "fonts/poppins-latin-600-normal.woff2",
+      "source": "v1_1/vendor/fonts/poppins-latin-600-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 8000,
+      "sha256": "f4e80d9dfd374d02989b87a27b5ed4cb78fbb177c27f1478e9a8b0afb7513149"
+    },
+    {
+      "path": "fonts/poppins-latin-700-normal.woff2",
+      "source": "v1_1/vendor/fonts/poppins-latin-700-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 7816,
+      "sha256": "9338e65fc077355c7a87ae0d64cc101e23b9bf8ad78ae65f0f319c857311b526"
+    },
+    {
+      "path": "fonts/roboto-slab-latin-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/roboto-slab-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 34236,
+      "sha256": "50cf7d32c18e1001749b51f1565ef745bc0687b0297b2b13465ed577cc20a8ff"
+    },
+    {
+      "path": "fonts/space-grotesk-latin-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/space-grotesk-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 22288,
+      "sha256": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d"
+    },
+    {
+      "path": "fonts/teko-devanagari-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/teko-devanagari-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 63704,
+      "sha256": "41181c8d6f89781c59a2dc91ad3f22ca16c0b4bbdabf8a0e2c2da4c9bef5bf06"
+    },
+    {
+      "path": "fonts/teko-latin-wght-normal.woff2",
+      "source": "v1_1/vendor/fonts/teko-latin-wght-normal.woff2",
+      "contentType": "font/woff2",
+      "size": 15420,
+      "sha256": "9f908ba2cfa6103dd08e4e59b6be48fafc790f55c7f718be712d3d13170a93fb"
+    },
+    {
+      "path": "motionile.js",
+      "source": "v1_2/motionile.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 59367,
+      "sha256": "4e6e5cd15354893acc564420cf8ecfcdcbd3ae52c42ef0f5f5c132f4d33319ba"
+    }
+  ]
+}

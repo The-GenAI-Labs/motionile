@@ -40,6 +40,10 @@ Geometry needs no aspect branches: derive band height from the safe-area height 
 
 Traveling dot: a `circle` at `cx=0 cy=0`, set with `gsap.set(dot, { x, y })` and moved with `timeline.to(dot, { x, y })`.
 
+## runtime@1.2 patterns
+
+With `runtimeVersion: 1.2`, prefer `architectureDiagram` (layered auto-layout from nodes and edges) for more than five boxes, and `isometricStack` (declare `three`) when layers in depth are the point. Time each reveal with the word references of the props.
+
 ## Examples
 
 #### Example: Components named one by one

@@ -126,6 +126,7 @@ export const estimateView = (overrides: Partial<Estimate> = {}): Estimate => ({
     previewCredits: 15,
     webSearchCredits: 5,
     generatedImageCredits: 5,
+    libraryWeightPercent: 0,
   },
   seconds: 60,
   videoType: "educational-explainer",

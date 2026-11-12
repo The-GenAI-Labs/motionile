@@ -57,7 +57,7 @@ def test_versions_have_their_own_paths_and_contracts() -> None:
     assert RuntimeVersion.V1_1.base_path == "/v1.1/"
     assert RuntimeVersion.V1_1.contract == "runtime@1.1"
     assert RUNTIME_V1_1_BASE_URL == "https://runtime.motionile.local/v1.1/"
-    assert set(RUNTIME_BASE_PATHS) == {"/v1/", "/v1.1/"}
+    assert set(RUNTIME_BASE_PATHS) == {"/v1/", "/v1.1/", "/v1.2/"}
     assert runtime_version_of_path("/v1.1/base.css") is RuntimeVersion.V1_1
     assert runtime_version_of_path("/v1/base.css") is RuntimeVersion.V1
     assert runtime_version_of_path("/assets/x") is None
@@ -103,7 +103,8 @@ def test_v1_1_authored_files_differ_from_v1() -> None:
         ("https://runtime.motionile.local/v1/base.css", "v1"),
         ("https://runtime.motionile.local/v1.1/fonts/inter-latin-wght-normal.woff2", "v1.1"),
         ("https://runtime.motionile.local/v1/fonts/inter-latin-wght-normal.woff2", None),
-        ("https://runtime.motionile.local/v1.2/base.css", None),
+        ("https://runtime.motionile.local/v1.2/base.css", "v1.2"),
+        ("https://runtime.motionile.local/v1.3/base.css", None),
         ("https://runtime.motionile.local:8443/v1.1/base.css", None),
         ("https://runtime.motionile.local:bad/v1.1/base.css", None),
         ("http://runtime.motionile.local/v1.1/base.css", None),

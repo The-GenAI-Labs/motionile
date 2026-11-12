@@ -1,5 +1,5 @@
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final
 from uuid import UUID, uuid5
 
@@ -12,12 +12,12 @@ from motionile.engine.ai.byom import (
     scene_estimates,
     storyboard_problems,
 )
-from motionile.engine.ai.graphs.issues import module_issues
+from motionile.engine.ai.graphs.issues import job_budget_issues, module_issues
 from motionile.engine.ai.guardrails import GuardResult, policy_message
 from motionile.engine.ai.job_options import MAX_DURATION_SECONDS, MIN_DURATION_SECONDS, AspectName
 from motionile.engine.ai.ports import CompositionIssue
 from motionile.engine.ai.scenes.literals import scene_literals
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.models import ComposableModule, SceneBudgets, SceneModuleV2
 from motionile.engine.ai.scenes.style_tokens import style_tokens_for
 from motionile.engine.ai.storyboard import (
     Storyboard,
@@ -51,6 +51,20 @@ SCENES_PATH: Final = "scenes"
 STYLE_NOT_FOUND: Final = "style_not_found"
 ASPECT_NOT_IN_STORYBOARD: Final = "aspect_not_in_storyboard"
 COMPOSE_FAILED: Final = "compose_failed"
+RUNTIME_UNAVAILABLE: Final = "runtime_unavailable"
+RUNTIME_UNAVAILABLE_MESSAGE: Final = (
+    "scene-module@2 needs runtime@1.2, which is not enabled on this server yet. Send scene-module@1 instead."
+)
+
+
+@dataclass(frozen=True, slots=True)
+class StaticPolicy:
+    budgets: SceneBudgets = field(default_factory=SceneBudgets)
+    runtime_assets: Collection[str] | None = None
+    runtime_one_two: bool = True
+
+
+DEFAULT_STATIC_POLICY: Final = StaticPolicy()
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,15 +147,39 @@ def aspect_problems(storyboard: Storyboard, aspect: AspectName) -> list[Submissi
     ]
 
 
-def module_static_problems(modules: Sequence[SceneModule]) -> list[SubmissionProblem]:
+def policy_issues(module: ComposableModule, policy: StaticPolicy) -> list[CompositionIssue]:
+    return module_issues(module, budgets=policy.budgets, runtime_assets=policy.runtime_assets)
+
+
+def runtime_problems(modules: Sequence[ComposableModule], policy: StaticPolicy) -> list[SubmissionProblem]:
+    if policy.runtime_one_two:
+        return []
     return [
-        SubmissionProblem(path=f"{SCENES_PATH}.{index}", code=issue.code, message=issue.message)
+        SubmissionProblem(path=f"{SCENES_PATH}.{index}", code=RUNTIME_UNAVAILABLE, message=RUNTIME_UNAVAILABLE_MESSAGE)
         for index, module in enumerate(modules)
-        for issue in module_issues(module)
+        if isinstance(module, SceneModuleV2)
     ]
 
 
-def submission_texts(storyboard: Storyboard, modules: Sequence[SceneModule]) -> list[str]:
+def module_static_problems(
+    modules: Sequence[ComposableModule], policy: StaticPolicy = DEFAULT_STATIC_POLICY
+) -> list[SubmissionProblem]:
+    indexes = {module.scene_id: index for index, module in enumerate(modules)}
+    problems = [
+        SubmissionProblem(path=f"{SCENES_PATH}.{index}", code=issue.code, message=issue.message)
+        for index, module in enumerate(modules)
+        for issue in policy_issues(module, policy)
+    ]
+    problems.extend(
+        SubmissionProblem(
+            path=f"{SCENES_PATH}.{indexes.get(issue.scene_id or '', 0)}", code=issue.code, message=issue.message
+        )
+        for issue in job_budget_issues(modules, policy.budgets)
+    )
+    return [*runtime_problems(modules, policy), *problems]
+
+
+def submission_texts(storyboard: Storyboard, modules: Sequence[ComposableModule]) -> list[str]:
     texts = sorted(storyboard_texts(storyboard))
     texts.extend(literal for literal in (scene_literals(module) for module in modules) if literal.strip())
     return texts
@@ -209,13 +247,19 @@ def sandbox_issue_view(issue: ValidationIssue) -> ValidationIssueView:
 
 
 def scene_checks(
-    storyboard: Storyboard, modules: Sequence[SceneModule], sandbox: ValidationReport | None
+    storyboard: Storyboard,
+    modules: Sequence[ComposableModule],
+    sandbox: ValidationReport | None,
+    policy: StaticPolicy = DEFAULT_STATIC_POLICY,
 ) -> tuple[list[SceneCheckView], list[ValidationIssueView]]:
     known = {scene.id for scene in storyboard.scenes}
     grouped: dict[str, list[ValidationIssueView]] = {scene.id: [] for scene in storyboard.scenes}
     for module in modules:
         if module.scene_id in grouped:
-            grouped[module.scene_id].extend(static_issue_view(issue) for issue in module_issues(module))
+            grouped[module.scene_id].extend(static_issue_view(issue) for issue in policy_issues(module, policy))
+    for issue in job_budget_issues(modules, policy.budgets):
+        if issue.scene_id in grouped:
+            grouped[issue.scene_id].append(static_issue_view(issue))
     document: list[ValidationIssueView] = []
     for issue in sandbox.issues if sandbox is not None else ():
         view = sandbox_issue_view(issue)
@@ -230,14 +274,16 @@ def scene_checks(
     return scenes, document
 
 
-def scene_report(
+def scene_report(  # noqa: PLR0913
     storyboard: Storyboard,
-    modules: Sequence[SceneModule],
+    modules: Sequence[ComposableModule],
     aspect: AspectName,
     problems: Sequence[SubmissionProblem],
     sandbox: SandboxResult,
+    *,
+    policy: StaticPolicy = DEFAULT_STATIC_POLICY,
 ) -> SceneValidationReport:
-    scenes, document = scene_checks(storyboard, modules, sandbox.report)
+    scenes, document = scene_checks(storyboard, modules, sandbox.report, policy)
     report = sandbox.report
     checked = report is not None
     errors = len(report.errors) if report is not None else 0
@@ -275,18 +321,26 @@ def guide_view() -> AuthoringGuideView:
         guide=guide.guide,
         storyboard_schema=guide.storyboard_schema,
         scene_module_schema=guide.scene_module_schema,
+        runtime_one_two_contract=guide.runtime_one_two_contract,
+        scene_module_v2_schema=guide.scene_module_v2_schema,
+        library_registry=guide.library_registry,
+        component_catalog=guide.component_catalog,
+        library_selection=guide.library_selection,
     )
 
 
-def submission_problems(
+def submission_problems(  # noqa: PLR0913
     storyboard: Storyboard,
-    modules: Sequence[SceneModule],
+    modules: Sequence[ComposableModule],
     limits: StoryboardLimits,
     citation_ids: Collection[UUID],
     *,
     auto_repair: bool,
+    policy: StaticPolicy = DEFAULT_STATIC_POLICY,
 ) -> list[SubmissionProblem]:
     problems = [*storyboard_checks(storyboard, limits, citation_ids), *coverage_problems(storyboard, modules)]
-    if not auto_repair:
-        problems.extend(module_static_problems(modules))
+    if auto_repair:
+        problems.extend(runtime_problems(modules, policy))
+    else:
+        problems.extend(module_static_problems(modules, policy))
     return problems

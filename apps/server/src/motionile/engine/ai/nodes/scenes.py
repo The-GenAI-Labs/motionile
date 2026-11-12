@@ -2,7 +2,6 @@ from functools import partial
 
 from motionile.engine.ai.graphs.deps import PipelineDependencies
 from motionile.engine.ai.graphs.events import EventType, FallbackReason, emit
-from motionile.engine.ai.graphs.issues import static_records
 from motionile.engine.ai.graphs.stages import Stage
 from motionile.engine.ai.graphs.state import PipelineState
 from motionile.engine.ai.llm.models import ModelOutputInvalidError
@@ -50,6 +49,6 @@ async def run_scenes(deps: PipelineDependencies, state: PipelineState) -> Pipeli
         await run_bounded(deps.config.scene_concurrency, [partial(build_scene, work, scene) for scene in pending])
         records = await deps.store.scenes(job_id)
         return {
-            "issues": static_records(records, work.available_assets),
+            "issues": work.static_records_of(records),
             "attempts": {record.scene_id: record.attempts for record in records},
         }

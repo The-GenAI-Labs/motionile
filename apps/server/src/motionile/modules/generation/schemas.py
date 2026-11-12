@@ -124,6 +124,7 @@ class ChargingParametersView(ResponseModel):
     web_search_credits: int
     preview_credits: int
     generated_image_credits: int
+    library_weight_percent: int
 
 
 class EstimateView(ResponseModel):

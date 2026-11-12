@@ -5,7 +5,7 @@ from typing import Final
 
 from pydantic import ValidationError
 
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.models import ComposableModule
 from motionile.engine.ai.scenes.static_checks import check_scene_module
 from motionile.engine.ai.storyboard import (
     SOURCES_SCENE_ID,
@@ -107,7 +107,7 @@ def total_rate_warnings(storyboard: Storyboard, limits: StoryboardLimits) -> lis
     ]
 
 
-def coverage_problems(storyboard: Storyboard, modules: Sequence[SceneModule]) -> list[SubmissionProblem]:
+def coverage_problems(storyboard: Storyboard, modules: Sequence[ComposableModule]) -> list[SubmissionProblem]:
     expected = [scene.id for scene in storyboard.scenes]
     counts = Counter(module.scene_id for module in modules)
     problems = [
@@ -140,7 +140,7 @@ def coverage_problems(storyboard: Storyboard, modules: Sequence[SceneModule]) ->
     return problems
 
 
-def module_problems(modules: Sequence[SceneModule]) -> list[SubmissionProblem]:
+def module_problems(modules: Sequence[ComposableModule]) -> list[SubmissionProblem]:
     return [
         SubmissionProblem(path=f"{SCENES_PATH}.{index}", code=finding.code.value, message=finding.message)
         for index, module in enumerate(modules)

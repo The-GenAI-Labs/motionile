@@ -1,0 +1,53 @@
+[
+  {
+    "sceneId": "lake",
+    "builder": "ctx.use(\"photo\");",
+    "components": [
+      {
+        "id": "photo",
+        "name": "imageFrame",
+        "props": {
+          "image": "0199eb00-0000-7000-8000-0000000000c1",
+          "caption": "A calm lake",
+          "motion": "kenBurns"
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "waves",
+    "builder": "ctx.use(\"clip\");",
+    "components": [
+      {
+        "id": "clip",
+        "name": "sequencePlayer",
+        "props": {
+          "sequence": "0199eb00-0000-7000-8000-0000000000c2",
+          "loop": true,
+          "caption": "Waves, frame by frame"
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "done",
+    "libraries": [
+      "lottie"
+    ],
+    "builder": "ctx.use(\"icon\");",
+    "components": [
+      {
+        "id": "icon",
+        "name": "lottieIcon",
+        "props": {
+          "asset": "icon-check",
+          "label": "Ready to ship",
+          "size": "large",
+          "at": {
+            "text": "check"
+          }
+        }
+      }
+    ]
+  }
+]

@@ -310,6 +310,7 @@ async def test_render_custom_video_prices_the_storyboard_with_the_custom_formula
     assert quote.options.duration_seconds == sample_storyboard().target_duration_ms // 1000
     assert quote.options.aspects == ["16:9"]
     assert quote.options.auto_repair is True
+    assert [module.scene_id for module in quote.scenes] == [module["sceneId"] for module in scenes_json()]
     assert world.spend.reservations == [("render_custom_video", "job", NEW_VIDEO_ID, QUOTE_CREDITS)]
 
 

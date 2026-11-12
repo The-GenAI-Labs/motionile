@@ -31,7 +31,7 @@ from motionile.engine.ai.llm.outputs import SkillSelection, StoryboardCritique, 
 from motionile.engine.ai.memory import EXTRACT_FIXTURE, MemoryExtraction
 from motionile.engine.ai.nodes.blocks import format_fields_block
 from motionile.engine.ai.prompts.delimit import DataBoundary
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.models import SceneModule, SceneModuleV2
 from motionile.engine.ai.search.decide import SEARCH_DECIDE_FIXTURE, SearchNeed
 from motionile.engine.ai.skills.loader import shipped_format_specs
 from motionile.engine.ai.skills.summary import SUMMARY_FIXTURE, SkillSummaryOutput
@@ -437,3 +437,40 @@ async def test_the_fake_records_the_calls_it_received() -> None:
     await llm.generate(call, GuardDecision)
 
     assert llm.calls == [call]
+
+
+async def test_a_library_brief_gets_its_scene_module_v2_fixture(tmp_path: Path) -> None:
+    write_scene_fixtures(tmp_path)
+    (tmp_path / "scene" / "library-3d.json").write_text(
+        json.dumps(
+            {
+                "version": 2,
+                "sceneId": "{{sceneId}}",
+                "builder": "ctx.three();",
+                "css": "",
+                "assets": [],
+                "libraries": ["three"],
+                "components": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    llm = fake_llm(tmp_path)
+    brief = "<context>\nvisualBrief: A rotating 3D laptop shows the dashboard.\n</context>"
+
+    hinted = await llm.generate(make_call(LlmTask.SCENE, metadata={"sceneId": "hook"}, user=(brief,)), SceneModuleV2)
+    plain = await llm.generate(make_call(LlmTask.SCENE, metadata={"sceneId": "recap"}), SceneModuleV2)
+
+    assert (hinted.output.scene_id, hinted.output.libraries) == ("hook", ["three"])
+    assert (plain.output.version, plain.output.libraries, plain.output.components) == (2, [], [])
+
+
+async def test_the_runtime_one_scene_output_never_takes_a_library_fixture(tmp_path: Path) -> None:
+    write_scene_fixtures(tmp_path)
+    brief = "visualBrief: A rotating 3D laptop."
+
+    result = await fake_llm(tmp_path).generate(
+        make_call(LlmTask.SCENE, metadata={"sceneId": "hook"}, user=(brief,)), SceneModule
+    )
+
+    assert result.output.version == 1

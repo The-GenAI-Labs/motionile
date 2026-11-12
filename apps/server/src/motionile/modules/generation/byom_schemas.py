@@ -5,7 +5,7 @@ from pydantic import Field, JsonValue, model_validator
 
 from motionile.core.schemas import ResponseModel, StrictModel
 from motionile.engine.ai.job_options import AspectName, WebSearchMode
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.versions import SubmittedSceneModule
 from motionile.engine.ai.storyboard import MAX_SCENES, Storyboard
 from motionile.modules.generation.schemas import (
     AspectChoice,
@@ -21,7 +21,7 @@ from motionile.modules.generation.schemas import (
     require_unique_ids,
 )
 
-type SceneModules = Annotated[list[SceneModule], Field(min_length=1, max_length=MAX_SCENES)]
+type SceneModules = Annotated[list[SubmittedSceneModule], Field(min_length=1, max_length=MAX_SCENES)]
 type SandboxOutcome = Literal["passed", "failed", "not_run", "timed_out", "unavailable"]
 type QuoteKind = Literal["create", "custom", "revise"]
 
@@ -83,6 +83,13 @@ class CustomQuoteOptions(StrictModel):
 class CustomQuoteRequest(StrictModel):
     kind: Literal["custom"]
     options: CustomQuoteOptions
+    scenes: Annotated[list[SubmittedSceneModule], Field(max_length=MAX_SCENES)] = Field(
+        default_factory=list[SubmittedSceneModule],
+        description=(
+            "The scene modules the render will submit; their registry libraries and components are priced "
+            "with the library surcharge, exactly as the render reserves"
+        ),
+    )
 
 
 class ReviseQuoteRequest(StrictModel):
@@ -149,6 +156,7 @@ class CustomChargingParametersView(ResponseModel):
     repair_percent: int
     extra_aspect_percent: int
     cloned_voice_premium: int
+    library_weight_percent: int
 
 
 class QuoteView(ResponseModel):
@@ -174,3 +182,8 @@ class AuthoringGuideView(ResponseModel):
     guide: str
     storyboard_schema: dict[str, JsonValue]
     scene_module_schema: dict[str, JsonValue]
+    runtime_one_two_contract: str
+    scene_module_v2_schema: dict[str, JsonValue]
+    library_registry: dict[str, JsonValue]
+    component_catalog: dict[str, JsonValue]
+    library_selection: str

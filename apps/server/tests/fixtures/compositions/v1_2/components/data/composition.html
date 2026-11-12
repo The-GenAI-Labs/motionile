@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Data components</title>
+<link rel="stylesheet" href="https://runtime.motionile.local/v1.2/base.css">
+<script src="https://runtime.motionile.local/v1.2/motionile.js"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/gsap@3.15.0/gsap.min.js" integrity="sha384-XmJ9SoHtVOHoQUcKvFAzVXwdkKo1Ie3bhmSoIAkcdsHGaIrVJIkmozyq0FJeb/Ly" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/d3@1.0.0/d3.min.js" integrity="sha384-dYRBoeV8EwuY+qc4u9n8BvjCfJea6L8Jr0xxRL/SK007JJE7i/655rZPLVNnorG/" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/components/data.js"></script>
+</head>
+<body>
+<main class="mo-stage">
+<section class="mo-scene mo-s-bars" data-scene="bars">
+</section>
+<section class="mo-scene mo-s-lines" data-scene="lines">
+</section>
+<section class="mo-scene mo-s-donut" data-scene="donut">
+</section>
+<section class="mo-scene mo-s-count" data-scene="count">
+</section>
+<section class="mo-scene mo-s-plans" data-scene="plans">
+</section>
+<section class="mo-scene mo-s-history" data-scene="history">
+</section>
+</main>
+<script>
+Motionile.composition({
+  aspects: ["16:9", "9:16", "1:1"],
+  scenes: [
+    {
+      id: "bars",
+      libraries: ["d3"],
+      components: [{"id":"chart","name":"barChart","props":{"bars":[{"at":{"text":"python"},"label":"Python","value":1200},{"at":{"text":"go"},"highlight":true,"label":"Go","value":5400},{"at":{"text":"rust"},"label":"Rust","value":6100}],"format":{"compact":true},"title":"Requests per second"}}],
+      build(ctx) {
+ctx.use("chart");
+      },
+    },
+    {
+      id: "lines",
+      libraries: ["d3"],
+      components: [{"id":"chart","name":"lineChart","props":{"format":{"compact":true},"labels":["Jan","Feb","Mar","Apr","May","Jun"],"series":[{"highlight":true,"name":"Users","points":[120,180,260,410,600,880]},{"name":"Paid","points":[10,30,60,120,200,340]}],"title":"Monthly users"}}],
+      build(ctx) {
+ctx.use("chart");
+      },
+    },
+    {
+      id: "donut",
+      libraries: ["d3"],
+      components: [{"id":"chart","name":"donutChart","props":{"centerLabel":"compute","centerValue":"55%","segments":[{"highlight":true,"label":"Compute","value":55},{"label":"Storage","value":30},{"label":"Network","value":15}],"title":"Where the money goes"}}],
+      build(ctx) {
+ctx.use("chart");
+      },
+    },
+    {
+      id: "count",
+      libraries: [],
+      components: [{"id":"n","name":"counter","props":{"at":{"text":"million"},"format":{"compact":true,"suffix":"+"},"label":"requests every day","to":1000000}}],
+      build(ctx) {
+ctx.use("n");
+      },
+    },
+    {
+      id: "plans",
+      libraries: [],
+      components: [{"id":"t","name":"table","props":{"columns":[{"label":"Plan"},{"align":"center","label":"Seats"},{"align":"end","label":"Price"}],"highlightAt":{"text":"pro"},"highlightRow":1,"rows":[["Free","1","0"],["Pro","10","499"],["Team","50","1,999"]],"title":"Plans"}}],
+      build(ctx) {
+ctx.use("t");
+      },
+    },
+    {
+      id: "history",
+      libraries: [],
+      components: [{"id":"t","name":"timeline","props":{"events":[{"at":{"text":"arpanet"},"body":"Four computers talk","label":"1969","title":"ARPANET"},{"at":{"text":"eighty"},"label":"1983","title":"TCP/IP"},{"at":{"text":"web"},"body":"Pages and links","label":"1991","title":"The web"}]}}],
+      build(ctx) {
+ctx.use("t");
+      },
+    },
+  ],
+});
+</script>
+</body>
+</html>

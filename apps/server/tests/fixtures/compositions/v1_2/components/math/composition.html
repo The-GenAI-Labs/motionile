@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Math components</title>
+<link rel="stylesheet" href="https://runtime.motionile.local/v1.2/base.css">
+<link rel="stylesheet" href="https://runtime.motionile.local/v1.2/libraries/katex@0.19.1/katex.min.css" integrity="sha384-3BJYc6jswUb5sMSjMp3dbVWq4Oe6rbgdEldi+NtrnfxwzIMY6+/LmM1Lx6bmCrym" crossorigin="anonymous">
+<script src="https://runtime.motionile.local/v1.2/motionile.js"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/gsap@3.15.0/gsap.min.js" integrity="sha384-XmJ9SoHtVOHoQUcKvFAzVXwdkKo1Ie3bhmSoIAkcdsHGaIrVJIkmozyq0FJeb/Ly" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/d3@1.0.0/d3.min.js" integrity="sha384-dYRBoeV8EwuY+qc4u9n8BvjCfJea6L8Jr0xxRL/SK007JJE7i/655rZPLVNnorG/" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/katex@0.19.1/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/components/math.js"></script>
+</head>
+<body>
+<main class="mo-stage">
+<section class="mo-scene mo-s-euler" data-scene="euler">
+</section>
+<section class="mo-scene mo-s-plot" data-scene="plot">
+</section>
+</main>
+<script>
+Motionile.composition({
+  aspects: ["16:9", "9:16", "1:1"],
+  scenes: [
+    {
+      id: "euler",
+      libraries: ["katex"],
+      components: [{"id":"e","name":"equation","props":{"lines":[{"note":"Euler's identity","tex":"e^{i\\pi} + 1 = 0"},{"at":{"text":"quadratic"},"note":"The quadratic formula","tex":"x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"}]}}],
+      build(ctx) {
+ctx.use("e");
+      },
+    },
+    {
+      id: "plot",
+      libraries: ["d3"],
+      components: [{"id":"g","name":"graphPlot","props":{"curves":[{"coefficients":[0,0,1],"highlight":true,"kind":"polynomial","label":"x\u00b2"},{"a":2,"kind":"sine","label":"2 sin x"}],"points":[{"label":"(2, 4)","x":2,"y":4}],"x":{"max":3,"min":-3}}}],
+      build(ctx) {
+ctx.use("g");
+      },
+    },
+  ],
+});
+</script>
+</body>
+</html>

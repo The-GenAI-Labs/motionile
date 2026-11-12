@@ -29,7 +29,7 @@ from motionile.engine.ai.ports import (
     StoryboardOrigin,
     TopicContext,
 )
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.models import ComposableModule
 from motionile.engine.ai.storyboards import AnyStoryboard
 from motionile.engine.audio.models import WordTiming
 from motionile.engine.audio.narration import SceneAudio, assemble_narration
@@ -193,7 +193,7 @@ class InMemoryPipelineStore:
         return self.narration_document
 
     async def save_scene_module(
-        self, job_id: UUID, module: SceneModule, kind: SceneAttemptKind, issues: Sequence[CompositionIssue]
+        self, job_id: UUID, module: ComposableModule, kind: SceneAttemptKind, issues: Sequence[CompositionIssue]
     ) -> None:
         previous = self.records.get(module.scene_id)
         approved = await self.approved_storyboard(job_id)

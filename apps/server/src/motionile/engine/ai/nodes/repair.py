@@ -3,7 +3,7 @@ from functools import partial
 
 from motionile.engine.ai.graphs.deps import PipelineDependencies
 from motionile.engine.ai.graphs.events import EventType, FallbackReason, emit
-from motionile.engine.ai.graphs.issues import group_records, issue_codes, static_records
+from motionile.engine.ai.graphs.issues import group_records, issue_codes
 from motionile.engine.ai.graphs.stages import Stage
 from motionile.engine.ai.graphs.state import PipelineState
 from motionile.engine.ai.llm.models import LlmTask, ModelOutputInvalidError
@@ -60,7 +60,7 @@ async def run_repair(deps: PipelineDependencies, state: PipelineState) -> Pipeli
         await run_bounded(deps.config.scene_concurrency, jobs)
         refreshed = await deps.store.scenes(job_id)
         return {
-            "issues": static_records(refreshed, work.available_assets),
+            "issues": work.static_records_of(refreshed),
             "attempts": {record.scene_id: record.attempts for record in refreshed},
             "reviewed": reviewed_after(state, failing),
         }

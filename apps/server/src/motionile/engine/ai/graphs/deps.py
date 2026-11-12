@@ -19,11 +19,13 @@ from motionile.engine.ai.ports import (
     PipelineStore,
     PromptStore,
     RenderGateway,
+    RuntimeAssetCatalog,
     SkillCatalog,
     SkillRouter,
 )
 from motionile.engine.ai.prompts.canary import OutputScanner
 from motionile.engine.ai.references.ports import JobContextRecorder, KnowledgeRetriever, MemoryRecall
+from motionile.engine.ai.scenes.models import SceneBudgets
 from motionile.engine.ai.skills.ports import PinnedSkills, UserSkillCatalog
 from motionile.engine.ai.storyboard import StoryboardLimits
 from motionile.engine.safety import ContentSafety
@@ -70,6 +72,8 @@ class PipelineConfig:
     grounding_min_words: int = 12
     max_paraphrase_asks: int = 1
     media: MediaPipelineConfig = field(default_factory=MediaPipelineConfig)
+    runtime_one_two: bool = False
+    budgets: SceneBudgets = field(default_factory=SceneBudgets)
 
     @property
     def recursion_limit(self) -> int:
@@ -97,6 +101,7 @@ class PipelineDependencies:
     safety: ContentSafety | None = None
     brand: BrandLookup | None = None
     media: SceneMediaPort | None = None
+    runtime_assets: RuntimeAssetCatalog | None = None
     config: PipelineConfig = field(default_factory=PipelineConfig)
     clock: Clock = field(default_factory=SystemClock)
     scanner_factory: ScannerFactory = OutputScanner

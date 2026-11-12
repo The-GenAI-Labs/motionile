@@ -9,9 +9,10 @@ from motionile.engine.ai.formats.spec import FormatSpec
 from motionile.engine.ai.graphs.deps import MS_PER_SECOND
 from motionile.engine.ai.graphs.issues import issues_json
 from motionile.engine.ai.job_options import AspectName, MediaOption
-from motionile.engine.ai.ports import CompositionIssue, JobBrand, JobSnapshot
+from motionile.engine.ai.ports import CompositionIssue, JobBrand, JobSnapshot, RuntimeAssetEntry
 from motionile.engine.ai.prompts.delimit import DataBoundary, delimit
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.models import ComposableModule, SceneBudgets, SceneModuleV2
+from motionile.engine.ai.scenes.static_checks import BASE_SCENE_WEIGHT
 from motionile.engine.ai.storyboard import StoryboardIssue, StoryboardLimits, StoryboardScene
 from motionile.engine.ai.storyboards import AnyStoryboard
 from motionile.engine.audio.narration_models import NarrationDocument, NarrationScene
@@ -24,6 +25,12 @@ LONGEST_SCENE_COUNT_RANGE: Final = (7, 12)
 NONE_LABEL: Final = "none"
 STORYBOARD_V3_LABEL: Final = "3"
 RUNTIME_ONE_ONE: Final = "1.1"
+RUNTIME_ONE_TWO: Final = "1.2"
+MIN_HEAVY_SCENE_WEIGHT: Final = 12
+MAX_RUNTIME_ASSET_LINES: Final = 40
+MAX_RUNTIME_ASSET_DESCRIPTION: Final = 120
+MODULE_FIELDS: Final = frozenset({"builder", "css", "assets"})
+MODULE_V2_FIELDS: Final = frozenset({*MODULE_FIELDS, "libraries", "components"})
 
 
 def joined(lines: Iterable[str]) -> str:
@@ -192,6 +199,18 @@ def storyboard_issues_block(issues: Sequence[StoryboardIssue], boundary: DataBou
 
 
 @dataclass(frozen=True, slots=True)
+class LibraryBrief:
+    budgets: SceneBudgets
+    runtime_assets: tuple[RuntimeAssetEntry, ...] = ()
+
+    def scene_weight_budget(self, scene_count: int) -> int:
+        scenes = max(scene_count, 1)
+        ceiling = max(self.budgets.max_job_weight - (scenes - 1) * BASE_SCENE_WEIGHT, BASE_SCENE_WEIGHT)
+        share = max(self.budgets.max_job_weight // scenes, MIN_HEAVY_SCENE_WEIGHT)
+        return min(share, ceiling)
+
+
+@dataclass(frozen=True, slots=True)
 class SceneBrief:
     scene: StoryboardScene
     scene_count: int
@@ -201,6 +220,7 @@ class SceneBrief:
     duration_ms: int
     assets: tuple[SceneAssetRef, ...] = ()
     runtime_one_one: bool = False
+    library: LibraryBrief | None = None
 
 
 def indented(prefix: str, values: Iterable[str]) -> list[str]:
@@ -223,15 +243,40 @@ def asset_line(asset: SceneAssetRef) -> str:
     return f"{asset.asset_id} {asset.kind} {asset.role}: {asset.alt_text}"
 
 
+def runtime_asset_line(entry: RuntimeAssetEntry) -> str:
+    tags = ",".join(entry.tags) or NONE_LABEL
+    description = " ".join(entry.description.split())[:MAX_RUNTIME_ASSET_DESCRIPTION]
+    return f"{entry.slug} {entry.kind} {tags}: {description} ({entry.licence})"
+
+
+def media_lines(brief: SceneBrief) -> list[str]:
+    if brief.assets:
+        return ["availableAssets (id kind role: alt text):", *indented("- ", map(asset_line, brief.assets))]
+    return [f"availableAssets: {NONE_LABEL}"]
+
+
+def library_lines(brief: SceneBrief, library: LibraryBrief) -> list[str]:
+    budgets = library.budgets
+    lines = [
+        f"runtimeVersion: {RUNTIME_ONE_TWO}",
+        f"maxLibrariesPerScene: {budgets.max_libraries_per_scene}",
+        f"maxComponentsPerScene: {budgets.max_components_per_scene}",
+        f"sceneWeightBudget: {library.scene_weight_budget(brief.scene_count)}",
+        *media_lines(brief),
+    ]
+    entries = library.runtime_assets[:MAX_RUNTIME_ASSET_LINES]
+    if not entries:
+        return [*lines, f"runtimeAssets: {NONE_LABEL}"]
+    heading = "runtimeAssets (slug kind tags: description (licence)):"
+    return [*lines, heading, *indented("- ", map(runtime_asset_line, entries))]
+
+
 def runtime_lines(brief: SceneBrief) -> list[str]:
+    if brief.library is not None:
+        return library_lines(brief, brief.library)
     if not brief.runtime_one_one:
         return []
-    lines = [f"runtimeVersion: {RUNTIME_ONE_ONE}"]
-    if brief.assets:
-        lines.extend(["availableAssets (id kind role: alt text):", *indented("- ", map(asset_line, brief.assets))])
-    else:
-        lines.append(f"availableAssets: {NONE_LABEL}")
-    return lines
+    return [f"runtimeVersion: {RUNTIME_ONE_ONE}", *media_lines(brief)]
 
 
 def scene_context(brief: SceneBrief, boundary: DataBoundary, attempt: int | None = None) -> str:
@@ -306,13 +351,13 @@ def narration_block(scene: NarrationScene, boundary: DataBoundary) -> str:
     )
 
 
-def module_block(module: SceneModule, boundary: DataBoundary) -> str:
-    return delimit(
-        "previous_attempt",
-        module.model_dump_json(by_alias=True, include={"builder", "css", "assets"}),
-        boundary=boundary,
-    )
+def module_block(module: ComposableModule, boundary: DataBoundary) -> str:
+    fields = MODULE_V2_FIELDS if isinstance(module, SceneModuleV2) else MODULE_FIELDS
+    return delimit("previous_attempt", module.model_dump_json(by_alias=True, include=set(fields)), boundary=boundary)
 
 
-def module_text(module: SceneModule) -> str:
-    return "\n".join([module.builder, module.css, *(asset.svg for asset in module.assets)])
+def module_text(module: ComposableModule) -> str:
+    parts = [module.builder, module.css, *(asset.svg for asset in module.assets)]
+    if isinstance(module, SceneModuleV2):
+        parts.extend(json.dumps(component.props, ensure_ascii=False) for component in module.components)
+    return "\n".join(parts)

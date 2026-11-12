@@ -1,19 +1,20 @@
 import asyncio
 import hashlib
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from motionile.core.config import Settings
+from motionile.engine.ai.scenes.models import SceneBudgets
 from motionile.engine.audio.mix import MixPlan, mix_audio
 from motionile.engine.audio.narration import NormalizedAudio, normalize_scene_audio
 from motionile.engine.audio.narration_models import NarrationDocument
 from motionile.engine.render.capture import CaptureHooks, CaptureRequest, capture_aspect, plan_chunks, total_frames_for
 from motionile.engine.render.encode import ffmpeg_sink_factory, join_segments, segment_path
-from motionile.engine.render.models import Aspect, RenderEngineConfig, ValidationReport
+from motionile.engine.render.models import Aspect, RenderEngineConfig, RenderLimits, ValidationReport
 from motionile.engine.render.mux import MuxRequest, OutputExpectation, mux_video, verify_output
 from motionile.engine.render.runtime import RuntimeVersion, load_runtime_bundle
-from motionile.engine.render.sandbox import RenderSandbox
+from motionile.engine.render.sandbox import RenderSandbox, RuntimeAssetPayload
 from motionile.engine.render.thumbnails import PosterFiles, PosterTiming, write_posters
 from motionile.engine.render.validate import validate_composition
 from motionile.modules.media.browser_environment import browser_environment
@@ -26,8 +27,32 @@ from motionile.modules.media.pipeline.ports import (
     SegmentPlan,
 )
 from motionile.modules.media.providers import ffmpeg_tools
+from motionile.modules.media.runtime_asset_source import RuntimeAssetData
 
 FINGERPRINT_LENGTH = 16
+
+
+def render_limits(settings: Settings) -> RenderLimits:
+    render = settings.render
+    return RenderLimits(
+        max_draw_calls=render.max_draw_calls,
+        max_triangles=render.max_triangles,
+        max_texture_bytes=render.max_texture_bytes,
+        max_pixi_objects=render.max_pixi_objects,
+    )
+
+
+def scene_budgets(settings: Settings, max_job_weight: int) -> SceneBudgets:
+    render = settings.render
+    return SceneBudgets(
+        max_libraries_per_scene=render.max_libraries_per_scene,
+        max_job_weight=max_job_weight,
+        max_library_bytes=render.max_library_bytes,
+    )
+
+
+def engine_runtime_assets(assets: Mapping[str, RuntimeAssetData]) -> dict[str, RuntimeAssetPayload]:
+    return {slug: RuntimeAssetPayload(item.kind, item.content_type, item.body) for slug, item in assets.items()}
 
 
 def engine_config(settings: Settings, fps: int) -> RenderEngineConfig:
@@ -49,6 +74,9 @@ def engine_config(settings: Settings, fps: int) -> RenderEngineConfig:
         work_directory=render.work_directory,
         browser_environment=browser_environment(settings),
         tools=ffmpeg_tools(settings),
+        webgl_parallel_pages=render.webgl_parallel_pages,
+        webgl_page_memory_mb=render.webgl_page_memory_mb,
+        limits=render_limits(settings),
     )
 
 
@@ -66,12 +94,20 @@ class EngineBrowser:
             seed=job.seed,
             should_cancel=job.should_cancel,
             media=job.media,
+            runtime_assets=engine_runtime_assets(job.runtime_assets),
         )
 
     async def capture(self, job: CaptureJob) -> None:
         await capture_aspect(
             self._sandbox,
-            CaptureRequest(job.html, job.narration, job.aspect, job.seed, job.media),
+            CaptureRequest(
+                job.html,
+                job.narration,
+                job.aspect,
+                job.seed,
+                job.media,
+                runtime_assets=engine_runtime_assets(job.runtime_assets),
+            ),
             self._config,
             ffmpeg_sink_factory(self._config, job.segment_directory),
             CaptureHooks(

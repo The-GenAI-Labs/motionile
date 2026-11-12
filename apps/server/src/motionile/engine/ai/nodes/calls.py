@@ -9,8 +9,9 @@ from motionile.engine.ai.job_options import JobOptions
 from motionile.engine.ai.llm.metadata import CallMetadataKey, join_aspects
 from motionile.engine.ai.ports import JobSnapshot, LoadedSkill, SelectedSkills, SkillLayer
 from motionile.engine.ai.prompts.delimit import DataBoundary, delimit
-from motionile.engine.ai.prompts.loader import load_runtime_reference
+from motionile.engine.ai.prompts.loader import runtime_reference_for
 from motionile.engine.ai.prompts.render import render_active
+from motionile.engine.ai.skills.loader import shipped_system_skills
 from motionile.engine.ai.skills.selection import as_user_skill
 
 PLANNER_KEY: Final = "planner.storyboard"
@@ -41,8 +42,18 @@ async def system_blocks(
     return [render_active(prompt, variables), *(skill_block(skill) for skill in skills if not skill.summary.is_user)]
 
 
-async def code_system_blocks(deps: PipelineDependencies, key: str, skills: Sequence[LoadedSkill]) -> list[str]:
-    return await system_blocks(deps, key, skills, {RUNTIME_REFERENCE_VARIABLE: load_runtime_reference()})
+def system_skill_blocks(*, runtime_one_two: bool) -> list[str]:
+    if not runtime_one_two:
+        return []
+    return [f"# Skill: {skill.name}\n\n{skill.body}" for skill in shipped_system_skills()]
+
+
+async def code_system_blocks(
+    deps: PipelineDependencies, key: str, skills: Sequence[LoadedSkill], *, runtime_one_two: bool = False
+) -> list[str]:
+    reference = runtime_reference_for(runtime_one_two=runtime_one_two)
+    prompt, *routed = await system_blocks(deps, key, skills, {RUNTIME_REFERENCE_VARIABLE: reference})
+    return [prompt, *system_skill_blocks(runtime_one_two=runtime_one_two), *routed]
 
 
 async def load_selected(deps: PipelineDependencies, state: PipelineState, user_id: UUID) -> SelectedSkills:

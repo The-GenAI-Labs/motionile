@@ -23,6 +23,7 @@ from motionile.modules.generation.check_gateway import StorageCheckGateway
 from motionile.modules.generation.checkpoints import PostgresCheckpointPurger
 from motionile.modules.generation.feedback_service import FeedbackDeps, FeedbackService
 from motionile.modules.generation.job_events import JobEvents
+from motionile.modules.generation.library_policy import CuratedAssetCatalog, RenderCaps
 from motionile.modules.generation.lookups import (
     CatalogTopicLookup,
     SkillsStyleLookup,
@@ -44,6 +45,7 @@ from motionile.modules.media import (
 )
 from motionile.modules.memory import memory_service_for
 from motionile.modules.platform import SettingValue
+from motionile.modules.runtime_assets import runtime_asset_catalog_for
 from motionile.modules.safety import safety_service_for
 from motionile.modules.users import AccountLimits
 from motionile.modules.voices import VoiceLookupImpl
@@ -208,6 +210,8 @@ def generation_service_for(resources: Resources) -> GenerationService:
                 preflight=preflight_gateway_for(resources),
                 admission=job_admission_for(resources),
                 safety=safety_service_for(None, resources),
+                render_caps=RenderCaps.from_settings(resources.settings.render),
+                runtime_assets=CuratedAssetCatalog(runtime_asset_catalog_for(resources)),
             )
         )
 

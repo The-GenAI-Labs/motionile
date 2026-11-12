@@ -43,6 +43,7 @@ from motionile.modules.publishing import (
     Publication,
     PublicationTarget,
 )
+from motionile.modules.runtime_assets import RuntimeAsset
 from motionile.modules.safety import ModerationEvent, SafetyReview
 from motionile.modules.skills import Skill, SkillEmbedding, SkillFile, SkillVersion
 from motionile.modules.support import ContactMessage
@@ -104,6 +105,7 @@ __all__ = [
     "Rendition",
     "Role",
     "RolePermission",
+    "RuntimeAsset",
     "SafetyReview",
     "Scene",
     "SceneMedia",

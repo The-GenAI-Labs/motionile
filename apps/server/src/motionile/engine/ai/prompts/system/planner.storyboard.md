@@ -1,6 +1,6 @@
 ---
 key: planner.storyboard
-version: 2
+version: 3
 variables:
   - canary
 partials:
@@ -174,6 +174,7 @@ The animator draws with HTML text, CSS and inline SVG shapes, places the media t
 - Keep text on screen short and large. Put detail in the picture, not in text.
 - Do not write code, CSS or coordinates. Do not ask for anything that needs a network, an external font or an image file other than the media requested.
 - Follow the visual vocabulary of the selected style and visual skills, and use the same visual language across scenes so that the video feels consistent.
+- When a scene is clearest with a particular technique, name it in plain words: a rotating 3D device or globe, an animated chart, a typeset equation, an animated icon, particles, a hand-drawn sketch look or a generative pattern, for example "a rotating 3D laptop shows the dashboard". This is a hint, not a requirement: the animator chooses the tool within its budgets, so write the rest of the brief so that the scene also works as a flat composition of boxes, shapes and text.
 
 ## Revisions and edits
 

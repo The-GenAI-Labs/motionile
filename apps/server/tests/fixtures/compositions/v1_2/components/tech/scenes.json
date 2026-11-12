@@ -1,0 +1,231 @@
+[
+  {
+    "sceneId": "code",
+    "builder": "ctx.use(\"c\");",
+    "components": [
+      {
+        "id": "c",
+        "name": "codeBlock",
+        "props": {
+          "code": "def greet(name):\n    message = f\"Hello, {name}\"\n    # say it nicely\n    return message.strip()\n\nprint(greet(\"Ada\"))",
+          "language": "python",
+          "title": "greet.py",
+          "focusLines": [
+            2,
+            4
+          ],
+          "focusAt": {
+            "text": "returns"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "shell",
+    "builder": "ctx.use(\"t\");",
+    "components": [
+      {
+        "id": "t",
+        "name": "terminal",
+        "props": {
+          "title": "zsh",
+          "lines": [
+            {
+              "kind": "command",
+              "text": "git status"
+            },
+            {
+              "kind": "output",
+              "text": "modified: src/app.py"
+            },
+            {
+              "kind": "command",
+              "text": "git commit -am \"Fix greeting\""
+            },
+            {
+              "kind": "output",
+              "text": "[main 3f2a1c4] Fix greeting"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "flow",
+    "builder": "ctx.use(\"f\");",
+    "components": [
+      {
+        "id": "f",
+        "name": "flowDiagram",
+        "props": {
+          "nodes": [
+            {
+              "id": "request",
+              "label": "Request",
+              "kind": "terminal"
+            },
+            {
+              "id": "cache",
+              "label": "In cache?",
+              "kind": "decision"
+            },
+            {
+              "id": "db",
+              "label": "Query database",
+              "kind": "data"
+            },
+            {
+              "id": "reply",
+              "label": "Reply",
+              "kind": "terminal"
+            }
+          ],
+          "edges": [
+            {
+              "from": "request",
+              "to": "cache"
+            },
+            {
+              "from": "cache",
+              "to": "db",
+              "label": "miss"
+            },
+            {
+              "from": "cache",
+              "to": "reply",
+              "label": "hit"
+            },
+            {
+              "from": "db",
+              "to": "reply"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "arch",
+    "builder": "ctx.use(\"a\");",
+    "components": [
+      {
+        "id": "a",
+        "name": "architectureDiagram",
+        "props": {
+          "layers": [
+            {
+              "label": "Clients",
+              "nodes": [
+                {
+                  "id": "web",
+                  "label": "Web"
+                },
+                {
+                  "id": "app",
+                  "label": "Mobile app"
+                }
+              ]
+            },
+            {
+              "label": "Services",
+              "nodes": [
+                {
+                  "id": "api",
+                  "label": "API"
+                }
+              ]
+            },
+            {
+              "label": "Data",
+              "nodes": [
+                {
+                  "id": "db",
+                  "label": "Postgres"
+                },
+                {
+                  "id": "cache",
+                  "label": "Redis"
+                }
+              ]
+            }
+          ],
+          "connections": [
+            {
+              "from": "web",
+              "to": "api"
+            },
+            {
+              "from": "app",
+              "to": "api"
+            },
+            {
+              "from": "api",
+              "to": "db"
+            },
+            {
+              "from": "api",
+              "to": "cache"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "seq",
+    "builder": "ctx.use(\"s\");",
+    "components": [
+      {
+        "id": "s",
+        "name": "sequenceDiagram",
+        "props": {
+          "actors": [
+            {
+              "id": "browser",
+              "label": "Browser"
+            },
+            {
+              "id": "server",
+              "label": "Server"
+            },
+            {
+              "id": "db",
+              "label": "Database"
+            }
+          ],
+          "messages": [
+            {
+              "from": "browser",
+              "to": "server",
+              "label": "GET /profile"
+            },
+            {
+              "from": "server",
+              "to": "db",
+              "label": "SELECT user"
+            },
+            {
+              "from": "db",
+              "to": "server",
+              "label": "row",
+              "kind": "reply"
+            },
+            {
+              "from": "server",
+              "to": "server",
+              "label": "render"
+            },
+            {
+              "from": "server",
+              "to": "browser",
+              "label": "200 OK",
+              "kind": "reply"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

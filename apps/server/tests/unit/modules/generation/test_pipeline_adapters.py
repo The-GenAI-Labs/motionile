@@ -22,7 +22,7 @@ from motionile.modules.generation.brand_adapter import ServiceBrandLookup
 from motionile.modules.generation.media_adapter import inventory_records, record_of
 from motionile.modules.generation.pipeline_repository import SceneMediaRow
 from motionile.modules.generation.pipeline_store import resume_target
-from motionile.modules.generation.render_gateway import media_options
+from motionile.modules.generation.render_gateway import composition_runtime, media_options
 from motionile.modules.generation.render_queue_checker import with_brand_scenes
 from motionile.modules.generation.safety_adapter import ReferenceScreen, ScreenedUserSkills
 from motionile.modules.media import SceneMediaOutcome
@@ -276,6 +276,19 @@ def test_render_options_carry_runtime_one_one_brand_assets_and_pronunciation() -
     }
     assert media_options(None) == {}
     assert media_options(CompositionMedia()) == {}
+
+
+def test_render_options_follow_a_composition_on_runtime_one_two() -> None:
+    reference = asset()
+    html = '<script src="https://runtime.motionile.local/v1.2/motionile.js"></script>'
+
+    assert composition_runtime(html) == "1.2"
+    assert composition_runtime("<html></html>") is None
+    assert media_options(None, "1.2") == {"runtime_version": "1.2"}
+    assert media_options(CompositionMedia(assets=(reference,)), "1.2") == {
+        "runtime_version": "1.2",
+        "assets": [reference],
+    }
 
 
 @pytest.mark.parametrize(

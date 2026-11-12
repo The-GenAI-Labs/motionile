@@ -10,7 +10,7 @@ from motionile.engine.ai.nodes.media import JobMedia, job_media
 from motionile.engine.ai.nodes.styles import tokens_from_state
 from motionile.engine.ai.ports import CompositionMedia, SceneRecord
 from motionile.engine.ai.scenes.composer import ComposeError, compose
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.models import ComposableModule
 from motionile.engine.ai.storyboards import AnyStoryboard
 from motionile.engine.audio.narration_models import NarrationDocument
 
@@ -32,7 +32,7 @@ class Composition:
         return None if self.media.empty else self.media
 
 
-def modules_of(records: tuple[SceneRecord, ...]) -> list[SceneModule]:
+def modules_of(records: tuple[SceneRecord, ...]) -> list[ComposableModule]:
     return [record.module for record in records if record.module is not None]
 
 

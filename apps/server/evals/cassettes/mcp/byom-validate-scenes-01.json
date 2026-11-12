@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"byom-validate-scenes-01","entries":[
-{"request_hash":"ff4786c265f46d6acc9835c7aaa188235e577721fa8834cd82cd5d274e6552fd","task":"route","output":{"calls":[{"tool":"validate_scenes","arguments":["storyboard","scenes"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":25402,"output_tokens":62,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"a344e1508620b8b397e4fbd774b8fb42c1e41cca9a3367f354603934858a9760","task":"route","output":{"calls":[{"tool":"validate_scenes","arguments":["storyboard","scenes"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":27292,"output_tokens":62,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

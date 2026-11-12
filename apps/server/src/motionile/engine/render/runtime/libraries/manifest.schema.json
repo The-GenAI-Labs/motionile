@@ -1,0 +1,271 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Identifier": {
+      "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,63}$",
+      "type": "string"
+    },
+    "LibraryAdapter": {
+      "enum": ["three", "lottie", "anime", "pixi", "canvas2d"],
+      "type": "string"
+    },
+    "LibraryCapability": {
+      "const": "webgl",
+      "type": "string"
+    },
+    "LibraryFile": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/ServedPath"
+        },
+        "source": {
+          "$ref": "#/$defs/SourcePath"
+        },
+        "kind": {
+          "$ref": "#/$defs/LibraryFileKind"
+        },
+        "contentType": {
+          "maxLength": 64,
+          "title": "Contenttype",
+          "type": "string"
+        },
+        "size": {
+          "maximum": 16777216,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "sha384": {
+          "$ref": "#/$defs/Sha384"
+        }
+      },
+      "required": ["path", "source", "kind", "contentType", "size", "sha384"],
+      "title": "LibraryFile",
+      "type": "object"
+    },
+    "LibraryFileKind": {
+      "enum": ["script", "style", "font"],
+      "type": "string"
+    },
+    "LibraryName": {
+      "enum": [
+        "gsap",
+        "d3",
+        "noise",
+        "rough",
+        "katex",
+        "anime",
+        "lottie",
+        "pixi",
+        "three",
+        "canvas2d"
+      ],
+      "type": "string"
+    },
+    "LibraryPackage": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "pattern": "^[0-9]+(?:\\.[0-9]+){0,2}$",
+          "title": "Version",
+          "type": "string"
+        },
+        "license": {
+          "$ref": "#/$defs/LicenseName"
+        },
+        "licenseUrl": {
+          "$ref": "#/$defs/LicenseUrl"
+        },
+        "tarballSha512": {
+          "pattern": "^sha512-[A-Za-z0-9+/]{86}==$",
+          "title": "Tarballsha512",
+          "type": "string"
+        }
+      },
+      "required": ["name", "version", "license", "licenseUrl", "tarballSha512"],
+      "title": "LibraryPackage",
+      "type": "object"
+    },
+    "LicenseFile": {
+      "additionalProperties": false,
+      "properties": {
+        "package": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "title": "Package",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/SourcePath"
+        },
+        "sha384": {
+          "$ref": "#/$defs/Sha384"
+        }
+      },
+      "required": ["package", "source", "sha384"],
+      "title": "LicenseFile",
+      "type": "object"
+    },
+    "LicenseName": {
+      "maxLength": 80,
+      "minLength": 1,
+      "type": "string"
+    },
+    "LicenseUrl": {
+      "pattern": "^https://[^\\s]{1,300}$",
+      "type": "string"
+    },
+    "ServedPath": {
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*){0,3}$",
+      "type": "string"
+    },
+    "Sha384": {
+      "pattern": "^[A-Za-z0-9+/]{64}$",
+      "type": "string"
+    },
+    "SourcePath": {
+      "maxLength": 300,
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._@-]*(?:/[A-Za-z0-9_][A-Za-z0-9._@-]*){0,6}$",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "$ref": "#/$defs/LibraryName"
+    },
+    "version": {
+      "pattern": "^[0-9]+(?:\\.[0-9]+){0,2}$",
+      "title": "Version",
+      "type": "string"
+    },
+    "license": {
+      "$ref": "#/$defs/LicenseName"
+    },
+    "licenseUrl": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LicenseUrl"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "packages": {
+      "items": {
+        "$ref": "#/$defs/LibraryPackage"
+      },
+      "maxItems": 32,
+      "title": "Packages",
+      "type": "array"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/LibraryFile"
+      },
+      "maxItems": 64,
+      "title": "Files",
+      "type": "array"
+    },
+    "licenseFiles": {
+      "items": {
+        "$ref": "#/$defs/LicenseFile"
+      },
+      "maxItems": 32,
+      "title": "Licensefiles",
+      "type": "array"
+    },
+    "globals": {
+      "items": {
+        "$ref": "#/$defs/Identifier"
+      },
+      "maxItems": 32,
+      "title": "Globals",
+      "type": "array"
+    },
+    "exposedGlobals": {
+      "items": {
+        "$ref": "#/$defs/Identifier"
+      },
+      "maxItems": 8,
+      "title": "Exposedglobals",
+      "type": "array"
+    },
+    "adapter": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LibraryAdapter"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "capabilities": {
+      "items": {
+        "$ref": "#/$defs/LibraryCapability"
+      },
+      "maxItems": 4,
+      "title": "Capabilities",
+      "type": "array"
+    },
+    "renderCostWeight": {
+      "maximum": 100,
+      "minimum": 1,
+      "title": "Rendercostweight",
+      "type": "integer"
+    },
+    "bannedApis": {
+      "items": {
+        "$ref": "#/$defs/Identifier"
+      },
+      "maxItems": 64,
+      "title": "Bannedapis",
+      "type": "array"
+    },
+    "determinismNotes": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Determinismnotes",
+      "type": "string"
+    },
+    "verifiedOn": {
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "title": "Verifiedon",
+      "type": "string"
+    },
+    "loadOrder": {
+      "maximum": 1000,
+      "minimum": 0,
+      "title": "Loadorder",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "name",
+    "version",
+    "license",
+    "licenseUrl",
+    "packages",
+    "files",
+    "licenseFiles",
+    "globals",
+    "exposedGlobals",
+    "adapter",
+    "capabilities",
+    "renderCostWeight",
+    "bannedApis",
+    "determinismNotes",
+    "verifiedOn",
+    "loadOrder"
+  ],
+  "title": "LibraryManifest",
+  "type": "object"
+}

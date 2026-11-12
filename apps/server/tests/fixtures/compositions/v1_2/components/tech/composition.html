@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tech components</title>
+<link rel="stylesheet" href="https://runtime.motionile.local/v1.2/base.css">
+<script src="https://runtime.motionile.local/v1.2/motionile.js"></script>
+<script src="https://runtime.motionile.local/v1.2/libraries/gsap@3.15.0/gsap.min.js" integrity="sha384-XmJ9SoHtVOHoQUcKvFAzVXwdkKo1Ie3bhmSoIAkcdsHGaIrVJIkmozyq0FJeb/Ly" crossorigin="anonymous"></script>
+<script src="https://runtime.motionile.local/v1.2/components/tech.js"></script>
+</head>
+<body>
+<main class="mo-stage">
+<section class="mo-scene mo-s-code" data-scene="code">
+</section>
+<section class="mo-scene mo-s-shell" data-scene="shell">
+</section>
+<section class="mo-scene mo-s-flow" data-scene="flow">
+</section>
+<section class="mo-scene mo-s-arch" data-scene="arch">
+</section>
+<section class="mo-scene mo-s-seq" data-scene="seq">
+</section>
+</main>
+<script>
+Motionile.composition({
+  aspects: ["16:9", "9:16", "1:1"],
+  scenes: [
+    {
+      id: "code",
+      libraries: [],
+      components: [{"id":"c","name":"codeBlock","props":{"code":"def greet(name):\n    message = f\"Hello, {name}\"\n    # say it nicely\n    return message.strip()\n\nprint(greet(\"Ada\"))","focusAt":{"text":"returns"},"focusLines":[2,4],"highlighted":[[{"c":"keyword","t":"def"},{"c":"plain","t":" "},{"c":"function","t":"greet"},{"c":"punctuation","t":"("},{"c":"name","t":"name"},{"c":"punctuation","t":"):"}],[{"c":"plain","t":"    "},{"c":"name","t":"message"},{"c":"plain","t":" "},{"c":"operator","t":"="},{"c":"plain","t":" "},{"c":"string","t":"f\"Hello, {"},{"c":"name","t":"name"},{"c":"string","t":"}\""}],[{"c":"plain","t":"    "},{"c":"comment","t":"# say it nicely"}],[{"c":"plain","t":"    "},{"c":"keyword","t":"return"},{"c":"plain","t":" "},{"c":"name","t":"message"},{"c":"operator","t":"."},{"c":"name","t":"strip"},{"c":"punctuation","t":"()"}],[],[{"c":"builtin","t":"print"},{"c":"punctuation","t":"("},{"c":"name","t":"greet"},{"c":"punctuation","t":"("},{"c":"string","t":"\"Ada\""},{"c":"punctuation","t":"))"}]],"language":"python","title":"greet.py"}}],
+      build(ctx) {
+ctx.use("c");
+      },
+    },
+    {
+      id: "shell",
+      libraries: [],
+      components: [{"id":"t","name":"terminal","props":{"lines":[{"kind":"command","text":"git status"},{"kind":"output","text":"modified: src/app.py"},{"kind":"command","text":"git commit -am \"Fix greeting\""},{"kind":"output","text":"[main 3f2a1c4] Fix greeting"}],"title":"zsh"}}],
+      build(ctx) {
+ctx.use("t");
+      },
+    },
+    {
+      id: "flow",
+      libraries: [],
+      components: [{"id":"f","name":"flowDiagram","props":{"edges":[{"from":"request","to":"cache"},{"from":"cache","label":"miss","to":"db"},{"from":"cache","label":"hit","to":"reply"},{"from":"db","to":"reply"}],"nodes":[{"id":"request","kind":"terminal","label":"Request"},{"id":"cache","kind":"decision","label":"In cache?"},{"id":"db","kind":"data","label":"Query database"},{"id":"reply","kind":"terminal","label":"Reply"}]}}],
+      build(ctx) {
+ctx.use("f");
+      },
+    },
+    {
+      id: "arch",
+      libraries: [],
+      components: [{"id":"a","name":"architectureDiagram","props":{"connections":[{"from":"web","to":"api"},{"from":"app","to":"api"},{"from":"api","to":"db"},{"from":"api","to":"cache"}],"layers":[{"label":"Clients","nodes":[{"id":"web","label":"Web"},{"id":"app","label":"Mobile app"}]},{"label":"Services","nodes":[{"id":"api","label":"API"}]},{"label":"Data","nodes":[{"id":"db","label":"Postgres"},{"id":"cache","label":"Redis"}]}]}}],
+      build(ctx) {
+ctx.use("a");
+      },
+    },
+    {
+      id: "seq",
+      libraries: [],
+      components: [{"id":"s","name":"sequenceDiagram","props":{"actors":[{"id":"browser","label":"Browser"},{"id":"server","label":"Server"},{"id":"db","label":"Database"}],"messages":[{"from":"browser","label":"GET /profile","to":"server"},{"from":"server","label":"SELECT user","to":"db"},{"from":"db","kind":"reply","label":"row","to":"server"},{"from":"server","label":"render","to":"server"},{"from":"server","kind":"reply","label":"200 OK","to":"browser"}]}}],
+      build(ctx) {
+ctx.use("s");
+      },
+    },
+  ],
+});
+</script>
+</body>
+</html>

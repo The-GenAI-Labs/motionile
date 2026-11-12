@@ -1,0 +1,808 @@
+{
+  "version": 1,
+  "components": [
+    {
+      "name": "kineticText",
+      "group": "text",
+      "script": "components/text.js",
+      "schema": "schemas/kineticText.json",
+      "description": "Kinetic typography: the words of a line appear one by one as they are spoken.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "text": "Every great video begins with a question",
+          "emphasis": ["question"]
+        },
+        {
+          "text": "Fast. Simple. Clear.",
+          "size": "display",
+          "motion": "pop",
+          "sync": "stagger",
+          "stagger": 0.4
+        }
+      ]
+    },
+    {
+      "name": "typewriter",
+      "group": "text",
+      "script": "components/text.js",
+      "schema": "schemas/typewriter.json",
+      "description": "Text typed character by character with a blinking caret.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "text": "npm install motionile",
+          "mono": true,
+          "at": {
+            "seconds": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "name": "highlightWords",
+      "group": "text",
+      "script": "components/text.js",
+      "schema": "schemas/highlightWords.json",
+      "description": "A sentence whose key words get a marker or underline when they are spoken.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "text": "Caching keeps the hot data close to the processor",
+          "highlights": [
+            {
+              "text": "hot data"
+            },
+            {
+              "text": "processor"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "quote",
+      "group": "text",
+      "script": "components/text.js",
+      "schema": "schemas/quote.json",
+      "description": "A quotation with an optional attribution, revealed word by word.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "text": "Simplicity is prerequisite for reliability.",
+          "attribution": "Edsger W. Dijkstra"
+        }
+      ]
+    },
+    {
+      "name": "titleCard",
+      "group": "layout",
+      "script": "components/layout.js",
+      "schema": "schemas/titleCard.json",
+      "description": "A title with an optional eyebrow and subtitle and an accent rule.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "title": "How DNS works",
+          "eyebrow": "Networking basics",
+          "subtitle": "From a name to an address"
+        },
+        {
+          "title": "Chapter two",
+          "align": "start",
+          "motion": "fade",
+          "region": "top"
+        }
+      ]
+    },
+    {
+      "name": "lowerThird",
+      "group": "layout",
+      "script": "components/layout.js",
+      "schema": "schemas/lowerThird.json",
+      "description": "A name and role panel at the bottom of the safe area.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "title": "Step one",
+          "subtitle": "Resolve the name",
+          "at": {
+            "seconds": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "name": "splitScreen",
+      "group": "layout",
+      "script": "components/layout.js",
+      "schema": "schemas/splitScreen.json",
+      "description": "Two panels side by side, stacked in portrait and square, for comparisons.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "first": {
+            "heading": "Polling",
+            "body": "Ask again and again",
+            "tone": "negative"
+          },
+          "second": {
+            "heading": "Webhooks",
+            "body": "Get told once",
+            "tone": "positive"
+          },
+          "divider": "versus"
+        }
+      ]
+    },
+    {
+      "name": "grid",
+      "group": "layout",
+      "script": "components/layout.js",
+      "schema": "schemas/grid.json",
+      "description": "A grid of two to nine cards with a title, an optional value and body.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "items": [
+            {
+              "title": "Fast",
+              "body": "Answers in milliseconds"
+            },
+            {
+              "title": "Cheap",
+              "body": "Runs on one machine"
+            },
+            {
+              "title": "Simple",
+              "body": "One file to configure"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "callout",
+      "group": "layout",
+      "script": "components/layout.js",
+      "schema": "schemas/callout.json",
+      "description": "A marker on a point of the safe area with a connector and a label.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "text": "The cache sits here",
+          "target": {
+            "x": 0.3,
+            "y": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "name": "endCard",
+      "group": "layout",
+      "script": "components/layout.js",
+      "schema": "schemas/endCard.json",
+      "description": "The closing card: logo, call to action, handle, URL and credits from the brand profile.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "cta": "Follow for more explainers",
+          "handle": "@motionile"
+        }
+      ]
+    },
+    {
+      "name": "barChart",
+      "group": "data",
+      "script": "components/data.js",
+      "schema": "schemas/barChart.json",
+      "description": "An animated bar chart laid out with d3 scales; bars grow one by one.",
+      "renderCostWeight": 1,
+      "libraries": ["d3"],
+      "examples": [
+        {
+          "title": "Requests per second",
+          "bars": [
+            {
+              "label": "Python",
+              "value": 1200
+            },
+            {
+              "label": "Go",
+              "value": 5400,
+              "highlight": true
+            },
+            {
+              "label": "Rust",
+              "value": 6100
+            }
+          ],
+          "format": {
+            "compact": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "lineChart",
+      "group": "data",
+      "script": "components/data.js",
+      "schema": "schemas/lineChart.json",
+      "description": "One to four series drawn as lines with d3 scales and shapes, with end labels.",
+      "renderCostWeight": 1,
+      "libraries": ["d3"],
+      "examples": [
+        {
+          "title": "Monthly users",
+          "series": [
+            {
+              "name": "Users",
+              "points": [120, 180, 260, 410, 600, 880],
+              "highlight": true
+            }
+          ],
+          "labels": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
+          "format": {
+            "compact": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "donutChart",
+      "group": "data",
+      "script": "components/data.js",
+      "schema": "schemas/donutChart.json",
+      "description": "Shares of a whole as a donut laid out with d3 pie, with a legend and a centre value.",
+      "renderCostWeight": 1,
+      "libraries": ["d3"],
+      "examples": [
+        {
+          "segments": [
+            {
+              "label": "Compute",
+              "value": 55,
+              "highlight": true
+            },
+            {
+              "label": "Storage",
+              "value": 30
+            },
+            {
+              "label": "Network",
+              "value": 15
+            }
+          ],
+          "centerValue": "55%",
+          "centerLabel": "compute"
+        }
+      ]
+    },
+    {
+      "name": "counter",
+      "group": "data",
+      "script": "components/data.js",
+      "schema": "schemas/counter.json",
+      "description": "A number that counts from one value to another, with a label.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "to": 1000000,
+          "label": "requests every day",
+          "format": {
+            "compact": true,
+            "suffix": "+"
+          }
+        }
+      ]
+    },
+    {
+      "name": "table",
+      "group": "data",
+      "script": "components/data.js",
+      "schema": "schemas/table.json",
+      "description": "A table of up to five columns and eight rows, revealed row by row.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "columns": [
+            {
+              "label": "Plan"
+            },
+            {
+              "label": "Price",
+              "align": "end"
+            }
+          ],
+          "rows": [
+            ["Free", "0"],
+            ["Pro", "499"]
+          ],
+          "highlightRow": 1
+        }
+      ]
+    },
+    {
+      "name": "timeline",
+      "group": "data",
+      "script": "components/data.js",
+      "schema": "schemas/timeline.json",
+      "description": "Two to six events on a line that draws itself, horizontal in landscape and vertical in portrait.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "events": [
+            {
+              "label": "1969",
+              "title": "ARPANET"
+            },
+            {
+              "label": "1983",
+              "title": "TCP/IP"
+            },
+            {
+              "label": "1991",
+              "title": "The web"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "codeBlock",
+      "group": "tech",
+      "script": "components/tech.js",
+      "schema": "schemas/codeBlock.json",
+      "description": "Code highlighted on the server, revealed line by line, with focused lines.",
+      "renderCostWeight": 1,
+      "composedProps": ["highlighted"],
+      "examples": [
+        {
+          "code": "def greet(name):\n    return f\"Hello, {name}\"",
+          "language": "python",
+          "title": "greet.py",
+          "focusLines": [2]
+        }
+      ]
+    },
+    {
+      "name": "terminal",
+      "group": "tech",
+      "script": "components/tech.js",
+      "schema": "schemas/terminal.json",
+      "description": "A terminal window where commands are typed and their output appears.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "lines": [
+            {
+              "kind": "command",
+              "text": "git status"
+            },
+            {
+              "kind": "output",
+              "text": "nothing to commit, working tree clean"
+            }
+          ],
+          "title": "zsh"
+        }
+      ]
+    },
+    {
+      "name": "flowDiagram",
+      "group": "tech",
+      "script": "components/tech.js",
+      "schema": "schemas/flowDiagram.json",
+      "description": "A flow chart laid out in ranks automatically; nodes appear and edges draw in order.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "nodes": [
+            {
+              "id": "request",
+              "label": "Request",
+              "kind": "terminal"
+            },
+            {
+              "id": "cache",
+              "label": "In cache?",
+              "kind": "decision"
+            },
+            {
+              "id": "db",
+              "label": "Query database"
+            },
+            {
+              "id": "reply",
+              "label": "Reply",
+              "kind": "terminal"
+            }
+          ],
+          "edges": [
+            {
+              "from": "request",
+              "to": "cache"
+            },
+            {
+              "from": "cache",
+              "to": "db",
+              "label": "no"
+            },
+            {
+              "from": "cache",
+              "to": "reply",
+              "label": "yes"
+            },
+            {
+              "from": "db",
+              "to": "reply"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "architectureDiagram",
+      "group": "tech",
+      "script": "components/tech.js",
+      "schema": "schemas/architectureDiagram.json",
+      "description": "A layered architecture: layers stack top to bottom, nodes spread across each layer, connections draw between them.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "layers": [
+            {
+              "label": "Clients",
+              "nodes": [
+                {
+                  "id": "web",
+                  "label": "Web"
+                },
+                {
+                  "id": "app",
+                  "label": "App"
+                }
+              ]
+            },
+            {
+              "label": "Services",
+              "nodes": [
+                {
+                  "id": "api",
+                  "label": "API"
+                }
+              ]
+            },
+            {
+              "label": "Data",
+              "nodes": [
+                {
+                  "id": "db",
+                  "label": "Postgres"
+                },
+                {
+                  "id": "cache",
+                  "label": "Redis"
+                }
+              ]
+            }
+          ],
+          "connections": [
+            {
+              "from": "web",
+              "to": "api"
+            },
+            {
+              "from": "app",
+              "to": "api"
+            },
+            {
+              "from": "api",
+              "to": "db"
+            },
+            {
+              "from": "api",
+              "to": "cache"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sequenceDiagram",
+      "group": "tech",
+      "script": "components/tech.js",
+      "schema": "schemas/sequenceDiagram.json",
+      "description": "A sequence diagram: actors with lifelines and messages that draw one after another.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "actors": [
+            {
+              "id": "browser",
+              "label": "Browser"
+            },
+            {
+              "id": "server",
+              "label": "Server"
+            }
+          ],
+          "messages": [
+            {
+              "from": "browser",
+              "to": "server",
+              "label": "GET /"
+            },
+            {
+              "from": "server",
+              "to": "browser",
+              "label": "200 OK",
+              "kind": "reply"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "equation",
+      "group": "math",
+      "script": "components/math.js",
+      "schema": "schemas/equation.json",
+      "description": "One to six lines of TeX rendered with KaTeX and revealed in turn, each with an optional note.",
+      "renderCostWeight": 1,
+      "libraries": ["katex"],
+      "examples": [
+        {
+          "lines": [
+            {
+              "tex": "e^{i\\pi} + 1 = 0",
+              "note": "Euler's identity"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "graphPlot",
+      "group": "math",
+      "script": "components/math.js",
+      "schema": "schemas/graphPlot.json",
+      "description": "Function curves on axes drawn with d3, with optional marked points.",
+      "renderCostWeight": 1,
+      "libraries": ["d3"],
+      "examples": [
+        {
+          "curves": [
+            {
+              "kind": "polynomial",
+              "coefficients": [0, 0, 1],
+              "label": "x²",
+              "highlight": true
+            }
+          ],
+          "x": {
+            "min": -3,
+            "max": 3
+          },
+          "points": [
+            {
+              "x": 2,
+              "y": 4,
+              "label": "(2, 4)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "imageFrame",
+      "group": "media",
+      "script": "components/media.js",
+      "schema": "schemas/imageFrame.json",
+      "description": "A scene image in a frame with a slow pan or zoom and an optional caption.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "image": "0199eb00-0000-7000-8000-0000000000b1",
+          "caption": "A calm lake",
+          "motion": "zoomIn"
+        }
+      ]
+    },
+    {
+      "name": "sequencePlayer",
+      "group": "media",
+      "script": "components/media.js",
+      "schema": "schemas/sequencePlayer.json",
+      "description": "A scene image sequence played frame by frame in a frame, with an optional caption.",
+      "renderCostWeight": 1,
+      "examples": [
+        {
+          "sequence": "0199eb00-0000-7000-8000-0000000000b2",
+          "loop": true
+        }
+      ]
+    },
+    {
+      "name": "lottieIcon",
+      "group": "media",
+      "script": "components/media.js",
+      "schema": "schemas/lottieIcon.json",
+      "description": "A curated Lottie icon or illustration from the runtime asset library, with an optional label.",
+      "renderCostWeight": 1,
+      "libraries": ["lottie"],
+      "assetProps": ["asset"],
+      "examples": [
+        {
+          "asset": "icon-check",
+          "label": "Done",
+          "size": "large"
+        }
+      ]
+    },
+    {
+      "name": "deviceMockup3D",
+      "group": "three-d",
+      "script": "components/three-d.js",
+      "schema": "schemas/deviceMockup3D.json",
+      "description": "A 3D phone or laptop with a scene screenshot on its screen, turning slowly.",
+      "renderCostWeight": 3,
+      "libraries": ["three"],
+      "assetProps": ["model", "environment"],
+      "examples": [
+        {
+          "device": "phone",
+          "model": "device-phone"
+        },
+        {
+          "device": "laptop",
+          "motion": "float"
+        }
+      ]
+    },
+    {
+      "name": "globe3D",
+      "group": "three-d",
+      "script": "components/three-d.js",
+      "schema": "schemas/globe3D.json",
+      "description": "A rotating 3D globe with markers at latitudes and longitudes and arcs between them.",
+      "renderCostWeight": 2,
+      "libraries": ["three"],
+      "assetProps": ["texture"],
+      "examples": [
+        {
+          "markers": [
+            {
+              "lat": 19.08,
+              "lon": 72.88,
+              "label": "Mumbai"
+            },
+            {
+              "lat": 51.51,
+              "lon": -0.13,
+              "label": "London"
+            }
+          ],
+          "arcs": [
+            {
+              "from": 0,
+              "to": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "text3D",
+      "group": "three-d",
+      "script": "components/three-d.js",
+      "schema": "schemas/text3D.json",
+      "description": "A short word or number extruded in 3D in the heading font, swinging or spinning.",
+      "renderCostWeight": 2,
+      "libraries": ["three"],
+      "examples": [
+        {
+          "text": "404"
+        },
+        {
+          "text": "API",
+          "motion": "spin",
+          "depth": 0.5
+        }
+      ]
+    },
+    {
+      "name": "particles3D",
+      "group": "three-d",
+      "script": "components/three-d.js",
+      "schema": "schemas/particles3D.json",
+      "description": "A field of seeded 3D particles in a shape, drifting or swirling as a pure function of time.",
+      "renderCostWeight": 3,
+      "libraries": ["three"],
+      "examples": [
+        {
+          "shape": "galaxy",
+          "count": 2500
+        },
+        {
+          "shape": "wave",
+          "motion": "pulse",
+          "color": "secondary"
+        }
+      ]
+    },
+    {
+      "name": "isometricStack",
+      "group": "three-d",
+      "script": "components/three-d.js",
+      "schema": "schemas/isometricStack.json",
+      "description": "Labelled layers that drop into an isometric 3D stack one by one.",
+      "renderCostWeight": 2,
+      "libraries": ["three"],
+      "examples": [
+        {
+          "layers": [
+            {
+              "label": "Hardware"
+            },
+            {
+              "label": "Operating system"
+            },
+            {
+              "label": "Runtime"
+            },
+            {
+              "label": "Your app",
+              "detail": "What users see"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sketchify",
+      "group": "style",
+      "script": "components/style.js",
+      "schema": "schemas/sketchify.json",
+      "description": "Hand-drawn shapes, arrows and labels drawn on with Rough.js and a fixed seed.",
+      "renderCostWeight": 1,
+      "libraries": ["rough"],
+      "examples": [
+        {
+          "shapes": [
+            {
+              "kind": "rectangle",
+              "x": 0.05,
+              "y": 0.3,
+              "width": 0.3,
+              "height": 0.4,
+              "label": "Client"
+            },
+            {
+              "kind": "arrow",
+              "points": [
+                {
+                  "x": 0.37,
+                  "y": 0.5
+                },
+                {
+                  "x": 0.62,
+                  "y": 0.5
+                }
+              ]
+            },
+            {
+              "kind": "rectangle",
+              "x": 0.65,
+              "y": 0.3,
+              "width": 0.3,
+              "height": 0.4,
+              "label": "Server"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

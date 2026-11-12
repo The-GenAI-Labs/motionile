@@ -1,0 +1,18 @@
+{
+  "slug": "icon-star",
+  "file": "asset.json",
+  "sha256": "48a15a782200278c1ca23f3076e9ec23bef682947cc0aec88f588e51f468747e",
+  "kind": "lottie",
+  "title": "Star",
+  "description": "A filled five-point star that pops in with a small spin. Highlights a key fact, a rating or an achievement.",
+  "tags": ["icon", "star", "highlight", "rating", "achievement"],
+  "licence": "CC0-1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sourceUrl": "https://github.com/The-GenAI-Labs/motionile/tree/develop/apps/server/seeds/runtime_assets/icon-star",
+  "author": "Motionile",
+  "attributionRequired": false,
+  "retrievedOn": "2026-11-12",
+  "origin": "in-house",
+  "notes": "Authored in-house as plain shape layers: no expressions, randomizers, text or images. White strokes and fills, 120 x 120, 30 fps, 2 seconds.",
+  "sources": []
+}

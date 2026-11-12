@@ -1,0 +1,18 @@
+{
+  "slug": "icon-cross",
+  "file": "asset.json",
+  "sha256": "54ecd926dc08b5f30455031962bbeb2f8f9aed7679a64b7d6a801ee8b90df37e",
+  "kind": "lottie",
+  "title": "Cross mark",
+  "description": "A circle that draws itself, then a cross inside it. Marks a wrong answer, an error or something to avoid.",
+  "tags": ["icon", "cross", "error", "wrong", "mistake"],
+  "licence": "CC0-1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sourceUrl": "https://github.com/The-GenAI-Labs/motionile/tree/develop/apps/server/seeds/runtime_assets/icon-cross",
+  "author": "Motionile",
+  "attributionRequired": false,
+  "retrievedOn": "2026-11-12",
+  "origin": "in-house",
+  "notes": "Authored in-house as plain shape layers: no expressions, randomizers, text or images. White strokes and fills, 120 x 120, 30 fps, 2 seconds.",
+  "sources": []
+}

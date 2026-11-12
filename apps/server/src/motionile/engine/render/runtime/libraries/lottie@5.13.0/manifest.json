@@ -1,0 +1,50 @@
+{
+  "name": "lottie",
+  "version": "5.13.0",
+  "license": "MIT",
+  "licenseUrl": "https://opensource.org/license/mit",
+  "packages": [
+    {
+      "name": "lottie-web",
+      "version": "5.13.0",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit",
+      "tarballSha512": "sha512-+gfBXl6sxXMPe8tKQm7qzLnUy5DUPJPKIyRHwtpCpyUEYjHYRJC/5gjUvdkuO2c3JllrPtHXH5UJJK8LRYl5yQ=="
+    }
+  ],
+  "files": [
+    {
+      "path": "lottie_light.min.js",
+      "source": "libraries/lottie@5.13.0/vendor/lottie_light.min.js",
+      "kind": "script",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 168394,
+      "sha384": "Gr3FGWSrOz4fzm9bvrWwhuQH87JMUCLlOTaHhpddbnlHHWCZPxMeQ3KUPsomzIii"
+    }
+  ],
+  "licenseFiles": [
+    {
+      "package": "lottie-web",
+      "source": "libraries/lottie@5.13.0/LICENSE",
+      "sha384": "jQ8UiEOGo3T5fvk2Rkws8Oip5PtMFDYrSkkQTKQyvaF41ZTdzDR2zUHqzWo22xtN"
+    }
+  ],
+  "globals": ["bodymovin", "lottie"],
+  "exposedGlobals": [],
+  "adapter": "lottie",
+  "capabilities": [],
+  "renderCostWeight": 2,
+  "bannedApis": [
+    "goToAndPlay",
+    "loadAnimation",
+    "play",
+    "playSegments",
+    "registerAnimation",
+    "searchAnimations",
+    "setLocationHref",
+    "useWebWorker"
+  ],
+  "determinismNotes": "SVG light player without the expression engine. Loaded with autoplay false from injected animationData and seeked with goToAndStop(frame, true). At load it starts setInterval(checkReady, 100) and auto-registers elements with the lottie or bodymovin class, so those class names are not used in scenes. Text animators with rn 1 use Math.random.",
+  "verifiedOn": "2026-11-08",
+  "loadOrder": 60
+}

@@ -1,0 +1,3 @@
+{"version":1,"namespace":"skill_summaries","case":"lottie-motion","entries":[
+{"request_hash":"b183c9f41d2f970624b2f88f4ef6cda028c7bafd5f3b738a8237dbe4eb20b282","task":"route","output":{"summaryMd":"A built-in Motionile skill that shapes how explainer videos look and flow. It keeps each scene focused on a single idea so viewers can follow along without effort.\n\n- Clear, uncluttered scenes\n- Steady pacing\n- Consistent visual identity"},"usage":{"provider":"fake","model":"fake/route","input_tokens":4349,"output_tokens":88,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

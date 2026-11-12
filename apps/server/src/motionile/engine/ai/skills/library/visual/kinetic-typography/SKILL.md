@@ -65,6 +65,10 @@ Chunks overlaid in one grid cell (`display: grid` on the wrapper, `grid-area: 1 
 
 Entrance lookup by word index (not text) when the narration may repeat words: `ctx.at(index)` and `ctx.end(index)`.
 
+## runtime@1.2 patterns
+
+With `runtimeVersion: 1.2`, `kineticText`, `typewriter`, `highlightWords` and `quote` animate text on words with the brand tokens, and `titleCard` and `lowerThird` cover titles and names. Use them when they match the beat; write GSAP by hand for anything else.
+
 ## Examples
 
 #### Example: One sentence with emphasis

@@ -68,6 +68,7 @@ EVAL_QUEUE_BY_SUITE: Final[Mapping[str, EvalQueue]] = {
     "scenes": EvalQueue.BROWSER,
     "sync": EvalQueue.BROWSER,
     "mcp": EvalQueue.BROWSER,
+    "libraries": EvalQueue.BROWSER,
 }
 
 

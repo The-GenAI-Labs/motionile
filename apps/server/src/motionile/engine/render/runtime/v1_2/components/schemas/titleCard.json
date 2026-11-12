@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "titleCard",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title"],
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 90,
+      "description": "The title"
+    },
+    "subtitle": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "description": "A line under the title"
+    },
+    "eyebrow": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "A small label above the title"
+    },
+    "align": {
+      "enum": ["center", "start"],
+      "description": "Alignment (default center)"
+    },
+    "size": {
+      "enum": ["title", "display"],
+      "description": "Title size (default display when the card fills the safe area)"
+    },
+    "motion": {
+      "enum": ["rise", "fade", "scale"],
+      "description": "Entrance (default rise)"
+    },
+    "at": {
+      "$ref": "#/$defs/wordRef",
+      "description": "When the component starts: a spoken word or seconds into the scene (default 0)"
+    },
+    "subtitleAt": {
+      "$ref": "#/$defs/wordRef",
+      "description": "When the subtitle enters"
+    },
+    "region": {
+      "$ref": "#/$defs/region",
+      "description": "Part of the safe area to fill; left and right stack in portrait and square"
+    }
+  },
+  "$defs": {
+    "wordRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["word"],
+          "properties": {
+            "word": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2000,
+              "description": "Index of the spoken word in the scene"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["text"],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "A spoken word, matched without case and edge punctuation"
+            },
+            "occurrence": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "description": "Which occurrence of the word, starting at 1"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["seconds"],
+          "properties": {
+            "seconds": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 120,
+              "description": "Seconds from the start of the scene"
+            }
+          }
+        }
+      ]
+    },
+    "region": {
+      "enum": ["full", "top", "bottom", "left", "right"]
+    }
+  }
+}

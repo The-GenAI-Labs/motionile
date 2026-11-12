@@ -13,8 +13,9 @@ from motionile.engine.render.models import RenderEngineError
 from motionile.engine.render.runtime.manifest import (
     MANIFEST_NAME,
     RUNTIME_V1_1,
+    RUNTIME_V1_2,
     RUNTIME_VERSION,
-    V1_1_DIRECTORY,
+    VERSION_DIRECTORIES,
     sha256_hex,
 )
 
@@ -24,6 +25,8 @@ RUNTIME_BASE_PATH = f"/{RUNTIME_VERSION}/"
 RUNTIME_BASE_URL = f"{RUNTIME_ORIGIN}{RUNTIME_BASE_PATH}"
 RUNTIME_V1_1_BASE_PATH = f"/{RUNTIME_V1_1}/"
 RUNTIME_V1_1_BASE_URL = f"{RUNTIME_ORIGIN}{RUNTIME_V1_1_BASE_PATH}"
+RUNTIME_V1_2_BASE_PATH = f"/{RUNTIME_V1_2}/"
+RUNTIME_V1_2_BASE_URL = f"{RUNTIME_ORIGIN}{RUNTIME_V1_2_BASE_PATH}"
 ASSET_BASE_PATH = "/assets/"
 ASSET_BASE_URL = f"{RUNTIME_ORIGIN}{ASSET_BASE_PATH}"
 COMPOSITION_PATH = "/composition.html"
@@ -35,6 +38,7 @@ CACHE_CONTROL = "public, max-age=31536000, immutable"
 class RuntimeVersion(StrEnum):
     V1 = RUNTIME_VERSION
     V1_1 = RUNTIME_V1_1
+    V1_2 = RUNTIME_V1_2
 
     @property
     def base_path(self) -> str:
@@ -50,7 +54,7 @@ class RuntimeVersion(StrEnum):
 
     @property
     def directory(self) -> str:
-        return RUNTIME_VERSION if self is RuntimeVersion.V1 else V1_1_DIRECTORY
+        return VERSION_DIRECTORIES[self.value]
 
     @property
     def sources_from_package_root(self) -> bool:
@@ -145,8 +149,13 @@ class RuntimeBundle:
 
 
 class RuntimeCatalog:
-    def __init__(self, bundles: Mapping[RuntimeVersion, RuntimeBundle]) -> None:
+    def __init__(
+        self,
+        bundles: Mapping[RuntimeVersion, RuntimeBundle],
+        libraries: RuntimeAssetSource | None = None,
+    ) -> None:
         self._bundles = dict(bundles)
+        self._libraries = libraries
 
     @property
     def versions(self) -> tuple[RuntimeVersion, ...]:
@@ -160,7 +169,7 @@ class RuntimeCatalog:
             asset = bundle.asset_for_url(url)
             if asset is not None:
                 return asset
-        return None
+        return None if self._libraries is None else self._libraries.asset_for_url(url)
 
 
 def version_root(version: RuntimeVersion) -> Traversable:
@@ -202,7 +211,10 @@ def load_runtime_bundle(version: RuntimeVersion = RuntimeVersion.V1) -> RuntimeB
 
 @lru_cache(maxsize=1)
 def load_runtime_catalog() -> RuntimeCatalog:
-    return RuntimeCatalog({version: load_runtime_bundle(version) for version in RuntimeVersion})
+    from motionile.engine.render.runtime.libraries import load_library_registry  # noqa: PLC0415
+
+    bundles = {version: load_runtime_bundle(version) for version in RuntimeVersion}
+    return RuntimeCatalog(bundles, load_library_registry())
 
 
 def runtime_version_of_path(path: str) -> RuntimeVersion | None:

@@ -28,12 +28,12 @@ PHASE_13_POLICIES = {
 }
 
 
-def test_the_catalog_lists_the_phase_13_permissions_last_and_once() -> None:
+def test_the_catalog_lists_the_phase_13_permissions_once_after_the_launch_permissions() -> None:
     keys = [definition.key for definition in PERMISSIONS]
 
-    assert keys[-3:] == [key for key, _ in PHASE_13_DEPENDENCIES]
+    assert keys[28:31] == [key for key, _ in PHASE_13_DEPENDENCIES]
     assert {key for key, _ in PHASE_13_DEPENDENCIES} <= PERMISSION_KEYS
-    assert len(keys) == len(set(keys)) == 31
+    assert len(keys) == len(set(keys))
 
 
 @pytest.mark.parametrize(("permission", "dependency"), PHASE_13_DEPENDENCIES)

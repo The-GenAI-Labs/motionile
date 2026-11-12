@@ -17,6 +17,13 @@ MAX_PARALLEL_PAGES = 8
 MAX_FPS = 60
 MAX_CRF = 51
 MIN_BROWSER_MEMORY_MB = 64
+DEFAULT_WEBGL_PARALLEL_PAGES = 2
+DEFAULT_WEBGL_PAGE_MEMORY_MB = 512
+DEFAULT_MAX_DRAW_CALLS = 400
+DEFAULT_MAX_TRIANGLES = 1_500_000
+DEFAULT_MAX_TEXTURE_BYTES = 268_435_456
+DEFAULT_MAX_PIXI_OBJECTS = 20_000
+LIBRARY_UNDECLARED_MARKER = "library_undeclared:"
 
 
 class Aspect(StrEnum):
@@ -110,6 +117,26 @@ def default_parallel_pages() -> int:
 
 
 @dataclass(frozen=True)
+class RenderLimits:
+    max_draw_calls: int = DEFAULT_MAX_DRAW_CALLS
+    max_triangles: int = DEFAULT_MAX_TRIANGLES
+    max_texture_bytes: int = DEFAULT_MAX_TEXTURE_BYTES
+    max_pixi_objects: int = DEFAULT_MAX_PIXI_OBJECTS
+
+    def __post_init__(self) -> None:
+        if min(self.max_draw_calls, self.max_triangles, self.max_texture_bytes, self.max_pixi_objects) < 1:
+            raise ValueError("render limits must be positive")
+
+    def window_payload(self) -> dict[str, int]:
+        return {
+            "maxDrawCalls": self.max_draw_calls,
+            "maxTriangles": self.max_triangles,
+            "maxTextureBytes": self.max_texture_bytes,
+            "maxPixiObjects": self.max_pixi_objects,
+        }
+
+
+@dataclass(frozen=True)
 class RenderEngineConfig:
     fps: int = 30
     crf: int = 20
@@ -129,6 +156,10 @@ class RenderEngineConfig:
     work_directory: Path | None = None
     browser_environment: Mapping[str, str] = field(default_factory=dict[str, str])
     tools: FfmpegTools = field(default_factory=FfmpegTools)
+    webgl: bool = False
+    webgl_parallel_pages: int = DEFAULT_WEBGL_PARALLEL_PAGES
+    webgl_page_memory_mb: int = DEFAULT_WEBGL_PAGE_MEMORY_MB
+    limits: RenderLimits = field(default_factory=RenderLimits)
 
     def __post_init__(self) -> None:
         if not 1 <= self.fps <= MAX_FPS:
@@ -149,6 +180,10 @@ class RenderEngineConfig:
             raise ValueError(f"browser_memory_mb must be at least {MIN_BROWSER_MEMORY_MB}")
         if self.encoder_threads < 1:
             raise ValueError("encoder_threads must be at least 1")
+        if not 1 <= self.webgl_parallel_pages <= MAX_PARALLEL_PAGES:
+            raise ValueError(f"webgl_parallel_pages must be between 1 and {MAX_PARALLEL_PAGES}")
+        if self.webgl_page_memory_mb < MIN_BROWSER_MEMORY_MB:
+            raise ValueError(f"webgl_page_memory_mb must be at least {MIN_BROWSER_MEMORY_MB}")
 
     @property
     def chunk_frames(self) -> int:
@@ -195,6 +230,16 @@ class IssueCode(StrEnum):
     TIMEOUT = "timeout"
     PAGE_ERROR = "page_error"
     BROWSER_CRASH = "browser_crash"
+    NONDETERMINISTIC_LOOP = "nondeterministic_loop"
+    SCENE_TOO_HEAVY = "scene_too_heavy"
+    LIBRARY_UNKNOWN = "library_unknown"
+    LIBRARY_INTEGRITY = "library_integrity"
+    LIBRARY_UNDECLARED = "library_undeclared"
+    WEBGL_UNAVAILABLE = "webgl_unavailable"
+    SHADER_TIMEOUT = "shader_timeout"
+    CANVAS_BLANK = "canvas_blank"
+    CANVAS_STATIC = "canvas_static"
+    CANVAS_CONTRAST_LOW = "canvas_contrast_low"
 
 
 ISSUE_CATALOG: dict[IssueCode, tuple[Severity, IssueKind]] = {
@@ -229,6 +274,16 @@ ISSUE_CATALOG: dict[IssueCode, tuple[Severity, IssueKind]] = {
     IssueCode.TIMEOUT: ("error", "runtime"),
     IssueCode.PAGE_ERROR: ("error", "runtime"),
     IssueCode.BROWSER_CRASH: ("error", "runtime"),
+    IssueCode.NONDETERMINISTIC_LOOP: ("error", "runtime"),
+    IssueCode.SCENE_TOO_HEAVY: ("error", "runtime"),
+    IssueCode.LIBRARY_UNKNOWN: ("error", "sanitize"),
+    IssueCode.LIBRARY_INTEGRITY: ("error", "sanitize"),
+    IssueCode.LIBRARY_UNDECLARED: ("error", "contract"),
+    IssueCode.WEBGL_UNAVAILABLE: ("error", "runtime"),
+    IssueCode.SHADER_TIMEOUT: ("error", "runtime"),
+    IssueCode.CANVAS_BLANK: ("error", "layout"),
+    IssueCode.CANVAS_STATIC: ("warning", "layout"),
+    IssueCode.CANVAS_CONTRAST_LOW: ("error", "layout"),
 }
 
 
@@ -366,8 +421,47 @@ class PageError(SandboxError):
         super().__init__("; ".join(self.messages[:5]) or "The page reported an error")
 
 
+class LibraryUndeclaredError(PageError):
+    code = IssueCode.LIBRARY_UNDECLARED.value
+
+
+def page_error_for(messages: Iterable[str]) -> PageError:
+    collected = tuple(messages)
+    if any(LIBRARY_UNDECLARED_MARKER in message for message in collected):
+        return LibraryUndeclaredError(collected)
+    return PageError(collected)
+
+
 class BrowserCrashError(SandboxError):
     code = IssueCode.BROWSER_CRASH.value
+
+
+class ShaderTimeoutError(SandboxTimeoutError):
+    code = IssueCode.SHADER_TIMEOUT.value
+
+
+class WebglUnavailableError(SandboxError):
+    code = IssueCode.WEBGL_UNAVAILABLE.value
+
+
+class NondeterministicLoopError(SandboxError):
+    code = IssueCode.NONDETERMINISTIC_LOOP.value
+
+    def __init__(self, loops: Iterable[str]) -> None:
+        self.loops = tuple(loops)
+        shown = "; ".join(self.loops[:5])
+        super().__init__(f"The composition started {len(self.loops)} animation loop(s) outside the timeline: {shown}")
+
+
+class SceneTooHeavyError(SandboxError):
+    code = IssueCode.SCENE_TOO_HEAVY.value
+
+    def __init__(self, scene: str, metric: str, value: float, limit: float) -> None:
+        self.scene = scene
+        self.metric = metric
+        self.value = value
+        self.limit = limit
+        super().__init__(f"Scene {scene} uses {value:g} {metric}; the limit is {limit:g}")
 
 
 class CaptureCancelledError(RenderEngineError):
@@ -405,4 +499,10 @@ def issue_from_error(error: SandboxError, *, aspect: str | None = None) -> Valid
         details["messages"] = list(error.messages)
     if isinstance(error, NetworkViolationError):
         details["violations"] = list(error.violations)
-    return make_issue(IssueCode(error.code), error.message, Where(aspect=aspect), details)
+    if isinstance(error, NondeterministicLoopError):
+        details["loops"] = list(error.loops)
+    scene: str | None = None
+    if isinstance(error, SceneTooHeavyError):
+        scene = error.scene
+        details.update({"metric": error.metric, "value": error.value, "limit": error.limit})
+    return make_issue(IssueCode(error.code), error.message, Where(scene=scene, aspect=aspect), details)

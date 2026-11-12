@@ -1,0 +1,43 @@
+{
+  "slug": "prop-lightbulb",
+  "file": "asset.glb",
+  "sha256": "40f35f6fa2fe281107fbbb11009816fd6f05da378979384b1ac42510a4f531dc",
+  "kind": "gltf",
+  "title": "Incandescent light bulb",
+  "description": "A glass light bulb with a visible coil filament and a metal screw base, for ideas, electricity and invention.",
+  "tags": ["prop", "lightbulb", "idea", "electricity", "invention"],
+  "licence": "CC0-1.0",
+  "licenceUrl": "https://polyhaven.com/license",
+  "sourceUrl": "https://polyhaven.com/a/lightbulb_01",
+  "author": "Josh Dean (Poly Haven)",
+  "attributionRequired": false,
+  "retrievedOn": "2026-11-12",
+  "origin": "Poly Haven",
+  "notes": "Poly Haven 1k glTF packed into one GLB with every texture embedded and re-encoded to 512 px JPEG. The printed brand stamp on the glass (diffuse texture) was painted out, because Motionile media must not show text or marks.",
+  "sources": [
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/lightbulb_01/lightbulb_01_1k.gltf",
+      "md5": "986746bdf4c993214512761ae5efb301"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lightbulb_01/lightbulb_01_diff_1k.jpg",
+      "md5": "754718705441e6924a6a8c72d0de88a6"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/lightbulb_01/lightbulb_01.bin",
+      "md5": "e4db6889652c52d164e649b1101ebffd"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lightbulb_01/lightbulb_01_nor_gl_1k.jpg",
+      "md5": "42fa73f5c93d4d89fe6094a4127475c6"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lightbulb_01/lightbulb_01_arm_1k.jpg",
+      "md5": "21b7d5796114fe012c9866da9e2cb041"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lightbulb_01/lightbulb_01_emissive_1k.jpg",
+      "md5": "2ede5ca5a42ed8d1e510d35bcc535565"
+    }
+  ]
+}

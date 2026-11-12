@@ -25,6 +25,7 @@ from motionile.engine.render.models import (
     ValidationStats,
     issue_from_error,
 )
+from motionile.engine.render.runtime import RuntimeVersion
 from motionile.engine.render.sanitize import sanitize_composition
 from motionile.modules.media.assets import AssetService
 from motionile.modules.media.domain import Aspect as RenderAspect
@@ -48,6 +49,7 @@ MODE_VALIDATE: Final = "validate"
 MODE_FRAMES: Final = "frames"
 HASH_SEPARATOR: Final = b"\x00"
 RUNTIME_ONE_ONE: Final = "1.1"
+RUNTIME_ONE_TWO: Final = "1.2"
 CHECK_RENDER_ID_HEX: Final = 32
 
 logger = structlog.get_logger(__name__)
@@ -74,11 +76,11 @@ class CheckMedia(CheckModel):
     credits: tuple[str, ...] = ()
     assets: tuple[SceneAssetRef, ...] = ()
 
-    def choices(self, aspects: Sequence[Aspect]) -> RenderChoices:
+    def choices(self, aspects: Sequence[Aspect], *, uses_libraries: bool = False) -> RenderChoices:
         brand = RenderBrand(tokens=self.brand, credits=list(self.credits)) if self.brand is not None else None
         return RenderChoices(
             aspects=[RenderAspect(aspect.value) for aspect in aspects],
-            runtime_version=RUNTIME_ONE_ONE,
+            runtime_version=RUNTIME_ONE_TWO if uses_libraries else RUNTIME_ONE_ONE,
             brand=brand,
             assets=list(self.assets),
         )
@@ -100,6 +102,10 @@ class CompositionCheckRequest(CheckModel):
     @property
     def scene_ids(self) -> list[str]:
         return [scene.id for scene in self.narration.scenes]
+
+    @property
+    def uses_libraries(self) -> bool:
+        return RuntimeVersion.V1_2.base_url in self.html
 
 
 class FrameEntry(CheckModel):
@@ -189,7 +195,7 @@ def media_staging_for(transaction: Transaction, assets: AssetService, storage: S
         render_id = check_render_id(check_id)
         async with Workspace.open(storage, render_id, parent) as workspace:
             stager = MediaStager(transaction, assets, workspace, media.owner_id)
-            yield await stager.stage(render_id, media.choices(request.aspects))
+            yield await stager.stage(render_id, media.choices(request.aspects, uses_libraries=request.uses_libraries))
 
     return stage
 

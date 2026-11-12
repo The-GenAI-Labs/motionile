@@ -1,16 +1,23 @@
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from html import escape
 from typing import Protocol
 
+from pydantic import JsonValue
+
+from motionile.engine.ai.scenes.highlight import highlighted_payload
 from motionile.engine.ai.scenes.js_analysis import normalize_source
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.models import ComponentUse, ComposableModule, SceneModuleV2, declared_components
+from motionile.engine.ai.scenes.static_checks import job_libraries
 from motionile.engine.ai.scenes.style_tokens import StyleTokens
 from motionile.engine.ai.scenes.svg_assets import check_svg_asset
 from motionile.engine.brand import BrandTokens
 from motionile.engine.media import SceneAssetRef
+from motionile.engine.render.library_rules import LibraryRules, load_library_rules
 from motionile.engine.render.media import BRAND_INTRO_SCENE_ID, BRAND_OUTRO_SCENE_ID, RESERVED_SCENE_IDS
 from motionile.engine.render.runtime import RuntimeVersion
+from motionile.engine.render.runtime.components import ComponentCatalog, load_component_catalog
 
 TOKENS_STYLE_ID = "mo-style-tokens"
 TOKENS_SELECTOR = "html[data-aspect]"
@@ -22,6 +29,9 @@ ESCAPED_COMMENT_OPEN = "<\\!--"
 BRAND_SCENE_CLASS = "mo-scene mo-brand-scene"
 LOGO_REVEAL_BUILDER = "Motionile.templates.logoReveal(ctx);"
 END_CARD_BUILDER = "Motionile.templates.endCard(ctx);"
+CODE_BLOCK_COMPONENT = "codeBlock"
+END_CARD_COMPONENT = "endCard"
+HIGHLIGHTED_PROP = "highlighted"
 
 
 def runtime_url(version: RuntimeVersion, path: str) -> str:
@@ -35,6 +45,16 @@ RUNTIME_SCRIPT_URL = runtime_url(RuntimeVersion.V1, "motionile.js")
 
 class ComposeError(ValueError):
     pass
+
+
+@dataclass(frozen=True, slots=True)
+class LibrarySources:
+    rules: LibraryRules
+    components: ComponentCatalog
+
+
+def default_library_sources() -> LibrarySources:
+    return LibrarySources(load_library_rules(), load_component_catalog())
 
 
 class ComposableScene(Protocol):
@@ -64,8 +84,10 @@ def escape_embedded(text: str) -> str:
     )
 
 
-def index_modules(modules: Sequence[SceneModule], storyboard: ComposableStoryboard) -> Mapping[str, SceneModule]:
-    indexed: dict[str, SceneModule] = {}
+def index_modules(
+    modules: Sequence[ComposableModule], storyboard: ComposableStoryboard
+) -> Mapping[str, ComposableModule]:
+    indexed: dict[str, ComposableModule] = {}
     for module in modules:
         if module.scene_id in indexed:
             raise ComposeError(f"Scene {module.scene_id} has more than one module")
@@ -86,14 +108,14 @@ def tokens_style(tokens: StyleTokens) -> list[str]:
     return [f'<style id="{TOKENS_STYLE_ID}">{TOKENS_SELECTOR}{{{tokens.css_declarations}}}</style>']
 
 
-def scene_style(module: SceneModule) -> list[str]:
+def scene_style(module: ComposableModule) -> list[str]:
     css = escape_embedded(module.css).strip()
     if not css:
         return []
     return [f'<style {SCENE_STYLE_ATTRIBUTE}="{module.scene_id}">', css, "</style>"]
 
 
-def asset_markup(module: SceneModule) -> list[str]:
+def asset_markup(module: ComposableModule) -> list[str]:
     lines: list[str] = []
     for asset in module.assets:
         if check_svg_asset(asset):
@@ -102,7 +124,7 @@ def asset_markup(module: SceneModule) -> list[str]:
     return lines
 
 
-def scene_section(module: SceneModule) -> list[str]:
+def scene_section(module: ComposableModule) -> list[str]:
     return [
         f'<section class="mo-scene {module.root_class}" data-scene="{module.scene_id}">',
         *asset_markup(module),
@@ -110,15 +132,42 @@ def scene_section(module: SceneModule) -> list[str]:
     ]
 
 
-def scene_registration(module: SceneModule) -> list[str]:
+def composed_props(component: ComponentUse) -> dict[str, JsonValue]:
+    props = dict(component.props)
+    if component.name == CODE_BLOCK_COMPONENT:
+        code = props.get("code")
+        language = props.get("language")
+        props[HIGHLIGHTED_PROP] = highlighted_payload(
+            code if isinstance(code, str) else "", language if isinstance(language, str) else "text"
+        )
+    return props
+
+
+def embedded_json(value: JsonValue) -> str:
+    return escape_embedded(json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":")))
+
+
+def declaration_lines(module: ComposableModule) -> list[str]:
+    if not isinstance(module, SceneModuleV2):
+        return []
+    components: list[JsonValue] = [
+        {"id": component.id, "name": component.name, "props": composed_props(component)}
+        for component in module.components
+    ]
+    libraries: list[JsonValue] = list(module.libraries)
+    return [f"      libraries: {embedded_json(libraries)},", f"      components: {embedded_json(components)},"]
+
+
+def scene_registration(module: ComposableModule) -> list[str]:
     builder = escape_embedded(module.builder).strip("\n")
-    return registration(module.scene_id, builder)
+    return registration(module.scene_id, builder, declaration_lines(module))
 
 
-def registration(scene_id: str, builder: str) -> list[str]:
+def registration(scene_id: str, builder: str, declarations: Sequence[str] = ()) -> list[str]:
     return [
         "    {",
         f"      id: {json.dumps(scene_id)},",
+        *declarations,
         "      build(ctx) {",
         builder,
         "      },",
@@ -155,14 +204,66 @@ def check_assets(assets: Sequence[SceneAssetRef]) -> None:
         raise ComposeError("Available assets must be unique")
 
 
-def choose_runtime(brand: BrandTokens | None, assets: Sequence[SceneAssetRef]) -> RuntimeVersion:
+def uses_libraries(modules: Sequence[ComposableModule]) -> bool:
+    return any(isinstance(module, SceneModuleV2) for module in modules)
+
+
+def choose_runtime(
+    brand: BrandTokens | None, assets: Sequence[SceneAssetRef], modules: Sequence[ComposableModule] = ()
+) -> RuntimeVersion:
+    if uses_libraries(modules):
+        return RuntimeVersion.V1_2
     return RuntimeVersion.V1_1 if brand is not None or assets else RuntimeVersion.V1
+
+
+def library_head_lines(  # noqa: PLR0913
+    storyboard: ComposableStoryboard,
+    tokens: StyleTokens,
+    ordered: Sequence[ComposableModule],
+    sources: LibrarySources,
+    *,
+    branded: bool,
+    template_components: Sequence[str] = (),
+) -> list[str]:
+    version = RuntimeVersion.V1_2
+    libraries = job_libraries(ordered, sources.components)
+    component_names = [
+        *template_components,
+        *(component.name for module in ordered for component in declared_components(module)),
+    ]
+    lines = [
+        "<!doctype html>",
+        f'<html lang="{escape(storyboard.language, quote=True)}">',
+        "<head>",
+        '<meta charset="utf-8">',
+        f"<title>{escape(storyboard.title, quote=False)}</title>",
+        f'<link rel="stylesheet" href="{runtime_url(version, "base.css")}">',
+    ]
+    lines.extend(
+        f'<link rel="stylesheet" href="{item.url}" integrity="{item.integrity}" crossorigin="anonymous">'
+        for item in sources.rules.styles(libraries)
+    )
+    if not branded:
+        lines.extend(tokens_style(tokens))
+    for module in ordered:
+        lines.extend(scene_style(module))
+    lines.append(f'<script src="{runtime_url(version, "motionile.js")}"></script>')
+    lines.extend(
+        f'<script src="{item.url}" integrity="{item.integrity}" crossorigin="anonymous"></script>'
+        for item in sources.rules.scripts(libraries)
+    )
+    lines.extend(
+        f'<script src="{runtime_url(version, script)}"></script>'
+        for script in sources.components.scripts(component_names)
+    )
+    lines.append("</head>")
+    return lines
 
 
 def head_lines(
     storyboard: ComposableStoryboard,
     tokens: StyleTokens,
-    ordered: Sequence[SceneModule],
+    ordered: Sequence[ComposableModule],
     version: RuntimeVersion,
     *,
     branded: bool,
@@ -188,22 +289,34 @@ def head_lines(
     return lines
 
 
-def compose(
-    modules: Sequence[SceneModule],
+def compose(  # noqa: PLR0913
+    modules: Sequence[ComposableModule],
     storyboard: ComposableStoryboard,
     tokens: StyleTokens,
     *,
     brand: BrandTokens | None = None,
     assets: Sequence[SceneAssetRef] = (),
+    sources: LibrarySources | None = None,
 ) -> str:
     indexed = index_modules(modules, storyboard)
     ordered = [indexed[scene.id] for scene in storyboard.scenes]
-    version = choose_runtime(brand, assets)
+    version = choose_runtime(brand, assets, ordered)
     if brand is not None:
         check_reserved_ids(storyboard)
     check_assets(assets)
     leading, trailing = brand_scene_ids(brand)
-    lines = head_lines(storyboard, tokens, ordered, version, branded=brand is not None)
+    if version is RuntimeVersion.V1_2:
+        library_sources = sources if sources is not None else default_library_sources()
+        lines = library_head_lines(
+            storyboard,
+            tokens,
+            ordered,
+            library_sources,
+            branded=brand is not None,
+            template_components=[END_CARD_COMPONENT] if trailing else [],
+        )
+    else:
+        lines = head_lines(storyboard, tokens, ordered, version, branded=brand is not None)
     lines.extend(["<body>", '<main class="mo-stage">'])
     for scene_id in leading:
         lines.extend(brand_section(scene_id))

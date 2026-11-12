@@ -1,0 +1,22 @@
+{
+  "language": "en",
+  "title": "Text components",
+  "scenes": [
+    {
+      "sceneId": "kinetic",
+      "text": "Every great video begins with a single question that matters."
+    },
+    {
+      "sceneId": "typed",
+      "text": "Install it with one command and you are ready to go in seconds."
+    },
+    {
+      "sceneId": "marked",
+      "text": "Caching keeps the hot data close to the processor so reads stay fast."
+    },
+    {
+      "sceneId": "quoted",
+      "text": "As Dijkstra said, simplicity is prerequisite for reliability."
+    }
+  ]
+}

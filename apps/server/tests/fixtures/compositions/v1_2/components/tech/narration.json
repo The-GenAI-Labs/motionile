@@ -1,0 +1,26 @@
+{
+  "language": "en",
+  "title": "Tech components",
+  "scenes": [
+    {
+      "sceneId": "code",
+      "text": "This function takes a name and returns a friendly greeting string."
+    },
+    {
+      "sceneId": "shell",
+      "text": "Check the status, then commit your change with a short message."
+    },
+    {
+      "sceneId": "flow",
+      "text": "A request checks the cache first, and only on a miss queries the database."
+    },
+    {
+      "sceneId": "arch",
+      "text": "Clients talk to one API, which reads from Postgres and Redis."
+    },
+    {
+      "sceneId": "seq",
+      "text": "The browser asks the server, the server checks the database, and replies."
+    }
+  ]
+}

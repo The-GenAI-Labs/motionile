@@ -1,6 +1,7 @@
 import asyncio
 
 from motionile.engine.render.models import ValidationReport
+from motionile.engine.render.runtime import RuntimeVersion
 from motionile.engine.render.sanitize import SanitizeResult, sanitize_composition
 from motionile.modules.media.domain import RenderFailureCode, RenderStage
 from motionile.modules.media.pipeline.context import (
@@ -23,11 +24,14 @@ JSON_CONTENT_TYPE = "application/json"
 def runtime_problem(result: SanitizeResult, options: RenderOptions) -> str | None:
     needs_media = options.brand is not None or bool(options.assets)
     found = result.runtime_version
-    if needs_media and found != options.engine_runtime.value:
+    expected = options.engine_runtime.value
+    if needs_media and found != expected:
         return (
-            f"The render options carry brand tokens or scene media for runtime {options.engine_runtime.value}, "
+            f"The render options carry brand tokens or scene media for runtime {expected}, "
             f"but the composition loads runtime {found or 'none'}."
         )
+    if found == RuntimeVersion.V1_2.value and expected != found:
+        return f"The composition loads runtime {found}, but the render options ask for runtime {expected}."
     return None
 
 

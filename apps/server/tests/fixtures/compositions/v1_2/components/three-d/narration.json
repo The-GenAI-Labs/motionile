@@ -1,0 +1,30 @@
+{
+  "language": "en",
+  "title": "3D components",
+  "scenes": [
+    {
+      "sceneId": "phone",
+      "text": "Here is the app running on a phone, turning slowly so you can see it."
+    },
+    {
+      "sceneId": "laptop",
+      "text": "And the same dashboard works on a laptop screen too."
+    },
+    {
+      "sceneId": "globe",
+      "text": "Requests travel from Mumbai to London and on to New York."
+    },
+    {
+      "sceneId": "word",
+      "text": "That is why the page shows four oh four."
+    },
+    {
+      "sceneId": "stars",
+      "text": "Thousands of small particles drift slowly through space."
+    },
+    {
+      "sceneId": "stack",
+      "text": "Hardware at the bottom, then the operating system, the runtime, and your app on top."
+    }
+  ]
+}

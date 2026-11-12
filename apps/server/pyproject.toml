@@ -31,6 +31,7 @@ dependencies = [
     "psycopg[binary,pool]>=3.3.6",
     "pydantic>=2.14.1",
     "pydantic-settings>=2.15.0",
+    "pygments==2.21.0",
     "pyjwt[crypto]>=2.15.1",
     "pypdf>=6.21.4",
     "python-multipart>=0.0.32",
@@ -210,4 +211,12 @@ name = "safety imports nothing from generation"
 type = "forbidden"
 source_modules = ["motionile.modules.safety"]
 forbidden_modules = ["motionile.modules.generation"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "media-is-independent-of-runtime-assets"
+name = "media imports nothing from runtime_assets"
+type = "forbidden"
+source_modules = ["motionile.modules.media"]
+forbidden_modules = ["motionile.modules.runtime_assets"]
 allow_indirect_imports = true

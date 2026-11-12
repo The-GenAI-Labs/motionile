@@ -7,9 +7,17 @@ from tests.unit.mcp_server.test_tools import READ_CALLS
 
 from motionile.engine.ai.prompts import load_prompt_sources
 from motionile.engine.ai.prompts.canary import CANARY_PREFIX, OutputScanner, shingles_of, words_of
-from motionile.engine.ai.skills import load_library
+from motionile.engine.ai.prompts.loader import load_runtime_reference, runtime_reference_parts
+from motionile.engine.ai.skills import load_library, shipped_system_skills
 from motionile.mcp.prompts import PROMPTS
-from motionile.mcp.resource_catalog import CONTRACT_URI, SCENE_MODULE_SCHEMA_URI, STORYBOARD_SCHEMA_URI, STYLES_URI
+from motionile.mcp.resource_catalog import (
+    CONTRACT_URI,
+    CONTRACT_V1_2_URI,
+    SCENE_MODULE_SCHEMA_URI,
+    SCENE_MODULE_V2_SCHEMA_URI,
+    STORYBOARD_SCHEMA_URI,
+    STYLES_URI,
+)
 from motionile.mcp.scopes import SCOPES
 from motionile.mcp.server import INSTRUCTIONS
 from motionile.mcp.ui.resources import UI_RESOURCES
@@ -26,8 +34,10 @@ async def published_texts() -> list[str]:
             texts.append((await client.get_prompt(prompt.name, arguments)).model_dump_json())
         for uri in (
             CONTRACT_URI,
+            CONTRACT_V1_2_URI,
             STORYBOARD_SCHEMA_URI,
             SCENE_MODULE_SCHEMA_URI,
+            SCENE_MODULE_V2_SCHEMA_URI,
             STYLES_URI,
             "motionile://skills/minimal-dark",
         ):
@@ -64,3 +74,7 @@ async def test_nothing_mcp_publishes_repeats_a_system_prompt_or_skill() -> None:
             assert shared_runs(text, source.body) == set(), source.key
         for skill in skills:
             assert shared_runs(text, skill.body) == set(), skill.slug
+        for system_skill in shipped_system_skills():
+            assert shared_runs(text, system_skill.body) == set(), system_skill.slug
+        for reference in (load_runtime_reference(), runtime_reference_parts()[1]):
+            assert shared_runs(text, reference) == set()

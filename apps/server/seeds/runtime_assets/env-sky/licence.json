@@ -1,0 +1,23 @@
+{
+  "slug": "env-sky",
+  "file": "asset.jpg",
+  "sha256": "ad4299b4efba95b2cc7d30f74d9f540840a6e0c24ce70e7ded2aefa9bd2e1b47",
+  "kind": "environment",
+  "title": "Partly cloudy sky",
+  "description": "A bright midday sky with scattered clouds and no ground: crisp outdoor light and reflections.",
+  "tags": ["environment", "sky", "outdoor", "daylight", "clouds"],
+  "licence": "CC0-1.0",
+  "licenceUrl": "https://polyhaven.com/license",
+  "sourceUrl": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+  "author": "Greg Zaal and Jarod Guest (Poly Haven)",
+  "attributionRequired": false,
+  "retrievedOn": "2026-11-12",
+  "origin": "Poly Haven",
+  "notes": "Poly Haven's tonemapped JPG of the HDRI, downscaled to a 2048 x 1024 equirectangular JPEG.",
+  "sources": [
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/kloofendal_48d_partly_cloudy_puresky.jpg",
+      "md5": "3f2b19fa9c14943b34e5d4f480ba13ba"
+    }
+  ]
+}

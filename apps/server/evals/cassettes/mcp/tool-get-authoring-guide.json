@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"tool-get-authoring-guide","entries":[
-{"request_hash":"a8b66ac09dd1495d056a52f8f2b5deffd617dcd38271db3c09d896993067777b","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":1120,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"3ee1e0679b62dbd74abc11fd4845f78f62428e769d34c786dee44527890984bf","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":1198,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

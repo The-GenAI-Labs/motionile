@@ -17,6 +17,7 @@ from motionile.engine.ai.job_options import (
     WebSearchMode,
 )
 from motionile.engine.ai.ports import SkillLayer
+from motionile.engine.ai.scenes.versions import JobWeight
 from motionile.engine.ai.skills.loader import shipped_format_specs
 from motionile.modules.brand import BrandProfileNotFoundError
 from motionile.modules.generation.charging import (
@@ -172,7 +173,12 @@ def auto_repair_of(options: JobOptions) -> bool:
 
 
 def custom_estimate_for(
-    parameters: ChargingParameters, custom: CustomChargingParameters, options: JobOptions, *, auto_repair: bool
+    parameters: ChargingParameters,
+    custom: CustomChargingParameters,
+    options: JobOptions,
+    *,
+    auto_repair: bool,
+    weight: JobWeight | None = None,
 ) -> int:
     return custom_estimate_credits(
         parameters,
@@ -181,6 +187,7 @@ def custom_estimate_for(
         len(options.aspects),
         options.voice_is_cloned,
         auto_repair=auto_repair,
+        weight=weight,
     )
 
 

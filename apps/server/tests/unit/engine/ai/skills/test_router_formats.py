@@ -73,7 +73,7 @@ async def test_the_format_skill_comes_from_the_video_type_and_not_from_the_model
 
 
 async def test_a_format_slug_the_model_offers_as_a_visual_or_domain_skill_is_dropped() -> None:
-    snapshot = typed(job(), "tutorial-how-to")
+    snapshot = typed(job(hints=["flow-diagram"]), "tutorial-how-to")
     answer = SkillSelection(
         style=choice("minimal-dark"),
         visual=[choice("promo-ad"), choice("flow-diagram")],

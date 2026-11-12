@@ -5,9 +5,14 @@ from uuid import UUID
 from motionile.core.resources import Resources
 from motionile.engine.ai.byom import (
     RUNTIME_VERSION,
+    component_catalog,
     guide_text,
+    library_registry,
+    library_selection_text,
     runtime_contract,
+    runtime_one_two_contract,
     scene_module_schema,
+    scene_module_v2_schema,
     storyboard_schema,
 )
 from motionile.engine.ai.formats import DEFAULT_VIDEO_TYPE, FORMAT_SLUGS, FormatSpec
@@ -24,7 +29,13 @@ from motionile.mcp.models.skills import (
     StyleItem,
     StylePalette,
 )
-from motionile.mcp.resource_catalog import CONTRACT_URI, SCENE_MODULE_SCHEMA_URI, STORYBOARD_SCHEMA_URI
+from motionile.mcp.resource_catalog import (
+    CONTRACT_URI,
+    CONTRACT_V1_2_URI,
+    SCENE_MODULE_SCHEMA_URI,
+    SCENE_MODULE_V2_SCHEMA_URI,
+    STORYBOARD_SCHEMA_URI,
+)
 from motionile.modules.skills import (
     PublicSkillSummaries,
     SkillNotFoundError,
@@ -72,7 +83,18 @@ def engine_authoring_guide() -> AuthoringGuide:
         runtime_contract=runtime_contract(),
         storyboard_schema=dict(storyboard_schema()),
         scene_module_schema=dict(scene_module_schema()),
-        resources=[CONTRACT_URI, STORYBOARD_SCHEMA_URI, SCENE_MODULE_SCHEMA_URI],
+        runtime_one_two_contract=runtime_one_two_contract(),
+        scene_module_v2_schema=dict(scene_module_v2_schema()),
+        library_registry=dict(library_registry()),
+        component_catalog=dict(component_catalog()),
+        library_selection=library_selection_text(),
+        resources=[
+            CONTRACT_URI,
+            CONTRACT_V1_2_URI,
+            STORYBOARD_SCHEMA_URI,
+            SCENE_MODULE_SCHEMA_URI,
+            SCENE_MODULE_V2_SCHEMA_URI,
+        ],
     )
 
 

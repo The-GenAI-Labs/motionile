@@ -1,6 +1,6 @@
 ---
 key: critic.storyboard
-version: 2
+version: 3
 variables:
   - canary
 partials:
@@ -85,7 +85,7 @@ Narration for speech:
 
 Buildability:
 
-- Every scene has a visual brief that an animator can build with HTML text, CSS, inline SVG, the requested media and timeline animation: nothing needing a network and no image other than the requested media.
+- Every scene has a visual brief that an animator can build with HTML text, CSS, inline SVG, the requested media and timeline animation: nothing needing a network and no image other than the requested media. A brief may also hint at a technique such as 3D, an animated chart, an equation, an animated icon, particles or a hand-drawn look; keep such a hint when the rest of the brief still works as a flat composition.
 - The brief says what appears, where, in what order, tied to which spoken term, and what remains at the end. `keyTerms` appear in the narration exactly as written.
 - Every requested aspect has a layout note in every scene, and the notes make sense for the shape (wide, tall, square).
 - On-screen text: at most six lines of at most 120 characters, within the total limits of the context, short and not a transcript.

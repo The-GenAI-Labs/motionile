@@ -30,8 +30,8 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
         "router.skills": ("planner", "safety", "memory", "skills", "isolation"),
         "planner.storyboard": ("planner", "safety", "cost", "memory", "rag", "skills", "isolation", "formats"),
         "critic.storyboard": ("planner", "safety", "cost", "memory", "rag", "skills", "isolation", "formats"),
-        "scene.module": ("scenes", "sync", "safety", "cost", "skills"),
-        "repair.scene": ("scenes", "sync", "safety", "cost", "skills"),
+        "scene.module": ("scenes", "sync", "safety", "cost", "skills", "libraries"),
+        "repair.scene": ("scenes", "sync", "safety", "cost", "skills", "libraries"),
         "review.vision": ("scenes",),
         "skills.scan": ("skills",),
         "memory.extract": ("memory",),
@@ -61,6 +61,7 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
         "brand",
         "media",
         "mcp",
+        "libraries",
     } == KNOWN_SUITES
 
 

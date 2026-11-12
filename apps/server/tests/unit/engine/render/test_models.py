@@ -12,6 +12,7 @@ from motionile.engine.render.models import (
     InsufficientDiskError,
     InvalidCompositionError,
     IssueCode,
+    LibraryUndeclaredError,
     NetworkViolationError,
     OutputCheckError,
     PageError,
@@ -23,6 +24,7 @@ from motionile.engine.render.models import (
     Where,
     issue_from_error,
     make_issue,
+    page_error_for,
 )
 
 
@@ -149,6 +151,16 @@ def test_every_documented_code_is_in_the_catalog() -> None:
         "timeout",
         "page_error",
         "browser_crash",
+        "nondeterministic_loop",
+        "scene_too_heavy",
+        "library_unknown",
+        "library_integrity",
+        "library_undeclared",
+        "webgl_unavailable",
+        "shader_timeout",
+        "canvas_blank",
+        "canvas_static",
+        "canvas_contrast_low",
     }
 
     assert documented == {code.value for code in IssueCode}
@@ -217,3 +229,17 @@ def test_config_defaults_match_the_documented_values() -> None:
 def test_config_rejects_out_of_range_values(overrides: dict[str, int]) -> None:
     with pytest.raises(ValueError, match="must"):
         replace(RenderEngineConfig(), **overrides)
+
+
+def test_a_page_error_from_an_undeclared_library_reports_its_own_code() -> None:
+    error = page_error_for(['library_undeclared: scene "intro" uses ctx.canvas without declaring "canvas2d"'])
+
+    assert isinstance(error, LibraryUndeclaredError)
+    assert issue_from_error(error).code == IssueCode.LIBRARY_UNDECLARED
+
+
+def test_other_page_errors_stay_page_errors() -> None:
+    error = page_error_for(["TypeError: x is undefined"])
+
+    assert type(error) is PageError
+    assert issue_from_error(error).code == IssueCode.PAGE_ERROR

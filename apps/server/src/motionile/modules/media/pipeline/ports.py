@@ -1,6 +1,6 @@
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 from uuid import UUID
@@ -15,6 +15,7 @@ from motionile.engine.render.media import RenderMedia
 from motionile.engine.render.models import Aspect, RenderEngineConfig, ValidationReport
 from motionile.engine.render.runtime import RuntimeVersion
 from motionile.engine.render.thumbnails import PosterFiles
+from motionile.modules.media.runtime_asset_source import RuntimeAssetData
 
 type CancelProbe = Callable[[], Awaitable[bool]]
 type FrameProgress = Callable[[int, int], Awaitable[None]]
@@ -55,6 +56,7 @@ class CaptureJob:
     on_progress: FrameProgress | None = None
     should_cancel: CancelProbe | None = None
     media: RenderMedia | None = None
+    runtime_assets: Mapping[str, RuntimeAssetData] = field(default_factory=dict[str, RuntimeAssetData])
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,7 @@ class BrowserValidation:
     seed: int
     should_cancel: CancelProbe | None = None
     media: RenderMedia | None = None
+    runtime_assets: Mapping[str, RuntimeAssetData] = field(default_factory=dict[str, RuntimeAssetData])
 
 
 class RenderBrowser(Protocol):

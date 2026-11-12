@@ -10,11 +10,15 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from motionile.engine.ai.prompts.render import CANARY_VARIABLE, PromptRenderError, referenced_variables
+from motionile.engine.ai.prompts.runtime_tables import render_runtime_tables
+from motionile.engine.render.library_rules import load_library_rules
+from motionile.engine.render.runtime.components import load_component_catalog
 
 PROMPTS_ROOT = Path(__file__).parent
 SYSTEM_DIRECTORY = PROMPTS_ROOT / "system"
 PARTIALS_DIRECTORY_NAME: Final = "partials"
 RUNTIME_REFERENCE_PATH = PROMPTS_ROOT / "runtime_reference.md"
+RUNTIME_ONE_TWO_HEADING: Final = "## runtime@1.2 reference"
 SOURCE_SUFFIX = ".md"
 SECURITY_PREAMBLE: Final = "security-preamble@1"
 
@@ -251,6 +255,30 @@ def missing_partials(key: str, body: str) -> tuple[str, ...]:
     )
 
 
+def split_runtime_reference(text: str) -> tuple[str, str]:
+    normalized = normalize_body(text)
+    marker = f"\n{RUNTIME_ONE_TWO_HEADING}\n"
+    if normalized.count(marker) != 1:
+        raise PromptSourceError(f"the runtime reference must hold one {RUNTIME_ONE_TWO_HEADING!r} section")
+    base, section = normalized.split(marker)
+    return normalize_body(base), normalize_body(f"{RUNTIME_ONE_TWO_HEADING}\n{section}")
+
+
 @cache
+def runtime_reference_parts() -> tuple[str, str]:
+    return split_runtime_reference(RUNTIME_REFERENCE_PATH.read_text(encoding="utf-8"))
+
+
 def load_runtime_reference() -> str:
-    return normalize_body(RUNTIME_REFERENCE_PATH.read_text(encoding="utf-8"))
+    return runtime_reference_parts()[0]
+
+
+@cache
+def load_runtime_one_two_reference() -> str:
+    base, section = runtime_reference_parts()
+    tables = render_runtime_tables(section, load_library_rules(), load_component_catalog())
+    return normalize_body(f"{base}\n{tables}")
+
+
+def runtime_reference_for(*, runtime_one_two: bool) -> str:
+    return load_runtime_one_two_reference() if runtime_one_two else load_runtime_reference()

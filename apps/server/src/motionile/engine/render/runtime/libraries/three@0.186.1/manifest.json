@@ -1,0 +1,67 @@
+{
+  "name": "three",
+  "version": "0.186.1",
+  "license": "MIT",
+  "licenseUrl": "https://opensource.org/license/mit",
+  "packages": [
+    {
+      "name": "three",
+      "version": "0.186.1",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit",
+      "tarballSha512": "sha512-blFeqb49wRCSGUGj7gtpfnSGHy2lwDk94RhUmS1c/hTby70kvChbWpkJ4Pm1390LqzzvTmzgXKHPEafJwCb8jA=="
+    }
+  ],
+  "files": [
+    {
+      "path": "three.min.js",
+      "source": "libraries/three@0.186.1/vendor/three.min.js",
+      "kind": "script",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 799741,
+      "sha384": "Lxc8cWFf2RL0QgSftIb9ZQUSpBEaYuRUqjizJNWzW2BWId4JVi1YamXJley7HYQ/"
+    }
+  ],
+  "licenseFiles": [
+    {
+      "package": "three",
+      "source": "libraries/three@0.186.1/LICENSE",
+      "sha384": "dZIEXnc8kDiJUEWlKdsN+V7yvZT/HbLEL7IFgYWNSRkA0ErUhU5jIL71XpYCHvDY"
+    }
+  ],
+  "globals": ["THREE", "__THREE__"],
+  "exposedGlobals": ["THREE"],
+  "adapter": "three",
+  "capabilities": ["webgl"],
+  "renderCostWeight": 6,
+  "bannedApis": [
+    "AudioListener",
+    "AudioLoader",
+    "Clock",
+    "CubeTextureLoader",
+    "FileLoader",
+    "ImageBitmapLoader",
+    "ImageLoader",
+    "ObjectLoader",
+    "PositionalAudio",
+    "TextureLoader",
+    "Timer",
+    "VideoTexture",
+    "WebGLRenderer",
+    "load",
+    "loadAsync",
+    "randFloat",
+    "randFloatSpread",
+    "randInt",
+    "seededRandom",
+    "setAnimationLoop",
+    "setDRACOLoader",
+    "setKTX2Loader",
+    "setMeshoptDecoder",
+    "setPixelRatio",
+    "xr"
+  ],
+  "determinismNotes": "ESM-only upstream, bundled here as an IIFE with GLTFLoader, FontLoader, TextGeometry, EffectComposer, RenderPass and OutputPass attached to THREE. The adapter owns the renderer (preserveDrawingBuffer true, pixel ratio 1) and renders after every seek; AnimationMixer time is set with setTime. Clock and Timer read performance.now, EffectComposer.render needs an explicit delta, and the rand helpers use Math.random. glTF is parsed from injected bytes, never loaded from a URL.",
+  "verifiedOn": "2026-11-08",
+  "loadOrder": 80
+}

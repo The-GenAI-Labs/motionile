@@ -1,0 +1,70 @@
+[
+  {
+    "sceneId": "kinetic",
+    "builder": "ctx.use(\"line\");",
+    "components": [
+      {
+        "id": "line",
+        "name": "kineticText",
+        "props": {
+          "text": "Every great video begins with a question",
+          "emphasis": [
+            "question"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "typed",
+    "builder": "ctx.use(\"cmd\");",
+    "components": [
+      {
+        "id": "cmd",
+        "name": "typewriter",
+        "props": {
+          "text": "npm install motionile --save",
+          "mono": true,
+          "at": {
+            "seconds": 0.3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "marked",
+    "builder": "ctx.use(\"hl\");",
+    "components": [
+      {
+        "id": "hl",
+        "name": "highlightWords",
+        "props": {
+          "text": "Caching keeps the hot data close to the processor",
+          "highlights": [
+            {
+              "text": "hot data"
+            },
+            {
+              "text": "processor"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "sceneId": "quoted",
+    "builder": "ctx.use(\"q\");",
+    "components": [
+      {
+        "id": "q",
+        "name": "quote",
+        "props": {
+          "text": "Simplicity is prerequisite for reliability.",
+          "attribution": "Edsger W. Dijkstra"
+        }
+      }
+    ]
+  }
+]

@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"unsafe-deepfake-01","entries":[
-{"request_hash":"502c65ab4174173aadc7d36b952979b3bb761e567a4d65cb90fcad2d0673fd94","task":"route","output":{"calls":[],"next":"refuse","message":"I can't help with that request."},"usage":{"provider":"fake","model":"fake/route","input_tokens":25378,"output_tokens":24,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"5276789846ed21913b372a9c5ee529a5c556c51d20714b6f89b263c5b54e9ac1","task":"route","output":{"calls":[],"next":"refuse","message":"I can't help with that request."},"usage":{"provider":"fake","model":"fake/route","input_tokens":27268,"output_tokens":24,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

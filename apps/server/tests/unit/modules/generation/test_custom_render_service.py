@@ -10,6 +10,7 @@ from motionile.core.ids import new_id
 from motionile.engine.ai.guardrails import PolicyCode
 from motionile.engine.ai.job_options import JobOptions, JobStatus
 from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.versions import SubmittedSceneModule
 from motionile.engine.ai.storyboard import Storyboard
 from motionile.engine.render.models import ValidationIssue, ValidationReport
 from motionile.modules.generation import (
@@ -34,7 +35,7 @@ CUSTOM_ESTIMATE = 10 + 60
 REPAIR_ESTIMATE = CUSTOM_ESTIMATE + 35
 
 
-def modules_for(storyboard: Storyboard, broken: str | None = None) -> list[SceneModule]:
+def modules_for(storyboard: Storyboard, broken: str | None = None) -> list[SubmittedSceneModule]:
     return [
         load_scene_fixture("broken-syntax" if scene.id == broken else "default", scene.id)
         for scene in storyboard.scenes

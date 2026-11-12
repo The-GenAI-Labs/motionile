@@ -8,13 +8,24 @@ from typing import Any, Literal
 
 RUNTIME_VERSION = "v1"
 RUNTIME_V1_1 = "v1.1"
+RUNTIME_V1_2 = "v1.2"
 V1_1_DIRECTORY = "v1_1"
+V1_2_DIRECTORY = "v1_2"
+VERSION_DIRECTORIES: dict[str, str] = {
+    RUNTIME_VERSION: RUNTIME_VERSION,
+    RUNTIME_V1_1: V1_1_DIRECTORY,
+    RUNTIME_V1_2: V1_2_DIRECTORY,
+}
+LIBRARIES_DIRECTORY = "libraries"
+COMPONENTS_DIRECTORY = "components"
+COMPONENT_CATALOG = "catalog.json"
 MANIFEST_NAME = "manifest.json"
 PACKAGE_DIRECTORY = Path(__file__).resolve().parent
 SOURCE_DIRECTORY = PACKAGE_DIRECTORY / RUNTIME_VERSION
 
 CSS = "text/css; charset=utf-8"
 JAVASCRIPT = "text/javascript; charset=utf-8"
+JSON = "application/json; charset=utf-8"
 WOFF2 = "font/woff2"
 PLAIN_TEXT = "text/plain; charset=utf-8"
 MARKDOWN = "text/markdown; charset=utf-8"
@@ -432,6 +443,74 @@ V1_1_COMPONENTS: tuple[dict[str, str], ...] = (
 )
 
 
+V1_2_AUTHORED_FILES: tuple[ServedFile, ...] = (
+    ServedFile("base.css", f"{V1_2_DIRECTORY}/base.css", CSS),
+    ServedFile("motionile.js", f"{V1_2_DIRECTORY}/motionile.js", JAVASCRIPT),
+)
+
+V1_2_SHARED_FILES: tuple[ServedFile, ...] = (
+    ServedFile("fonts/fonts.css", f"{V1_1_DIRECTORY}/fonts/fonts.css", CSS),
+    *(served for font in BRAND_FONTS for served in brand_font_sources(font)),
+)
+
+
+def v1_2_component_files(directory: Path = PACKAGE_DIRECTORY) -> list[ServedFile]:
+    components = directory / V1_2_DIRECTORY / COMPONENTS_DIRECTORY
+    if not components.is_dir():
+        return []
+    prefix = f"{V1_2_DIRECTORY}/{COMPONENTS_DIRECTORY}"
+    served = [
+        ServedFile(f"{COMPONENTS_DIRECTORY}/{script.name}", f"{prefix}/{script.name}", JAVASCRIPT)
+        for script in sorted(components.glob("*.js"))
+    ]
+    if (components / COMPONENT_CATALOG).is_file():
+        served.append(ServedFile(f"{COMPONENTS_DIRECTORY}/{COMPONENT_CATALOG}", f"{prefix}/{COMPONENT_CATALOG}", JSON))
+    return served
+
+
+def v1_2_served_files(directory: Path = PACKAGE_DIRECTORY) -> tuple[ServedFile, ...]:
+    authored = [served for served in V1_2_AUTHORED_FILES if (directory / served.source).is_file()]
+    return (*authored, *V1_2_SHARED_FILES, *v1_2_component_files(directory))
+
+
+def library_manifest_paths(directory: Path = PACKAGE_DIRECTORY) -> list[Path]:
+    return sorted((directory / LIBRARIES_DIRECTORY).glob(f"*@*/{MANIFEST_NAME}"))
+
+
+def library_entries(directory: Path = PACKAGE_DIRECTORY) -> list[dict[str, Any]]:
+    entries: list[dict[str, Any]] = []
+    for path in library_manifest_paths(directory):
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        entries.append(
+            {
+                "name": manifest["name"],
+                "version": manifest["version"],
+                "manifest": path.relative_to(directory).as_posix(),
+                "sha256": sha256_hex(path.read_bytes()),
+            }
+        )
+    return entries
+
+
+def library_components(directory: Path = PACKAGE_DIRECTORY) -> list[dict[str, str]]:
+    known = {component["package"] for component in V1_1_COMPONENTS}
+    components: dict[str, dict[str, str]] = {}
+    for path in library_manifest_paths(directory):
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        for package in manifest["packages"]:
+            name = str(package["name"])
+            if name in known:
+                continue
+            components[name] = {
+                "name": name,
+                "package": name,
+                "version": str(package["version"]),
+                "license": str(package["license"]),
+                "licenseUrl": str(package["licenseUrl"]),
+            }
+    return [components[name] for name in sorted(components)]
+
+
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -501,24 +580,47 @@ def build_manifest_v1_1(directory: Path = PACKAGE_DIRECTORY) -> dict[str, Any]:
     }
 
 
+def build_manifest_v1_2(directory: Path = PACKAGE_DIRECTORY) -> dict[str, Any]:
+    return {
+        "runtime": RUNTIME_V1_2,
+        "components": [*V1_1_COMPONENTS, *library_components(directory)],
+        "libraries": library_entries(directory),
+        "files": file_entries(v1_2_served_files(directory), directory),
+    }
+
+
 def dump(manifest: dict[str, Any]) -> str:
     return json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
 
 
-def write_manifest(directory: Path = SOURCE_DIRECTORY) -> Path:
-    target = directory / MANIFEST_NAME
-    target.write_text(dump(build_manifest(directory)), encoding="utf-8", newline="\n")
+def write_json_if_changed(target: Path, content: dict[str, Any]) -> Path:
+    if target.is_file() and json.loads(target.read_text(encoding="utf-8")) == content:
+        return target
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(dump(content), encoding="utf-8", newline="\n")
     return target
+
+
+def write_manifest(directory: Path = SOURCE_DIRECTORY) -> Path:
+    return write_json_if_changed(directory / MANIFEST_NAME, build_manifest(directory))
 
 
 def write_manifest_v1_1(directory: Path = PACKAGE_DIRECTORY) -> Path:
-    target = directory / V1_1_DIRECTORY / MANIFEST_NAME
-    target.write_text(dump(build_manifest_v1_1(directory)), encoding="utf-8", newline="\n")
-    return target
+    return write_json_if_changed(directory / V1_1_DIRECTORY / MANIFEST_NAME, build_manifest_v1_1(directory))
+
+
+def write_manifest_v1_2(directory: Path = PACKAGE_DIRECTORY) -> Path:
+    return write_json_if_changed(directory / V1_2_DIRECTORY / MANIFEST_NAME, build_manifest_v1_2(directory))
+
+
+def write_runtime_manifests(arguments: Sequence[str]) -> list[Path]:
+    if arguments:
+        return [write_manifest(Path(arguments[0]).resolve())]
+    return [write_manifest(), write_manifest_v1_1(), write_manifest_v1_2()]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
-    written = [write_manifest(Path(arguments[0]).resolve())] if arguments else [write_manifest(), write_manifest_v1_1()]
+    written = write_runtime_manifests(arguments)
     sys.stdout.write("".join(f"{target}\n" for target in written))
     return 0

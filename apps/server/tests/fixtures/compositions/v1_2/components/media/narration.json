@@ -1,0 +1,26 @@
+{
+  "language": "en",
+  "title": "Media components",
+  "brand": {
+    "introMs": 1500,
+    "outroMs": 2500
+  },
+  "media": true,
+  "runtimeAssets": [
+    "icon-check"
+  ],
+  "scenes": [
+    {
+      "sceneId": "lake",
+      "text": "A still lake holds the whole sky when nothing moves."
+    },
+    {
+      "sceneId": "waves",
+      "text": "Waves are just energy passing through the water, frame by frame."
+    },
+    {
+      "sceneId": "done",
+      "text": "And when every check passes, the build is ready to ship."
+    }
+  ]
+}

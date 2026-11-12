@@ -122,6 +122,15 @@ RENDER_WORK_DIRECTORY,owner,no,Parent directory of per-render temporary director
 RENDER_GOLDEN_DIRECTORY,owner,no,Directory of the golden compositions; defaults to /app/golden in the worker image
 RENDER_FFMPEG_PATH,owner,no,ffmpeg executable; defaults to ffmpeg
 RENDER_FFPROBE_PATH,owner,no,ffprobe executable; defaults to ffprobe
+RENDER_MAX_LIBRARIES_PER_SCENE,owner,no,Most registry libraries one scene may declare (gsap not counted); defaults to 3
+RENDER_MAX_LIBRARY_BYTES,owner,no,Most bytes of library files one composition may load; defaults to 6291456
+RENDER_WEBGL_PARALLEL_PAGES,owner,no,Most browser pages capturing a WebGL composition at once; defaults to 2
+RENDER_WEBGL_PAGE_MEMORY_MB,owner,no,Memory budget per WebGL page used to cap parallel pages; defaults to 512
+RENDER_MAX_DRAW_CALLS,owner,no,Three.js draw calls per frame before scene_too_heavy; defaults to 400
+RENDER_MAX_TRIANGLES,owner,no,Three.js triangles per frame before scene_too_heavy; defaults to 1500000
+RENDER_MAX_TEXTURE_BYTES,owner,no,Texture memory per scene before scene_too_heavy; defaults to 268435456
+RENDER_MAX_PIXI_OBJECTS,owner,no,PixiJS display objects per scene before scene_too_heavy; defaults to 20000
+RENDER_MAX_RUNTIME_ASSET_BYTES,owner,no,Total curated Lottie and glTF bytes injected into one render; defaults to 16777216
 VOICES_CONSENT_MATCH_THRESHOLD,owner,no,Minimum similarity from 0.5 to 1 between the consent sentence and its transcript; defaults to 0.85
 VOICES_SAMPLE_MIN_TOTAL_SECONDS,owner,no,Minimum combined voice sample duration in seconds; defaults to 30
 VOICES_SAMPLE_MAX_TOTAL_SECONDS,owner,no,Maximum combined voice sample duration in seconds; defaults to 300

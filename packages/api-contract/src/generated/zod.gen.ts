@@ -371,6 +371,29 @@ export const zBedMusicTrackList = z.object({
 export const zBody = z.string().min(1).max(5000);
 
 /**
+ * Body_admin_runtime_assets_upload_runtime_asset
+ */
+export const zBodyAdminRuntimeAssetsUploadRuntimeAsset = z.object({
+    attributionRequired: z.boolean().optional().default(false),
+    author: z.string().min(1).max(120),
+    description: z.string().min(1).max(500),
+    file: z.string(),
+    kind: z.enum([
+        'lottie',
+        'gltf',
+        'texture',
+        'environment'
+    ]),
+    licence: z.string().min(1).max(120),
+    licenceUrl: z.string().min(9).max(2000),
+    preview: z.string().optional(),
+    slug: z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    sourceUrl: z.string().min(9).max(2000),
+    tags: z.string().max(420).optional(),
+    title: z.string().min(1).max(120)
+});
+
+/**
  * Body_brand_upload_brand_logo
  */
 export const zBodyBrandUploadBrandLogo = z.object({
@@ -626,6 +649,7 @@ export const zChargingParametersView = z.object({
     creditsPerSecond: z.int(),
     extraAspectPercent: z.int(),
     generatedImageCredits: z.int(),
+    libraryWeightPercent: z.int(),
     previewCredits: z.int(),
     webSearchCredits: z.int()
 });
@@ -3596,7 +3620,81 @@ export const zAdminRunPageResponse = z.object({
     nextCursor: z.string().nullish()
 });
 
-export const zRuntimeChoice = z.enum(['1', '1.1']);
+export const zRuntimeAssetAuthor = z.string().min(1).max(120);
+
+export const zRuntimeAssetDescription = z.string().min(1).max(500);
+
+export const zRuntimeAssetKind = z.enum([
+    'lottie',
+    'gltf',
+    'texture',
+    'environment'
+]);
+
+export const zRuntimeAssetLicence = z.string().min(1).max(120);
+
+export const zRuntimeAssetTag = z.string().max(32).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+
+export const zRuntimeAssetTags = z.array(zRuntimeAssetTag).max(12);
+
+export const zRuntimeAssetTitle = z.string().min(1).max(120);
+
+export const zRuntimeAssetUrl = z.string().min(9).max(2000);
+
+/**
+ * RuntimeAssetUpdateRequest
+ */
+export const zRuntimeAssetUpdateRequest = z.object({
+    attributionRequired: z.boolean().nullish(),
+    author: zRuntimeAssetAuthor.nullish(),
+    description: zRuntimeAssetDescription.nullish(),
+    licence: zRuntimeAssetLicence.nullish(),
+    licenceUrl: zRuntimeAssetUrl.nullish(),
+    sourceUrl: zRuntimeAssetUrl.nullish(),
+    tags: zRuntimeAssetTags.nullish(),
+    title: zRuntimeAssetTitle.nullish()
+});
+
+/**
+ * RuntimeAssetView
+ */
+export const zRuntimeAssetView = z.object({
+    attributionRequired: z.boolean(),
+    author: z.string(),
+    contentType: z.string(),
+    createdAt: z.iso.datetime(),
+    createdBy: z.uuid().nullish(),
+    description: z.string(),
+    downloadUrl: z.string(),
+    enabled: z.boolean(),
+    id: z.uuid(),
+    kind: zRuntimeAssetKind,
+    licence: z.string(),
+    licenceUrl: z.string(),
+    metadata: z.record(z.string(), z.unknown()),
+    previewUrl: z.string().nullish(),
+    sha256: z.string(),
+    sizeBytes: z.int(),
+    slug: z.string(),
+    sourceUrl: z.string(),
+    tags: z.array(z.string()),
+    title: z.string(),
+    updatedAt: z.iso.datetime()
+});
+
+/**
+ * RuntimeAssetPage
+ */
+export const zRuntimeAssetPage = z.object({
+    items: z.array(zRuntimeAssetView),
+    nextCursor: z.string().nullish()
+});
+
+export const zRuntimeChoice = z.enum([
+    '1',
+    '1.1',
+    '1.2'
+]);
 
 /**
  * SafetyProvidersView
@@ -6797,6 +6895,8 @@ export const zResetPasswordRequestWritable = z.object({
  */
 export const zRevocationResponseWritable = z.record(z.string(), z.unknown());
 
+export const zRuntimeAssetTagsWritable = z.array(zRuntimeAssetTag).max(12);
+
 export const zScopeListWritable = z.array(zScopeName).min(1).max(12);
 
 export const zTargetSettingsWritable = z.record(z.string(), zJsonValue);
@@ -7806,6 +7906,63 @@ export const zAdminRolesUpdateRolePath = z.object({
  * Successful Response
  */
 export const zAdminRolesUpdateRoleResponse = zRoleResponse;
+
+export const zAdminRuntimeAssetsListRuntimeAssetsQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    kind: zRuntimeAssetKind.nullish(),
+    enabled: z.boolean().nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminRuntimeAssetsListRuntimeAssetsResponse = zRuntimeAssetPage;
+
+export const zAdminRuntimeAssetsUploadRuntimeAssetBody = zBodyAdminRuntimeAssetsUploadRuntimeAsset;
+
+/**
+ * Successful Response
+ */
+export const zAdminRuntimeAssetsUploadRuntimeAssetResponse = zRuntimeAssetView;
+
+export const zAdminRuntimeAssetsGetRuntimeAssetPath = z.object({
+    asset_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminRuntimeAssetsGetRuntimeAssetResponse = zRuntimeAssetView;
+
+export const zAdminRuntimeAssetsUpdateRuntimeAssetBody = zRuntimeAssetUpdateRequest;
+
+export const zAdminRuntimeAssetsUpdateRuntimeAssetPath = z.object({
+    asset_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminRuntimeAssetsUpdateRuntimeAssetResponse = zRuntimeAssetView;
+
+export const zAdminRuntimeAssetsDisableRuntimeAssetPath = z.object({
+    asset_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminRuntimeAssetsDisableRuntimeAssetResponse = zRuntimeAssetView;
+
+export const zAdminRuntimeAssetsEnableRuntimeAssetPath = z.object({
+    asset_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminRuntimeAssetsEnableRuntimeAssetResponse = zRuntimeAssetView;
 
 export const zAdminSafetyListSafetyReviewsQuery = z.object({
     cursor: z.string().max(512).nullish(),

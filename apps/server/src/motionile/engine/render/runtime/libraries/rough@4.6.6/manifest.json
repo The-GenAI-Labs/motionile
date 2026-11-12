@@ -1,0 +1,41 @@
+{
+  "name": "rough",
+  "version": "4.6.6",
+  "license": "MIT",
+  "licenseUrl": "https://opensource.org/license/mit",
+  "packages": [
+    {
+      "name": "roughjs",
+      "version": "4.6.6",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit",
+      "tarballSha512": "sha512-ZUz/69+SYpFN/g/lUlo2FXcIjRkSu3nDarreVdGGndHEBJ6cXPdKguS8JGxwj5HA5xIbVKSmLgr5b3AWxtRfvQ=="
+    }
+  ],
+  "files": [
+    {
+      "path": "rough.js",
+      "source": "libraries/rough@4.6.6/vendor/rough.js",
+      "kind": "script",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 27762,
+      "sha384": "1NLkwxMO2sOqcq7rQkFBhIAUJtbt8ziLxhVKVgKfFGMEU8pF+GEq5LVogviveup6"
+    }
+  ],
+  "licenseFiles": [
+    {
+      "package": "roughjs",
+      "source": "libraries/rough@4.6.6/LICENSE",
+      "sha384": "QZ87aOxxFPPgpOKJaDoWOxJu8ldVZEwC15c2Z9J+P4m3txLfHZuOtBEB2keNHDSk"
+    }
+  ],
+  "globals": ["rough"],
+  "exposedGlobals": ["rough"],
+  "adapter": null,
+  "capabilities": [],
+  "renderCostWeight": 1,
+  "bannedApis": ["newSeed"],
+  "determinismNotes": "Shapes are random unless every call carries a non-zero seed between 1 and 2^31; a seed of 0 falls back to Math.random. Draw-on effects animate stroke dashes through GSAP.",
+  "verifiedOn": "2026-11-08",
+  "loadOrder": 30
+}

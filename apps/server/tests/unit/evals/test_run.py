@@ -97,6 +97,7 @@ def test_the_real_package_registers_every_suite() -> None:
         "cost",
         "formats",
         "isolation",
+        "libraries",
         "mcp",
         "media",
         "memory",

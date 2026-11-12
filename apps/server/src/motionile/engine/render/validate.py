@@ -1,11 +1,12 @@
 import asyncio
 import hashlib
 import io
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
 from PIL import Image
+from pydantic import JsonValue
 
 from motionile.engine.audio.narration_models import NarrationDocument, NarrationScene
 from motionile.engine.render.contrast import contrast_ratio, relative_luminance
@@ -21,7 +22,7 @@ from motionile.engine.render.models import (
     Where,
     make_issue,
 )
-from motionile.engine.render.sandbox import CompositionInfo, PageSpec, load_browser_expression
+from motionile.engine.render.sandbox import CompositionInfo, PageSpec, RuntimeAssetPayload, load_browser_expression
 
 SAMPLE_EDGE_MS = 50
 FRAME_MS = 33
@@ -53,6 +54,10 @@ STYLE_ON = (
     "style.textContent = css; document.head.append(style); }"
 )
 STYLE_OFF = "() => { document.getElementById('__mo_probe_style')?.remove(); }"
+CANVAS_ONLY_STYLE = (
+    "body * { visibility: hidden !important; } canvas[data-mo-adapter] { visibility: visible !important; }"
+)
+CANVAS_BLANK_SPREAD = 4
 
 
 class ValidationPage(Protocol):
@@ -166,10 +171,44 @@ class MediaItem:
 
 
 @dataclass(frozen=True)
+class CanvasItem:
+    index: int
+    selector: str
+    scene: str | None
+    rect: Rect
+    opacity: float
+    visible: bool
+    adapter: str
+    static: bool
+
+    @property
+    def shown(self) -> bool:
+        return self.visible and self.opacity >= VISIBLE_OPACITY and self.rect.area > 0
+
+
+@dataclass(frozen=True)
 class Probe:
     texts: tuple[TextItem, ...]
     important: tuple[ImportantItem, ...]
     media: tuple[MediaItem, ...] = ()
+    canvases: tuple[CanvasItem, ...] = ()
+
+    def scene_canvases(self, scene: str) -> tuple[CanvasItem, ...]:
+        return tuple(item for item in self.canvases if item.shown and item.scene == scene)
+
+
+@dataclass(frozen=True)
+class CanvasSample:
+    time_ms: int
+    digest: bytes
+    blank: bool
+
+
+@dataclass
+class CanvasRecord:
+    samples: list[CanvasSample] = field(default_factory=list[CanvasSample])
+    adapters: set[str] = field(default_factory=set[str])
+    static: bool = True
 
 
 def parse_rect(raw: dict[str, Any]) -> Rect:
@@ -220,11 +259,25 @@ def parse_media_item(raw: dict[str, Any]) -> MediaItem:
     )
 
 
+def parse_canvas_item(raw: dict[str, Any]) -> CanvasItem:
+    return CanvasItem(
+        index=int(raw["index"]),
+        selector=str(raw["selector"]),
+        scene=None if raw.get("scene") is None else str(raw["scene"]),
+        rect=parse_rect(raw["rect"]),
+        opacity=float(raw["opacity"]),
+        visible=bool(raw["visible"]),
+        adapter=str(raw.get("adapter", "")),
+        static=bool(raw.get("static", False)),
+    )
+
+
 def parse_probe(raw: dict[str, Any]) -> Probe:
     return Probe(
         texts=tuple(parse_text_item(item) for item in cast("list[dict[str, Any]]", raw["texts"])),
         important=tuple(parse_important_item(item) for item in cast("list[dict[str, Any]]", raw["important"])),
         media=tuple(parse_media_item(item) for item in cast("list[dict[str, Any]]", raw.get("media", []))),
+        canvases=tuple(parse_canvas_item(item) for item in cast("list[dict[str, Any]]", raw.get("canvases", []))),
     )
 
 
@@ -321,6 +374,58 @@ def analyze_contrast(png: bytes, items: Iterable[TextItem]) -> dict[int, float]:
         if ratio is not None:
             ratios[item.index] = ratio
     return ratios
+
+
+def canvas_region(canvases: Iterable[CanvasItem], width: int, height: int) -> tuple[int, int, int, int] | None:
+    rects = [item.rect for item in canvases]
+    if not rects:
+        return None
+    left = max(0, int(min(rect.x for rect in rects)))
+    top = max(0, int(min(rect.y for rect in rects)))
+    right = min(width, int(max(rect.right for rect in rects)) + 1)
+    bottom = min(height, int(max(rect.bottom for rect in rects)) + 1)
+    if right <= left or bottom <= top:
+        return None
+    return left, top, right, bottom
+
+
+def analyze_canvas(png: bytes, canvases: Sequence[CanvasItem], time_ms: int) -> CanvasSample | None:
+    with Image.open(io.BytesIO(png)) as opened:
+        image = opened.convert("RGB")
+    region = canvas_region(canvases, image.width, image.height)
+    if region is None:
+        return None
+    crop = image.crop(region)
+    extrema = cast("Sequence[tuple[int, int]]", crop.getextrema())
+    blank = all(high - low <= CANVAS_BLANK_SPREAD for low, high in extrema)
+    return CanvasSample(time_ms=time_ms, digest=hashlib.sha256(crop.tobytes()).digest(), blank=blank)
+
+
+def canvas_issues(scene: str, aspect: Aspect, record: CanvasRecord) -> list[ValidationIssue]:
+    samples = record.samples
+    if not samples:
+        return []
+    where = Where(scene=scene, time_ms=samples[len(samples) // 2].time_ms, aspect=aspect.value)
+    adapters: list[JsonValue] = [*sorted(record.adapters)]
+    detail: dict[str, JsonValue] = {"adapters": adapters, "samples": len(samples)}
+    if all(sample.blank for sample in samples):
+        return [
+            make_issue(IssueCode.CANVAS_BLANK, "The scene's canvas stays blank at every sampled time", where, detail)
+        ]
+    if len(samples) > 1 and len({sample.digest for sample in samples}) == 1 and not record.static:
+        return [
+            make_issue(
+                IssueCode.CANVAS_STATIC,
+                "The scene's canvas shows the same picture at the start, middle and end; nothing moves",
+                where,
+                detail,
+            )
+        ]
+    return []
+
+
+def overlaps_canvas(item: TextItem, canvases: Sequence[CanvasItem]) -> bool:
+    return any(item.rect.intersection_area(canvas.rect) > 0 for canvas in canvases)
 
 
 def is_blank(png: bytes) -> bool:
@@ -468,7 +573,7 @@ class SampleContext:
 
 
 def text_item_issues(
-    item: TextItem, context: SampleContext, spec: AspectSpec, contrast: float | None
+    item: TextItem, context: SampleContext, spec: AspectSpec, contrast: float | None, *, over_canvas: bool = False
 ) -> list[ValidationIssue]:
     issues: list[ValidationIssue] = []
     where = context.where(item.selector)
@@ -511,8 +616,10 @@ def text_item_issues(
     if contrast is not None and contrast < required:
         issues.append(
             make_issue(
-                IssueCode.CONTRAST_LOW,
-                f"Text contrast is {contrast:.2f}:1; WCAG AA needs {required}:1",
+                IssueCode.CANVAS_CONTRAST_LOW if over_canvas else IssueCode.CONTRAST_LOW,
+                f"Text contrast over the canvas is {contrast:.2f}:1; WCAG AA needs {required}:1"
+                if over_canvas
+                else f"Text contrast is {contrast:.2f}:1; WCAG AA needs {required}:1",
                 where,
                 {"ratio": round(contrast, 2), "required": required},
             )
@@ -529,8 +636,10 @@ def layout_issues(
 ) -> list[ValidationIssue]:
     issues: list[ValidationIssue] = []
     settled = [item for item in probe.texts if item.shown and item.selector not in moving]
+    canvases = probe.scene_canvases(context.scene)
     for item in settled:
-        issues.extend(text_item_issues(item, context, spec, contrast.get(item.index)))
+        over_canvas = bool(canvases) and overlaps_canvas(item, canvases)
+        issues.extend(text_item_issues(item, context, spec, contrast.get(item.index), over_canvas=over_canvas))
     for position, first in enumerate(settled):
         for second in settled[position + 1 :]:
             if is_ancestor_selector(first.selector, second.selector) or is_ancestor_selector(
@@ -604,8 +713,10 @@ class ValidationRun:
     should_cancel: CancelCheck | None
     script: str
     media: RenderMedia | None = None
+    runtime_assets: Mapping[str, RuntimeAssetPayload] = field(default_factory=dict[str, RuntimeAssetPayload])
     issues: list[ValidationIssue] = field(default_factory=list[ValidationIssue])
     samples: int = 0
+    canvases: dict[str, CanvasRecord] = field(default_factory=dict[str, CanvasRecord])
 
     async def checkpoint(self) -> None:
         if self.should_cancel is not None and await self.should_cancel():
@@ -631,6 +742,25 @@ async def contrast_by_item(
     return await asyncio.to_thread(analyze_contrast, png, candidates)
 
 
+async def sample_canvases(page: ValidationPage, run: ValidationRun, probe: Probe, context: SampleContext) -> None:
+    canvases = probe.scene_canvases(context.scene)
+    if not canvases:
+        return
+    await page.evaluate(STYLE_ON, CANVAS_ONLY_STYLE, what="Isolating the canvas")
+    try:
+        await page.settle_at(context.time_ms)
+        png = await page.screenshot()
+    finally:
+        await page.evaluate(STYLE_OFF, what="Restoring the page after the canvas check")
+    sample = await asyncio.to_thread(analyze_canvas, png, canvases, context.time_ms)
+    if sample is None:
+        return
+    record = run.canvases.setdefault(context.scene, CanvasRecord())
+    record.samples.append(sample)
+    record.adapters.update(item.adapter for item in canvases)
+    record.static = record.static and all(item.static for item in canvases)
+
+
 async def sample_scene(
     page: ValidationPage,
     run: ValidationRun,
@@ -649,6 +779,7 @@ async def sample_scene(
     moving = animating_keys(first, second)
     picture = await page.screenshot() if is_middle else None
     contrast = await contrast_by_item(page, first, moving, context.time_ms)
+    await sample_canvases(page, run, first, context)
     run.samples += 1
     run.issues.extend(layout_issues(first, moving, context, spec, contrast))
     if (
@@ -686,6 +817,9 @@ async def validate_scene(page: ValidationPage, run: ValidationRun, scene: Narrat
     if picture is not None:
         await check_determinism(page, run, scene, aspect, picture)
     await sample_scene(page, run, SampleContext(aspect, scene.id, end), is_middle=False)
+    record = run.canvases.pop(scene.id, None)
+    if record is not None:
+        run.issues.extend(canvas_issues(scene.id, aspect, record))
 
 
 async def validate_aspect(
@@ -696,7 +830,14 @@ async def validate_aspect(
     seed: int,
 ) -> None:
     page = await opener.open_page(
-        PageSpec(html=html, narration=run.narration, aspect=aspect, seed=seed, media=run.media)
+        PageSpec(
+            html=html,
+            narration=run.narration,
+            aspect=aspect,
+            seed=seed,
+            media=run.media,
+            runtime_assets=run.runtime_assets,
+        )
     )
     try:
         contract = contract_issues(page.composition, run.narration, aspect)
@@ -718,6 +859,7 @@ async def validate_composition(  # noqa: PLR0913
     seed: int,
     should_cancel: CancelCheck | None = None,
     media: RenderMedia | None = None,
+    runtime_assets: Mapping[str, RuntimeAssetPayload] | None = None,
 ) -> ValidationReport:
     run = ValidationRun(
         narration=narration,
@@ -725,6 +867,7 @@ async def validate_composition(  # noqa: PLR0913
         should_cancel=should_cancel,
         script=load_browser_expression("layout_probe.js"),
         media=media,
+        runtime_assets=runtime_assets or {},
     )
     for aspect in aspects:
         await run.checkpoint()

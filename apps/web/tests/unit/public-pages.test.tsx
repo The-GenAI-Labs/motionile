@@ -76,7 +76,7 @@ describe("public pages", () => {
     renderWithQuery(<Page />);
 
     expect(screen.getByRole("note", { name: "Draft notice" })).toHaveTextContent(
-      "Draft — pending legal review.",
+      "Draft: pending legal review.",
     );
     expect(screen.getByText("Effective date:")).toBeInTheDocument();
     expect(screen.getByText("Last updated:")).toBeInTheDocument();

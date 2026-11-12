@@ -7,6 +7,7 @@ import {
   buildProductJsonLd,
   buildSoftwareApplicationJsonLd,
   buildVideoObjectJsonLd,
+  buildWebSiteJsonLd,
   type JsonLdDocument,
   serializeJsonLd,
 } from "@/lib/seo/json-ld";
@@ -65,6 +66,10 @@ const typeRules: Record<string, (node: Node) => string[]> = {
     ...(isText(node["name"]) ? [] : ["name is required"]),
     ...(isAbsoluteUrl(node["url"]) ? [] : ["url must be absolute"]),
     ...(isAbsoluteUrl(node["logo"]) ? [] : ["logo must be absolute"]),
+  ],
+  WebSite: (node) => [
+    ...(isText(node["name"]) ? [] : ["name is required"]),
+    ...(isAbsoluteUrl(node["url"]) ? [] : ["url must be absolute"]),
   ],
   SoftwareApplication: (node) => [
     ...(isText(node["name"]) ? [] : ["name is required"]),
@@ -150,6 +155,7 @@ const video = buildVideoObjectJsonLd({
 describe("structured data for every page type", () => {
   it.each<[string, JsonLdDocument]>([
     ["the home page organization", buildOrganizationJsonLd()],
+    ["the home page website", buildWebSiteJsonLd()],
     ["the home page software application", buildSoftwareApplicationJsonLd()],
     [
       "catalog breadcrumbs",

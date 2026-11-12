@@ -6,6 +6,7 @@ import {
   buildOrganizationJsonLd,
   buildSoftwareApplicationJsonLd,
   buildVideoObjectJsonLd,
+  buildWebSiteJsonLd,
   JsonLd,
   serializeJsonLd,
   toIsoDuration,
@@ -53,6 +54,19 @@ describe("builders", () => {
         "https://www.linkedin.com/company/motionile",
         "https://x.com/motionile",
       ],
+    });
+  });
+
+  it("describes the website with its full title as the alternate name", () => {
+    expect(buildWebSiteJsonLd()).toEqual({
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "Motionile",
+      alternateName: "Motionile: AI Animated Explainer Video Generator",
+      url: "https://motionile.test/",
+      description: expect.any(String) as string,
+      inLanguage: "en-IN",
+      publisher: { "@type": "Organization", name: "Motionile", url: "https://motionile.test/" },
     });
   });
 

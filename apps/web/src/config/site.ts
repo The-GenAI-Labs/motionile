@@ -13,10 +13,23 @@ export const brandPalette = {
 
 export const siteConfig = {
   name: "Motionile",
-  title: "Motionile — AI Animated Explainer Videos",
+  title: "Motionile: AI Animated Explainer Video Generator",
   tagline: "Turn any topic into a narrated, animated explainer video.",
   description:
-    "Motionile turns a topic or a question into a short animated explainer video with narration, ready to publish in one click.",
+    "Turn any topic or question into a narrated, animated explainer video in minutes. Edit the storyboard, pick a voice and publish to YouTube, Instagram and more.",
+  keywords: [
+    "AI explainer video generator",
+    "animated explainer video",
+    "AI video maker",
+    "text to video",
+    "narrated explainer videos",
+    "educational video maker",
+    "AI voiceover video",
+    "YouTube Shorts generator",
+    "Instagram Reels maker",
+    "motion graphics generator",
+  ],
+  category: "technology",
   url: env.NEXT_PUBLIC_SITE_URL,
   locale: "en_IN",
   themeColor: brandPalette.background,
@@ -32,6 +45,7 @@ export const siteConfig = {
     linkedin: "https://www.linkedin.com/company/motionile",
     x: "https://x.com/motionile",
   },
+  xHandle: "@motionile",
   legal: {
     entityName: "[Legal entity name]",
     registeredAddress: "[Registered office address]",

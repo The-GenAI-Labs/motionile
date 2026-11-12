@@ -37,13 +37,13 @@ export function SeoPreview({ title, description, path }: SeoPreviewProps) {
       <div className="flex flex-wrap gap-4 text-xs">
         <p className={cn("text-muted-foreground", titleState === "long" && "text-destructive")}>
           Title {title.length}/{SEO_TITLE_TARGET}
-          {titleState === "long" ? " — shorten this title" : ""}
+          {titleState === "long" ? ", shorten this title" : ""}
         </p>
         <p
           className={cn("text-muted-foreground", descriptionState === "long" && "text-destructive")}
         >
           Description {description.length}/{SEO_DESCRIPTION_TARGET}
-          {descriptionState === "long" ? " — shorten this description" : ""}
+          {descriptionState === "long" ? ", shorten this description" : ""}
         </p>
       </div>
     </section>

@@ -20,6 +20,13 @@ export const metadata: Metadata = {
     template: TITLE_TEMPLATE,
   },
   applicationName: siteConfig.name,
+  keywords: [...siteConfig.keywords],
+  category: siteConfig.category,
+  authors: [{ name: siteConfig.name, url: siteConfig.url }],
+  creator: siteConfig.name,
+  publisher: siteConfig.name,
+  formatDetection: { email: false, address: false, telephone: false },
+  appleWebApp: { title: siteConfig.name, statusBarStyle: "black-translucent" },
   ...buildSiteVerification(env),
 };
 

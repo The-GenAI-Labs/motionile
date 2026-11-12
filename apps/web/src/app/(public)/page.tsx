@@ -5,7 +5,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { showcaseCategories } from "@/config/showcase";
 import { siteConfig } from "@/config/site";
-import { buildOrganizationJsonLd, buildSoftwareApplicationJsonLd, JsonLd } from "@/lib/seo/json-ld";
+import {
+  buildOrganizationJsonLd,
+  buildSoftwareApplicationJsonLd,
+  buildWebSiteJsonLd,
+  JsonLd,
+} from "@/lib/seo/json-ld";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 export const metadata: Metadata = buildMetadata({
@@ -38,7 +43,9 @@ const steps = [
 export default function HomePage() {
   return (
     <>
-      <JsonLd data={[buildOrganizationJsonLd(), buildSoftwareApplicationJsonLd()]} />
+      <JsonLd
+        data={[buildOrganizationJsonLd(), buildWebSiteJsonLd(), buildSoftwareApplicationJsonLd()]}
+      />
       <section
         aria-labelledby="hero-title"
         className="mx-auto w-full max-w-6xl px-6 py-24 sm:py-32"

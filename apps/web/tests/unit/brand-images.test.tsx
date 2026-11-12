@@ -1,6 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import AppleIcon, {
+  contentType as appleIconContentType,
+  size as appleIconSize,
+} from "@/app/apple-icon";
 import Icon, { contentType as iconContentType, size as iconSize } from "@/app/icon";
 import OpenGraphImage, { alt, contentType, size } from "@/app/opengraph-image";
 import { BrandMark, loadBrandFonts } from "@/lib/seo/brand-image";
@@ -19,10 +23,12 @@ describe("brand images", () => {
     }
   });
 
-  it("renders the brand mark", () => {
+  it("renders the play button brand mark", () => {
     render(<BrandMark size={64} />);
 
-    expect(screen.getByText("M")).toBeInTheDocument();
+    const mark = screen.getByRole("img", { name: "Motionile logo" });
+    expect(mark).toHaveAttribute("viewBox", "0 0 64 64");
+    expect(mark.querySelector("polygon")).toHaveAttribute("points", "25,19 25,45 46,32");
   });
 
   it("describes the Open Graph image", async () => {
@@ -34,11 +40,19 @@ describe("brand images", () => {
     expect(response.headers.get("content-type")).toBe("image/png");
   });
 
-  it("describes the app icon", async () => {
+  it("describes the apple touch icon", () => {
+    expect(appleIconSize).toEqual({ width: 180, height: 180 });
+    expect(appleIconContentType).toBe("image/png");
+
+    const response = AppleIcon();
+    expect(response.headers.get("content-type")).toBe("image/png");
+  });
+
+  it("describes the app icon", () => {
     expect(iconSize).toEqual({ width: 512, height: 512 });
     expect(iconContentType).toBe("image/png");
 
-    const response = await Icon();
+    const response = Icon();
     expect(response.headers.get("content-type")).toBe("image/png");
   });
 });

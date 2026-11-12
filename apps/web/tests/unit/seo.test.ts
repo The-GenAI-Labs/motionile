@@ -83,12 +83,21 @@ describe("robots", () => {
 describe("root metadata", () => {
   it("defines the title template, default title and metadata base", () => {
     expect(metadata.title).toEqual({
-      default: "Motionile — AI Animated Explainer Videos",
+      default: "Motionile: AI Animated Explainer Video Generator",
       template: "%s · Motionile",
     });
     expect(metadata.metadataBase?.toString()).toBe("https://motionile.test/");
     expect(metadata.alternates?.canonical).toBe("https://motionile.test/");
     expect(metadata.applicationName).toBe("Motionile");
+  });
+
+  it("describes the site for search engines and social cards", () => {
+    expect(metadata.keywords).toContain("AI explainer video generator");
+    expect(metadata.category).toBe("technology");
+    expect(metadata.creator).toBe("Motionile");
+    expect(metadata.publisher).toBe("Motionile");
+    expect(metadata.twitter).toMatchObject({ site: "@motionile", creator: "@motionile" });
+    expect(metadata.formatDetection).toEqual({ email: false, address: false, telephone: false });
   });
 
   it("sets the dark theme color", () => {

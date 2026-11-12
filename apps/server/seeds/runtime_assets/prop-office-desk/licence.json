@@ -1,0 +1,39 @@
+{
+  "slug": "prop-office-desk",
+  "file": "asset.glb",
+  "sha256": "acdf97f6b64df19dfde7c3aedc5a006e0ee8a8bf12de0d13993f0f59b081601d",
+  "kind": "gltf",
+  "title": "Metal office desk",
+  "description": "A grey mid-century metal office desk with two drawer pedestals, for offices, work and business scenes.",
+  "tags": ["prop", "desk", "office", "work", "business"],
+  "licence": "CC0-1.0",
+  "licenceUrl": "https://polyhaven.com/license",
+  "sourceUrl": "https://polyhaven.com/a/metal_office_desk",
+  "author": "Ulan Cabanilla (Poly Haven)",
+  "attributionRequired": false,
+  "retrievedOn": "2026-11-12",
+  "origin": "Poly Haven",
+  "notes": "Poly Haven 1k glTF packed into one GLB with every texture embedded and re-encoded to 512 px JPEG.",
+  "sources": [
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_office_desk/metal_office_desk_1k.gltf",
+      "md5": "723956efef6da35ad41494efa5c3b820"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_office_desk/metal_office_desk_nor_gl_1k.jpg",
+      "md5": "bcf6793df61d9b5f097f2b9518866c45"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_office_desk/metal_office_desk_diff_1k.jpg",
+      "md5": "6a27263c95811fa902ddea6476d610e9"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_office_desk/metal_office_desk_arm_1k.jpg",
+      "md5": "fb76b1e17f07592608d3f144fce4bfce"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/metal_office_desk/metal_office_desk.bin",
+      "md5": "96f258b9a64d36ca011f44de23da7c65"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "slug": "env-studio",
+  "file": "asset.jpg",
+  "sha256": "fb2368a208ba1e415b8d91475d855cefdbb0c8e36db8862ba103112ae3dff871",
+  "kind": "environment",
+  "title": "Soft studio",
+  "description": "A small photo studio with large soft boxes on a white cyclorama: neutral, even lighting and reflections for products and devices.",
+  "tags": ["environment", "studio", "neutral", "soft-light", "product"],
+  "licence": "CC0-1.0",
+  "licenceUrl": "https://polyhaven.com/license",
+  "sourceUrl": "https://polyhaven.com/a/studio_small_09",
+  "author": "Sergej Majboroda (Poly Haven)",
+  "attributionRequired": false,
+  "retrievedOn": "2026-11-12",
+  "origin": "Poly Haven",
+  "notes": "Poly Haven's tonemapped JPG of the HDRI, downscaled to a 2048 x 1024 equirectangular JPEG.",
+  "sources": [
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/studio_small_09.jpg",
+      "md5": "3222d1ca2a516d9d4e772ccfb7ccedf8"
+    }
+  ]
+}

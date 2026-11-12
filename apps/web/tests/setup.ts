@@ -10,6 +10,9 @@ afterEach(() => {
 vi.mock("server-only", () => ({}));
 vi.mock("geist/font/sans", () => ({ GeistSans: { variable: "font-geist-sans" } }));
 vi.mock("geist/font/mono", () => ({ GeistMono: { variable: "font-geist-mono" } }));
+vi.mock("next/font/local", () => ({
+  default: () => ({ variable: "font-instrument-serif", className: "font-instrument-serif" }),
+}));
 
 class TestResizeObserver {
   observe(): void {

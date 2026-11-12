@@ -18,11 +18,20 @@ from motionile.engine.ai.articles.models import (
 from motionile.engine.ai.articles.overlap import longest_overlap, passages_of, remove_overlapping_sentences
 from motionile.engine.ai.articles.placeholder import VIDEO_PLACEHOLDER
 from motionile.engine.ai.articles.sanitize import safe_url
+from motionile.engine.ai.captions.brand import (
+    banned_found,
+    banned_words_of,
+    brand_hashtags,
+    without_banned,
+    without_banned_words,
+)
 from motionile.engine.ai.captions.models import CaptionLimits
 from motionile.engine.ai.claims import drop_sentences_with, duration_numbers, unsupported_numbers
 from motionile.engine.ai.fitting import clean_hashtags, single_line, trim_to_limit
 from motionile.engine.ai.material import PostMaterial, SceneMaterial
 from motionile.engine.ai.rag.overlap import SourcePassage
+from motionile.engine.brand import BrandCopyRules
+from motionile.engine.brand.banned_words import contains_banned
 
 HEADING_CHARS: Final = 80
 LANGUAGE_PATTERN: Final = re.compile(r"^[a-z0-9+#-]+$")
@@ -36,6 +45,7 @@ class ArticleContext:
     material: PostMaterial
     limits: CaptionLimits
     platform: str
+    brand: BrandCopyRules | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,10 +68,17 @@ class Tracker:
     issues: list[ArticleIssue]
     adjustments: list[ArticleAdjustment]
     unsupported: set[str]
+    banned: tuple[str, ...] = ()
 
     def note(self, adjustment: ArticleAdjustment) -> None:
         if adjustment not in self.adjustments:
             self.adjustments.append(adjustment)
+
+    def unbanned(self, text: str) -> str:
+        if not self.banned or not contains_banned(text, self.banned):
+            return text
+        self.note(ArticleAdjustment.BANNED_WORDS_REMOVED)
+        return without_banned(text, self.banned) or without_banned_words(text, self.banned)
 
 
 def clean_markdown(text: str, tracker: Tracker) -> str:
@@ -103,6 +120,9 @@ def scrub(text: str, passages: list[SourcePassage], tracker: Tracker) -> str:
     if passages and longest_overlap(result, passages):
         tracker.note(ArticleAdjustment.SOURCE_TEXT_REMOVED)
         result = remove_overlapping_sentences(result, passages)
+    if tracker.banned and contains_banned(result, tracker.banned):
+        tracker.note(ArticleAdjustment.BANNED_WORDS_REMOVED)
+        result = without_banned(result, tracker.banned)
     return result
 
 
@@ -129,6 +149,8 @@ def built_section(
     if not body and not scene.code_lines:
         tracker.note(ArticleAdjustment.SECTIONS_DROPPED)
         return None
+    if tracker.banned and contains_banned(heading, tracker.banned):
+        heading = tracker.unbanned(heading_for(scene)) or f"Part {scene.position}"
     return BuiltSection(scene.scene_id, heading, body, code_of(scene, written), language)
 
 
@@ -162,9 +184,10 @@ def fit_excerpt(raw: str, context: ArticleContext, tracker: Tracker) -> str:
 
 
 def fit_tags(raw: list[str], context: ArticleContext, tracker: Tracker) -> list[str]:
-    cleaned = [tag.casefold().replace("_", "") for tag in clean_hashtags(raw)]
+    merged = brand_hashtags(raw, context.brand) if context.brand is not None else raw
+    cleaned = [tag.casefold().replace("_", "") for tag in clean_hashtags(merged)]
     cleaned = list(dict.fromkeys(tag for tag in cleaned if tag))
-    if len(cleaned) < len(raw):
+    if len(cleaned) < len(merged):
         tracker.note(ArticleAdjustment.TAGS_CLEANED)
     cap = context.limits.hashtag_cap
     if len(cleaned) > cap:
@@ -181,8 +204,8 @@ def fit_takeaways(
     if kept:
         return kept
     tracker.note(ArticleAdjustment.TAKEAWAYS_FILLED)
-    goals = [single_line(scene.goal) for scene in context.material.spoken_scenes]
-    return goals[:3]
+    goals = [tracker.unbanned(single_line(scene.goal)) for scene in context.material.spoken_scenes]
+    return [goal for goal in goals if goal][:3]
 
 
 def escape_label(text: str) -> str:
@@ -216,9 +239,22 @@ def section_markdown(section: BuiltSection) -> str:
     return "\n\n".join(parts)
 
 
-def compose_markdown(intro: str, sections: list[BuiltSection], takeaways: list[str], sources: str) -> str:
+def call_to_action(brand: BrandCopyRules | None, tracker: Tracker) -> str:
+    card = brand.end_card if brand is not None else None
+    if card is None or not card.enabled or card.cta_text is None or card.url is None:
+        return ""
+    label = escape_label(tracker.unbanned(card.cta_text))
+    link = safe_url(card.url)
+    return f"[{label}]({link_target(link)})" if label and link else ""
+
+
+def compose_markdown(
+    intro: str, sections: list[BuiltSection], takeaways: list[str], sources: str, cta: str = ""
+) -> str:
     parts = [intro, VIDEO_PLACEHOLDER, *(section_markdown(section) for section in sections)]
     parts.append("## Key takeaways\n\n" + "\n".join(f"- {item}" for item in takeaways))
+    if cta:
+        parts.append(cta)
     if sources:
         parts.append("## Sources\n\n" + sources)
     return "\n\n".join(part for part in parts if part) + "\n"
@@ -244,6 +280,13 @@ def find_unsupported(output: ArticleOutput, material: PostMaterial, tracker: Tra
         tracker.issues.append(ArticleIssue(ArticleIssueCode.UNSUPPORTED_NUMBER, ", ".join(sorted(found))))
 
 
+def find_banned_words(output: ArticleOutput, tracker: Tracker) -> None:
+    texts = [*written_texts(output), *(section.heading for section in output.sections), *output.tags]
+    found = banned_found(texts, tracker.banned)
+    if found:
+        tracker.issues.append(ArticleIssue(ArticleIssueCode.BANNED_WORD, ", ".join(found)))
+
+
 def report_unknown_scenes(output: ArticleOutput, material: PostMaterial, tracker: Tracker) -> None:
     known = {scene.scene_id for scene in material.spoken_scenes}
     for section in output.sections:
@@ -257,15 +300,18 @@ def word_count(markdown: str) -> int:
 
 def assemble_article(output: ArticleOutput, context: ArticleContext) -> AssembledArticle:
     material = context.material
-    tracker = Tracker([], [], set())
+    tracker = Tracker([], [], set(), banned_words_of(context.brand))
     report_unknown_scenes(output, material, tracker)
     find_unsupported(output, material, tracker)
+    find_banned_words(output, tracker)
     passages = passages_of(material.cited_sources)
-    title = scrub(fit_title(output.title, context, tracker), [], tracker) or single_line(material.title)
-    excerpt = fit_excerpt(output.excerpt, context, tracker)
+    title = scrub(fit_title(output.title, context, tracker), [], tracker) or tracker.unbanned(
+        single_line(material.title)
+    )
+    excerpt = tracker.unbanned(fit_excerpt(output.excerpt, context, tracker))
     intro_raw = clean_markdown(output.intro, tracker)
     check_overlap("intro", intro_raw, passages, tracker)
-    intro = scrub(intro_raw, passages, tracker) or single_line(material.summary)
+    intro = scrub(intro_raw, passages, tracker) or tracker.unbanned(single_line(material.summary))
     written: dict[str, ArticleSectionOutput] = {}
     for section in output.sections:
         written.setdefault(section.scene_id, section)
@@ -275,7 +321,9 @@ def assemble_article(output: ArticleOutput, context: ArticleContext) -> Assemble
         if (section := built_section(scene, written.get(scene.scene_id), context, tracker)) is not None
     ]
     takeaways = fit_takeaways(output.takeaways, context, tracker, passages)
-    markdown = compose_markdown(intro, built, takeaways, sources_section(material))
+    markdown = compose_markdown(
+        intro, built, takeaways, sources_section(material), call_to_action(context.brand, tracker)
+    )
     draft = ArticleDraft(
         platform=context.platform,
         title=title,

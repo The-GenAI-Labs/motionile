@@ -52,6 +52,19 @@ Both are off unless their public variables are set, and the policy is unchanged 
 
 No Sentry tunnel route, Session Replay or `worker-src` entry is added. `tests/unit/security-headers.test.ts` checks that each origin appears only in these directives and that the DSN key and project never reach the header.
 
+### Stock search previews on the job page (Phase 13)
+
+The storyboard editor on `/jobs/<id>` shows stock search results from Pixabay and Pexels while the user picks a scene photo, and both providers serve their preview images only from their own hosts. The policy adds exactly two origins, only to `img-src` and only in the per-request nonce policy (ADR 0058) of `/jobs/<id>`:
+
+| Directive | Origin                      | When                                                                              |
+| --------- | --------------------------- | --------------------------------------------------------------------------------- |
+| `img-src` | `https://cdn.pixabay.com`   | `allowsStockPreviews(path)` is true, which matches `/jobs/<id>` and no other path |
+| `img-src` | `https://images.pexels.com` | Same                                                                              |
+
+- `STOCK_PREVIEW_ORIGINS` in `security-headers.ts` is added only when `stockPreviews: true`, which only `nonce-csp.ts` sets for that path. The static policy, every other page and every other directive never include them; `tests/unit/stock-preview-csp.test.ts` and `tests/unit/security-headers.test.ts` enforce it.
+- Previews are shown only in the stock picker and never stored. Chosen assets are downloaded server-side, and the video only ever uses Motionile's own copy served from the media origin (ADR 0072).
+- A client-side navigation keeps the policy of the starting document (ADR 0058), so after `/create` → `/jobs/<id>` the previews stay blocked until a reload. The picker listens for `securitypolicyviolation` on those hosts, offers "Reload page", and shows "Preview not available" for an image that fails. Older Pixabay video thumbnails on other hosts are not allowed and show the same fallback.
+
 ## Consequences
 
 - Public pages stay static and cacheable.

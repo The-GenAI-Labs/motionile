@@ -52,7 +52,9 @@ async def test_the_system_block_is_the_rendered_guard_prompt_with_its_canary() -
     active = prompts.prompts["guard.input"]
     assert active.canary in system
     assert "{{" not in system
-    assert system.startswith("# Role")
+    assert system.startswith("# Identity and mission")
+    assert "# Non-negotiable rules" in system
+    assert "# Data handling" in system
 
 
 @pytest.mark.parametrize(("kind", "tag"), KINDS)

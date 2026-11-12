@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { LibraryPlayer } from "@/features/library/components/library-player";
 import { VideoActions } from "@/features/library/components/video-actions";
+import { VideoCredits } from "@/features/library/components/video-credits";
 import { libraryKeys } from "@/features/library/query-keys";
 import { fallbackNotice } from "@/features/library/schemas/library.schema";
 import type { LibraryItem } from "@/features/library/types/library.types";
@@ -69,6 +70,7 @@ export function LibraryItemDialog({ item, onClose }: LibraryItemDialogProps) {
                 be checked. You can revise the video to try again.
               </p>
             )}
+            <VideoCredits item={item} />
             <VideoActions item={item} />
           </>
         )}

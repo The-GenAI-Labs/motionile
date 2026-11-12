@@ -277,6 +277,7 @@ export const publicationFor = (
     creditsCharged: 0,
     creditsReserved: 0,
     dependsOn: [],
+    disclosure: { required: false, applied: true, locked: false, method: "platform_field" },
     hashtags: [],
     reconcileAttempts: 0,
     settings: {},

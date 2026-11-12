@@ -9,12 +9,22 @@ import {
   Trash2Icon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { type Control, type FieldErrors, type UseFormRegister, useWatch } from "react-hook-form";
+import {
+  type Control,
+  Controller,
+  type FieldErrors,
+  type UseFormRegister,
+  useWatch,
+} from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  SceneMediaPanel,
+  type SceneMediaSettings,
+} from "@/features/generation/components/scene-media-panel";
 import {
   onScreenCharacterLimit,
   onScreenCharacters,
@@ -23,7 +33,12 @@ import {
   type StoryboardDraft,
   wordCount,
 } from "@/features/generation/schemas/storyboard.schema";
-import type { Aspect, StoryboardLimits } from "@/features/generation/types/generation.types";
+import type {
+  Aspect,
+  MediaRequest,
+  SceneMedia,
+  StoryboardLimits,
+} from "@/features/generation/types/generation.types";
 
 interface SceneCardProps {
   sceneId: string;
@@ -38,7 +53,19 @@ interface SceneCardProps {
   canRemove: boolean;
   onMove: (from: number, to: number) => void;
   onRemove: (index: number) => void;
+  mediaRequests?: readonly MediaRequest[];
+  currentMedia?: readonly SceneMedia[];
+  mediaSettings?: SceneMediaSettings;
 }
+
+const NO_REQUESTS: readonly MediaRequest[] = [];
+const NO_MEDIA: readonly SceneMedia[] = [];
+const NO_MEDIA_SETTINGS: SceneMediaSettings = {
+  imageCredits: null,
+  generationEnabled: false,
+  stockEnabled: false,
+  uploadsEnabled: false,
+};
 
 function FieldMessage({ id, message }: { id: string; message: string | undefined }) {
   return message === undefined ? null : (
@@ -101,6 +128,9 @@ function renderScene(
     canRemove,
     onMove,
     onRemove,
+    mediaRequests = NO_REQUESTS,
+    currentMedia = NO_MEDIA,
+    mediaSettings = NO_MEDIA_SETTINGS,
   }: SceneCardProps,
   sortable: ReturnType<typeof useSortable>,
 ) {
@@ -244,6 +274,30 @@ function renderScene(
           />
         </div>
       </div>
+      {mediaRequests.length === 0 ? null : (
+        <Controller
+          control={control}
+          name={`scenes.${index}.media`}
+          render={({ field: media }) => (
+            <SceneMediaPanel
+              sceneNumber={number}
+              requests={mediaRequests}
+              selections={media.value}
+              current={currentMedia}
+              settings={mediaSettings}
+              errors={media.value.map((_, position) => sceneErrors?.media?.[position]?.message)}
+              onChange={(requestId, next) => {
+                const exists = media.value.some((item) => item.requestId === requestId);
+                media.onChange(
+                  exists
+                    ? media.value.map((item) => (item.requestId === requestId ? next : item))
+                    : [...media.value, next],
+                );
+              }}
+            />
+          )}
+        />
+      )}
     </li>
   );
 }

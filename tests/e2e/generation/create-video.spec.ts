@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Response, test } from "@playwright/test";
 
 import { signupWithRole } from "../../support/admin.js";
 import { buyPack, FakeRazorpay } from "../../support/billing.js";
@@ -9,6 +9,21 @@ import { VoiceUser } from "../../support/voices.js";
 const GENERATION_TIMEOUT_MS = 480000;
 const QUESTION = "How does a hash map handle collisions?";
 const jobUrl = /\/jobs\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const FLAGS_PATH = "/v1/flags";
+const PUBLISHING_FLAG = "publishing.enabled";
+
+function trackFlagSeenByPage(page: Page, key: string): () => boolean {
+  let latest = false;
+  const record = async (response: Response): Promise<void> => {
+    if (!new URL(response.url()).pathname.endsWith(FLAGS_PATH) || !response.ok()) return;
+    const body = (await response.json()) as { flags: Record<string, boolean> };
+    latest = body.flags[key] === true;
+  };
+  page.on("response", (response) => {
+    void record(response);
+  });
+  return () => latest;
+}
 
 test.beforeEach(async ({ context }) => {
   await configureBrowser(context);
@@ -27,6 +42,7 @@ test("a creator asks a question, reviews the storyboard, approves it and watches
   request,
 }) => {
   test.setTimeout(GENERATION_TIMEOUT_MS + 120000);
+  const publishingSeen = trackFlagSeenByPage(page, PUBLISHING_FLAG);
   await fundedCreator(page, request);
 
   await page.goto("/create");
@@ -59,7 +75,8 @@ test("a creator asks a question, reviews the storyboard, approves it and watches
   await expect(page.getByRole("heading", { name: "Your video" })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Download 16:9 landscape video$/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Revise" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Publish" })).toHaveCount(0);
+  const publish = page.getByRole("link", { name: "Publish" });
+  await expect.poll(async () => (await publish.count()) === (publishingSeen() ? 1 : 0)).toBe(true);
 });
 
 test("a creator without enough credits is sent to buy credits", async ({ page, request }) => {

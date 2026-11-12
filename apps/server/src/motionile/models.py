@@ -13,6 +13,7 @@ from motionile.modules.billing import (
     Subscription,
     WebhookEvent,
 )
+from motionile.modules.brand import BrandFont, BrandProfile
 from motionile.modules.catalog import CatalogSlugHistory, Category, Topic
 from motionile.modules.credits import CreditLedgerEntry, CreditLot, CreditReservation, CreditWallet, UsageRecord
 from motionile.modules.generation import (
@@ -23,6 +24,7 @@ from motionile.modules.generation import (
     JobSkill,
     JobSource,
     Scene,
+    SceneMedia,
     ShareLink,
     Storyboard,
 )
@@ -41,6 +43,7 @@ from motionile.modules.publishing import (
     Publication,
     PublicationTarget,
 )
+from motionile.modules.safety import ModerationEvent, SafetyReview
 from motionile.modules.skills import Skill, SkillEmbedding, SkillFile, SkillVersion
 from motionile.modules.support import ContactMessage
 from motionile.modules.users import User, UserConsent, UserContact, UserPreference
@@ -54,6 +57,8 @@ __all__ = [
     "Asset",
     "AuditLogEntry",
     "BillingCustomer",
+    "BrandFont",
+    "BrandProfile",
     "CatalogSlugHistory",
     "Category",
     "ConnectedAccount",
@@ -79,6 +84,7 @@ __all__ = [
     "McpGrant",
     "McpRefreshToken",
     "Memory",
+    "ModerationEvent",
     "MusicTrack",
     "OAuthIdentity",
     "Order",
@@ -98,7 +104,9 @@ __all__ = [
     "Rendition",
     "Role",
     "RolePermission",
+    "SafetyReview",
     "Scene",
+    "SceneMedia",
     "Session",
     "ShareLink",
     "Skill",

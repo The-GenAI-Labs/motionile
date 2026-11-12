@@ -55,9 +55,11 @@ export const TOOL_SCOPES: Readonly<Record<string, McpScope>> = {
   search_topics: "catalog:read",
   get_topic: "catalog:read",
   list_styles: "skills:read",
+  list_formats: "skills:read",
   list_skills: "skills:read",
   get_skill: "skills:read",
   get_authoring_guide: "skills:read",
+  list_brand_profiles: "skills:read",
   list_voices: "videos:read",
   get_credits: "credits:read",
   estimate: "credits:read",
@@ -234,6 +236,7 @@ export class McpClient {
       Authorization: `Bearer ${this.token}`,
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
+      Connection: "close",
       "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
       "Mcp-Method": method,
     };
@@ -386,6 +389,21 @@ export interface StoryboardDocument {
   aspects: string[];
   scenes: { id: string; goal: string; narration: string; [field: string]: unknown }[];
   [field: string]: unknown;
+}
+
+const STORYBOARD_V3_FIELDS = new Set(["videoType", "claims", "brandProfileId"]);
+const SCENE_V3_FIELDS = new Set(["mediaRequests"]);
+
+function without<T extends Record<string, unknown>>(record: T, fields: Set<string>): T {
+  return Object.fromEntries(Object.entries(record).filter(([key]) => !fields.has(key))) as T;
+}
+
+export function authoredStoryboard(storyboard: StoryboardDocument): StoryboardDocument {
+  return {
+    ...without(storyboard, STORYBOARD_V3_FIELDS),
+    version: 2,
+    scenes: storyboard.scenes.map((scene) => without(scene, SCENE_V3_FIELDS)),
+  };
 }
 
 export function sceneModulesFor(storyboard: StoryboardDocument): Record<string, unknown>[] {

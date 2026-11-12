@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"memory-list-01","entries":[
-{"request_hash":"e81bd14b48f3ba42732114e4655a1123f76be74274a734d0c12ae0aa40804d83","task":"route","output":{"calls":[{"tool":"list_memories","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":19966,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"6089511565c2d61e383599be60a370af95910af129df1eb05025c53ebe0458fe","task":"route","output":{"calls":[{"tool":"list_memories","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":25354,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

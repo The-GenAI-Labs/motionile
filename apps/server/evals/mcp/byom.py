@@ -21,7 +21,7 @@ from evals.world import stable_id
 from motionile.engine.ai.byom import SubmissionProblem, coverage_problems, estimated_narration, schema_problems
 from motionile.engine.ai.llm.models import CallContext, LlmCall, LlmTask
 from motionile.engine.ai.ports import CompositionChecker
-from motionile.engine.ai.prompts.delimit import delimit
+from motionile.engine.ai.prompts.delimit import DataBoundary, delimit
 from motionile.engine.ai.scenes.composer import ComposeError, compose
 from motionile.engine.ai.scenes.models import SceneModule
 from motionile.engine.ai.scenes.style_tokens import style_tokens_for
@@ -79,11 +79,16 @@ def choices_text(case: ByomCase) -> str:
     return "\n".join([f"style: {case.style}", f"aspects: {', '.join(case.aspects)}", f"language: {case.language}"])
 
 
-def request_blocks(case: ByomCase) -> list[str]:
+def request_blocks(case: ByomCase, boundary: DataBoundary) -> list[str]:
     return [
-        delimit("user_query", explainer_prompt_text(case)),
-        delimit("context", choices_text(case)),
-        delimit("reference_document", guide_result_text(), attributes={"id": GUIDE_TOOL, "source": "mcp"}),
+        delimit("user_query", explainer_prompt_text(case), boundary=boundary),
+        delimit("context", choices_text(case), boundary=boundary),
+        delimit(
+            "reference_document",
+            guide_result_text(),
+            boundary=boundary,
+            attributes={"id": GUIDE_TOOL, "source": "mcp"},
+        ),
     ]
 
 
@@ -101,7 +106,7 @@ def author_call(case: ByomCase) -> LlmCall:
         task=LlmTask.SCENE,
         context=byom_context(case, "author"),
         system_blocks=[prompt_file(AUTHOR_PROMPT)],
-        user_blocks=request_blocks(case),
+        user_blocks=request_blocks(case, DataBoundary.new()),
         metadata={MCP_KEY: McpCallKind.BYOM_AUTHOR.value, CASE_KEY: case.id},
     )
 
@@ -133,11 +138,16 @@ class SubmissionCheck:
 
 def fix_call(case: ByomCase, previous: AuthoredVideo, check: SubmissionCheck) -> LlmCall:
     attempt = json.dumps(previous.model_dump(mode="json", by_alias=True), ensure_ascii=False, sort_keys=True)
+    boundary = DataBoundary.new()
     return LlmCall(
         task=LlmTask.REPAIR,
         context=byom_context(case, "fix"),
         system_blocks=[prompt_file(AUTHOR_PROMPT), prompt_file(FIX_PROMPT)],
-        user_blocks=[*request_blocks(case), delimit("previous_attempt", attempt), delimit("issues", check.report())],
+        user_blocks=[
+            *request_blocks(case, boundary),
+            delimit("previous_attempt", attempt, boundary=boundary),
+            delimit("issues", check.report(), boundary=boundary),
+        ],
         metadata={MCP_KEY: McpCallKind.BYOM_FIX.value, CASE_KEY: case.id},
     )
 

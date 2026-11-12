@@ -1,0 +1,59 @@
+{
+  "id": "dd52c0d0-9ec7-11ea-98a3-4b92424b8366",
+  "project_id": 18416,
+  "metadata": "hive-test-correlation-0000000000000000",
+  "status": [
+    {
+      "status": {
+        "code": 200,
+        "message": "SUCCESS"
+      },
+      "response": {
+        "input": {
+          "id": "dd52c0d0-9ec7-11ea-98a3-4b92424b8366",
+          "created_on": "2025-04-24T00:32:11.782Z",
+          "user_id": 6994,
+          "project_id": 18416
+        },
+        "output": {
+          "file": {
+            "fileType": "image",
+            "reasons": [
+              "matched"
+            ],
+            "classifierPrediction": null
+          },
+          "hashes": [
+            {
+              "hashType": "saferhashv0",
+              "matchTypes": [
+                "CSAM"
+              ],
+              "reasons": [
+                "matched"
+              ],
+              "sources": [
+                {
+                  "hashSet": "test",
+                  "matches": [
+                    {
+                      "sourceId": "source-0001",
+                      "matchDistance": 45,
+                      "matchMetadata": null,
+                      "matchTransformations": []
+                    }
+                  ]
+                }
+              ],
+              "classifierPrediction": null,
+              "isLetterboxed": false,
+              "startTimestamp": null,
+              "endTimestamp": null,
+              "frameIndex": null
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

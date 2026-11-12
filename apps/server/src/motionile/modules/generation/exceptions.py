@@ -14,6 +14,7 @@ from motionile.core.errors import (
     ValidationAppError,
 )
 from motionile.engine.ai.byom import SubmissionProblem
+from motionile.engine.ai.formats import FieldIssue
 from motionile.engine.ai.graphs.errors import LLM_FAILURE_MESSAGES
 from motionile.engine.ai.guardrails import PolicyCode, policy_message
 from motionile.engine.ai.llm.models import LlmErrorCode
@@ -169,9 +170,12 @@ PIN_MESSAGES = {
     "pin_not_ready": "One of the pinned skills has no version that passed its checks yet.",
     "pin_duplicate": "A skill is pinned more than once.",
     "pin_system_style": "A built-in style is chosen with the style option, not by pinning.",
+    "pin_system_format": "A built-in video type is chosen with the video type option, not by pinning.",
     "pin_style_limit": "Pin at most one style skill.",
     "pin_visual_limit": "Pin at most three visual skills.",
     "pin_domain_limit": "Pin at most two domain skills.",
+    "pin_format_limit": "Pin at most one format skill.",
+    "pin_format_conflict": "The pinned format skill does not match the chosen video type.",
     "pin_token_budget": "The pinned skills are too long to fit together.",
     "pin_style_conflict": "The chosen style differs from the pinned style skill.",
     "preview_needs_own_skill": "A preview needs one of your own skills.",
@@ -295,4 +299,44 @@ class ShareBlockedError(ConflictError):
         super().__init__(
             "A moderator disabled the public link of this video, so it cannot be shared again until the review "
             "is lifted. Contact support if you think this is a mistake."
+        )
+
+
+class FormatUnavailableError(ValidationAppError):
+    default_code = "format_unavailable"
+    title = "Video type unavailable"
+
+    def __init__(self, video_type: str) -> None:
+        super().__init__(
+            "This video type is not available. Choose another type from the list of video types.",
+            extensions={"videoType": video_type},
+        )
+        self.video_type = video_type
+
+
+def field_error_of(issue: FieldIssue) -> FieldError:
+    return FieldError(field=f"options.{issue.path or 'formatFields'}", message=issue.message, type=issue.code.value)
+
+
+class FormatFieldsInvalidError(ValidationAppError):
+    default_code = "format_fields_invalid"
+    title = "Video type fields invalid"
+
+    def __init__(self, issues: Sequence[FieldIssue]) -> None:
+        super().__init__(
+            "The fields for this video type are missing or do not fit it.",
+            errors=[field_error_of(issue) for issue in issues],
+            extensions={"problemCount": len(issues)},
+        )
+        self.issues = tuple(issues)
+
+
+class FormatDurationNotAllowedError(ValidationAppError):
+    default_code = "format_duration_not_allowed"
+    title = "Duration not allowed for this video type"
+
+    def __init__(self, *, video_type: str, minimum: int, maximum: int) -> None:
+        super().__init__(
+            f"A {video_type} video lasts between {minimum} and {maximum} seconds.",
+            extensions={"videoType": video_type, "minSeconds": minimum, "maxSeconds": maximum},
         )

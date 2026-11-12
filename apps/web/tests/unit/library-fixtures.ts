@@ -10,6 +10,7 @@ export const rendition = (overrides: Partial<Rendition> = {}): Rendition => ({
   durationMs: 42_000,
   status: "ready",
   burnedInSubtitles: false,
+  contentCredentials: { status: "verified", trust: "trusted" },
   url: "https://cdn.motionile.test/media/u/u1/renders/r1/16x9.mp4",
   posterUrl: "https://cdn.motionile.test/media/u/u1/renders/r1/poster-16x9.webp",
   posterJpegUrl: null,

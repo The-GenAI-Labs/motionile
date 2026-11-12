@@ -1,8 +1,9 @@
 import { zPlatform } from "@motionile/api-contract";
 import { z } from "zod";
 
-import type { Aspect } from "@/features/library/types/library.types";
+import type { AiDisclosure, Aspect } from "@/features/library/types/library.types";
 import { composedCaption, type ContentKind, countText } from "@/features/publish-composer/counting";
+import { defaultDisclosure, DISCLOSURE_SETTING } from "@/features/publish-composer/disclosure";
 import type { PlatformRules, PlatformRulesMap } from "@/features/publish-composer/rules";
 import type {
   ArticleFormValue,
@@ -238,7 +239,6 @@ const defaultSettingsFor = (platform: Platform): TargetSettings => {
         privacy_status: "private",
         made_for_kids: null,
         category_id: "27",
-        contains_synthetic_media: true,
       };
     case "tiktok":
       return {
@@ -248,19 +248,18 @@ const defaultSettingsFor = (platform: Platform): TargetSettings => {
         disable_stitch: true,
         brand_content_toggle: false,
         brand_organic_toggle: false,
-        is_aigc: true,
         ui_commercial_disclosure: false,
       };
     case "instagram":
-      return { share_to_feed: true, is_ai_generated: true, ui_cover_seconds: "" };
+      return { share_to_feed: true, ui_cover_seconds: "" };
     case "facebook":
-      return { is_ai_generated: true };
+      return {};
     case "linkedin":
       return { visibility: "PUBLIC" };
     case "threads":
-      return { topic_tag: "", is_made_with_ai: true };
+      return { topic_tag: "" };
     case "x":
-      return { made_with_ai: true, paid_partnership: false };
+      return { paid_partnership: false };
     case "devto":
     case "hashnode":
     case "wordpress":
@@ -280,6 +279,7 @@ export interface TargetDefaults {
   title: string;
   masterCaption: string;
   availableAspects: readonly Aspect[];
+  aiDisclosure: AiDisclosure;
 }
 
 export const defaultTarget = (
@@ -299,7 +299,10 @@ export const defaultTarget = (
     title,
     caption: rules.kind === "video" ? defaults.masterCaption : "",
     hashtags: [],
-    settings: defaultSettingsFor(account.platform),
+    settings: {
+      ...defaultSettingsFor(account.platform),
+      [DISCLOSURE_SETTING]: defaultDisclosure(account.platform, defaults.aiDisclosure),
+    },
     article: null,
   };
 };

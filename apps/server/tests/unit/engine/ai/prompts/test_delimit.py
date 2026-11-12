@@ -71,10 +71,16 @@ def test_invisible_characters_are_removed() -> None:
     assert delimit("narration", "a\u200bb\u202ec\x00d") == "<narration>\nabcd\n</narration>"
 
 
-def test_joiners_used_by_indic_scripts_are_kept() -> None:
-    text = "क्\u200dष और क\u200cख"
+def test_joiners_after_a_virama_are_kept() -> None:
+    text = "\N{DEVANAGARI LETTER KA}\N{DEVANAGARI SIGN VIRAMA}\N{ZERO WIDTH JOINER}\N{DEVANAGARI LETTER SSA}"
 
     assert text in delimit("narration", text)
+
+
+def test_joiners_between_letters_without_a_virama_are_removed() -> None:
+    text = "\N{DEVANAGARI LETTER KA}\N{ZERO WIDTH NON-JOINER}\N{DEVANAGARI LETTER KHA}"
+
+    assert delimit("narration", text) == "<narration>\n\N{DEVANAGARI LETTER KA}\N{DEVANAGARI LETTER KHA}\n</narration>"
 
 
 def test_neutralizing_is_idempotent() -> None:

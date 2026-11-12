@@ -20,7 +20,12 @@ def scripts_of(composition: Composition) -> list[NarrationScript]:
 async def ensure_render(deps: PipelineDependencies, job: JobSnapshot, composition: Composition) -> UUID:
     if job.render_id is not None:
         return job.render_id
-    render_id = await deps.renders.start(job, composition.html, scripts_of(composition))
+    media = composition.media_or_none
+    scripts = scripts_of(composition)
+    if media is None:
+        render_id = await deps.renders.start(job, composition.html, scripts)
+    else:
+        render_id = await deps.renders.start(job, composition.html, scripts, media=media)
     await deps.store.attach_render(job.id, render_id)
     return render_id
 

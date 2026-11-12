@@ -1,0 +1,29 @@
+# 59. Safety module and fail-closed checks
+
+- Status: Accepted
+- Date: 2026-11-06
+- Refines: [ADR 0001](0001-modular-monolith-with-three-entrypoints.md), [ADR 0038](0038-model-provider-http-and-the-uuid-utils-override.md)
+
+## Context
+
+Phase 13 prepares Motionile for public launch. Before it, safety checks were spread over the input guard and output scanner in `engine/ai/guardrails/`, the skill scanner and a few upload validators, and nothing moderated captions, articles, memories, knowledge chunks, contact messages or uploaded images. The owner brief requires moderation on everything that enters or leaves the system, a dedicated prompt-injection classifier, malware and child-safety scanning of uploads and likeness checks, and it requires that **safety checks fail closed in production**: when a check that guards a sensitive path is unavailable, the action is blocked or queued, never allowed. Fake provider mode (`PROVIDERS_MODE=fake`, CI and local) must keep working without any provider.
+
+Two shapes were possible: let each module call its own provider (moderation in `knowledge`, ClamAV in `voices`, and so on), or put every provider behind one module. The first spreads keys, thresholds, logging and the fail-closed rule over a dozen call sites and makes "no module calls a moderation provider directly" impossible to check.
+
+## Decision
+
+- **One owner.** `modules/safety` is the only caller of the moderation, injection, malware, child-safety and likeness providers, and owns `moderation_events` (append-only) and `safety_reviews`. Pure logic (decisions, windowing, normalization, the provider adapters and their fakes) lives in `engine/safety/`, which imports nothing from `modules`. Other modules call the public `SafetyService` interface through the `motionile.modules.safety` package: `check_text`, `check_texts`, `check_image`, `screen_upload`, `excluded_subjects` and `resolve_review`. `users` and `voices` never import `safety`; `safety` imports `users` to suspend accounts.
+- **The pipeline reaches it through a port.** The engine sees only the `ContentSafety` protocol in `engine/safety/types.py` (`check_text(TextSubject)`, `check_image(ImageSubject, data, media_type)`), which `generation` implements with `SafetyService`. The engine never imports `modules`.
+- **Every checker returns, never raises.** Each provider protocol (`Moderator`, `InjectionClassifier`, `MalwareScanner`, `ChildSafetyScanner`) returns an explicit unavailable result (`ModerationScores.unavailable(model)`, `MalwareResult(status="unavailable")`, `ChildSafetyResult.unavailable(...)`) on timeouts, connection errors, quota errors and unexpected responses, so no caller can swallow an exception and continue. Each unavailable result emits `ScannerUnavailable` (dimension `Check`) through `core/metrics.py`, which has its own alarm per check (`docs/runbooks/alarms.md#scanner-unavailable`).
+- **Unavailable becomes block or hold.** With `SAFETY_FAIL_CLOSED=true` (required in production by `Settings.deployment_problems()`), an unavailable check yields `block`, or `review` where the subject table in `docs/safety.md` allows the action to wait, with `reason_code = "safety_unavailable"`. The per-check runtime switch `safety.fail_closed` (`FailClosedSwitches`) may relax a check in staging; in production its validation refuses `child_safety: false` and `malware: false`.
+- **Stable errors.** Callers raise the `AppError` subclasses of the module: `content_blocked` (422), `content_held` (409), `safety_unavailable` (503), `upload_malware_detected` (422) and `image_uploads_unavailable` (503). Prompt injection keeps the existing `policy_prompt_injection` code.
+- **Deterministic fakes.** Every checker has a fake used whenever `PROVIDERS_MODE=fake`, even though `SAFETY_MODERATION_PROVIDER` defaults to `openai`: the fake moderator scores fixed markers, the fake injection classifier scores fixed phrases, the fake malware scanner flags the EICAR test string, and the fake child-safety scanner is keyed by the SHA-256 of fixture bytes. `fake` providers are refused outside fake mode.
+- **Settings and deployment checks.** `SafetySettings` (`SAFETY_*`), `ImagesSettings`, `StockSettings` and `ProvenanceSettings` live in `core/config.py`. Deployed services fail to start without the live moderation provider, `SAFETY_CLAMD_HOST`, and a prompt-injection model directory whose `parity.json` matches the shipped files ([ADR 0062](0062-local-prompt-injection-classifier.md)). A missing child-safety provider is not a startup problem: it disables image uploads instead ([ADR 0065](0065-child-safety-scanning-legal-hold-and-fail-closed-uploads.md)).
+- **Logs without content.** `moderation_events` stores the subject type and ID, the check, provider, model, decision, reason code, top category, category scores, the SHA-256 of the content, latency and request ID. An excerpt of at most 200 characters is kept only for text checks (`moderation`, `injection`, `likeness`), never for images or child-safety events. Application logs carry codes and IDs, never the content.
+
+## Consequences
+
+- "No module calls a moderation provider directly" is checkable with import-linter and `scripts/check_module_boundaries.py`: provider adapters exist only under `engine/safety/` and are constructed only by `modules/safety/factory.py`.
+- An outage of OpenAI moderation, ClamAV or the child-safety provider blocks or holds the actions those checks guard in production. This is intended; the alarms and `docs/runbooks/safety-operations.md` tell the operator what stops and how to recover.
+- Every new upload path or text subject needs a row in the subject table of `docs/safety.md` and a call to `SafetyService`; there is no default-allow path.
+- Added latency on every guarded request (moderation round trip, local classifier, ClamAV scan) is UNVERIFIED until the staging load test measures it.

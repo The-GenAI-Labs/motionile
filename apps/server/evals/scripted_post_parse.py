@@ -2,10 +2,10 @@ import re
 from dataclasses import dataclass, field
 from typing import Final
 
-from evals.scripted_reference import MARKER, block_inner, documents_in, user_text
+from evals.scripted_reference import BOUNDARY, MARKER, block_inner, documents_in, user_text
 from motionile.engine.ai.llm.models import LlmCall
 
-NARRATION_BLOCK: Final = re.compile(r"<narration>\n(?P<body>.*?)\n</narration>", re.DOTALL)
+NARRATION_BLOCK: Final = re.compile(rf"<narration{BOUNDARY}>\n(?P<body>.*?)\n</narration{BOUNDARY}>", re.DOTALL)
 NONE_VALUE: Final = "none"
 
 
@@ -79,4 +79,4 @@ def parse_call(call: LlmCall) -> ParsedCall:
     documents = tuple((item.chunk_id, item.text) for item in documents_in(text))
     instructions = block_inner(text, "revision_instructions") or ""
     markers = tuple(dict.fromkeys(MARKER.findall(instructions) + MARKER.findall(" ".join(t for _, t in documents))))
-    return ParsedCall(context, scenes, documents, instructions, "<issues>" in text, markers)
+    return ParsedCall(context, scenes, documents, instructions, block_inner(text, "issues") is not None, markers)

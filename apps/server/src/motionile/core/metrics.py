@@ -21,6 +21,9 @@ type MetricWriter = Callable[[bytes], None]
 type PropertyValue = str | int | float
 type JobOutcome = Literal["completed", "failed", "cancelled"]
 type FailureKind = Literal["payment", "webhook", "publishing"]
+type SafetyCheckName = Literal["moderation", "injection", "child_safety", "malware", "likeness"]
+type SafetyDecisionName = Literal["allow", "review", "block"]
+type MediaSpendKind = Literal["generated_image", "stock_search", "stock_download"]
 
 
 class MetricUnit(StrEnum):
@@ -176,3 +179,30 @@ def emit_mcp_request(tool: str, outcome: str) -> None:
 
 def emit_queue_depth(queue: str, status: str, count: int) -> None:
     emitter.emit({"Queue": queue, "Status": status}, [MetricValue("QueueDepth", count)])
+
+
+def emit_safety_check(check: SafetyCheckName, decision: SafetyDecisionName, *, latency_ms: float) -> None:
+    emitter.emit(
+        {"Check": check, "Decision": decision},
+        [MetricValue("SafetyChecks", 1), MetricValue("SafetyCheckLatency", latency_ms, MetricUnit.MILLISECONDS)],
+    )
+
+
+def emit_scanner_unavailable(check: SafetyCheckName, provider: str) -> None:
+    emitter.emit({"Check": check}, [MetricValue("ScannerUnavailable", 1)], {"provider": provider})
+
+
+def emit_media_spend(kind: MediaSpendKind, *, provider: str, cost_micros: int) -> None:
+    emitter.emit(
+        {"Kind": kind},
+        [MetricValue("MediaItems", 1), MetricValue("MediaSpendMicros", cost_micros, MetricUnit.NONE)],
+        {"provider": provider},
+    )
+
+
+def emit_malware_signature_age(age_hours: float) -> None:
+    emitter.emit({"Scanner": "clamav"}, [MetricValue("MalwareSignatureAgeHours", age_hours, MetricUnit.NONE)])
+
+
+def emit_signing_certificate_days_left(days_left: float) -> None:
+    emitter.emit({"Signer": "c2pa"}, [MetricValue("SigningCertificateDaysLeft", days_left, MetricUnit.NONE)])

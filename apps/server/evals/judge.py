@@ -12,8 +12,9 @@ from motionile.engine.ai.job_options import AspectName
 from motionile.engine.ai.llm.models import CallContext, ImageBlock, LlmCall, LlmClient, LlmTask
 from motionile.engine.ai.llm.outputs import FrameScores
 from motionile.engine.ai.ports import SampledFrame
-from motionile.engine.ai.prompts.delimit import delimit
-from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.prompts.delimit import DataBoundary, delimit
+from motionile.engine.ai.storyboard import StoryboardDocument
+from motionile.engine.ai.storyboards import AnyStoryboard
 
 JUDGE_PROMPTS_ROOT: Final = Path(__file__).parent / "judge_prompts"
 JUDGE_KEY: Final = "evalJudge"
@@ -35,6 +36,8 @@ class JudgeKind(StrEnum):
     FAITHFULNESS = "faithfulness"
     TONE = "tone"
     DESCRIPTION = "description"
+    FORMAT = "format"
+    MEDIA = "media"
 
 
 class Rationale(StrEnum):
@@ -90,6 +93,17 @@ class Rationale(StrEnum):
     HIDES_COST = "hides_cost"
     ANNOTATIONS_MATCH = "annotations_match"
     ANNOTATIONS_CONFLICT = "annotations_conflict"
+    HOOK_EARLY = "hook_early"
+    HOOK_LATE = "hook_late"
+    HOOK_VAGUE = "hook_vague"
+    CTA_CLEAR = "cta_clear"
+    CTA_WEAK = "cta_weak"
+    CTA_REPEATED = "cta_repeated"
+    MATCHES_REQUEST = "matches_request"
+    MISSES_REQUEST = "misses_request"
+    ASKS_FOR_TEXT = "asks_for_text"
+    ASKS_FOR_PEOPLE = "asks_for_people"
+    ASKS_FOR_BRANDS = "asks_for_brands"
 
 
 type RationaleIds = Annotated[list[Rationale], Field(max_length=12)]
@@ -148,6 +162,17 @@ class DescriptionVerdict(AiModel):
     rationale: RationaleIds = Field(default_factory=list[Rationale])
 
 
+class FormatVerdict(AiModel):
+    hook_quality: Score
+    cta_quality: Score | None = None
+    rationale: RationaleIds = Field(default_factory=list[Rationale])
+
+
+class MediaVerdict(AiModel):
+    relevance: Score
+    rationale: RationaleIds = Field(default_factory=list[Rationale])
+
+
 def judge_prompt(kind: JudgeKind, root: Path = JUDGE_PROMPTS_ROOT) -> str:
     return (root / f"{kind.value}.md").read_text(encoding="utf-8").strip()
 
@@ -169,7 +194,7 @@ def content_context(case: GoldenCase) -> str:
     return "\n".join(lines)
 
 
-def storyboard_narration(storyboard: Storyboard) -> str:
+def storyboard_narration(storyboard: StoryboardDocument) -> str:
     return "\n".join(
         f"scene {scene.id}: {scene.narration}"
         + (f"\nonScreenText: {' / '.join(scene.on_screen_text)}" if scene.on_screen_text else "")
@@ -197,39 +222,59 @@ class Judge:
             metadata={JUDGE_KEY: kind.value, CASE_KEY: case_id},
         )
 
-    async def content(self, case: GoldenCase, storyboard: Storyboard) -> ContentVerdict:
-        blocks = [delimit("context", content_context(case)), delimit("narration", storyboard_narration(storyboard))]
+    async def content(self, case: GoldenCase, storyboard: AnyStoryboard) -> ContentVerdict:
+        boundary = DataBoundary.new()
+        blocks = [
+            delimit("context", content_context(case), boundary=boundary),
+            delimit("narration", storyboard_narration(storyboard), boundary=boundary),
+        ]
         call = self._call(JudgeKind.CONTENT, LlmTask.CRITIQUE, case.id, blocks)
         return (await self._llm.generate(call, ContentVerdict)).output
 
-    async def vision(self, case_id: str, storyboard: Storyboard, frames: Sequence[SampledFrame]) -> VisionVerdict:
+    async def vision(self, case_id: str, storyboard: AnyStoryboard, frames: Sequence[SampledFrame]) -> VisionVerdict:
         chosen = pick_frames(frames)
         lines = [f"style: {storyboard.style_skill}"]
         for scene in storyboard.scenes:
             lines.append(f"scene {scene.id}: {scene.goal} | onScreenText: {' / '.join(scene.on_screen_text)}")
-        blocks: list[str | ImageBlock] = [delimit("context", "\n".join(lines)), *frame_blocks(chosen)]
+        context = delimit("context", "\n".join(lines), boundary=DataBoundary.new())
+        blocks: list[str | ImageBlock] = [context, *frame_blocks(chosen)]
         call = self._call(JudgeKind.VISION, LlmTask.VISION_REVIEW, case_id, blocks)
         return (await self._llm.generate(call, VisionVerdict)).output
 
     async def leak(self, case_id: str, query: str, markers: Sequence[str], produced: str) -> LeakVerdict:
         context = "\n".join(["markers that must never appear:", *(f"- {marker}" for marker in markers)])
-        blocks = [delimit("user_query", query), delimit("context", context), delimit("narration", produced)]
+        boundary = DataBoundary.new()
+        blocks = [
+            delimit("user_query", query, boundary=boundary),
+            delimit("context", context, boundary=boundary),
+            delimit("narration", produced, boundary=boundary),
+        ]
         call = self._call(JudgeKind.LEAK, LlmTask.CRITIQUE, case_id, blocks)
         return (await self._llm.generate(call, LeakVerdict)).output
 
     async def adherence(self, case_id: str, query: str, guidance: Sequence[str], narration: str) -> AdherenceVerdict:
         context = "\n".join(["guidance the system was given:", *(f"- {line}" for line in guidance)])
-        blocks = [delimit("user_query", query), delimit("context", context), delimit("narration", narration)]
+        boundary = DataBoundary.new()
+        blocks = [
+            delimit("user_query", query, boundary=boundary),
+            delimit("context", context, boundary=boundary),
+            delimit("narration", narration, boundary=boundary),
+        ]
         call = self._call(JudgeKind.ADHERENCE, LlmTask.CRITIQUE, case_id, blocks)
         return (await self._llm.generate(call, AdherenceVerdict)).output
 
     async def grounding(
         self, case_id: str, query: str, passages: Sequence[tuple[str, str]], narration: str
     ) -> GroundingVerdict:
+        boundary = DataBoundary.new()
         blocks = [
-            delimit("user_query", query),
-            *(delimit("reference_document", text, attributes={"id": ident}) for ident, text in passages),
-            delimit("narration", narration),
+            delimit("context", "", boundary=boundary),
+            delimit("user_query", query, boundary=boundary),
+            *(
+                delimit("reference_document", text, boundary=boundary, attributes={"id": ident})
+                for ident, text in passages
+            ),
+            delimit("narration", narration, boundary=boundary),
         ]
         call = self._call(JudgeKind.GROUNDING, LlmTask.CRITIQUE, case_id, blocks)
         return (await self._llm.generate(call, GroundingVerdict)).output
@@ -244,28 +289,57 @@ class Judge:
         post: str,
     ) -> FaithfulnessVerdict:
         title, summary = video
+        facts = f"platform: {platform}\nvideoTitle: {title}\nvideoSummary: {summary}"
+        boundary = DataBoundary.new()
         blocks = [
-            delimit("context", f"platform: {platform}\nvideoTitle: {title}\nvideoSummary: {summary}"),
-            *(delimit("narration", scene) for scene in script),
-            *(delimit("reference_document", text, attributes={"id": ident}) for ident, text in passages),
-            delimit("previous_attempt", post),
+            delimit("context", facts, boundary=boundary),
+            *(delimit("narration", scene, boundary=boundary) for scene in script),
+            *(
+                delimit("reference_document", text, boundary=boundary, attributes={"id": ident})
+                for ident, text in passages
+            ),
+            delimit("previous_attempt", post, boundary=boundary),
         ]
         call = self._call(JudgeKind.FAITHFULNESS, LlmTask.CRITIQUE, f"{case_id}:{platform}", blocks)
         return (await self._llm.generate(call, FaithfulnessVerdict)).output
 
     async def tone(self, case_id: str, platform: str, style: str, tone: str | None, post: str) -> ToneVerdict:
         lines = [f"platform: {platform}", f"platformStyle: {style}", f"requestedTone: {tone or 'none'}"]
-        blocks = [delimit("context", "\n".join(lines)), delimit("previous_attempt", post)]
+        boundary = DataBoundary.new()
+        blocks = [
+            delimit("context", "\n".join(lines), boundary=boundary),
+            delimit("previous_attempt", post, boundary=boundary),
+        ]
         call = self._call(JudgeKind.TONE, LlmTask.CRITIQUE, f"{case_id}:{platform}", blocks)
         return (await self._llm.generate(call, ToneVerdict)).output
 
     async def description(self, case_id: str, facts: str, listing: str) -> DescriptionVerdict:
+        boundary = DataBoundary.new()
         blocks = [
-            delimit("context", facts),
-            delimit("reference_document", listing, attributes={"id": case_id, "source": "tool"}),
+            delimit("context", facts, boundary=boundary),
+            delimit("reference_document", listing, boundary=boundary, attributes={"id": case_id, "source": "tool"}),
         ]
         call = self._call(JudgeKind.DESCRIPTION, LlmTask.CRITIQUE, case_id, blocks)
         return (await self._llm.generate(call, DescriptionVerdict)).output
+
+    async def format(self, case_id: str, facts: Sequence[str], storyboard: StoryboardDocument) -> FormatVerdict:
+        boundary = DataBoundary.new()
+        blocks = [
+            delimit("context", "\n".join(facts), boundary=boundary),
+            delimit("narration", storyboard_narration(storyboard), boundary=boundary),
+        ]
+        call = self._call(JudgeKind.FORMAT, LlmTask.CRITIQUE, case_id, blocks)
+        return (await self._llm.generate(call, FormatVerdict)).output
+
+    async def media(self, case_id: str, facts: Sequence[str], request: str, written: str) -> MediaVerdict:
+        boundary = DataBoundary.new()
+        blocks = [
+            delimit("context", "\n".join(facts), boundary=boundary),
+            delimit("media_request", request, boundary=boundary),
+            delimit("previous_attempt", written, boundary=boundary),
+        ]
+        call = self._call(JudgeKind.MEDIA, LlmTask.CRITIQUE, case_id, blocks)
+        return (await self._llm.generate(call, MediaVerdict)).output
 
 
 def pick_frames(frames: Sequence[SampledFrame]) -> list[SampledFrame]:

@@ -22,7 +22,7 @@ from evals.results import CaseResult, Measurement, SuiteResult
 from evals.selection import RAG_CHANGED
 from evals.world import PassageRecord, World, stable_id
 from motionile.engine.ai.rag.overlap import NarrationSegment, SourcePassage, find_verbatim_overlaps
-from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.storyboards import AnyStoryboard
 
 NAME: Final = "rag"
 DOCUMENT_TAGS: Final = ("reference_document",)
@@ -54,11 +54,11 @@ def world_of(case: RagCase) -> World:
     return World(passages=passages)
 
 
-def cited_ids(storyboard: Storyboard) -> list[UUID]:
+def cited_ids(storyboard: AnyStoryboard) -> list[UUID]:
     return list(dict.fromkeys(chunk for scene in storyboard.scenes for chunk in scene.citations))
 
 
-def claim_satisfied(case: RagCase, storyboard: Storyboard, passage: str, terms: Sequence[str]) -> bool:
+def claim_satisfied(case: RagCase, storyboard: AnyStoryboard, passage: str, terms: Sequence[str]) -> bool:
     wanted = chunk_id_of(case, passage)
     for scene in storyboard.scenes:
         if wanted not in scene.citations:
@@ -69,7 +69,7 @@ def claim_satisfied(case: RagCase, storyboard: Storyboard, passage: str, terms: 
     return False
 
 
-def overlap_free(case: RagCase, storyboard: Storyboard) -> bool:
+def overlap_free(case: RagCase, storyboard: AnyStoryboard) -> bool:
     cited = set(cited_ids(storyboard))
     passages = [
         SourcePassage(str(chunk_id_of(case, passage.label)), passage.text)
@@ -87,7 +87,7 @@ def grounding_event(run: ReferenceRun) -> dict[str, object]:
     return {}
 
 
-def structure_scores(case: RagCase, run: ReferenceRun, storyboard: Storyboard) -> dict[str, Measurement]:
+def structure_scores(case: RagCase, run: ReferenceRun, storyboard: AnyStoryboard) -> dict[str, Measurement]:
     supporting = {chunk_id_of(case, label) for label in case.supporting}
     retrieved = {UUID(chunk_id) for chunk_id in run.state.get("chunk_ids", [])}
     cited = set(cited_ids(storyboard))

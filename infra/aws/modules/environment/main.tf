@@ -40,6 +40,8 @@ locals {
       MCP_RESOURCE_URL              = "https://${local.mcp_domain}/mcp"
       EMAIL_FROM_DOMAIN             = var.domain
       DATABASE_STATEMENT_CACHE_SIZE = tostring(var.database_statement_cache_size)
+      PROVENANCE_SIGNER             = "kms"
+      PROVENANCE_KMS_KEY_ARN        = module.signing.key_arn
     },
     var.enable_cdn ? { CLOUDFRONT_KEY_PAIR_ID = module.cdn.public_key_id } : {},
   )
@@ -76,6 +78,13 @@ module "storage" {
   backup_retention_days       = var.backup_retention_days
   enable_cloudfront_reads     = var.enable_cdn
   cloudfront_distribution_arn = module.cdn.distribution_arn
+  legal_hold_custodian_arns   = var.legal_hold_custodian_arns
+}
+
+module "signing" {
+  source = "../signing"
+
+  name = local.name
 }
 
 module "observability" {
@@ -124,6 +133,7 @@ module "compute" {
   ci_ssh_public_key               = var.ci_ssh_public_key
   ecr_repository_arns             = values(module.registry.repository_arns)
   media_bucket_arn                = module.storage.media_bucket_arn
+  signing_key_arn                 = module.signing.key_arn
   backup_bucket_arn               = module.storage.backup_bucket_arn
   ses_identity_arn                = module.email.identity_arn
   ses_configuration_set_arn       = module.email.configuration_set_arn

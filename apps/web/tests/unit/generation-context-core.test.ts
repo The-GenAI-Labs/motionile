@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { generationErrorMessage, pinnedSkillsFailure } from "@/features/generation/errors";
+import { emptyFormatFieldsDraft } from "@/features/generation/schemas/format-fields.schema";
 import {
   buildCreateRequest,
   buildEstimateRequest,
@@ -42,6 +43,11 @@ const form = (overrides: Record<string, unknown> = {}) =>
     webSearch: "auto",
     pinnedSkills: [],
     showSourcesCard: false,
+    videoType: "educational-explainer",
+    fieldsKind: "none",
+    formatFields: emptyFormatFieldsDraft(),
+    brand: "default",
+    media: "auto",
     ...overrides,
   });
 

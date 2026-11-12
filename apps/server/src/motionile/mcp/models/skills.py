@@ -4,7 +4,7 @@ from pydantic import Field, JsonValue
 
 from motionile.mcp.models.common import PageInfo, PageInput, Slug, ToolInput, ToolOutput
 
-type SkillLayer = Literal["style", "visual", "domain"]
+type SkillLayer = Literal["style", "visual", "domain", "format"]
 type SkillOwner = Literal["system", "user"]
 type GuideSection = Literal["all", "guide", "runtime_contract", "storyboard_schema", "scene_module_schema"]
 
@@ -63,6 +63,32 @@ class SkillDocument(ToolOutput):
     version: int | None
     content_kind: Literal["full", "public_summary", "unavailable"]
     content: str | None
+
+
+class ListFormatsInput(ToolInput):
+    pass
+
+
+class FormatItem(ToolOutput):
+    slug: str = Field(description="Pass as options.videoType to create_video and estimate")
+    title: str
+    description: str
+    duration_presets_seconds: list[int] = Field(description="Allowed durations; durationSeconds must stay within them")
+    default_aspects: list[str]
+    fields_kind: str = Field(
+        description="The options.formatFields kind this type needs: none, product, event, data_table or quotes"
+    )
+    promotional: bool = Field(description="States only claims found in the user's input or cited sources")
+    hook_window_ms: int | None
+    single_cta: bool
+    numbered_steps: bool
+    max_media_requests: int
+    is_default: bool
+
+
+class FormatList(ToolOutput):
+    formats: list[FormatItem]
+    default_video_type: str
 
 
 class GetAuthoringGuideInput(ToolInput):

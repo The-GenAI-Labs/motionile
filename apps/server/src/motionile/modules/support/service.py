@@ -57,6 +57,10 @@ type MessageSender = Callable[[AsyncSession, Notification], None]
 type AuditRecorder = Callable[[AsyncSession, AuditEvent, AuditContext | None], Awaitable[object]]
 
 
+class TextScreen(Protocol):
+    async def screen(self, user_id: UUID | None, text: str) -> bool: ...
+
+
 @dataclass(frozen=True, slots=True)
 class ContactOrigin:
     user_id: UUID | None
@@ -77,6 +81,7 @@ class SupportDeps:
     send: MessageSender
     audit: AuditRecorder
     clock: Clock
+    screen: TextScreen
 
 
 def summary_of(row: ContactMessage) -> ContactMessageSummary:
@@ -115,6 +120,7 @@ class ContactService:
     async def submit(
         self, session: AsyncSession, request: ContactCreateRequest, origin: ContactOrigin
     ) -> ContactReceipt:
+        held = await self._deps.screen.screen(origin.user_id, f"{request.subject}\n\n{request.body}")
         row = await self._deps.contacts(session).insert(
             user_id=origin.user_id,
             name=request.name,
@@ -124,6 +130,9 @@ class ContactService:
             ip=origin.ip,
             user_agent=origin.user_agent[:USER_AGENT_LIMIT] if origin.user_agent else None,
         )
+        if held:
+            logger.info("support.message_held", message_id=str(row.id))
+            return ContactReceipt()
         destination = await self._deps.support_address(session)
         if destination:
             self._deps.send(session, notification_for(row, destination))

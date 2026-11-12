@@ -121,7 +121,7 @@ async def test_the_prune_cuts_off_at_ninety_days() -> None:
 
 @pytest.mark.parametrize(
     ("name", "limit", "window"),
-    [("media.session", 60, 60), ("music.write", 20, 3600), ("media.upload", 30, 3600)],
+    [("media.session", 60, 60), ("music.write", 20, 3600), ("media.upload", 20, 3600), ("media.search", 120, 3600)],
 )
 def test_the_media_rate_limit_policies_exist(name: str, limit: int, window: int) -> None:
     [policy] = [policy for policy in DEFAULT_POLICIES if policy.name == name]

@@ -36,6 +36,7 @@ export const config = {
     "/publications/:path*",
     "/publish/:path*",
     "/skills/:path*",
+    "/brand/:path*",
     "/billing/:path*",
     "/settings/:path*",
     "/admin/:path*",

@@ -17,7 +17,10 @@ from motionile.mcp.models.videos import (
     VideoCredits,
     VideoDetail,
     VideoError,
+    VideoHold,
     VideoList,
+    VideoMedia,
+    VideoMediaItem,
     VideoState,
     VideoSummary,
     VideoValidation,
@@ -29,6 +32,7 @@ from motionile.modules.generation import (
     JobNotFoundError,
     JobView,
     ShareCreateRequest,
+    StoryboardNotFoundError,
     generation_service_for,
     share_service_for,
 )
@@ -37,18 +41,58 @@ from motionile.modules.media import RenditionStatus, media_service_for, subtitle
 TITLE_CHARS: Final = 120
 POLL_SECONDS: Final = 10
 APPROVAL_POLL_SECONDS: Final = 30
+HELD_POLL_SECONDS: Final = 60
 MILLISECONDS: Final = 1000.0
 
 
-def title_of(view: JobView) -> str:
-    text = " ".join(view.query.split())
+def title_of(view: JobView, storyboard_title: str | None = None) -> str:
+    text = " ".join((storyboard_title or view.query).split())
     return text[:TITLE_CHARS] or "Untitled video"
 
 
 def poll_after(view: JobView) -> int | None:
     if view.status.is_terminal:
         return None
+    if view.status is JobStatus.HELD:
+        return HELD_POLL_SECONDS
     return APPROVAL_POLL_SECONDS if view.status is JobStatus.AWAITING_APPROVAL else POLL_SECONDS
+
+
+def hold_of(view: JobView) -> VideoHold | None:
+    hold = view.hold
+    if hold is None:
+        return None
+    return VideoHold(
+        reason=hold.reason,
+        held_at=hold.held_at.isoformat(),
+        expires_at=hold.expires_at.isoformat() if hold.expires_at is not None else None,
+    )
+
+
+def media_of(view: JobDetailView) -> VideoMedia | None:
+    summary = view.media_summary
+    if summary is None:
+        return None
+    return VideoMedia(
+        option=summary.option,
+        generated_images_reserved=summary.generated_images_reserved,
+        requested=summary.requested,
+        ready=summary.ready,
+        fallback=summary.fallback,
+        generated=summary.generated,
+        stock=summary.stock,
+        uploaded=summary.uploaded,
+        items=[
+            VideoMediaItem(
+                scene_id=item.scene_id,
+                request_id=item.request_id,
+                role=item.role,
+                status=item.status,
+                source=item.source,
+            )
+            for item in summary.items
+        ],
+    )
 
 
 def validation_of(view: JobDetailView) -> VideoValidation | None:
@@ -101,10 +145,19 @@ class VideosAdapter:
     async def get(self, user_id: UUID, video_id: UUID) -> VideoDetail:
         resources = self._resources
         async with resources.database.transaction() as session:
-            view = await generation_service_for(resources).get(session, user_id, video_id)
+            service = generation_service_for(resources)
+            view = await service.get(session, user_id, video_id)
+            title = await self._storyboard_title(session, user_id, video_id)
             renditions, subtitles = await self._media(session, user_id, view)
             share = await share_service_for(resources).current(session, user_id, video_id)
-        return self._detail(view, renditions, subtitles, share.url if share is not None else None)
+        return self._detail(view, title, renditions, subtitles, share.url if share is not None else None)
+
+    async def _storyboard_title(self, session: AsyncSession, user_id: UUID, video_id: UUID) -> str | None:
+        try:
+            storyboard = await generation_service_for(self._resources).storyboard(session, user_id, video_id)
+        except StoryboardNotFoundError:
+            return None
+        return storyboard.content.title
 
     async def _media(
         self, session: AsyncSession, user_id: UUID, view: JobDetailView
@@ -141,7 +194,12 @@ class VideosAdapter:
         return renditions, subtitles
 
     def _detail(
-        self, view: JobDetailView, renditions: list[Rendition], subtitles: str | None, share: str | None
+        self,
+        view: JobDetailView,
+        title: str | None,
+        renditions: list[Rendition],
+        subtitles: str | None,
+        share: str | None,
     ) -> VideoDetail:
         error = (
             VideoError(code=view.error_code, title=view.error_title, message=view.error_message)
@@ -150,7 +208,7 @@ class VideosAdapter:
         )
         return VideoDetail(
             id=str(view.id),
-            title=title_of(view),
+            title=title_of(view, title),
             status=view.status.value,
             stage=view.current_stage,
             terminal=view.status.is_terminal,
@@ -169,6 +227,12 @@ class VideosAdapter:
             used_sources=[UsedSource(title=item.title, uri=item.uri) for item in view.used_sources],
             used_skills=[UsedSkill(name=item.name, slug=item.slug, version=item.version) for item in view.used_skills],
             poll_after_seconds=poll_after(view),
+            video_type=view.video_type,
+            brand_profile_id=str(view.brand_profile_id) if view.brand_profile_id is not None else None,
+            ai_disclosure=view.ai_disclosure.value if view.ai_disclosure is not None else None,
+            hold=hold_of(view),
+            media=media_of(view),
+            claims=len(view.claims),
             validation=validation_of(view),
         )
 

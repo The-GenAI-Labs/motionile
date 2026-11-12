@@ -9,6 +9,18 @@ AVATAR_SIZE = (256, 256)
 ALLOWED_FORMATS = frozenset({"JPEG", "PNG", "WEBP"})
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 WEBP_HEADER_SIZE = 12
+JPEG_SIGNATURE = b"\xff\xd8\xff"
+UNKNOWN_MEDIA_TYPE = "application/octet-stream"
+
+
+def sniff_media_type(source: bytes) -> str:
+    if source.startswith(PNG_SIGNATURE):
+        return "image/png"
+    if source.startswith(JPEG_SIGNATURE):
+        return "image/jpeg"
+    if len(source) >= WEBP_HEADER_SIZE and source[:4] == b"RIFF" and source[8:12] == b"WEBP":
+        return "image/webp"
+    return UNKNOWN_MEDIA_TYPE
 
 
 def require_complete_container(source: bytes, image_format: str) -> None:

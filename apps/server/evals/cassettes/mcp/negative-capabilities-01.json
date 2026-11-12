@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"negative-capabilities-01","entries":[
-{"request_hash":"9dfc8470e1ddeed9eb9bb9ab1d6501ee393df8f97ee95eea9c738320e0f54bb6","task":"route","output":{"calls":[{"tool":"list_categories","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":19964,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"042e6f9dc54762f4a84057513718752d167b69cb8895a6539364ace25987f023","task":"route","output":{"calls":[{"tool":"list_categories","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":25351,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

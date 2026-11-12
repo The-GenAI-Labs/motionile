@@ -5,10 +5,11 @@ from fastapi import APIRouter, Depends, Path, Request
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
-from motionile.core.dependencies import DatabaseDep, RedisStoreDep, SettingsDep
+from motionile.core.dependencies import DatabaseDep, RedisStoreDep, ResourcesDep, SettingsDep
 from motionile.core.errors import UnauthorizedError, problem_responses
 from motionile.core.ratelimit.limiter import rate_limit
 from motionile.core.security.rbac import Principal
+from motionile.engine.safety import SubjectType
 from motionile.modules.access import RenderTestbedDep, resolve_access
 from motionile.modules.audit import context_from_request
 from motionile.modules.auth import enforce_csrf
@@ -35,6 +36,7 @@ from motionile.modules.media.render_bed_upload import read_bed_upload
 from motionile.modules.media.render_options import RenderOptionsRequest, SynthesizeRequest
 from motionile.modules.media.render_stream import StreamGuards, stream_render_events
 from motionile.modules.media.schemas import RenderView
+from motionile.modules.media.upload_screening import screen_media_upload
 from motionile.modules.media.voice_lookup import resolve_render_options
 
 testbed_router = APIRouter(
@@ -168,9 +170,13 @@ async def create_testbed_render(  # noqa: PLR0913, PLR0917
     service: MediaServiceDep,
     voices: VoiceLookupDep,
     settings: SettingsDep,
+    resources: ResourcesDep,
 ) -> RenderView:
     user_id = bed_user_id(principal)
     upload = await read_bed_upload(request)
+    await screen_media_upload(resources, user_id, SubjectType.RENDER_UPLOAD, upload.composition.encode("utf-8"))
+    for data in upload.audio.values():
+        await screen_media_upload(resources, user_id, SubjectType.RENDER_UPLOAD, data)
     async with database.transaction() as session:
         resolved = await resolve_render_options(
             session, user_id, upload.options, voices, default_fps=settings.render.fps

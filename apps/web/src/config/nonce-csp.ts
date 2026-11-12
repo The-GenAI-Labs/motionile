@@ -15,6 +15,7 @@ export const NONCE_CSP_ROUTE_PREFIXES = [
   "/publications",
   "/publish",
   "/skills",
+  "/brand",
   "/settings",
   "/billing",
   "/confirm",
@@ -22,6 +23,10 @@ export const NONCE_CSP_ROUTE_PREFIXES = [
 ] as const;
 
 const NONCE_BYTES = 16;
+
+const STOCK_PREVIEW_PATH = /^\/jobs\/[^/]+$/;
+
+export const allowsStockPreviews = (path: string): boolean => STOCK_PREVIEW_PATH.test(path);
 
 export const usesNonceCsp = (path: string): boolean =>
   NONCE_CSP_ROUTE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
@@ -43,7 +48,10 @@ export const continueWithRequestHeaders = (path: string, requestHeaders: Headers
   if (!usesNonceCsp(path)) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
-  const policy = nonceContentSecurityPolicy(requestSecurityOptions(), createCspNonce());
+  const policy = nonceContentSecurityPolicy(
+    { ...requestSecurityOptions(), stockPreviews: allowsStockPreviews(path) },
+    createCspNonce(),
+  );
   requestHeaders.set(CONTENT_SECURITY_POLICY_HEADER, policy);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(CONTENT_SECURITY_POLICY_HEADER, policy);

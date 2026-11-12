@@ -21,7 +21,7 @@ from motionile.modules.generation.job_events import JobEvents
 from motionile.modules.generation.library_service import LibraryService
 from motionile.modules.generation.service import GenerationService
 from motionile.modules.generation.share_service import ShareService
-from motionile.modules.media import media_service_for
+from motionile.modules.media import media_service_for, scene_media_service_for
 
 INTERNAL_HEADER: Final = "X-Motionile-Internal"
 
@@ -43,7 +43,7 @@ def get_generation_service(resources: ResourcesDep) -> GenerationService:
 
 
 def get_library_service(resources: ResourcesDep) -> LibraryService:
-    return LibraryService(media_service_for(resources))
+    return LibraryService(media_service_for(resources), scene_media_service_for(resources))
 
 
 def get_share_service(resources: ResourcesDep) -> ShareService:

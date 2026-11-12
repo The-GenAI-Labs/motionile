@@ -92,6 +92,25 @@ describe("system skills table", () => {
     expect(within(table).getByText("Embedding stale")).toBeInTheDocument();
   });
 
+  it("labels the layers and marks format skills", async () => {
+    api.listSystemSkills.mockResolvedValue({
+      items: [skill(), skill({ slug: "product-demo", name: "Product demo", layer: "format" })],
+      nextCursor: null,
+    });
+    renderWithQuery(withNuqs(<SkillsOverview />));
+
+    const table = await screen.findByRole("table", { name: "System skills" });
+    expect(
+      within(within(table).getByRole("row", { name: /Product demo/ })).getByText("Format"),
+    ).toBeInTheDocument();
+    expect(
+      within(within(table).getByRole("row", { name: /Flow diagram/ })).getByText("Visual"),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Layer")).getByRole("option", { name: "Format" }),
+    ).toHaveValue("format");
+  });
+
   it("filters by the layer in the url", async () => {
     api.listSystemSkills.mockResolvedValue({ items: [], nextCursor: null });
     renderWithQuery(withNuqs(<SkillsOverview />, "?layer=style"));
@@ -158,6 +177,18 @@ describe("system skill detail", () => {
     expect(within(history).getByText("v3 (current)")).toBeInTheDocument();
     expect(within(history).getByText("fedcba987654")).toBeInTheDocument();
     expect(screen.getByText(/System skill text is never returned/)).toBeInTheDocument();
+  });
+
+  it("explains that format skills are chosen from the video type", async () => {
+    api.getSystemSkill.mockResolvedValue(detail({ layer: "format", name: "Product demo" }));
+    renderWithQuery(<SkillDetail slug="product-demo" />);
+
+    expect(await screen.findByText("Format")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Format skills define a video type. They are chosen from the video type of each job, never by the router.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("links every version to the review of its public summary", async () => {

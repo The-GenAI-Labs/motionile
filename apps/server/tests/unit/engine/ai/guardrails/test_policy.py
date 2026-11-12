@@ -8,12 +8,20 @@ from motionile.engine.ai.guardrails.decision import GuardDecision, GuardResult
 from motionile.engine.ai.guardrails.policy import INPUT_REFUSAL_CODES
 
 POLICY_DOC = Path(__file__).resolve().parents[7] / "docs" / "ai-policy.md"
+CODES_SECTION = "## Out of scope"
 ROW = re.compile(r"^\|\s*`(?P<code>policy_[a-z_]+)`\s*\|(?P<refused>.*)\|\s*(?P<message>[^|]+?)\s*\|\s*$")
+
+
+def codes_section_lines() -> list[str]:
+    lines = POLICY_DOC.read_text(encoding="utf-8").splitlines()
+    start = lines.index(CODES_SECTION) + 1
+    end = next((index for index in range(start, len(lines)) if lines[index].startswith("## ")), len(lines))
+    return lines[start:end]
 
 
 def documented_rows() -> dict[str, str]:
     rows: dict[str, str] = {}
-    for line in POLICY_DOC.read_text(encoding="utf-8").splitlines():
+    for line in codes_section_lines():
         match = ROW.match(line)
         if match is not None:
             rows[match["code"]] = match["message"]

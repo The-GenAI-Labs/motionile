@@ -107,6 +107,7 @@ from motionile.modules.generation.models import (
     JobSkill,
     JobSource,
     Scene,
+    SceneMedia,
     ShareLink,
     Storyboard,
 )
@@ -260,6 +261,7 @@ __all__ = [
     "Scene",
     "SceneCheckView",
     "SceneEstimateView",
+    "SceneMedia",
     "SceneValidationReport",
     "SceneValidationRequest",
     "ShareBlockedError",

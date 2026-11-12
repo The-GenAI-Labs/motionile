@@ -1,4 +1,5 @@
 import json
+import math
 
 from httpx import AsyncClient
 from tests.integration.skills.support import ADMIN, SkillsApi
@@ -9,6 +10,7 @@ from motionile.engine.ai.skills.loader import load_library
 LIBRARY = load_library()
 LIBRARY_SIZE = len(LIBRARY)
 MIN_LINE_LENGTH = 30
+PAGE_SIZE = 7
 
 
 async def reseed(client: AsyncClient) -> dict[str, int]:
@@ -71,7 +73,7 @@ async def test_the_list_filters_by_layer_and_pages_with_cursors(skills_api: Skil
 
     styles = (await client.get(f"{ADMIN}?layer=style")).json()["items"]
     seen: list[str] = []
-    url = f"{ADMIN}?limit=7"
+    url = f"{ADMIN}?limit={PAGE_SIZE}"
     pages = 0
     while True:
         page = (await client.get(url)).json()
@@ -79,11 +81,11 @@ async def test_the_list_filters_by_layer_and_pages_with_cursors(skills_api: Skil
         pages += 1
         if page["nextCursor"] is None:
             break
-        url = f"{ADMIN}?limit=7&cursor={page['nextCursor']}"
+        url = f"{ADMIN}?limit={PAGE_SIZE}&cursor={page['nextCursor']}"
 
     assert {item["layer"] for item in styles} == {"style"}
     assert len(styles) == 5
-    assert pages == 5
+    assert pages == math.ceil(LIBRARY_SIZE / PAGE_SIZE)
     assert len(seen) == len(set(seen)) == LIBRARY_SIZE
     assert (await client.get(f"{ADMIN}?limit=0")).status_code == 422
     assert (await client.get(f"{ADMIN}?layer=other")).status_code == 422

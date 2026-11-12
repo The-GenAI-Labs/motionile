@@ -54,12 +54,12 @@ def use_seeder(monkeypatch: pytest.MonkeyPatch, outcome: SeedReport | Exception)
 def test_the_script_syncs_the_shipped_library_and_prints_the_report(
     monkeypatch: pytest.MonkeyPatch, resources: FakeResources, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    seeder = use_seeder(monkeypatch, SeedReport(created=30, updated=0, unchanged=0, embedded=30))
+    seeder = use_seeder(monkeypatch, SeedReport(created=41, updated=0, unchanged=0, embedded=41))
 
     assert seed_skills.main([]) == 0
 
-    assert len(seeder.libraries[0]) == 30
-    assert capsys.readouterr().out == "Created 30 skills, updated 0, left 0 unchanged, embedded 30.\n"
+    assert len(seeder.libraries[0]) == 41
+    assert capsys.readouterr().out == "Created 41 skills, updated 0, left 0 unchanged, embedded 41.\n"
     assert resources.closed
 
 

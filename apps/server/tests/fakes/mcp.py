@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -7,14 +8,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.scene_support import make_storyboard
 
 from motionile.core.clock import FrozenClock
-from motionile.core.errors import ConflictError, NotFoundError
+from motionile.core.errors import AppError, ConflictError, NotFoundError, ValidationAppError
 from motionile.engine.ai.byom.checks import SubmissionProblem
 from motionile.engine.ai.storyboard import Storyboard
-from motionile.mcp.backend.creation import rejection
+from motionile.engine.ai.storyboard_v3 import StoryboardV3
+from motionile.mcp.backend.creation import rejection, scene_timings
 from motionile.mcp.context import Runtime
 from motionile.mcp.errors import BearerRejectedError, DailyLimitReachedError, ToolFailed
 from motionile.mcp.links import WebLinks, publication_uri, video_uri
 from motionile.mcp.models.account import Quote, VoiceItem, VoiceList, Wallet
+from motionile.mcp.models.brand import BrandColors, BrandProfileItem, BrandProfileList
 from motionile.mcp.models.catalog import (
     CategoryNode,
     CategoryTree,
@@ -30,7 +33,6 @@ from motionile.mcp.models.creation import (
     RenderCustomVideoInput,
     ReviseVideoInput,
     ScenesReport,
-    SceneTiming,
     StoryboardDetail,
     StoryboardReport,
     StoryboardRules,
@@ -53,8 +55,18 @@ from motionile.mcp.models.publishing import (
     PublishPlan,
     PublishPlanTarget,
     PublishResult,
+    TargetDisclosure,
 )
-from motionile.mcp.models.skills import AuthoringGuide, SkillDocument, SkillItem, SkillList, StyleItem, StylePalette
+from motionile.mcp.models.skills import (
+    AuthoringGuide,
+    FormatItem,
+    FormatList,
+    SkillDocument,
+    SkillItem,
+    SkillList,
+    StyleItem,
+    StylePalette,
+)
 from motionile.mcp.models.videos import (
     Rendition,
     ShareLink,
@@ -91,6 +103,7 @@ PUBLIC_SUMMARY = "A calm dark style with one accent colour and clean typography.
 PUBLISH_CREDITS = 12
 QUOTE_CREDITS = 40
 STORYBOARD_SCENES = ("intro", "middle", "outro")
+BRAND_PROFILE_ID = UUID("0199eb00-0000-7000-8000-0000000000f2")
 
 
 def principal(*scopes: str, user_id: UUID = USER_ID, limit: int | None = 100) -> McpPrincipal:
@@ -218,8 +231,97 @@ class FakeSkills:
             )
         raise NotFoundError(code="skill_not_found")
 
+    async def formats(self) -> FormatList:
+        return FormatList(
+            formats=[
+                FormatItem(
+                    slug="educational-explainer",
+                    title="Educational explainer",
+                    description="Explains a concept step by step",
+                    duration_presets_seconds=[30, 60, 90],
+                    default_aspects=["16:9"],
+                    fields_kind="none",
+                    promotional=False,
+                    hook_window_ms=None,
+                    single_cta=False,
+                    numbered_steps=False,
+                    max_media_requests=6,
+                    is_default=True,
+                ),
+                FormatItem(
+                    slug="product-demo",
+                    title="Product demo",
+                    description="Shows a product's key features",
+                    duration_presets_seconds=[30, 45, 60],
+                    default_aspects=["9:16"],
+                    fields_kind="product",
+                    promotional=True,
+                    hook_window_ms=3000,
+                    single_cta=True,
+                    numbered_steps=False,
+                    max_media_requests=6,
+                    is_default=False,
+                ),
+            ],
+            default_video_type="educational-explainer",
+        )
+
     def authoring_guide(self) -> AuthoringGuide:
         return self._guide
+
+
+@dataclass
+class FakeBrand:
+    owner: UUID = USER_ID
+    calls: list[tuple[str | None, int]] = field(default_factory=list[tuple[str | None, int]])
+
+    async def profiles(self, user_id: UUID, cursor: str | None, limit: int) -> BrandProfileList:
+        self.calls.append((cursor, limit))
+        profiles = (
+            [
+                BrandProfileItem(
+                    id=str(BRAND_PROFILE_ID),
+                    name="Acme",
+                    is_default=True,
+                    niche="Developer tools",
+                    audience="Backend engineers",
+                    tone="friendly",
+                    language="en",
+                    colors=BrandColors(
+                        background="#0E0E10",
+                        surface="#16161A",
+                        text="#F2F2F3",
+                        muted="#A1A1AA",
+                        accent="#7C5CFF",
+                        secondary="#22D3EE",
+                    ),
+                    heading_font="inter",
+                    body_font="inter",
+                    has_logo=True,
+                    intro=True,
+                    end_card=True,
+                    watermark=False,
+                    default_hashtags=["acme"],
+                    pronunciations=2,
+                    web_url=f"{WEB_ORIGIN}/brand/{BRAND_PROFILE_ID}",
+                )
+            ]
+            if user_id == self.owner
+            else []
+        )
+        return BrandProfileList(profiles=profiles, next_cursor=None, manage_url=f"{WEB_ORIGIN}/brand")
+
+
+@dataclass
+class FakeScreen:
+    refusal: AppError | None = None
+    screened: list[list[str]] = field(default_factory=list[list[str]])
+
+    async def screen(self, principal: McpPrincipal, texts: Sequence[str]) -> None:
+        del principal
+        self.screened.append(list(texts))
+        if self.refusal is not None:
+            raise self.refusal
 
 
 @dataclass
@@ -284,6 +386,8 @@ def video_detail(video_id: UUID) -> VideoDetail:
         used_sources=[],
         used_skills=[],
         poll_after_seconds=None,
+        video_type="educational-explainer",
+        ai_disclosure="ai_assisted",
     )
 
 
@@ -391,7 +495,7 @@ class FakeCreation:
     status: str = "awaiting_approval"
     version: int = 1
     approved: bool = False
-    content: Storyboard = field(default_factory=sample_storyboard)
+    content: Storyboard | StoryboardV3 = field(default_factory=sample_storyboard)
     created: list[tuple[str, str, int]] = field(default_factory=list[tuple[str, str, int]])
     regenerations: list[str] = field(default_factory=list[str])
     validations: list[str] = field(default_factory=list[str])
@@ -443,15 +547,7 @@ class FakeCreation:
             origin="planner",
             valid=True,
             total_seconds=self.content.target_duration_ms / 1000,
-            scenes=[
-                SceneTiming(
-                    scene_id=scene.id,
-                    position=scene.position,
-                    target_seconds=scene.target_duration_ms / 1000,
-                    words=len(scene.narration.split()),
-                )
-                for scene in self.content.scenes
-            ],
+            scenes=scene_timings(self.content),
             issues=[],
             limits=StoryboardRules(
                 min_scenes=2,
@@ -460,6 +556,8 @@ class FakeCreation:
                 min_words_per_second=2.0,
                 max_words_per_second=2.8,
             ),
+            video_type=self.content.video_type if isinstance(self.content, StoryboardV3) else None,
+            claims=list(self.content.claims) if isinstance(self.content, StoryboardV3) else [],
             content=self.content,
             updated_at=NOW.isoformat(),
             web_url=f"{WEB_ORIGIN}/jobs/{video_id}",
@@ -594,6 +692,8 @@ class FakePublishing:
     credits: int = PUBLISH_CREDITS
     status: str = "draft"
     valid: bool = True
+    disclosure_required: bool = False
+    drafts: list[DraftPublicationInput] = field(default_factory=list[DraftPublicationInput])
     published: list[tuple[UUID, int]] = field(default_factory=list[tuple[UUID, int]])
     reserved_by_hook: list[int] = field(default_factory=list[int])
 
@@ -606,6 +706,13 @@ class FakePublishing:
 
     async def draft(self, principal: McpPrincipal, request: DraftPublicationInput) -> PublicationDraft:
         del principal
+        self.drafts.append(request)
+        if self.disclosure_required and request.ai_disclosure is False:
+            raise ValidationAppError(
+                "This video must be labelled as made with AI on this platform; the label cannot be removed.",
+                code="disclosure_required",
+            )
+        applied = self.disclosure_required or bool(request.ai_disclosure)
         return PublicationDraft(
             publication_id=str(PUBLICATION_ID),
             video_id=str(request.video_id),
@@ -621,6 +728,13 @@ class FakePublishing:
                     title=None,
                     caption="Learn Redis caching in a minute.",
                     hashtags=["redis"],
+                    disclosure=TargetDisclosure(
+                        required=self.disclosure_required,
+                        applied=applied,
+                        method="caption_line" if applied else None,
+                        field=None,
+                        locked=self.disclosure_required,
+                    ),
                     valid=True,
                     issues=[],
                 )
@@ -638,7 +752,15 @@ class FakePublishing:
             status=self.status,
             scheduled_at=None,
             timezone="UTC",
-            targets=[PublishPlanTarget(platform="linkedin", account="Me", title=None, caption="Learn Redis caching.")],
+            targets=[
+                PublishPlanTarget(
+                    platform="linkedin",
+                    account="Me",
+                    title=None,
+                    caption="Learn Redis caching.",
+                    ai_label=self.disclosure_required,
+                )
+            ],
             credits=self.credits,
             valid=self.valid,
         )
@@ -830,6 +952,8 @@ class FakeReplays:
 @dataclass
 class World:
     runtime: Runtime
+    brand: FakeBrand
+    screen: FakeScreen
     videos: FakeVideos
     creation: FakeCreation
     knowledge: FakeKnowledge
@@ -855,6 +979,8 @@ def build_world(guide: AuthoringGuide, **overrides: Any) -> World:
     publishing: FakePublishing = overrides.get("publishing", FakePublishing())
     spend: FakeSpend = overrides.get("spend", FakeSpend())
     throttle = FakeThrottle()
+    brand: FakeBrand = overrides.get("brand", FakeBrand())
+    screen: FakeScreen = overrides.get("screen", FakeScreen())
     audit = FakeAudit()
     metrics = FakeMetrics()
     store = FakeKeyValue(clock)
@@ -863,6 +989,7 @@ def build_world(guide: AuthoringGuide, **overrides: Any) -> World:
         backends=Backends(
             catalog=FakeCatalog(),
             skills=FakeSkills(guide),
+            brand=brand,
             account=account,
             videos=videos,
             creation=creation,
@@ -872,6 +999,7 @@ def build_world(guide: AuthoringGuide, **overrides: Any) -> World:
         ),
         spend=spend,
         throttle=throttle,
+        screen=screen,
         audit=audit,
         metrics=metrics,
         replays=replays,
@@ -881,6 +1009,8 @@ def build_world(guide: AuthoringGuide, **overrides: Any) -> World:
     )
     return World(
         runtime,
+        brand,
+        screen,
         videos,
         creation,
         knowledge,

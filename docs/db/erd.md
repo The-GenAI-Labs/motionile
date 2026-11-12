@@ -138,6 +138,7 @@ erDiagram
     jobs ||--o{ share_links : "is shared by"
     renditions ||--o{ share_links : "is served by"
     users |o--o{ share_links : "blocks"
+    moderation_events |o--o{ assets : "clears"
 
     categories {
         uuid id PK
@@ -159,8 +160,10 @@ erDiagram
     assets {
         uuid id PK
         uuid owner_user_id FK
+        uuid moderation_event_id FK
         text kind
         text storage_key
+        text provenance_source
     }
     voices {
         uuid id PK
@@ -187,6 +190,7 @@ erDiagram
         uuid render_id FK
         uuid asset_id FK
         text aspect
+        text c2pa_status
     }
     tts_cache {
         uuid id PK
@@ -213,6 +217,9 @@ erDiagram
         uuid id PK
         uuid render_id FK
     }
+    moderation_events {
+        uuid id PK
+    }
 ```
 
 ## Generation
@@ -237,6 +244,11 @@ erDiagram
     memories ||--o{ job_memories : "is recalled by"
     jobs ||--o{ job_sources : "cites"
     rag_sources |o--o{ job_sources : "is cited by"
+    brand_profiles |o--o{ jobs : "brands"
+    scenes ||--o{ scene_media : "illustrates with"
+    users ||--o{ scene_media : "owns"
+    assets |o--o{ scene_media : "is image of"
+    assets |o--o{ scene_media : "is frame sequence of"
 
     jobs {
         uuid id PK
@@ -244,8 +256,10 @@ erDiagram
         uuid topic_id FK
         uuid parent_job_id FK
         uuid render_id FK
+        uuid brand_profile_id FK
         text source
         text status
+        text ai_disclosure
         jsonb reports
     }
     storyboards {
@@ -293,6 +307,19 @@ erDiagram
         text kind
         integer position
     }
+    scene_media {
+        uuid id PK
+        uuid scene_id FK
+        uuid user_id FK
+        text request_key
+        text source
+        text status
+        uuid asset_id FK
+        uuid sequence_asset_id FK
+    }
+    brand_profiles {
+        uuid id PK
+    }
     users {
         uuid id PK
     }
@@ -316,7 +343,7 @@ erDiagram
     }
 ```
 
-`job_skills`, `job_feedback`, `job_memories` and `job_sources` belong to Phase 10: they record the skill versions, memories and sources a job used and the user's rating of it. A job's credit reservation is `credit_reservations` with `ref_type = 'job'` and `ref_id` equal to the job ID, without a foreign key.
+`job_skills`, `job_feedback`, `job_memories` and `job_sources` belong to Phase 10: they record the skill versions, memories and sources a job used and the user's rating of it. `scene_media` belongs to Phase 13: one row per media request of an approved `storyboard@3` scene, so the media node resumes instead of generating twice; its asset references are deferred `NO ACTION` keys. A job's credit reservation is `credit_reservations` with `ref_type = 'job'` and `ref_id` equal to the job ID, without a foreign key.
 
 ## AI configuration and skills
 
@@ -772,5 +799,89 @@ erDiagram
     }
     voices {
         uuid id PK
+    }
+```
+
+## Safety
+
+```mermaid
+erDiagram
+    users |o--o{ moderation_events : "is checked in"
+    jobs |o--o{ moderation_events : "is checked in"
+    moderation_events ||--o| safety_reviews : "opens"
+    users |o--o{ safety_reviews : "is reviewed in"
+    jobs |o--o{ safety_reviews : "is held by"
+    users |o--o{ safety_reviews : "resolves"
+    moderation_events |o--o{ assets : "clears"
+
+    moderation_events {
+        uuid id PK
+        uuid user_id FK
+        uuid job_id FK
+        text subject_type
+        uuid subject_id
+        text check_type
+        text decision
+        bytea content_sha256
+    }
+    safety_reviews {
+        uuid id PK
+        uuid event_id FK
+        uuid user_id FK
+        uuid job_id FK
+        uuid reviewer_id FK
+        text status
+        boolean is_restricted
+        timestamptz legal_hold_until
+    }
+    users {
+        uuid id PK
+    }
+    jobs {
+        uuid id PK
+    }
+    assets {
+        uuid id PK
+        uuid moderation_event_id FK
+    }
+```
+
+`moderation_events` is append-only. `subject_id` points at the row the subject lives in (a memory, a chunk, an asset, a report); it has no foreign key because the subject types span many tables.
+
+## Brand
+
+```mermaid
+erDiagram
+    users ||--o{ brand_profiles : "owns"
+    brand_fonts ||--o{ brand_profiles : "sets headings of"
+    brand_fonts ||--o{ brand_profiles : "sets body text of"
+    assets |o--o{ brand_profiles : "is logo of"
+    brand_profiles |o--o{ jobs : "brands"
+
+    brand_fonts {
+        text key PK
+        text family
+        text category
+        text[] scripts
+        boolean is_enabled
+    }
+    brand_profiles {
+        uuid id PK
+        uuid user_id FK
+        text name
+        boolean is_default
+        text heading_font FK
+        text body_font FK
+        uuid logo_asset_id FK
+    }
+    users {
+        uuid id PK
+    }
+    assets {
+        uuid id PK
+    }
+    jobs {
+        uuid id PK
+        uuid brand_profile_id FK
     }
 ```

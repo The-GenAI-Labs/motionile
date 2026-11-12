@@ -18,6 +18,8 @@ class PipelineErrorCode(StrEnum):
     PINNED_SKILLS_UNFIT = "pinned_skills_unfit"
     CONTEXT_ISOLATION_VIOLATION = "context_isolation_violation"
     VALIDATION_FAILED = "validation_failed"
+    FORMAT_UNAVAILABLE = "format_unavailable"
+    CONTENT_BLOCKED = "content_blocked"
 
 
 class PipelineError(Exception):
@@ -29,6 +31,12 @@ class PipelineError(Exception):
 
 class JobCancelled(Exception):  # noqa: N818
     pass
+
+
+class JobHeld(Exception):  # noqa: N818
+    def __init__(self, stage: str) -> None:
+        super().__init__(stage)
+        self.stage = stage
 
 
 class JobEnded(Exception):  # noqa: N818
@@ -72,6 +80,11 @@ PIPELINE_MESSAGES: Final[dict[PipelineErrorCode, str]] = {
     ),
     PipelineErrorCode.VALIDATION_FAILED: (
         "The submitted scenes did not pass validation. Read the validation report, fix the scenes and submit again."
+    ),
+    PipelineErrorCode.FORMAT_UNAVAILABLE: "The chosen video type is not available right now. Choose another one.",
+    PipelineErrorCode.CONTENT_BLOCKED: (
+        "Motionile could not write a script for this request that meets its content policy. "
+        "Change the request and try again."
     ),
 }
 

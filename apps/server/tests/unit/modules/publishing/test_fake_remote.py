@@ -183,6 +183,21 @@ async def test_the_recorded_call_carries_the_text_of_the_article_it_received(wor
     assert call.article_text == "Watch it at https://example.test/v <p>Watch it</p>"
 
 
+async def test_the_recorded_article_carries_the_disclosure_line_a_real_provider_appends(world: FakeWorld) -> None:
+    provider = provider_for(world, Platform.DEVTO)
+    article = {"markdown": "Watch it", "html": "<p>Watch it</p>", "title": "T"}
+    line = "This article was created with the help of AI."
+
+    await provider.publish(
+        context(external_id="fake-devto-1"),
+        UploadHandle(),
+        PublishRequest(target_id=TARGET, title="T", article=article, settings={"ai_disclosure_line": line}),
+    )
+
+    [call] = await world.calls(Platform.DEVTO, ACCOUNT)
+    assert call.article_text == f"Watch it\n\n*{line}* <p>Watch it</p>\n<p><em>{line}</em></p>"
+
+
 async def test_a_failed_call_is_recorded_as_failed(world: FakeWorld) -> None:
     provider = provider_for(world, Platform.X)
     await world.push_failures(Platform.X, ACCOUNT, Stage.PUBLISH, FailureScript(kind=FailureKind.TIMEOUT), 1)

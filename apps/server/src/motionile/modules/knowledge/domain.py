@@ -34,6 +34,8 @@ class FailureCode(StrEnum):
     EMBEDDING_UNAVAILABLE = "embedding_unavailable"
     DOCUMENT_MISSING = "document_missing"
     PROCESSING_STALLED = "processing_stalled"
+    SAFETY_UNAVAILABLE = "safety_unavailable"
+    CONTENT_REFUSED = "content_refused"
 
 
 FAILURE_MESSAGES: Final = MappingProxyType(
@@ -54,6 +56,8 @@ FAILURE_MESSAGES: Final = MappingProxyType(
         FailureCode.EMBEDDING_UNAVAILABLE: "The content could not be indexed right now. Try refreshing later.",
         FailureCode.DOCUMENT_MISSING: "The uploaded file is no longer available. Upload it again.",
         FailureCode.PROCESSING_STALLED: "Processing did not finish. Refresh or upload the source again.",
+        FailureCode.SAFETY_UNAVAILABLE: "The content could not be checked right now. Try refreshing later.",
+        FailureCode.CONTENT_REFUSED: "The content was refused by a safety check.",
     }
 )
 

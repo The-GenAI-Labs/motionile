@@ -35,7 +35,13 @@ from motionile.modules.knowledge.exceptions import (
 )
 from motionile.modules.knowledge.ingest import IngestionRunner
 from motionile.modules.knowledge.models import RagSource
-from motionile.modules.knowledge.ports import Reranker, RetrievedPassage, RuntimeSettings, Transaction
+from motionile.modules.knowledge.ports import (
+    KnowledgeScreening,
+    Reranker,
+    RetrievedPassage,
+    RuntimeSettings,
+    Transaction,
+)
 from motionile.modules.knowledge.repository import (
     DuplicateUriError,
     NewSource,
@@ -117,6 +123,7 @@ class KnowledgeService:
         runner: IngestionRunner,
         enqueue: EnqueueIngest,
         clock: Clock,
+        screening: KnowledgeScreening,
         allow_http: bool = False,
     ) -> None:
         self._transaction = transaction
@@ -128,6 +135,7 @@ class KnowledgeService:
         self._enqueue = enqueue
         self._clock = clock
         self._allow_http = allow_http
+        self._screening = screening
 
     async def upload_limit(self) -> int:
         async with self._transaction() as session:
@@ -162,6 +170,8 @@ class KnowledgeService:
             return source_view(source)
 
     async def add_document(self, user_id: UUID, upload: DocumentUpload) -> SourceView:
+        source_id = new_id()
+        await self._screening.screen_document(user_id, source_id, upload.content)
         detected = sniffed_format(upload.content)
         extension, content_type = UPLOAD_FORMATS[detected]
         async with self._transaction() as session:
@@ -169,7 +179,6 @@ class KnowledgeService:
             if len(upload.content) > limits.max_upload_bytes:
                 raise UploadTooLargeError
             await self._reserve_slot(session, user_id)
-            source_id = new_id()
             asset = await self._assets.store_bytes(
                 session,
                 upload.content,
@@ -245,6 +254,9 @@ class KnowledgeService:
         top_k: int,
         rerank: Reranker | None = None,
     ) -> list[RetrievedPassage]:
+        async def excluded(chunk_ids: Collection[UUID]) -> frozenset[UUID]:
+            return await self._screening.excluded_chunks(session, chunk_ids)
+
         return await retrieve(
             self._search_factory(session),
             user_id=user_id,
@@ -255,12 +267,15 @@ class KnowledgeService:
             token_budget=token_budget,
             top_k=top_k,
             rerank=rerank,
+            excluded=excluded,
         )
 
     async def chunks_by_ids(
         self, session: AsyncSession, *, user_id: UUID, chunk_ids: Collection[UUID]
     ) -> dict[UUID, RetrievedPassage]:
-        return await self._search_factory(session).passages(user_id, chunk_ids)
+        found = await self._search_factory(session).passages(user_id, chunk_ids)
+        hidden = await self._screening.excluded_chunks(session, list(found))
+        return {chunk_id: passage for chunk_id, passage in found.items() if chunk_id not in hidden}
 
     async def add_web_sources(
         self,

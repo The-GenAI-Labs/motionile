@@ -19,7 +19,10 @@ from motionile.engine.audio.narration_models import NarrationDocument
 from motionile.engine.audio.providers.fake import FakeTTSProvider
 from motionile.engine.audio.synthesis import NarratedAudio
 from motionile.engine.audio.wav import parse_wav
+from motionile.engine.brand.pronunciation import PronunciationPlan
+from motionile.engine.render.media import RenderMedia
 from motionile.engine.render.models import Aspect, CaptureCancelledError, RenderEngineConfig, ValidationReport
+from motionile.engine.render.runtime import RuntimeVersion
 from motionile.engine.render.thumbnails import PosterFiles
 from motionile.modules.media.domain import TERMINAL_RENDER_STATUSES, RenderStage, RenderStatus
 from motionile.modules.media.models import Render, Rendition
@@ -193,17 +196,26 @@ class FakeSpeech:
     def __init__(self) -> None:
         self.provider = FakeTTSProvider()
         self.calls: list[str] = []
+        self.pronunciations: list[PronunciationPlan | None] = []
         self.cache: dict[tuple[str, str], NarratedAudio] = {}
 
     def default_options(self, provider: str, language: str) -> SynthesisOptions:
         del provider
         return SynthesisOptions(language=language, output_format="wav")
 
-    async def synthesize_text(
-        self, voice: VoiceRef, text: str, options: SynthesisOptions, *, user_id: UUID, job_id: UUID | None = None
+    async def synthesize_text(  # noqa: PLR0913
+        self,
+        voice: VoiceRef,
+        text: str,
+        options: SynthesisOptions,
+        *,
+        user_id: UUID,
+        job_id: UUID | None = None,
+        pronunciation: PronunciationPlan | None = None,
     ) -> NarratedAudio:
         del user_id, job_id
         self.calls.append(text)
+        self.pronunciations.append(pronunciation)
         result = await self.provider.synthesize(text, voice, options)
         return NarratedAudio(
             cache_key=hashlib.sha256(text.encode()).digest(),
@@ -223,13 +235,14 @@ class FakeBrowser:
     toolchain: "FakeToolchain"
 
     async def validate(self, job: BrowserValidation) -> ValidationReport:
-        del job
         self.toolchain.validations += 1
+        self.toolchain.media_seen.append(job.media)
         if self.toolchain.validation_failure is not None:
             raise self.toolchain.validation_failure
         return self.toolchain.report
 
     async def capture(self, job: CaptureJob) -> None:
+        self.toolchain.media_seen.append(job.media)
         plan = self.toolchain.plan_segments(job.narration, job.aspect, job.segment_directory)
         total = len(plan.segments)
         for index, path in enumerate(plan.segments):
@@ -262,6 +275,9 @@ class FakeToolchain:
     mixes: list[MixPlan] = field(default_factory=list[MixPlan])
     after_mix: Callable[[], None] | None = None
     assemble_failure: Aspect | None = None
+    media_seen: list[RenderMedia | None] = field(default_factory=list[RenderMedia | None])
+    assembled_jobs: list[AssembleJob] = field(default_factory=list[AssembleJob])
+    font_versions: list[RuntimeVersion] = field(default_factory=list[RuntimeVersion])
 
     @property
     def config(self) -> RenderEngineConfig:
@@ -293,6 +309,7 @@ class FakeToolchain:
         if self.assemble_failure is job.aspect:
             raise ConnectionError("assemble crashed")
         self.assembled.append(job.aspect)
+        self.assembled_jobs.append(job)
         output = job.directory / f"{job.aspect.label}.mp4"
         write_file(output, b"video-" + b"".join(read_file(path) for path in job.segments))
         return output
@@ -306,6 +323,7 @@ class FakeToolchain:
         write_file(files.jpeg, b"jpeg")
         return files
 
-    async def write_fonts(self, directory: Path) -> Path:
+    async def write_fonts(self, directory: Path, version: RuntimeVersion = RuntimeVersion.V1) -> Path:
+        self.font_versions.append(version)
         make_directory(directory)
         return directory

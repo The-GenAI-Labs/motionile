@@ -17,12 +17,18 @@ export const libraryItem = (overrides: Partial<LibraryItem> = {}): LibraryItem =
   fallbackSceneIds: [],
   renditions: [landscape, portrait],
   shareSlug: null,
+  aiDisclosure: "ai_assisted",
+  mediaCredits: [],
   createdAt: "2026-10-20T09:00:00.000Z",
   completedAt: "2026-10-20T09:05:00.000Z",
   ...overrides,
 });
 
 export const activeJob = (overrides: Partial<JobSummary> = {}): JobSummary => ({
+  aiDisclosure: null,
+  brandProfileId: null,
+  hold: null,
+  videoType: "educational-explainer",
   cancelRequestedAt: null,
   completedAt: null,
   createdAt: "2026-10-25T09:00:00.000Z",
@@ -52,6 +58,9 @@ export const activeJob = (overrides: Partial<JobSummary> = {}): JobSummary => ({
     pinnedSkillIds: [],
     showSourcesCard: false,
     preview: false,
+    videoType: "educational-explainer",
+    media: "auto",
+    generatedImagesReserved: 0,
   },
   parentJobId: null,
   query: "Explain TCP handshakes",

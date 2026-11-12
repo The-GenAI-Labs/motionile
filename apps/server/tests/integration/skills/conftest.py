@@ -21,6 +21,7 @@ from motionile.modules.skills.factory import build_user_skills_service
 from motionile.modules.skills.models import EMBEDDING_DIMENSIONS
 from motionile.modules.skills.scan_runner import ScanDeps, ScanOutcome, SkillScanRunner
 from motionile.modules.skills.scanner import SkillScanner
+from motionile.modules.skills.screening import SafetySkillScreen
 from motionile.modules.skills.user_repository import SqlUserSkillRepository
 
 LLM_FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "llm"
@@ -77,6 +78,7 @@ async def user_skills(skills_api: SkillsApi) -> AsyncIterator[UserSkillsApi]:
             scanner=scanner,
             storage=resources.storage,
             clock=resources.clock,
+            text_screen=SafetySkillScreen(resources),
         )
     )
     api = UserSkillsApi(skills_api, runner)

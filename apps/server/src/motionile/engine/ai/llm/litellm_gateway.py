@@ -1,3 +1,5 @@
+import base64
+import binascii
 import os
 import warnings
 from collections.abc import Mapping, Sequence
@@ -31,6 +33,9 @@ build_response_models_quietly()
 
 SERVER_ERROR_FLOOR: Final = 500
 MICROS_PER_USD: Final = 1_000_000
+IMAGE_CALL_TYPE: Final = "aimage_generation"
+MODERATION_BLOCKED_CODE: Final = "moderation_blocked"
+MAX_IMAGE_BASE64_CHARS: Final = 64 * 1024 * 1024
 
 
 class FailureKind(StrEnum):
@@ -54,6 +59,25 @@ class EmbeddingCompletion:
     vectors: list[list[float]]
     input_tokens: int | None
     cost_micros_usd: int
+
+
+@dataclass(frozen=True, slots=True)
+class ImageCompletion:
+    data: bytes
+    input_tokens: int | None
+    output_tokens: int | None
+    cost_micros_usd: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class ImageSettings:
+    size: str
+    quality: str
+    output_format: str
+    output_compression: int
+    background: str
+    moderation: str
+    user: str | None = None
 
 
 class UnusableResponseError(Exception):
@@ -180,4 +204,75 @@ async def embed(
         vectors=[embedding_vector(item) for item in items],
         input_tokens=int_or_none(getattr(usage, "prompt_tokens", None)),
         cost_micros_usd=cost_in_micros(response, model, call_type="aembedding"),
+    )
+
+
+def provider_error_code(body: object) -> str | None:
+    if not isinstance(body, dict):
+        return None
+    mapping = cast("Mapping[str, object]", body)
+    nested = mapping.get("error")
+    code = cast("Mapping[str, object]", nested).get("code") if isinstance(nested, dict) else mapping.get("code")
+    return code if isinstance(code, str) else None
+
+
+def is_moderation_block(error: BaseException) -> bool:
+    if isinstance(error, litellm.exceptions.ContentPolicyViolationError):
+        return True
+    if not isinstance(error, litellm.exceptions.BadRequestError):
+        return False
+    if provider_error_code(getattr(error, "body", None)) == MODERATION_BLOCKED_CODE:
+        return True
+    return MODERATION_BLOCKED_CODE in str(error)
+
+
+def decoded_image(item: object) -> bytes:
+    raw: object = (
+        cast("dict[str, object]", item).get("b64_json") if isinstance(item, dict) else getattr(item, "b64_json", None)
+    )
+    if not isinstance(raw, str) or not raw or len(raw) > MAX_IMAGE_BASE64_CHARS:
+        raise UnusableResponseError("the provider returned no image data")
+    try:
+        return base64.b64decode(raw, validate=True)
+    except (binascii.Error, ValueError):
+        raise UnusableResponseError("the provider returned malformed image data") from None
+
+
+def reported_image_cost(response: object, model: str, output_tokens: int | None) -> int | None:
+    if not output_tokens:
+        return None
+    cost = cost_in_micros(response, model, call_type=IMAGE_CALL_TYPE)
+    return cost if cost > 0 else None
+
+
+async def generate_image(
+    *, model: str, prompt: str, settings: ImageSettings, timeout_seconds: float, api_key: str
+) -> ImageCompletion:
+    identity: dict[str, str] = {"user": settings.user} if settings.user is not None else {}
+    response = await litellm.aimage_generation(  # type: ignore[reportUnknownMemberType]
+        model=model,
+        prompt=prompt,
+        n=1,
+        size=settings.size,
+        quality=settings.quality,
+        output_format=settings.output_format,
+        output_compression=settings.output_compression,
+        background=settings.background,
+        moderation=settings.moderation,
+        timeout=timeout_seconds,
+        api_key=api_key,
+        num_retries=0,
+        max_retries=0,
+        **identity,
+    )
+    items = cast("list[object]", getattr(response, "data", None) or [])
+    if len(items) != 1:
+        raise UnusableResponseError("the provider returned the wrong number of images")
+    usage = cast("object", getattr(response, "usage", None))
+    output_tokens = int_or_none(getattr(usage, "output_tokens", None))
+    return ImageCompletion(
+        data=decoded_image(items[0]),
+        input_tokens=int_or_none(getattr(usage, "input_tokens", None)),
+        output_tokens=output_tokens,
+        cost_micros_usd=reported_image_cost(response, model, output_tokens),
     )

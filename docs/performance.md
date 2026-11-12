@@ -244,17 +244,19 @@ Redis runs with `--maxmemory 1gb` (`REDIS_MAXMEMORY`, `deploy/compose.yml`) and 
 
 ### Host memory budget
 
-| Container           | Typical              | Limit or peak                                                                       |
-| ------------------- | -------------------- | ----------------------------------------------------------------------------------- |
-| `worker-render`     | 2 to 4 GiB           | 6 GiB hard limit (`mem_limit`), 1 GiB `/dev/shm`, 4 GiB `/work` tmpfs counted in it |
-| `worker-generation` | 0.5 to 1 GiB         | about 1.5 GiB with four graphs                                                      |
-| `api`, `mcp`        | 0.3 to 0.5 GiB each  | about 1 GiB each                                                                    |
-| `worker-default`    | 0.3 to 0.5 GiB       | about 0.8 GiB                                                                       |
-| `redis`             | under 0.2 GiB        | 1 GiB (`maxmemory`)                                                                 |
-| `proxy`, agents, OS | about 1 GiB          | about 1.5 GiB                                                                       |
-| **Total**           | **about 5 to 8 GiB** | **about 12.8 GiB of 16 GiB**                                                        |
+| Container                                                             | Typical                                                            | Limit or peak                                                                       |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `worker-render`                                                       | 2 to 4 GiB                                                         | 6 GiB hard limit (`mem_limit`), 1 GiB `/dev/shm`, 4 GiB `/work` tmpfs counted in it |
+| `worker-generation`                                                   | 0.5 to 1 GiB                                                       | about 1.5 GiB with four graphs                                                      |
+| `api`, `mcp`                                                          | 0.3 to 0.5 GiB each                                                | about 1 GiB each                                                                    |
+| `worker-default`                                                      | 0.3 to 0.5 GiB                                                     | about 0.8 GiB                                                                       |
+| `redis`                                                               | under 0.2 GiB                                                      | 1 GiB (`maxmemory`)                                                                 |
+| `clamav`                                                              | 1.2 to 2 GiB                                                       | 4 GiB hard limit (`mem_limit`); a signature reload can briefly need about 2.4 GiB   |
+| Prompt Guard 2 in `api`, `mcp`, `worker-default`, `worker-generation` | about 0.3 to 0.5 GiB per process once the int8 86M model is loaded | loaded lazily, one model per process                                                |
+| `proxy`, agents, OS                                                   | about 1 GiB                                                        | about 1.5 GiB                                                                       |
+| **Total**                                                             | **about 7 to 11 GiB**                                              | **about 18 GiB of 16 GiB if every container peaks at once**                         |
 
-The `memory-high` alarm fires at 80 percent (12.8 GiB), which is the worst case of every container at its peak at once. On staging (8 GiB) lower `worker-render`'s `mem_limit` only if renders of two-minute videos still pass; otherwise expect the alarm under the full load profile.
+The `memory-high` alarm fires at 80 percent (12.8 GiB). Before Phase 13 that was the worst case of every container at its peak at once; ClamAV (up to 4 GiB) and the per-process Prompt Guard model add roughly 5 to 6 GiB at peak, so the simultaneous worst case now exceeds the host. In practice the render peak and a signature reload rarely coincide, but measure on staging, and if the alarm fires under load, lower `worker-render`'s `mem_limit`, set `SAFETY_INJECTION_THREADS` to 1, switch `safety.injection_model` to the 22M model or move ClamAV to its own host (owner decision 7, which matters most on the 8 GiB staging host). The CPU-only classifier latency on the c7i hosts is not published by Meta and must be measured; a document parse adds one short subprocess start per document, and a Hive scan keeps an image upload request open for up to 60 seconds. On staging (8 GiB) lower `worker-render`'s `mem_limit` only if renders of two-minute videos still pass; otherwise expect the alarm under the full load profile.
 
 ### Observed on staging
 

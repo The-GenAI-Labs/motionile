@@ -1,8 +1,10 @@
 from collections.abc import Sequence
 from typing import Final
 
+from motionile.engine.ai.captions.brand import brand_lines
 from motionile.engine.ai.material import PostMaterial, SceneMaterial, SourceMaterial, format_timestamp
-from motionile.engine.ai.prompts.delimit import delimit
+from motionile.engine.ai.prompts.delimit import DataBoundary, delimit
+from motionile.engine.brand import BrandCopyRules
 
 MAX_PASSAGE_CHARS: Final = 1_500
 MAX_SOURCE_CHARS: Final = 6_000
@@ -25,11 +27,11 @@ def scene_block(scene: SceneMaterial) -> str:
     return "\n".join(lines)
 
 
-def scene_blocks(material: PostMaterial) -> list[str]:
-    return [delimit("narration", scene_block(scene)) for scene in material.scenes]
+def scene_blocks(material: PostMaterial, boundary: DataBoundary) -> list[str]:
+    return [delimit("narration", scene_block(scene), boundary=boundary) for scene in material.scenes]
 
 
-def source_blocks(sources: Sequence[SourceMaterial]) -> list[str]:
+def source_blocks(sources: Sequence[SourceMaterial], boundary: DataBoundary) -> list[str]:
     blocks: list[str] = []
     budget = MAX_SOURCE_CHARS
     for source in sources:
@@ -40,7 +42,7 @@ def source_blocks(sources: Sequence[SourceMaterial]) -> list[str]:
         attributes = {"id": source.chunk_id, "source": source.title}
         if source.heading:
             attributes["heading"] = source.heading
-        blocks.append(delimit("reference_document", text, attributes=attributes))
+        blocks.append(delimit("reference_document", text, boundary=boundary, attributes=attributes))
     return blocks
 
 
@@ -53,9 +55,15 @@ def instruction_text(tone: str | None, instructions: str | None) -> str | None:
     return "\n".join(lines) or None
 
 
-def instruction_block(tone: str | None, instructions: str | None) -> list[str]:
+def instruction_block(tone: str | None, instructions: str | None, boundary: DataBoundary) -> list[str]:
     text = instruction_text(tone, instructions)
-    return [delimit("revision_instructions", text)] if text is not None else []
+    return [delimit("revision_instructions", text, boundary=boundary)] if text is not None else []
+
+
+def brand_block(rules: BrandCopyRules | None, boundary: DataBoundary) -> list[str]:
+    if rules is None:
+        return []
+    return [delimit("brand_profile", "\n".join(brand_lines(rules)), boundary=boundary)]
 
 
 def video_lines(material: PostMaterial) -> list[str]:

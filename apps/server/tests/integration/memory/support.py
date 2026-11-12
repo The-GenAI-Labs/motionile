@@ -18,6 +18,7 @@ from motionile.modules.memory.models import Memory
 from motionile.modules.memory.proposals import MemoryProposer
 from motionile.modules.memory.repository import NewMemory, SqlMemoryRepository
 from motionile.modules.memory.runtime import PlatformRuntimeSettings
+from motionile.modules.memory.screening import SafetyMemoryScreen
 from motionile.modules.memory.sources import JobUserTexts, UserTextSources
 
 BASE = "/v1/memory"
@@ -116,6 +117,7 @@ class MemoryApi:
             embedder=embedder_for(resources),
             sources=sources,
             clock=resources.clock,
+            screen=SafetyMemoryScreen(resources),
         )
 
 

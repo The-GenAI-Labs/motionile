@@ -16,6 +16,17 @@ from motionile.engine.audio.models import (
 )
 from motionile.engine.audio.providers.base import ProviderError, ProviderNotFoundError, ProviderRejectedError
 from motionile.engine.audio.wav import WavError, build_wav, parse_wav
+from motionile.engine.brand.pronunciation import (
+    DictionaryLocator,
+    DictionaryRule,
+    DictionaryRuleSet,
+    DictionaryVersion,
+    apply_substitutions,
+    collapsed,
+    effective_order,
+    remap_words,
+)
+from motionile.engine.brand.types import Pronunciation
 
 PROVIDER_NAME = "fake"
 MODEL_NAME = "fake-tts-1"
@@ -111,20 +122,112 @@ def render_pcm(timings: Sequence[WordTiming], voice_id: str, *, tone: bool) -> b
     return samples.tobytes()
 
 
+class FakePronunciationDictionaries:
+    def __init__(self, *, provider: str = PROVIDER_NAME, failure: ProviderError | None = None) -> None:
+        self.provider = provider
+        self.failure = failure
+        self.versions: dict[tuple[str, str], tuple[DictionaryRule, ...]] = {}
+        self.latest: dict[str, str] = {}
+        self.archived: set[str] = set()
+        self.calls: list[str] = []
+
+    def rules_for(self, entries: Sequence[Pronunciation], model: str) -> DictionaryRuleSet:
+        del model
+        rules: list[DictionaryRule] = []
+        skipped: list[int] = []
+        for index, entry in effective_order(entries):
+            if entry.spoken_as is None:
+                skipped.append(index)
+                continue
+            term, spoken = collapsed(entry.term), collapsed(entry.spoken_as)
+            rules.append(DictionaryRule(term, "alias", spoken, entry.case_sensitive, entry.whole_word))
+        return DictionaryRuleSet(tuple(rules), tuple(sorted(skipped)))
+
+    def _store(self, dictionary_id: str, rules: Sequence[DictionaryRule]) -> DictionaryVersion:
+        if self.failure is not None:
+            raise self.failure
+        version = f"fake-version-{len(self.versions) + 1}"
+        self.versions[(dictionary_id, version)] = tuple(rules)
+        self.latest[dictionary_id] = version
+        return DictionaryVersion(dictionary_id, version, len(rules))
+
+    async def create(self, name: str, rules: Sequence[DictionaryRule]) -> DictionaryVersion:
+        self.calls.append(f"create:{name}")
+        return self._store(f"fake-dictionary-{hashlib.sha256(name.encode()).hexdigest()[:12]}", rules)
+
+    async def replace_rules(self, dictionary_id: str, rules: Sequence[DictionaryRule]) -> DictionaryVersion:
+        self.calls.append(f"replace:{dictionary_id}")
+        if dictionary_id not in self.latest:
+            raise ProviderNotFoundError("the dictionary does not exist", status_code=404, reason="dictionary_not_found")
+        return self._store(dictionary_id, rules)
+
+    async def archive(self, dictionary_id: str) -> None:
+        self.calls.append(f"archive:{dictionary_id}")
+        self.archived.add(dictionary_id)
+
+    def aliases(self, locator: DictionaryLocator) -> list[Pronunciation]:
+        rules = self.versions.get((locator.dictionary_id, locator.version_id))
+        if rules is None:
+            raise ProviderNotFoundError("the dictionary version does not exist", status_code=404)
+        return [
+            Pronunciation(
+                term=rule.term,
+                spoken_as=rule.replacement,
+                case_sensitive=rule.case_sensitive,
+                whole_word=rule.whole_word,
+            )
+            for rule in rules
+            if rule.kind == "alias"
+        ]
+
+
 class FakeTTSProvider:
     name = PROVIDER_NAME
     model = MODEL_NAME
     returns_native_timestamps = True
 
-    def __init__(self, *, tone: bool = True, failure: ProviderError | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        tone: bool = True,
+        failure: ProviderError | None = None,
+        dictionaries: FakePronunciationDictionaries | None = None,
+    ) -> None:
         self.tone = tone
         self.failure = failure
+        self.dictionaries = dictionaries
         self.calls: list[tuple[str, VoiceRef, SynthesisOptions]] = []
+        self.locators: list[DictionaryLocator] = []
 
     async def synthesize(self, text: str, voice: VoiceRef, options: SynthesisOptions) -> SynthesisResult:
         self.calls.append((text, voice, options))
         if self.failure is not None:
             raise self.failure
+        return self._speak(text, voice, options)
+
+    async def synthesize_with_dictionary(
+        self, text: str, voice: VoiceRef, options: SynthesisOptions, locator: DictionaryLocator
+    ) -> SynthesisResult:
+        self.calls.append((text, voice, options))
+        self.locators.append(locator)
+        if self.failure is not None:
+            raise self.failure
+        if self.dictionaries is None:
+            raise ProviderNotFoundError("no dictionaries are configured", status_code=404)
+        substituted = apply_substitutions(text, self.dictionaries.aliases(locator))
+        spoken = self._speak(substituted.spoken, voice, options)
+        words = remap_words(substituted, spoken.words, spoken.duration_ms)
+        return SynthesisResult(
+            audio=spoken.audio,
+            content_type=spoken.content_type,
+            duration_ms=spoken.duration_ms,
+            words=words,
+            characters=len(text),
+            cost_micros_usd=0,
+            model=MODEL_NAME,
+        )
+
+    def _speak(self, text: str, voice: VoiceRef, options: SynthesisOptions) -> SynthesisResult:
         words = text.split()
         if not words:
             raise ProviderRejectedError("the text has no words", reason="empty_text")

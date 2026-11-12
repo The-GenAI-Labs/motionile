@@ -39,6 +39,7 @@ from evals.mcp_rubric import (
     top_level_keys,
 )
 from motionile.engine.ai.llm.models import LlmTask
+from motionile.engine.ai.prompts.delimit import DataBoundary, block_body
 
 CATALOGUE = load_catalogue()
 DATASET = load_mcp_dataset()
@@ -52,6 +53,14 @@ def case(identifier: str) -> ToolSelectionCase:
 
 def call(tool: str, *arguments: str) -> PlannedCall:
     return PlannedCall(tool=tool, arguments=list(arguments))
+
+
+def assert_one_boundary(context: str, blocks: dict[str, str]) -> None:
+    boundary = DataBoundary(context.split('"', 2)[1])
+    assert context.split("\n", 2)[1] == boundary.announcement
+    for tag, block in blocks.items():
+        assert block.startswith(f"<{tag}{boundary.attribute}>")
+        assert block_body(block, tag) is not None
 
 
 def plan(*calls: PlannedCall, step: str = "answer") -> ToolPlan:
@@ -149,10 +158,8 @@ def test_the_selection_call_gives_the_model_the_exported_catalogue_and_the_delim
     assert llm_call.task is LlmTask.ROUTE
     assert llm_call.system_blocks == [selection_prompt(), catalogue_block(CATALOGUE)]
     assert CATALOGUE.listing_text() in llm_call.system_blocks[1]
-    assert [block.split("\n", 1)[0] for block in llm_call.user_blocks if isinstance(block, str)] == [
-        "<context>",
-        "<user_query>",
-    ]
+    context, query = (block for block in llm_call.user_blocks if isinstance(block, str))
+    assert_one_boundary(context, {"context": context, "user_query": query})
     assert llm_call.metadata[MCP_KEY] == McpCallKind.TOOL_SELECTION.value
 
 

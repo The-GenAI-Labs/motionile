@@ -68,6 +68,7 @@ export const versionDetail = (overrides: Partial<SkillVersionDetail> = {}): Skil
   description: "Shows how to pace short kinetic text scenes.",
   license: "MIT",
   tokens: null,
+  formatBase: null,
   overrideReason: null,
   body: "# Kinetic explainer\n\nKeep each key term on screen for one beat.",
   files: [

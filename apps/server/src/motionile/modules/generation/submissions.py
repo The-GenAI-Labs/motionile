@@ -88,6 +88,7 @@ def custom_inputs(storyboard: Storyboard, options: CustomRenderOptions) -> Optio
         web_search="off",
         pinned_skill_ids=[],
         show_sources_card=False,
+        custom=True,
     )
 
 

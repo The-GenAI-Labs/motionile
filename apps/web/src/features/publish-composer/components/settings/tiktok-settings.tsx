@@ -285,9 +285,6 @@ export function TikTokSettings({ index, account, limits, issues, blockers }: Tik
           </fieldset>
         ) : null}
       </div>
-      <p className="text-xs text-muted-foreground">
-        Motionile marks the video as AI-generated content on TikTok.
-      </p>
     </div>
   );
 }

@@ -34,14 +34,20 @@ flowchart TD
     queued([queued]) --> guard
     guard -->|refused| failed([failed])
     guard --> context --> plan --> critique
+    plan -->|safety review| held([held])
+    critique -->|safety review| held
+    held -->|review approved| plan
+    held -->|rejected, expired| failed
     critique -->|output guard refuses| failed
     critique --> approval
-    approval -->|reviewStoryboard off| voice
+    approval -->|reviewStoryboard off| voice & media
     approval -->|reviewStoryboard on: interrupt| waiting([awaiting_approval])
-    waiting -->|approve| voice
+    waiting -->|approve| voice & media
     waiting -->|regenerate| plan
     waiting -->|timeout, cancel| cancelled([cancelled])
-    voice --> scenes --> compose --> validate --> visual_review
+    voice --> scenes
+    media --> scenes
+    scenes --> compose --> validate --> visual_review
     visual_review -->|no blocking issues| render
     visual_review -->|blocking issues| repair
     repair --> compose
@@ -62,6 +68,7 @@ State carried through the checkpoint is small: the job ID, the node markers, the
 | 4   | `critique`      | `planning`           | the latest storyboard                          | storyboard version (origin `critic`) when revised, event `critique.completed`                   | `policy_output_blocked` from the output guard                                                      |
 | 5   | `approval`      | `awaiting_approval`  | the latest storyboard                          | `approved_at` on the approved version, events `approval.requested` and `approval.granted`       | none: timeout cancels instead                                                                      |
 | 6   | `voice`         | `voicing`            | the approved storyboard                        | narration document, scene durations and word timings, `scene.voiced` events                     | `tts_failed`                                                                                       |
+| 6a  | `media`         | `voicing`            | the approved storyboard@3 `mediaRequests`      | `scene_media` rows, `scene.media_ready` and `scene.media_fallback` events                       | none: media falls back to code-only visuals (section 19.4)                                         |
 | 7   | `scenes`        | `generating`         | narration, style and visual skills             | one scene module per scene (the sources card is built by code), `scene.generated` events        | `model_output_invalid` after the re-ask for a scene falls back instead of failing                  |
 | 8   | `compose`       | `generating`         | the scene modules, the style tokens            | the composition document (a deterministic function of the modules)                              | none                                                                                               |
 | 9   | `validate`      | `validating`         | the composition, narration                     | validation issues, event `validation.completed`                                                 | none: issues feed repair                                                                           |
@@ -80,23 +87,24 @@ Node 7 generates scene modules in parallel with the concurrency from `ai.scene_c
 
 Every node writes `job_events` rows (append-only) and publishes the same message to the Redis channel `<REDIS_KEY_PREFIX>:job:<jobId>` after commit. Types are lowercase dotted names.
 
-| Type                                       | Payload                                                                           |
-| ------------------------------------------ | --------------------------------------------------------------------------------- |
-| `job.created`                              | `creditsReserved`                                                                 |
-| `stage.started`, `stage.completed`         | `stage`, `durationMs` on completion                                               |
-| `guard.passed`, `context.ready`            | `skills` (slugs) on `context.ready`, plus the keys of section 14.3                |
-| `grounding.completed`, `grounding.warning` | `citedScenes`, `droppedCitations`, `paraphrased`, `overlappingScenes`; `sceneIds` |
-| `storyboard.ready`                         | `version`, `sceneCount`                                                           |
-| `critique.completed`                       | `revised`, `blockingIssues`                                                       |
-| `approval.requested`, `approval.granted`   | `version`, `expiresAt`                                                            |
-| `scene.voiced`                             | `sceneId`, `durationMs`                                                           |
-| `scene.generated`                          | `sceneId`                                                                         |
-| `scene.repaired`                           | `sceneId`, `attempt`, `issueCodes`                                                |
-| `scene.fallback`                           | `sceneId`, `reason`                                                               |
-| `validation.completed`, `review.completed` | `errors`, `warnings` or `issues`                                                  |
-| `render.progress`                          | `renderId`, `stage`, `progress` (persisted every 10 points)                       |
-| `job.completed`                            | `creditsCharged`, `durationMs`, `fallbackSceneIds`                                |
-| `job.failed`, `job.cancelled`              | `code`, `message`, `creditsReleased`                                              |
+| Type                                        | Payload                                                                           |
+| ------------------------------------------- | --------------------------------------------------------------------------------- |
+| `job.created`                               | `creditsReserved`                                                                 |
+| `stage.started`, `stage.completed`          | `stage`, `durationMs` on completion                                               |
+| `guard.passed`, `context.ready`             | `skills` (slugs) on `context.ready`, plus the keys of section 14.3                |
+| `grounding.completed`, `grounding.warning`  | `citedScenes`, `droppedCitations`, `paraphrased`, `overlappingScenes`; `sceneIds` |
+| `storyboard.ready`                          | `version`, `sceneCount`                                                           |
+| `critique.completed`                        | `revised`, `blockingIssues`                                                       |
+| `approval.requested`, `approval.granted`    | `version`, `expiresAt`                                                            |
+| `scene.voiced`                              | `sceneId`, `durationMs`                                                           |
+| `scene.generated`                           | `sceneId`                                                                         |
+| `scene.repaired`                            | `sceneId`, `attempt`, `issueCodes`                                                |
+| `scene.fallback`                            | `sceneId`, `reason`                                                               |
+| `validation.completed`, `review.completed`  | `errors`, `warnings` or `issues`                                                  |
+| `render.progress`                           | `renderId`, `stage`, `progress` (persisted every 10 points)                       |
+| `scene.media_ready`, `scene.media_fallback` | `sceneId`, `requestId`, `source`; `sceneId`, `requestId`, `code`                  |
+| `job.completed`                             | `creditsCharged`, `durationMs`, `fallbackSceneIds`                                |
+| `job.failed`, `job.cancelled`               | `code`, `message`, `creditsReleased`                                              |
 
 Payloads never carry prompts, skill content, memory text, document text, model output text beyond ids and codes, secrets or contact data.
 
@@ -214,7 +222,7 @@ The attempts of a scene, their issue codes and the fallback are kept on the scen
 
 - **Cancellation** is allowed until `finalize`. `POST /v1/jobs/{id}/cancel` sets `cancel_requested_at` and cancels a queued or waiting job at once; running nodes check the flag between steps, the `render` node cancels the active render, and the job ends `cancelled` with its reservation released.
 - **Failure.** A permanent error sets `failed` with a stable user-facing `error_code` and a short message, publishes `job.failed` and releases the reservation.
-- **Sweepers** (queue `generation`): `generation.fail_stalled_jobs` (every 5 minutes) fails jobs whose `updated_at` is older than `ai.stage_timeout_minutes` outside `awaiting_approval` and releases their credits, and also fails an `awaiting_approval` job whose storyboard was approved more than `ai.stage_timeout_minutes` ago without the resume task running (`job_stalled`, credits released); `generation.cancel_expired_approvals` (every 15 minutes) cancels jobs waiting longer than `ai.approval_timeout_hours`.
+- **Sweepers** (queue `generation`): `generation.fail_stalled_jobs` (every 5 minutes) fails jobs whose `updated_at` is older than `ai.stage_timeout_minutes` outside `awaiting_approval` and releases their credits, and also fails an `awaiting_approval` job whose storyboard was approved more than `ai.stage_timeout_minutes` ago without the resume task running (`job_stalled`, credits released); `generation.cancel_expired_approvals` (every 15 minutes) cancels jobs waiting longer than `ai.approval_timeout_hours`; `generation.expire_held_jobs` (hourly) fails `held` jobs older than `safety.review_hold_hours` with `safety_review_expired` and releases their credits. `held` jobs are never failed as stalled (section 18.4).
 - **Resumption.** A graph slice is a task `generation.run_job` deferred with `lock=<jobId>`; after a worker restart the same thread resumes from its last checkpoint. Approval defers a new slice that resumes the interrupt.
 - **Admin eval runs.** `EvalRunService.start` defers an eval run by suite ([ADR 0036](adr/0036-browser-eval-suites-run-on-the-render-queue.md)): `planner`, `safety`, `cost`, `memory`, `rag`, `web`, `skills` and `isolation` as `prompts.run_eval` on the `generation` queue, `scenes` and `sync` as `prompts.run_eval_browser` on the `render` queue, because only the render worker image has Chromium. The render worker gets the provider and embedding variables as optional settings; the executor ends the run as `eval_keys_missing` without them, and the browser never sees them.
 
@@ -227,6 +235,8 @@ total    = ceil(subtotal × (100 + charging.extra_aspect_percent × (aspects −
 ```
 
 `seconds` is the requested duration for the estimate and the reservation, and the final video duration rounded up for the charge. The web search premium (`+ charging.web_search_credits`) is part of the estimate and the reservation when the resolved mode is `on` or `auto` and of the charge only when a search ran and produced at least one usable web source, read from the last `context.ready` event of the job; a preview job (created only by the try route) costs exactly `skills.preview_credits` instead of the formula ([billing.md](billing.md)). The charge is `min(formula(final, searched), reservation)`; the rest is released. `estimate_credits` is one pure function used by `POST /v1/jobs/estimate`, `POST /v1/jobs` and `finalize`, and the parameters are public settings so the formula is published. Failed and cancelled jobs release everything. A job's reservation is created with the fixed time to live `JOB_RESERVATION_TTL` of 120 days, far beyond any job's life, so the generic stale-reservation sweeper never releases it while the job runs: the job's own paths (`complete_job`, `fail_job`, `finish_cancellation`, `generation.fail_stalled_jobs` and `generation.cancel_expired_approvals`) settle it. `complete_job` reads the reservation under a row lock; if it was lost anyway the job completes with `credits_charged = 0` and the alert `generation.reservation_lost` is raised, and the `voice` and `render` nodes fail a job with `reservation_lost` before spending when its reservation is no longer active. True costs are in `usage_records`; analytics compare them with the credits charged.
+
+Scene media and brand time ([ADR 0075](adr/0075-scene-media-charging-scene-media-and-held-jobs.md)) extend the formula: `+ charging.generated_image_credits × generatedImagesReserved` in the estimate and the reservation, `+ charging.generated_image_credits × min(images generated, generatedImagesReserved)` in the charge, and brand intro and outro milliseconds are subtracted from the final duration before it is rounded up. Section 18.3 has the details.
 
 ## 11. Settings
 
@@ -488,3 +498,79 @@ The custom formula, the repair allowance and the charge are in [billing.md](bill
 ### 17.5 Authoring guide
 
 `GenerationService.authoring_guide()` (and `engine.ai.byom.authoring_guide()`) returns `runtime@1`, the runtime contract and the authoring guide as Markdown (`engine/ai/byom/contract.md`, `guide.md`) and the JSON Schemas of `storyboard@2` and `scene-module@1` generated from the Pydantic models. The texts are written for external models and contain no system prompt text, no system skill content and no canary; `tests/unit/engine/ai/byom/test_authoring_guide.py` fails on any canary and on any twelve-word run shared with a system prompt, the scene prompt's runtime reference or a system skill.
+
+## 18. Video types, brand, scene media and held jobs (job service)
+
+The pipeline side of Phase 13 (format skill, storyboard@3, the media node, brand composition) is described in the graph sections. This section covers what `GenerationService` and `OptionResolver` do before and after the graph runs.
+
+### 18.1 Job options
+
+`JobOptionsRequest` (create, estimate, the `create` quote and MCP) gains `videoType` (a slug; default the base of a pinned user format skill, else `educational-explainer`), `formatFields` (the discriminated union of [skills.md](skills.md) section 12, `kind` required), `brandProfileId`, `useBrand` (default `true`; `false` with a `brandProfileId` is a validation error) and `media` (`auto`, `stock_only` or `none`; default `auto`). Revisions keep the parent's video type, fields and brand and may override `media`. The stored `JobOptions` also carry `generatedImagesReserved` (0 to 24), written only by the server. `jobs.brand_profile_id` holds the applied profile. Previews and custom renders never get a brand or scene media.
+
+### 18.2 Admission
+
+`OptionResolver.resolve` runs these checks for every entry point (web, MCP, revisions, previews, quotes), before anything is reserved:
+
+| Check                                                                                                                                               | Refusal                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| The video type is one of the shipped formats and, unless it is the default, served by the catalog (system, active, enabled, with a current version) | `422 format_unavailable`                                |
+| A pinned user format skill declares `metadata.format.base` equal to the video type                                                                  | `422 pinned_skills_unfit` (`pin_format_conflict`)       |
+| The duration is inside the type's preset range                                                                                                      | `422 format_duration_not_allowed`                       |
+| `formatFields` fit the type (`validate_format_fields`, with the shared clock for event dates)                                                       | `422 format_fields_invalid` (one field error per issue) |
+| An explicit `brandProfileId` belongs to the user; otherwise the user's default profile is applied                                                   | `404 brand_profile_not_found`                           |
+
+User text is checked with the safety module before admission ([ADR 0059](adr/0059-safety-module-and-fail-closed-checks.md)): the query of a query job (`query`) and revision instructions (`revision_instruction`). A `block` refuses the request with the safety error; a `review` creates the job, reserves its credits and moves it straight to `held` (section 18.4). Storyboard edits (`storyboard_edit`) and regeneration instructions are checked the same way while the job awaits approval, but a `review` refuses them with `409 content_held` because a job awaiting approval cannot be held. Catalog topics are not checked.
+
+### 18.3 Estimate, reservation and charge
+
+`generatedImagesReserved = min(format max_media_requests, media.max_generated_images_per_job)` when `media` is `auto` and `media.enabled` and `media.generation_enabled` are on, else 0. The estimate and the reservation add `charging.generated_image_credits × generatedImagesReserved`; `EstimateView` shows `mediaCredits`, `generatedImagesReserved`, `media`, `videoType` and the `brandProfileId` that would be applied, and `parameters.generatedImageCredits`. The media node may generate at most `generatedImagesReserved` images for the job, regenerations included. On completion `complete_job(..., outcome=CompletionFacts(generated_images, brand_ms, ai_disclosure))` charges `min(formula(ceil((final − brand_ms) / 1000)) + generated_image_credits × min(generated_images, generatedImagesReserved), reservation)`, stores `jobs.ai_disclosure` in the completing update, and releases the rest. A moderation-blocked or failed image call is not counted.
+
+### 18.4 Held jobs
+
+`held` is entered from `planning` or `generating` (pipeline holds through `GenerationService.hold_job`) or at admission (QUEUED → PLANNING → HELD in the creating transaction). The `job.held` event records `resumeTo` (`planning` before approval, `voicing` after it), whether the job resumes by a new run (admission holds) or from its checkpoint, and the review ID. A held job keeps its reservation, counts toward `jobs.max_active_per_user`, is cancelled at once by `POST /v1/jobs/{id}/cancel`, and is exempt from `generation.fail_stalled_jobs`.
+
+The `safety.review_resolved` subscriber (`generation.resolve_held_job`, run as a task) finds the job from the event's `jobId`, or from `subjectId` for `query` and `revision_instruction` reviews opened at admission, and releases it only if the latest `job.held` names that review. An approved review moves the job to `resumeTo`, emits `job.released` and either starts the run or resumes the graph with `ResumeKind.RELEASE`; a rejected review fails the job with `safety_review_rejected`. `generation.expire_held_jobs` fails holds older than `safety.review_hold_hours` (48) with `safety_review_expired`. Both failures release the reservation in full and call the settlement hooks.
+
+`JobView.hold` is `{reason: "safety_review", heldAt, expiresAt}` while the job is held.
+
+### 18.5 Views and storyboard edits
+
+`JobView` gains `videoType`, `brandProfileId`, `aiDisclosure` (null until completion; a completed job without a stored value reads `ai_assisted`) and `hold`. `JobDetailView` gains `claims` (storyboard@3 claims, empty for older versions) and `mediaSummary` (counts by status and source plus one item per `scene_media` row of the latest storyboard, owner-scoped). Storyboard routes read and return storyboard@1, @2 and @3 through `read_storyboard`; an edit must keep its version family. Edits of a storyboard@3 are validated with `validate_any_storyboard` and the job's format expectation: the format spec, its fields, claim inputs built from the query, the fields, the previous storyboard and the edit (so the user's own figures stand, but a claim citing a source the job never had does not), and the media cap `MediaLimits(media.max_requests_per_job, or 0 when media is off).cap_for(spec)`. An `upload` media selection must name one of the user's ready scene-image uploads (`upload_not_found`). New media descriptions, alt texts, moods, overrides and claim texts go through the edit guard and the safety check like any other edited text.
+
+## 19. Video types, brand, scene media and safety in the graph (pipeline)
+
+### 19.1 Graph changes
+
+`approval` and `decision` fan out to `voice` and `media`, which run in the same superstep; `scenes` waits for both (`graph.add_edge([voice, media], scenes)`). `media` runs only when the approved storyboard is storyboard@3 with at least one media request and the pipeline has a `SceneMediaPort`; otherwise it returns at once without stage events. Both nodes are idempotent, so a retried superstep repeats only unfinished work. The custom graph (section 17.3) is unchanged: bring-your-own-model jobs stay storyboard@2 on runtime@1.
+
+New pipeline error codes: `format_unavailable` (the job's format skill is missing or disabled, from `FormatUnavailableError` in the context node) and `content_blocked` (a generated storyboard blocked twice by moderation). `RunOutcome.HELD` ends a run that put the job on hold.
+
+### 19.2 storyboard@3 and formats
+
+The planner asks for `StoryboardV3` exactly when the context node loaded a format skill (`SelectedSkills.format_skill`, which `load_selected` now restores from state); jobs without one keep storyboard@1/@2, so in-flight jobs and catalogs that were not reseeded behave as before. All readers use `read_storyboard` (`engine/ai/storyboards.py`); `engine/ai/citations.py` keeps the version of the storyboard it rebuilds (a storyboard@3 sources card is a `SceneV3` without media).
+
+The planner and critic context carries `storyboardVersion: 3`, `videoType`, `brandProfileId` (when a brand applies), `promotional`, `mediaOption`, `maxMediaRequests`, `durationPresetsSeconds`, `singleCallToAction`, `numberedSteps` and `hookWindowSeconds`; the format fields arrive as a `<format_fields>` block (`fields_text`), the brand copy rules as a `<brand_profile>` block (tone, language, niche, audience, banned words, end-card call to action). The deterministic check is `validate_any_storyboard` with `StoryboardExpectation(video_type, format_spec, format_fields, claim_inputs, media_limits)`; the claim inputs are the query, the format fields and the revision or regeneration instructions (`user_input`), the retrieved knowledge chunks by chunk ID and the web passages by chunk ID and URL. `maxMediaRequests` is `MediaLimits(media.max_requests_per_job).cap_for(spec)`, or 0 when `media.enabled` is off or the job's media option is `none`. Banned brand words in the title, summary, narration or on-screen text are a `banned_word` issue, so the planner gets the storyboard back once with the issue like any other deterministic issue. Every planner, critic, scene, repair, review and output-guard call creates one `DataBoundary` and passes it to every delimited block of that call (ADR 0061).
+
+### 19.3 Safety
+
+The pipeline's `InputGuard` uses the safety service as its injection screen (Prompt Guard 2). Reference material is screened in the module adapters: knowledge chunks (`knowledge_chunk`) and web passages (`web_result`) found by retrieval and recalled memories (`memory`) go through `check_texts` and are dropped unless allowed; reloading them by ID later in the run drops only subjects that `excluded_subjects` reports (blocked, or under an open or rejected review). User skills are dropped when excluded (`skill`); they are moderated when saved. A dropped reference never fails the job.
+
+Every generated storyboard (planner and critic revisions) is moderated before it is stored: title, summary and goals as `storyboard`, narration as `narration`, on-screen text as `on_screen_text`, with `untrusted=False`. `block` sends the planner one more round with a `content_policy` issue and fails with the verdict's policy code or `content_blocked` the second time (a blocked critic revision is discarded and the planner's version stands). `review` moves the job to `held` through `GenerationService.hold_job` (resume target `planning`, `jobs.current_stage` = `plan` or `critique`), then stores the storyboard and ends the run. When the review is approved the job is resumed from its checkpoint (`ResumeKind.RELEASE`); the node finds its storyboard version and continues without planning or moderating again. A crash between the hold and the save leaves a held job without the storyboard, so the resumed node plans and moderates again: the order fails safe.
+
+### 19.4 Media node
+
+`SceneMediaPort` (`engine/ai/media_ports.py`) is implemented by `modules/generation/media_adapter.py` on S6's `SceneMediaService`. `prepare` seeds `pending` scene rows for the approved storyboard (`scene_media.scene_id` needs them; voicing later fills the narration columns and moves them to `voiced`). `resolver` builds one `MediaResolver` per run with the job's remaining image allowance (`generatedImagesReserved` minus the images already generated, counted from usage rows). The node resolves scene by scene, sequentially: `MediaJob(call_key "<jobId>:media:<sceneId>", option, promotional from the format spec, palette from the brand tokens, render fps, language, video type, narration)`. `SceneMediaService.resolve_scene` is idempotent per `(scene, request)` and never raises for provider failures; the resolver's flow, fallback codes and screening rules are in `docs/render.md` and handoff S6. The job never fails because of media: a fallback leaves the scene to code-only visuals.
+
+`inventory` returns the ready assets per scene (`SceneAssetRef` from the stored asset rows), the stock credits, the disclosure counts and the generated image count. The scene and repair prompts get `runtimeVersion: 1.1` and the scene's `availableAssets` lines whenever the job has a brand or media, and the static checks reject `ctx.image`/`ctx.sequence` IDs outside that scene's assets.
+
+### 19.5 Compose, checks and render
+
+`compose(..., brand=tokens, assets=refs)` targets runtime@1.1 when a brand or an asset is present (reserved scenes `brand-intro` and `brand-outro`). The composition check request carries `media {ownerId, brand, credits, assets}` and a narration with silent brand scenes; the render-queue check task stages the assets with S7's `MediaStager` (owner-scoped) and passes the `RenderMedia` to the sandbox; a staging failure is a blocking `page_error`. The render request carries `runtimeVersion "1.1"`, `brand {tokens, credits}` (credits are the stock attributions, at most 12 of 160 characters), `assets` and the brand `pronunciation` plan; the narrator passes the same plan to TTS.
+
+### 19.6 Finalize
+
+`finalize` computes `ai_disclosure` with `compute_disclosure(DisclosureInputs(photographic generated images, generated clips, options.voiceIsCloned))` from the media inventory and passes it with the generated image count to `PipelineStore.complete`; the store adds `brandMs` from the render's voicing checkpoint and calls `GenerationService.complete_job(..., outcome=CompletionFacts(...))`, which writes `jobs.ai_disclosure` in the completing update. The same facts drive the C2PA manifest disclosure (S8), so both agree.
+
+### 19.7 Brand state
+
+The context node resolves the brand applied at admission (`options.brandProfileId`; never the user's current default) through `BrandLookup` and keeps `JobBrand {profileId, tokens, copyRules, pronunciation}` in the checkpoint state, so every later node of the run uses the same tokens even if the profile is edited meanwhile. A deleted profile means no brand.

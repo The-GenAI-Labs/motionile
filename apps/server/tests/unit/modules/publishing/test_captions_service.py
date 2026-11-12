@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 import pytest
 from tests.fakes.captions import FakeEngine, FakeMaterials, scripted
 from tests.fakes.publishing import OTHER, USER, PublishingWorld, make_spec
+from tests.unit.engine.ai.posts.support import unbounded
 from tests.unit.modules.publishing.engine_support import ScopedOwnership
 
 from motionile.engine.ai.articles import VIDEO_PLACEHOLDER, VIDEO_PLACEHOLDER_HTML, ArticleOutput
@@ -129,7 +130,7 @@ async def test_the_tone_setting_and_the_instructions_reach_the_model_only_as_del
 
     (call,) = engine.client.calls
     blocks = [block for block in call.user_blocks if isinstance(block, str)]
-    assert blocks[-1].splitlines() == [
+    assert unbounded(blocks[-1]).splitlines() == [
         "<revision_instructions>",
         "tone: playful and warm",
         "instructions: Mention it",

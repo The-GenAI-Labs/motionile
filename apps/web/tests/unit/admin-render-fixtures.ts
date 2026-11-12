@@ -40,6 +40,7 @@ export const completedBed = renderBed({
       durationMs: 30_000,
       status: "ready",
       burnedInSubtitles: false,
+      contentCredentials: { status: "verified", trust: "untrusted" },
       url: "https://cdn.motionile.test/16x9.mp4",
       posterUrl: "https://cdn.motionile.test/poster-16x9.webp",
       posterJpegUrl: null,

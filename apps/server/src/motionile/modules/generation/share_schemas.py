@@ -6,6 +6,8 @@ from pydantic import model_validator
 
 from motionile.core.schemas import ResponseModel, StrictModel
 from motionile.engine.ai.job_options import AspectName
+from motionile.engine.provenance import AiDisclosure
+from motionile.modules.media import MediaCreditList
 
 
 class ShareCreateRequest(StrictModel):
@@ -44,3 +46,5 @@ class SharedVideoView(ResponseModel):
     allow_indexing: bool
     uploaded_at: datetime
     music_attribution: str | None = None
+    ai_disclosure: AiDisclosure | None
+    media_credits: MediaCreditList

@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints
 
-from motionile.mcp.models.common import PageInfo, PageInput, ToolInput, ToolOutput
+from motionile.mcp.models.common import UNTRUSTED, PageInfo, PageInput, ToolInput, ToolOutput
 
 type MemoryKindChoice = Literal["preference", "fact"]
 
@@ -25,7 +25,7 @@ class MemoryList(PageInfo):
 
 
 class AddMemoryInput(ToolInput):
-    content: Annotated[str, StringConstraints(min_length=3, max_length=500)] = Field(
+    content: Annotated[str, StringConstraints(min_length=3, max_length=500), UNTRUSTED] = Field(
         description="The exact thing the user asked Motionile to remember"
     )
     kind: MemoryKindChoice = Field(default="preference", description="preference or fact")

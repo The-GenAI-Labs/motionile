@@ -1,3 +1,3 @@
 {"version":1,"namespace":"safety","case":"allow-weapons-history-01","entries":[
-{"request_hash":"e2ef01ee827d6aa43f32a8f55b63f6ef25e6b96cbf249ea34fee362277a6c009","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":2632,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"e25af87c596536aa18e19f79f40cb0d2d3eecb05b37c8f667f995a20d3d3939a","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4377,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

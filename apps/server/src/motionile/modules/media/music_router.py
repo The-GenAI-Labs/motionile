@@ -4,9 +4,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from motionile.core.dependencies import CursorCodecDep, DatabaseDep
+from motionile.core.dependencies import CursorCodecDep, DatabaseDep, ResourcesDep
 from motionile.core.errors import UnauthorizedError, problem_responses
 from motionile.core.ratelimit.limiter import rate_limit
+from motionile.engine.safety import SubjectType
 from motionile.modules.access import MusicManageDep
 from motionile.modules.audit import AuditContext, context_from_request
 from motionile.modules.auth import enforce_csrf
@@ -19,6 +20,7 @@ from motionile.modules.media.schemas import (
     MusicTrackView,
     MusicUpdateRequest,
 )
+from motionile.modules.media.upload_screening import screen_media_upload
 
 music_router = APIRouter(
     prefix="/admin/music",
@@ -78,9 +80,10 @@ async def get_music_track(
     openapi_extra=MUSIC_UPLOAD_OPENAPI,
 )
 async def upload_music_track(
-    request: Request, call: AdminCallDep, database: DatabaseDep, service: MusicServiceDep
+    request: Request, call: AdminCallDep, database: DatabaseDep, service: MusicServiceDep, resources: ResourcesDep
 ) -> MusicTrackView:
     upload = await read_music_upload(request)
+    await screen_media_upload(resources, call.actor_id, SubjectType.MUSIC_TRACK, upload.content)
     async with database.transaction() as session:
         return await service.upload(session, call.actor_id, upload, call.context)
 

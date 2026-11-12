@@ -19,6 +19,7 @@ const RESOURCES_BY_SCOPE: Partial<Record<McpScope, string[]>> = {
   "skills:read": [
     "motionile://contract/runtime@1",
     "motionile://schemas/storyboard@2",
+    "motionile://schemas/storyboard@3",
     "motionile://styles",
     "motionile://skills/minimal-dark",
   ],

@@ -1,4 +1,6 @@
+import tempfile
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Protocol
 from uuid import UUID
 
@@ -11,8 +13,8 @@ from motionile.core.clock import Clock
 from motionile.core.config import get_settings
 from motionile.core.resources import build_resources
 from motionile.core.tasks.registry import Queue, defer_after_commit, periodic_task, task
-from motionile.modules.media.builders import render_events_for, render_pipeline_for, speech_for
-from motionile.modules.media.composition_check import CompositionCheckService
+from motionile.modules.media.builders import assets_for, render_events_for, render_pipeline_for, speech_for
+from motionile.modules.media.composition_check import CompositionCheckService, media_staging_for
 from motionile.modules.media.pipeline import fail_stalled_renders as sweep_stalled_renders
 from motionile.modules.media.render_repository import SqlRenderJobRepository
 
@@ -60,6 +62,12 @@ async def check_composition(job_id: str, check_id: str) -> None:
             resources.storage,
             check_browser_opener(settings),
             timeout_seconds=float(settings.render.stage_timeout_seconds),
+            stage_media=media_staging_for(
+                resources.database.transaction,
+                assets_for(resources),
+                resources.storage,
+                settings.render.work_directory or Path(tempfile.gettempdir()),
+            ),
         )
         await service.run(UUID(job_id), check_id)
     finally:

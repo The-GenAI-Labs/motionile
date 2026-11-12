@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { POLL_INTERVAL_MS } from "@/features/generation/api/job-events.api";
 import { CompletedPanel } from "@/features/generation/components/completed-panel";
 import { FailurePanel } from "@/features/generation/components/failure-panel";
+import { HeldPanel } from "@/features/generation/components/held-panel";
 import { CancelJobButton } from "@/features/generation/components/job-actions";
 import { StageTimeline } from "@/features/generation/components/stage-timeline";
 import { StoryboardSection } from "@/features/generation/components/storyboard-section";
@@ -73,6 +74,7 @@ function JobBody({ job }: { job: CachedJob }) {
   }
   return (
     <>
+      {job.status === "held" ? <HeldPanel job={job} /> : null}
       {job.status === "awaiting_approval" ? <StoryboardSection jobId={job.id} /> : null}
       <StageTimeline job={job} />
       <div className="flex flex-wrap items-center gap-3">

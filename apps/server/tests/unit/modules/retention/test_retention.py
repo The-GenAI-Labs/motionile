@@ -54,6 +54,26 @@ EXPECTED: dict[str, tuple[str, ...]] = {
     "content_reports": ("content_reports.status != 'open'", "content_reports.handled_at < '2024-11-04"),
     "contact_messages": ("contact_messages.created_at < '2024-11-04",),
     "eval_runs": ("coalesce(eval_runs.finished_at, eval_runs.started_at) < '2025-11-04", "active_version_id"),
+    "safety_reviews": (
+        "safety_reviews.status != 'open'",
+        "safety_reviews.resolved_at < '2025-09-30",
+        "safety_reviews.legal_hold_until IS NULL OR safety_reviews.legal_hold_until <= '2026-11-04 02:40:00",
+    ),
+    "moderation_events_allowed": (
+        "moderation_events.decision = 'allow'",
+        "moderation_events.created_at < '2026-08-06",
+        "NOT (EXISTS (SELECT",
+        "safety_reviews.status = 'open'",
+        "safety_reviews.resolved_at >= '2025-09-30",
+        "safety_reviews.legal_hold_until <= '2026-11-04 02:40:00",
+    ),
+    "moderation_events_flagged": (
+        "moderation_events.decision IN ('review', 'block')",
+        "moderation_events.created_at < '2025-09-30",
+        "NOT (EXISTS (SELECT",
+        "safety_reviews.event_id = moderation_events.id",
+        "safety_reviews.legal_hold_until <= '2026-11-04 02:40:00",
+    ),
 }
 
 
@@ -70,8 +90,18 @@ def test_each_rule_deletes_in_bounded_batches_from_the_frozen_clock(name: str) -
         assert fragment in sql, (name, fragment, sql)
 
 
-def test_only_append_only_job_events_need_the_purge_flag() -> None:
-    assert [rule.name for rule in DELETE_RULES if rule.allow_purge] == ["job_events"]
+def test_only_append_only_tables_need_the_purge_flag() -> None:
+    assert [rule.name for rule in DELETE_RULES if rule.allow_purge] == [
+        "job_events",
+        "moderation_events_allowed",
+        "moderation_events_flagged",
+    ]
+
+
+def test_resolved_reviews_are_purged_before_the_events_they_point_at() -> None:
+    names = [rule.name for rule in DELETE_RULES]
+
+    assert names.index("safety_reviews") < names.index("moderation_events_flagged")
 
 
 def test_webhook_payloads_of_finished_events_are_emptied_after_ninety_days() -> None:

@@ -107,6 +107,9 @@ def test_every_known_suite_has_exactly_one_queue_and_only_the_browser_suites_use
         "captions",
         "articles",
         "skill_summaries",
+        "formats",
+        "brand",
+        "media",
     }
 
 

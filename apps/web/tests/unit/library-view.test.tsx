@@ -62,7 +62,7 @@ describe("library view", () => {
     renderWithQuery(withNuqs(<LibraryView />));
 
     const grid = await screen.findByRole("region", { name: "Your videos" });
-    const cards = within(grid).getAllByRole("listitem");
+    const cards = within(grid).getAllByRole("article");
 
     expect(cards.length).toBeGreaterThanOrEqual(4);
     expect(cards.length).toBeLessThan(40);
@@ -79,6 +79,7 @@ describe("library view", () => {
 
     expect(await screen.findByText("2 scenes use a simplified layout")).toBeInTheDocument();
     expect(screen.getByText("Shared")).toBeInTheDocument();
+    expect(screen.getByText("Made with AI")).toBeInTheDocument();
     expect(screen.getByText("16:9")).toBeInTheDocument();
     expect(screen.getByText("1:02")).toBeInTheDocument();
   });

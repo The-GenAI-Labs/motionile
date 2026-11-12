@@ -10,7 +10,10 @@ from motionile.engine.audio.models import SynthesisOptions, VoiceRef
 from motionile.engine.audio.narration import NormalizedAudio
 from motionile.engine.audio.narration_models import NarrationDocument
 from motionile.engine.audio.synthesis import NarratedAudio
+from motionile.engine.brand.pronunciation import PronunciationPlan
+from motionile.engine.render.media import RenderMedia
 from motionile.engine.render.models import Aspect, RenderEngineConfig, ValidationReport
+from motionile.engine.render.runtime import RuntimeVersion
 from motionile.engine.render.thumbnails import PosterFiles
 
 type CancelProbe = Callable[[], Awaitable[bool]]
@@ -21,8 +24,15 @@ type SegmentUploaded = Callable[[int, Path | None], Awaitable[None]]
 class SpeechPort(Protocol):
     def default_options(self, provider: str, language: str) -> SynthesisOptions: ...
 
-    async def synthesize_text(
-        self, voice: VoiceRef, text: str, options: SynthesisOptions, *, user_id: UUID, job_id: UUID | None = None
+    async def synthesize_text(  # noqa: PLR0913
+        self,
+        voice: VoiceRef,
+        text: str,
+        options: SynthesisOptions,
+        *,
+        user_id: UUID,
+        job_id: UUID | None = None,
+        pronunciation: PronunciationPlan | None = None,
     ) -> NarratedAudio: ...
 
 
@@ -44,6 +54,7 @@ class CaptureJob:
     on_segment: SegmentUploaded | None = None
     on_progress: FrameProgress | None = None
     should_cancel: CancelProbe | None = None
+    media: RenderMedia | None = None
 
 
 @dataclass(frozen=True)
@@ -72,6 +83,7 @@ class BrowserValidation:
     aspects: Sequence[Aspect]
     seed: int
     should_cancel: CancelProbe | None = None
+    media: RenderMedia | None = None
 
 
 class RenderBrowser(Protocol):
@@ -98,4 +110,4 @@ class RenderToolchain(AudioNormalizer, Protocol):
 
     async def posters(self, job: PosterJob) -> PosterFiles: ...
 
-    async def write_fonts(self, directory: Path) -> Path: ...
+    async def write_fonts(self, directory: Path, version: RuntimeVersion = RuntimeVersion.V1) -> Path: ...

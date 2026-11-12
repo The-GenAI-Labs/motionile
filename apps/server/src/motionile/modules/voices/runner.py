@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from http import HTTPStatus
 from uuid import UUID
 
 import structlog
@@ -11,6 +12,7 @@ from motionile.core.alerts import raise_alert
 from motionile.core.clock import Clock
 from motionile.core.config import VoicesSettings
 from motionile.core.db import after_commit
+from motionile.core.errors import AppError
 from motionile.core.storage.base import ObjectNotFoundError
 from motionile.engine.audio.models import CloneSample, Transcript
 from motionile.engine.audio.providers.base import (
@@ -23,6 +25,7 @@ from motionile.engine.audio.providers.base import (
     VoiceCloner,
 )
 from motionile.engine.audio.voice_clone import ConsentVerdict, evaluate_consent
+from motionile.engine.safety import SubjectType
 from motionile.modules.credits import CreditsService, ReservationNotActiveError, ReservationNotFoundError
 from motionile.modules.media import (
     AssetNotFoundError,
@@ -34,14 +37,21 @@ from motionile.modules.media import (
 from motionile.modules.voices.clone import AttemptStore, CloneSubmission
 from motionile.modules.voices.domain import VoiceFailureCode, VoiceKind, VoiceStatus
 from motionile.modules.voices.models import Voice
-from motionile.modules.voices.ports import Transaction
+from motionile.modules.voices.ports import AudioScreen, Transaction
 from motionile.modules.voices.preview import PreviewGenerator, delete_provider_voice
 from motionile.modules.voices.repository import NewConsent, StoreFactory
 from motionile.modules.voices.reservations import commit_key, release_clone_reservation
 
 logger = structlog.get_logger(__name__)
 
+
+class ScreeningOutageError(Exception):
+    def __init__(self) -> None:
+        super().__init__("the transcript safety check is unavailable")
+
+
 RETRYABLE_ERRORS: tuple[type[Exception], ...] = (
+    ScreeningOutageError,
     ProviderUnavailableError,
     ProviderTimeoutError,
     ProviderRateLimitedError,
@@ -78,6 +88,7 @@ class CloneRunner:
         credit_service: CreditsService,
         settings: VoicesSettings,
         clock: Clock,
+        screen: AudioScreen,
     ) -> None:
         self._transaction = transaction
         self._store_factory = store_factory
@@ -90,6 +101,7 @@ class CloneRunner:
         self._credits = credit_service
         self._settings = settings
         self._clock = clock
+        self._screen = screen
 
     async def run(self, voice_id: UUID, reservation_id: UUID | None) -> None:
         async with self._transaction() as session:
@@ -143,6 +155,7 @@ class CloneRunner:
         self, voice: Voice, user_id: UUID, submission: CloneSubmission, reservation_id: UUID | None
     ) -> None:
         transcript = await self._transcribe(user_id, submission, voice.language)
+        await self._screen_transcript(user_id, transcript.text)
         verdict = evaluate_consent(submission.sentence, transcript.text, self._settings.consent_match_threshold)
         if not verdict.matched:
             raise CloneRejectedError(VoiceFailureCode.CONSENT_MISMATCH)
@@ -173,6 +186,14 @@ class CloneRunner:
             if error.retryable:
                 raise
             raise CloneRejectedError(VoiceFailureCode.TRANSCRIPTION_FAILED) from error
+
+    async def _screen_transcript(self, user_id: UUID, text: str) -> None:
+        try:
+            await self._screen.screen_transcript(user_id, SubjectType.CONSENT_RECORDING, text)
+        except AppError as error:
+            if error.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR:
+                raise ScreeningOutageError from error
+            raise CloneRejectedError(VoiceFailureCode.CONTENT_REFUSED) from error
 
     async def _create_at_provider(self, voice: Voice, user_id: UUID, submission: CloneSubmission) -> str:
         samples = [

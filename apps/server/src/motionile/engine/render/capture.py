@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Protocol
 
 from motionile.engine.audio.narration_models import NarrationDocument
+from motionile.engine.render.media import RenderMedia
 from motionile.engine.render.models import (
     Aspect,
     CaptureCancelledError,
@@ -213,6 +214,7 @@ class CaptureRequest:
     narration: NarrationDocument
     aspect: Aspect
     seed: int
+    media: RenderMedia | None = None
 
 
 @dataclass(frozen=True)
@@ -248,7 +250,12 @@ async def capture_aspect(
     captured: list[int] = []
     if pending:
         spec = PageSpec(
-            html=request.html, narration=narration, aspect=request.aspect, seed=request.seed, fps=config.fps
+            html=request.html,
+            narration=narration,
+            aspect=request.aspect,
+            seed=request.seed,
+            fps=config.fps,
+            media=request.media,
         )
         queue = ChunkQueue(pending)
         workers = [

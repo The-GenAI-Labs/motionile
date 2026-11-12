@@ -15,6 +15,8 @@ vi.mock("@/features/library/components/lazy-video-player", async () => {
 const recorded = vi.mocked(recordShareView);
 
 const video: SharedVideo = {
+  aiDisclosure: "ai_assisted",
+  mediaCredits: [],
   allowIndexing: false,
   aspect: "16:9",
   durationMs: 62_000,

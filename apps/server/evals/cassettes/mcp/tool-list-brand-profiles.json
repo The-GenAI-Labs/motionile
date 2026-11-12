@@ -1,0 +1,3 @@
+{"version":1,"namespace":"mcp","case":"tool-list-brand-profiles","entries":[
+{"request_hash":"90e32342eb2f52a0420c65f67e70487a184a28a29dfd60adb3e19db476390026","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":1180,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

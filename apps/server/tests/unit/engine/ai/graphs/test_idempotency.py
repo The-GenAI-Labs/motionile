@@ -16,7 +16,7 @@ from motionile.engine.ai.nodes.plan import run_plan
 from motionile.engine.ai.nodes.repair import run_repair
 from motionile.engine.ai.nodes.scenes import run_scenes
 from motionile.engine.ai.nodes.voice import run_voice
-from motionile.engine.ai.ports import JobSnapshot, NarrationScript, SceneAttemptKind
+from motionile.engine.ai.ports import CompositionMedia, JobSnapshot, NarrationScript, SceneAttemptKind
 
 
 class FlakyRenders(FakeRenderGateway):
@@ -24,11 +24,18 @@ class FlakyRenders(FakeRenderGateway):
         super().__init__()
         self.failures_left = 1
 
-    async def start(self, job: JobSnapshot, html: str, scenes: Sequence[NarrationScript]) -> UUID:
+    async def start(
+        self,
+        job: JobSnapshot,
+        html: str,
+        scenes: Sequence[NarrationScript],
+        *,
+        media: CompositionMedia | None = None,
+    ) -> UUID:
         if self.failures_left:
             self.failures_left -= 1
             raise OSError("render service unreachable")
-        return await super().start(job, html, scenes)
+        return await super().start(job, html, scenes, media=media)
 
 
 async def planned_state(harness: Harness) -> PipelineState:

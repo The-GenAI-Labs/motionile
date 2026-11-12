@@ -27,6 +27,8 @@ class EventType(StrEnum):
     VALIDATION_COMPLETED = "validation.completed"
     REVIEW_COMPLETED = "review.completed"
     RENDER_PROGRESS = "render.progress"
+    SCENE_MEDIA_READY = "scene.media_ready"
+    SCENE_MEDIA_FALLBACK = "scene.media_fallback"
 
 
 ALLOWED_PAYLOAD_KEYS: Final[dict[EventType, frozenset[str]]] = {
@@ -64,6 +66,8 @@ ALLOWED_PAYLOAD_KEYS: Final[dict[EventType, frozenset[str]]] = {
     EventType.VALIDATION_COMPLETED: frozenset({"errors", "warnings"}),
     EventType.REVIEW_COMPLETED: frozenset({"issues"}),
     EventType.RENDER_PROGRESS: frozenset({"renderId", "stage", "progress"}),
+    EventType.SCENE_MEDIA_READY: frozenset({"sceneId", "requestId", "source"}),
+    EventType.SCENE_MEDIA_FALLBACK: frozenset({"sceneId", "requestId", "code"}),
 }
 
 

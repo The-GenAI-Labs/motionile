@@ -1,5 +1,6 @@
 import base64
 import binascii
+import hashlib
 import json
 import os
 import re
@@ -10,10 +11,22 @@ from pathlib import Path
 from typing import Annotated, Literal, Self
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from cryptography import x509
 from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.hazmat.primitives.asymmetric.ec import SECP256R1, EllipticCurvePrivateKey
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
-from pydantic import BaseModel, BeforeValidator, Field, SecretStr, ValidationInfo, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    SecretStr,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 LOCAL_DATABASE_URL = "postgresql://motionile:motionile@localhost:5432/motionile"
@@ -63,9 +76,31 @@ PUBLISHING_CLIENT_GROUPS: dict[str, str] = {
     "tiktok": "tiktok",
 }
 
+DEFAULT_MODERATION_MODEL = "omni-moderation-2024-09-26"
+DEFAULT_OPENAI_IMAGE_MODEL = "gpt-image-2.5-flare-2026-09-08"
+PROVIDER_MODEL_PATTERN = r"^[a-z0-9][a-z0-9.-]{0,99}$"
+DEFAULT_INJECTION_MODEL_DIR = Path("/opt/models/prompt-guard-2")
+INJECTION_PARITY_FILE = "parity.json"
+INJECTION_MODEL_FILE = "model.onnx"
+INJECTION_TOKENIZER_FILE = "tokenizer.json"
+INJECTION_MODEL_ID_PATTERN = r"^[a-z0-9][a-z0-9-]{0,39}$"
+SHA256_HEX_PATTERN = r"^[0-9a-f]{64}$"
+HASH_BLOCK_BYTES = 1024 * 1024
+CERTIFICATE_MARKER = b"-----BEGIN CERTIFICATE-----"
+MIN_SIGNING_CHAIN_LENGTH = 2
+KMS_KEY_ARN_PATTERN = re.compile(
+    r"^arn:aws:kms:[a-z]{2}(-[a-z]+)+-[0-9]:[0-9]{12}:"
+    r"(key/(mrk-[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
+    r"|alias/[A-Za-z0-9/_-]{1,250})$"
+)
+
 type X264Preset = Literal["veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow"]
 type AudioProviderName = Literal["elevenlabs", "openai"]
 type SearchProviderName = Literal["tavily", "exa", "fake"]
+type ModerationProviderName = Literal["openai", "fake"]
+type ChildSafetyProviderName = Literal["none", "fake", "hive", "safer", "photodna"]
+type SecondImageProviderName = Literal["none", "bfl", "gemini"]
+type ProvenanceSignerName = Literal["local", "kms"]
 
 
 class AppEnv(StrEnum):
@@ -732,6 +767,207 @@ class KnowledgeSettings(GroupSettings):
         return require_bot_user_agent(value)
 
 
+class InjectionModelEntry(BaseModel):
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    id: str = Field(pattern=INJECTION_MODEL_ID_PATTERN)
+    sha256: str = Field(pattern=SHA256_HEX_PATTERN)
+    passed: bool
+
+
+class InjectionModelManifest(BaseModel):
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    models: list[InjectionModelEntry] = Field(min_length=1, max_length=8)
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(HASH_BLOCK_BYTES), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def injection_model_problems(directory: Path) -> list[str]:
+    parity = directory / INJECTION_PARITY_FILE
+    if not parity.is_file():
+        return [f"SAFETY_INJECTION_MODEL_DIR must contain {INJECTION_PARITY_FILE}"]
+    try:
+        manifest = InjectionModelManifest.model_validate_json(parity.read_bytes())
+    except ValidationError:
+        return [f"SAFETY_INJECTION_MODEL_DIR/{INJECTION_PARITY_FILE} is not a valid parity record"]
+    problems: list[str] = []
+    passed = [entry for entry in manifest.models if entry.passed]
+    if not passed:
+        problems.append("no prompt-injection model in SAFETY_INJECTION_MODEL_DIR passed its parity gate")
+    for entry in passed:
+        model = directory / entry.id / INJECTION_MODEL_FILE
+        if not (directory / entry.id / INJECTION_TOKENIZER_FILE).is_file() or not model.is_file():
+            problems.append(f"prompt-injection model {entry.id} is missing its model or tokenizer file")
+        elif file_sha256(model) != entry.sha256:
+            problems.append(f"prompt-injection model {entry.id} does not match the SHA-256 in its parity record")
+    return problems
+
+
+def require_host_name(value: str | None) -> str | None:
+    if value is None:
+        return None
+    normalized = value.strip().lower()
+    if HOST_NAME_PATTERN.fullmatch(normalized) is None:
+        raise ValueError("must be a bare host name without scheme, port or path")
+    return normalized
+
+
+def normalized_pem(value: str) -> bytes:
+    return value.replace("\\n", "\n").strip().encode()
+
+
+def load_certificate_chain(value: str) -> list[x509.Certificate]:
+    pem = normalized_pem(value)
+    if CERTIFICATE_MARKER not in pem:
+        raise ValueError("must be PEM certificates")
+    try:
+        return x509.load_pem_x509_certificates(pem)
+    except ValueError:
+        raise ValueError("must be PEM certificates") from None
+
+
+class SafetySettings(GroupSettings):
+    model_config = SettingsConfigDict(env_prefix="SAFETY_", env_ignore_empty=True, hide_input_in_errors=True)
+
+    fail_closed: bool = True
+    moderation_provider: ModerationProviderName = "openai"
+    moderation_model: str = Field(default=DEFAULT_MODERATION_MODEL, pattern=PROVIDER_MODEL_PATTERN)
+    injection_model_dir: Path = DEFAULT_INJECTION_MODEL_DIR
+    injection_threads: int = Field(default=2, ge=1, le=16)
+    child_safety_provider: ChildSafetyProviderName = "none"
+    hive_csam_key: OptionalSecret = None
+    hive_callback_secret: OptionalSecret = None
+    clamd_host: OptionalText = None
+    clamd_port: int = Field(default=3310, ge=1, le=65535)
+    clamd_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
+    parser_memory_mib: int = Field(default=1024, ge=128, le=8192)
+    parser_cpu_seconds: int = Field(default=20, ge=1, le=300)
+    parser_wall_seconds: int = Field(default=30, ge=1, le=600)
+
+    @field_validator("clamd_host")
+    @classmethod
+    def validate_clamd_host(cls, value: str | None) -> str | None:
+        return require_host_name(value)
+
+    @field_validator("hive_callback_secret")
+    @classmethod
+    def validate_callback_secret(cls, value: SecretStr | None) -> SecretStr | None:
+        return SecuritySettings.require_long_secret(value)
+
+    @model_validator(mode="after")
+    def require_wall_clock_above_cpu(self) -> Self:
+        if self.parser_wall_seconds < self.parser_cpu_seconds:
+            raise ValueError("SAFETY_PARSER_WALL_SECONDS must not be below SAFETY_PARSER_CPU_SECONDS")
+        return self
+
+    @property
+    def child_safety_configured(self) -> bool:
+        return self.child_safety_provider != "none"
+
+
+class ImagesSettings(GroupSettings):
+    model_config = SettingsConfigDict(env_prefix="IMAGES_", env_ignore_empty=True, hide_input_in_errors=True)
+
+    openai_model: str = Field(default=DEFAULT_OPENAI_IMAGE_MODEL, pattern=PROVIDER_MODEL_PATTERN)
+    second_provider: SecondImageProviderName = "none"
+    bfl_api_key: OptionalSecret = None
+    gemini_api_key: OptionalSecret = None
+    cost_fallback_micros_usd: int = Field(default=60_000, ge=0, le=10_000_000)
+
+
+class StockSettings(GroupSettings):
+    model_config = SettingsConfigDict(env_prefix="STOCK_", env_ignore_empty=True, hide_input_in_errors=True)
+
+    pixabay_api_key: OptionalSecret = None
+    pexels_api_key: OptionalSecret = None
+
+    @property
+    def configured_providers(self) -> tuple[str, ...]:
+        keys = {"pixabay": self.pixabay_api_key, "pexels": self.pexels_api_key}
+        return tuple(name for name, key in keys.items() if key is not None)
+
+
+class ProvenanceSettings(GroupSettings):
+    model_config = SettingsConfigDict(env_prefix="PROVENANCE_", env_ignore_empty=True, hide_input_in_errors=True)
+
+    enabled: bool = True
+    signer: ProvenanceSignerName = "local"
+    kms_key_arn: OptionalText = None
+    cert_chain_pem: OptionalText = None
+    local_private_key_pem: OptionalSecret = None
+    tsa_url: OptionalText = None
+    trust_anchors_pem: OptionalText = None
+
+    @field_validator("kms_key_arn")
+    @classmethod
+    def validate_kms_key_arn(cls, value: str | None) -> str | None:
+        if value is not None and KMS_KEY_ARN_PATTERN.fullmatch(value) is None:
+            raise ValueError("must be a KMS key or alias ARN such as arn:aws:kms:<region>:<account>:key/<id>")
+        return value
+
+    @field_validator("cert_chain_pem")
+    @classmethod
+    def validate_certificate_chain(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        chain = load_certificate_chain(value)
+        if len(chain) < MIN_SIGNING_CHAIN_LENGTH:
+            raise ValueError("must hold the signing certificate followed by its issuing certificates")
+        if chain[0].issuer == chain[0].subject:
+            raise ValueError("the signing certificate must not be self-signed")
+        return value
+
+    @field_validator("trust_anchors_pem")
+    @classmethod
+    def validate_trust_anchors(cls, value: str | None) -> str | None:
+        if value is not None:
+            load_certificate_chain(value)
+        return value
+
+    @field_validator("local_private_key_pem")
+    @classmethod
+    def validate_local_private_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        pem = normalized_pem(value.get_secret_value())
+        try:
+            key = load_pem_private_key(pem, password=None)
+        except (ValueError, TypeError, UnsupportedAlgorithm):
+            raise ValueError("must be a PEM EC P-256 private key") from None
+        if not isinstance(key, EllipticCurvePrivateKey) or not isinstance(key.curve, SECP256R1):
+            raise ValueError("must be a PEM EC P-256 private key")
+        return value
+
+    @field_validator("tsa_url")
+    @classmethod
+    def validate_tsa_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parts = urlsplit(value)
+        if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username or parts.password:
+            raise ValueError("must be an http or https URL without credentials")
+        return value
+
+    @property
+    def certificate_chain(self) -> bytes | None:
+        if self.cert_chain_pem is None:
+            return None
+        return normalized_pem(self.cert_chain_pem)
+
+    @property
+    def trust_anchors(self) -> bytes | None:
+        if self.trust_anchors_pem is None:
+            return None
+        return normalized_pem(self.trust_anchors_pem)
+
+
 class NotificationSettings(GroupSettings):
     model_config = SettingsConfigDict(env_prefix="NOTIFICATIONS_")
 
@@ -1054,6 +1290,10 @@ class Settings(BaseModel):
     ai: AiSettings = Field(default_factory=AiSettings)
     search: SearchSettings = Field(default_factory=SearchSettings)
     knowledge: KnowledgeSettings = Field(default_factory=KnowledgeSettings)
+    safety: SafetySettings = Field(default_factory=SafetySettings)
+    images: ImagesSettings = Field(default_factory=ImagesSettings)
+    stock: StockSettings = Field(default_factory=StockSettings)
+    provenance: ProvenanceSettings = Field(default_factory=ProvenanceSettings)
     publishing: PublishingSettings = Field(default_factory=PublishingSettings)
     mcp: McpSettings = Field(default_factory=McpSettings)
     oauth_server: OAuthServerSettings = Field(default_factory=OAuthServerSettings)
@@ -1084,6 +1324,11 @@ class Settings(BaseModel):
             and self.app.providers_mode is not ProvidersMode.FAKE
         ):
             raise ValueError("SEARCH_PROVIDER=fake requires PROVIDERS_MODE=fake")
+        if self.app.providers_mode is not ProvidersMode.FAKE:
+            if self.safety.moderation_provider == "fake":
+                raise ValueError("SAFETY_MODERATION_PROVIDER=fake requires PROVIDERS_MODE=fake")
+            if self.safety.child_safety_provider == "fake":
+                raise ValueError("SAFETY_CHILD_SAFETY_PROVIDER=fake requires PROVIDERS_MODE=fake")
         if self.app.env not in DEPLOYED_ENVIRONMENTS:
             return self
         problems = list(self.deployment_problems())
@@ -1112,6 +1357,47 @@ class Settings(BaseModel):
             problems.extend(self.ai_deployment_problems())
             problems.extend(self.search_deployment_problems())
             problems.extend(self.publishing_deployment_problems())
+            problems.extend(self.safety_deployment_problems())
+            problems.extend(self.images_deployment_problems())
+        if self.app.role is AppRole.RENDER_WORKER:
+            problems.extend(self.provenance_deployment_problems())
+        return problems
+
+    def safety_deployment_problems(self) -> list[str]:
+        safety = self.safety
+        problems: list[str] = []
+        if self.app.env is AppEnv.PRODUCTION and not safety.fail_closed:
+            problems.append("SAFETY_FAIL_CLOSED must be true in production")
+        if safety.moderation_provider != "openai":
+            problems.append("SAFETY_MODERATION_PROVIDER must be openai")
+        if safety.clamd_host is None:
+            problems.append("SAFETY_CLAMD_HOST must be set")
+        if safety.child_safety_provider == "hive" and (
+            safety.hive_csam_key is None or safety.hive_callback_secret is None
+        ):
+            problems.append("SAFETY_HIVE_CSAM_KEY and SAFETY_HIVE_CALLBACK_SECRET must be set for the hive provider")
+        problems.extend(injection_model_problems(safety.injection_model_dir))
+        return problems
+
+    def images_deployment_problems(self) -> list[str]:
+        provider = self.images.second_provider
+        if provider == "bfl" and self.images.bfl_api_key is None:
+            return ["IMAGES_BFL_API_KEY must be set for IMAGES_SECOND_PROVIDER=bfl"]
+        if provider == "gemini" and self.images.gemini_api_key is None:
+            return ["IMAGES_GEMINI_API_KEY must be set for IMAGES_SECOND_PROVIDER=gemini"]
+        return []
+
+    def provenance_deployment_problems(self) -> list[str]:
+        provenance = self.provenance
+        if not provenance.enabled:
+            return ["PROVENANCE_ENABLED must be true in production"] if self.app.env is AppEnv.PRODUCTION else []
+        problems: list[str] = []
+        if provenance.signer != "kms":
+            problems.append("PROVENANCE_SIGNER must be kms")
+        if provenance.kms_key_arn is None:
+            problems.append("PROVENANCE_KMS_KEY_ARN must be set")
+        if provenance.cert_chain_pem is None:
+            problems.append("PROVENANCE_CERT_CHAIN_PEM must be set")
         return problems
 
     def publishing_deployment_problems(self) -> list[str]:

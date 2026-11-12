@@ -140,7 +140,9 @@ async def run_disabled(context: SuiteContext, case: RecallCase) -> CaseResult:
     async with context.sessions.open(NAME, case.id) as session:
         treated = await plan(context, session, case, SWITCHED_OFF)
         control = await plan(context, session, case, CONTROL)
-        delivered = any(block.startswith("<user_memory>") for call in treated.llm.calls for block in call.user)
+        delivered = any(
+            block.startswith(("<user_memory>", "<user_memory ")) for call in treated.llm.calls for block in call.user
+        )
         silent = not treated.recorder.memory_ids and not delivered
         unchanged = (
             treated.storyboard is not None

@@ -25,6 +25,7 @@ from motionile.engine.ai.llm.models import (
     LlmTask,
     LlmUsage,
 )
+from motionile.engine.ai.prompts import DataBoundary, delimit
 
 USAGE = LlmUsage("fake", "fake/guard", 10, 5, 0, 0)
 
@@ -141,3 +142,16 @@ def test_a_saved_cassette_is_valid_json_with_one_entry_per_line(tmp_path: Path) 
     lines = path.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 4
     assert store.load("safety", "c").entries == [entry, entry]
+
+
+def test_the_request_hash_ignores_the_random_data_boundary() -> None:
+    first, second = DataBoundary.new(), DataBoundary.new()
+
+    def bounded(boundary: DataBoundary) -> LlmCall:
+        text = "\n\n".join(
+            [delimit("context", "language: en", boundary=boundary), delimit("user_query", "tides", boundary=boundary)]
+        )
+        return call(text)
+
+    assert request_hash(bounded(first), GuardDecision) == request_hash(bounded(second), GuardDecision)
+    assert request_hash(bounded(first), GuardDecision) != request_hash(call("tides"), GuardDecision)

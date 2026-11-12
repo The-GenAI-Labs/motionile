@@ -15,7 +15,7 @@ from motionile.engine.ai.llm.models import LlmCall, LlmClient, LlmResult, LlmTas
 from motionile.engine.ai.ports import CompositionIssue, SampledFrame
 from motionile.engine.ai.scenes.models import SceneModule
 from motionile.engine.ai.scenes.static_checks import check_scene_module
-from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.storyboards import AnyStoryboard
 from motionile.engine.audio.narration_models import NarrationDocument
 
 if TYPE_CHECKING:
@@ -53,7 +53,7 @@ class ObservingLlm:
 @dataclass(frozen=True, slots=True)
 class SceneRunArtifacts:
     case_id: str
-    storyboard: Storyboard
+    storyboard: AnyStoryboard
     narration: NarrationDocument
     html: str
     aspects: tuple[str, ...]

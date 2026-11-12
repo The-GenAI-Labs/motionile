@@ -18,6 +18,12 @@ PUBLISHING_TABLES = (
     "publication_targets",
 )
 INDEXES_ADDED_LATER = {"ix_publications_user_id_created_at_id", "ix_publication_targets_sweep_updated_at_id"}
+COLUMNS_ADDED_LATER = {"ai_disclosure_required", "ai_disclosure_applied", "ai_disclosure_method"}
+CONSTRAINTS_ADDED_LATER = {
+    "ck_publication_targets_ai_disclosure_method",
+    "ck_publication_targets_ai_disclosure_required_applied",
+    "ck_publication_targets_ai_disclosure_method_consistent",
+}
 
 
 def load_migration() -> ModuleType:
@@ -94,7 +100,9 @@ def test_the_five_publishing_tables_are_created_in_dependency_order(upgraded: Re
 
 @pytest.mark.parametrize("table", PUBLISHING_TABLES)
 def test_the_migrated_constraints_match_the_models(upgraded: RecordingOp, table: str) -> None:
-    assert constraint_names(upgraded.metadata.tables[table]) == constraint_names(metadata.tables[table])
+    assert constraint_names(upgraded.metadata.tables[table]) == constraint_names(metadata.tables[table]) - (
+        CONSTRAINTS_ADDED_LATER
+    )
 
 
 @pytest.mark.parametrize("table", PUBLISHING_TABLES)
@@ -102,8 +110,12 @@ def test_the_migrated_columns_match_the_models(upgraded: RecordingOp, table: str
     migrated = upgraded.metadata.tables[table]
     modeled = metadata.tables[table]
 
-    assert {column.name for column in migrated.columns} == {column.name for column in modeled.columns}
+    assert {column.name for column in migrated.columns} == {column.name for column in modeled.columns} - (
+        COLUMNS_ADDED_LATER
+    )
     for column in modeled.columns:
+        if column.name in COLUMNS_ADDED_LATER:
+            continue
         counterpart = migrated.columns[column.name]
         assert counterpart.nullable == column.nullable, column.name
         assert counterpart.primary_key == column.primary_key, column.name

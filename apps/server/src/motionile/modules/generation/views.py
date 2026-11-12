@@ -1,20 +1,25 @@
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Literal, cast
 from uuid import UUID
 
 from pydantic import TypeAdapter, ValidationError
 
 from motionile.core.errors import FieldError
+from motionile.engine.ai.claims import ClaimInputs
+from motionile.engine.ai.formats import FormatSpec
 from motionile.engine.ai.job_options import JobOptions, JobStatus
 from motionile.engine.ai.ports import JobSource
 from motionile.engine.ai.storyboard import (
-    Storyboard,
+    MediaLimits,
     StoryboardExpectation,
     StoryboardIssue,
     StoryboardLimits,
-    validate_storyboard,
 )
+from motionile.engine.ai.storyboard_v3 import Claim, StoryboardV3
+from motionile.engine.ai.storyboards import AnyStoryboard, read_storyboard, validate_any_storyboard
+from motionile.engine.provenance import AiDisclosure
 from motionile.modules.generation.context_repository import (
     CitationRow,
     UsedMemoryRow,
@@ -29,6 +34,8 @@ from motionile.modules.generation.schemas import (
     CustomRenderView,
     FeedbackView,
     JobDetailView,
+    JobHoldView,
+    JobMediaSummaryView,
     JobOptionsView,
     JobValidationView,
     JobView,
@@ -48,6 +55,7 @@ CONTENT_FIELD = "content"
 EXCERPT_CHARS = 240
 VALIDATION_REPORT = "validation"
 MAX_REPORTED_ISSUES = 100
+HOLD_REASON: Literal["safety_review"] = "safety_review"
 JOB_SOURCES: TypeAdapter[JobSource] = TypeAdapter(JobSource)
 
 
@@ -79,17 +87,38 @@ def options_view(options: JobOptions) -> JobOptionsView:
         custom_render=CustomRenderView(auto_repair=options.custom_render.auto_repair)
         if options.custom_render is not None
         else None,
+        video_type=options.video_type,
+        format_fields=options.format_fields,
+        brand_profile_id=options.brand_profile_id,
+        media=options.media,
+        generated_images_reserved=options.generated_images_reserved,
     )
 
 
-def job_view(job: Job, fallback_scene_ids: Sequence[str] = ()) -> JobView:
+def disclosure_of(job: Job) -> AiDisclosure | None:
+    if job.ai_disclosure is not None:
+        return AiDisclosure(job.ai_disclosure)
+    if job.status == JobStatus.COMPLETED.value:
+        return AiDisclosure.AI_ASSISTED
+    return None
+
+
+def hold_of(job: Job, hold_hours: int | None) -> JobHoldView | None:
+    if job.status != JobStatus.HELD.value:
+        return None
+    expires_at = job.updated_at + timedelta(hours=hold_hours) if hold_hours is not None else None
+    return JobHoldView(reason=HOLD_REASON, held_at=job.updated_at, expires_at=expires_at)
+
+
+def job_view(job: Job, fallback_scene_ids: Sequence[str] = (), *, hold_hours: int | None = None) -> JobView:
     description = describe_error(job.error_code, job.error_message)
+    options = JobOptions.model_validate(job.options)
     return JobView(
         id=job.id,
         source=job_source(job.source),
         topic_id=job.topic_id,
         query=job.query,
-        options=options_view(JobOptions.model_validate(job.options)),
+        options=options_view(options),
         status=JobStatus(job.status),
         current_stage=job.current_stage,
         credits_estimated=job.credits_estimated,
@@ -104,28 +133,54 @@ def job_view(job: Job, fallback_scene_ids: Sequence[str] = ()) -> JobView:
         render_id=job.render_id,
         parent_job_id=job.parent_job_id,
         fallback_scene_ids=list(fallback_scene_ids),
+        video_type=options.video_type,
+        brand_profile_id=job.brand_profile_id,
+        ai_disclosure=disclosure_of(job),
+        hold=hold_of(job, hold_hours),
         created_at=job.created_at,
         updated_at=job.updated_at,
     )
 
 
-def expectation_for(options: JobOptions, citation_ids: Collection[UUID] | None = None) -> StoryboardExpectation:
+@dataclass(frozen=True, slots=True)
+class FormatExpectation:
+    spec: FormatSpec | None = None
+    claim_inputs: ClaimInputs | None = None
+    media_cap: int | None = None
+
+
+def expectation_for(
+    options: JobOptions,
+    citation_ids: Collection[UUID] | None = None,
+    expected_format: FormatExpectation | None = None,
+) -> StoryboardExpectation:
+    shaped = expected_format or FormatExpectation()
     return StoryboardExpectation(
         duration_ms=options.target_duration_ms,
         aspects=options.aspects,
         language=options.language,
         style=options.style,
         citation_ids=citation_ids,
+        video_type=options.video_type if shaped.spec is not None else None,
+        format_spec=shaped.spec,
+        format_fields=options.format_fields,
+        claim_inputs=shaped.claim_inputs,
+        media_limits=MediaLimits(shaped.media_cap) if shaped.media_cap is not None else None,
     )
 
 
 def storyboard_issues(
-    storyboard: Storyboard,
+    storyboard: AnyStoryboard,
     options: JobOptions,
     limits: StoryboardLimits,
     citation_ids: Collection[UUID] | None = None,
+    expected_format: FormatExpectation | None = None,
 ) -> list[StoryboardIssue]:
-    return validate_storyboard(storyboard, expectation_for(options, citation_ids), limits)
+    return validate_any_storyboard(storyboard, expectation_for(options, citation_ids, expected_format), limits)
+
+
+def claims_of(storyboard: AnyStoryboard | None) -> list[Claim]:
+    return list(storyboard.claims) if isinstance(storyboard, StoryboardV3) else []
 
 
 def limits_view(limits: StoryboardLimits) -> StoryboardLimitsView:
@@ -143,20 +198,25 @@ def limits_view(limits: StoryboardLimits) -> StoryboardLimitsView:
     )
 
 
-def storyboard_view(row: StoryboardRow, options: JobOptions, limits: StoryboardLimits) -> StoryboardView:
-    content = Storyboard.model_validate(row.content)
+def storyboard_view(
+    row: StoryboardRow,
+    options: JobOptions,
+    limits: StoryboardLimits,
+    expected_format: FormatExpectation | None = None,
+) -> StoryboardView:
+    content = read_storyboard(row.content)
     return StoryboardView(
         version=row.version,
         approved=row.approved_at is not None,
         origin=row.origin,
         content=content,
-        issues=storyboard_issues(content, options, limits),
+        issues=storyboard_issues(content, options, limits, expected_format=expected_format),
         limits=limits_view(limits),
         updated_at=row.updated_at,
     )
 
 
-def issue_errors(storyboard: Storyboard, issues: Sequence[StoryboardIssue]) -> list[FieldError]:
+def issue_errors(storyboard: AnyStoryboard, issues: Sequence[StoryboardIssue]) -> list[FieldError]:
     positions = {scene.id: scene.position for scene in storyboard.scenes}
     errors: list[FieldError] = []
     for issue in issues:
@@ -180,7 +240,7 @@ def excerpt_of(content: str) -> str:
     return " ".join(content.split())[:EXCERPT_CHARS]
 
 
-def scene_citations(storyboard: Storyboard | None, resolved: Mapping[UUID, CitationRow]) -> list[SceneCitationsView]:
+def scene_citations(storyboard: AnyStoryboard | None, resolved: Mapping[UUID, CitationRow]) -> list[SceneCitationsView]:
     if storyboard is None:
         return []
     scenes: list[SceneCitationsView] = []
@@ -210,6 +270,8 @@ class JobContext:
     searched: bool
     feedback: FeedbackView | None
     validation: JobValidationView | None = None
+    claims: Sequence[Claim] = ()
+    media: JobMediaSummaryView | None = None
 
 
 def stored_issue(entry: object) -> ValidationIssueView | None:
@@ -262,6 +324,8 @@ def detail_view(view: JobView, context: JobContext) -> JobDetailView:
         web_search=WebSearchSummaryView(mode=view.options.web_search, searched=context.searched, pages=web_pages),
         feedback=context.feedback,
         validation_report=context.validation,
+        claims=list(context.claims),
+        media_summary=context.media,
     )
 
 

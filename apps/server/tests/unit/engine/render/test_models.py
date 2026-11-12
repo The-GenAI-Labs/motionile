@@ -105,6 +105,8 @@ def test_merge_combines_issues_and_stats() -> None:
         (IssueCode.NON_DETERMINISTIC_STATE, "error", "runtime"),
         (IssueCode.CONTRAST_LOW, "error", "layout"),
         (IssueCode.EMPTY_SCENE, "warning", "layout"),
+        (IssueCode.ASSET_UNKNOWN, "error", "contract"),
+        (IssueCode.MEDIA_SAFE_AREA_VIOLATION, "error", "layout"),
         (IssueCode.NETWORK_VIOLATION, "error", "runtime"),
     ],
 )
@@ -134,6 +136,8 @@ def test_every_documented_code_is_in_the_catalog() -> None:
         "scene_boundary_mismatch",
         "scene_overflow",
         "non_deterministic_state",
+        "asset_unknown",
+        "media_safe_area_violation",
         "text_overflow",
         "safe_area_violation",
         "text_overlap",

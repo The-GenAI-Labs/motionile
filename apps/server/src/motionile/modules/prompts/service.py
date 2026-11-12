@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from motionile.core.pagination import Cursor
 from motionile.engine.ai.prompts.canary import new_canary
+from motionile.engine.ai.prompts.loader import PromptSourceError, expand_draft_partials, missing_partials
 from motionile.modules.prompts.activation import switch_active
 from motionile.modules.prompts.auditing import audit
 from motionile.modules.prompts.diffing import diff_bodies
@@ -20,6 +21,7 @@ from motionile.modules.prompts.drafts import validate_draft
 from motionile.modules.prompts.exceptions import (
     ActivationBlockedError,
     DraftExistsError,
+    DraftInvalidError,
     NoPreviousVersionError,
     PromptTemplateNotFoundError,
     PromptVersionNotFoundError,
@@ -42,6 +44,20 @@ async def locked_template(repository: PromptRepository, key: str) -> PromptTempl
     if template is None:
         raise PromptTemplateNotFoundError
     return template
+
+
+def with_shared_partials(key: str, body: str) -> str:
+    try:
+        expanded = expand_draft_partials(body)
+    except PromptSourceError as error:
+        raise DraftInvalidError(f"The prompt includes a shared section that does not exist: {error}.") from error
+    missing = missing_partials(key, expanded)
+    if missing:
+        raise DraftInvalidError(
+            f"The prompt must include the shared sections {', '.join(missing)} unchanged, "
+            f"for example with a line '@partial {missing[0]}'."
+        )
+    return expanded
 
 
 async def numbered_version(repository: PromptRepository, template: PromptTemplate, number: int) -> PromptVersion:
@@ -108,7 +124,7 @@ class PromptsService:
         )
 
     async def create_draft(self, actor: Actor, key: str, request: DraftRequest) -> VersionView:
-        draft = validate_draft(request.body, request.variables)
+        draft = validate_draft(with_shared_partials(key, request.body), request.variables)
         async with self._transaction() as session:
             repository = self._store_factory(session)
             template = await locked_template(repository, key)

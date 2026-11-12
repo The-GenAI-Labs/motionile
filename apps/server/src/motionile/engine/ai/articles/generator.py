@@ -14,14 +14,15 @@ from motionile.engine.ai.articles.models import (
     ArticleOutput,
 )
 from motionile.engine.ai.articles.prompt import article_blocks
-from motionile.engine.ai.captions.generator import InstructionsRefusedError, TextGuard, stage_context
+from motionile.engine.ai.captions.generator import InstructionsRefusedError, TextGuard, guarded_text, stage_context
 from motionile.engine.ai.captions.models import CaptionLimits
 from motionile.engine.ai.llm.models import CallContext, LlmCall, LlmClient, LlmTask
 from motionile.engine.ai.material import PostMaterial
 from motionile.engine.ai.ports import PromptStore
-from motionile.engine.ai.post_blocks import instruction_text
 from motionile.engine.ai.prompts.canary import OutputScanner
+from motionile.engine.ai.prompts.delimit import DataBoundary
 from motionile.engine.ai.prompts.render import render_active
+from motionile.engine.brand import BrandCopyRules
 
 DEFAULT_ATTEMPTS: Final = 2
 SCAN_SOURCE: Final = "article_output"
@@ -36,6 +37,7 @@ class ArticleRequest:
     context: CallContext
     tone: str | None = None
     instructions: str | None = None
+    brand: BrandCopyRules | None = None
 
 
 def written_parts(output: ArticleOutput) -> list[str]:
@@ -60,7 +62,7 @@ class ArticleGenerator:
         await self._check_instructions(request)
         system = render_active(await self._prompts.active(ARTICLE_KEY))
         scanner = OutputScanner(await self._prompts.all_active())
-        context = ArticleContext(request.material, request.limits, request.limits.platform)
+        context = ArticleContext(request.material, request.limits, request.limits.platform, brand=request.brand)
         excerpt_max = min(request.limits.caption_max, EXCERPT_CAP)
         previous: ArticleOutput | None = None
         assembled: AssembledArticle | None = None
@@ -73,6 +75,8 @@ class ArticleGenerator:
                 excerpt_max,
                 tone=request.tone,
                 instructions=request.instructions,
+                boundary=DataBoundary.new(),
+                brand=request.brand,
                 previous=previous,
                 issues=assembled.issues if assembled is not None else (),
             )
@@ -94,7 +98,7 @@ class ArticleGenerator:
         return self._finish(assembled.draft, attempts)
 
     async def _check_instructions(self, request: ArticleRequest) -> None:
-        text = instruction_text(request.tone, request.instructions)
+        text = guarded_text(request.tone, request.instructions, request.brand)
         if text is None:
             return
         verdict = await self._guard.check(

@@ -4,8 +4,9 @@ from typing import Final
 from motionile.engine.ai.captions.models import CaptionIssue, CaptionLimits, CaptionOutput
 from motionile.engine.ai.captions.profiles import PlatformProfile
 from motionile.engine.ai.material import PostMaterial
-from motionile.engine.ai.post_blocks import instruction_block, scene_blocks, source_blocks, video_lines
-from motionile.engine.ai.prompts.delimit import delimit
+from motionile.engine.ai.post_blocks import brand_block, instruction_block, scene_blocks, source_blocks, video_lines
+from motionile.engine.ai.prompts.delimit import DataBoundary, delimit
+from motionile.engine.brand import BrandCopyRules
 
 NONE: Final = "none"
 
@@ -32,10 +33,10 @@ def context_lines(material: PostMaterial, limits: CaptionLimits, profile: Platfo
     return lines
 
 
-def retry_blocks(previous: CaptionOutput, issues: Sequence[CaptionIssue]) -> list[str]:
+def retry_blocks(previous: CaptionOutput, issues: Sequence[CaptionIssue], boundary: DataBoundary) -> list[str]:
     return [
-        delimit("previous_attempt", previous.model_dump_json(by_alias=True)),
-        delimit("issues", "\n".join(issue.line() for issue in issues)),
+        delimit("previous_attempt", previous.model_dump_json(by_alias=True), boundary=boundary),
+        delimit("issues", "\n".join(issue.line() for issue in issues), boundary=boundary),
     ]
 
 
@@ -46,15 +47,18 @@ def caption_blocks(  # noqa: PLR0913
     *,
     tone: str | None,
     instructions: str | None,
+    boundary: DataBoundary,
+    brand: BrandCopyRules | None = None,
     previous: CaptionOutput | None = None,
     issues: Sequence[CaptionIssue] = (),
 ) -> list[str]:
     blocks = [
-        delimit("context", "\n".join(context_lines(material, limits, profile))),
-        *scene_blocks(material),
-        *source_blocks(material.cited_sources),
-        *instruction_block(tone, instructions),
+        delimit("context", "\n".join(context_lines(material, limits, profile)), boundary=boundary),
+        *scene_blocks(material, boundary),
+        *source_blocks(material.cited_sources, boundary),
+        *brand_block(brand, boundary),
+        *instruction_block(tone, instructions, boundary),
     ]
     if previous is not None and issues:
-        blocks.extend(retry_blocks(previous, issues))
+        blocks.extend(retry_blocks(previous, issues, boundary))
     return blocks

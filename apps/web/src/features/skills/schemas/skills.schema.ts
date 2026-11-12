@@ -45,12 +45,15 @@ export const layerLabels = {
   style: "Style",
   visual: "Visual",
   domain: "Domain",
+  format: "Format",
 } as const satisfies Record<SkillLayer, string>;
 
 export const layerHints = {
   style: "A colour palette. Needs token declarations. One style skill per video.",
   visual: "A presentation technique. Up to three visual skills per video.",
   domain: "Subject knowledge or tone. Up to two domain skills per video.",
+  format:
+    "The structure of a video type, built on one of the built-in video types. One format skill per video.",
 } as const satisfies Record<SkillLayer, string>;
 
 export const scanStatusLabels = {
@@ -172,10 +175,18 @@ export const skillFormSchema = z
       .trim()
       .min(1, "Write the instructions.")
       .max(SKILL_BODY_MAX, `Use at most ${String(SKILL_BODY_MAX)} characters.`),
+    formatBase: z.string(),
     files: z.array(z.object({ path: z.string(), content: z.string() })),
     keepFiles: z.array(z.string()),
   })
   .superRefine((value, context) => {
+    if (value.layer === "format" && !skillSlugPattern.test(value.formatBase)) {
+      context.addIssue({
+        code: "custom",
+        path: ["formatBase"],
+        message: "Choose the built-in video type this format builds on.",
+      });
+    }
     if (value.layer === "style" && value.tokens === "") {
       context.addIssue({
         code: "custom",
@@ -235,6 +246,7 @@ export const emptySkillForm: SkillFormValues = {
   layer: "domain",
   tokens: "",
   body: "",
+  formatBase: "",
   files: [],
   keepFiles: [],
 };
@@ -253,6 +265,7 @@ export const toSkillDraft = (values: SkillFormValues): SkillDraft => {
     body: values.body,
     ...(values.license === "" ? {} : { license: values.license }),
     ...(values.layer === "style" && values.tokens !== "" ? { tokens: values.tokens } : {}),
+    ...(values.layer === "format" ? { formatBase: values.formatBase } : {}),
     ...(files.length === 0 ? {} : { files }),
     ...(keepFiles.length === 0 ? {} : { keepFiles }),
   };

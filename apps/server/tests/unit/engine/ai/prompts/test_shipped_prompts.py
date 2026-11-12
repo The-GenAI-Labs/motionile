@@ -56,7 +56,7 @@ FORBIDDEN_PHRASES = (
     "as an ai",
 )
 TAGS_BY_KEY: Mapping[str, tuple[str, ...]] = {
-    "guard.input": ("user_query", "storyboard_edit", "revision_instructions"),
+    "guard.input": ("context", "user_query", "storyboard_edit", "revision_instructions"),
     "guard.output": ("narration", "context"),
     "router.skills": ("user_query", "context", "user_memory", "user_skill"),
     "planner.storyboard": (
@@ -68,6 +68,8 @@ TAGS_BY_KEY: Mapping[str, tuple[str, ...]] = {
         "user_memory",
         "reference_document",
         "user_skill",
+        "format_fields",
+        "brand_profile",
     ),
     "critic.storyboard": (
         "user_query",
@@ -77,10 +79,12 @@ TAGS_BY_KEY: Mapping[str, tuple[str, ...]] = {
         "user_memory",
         "reference_document",
         "user_skill",
+        "format_fields",
+        "brand_profile",
     ),
-    "scene.module": ("narration", "context", "user_skill"),
+    "scene.module": ("narration", "context", "storyboard_edit", "user_skill"),
     "repair.scene": ("narration", "context", "previous_attempt", "issues", "user_skill"),
-    "review.vision": ("narration", "context"),
+    "review.vision": ("narration", "context", "storyboard_edit"),
     "skills.scan": ("user_skill",),
     "memory.extract": ("user_query", "storyboard_edit", "revision_instructions", "feedback_comment", "context"),
     "search.decide": ("user_query", "context"),
@@ -91,6 +95,7 @@ TAGS_BY_KEY: Mapping[str, tuple[str, ...]] = {
         "revision_instructions",
         "previous_attempt",
         "issues",
+        "brand_profile",
     ),
     "article.generate": (
         "context",
@@ -99,8 +104,12 @@ TAGS_BY_KEY: Mapping[str, tuple[str, ...]] = {
         "revision_instructions",
         "previous_attempt",
         "issues",
+        "brand_profile",
     ),
     "skills.summary": ("context", "reference_document"),
+    "media.screen": ("context",),
+    "media.query": ("context", "media_request", "narration"),
+    "safety.likeness": ("context", "media_request"),
 }
 MODEL_BY_KEY: Mapping[str, str] = {
     "guard.input": "GuardDecision",
@@ -117,6 +126,9 @@ MODEL_BY_KEY: Mapping[str, str] = {
     "captions.generate": "CaptionOutput",
     "article.generate": "ArticleOutput",
     "skills.summary": "SkillSummaryOutput",
+    "media.screen": "ScreenResult",
+    "media.query": "MediaQueryPlan",
+    "safety.likeness": "LikenessVerdict",
 }
 SOURCES = {source.key: source for source in load_prompt_sources()}
 
@@ -318,10 +330,14 @@ def test_repair_prompt_covers_every_static_and_layout_code() -> None:
         assert f"`{code}`" in text
 
 
-def test_source_files_are_only_the_documented_prompts() -> None:
-    names = sorted(path.name for path in (PROMPTS_ROOT / "system").iterdir())
+def test_source_files_are_only_the_documented_prompts_and_partials() -> None:
+    entries = list((PROMPTS_ROOT / "system").iterdir())
+    files = sorted(path.name for path in entries if path.is_file())
+    directories = sorted(path.name for path in entries if path.is_dir())
 
-    assert names == sorted(f"{key}.md" for key in PROMPT_KEYS)
+    assert files == sorted(f"{key}.md" for key in PROMPT_KEYS)
+    assert directories == ["partials"]
+    assert sorted(path.name for path in (PROMPTS_ROOT / "system" / "partials").iterdir()) == ["security-preamble.md"]
 
 
 REFERENCE_KEYS = ("planner.storyboard", "critic.storyboard", "scene.module", "repair.scene", "router.skills")

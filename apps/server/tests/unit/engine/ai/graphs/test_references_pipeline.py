@@ -22,7 +22,7 @@ from tests.fakes.references import (
     passage,
     user_summary,
 )
-from tests.unit.engine.ai.graphs.support import Harness, build_harness
+from tests.unit.engine.ai.graphs.support import Harness, build_harness, plain
 
 from motionile.engine.ai.graphs.run import RunOutcome
 from motionile.engine.ai.job_options import JobOptions
@@ -127,7 +127,7 @@ class Scenario:
 
 
 def text_of(call: LlmCall) -> str:
-    return "\n".join(str(block) for block in call.user_blocks)
+    return plain("\n".join(str(block) for block in call.user_blocks))
 
 
 def system_text_of(call: LlmCall) -> str:

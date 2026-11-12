@@ -14,6 +14,7 @@ This document describes how Motionile handles reports about shared videos and vo
 8. [Rate limits](#8-rate-limits)
 9. [Permissions and audit](#9-permissions-and-audit)
 10. [Settings](#10-settings)
+11. [Content safety (Phase 13)](#11-content-safety-phase-13)
 
 ## 1. Content reports
 
@@ -119,3 +120,14 @@ All moderation routes need `moderation.manage`. Audit actions: `moderation.repor
 | `limits.llm_daily_spend_micros_usd` | 0       | Global LLM spend per UTC day, 0 for no cap  |
 
 Reports follow the retention rules in [db/retention.md](db/retention.md): open reports are never deleted automatically, handled reports go 2 years after `handled_at`.
+
+## 11. Content safety (Phase 13)
+
+Reports cover what people flag after the fact. Phase 13 adds checks before anything is stored or shown, owned by the `safety` module and specified in [safety.md](safety.md):
+
+- **Moderation of everything that enters or leaves the system:** queries, edits, instructions, MCP inputs, generated storyboards, narration, captions and articles, memories, skills, knowledge chunks, web results, brand text, contact messages and report details. Report details (`content_report`) and contact messages are checked too: a block refuses them, a held report is stored for moderators.
+- **Upload scanning:** ClamAV for every upload and the child-safety scanner for every user image, failing closed in production. A child-safety match suspends the account through `UsersService.suspend`, preserves the evidence under `legal-hold/` and follows [runbooks/child-safety.md](runbooks/child-safety.md); it never enters this moderation queue and is never shown to moderators.
+- **The safety review queue** is separate from this report queue: held items go to `safety_reviews`, worked by `safety.review` holders under **Admin → Safety** ([runbooks/safety-operations.md](runbooks/safety-operations.md)), while user reports stay here. A held job waits for that review and fails with `safety_review_rejected` or `safety_review_expired`, releasing its credits.
+- **Likeness and brand protection:** generated media never shows real people, logos or readable text, so a report about a generated person or brand in a scene image is a safety defect to raise with the `media` eval suite, not only a moderation action.
+- **AI disclosure:** every video is labelled `ai_assisted` or `realistic_synthetic`, the label shows on the job, library and share pages, and publishing cannot remove a required label. A report that a published video lacks a label is checked against the target's `ai_disclosure_applied`.
+- **Appeals** of safety decisions go through the support contact form and a second admin re-reads the review ([runbooks/safety-operations.md](runbooks/safety-operations.md#3-appeals)).

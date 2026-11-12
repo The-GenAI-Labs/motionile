@@ -182,3 +182,9 @@ variable "ses_feedback_webhook_enabled" {
   type        = bool
   default     = false
 }
+
+variable "legal_hold_custodian_arns" {
+  description = "IAM role ARNs allowed to read or delete child-safety evidence under legal-hold/ during a release described in docs/runbooks/child-safety.md; keep empty otherwise."
+  type        = list(string)
+  default     = []
+}

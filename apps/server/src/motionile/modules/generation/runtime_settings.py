@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +11,14 @@ from motionile.modules.platform import PlatformService, SettingValue
 
 MILLI = 1_000
 JOB_RESERVATION_TTL = timedelta(days=120)
+
+
+@dataclass(frozen=True, slots=True)
+class MediaLimitsSettings:
+    enabled: bool
+    generation_enabled: bool
+    max_requests_per_job: int
+    max_generated_images_per_job: int
 
 
 class PlatformSettingsReader:
@@ -47,7 +56,19 @@ class RuntimeSettings:
             cloned_voice_premium=await self.integer(session, "charging.cloned_voice_premium"),
             web_search_credits=await self.integer(session, "charging.web_search_credits"),
             preview_credits=await self.integer(session, "skills.preview_credits"),
+            generated_image_credits=await self.integer(session, "charging.generated_image_credits"),
         )
+
+    async def media_limits(self, session: AsyncSession) -> MediaLimitsSettings:
+        return MediaLimitsSettings(
+            enabled=await self.boolean(session, "media.enabled"),
+            generation_enabled=await self.boolean(session, "media.generation_enabled"),
+            max_requests_per_job=await self.integer(session, "media.max_requests_per_job"),
+            max_generated_images_per_job=await self.integer(session, "media.max_generated_images_per_job"),
+        )
+
+    async def review_hold_hours(self, session: AsyncSession) -> int:
+        return await self.integer(session, "safety.review_hold_hours")
 
     async def custom_charging(self, session: AsyncSession) -> CustomChargingParameters:
         return CustomChargingParameters(

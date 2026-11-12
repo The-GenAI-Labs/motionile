@@ -37,8 +37,15 @@ case "$*" in
   *"motionile.scripts.seed_platform_specs"*)
     [[ -n "${FAIL_SEED_PLATFORM_SPECS:-}" ]] && exit 1
     ;;
+  *"motionile.scripts.seed_brand_fonts"*)
+    [[ -n "${FAIL_SEED_BRAND_FONTS:-}" ]] && exit 1
+    ;;
   *" run --rm --no-deps migrate"*)
     [[ -n "${FAIL_MIGRATE:-}" ]] && exit 1
+    ;;
+  *" up --detach --wait --wait-timeout "*" clamav")
+    [[ -n "${FAIL_SCANNER:-}" ]] && exit 1
+    if [[ -n "${FAIL_UP_TAG:-}" && "$images" == *":${FAIL_UP_TAG}'"* ]]; then exit 1; fi
     ;;
   *" up --detach"*)
     if [[ -n "${FAIL_UP_TAG:-}" && "$images" == *":${FAIL_UP_TAG}'"* ]]; then exit 1; fi
@@ -209,6 +216,53 @@ def test_deploy_syncs_platform_specifications_after_skills_and_before_startup(se
     assert skills_index < specs_index < up_index
 
 
+def test_deploy_waits_for_the_scanner_before_starting_the_application(server: Server) -> None:
+    result = server.run("deploy.sh", "abc123")
+
+    calls = server.log
+    scanner_index = next(
+        index for index, call in enumerate(calls) if call.endswith("up --detach --wait --wait-timeout 900 clamav")
+    )
+    up_index = next(index for index, call in enumerate(calls) if "up --detach --remove-orphans --wait" in call)
+    specs_index = next(index for index, call in enumerate(calls) if "motionile.scripts.seed_platform_specs" in call)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert specs_index < scanner_index < up_index
+
+
+def test_an_unhealthy_scanner_fails_the_deployment_and_keeps_the_previous_tag(server: Server) -> None:
+    assert server.run("deploy.sh", "good").returncode == 0
+
+    result = server.run("deploy.sh", "next", extra_env={"FAIL_SCANNER": "1"})
+
+    assert result.returncode == 1
+    assert "failed health checks" in result.stdout
+    assert "rolling back from next to good" in result.stdout
+    assert sum("--remove-orphans" in call for call in server.log) == 1
+    assert (server.root / "state" / "current-tag").read_text(encoding="utf-8").strip() == "good"
+
+
+def test_deploy_syncs_brand_fonts_after_platform_specifications_and_before_startup(server: Server) -> None:
+    result = server.run("deploy.sh", "abc123")
+
+    calls = server.log
+    specs_index = next(index for index, call in enumerate(calls) if "motionile.scripts.seed_platform_specs" in call)
+    fonts_index = next(index for index, call in enumerate(calls) if "motionile.scripts.seed_brand_fonts" in call)
+    up_index = next(index for index, call in enumerate(calls) if "up --detach --remove-orphans --wait" in call)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert specs_index < fonts_index < up_index
+
+
+def test_failed_brand_font_sync_rolls_back_and_fails(server: Server) -> None:
+    assert server.run("deploy.sh", "good").returncode == 0
+
+    result = server.run("deploy.sh", "next", extra_env={"FAIL_SEED_BRAND_FONTS": "1"})
+
+    assert result.returncode == 1
+    assert "failed while syncing brand fonts" in result.stdout
+    assert "rolling back from next to good" in result.stdout
+    assert (server.root / "state" / "current-tag").read_text(encoding="utf-8").strip() == "good"
+
+
 def test_failed_platform_specification_sync_rolls_back_and_fails(server: Server) -> None:
     assert server.run("deploy.sh", "good").returncode == 0
 
@@ -371,7 +425,7 @@ def test_the_production_compose_file_hands_the_parameter_file_only_to_service_co
 
     for name in ("api", "mcp", "worker-default", "worker-generation", "migrate"):
         assert services[name]["env_file"] == [{"path": "../.env", "required": True}], name
-    for name in ("worker-render", "proxy", "redis"):
+    for name in ("worker-render", "proxy", "redis", "clamav"):
         assert "env_file" not in services[name], name
 
 
@@ -383,6 +437,7 @@ def test_every_container_stops_within_its_grace_period() -> None:
         "worker-render": ("10m", "--shutdown-graceful-timeout=570"),
     }
 
+    assert services["clamav"]["stop_grace_period"] == "30s"
     for name in ("api", "mcp"):
         assert services[name]["stop_grace_period"] == "30s"
         command = services[name]["command"]

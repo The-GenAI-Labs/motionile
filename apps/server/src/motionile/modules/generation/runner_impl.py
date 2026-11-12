@@ -52,6 +52,9 @@ class GraphPipelineRunner:
         if kind is ResumeKind.APPROVE:
             await self._execute(job_id, ApprovalResume.approve())
             return
+        if kind is ResumeKind.RELEASE:
+            await self._execute(job_id, None)
+            return
         await self._execute(job_id, ApprovalResume.regenerate(instructions))
 
     async def _execute(self, job_id: UUID, resume: ApprovalResume | None) -> RunOutcome:

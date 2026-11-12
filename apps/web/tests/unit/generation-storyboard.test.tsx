@@ -16,7 +16,10 @@ const api = vi.hoisted(() => ({
   getStoryboard: vi.fn(),
 }));
 
+const platformApi = vi.hoisted(() => ({ publicSettings: vi.fn(), evaluatedFlags: vi.fn() }));
+
 vi.mock("@/features/generation/api/generation.api", () => api);
+vi.mock("@/features/platform/api/platform.api", () => platformApi);
 
 const editor = (view: StoryboardView = storyboardView(), onReload = vi.fn()) => {
   renderWithQuery(<StoryboardEditor jobId={JOB_ID} view={view} onReload={onReload} />);
@@ -33,6 +36,8 @@ beforeEach(() => {
   api.updateStoryboard.mockResolvedValue(savedView());
   api.approveJob.mockResolvedValue(job({ status: "voicing" }));
   api.regenerateStoryboard.mockResolvedValue(job({ status: "planning" }));
+  platformApi.publicSettings.mockResolvedValue({ settings: {} });
+  platformApi.evaluatedFlags.mockResolvedValue({ flags: {} });
 });
 
 const narration = (number: number) =>

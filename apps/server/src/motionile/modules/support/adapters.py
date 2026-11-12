@@ -1,9 +1,11 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.resources import Resources
+from motionile.engine.safety import SubjectType
 from motionile.modules.audit import record
 from motionile.modules.notifications import Notification, enqueue_notification
 from motionile.modules.platform import PlatformService
+from motionile.modules.safety import SubjectTextScreen
 from motionile.modules.support.repository import SqlContactRepository
 from motionile.modules.support.service import SUPPORT_SETTING, MessageSender, SupportAddress, SupportDeps
 
@@ -30,4 +32,5 @@ def support_deps_for(resources: Resources) -> SupportDeps:
         send=queued_sender(resources),
         audit=record,
         clock=resources.clock,
+        screen=SubjectTextScreen(resources, SubjectType.CONTACT_MESSAGE),
     )

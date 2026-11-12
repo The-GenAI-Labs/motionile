@@ -56,3 +56,6 @@ PublishingSpecsManageDep = Annotated[Principal, Depends(RequirePermission("publi
 ModerationManageDep = Annotated[Principal, Depends(RequirePermission("moderation.manage"))]
 SupportReadDep = Annotated[Principal, Depends(RequirePermission("support.read"))]
 IntegrationsManageDep = Annotated[Principal, Depends(RequirePermission("integrations.manage"))]
+SafetyReviewDep = Annotated[Principal, Depends(RequirePermission("safety.review"))]
+SafetySettingsDep = Annotated[Principal, Depends(RequirePermission("safety.settings"))]
+BrandFontsManageDep = Annotated[Principal, Depends(RequirePermission("brand.fonts.manage"))]

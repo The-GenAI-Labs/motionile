@@ -9,7 +9,7 @@ from langgraph.types import Command
 
 from motionile.engine.ai.graphs.custom_video import build_custom_graph
 from motionile.engine.ai.graphs.deps import PipelineDependencies
-from motionile.engine.ai.graphs.errors import JobCancelled, JobEnded, PipelineError, failure_from_llm
+from motionile.engine.ai.graphs.errors import JobCancelled, JobEnded, JobHeld, PipelineError, failure_from_llm
 from motionile.engine.ai.graphs.generate_video import CompiledGraph, build_graph
 from motionile.engine.ai.graphs.resume import ApprovalResume
 from motionile.engine.ai.graphs.state import PipelineState
@@ -22,6 +22,7 @@ logger = structlog.get_logger(__name__)
 class RunOutcome(StrEnum):
     FINISHED = "finished"
     AWAITING_APPROVAL = "awaiting_approval"
+    HELD = "held"
     CANCELLED = "cancelled"
     FAILED = "failed"
 
@@ -76,6 +77,9 @@ async def run_graph(
         return RunOutcome.CANCELLED
     except JobEnded as ended:
         return OUTCOME_BY_STATUS[ended.status]
+    except JobHeld as held:
+        logger.info("ai.job_held", job_id=str(job_id), stage=held.stage)
+        return RunOutcome.HELD
     except PipelineError as error:
         return await fail_job(deps, job_id, error.code, error.message)
     except LlmError as error:

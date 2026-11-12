@@ -8,7 +8,7 @@ from motionile.engine.ai.graphs.state import PipelineState
 from motionile.engine.ai.job_options import JobOptions
 from motionile.engine.ai.llm.metadata import CallMetadataKey, join_aspects
 from motionile.engine.ai.ports import JobSnapshot, LoadedSkill, SelectedSkills, SkillLayer
-from motionile.engine.ai.prompts.delimit import delimit
+from motionile.engine.ai.prompts.delimit import DataBoundary, delimit
 from motionile.engine.ai.prompts.loader import load_runtime_reference
 from motionile.engine.ai.prompts.render import render_active
 from motionile.engine.ai.skills.selection import as_user_skill
@@ -26,9 +26,9 @@ def skill_block(skill: LoadedSkill) -> str:
     return f"# Skill: {skill.summary.name}\n\n{skill.body}"
 
 
-def user_skill_blocks(skills: Sequence[LoadedSkill]) -> list[str]:
+def user_skill_blocks(skills: Sequence[LoadedSkill], boundary: DataBoundary) -> list[str]:
     return [
-        delimit("user_skill", skill.body, attributes={"name": skill.summary.name})
+        delimit("user_skill", skill.body, boundary=boundary, attributes={"name": skill.summary.name})
         for skill in skills
         if skill.summary.is_user
     ]
@@ -66,6 +66,7 @@ async def load_selected(deps: PipelineDependencies, state: PipelineState, user_i
         domain=by_layer[SkillLayer.DOMAIN],
         reasons={},
         pinned=frozenset(pinned),
+        format_skill=by_layer[SkillLayer.FORMAT][0] if by_layer[SkillLayer.FORMAT] else None,
     )
 
 

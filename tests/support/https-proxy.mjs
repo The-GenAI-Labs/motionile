@@ -14,6 +14,7 @@ createServer(
     const port = incoming.url?.startsWith("/v1/") ? 8000 : 3000;
     const upstream = request(
       {
+        agent: false,
         hostname: "127.0.0.1",
         port,
         path: incoming.url,

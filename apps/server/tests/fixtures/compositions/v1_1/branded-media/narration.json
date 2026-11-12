@@ -1,0 +1,14 @@
+{
+  "language": "en",
+  "brand": { "introMs": 1500, "outroMs": 2500 },
+  "scenes": [
+    {
+      "sceneId": "lake",
+      "text": "A still photograph fills the frame while the headline settles in the brand colours."
+    },
+    {
+      "sceneId": "waves",
+      "text": "A stock clip plays as a frame sequence, so every render shows the same frames."
+    }
+  ]
+}

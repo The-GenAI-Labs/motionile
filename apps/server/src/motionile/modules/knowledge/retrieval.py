@@ -1,5 +1,5 @@
 import re
-from collections.abc import Collection, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from typing import Final
 from uuid import UUID
 
@@ -11,6 +11,8 @@ from motionile.modules.knowledge.ports import RerankCandidate, Reranker, Retriev
 from motionile.modules.knowledge.search_repository import SearchStore
 
 logger = structlog.get_logger(__name__)
+
+type ExclusionLookup = Callable[[Collection[UUID]], Awaitable[frozenset[UUID]]]
 
 CANDIDATE_MULTIPLIER: Final = 4
 MIN_CANDIDATES: Final = 24
@@ -180,6 +182,7 @@ async def retrieve(  # noqa: PLR0913
     token_budget: int,
     top_k: int,
     rerank: Reranker | None,
+    excluded: ExclusionLookup | None = None,
 ) -> list[RetrievedPassage]:
     if token_budget < 1 or top_k < 1:
         raise ValueError("token_budget and top_k must be positive")
@@ -198,7 +201,8 @@ async def retrieve(  # noqa: PLR0913
     )
     wanted = [item.key for item in fused[:limit]]
     found = await store.passages(user_id, wanted)
-    ordered = [found[chunk_id] for chunk_id in wanted if chunk_id in found]
+    hidden = await excluded(list(found)) if excluded is not None and found else frozenset[UUID]()
+    ordered = [found[chunk_id] for chunk_id in wanted if chunk_id in found and chunk_id not in hidden]
     if rerank is not None and len(ordered) > 1:
         ordered = await reranked(query_text, ordered, rerank)
     return pack_to_budget(ordered, token_count=lambda item: item.token_count, limits=PackLimits(token_budget, top_k))

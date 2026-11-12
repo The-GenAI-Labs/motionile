@@ -8,6 +8,7 @@ from motionile.core.schemas import CursorPage, PageQuery, ResponseModel, StrictM
 from motionile.engine.ai.job_options import JobStatus
 from motionile.engine.ai.ports import JobSource
 from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.storyboard_v3 import StoryboardV3
 from motionile.modules.generation.schemas import JobView
 
 MAX_QUERY_PREVIEW = 200
@@ -83,7 +84,7 @@ class AdminJobDetail(ResponseModel):
     job: JobView
     events: list[AdminEventView]
     storyboard_versions: list[AdminStoryboardVersion]
-    approved_storyboard: Storyboard | None
+    approved_storyboard: Storyboard | StoryboardV3 | None
     scenes: list[AdminSceneView]
     reports: dict[str, JsonValue]
     cost: AdminCostView

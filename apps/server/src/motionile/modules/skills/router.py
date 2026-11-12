@@ -135,9 +135,9 @@ async def import_skill(
     openapi_extra=VALIDATE_OPENAPI,
 )
 async def validate_skill_archive(
-    content: ArchiveUploadDep, _: CurrentUserIdDep, service: UserSkillsServiceDep
+    content: ArchiveUploadDep, user_id: CurrentUserIdDep, service: UserSkillsServiceDep
 ) -> ValidationReportView:
-    return await service.validate_archive(content)
+    return await service.validate_archive(user_id, content)
 
 
 @skills_router.post(

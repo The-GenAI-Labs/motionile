@@ -3,6 +3,7 @@ from typing import Final, Protocol
 
 import structlog
 
+from motionile.engine.ai.captions.brand import brand_guard_text
 from motionile.engine.ai.captions.fit import FitContext, FitResult, fit_output
 from motionile.engine.ai.captions.models import (
     CAPTION_GUARD_STAGE,
@@ -23,7 +24,9 @@ from motionile.engine.ai.material import PostMaterial
 from motionile.engine.ai.ports import PromptStore
 from motionile.engine.ai.post_blocks import instruction_text
 from motionile.engine.ai.prompts.canary import OutputScanner
+from motionile.engine.ai.prompts.delimit import DataBoundary
 from motionile.engine.ai.prompts.render import render_active
+from motionile.engine.brand import BrandCopyRules
 
 DEFAULT_ATTEMPTS: Final = 3
 GUARD_KIND: Final[InputKind] = "instructions"
@@ -49,6 +52,13 @@ class CaptionRequest:
     context: CallContext
     tone: str | None = None
     instructions: str | None = None
+    brand: BrandCopyRules | None = None
+
+
+def guarded_text(tone: str | None, instructions: str | None, brand: BrandCopyRules | None) -> str | None:
+    parts = [instruction_text(tone, instructions), brand_guard_text(brand)]
+    text = "\n".join(part for part in parts if part)
+    return text or None
 
 
 def stage_context(context: CallContext, stage: str, suffix: str) -> CallContext:
@@ -80,7 +90,9 @@ class CaptionGenerator:
         prompt = await self._prompts.active(CAPTION_KEY)
         system = render_active(prompt)
         scanner = OutputScanner(await self._prompts.all_active())
-        fit_context = FitContext(request.material, request.limits, profile_for(request.limits.platform))
+        fit_context = FitContext(
+            request.material, request.limits, profile_for(request.limits.platform), brand=request.brand
+        )
         previous: CaptionOutput | None = None
         result: FitResult | None = None
         attempts = 0
@@ -97,7 +109,7 @@ class CaptionGenerator:
         return self._finish(result, attempts=attempts)
 
     async def _check_instructions(self, request: CaptionRequest) -> None:
-        text = instruction_text(request.tone, request.instructions)
+        text = guarded_text(request.tone, request.instructions, request.brand)
         if text is None:
             return
         verdict = await self._guard.check(
@@ -121,6 +133,8 @@ class CaptionGenerator:
             fit_context.profile,
             tone=request.tone,
             instructions=request.instructions,
+            boundary=DataBoundary.new(),
+            brand=request.brand,
             previous=previous,
             issues=result.issues if result is not None else (),
         )

@@ -9,6 +9,7 @@ from motionile.engine.ai.graphs.errors import (
     InvalidTransitionError,
     JobCancelled,
     JobEnded,
+    JobHeld,
     MissingJobIdError,
     PipelineError,
     PipelineErrorCode,
@@ -21,7 +22,7 @@ from motionile.engine.ai.job_options import JobStatus
 from motionile.engine.ai.llm.models import CallContext, LlmError
 from motionile.engine.ai.ports import JobSnapshot
 
-ERROR_PRIORITY: Final[tuple[type[BaseException], ...]] = (JobEnded, JobCancelled, PipelineError, LlmError)
+ERROR_PRIORITY: Final[tuple[type[BaseException], ...]] = (JobEnded, JobCancelled, JobHeld, PipelineError, LlmError)
 
 
 def job_id_of(state: PipelineState) -> UUID:
@@ -43,7 +44,18 @@ async def begin(deps: PipelineDependencies, job_id: UUID, status: JobStatus, sta
         raise JobEnded(snapshot.status)
     if snapshot.cancel_requested:
         raise JobCancelled
+    if snapshot.status is JobStatus.HELD:
+        raise JobHeld(stage.value)
     raise InvalidTransitionError(f"{snapshot.status.value} cannot move to {status.value}")
+
+
+async def hold_job(deps: PipelineDependencies, job_id: UUID, stage: Stage, review_id: UUID | None) -> None:
+    if await deps.store.hold(job_id, stage=stage.value, review_id=review_id):
+        return
+    await ensure_active(deps, job_id)
+    snapshot = await deps.store.snapshot(job_id)
+    if snapshot.status is not JobStatus.HELD:
+        raise InvalidTransitionError(f"{snapshot.status.value} cannot move to {JobStatus.HELD.value}")
 
 
 async def require_reservation(deps: PipelineDependencies, job: JobSnapshot) -> None:

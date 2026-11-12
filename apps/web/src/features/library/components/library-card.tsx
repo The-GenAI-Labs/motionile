@@ -1,6 +1,7 @@
 import { PlayIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { disclosureLabels, effectiveDisclosure } from "@/features/library/ai-disclosure";
 import { LibraryThumbnail } from "@/features/library/components/library-thumbnail";
 import { VideoActions } from "@/features/library/components/video-actions";
 import { fallbackNotice } from "@/features/library/schemas/library.schema";
@@ -55,6 +56,11 @@ export function LibraryCard({ item, onOpen }: LibraryCardProps) {
               </Badge>
             </li>
           ))}
+          <li>
+            <Badge variant="outline">
+              {disclosureLabels[effectiveDisclosure(item.aiDisclosure)]}
+            </Badge>
+          </li>
           {item.shareSlug === null ? null : (
             <li>
               <Badge variant="success">Shared</Badge>

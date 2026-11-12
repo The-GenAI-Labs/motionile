@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { EmbeddingStatus } from "@/features/admin-skills/types/admin-skills.types";
+import type { EmbeddingStatus, SkillLayer } from "@/features/admin-skills/types/admin-skills.types";
 
 export const SKILLS_PAGE_SIZE = 25;
 
@@ -20,6 +20,16 @@ export const embeddingGuidance = {
   stale: "The description was embedded with another model. Reseed to embed it again.",
   missing: "The description has no embedding yet. Reseed to create it.",
 } as const satisfies Record<EmbeddingStatus, string>;
+
+export const skillLayerLabels = {
+  style: "Style",
+  visual: "Visual",
+  domain: "Domain",
+  format: "Format",
+} as const satisfies Record<SkillLayer, string>;
+
+export const formatLayerNote =
+  "Format skills define a video type. They are chosen from the video type of each job, never by the router.";
 
 export const PUBLIC_SUMMARY_MAX = 3000;
 

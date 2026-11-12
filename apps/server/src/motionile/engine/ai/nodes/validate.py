@@ -42,7 +42,13 @@ async def run_validate(deps: PipelineDependencies, state: PipelineState) -> Pipe
     job_id = job_id_of(state)
     async with stage_scope(deps, job_id, Stage.VALIDATE):
         composition = await load_composition(deps, state, job_id)
-        check = await deps.checker.check(composition.html, composition.narration, composition.storyboard.aspects)
+        media = composition.media_or_none
+        aspects = composition.storyboard.aspects
+        check = (
+            await deps.checker.check(composition.html, composition.narration, aspects)
+            if media is None
+            else await deps.checker.check(composition.html, composition.narration, aspects, media=media)
+        )
         scene_ids = [scene.id for scene in composition.storyboard.scenes]
         targets = [scene_id for scene_id in scene_ids if scene_id not in composition.fallback_ids]
         grouped = attribute_issues(check.issues, scene_ids, targets)

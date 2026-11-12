@@ -9,7 +9,7 @@ from tests.fakes.pipeline import (
     make_job,
     progress_script,
 )
-from tests.unit.engine.ai.graphs.support import Harness, build_harness
+from tests.unit.engine.ai.graphs.support import Harness, build_harness, plain
 from tests.unit.engine.ai.support import clean_storyboard
 
 from motionile.engine.ai.graphs.deps import PipelineConfig
@@ -113,7 +113,7 @@ async def test_a_revision_plans_from_the_parent_storyboard_and_names_the_scenes_
 
     assert outcome is RunOutcome.FINISHED
     (plan,) = harness.llm.calls_of(LlmTask.PLAN)
-    blocks = [str(block) for block in plan.user_blocks]
+    blocks = [plain(str(block)) for block in plan.user_blocks]
     assert "scenesToChange: recap" in blocks[0]
     assert any(block.startswith("<revision_instructions>\nMake the second scene shorter") for block in blocks)
     assert any(block.startswith("<previous_attempt>") and parent.title in block for block in blocks)
@@ -182,8 +182,8 @@ async def test_the_re_ask_carries_the_deterministic_issues_and_the_invalid_attem
 
     assert outcome is RunOutcome.FINISHED
     first, second = harness.llm.calls_of(LlmTask.PLAN)
-    assert not any(str(block).startswith("<issues>") for block in first.user_blocks)
-    blocks = [str(block) for block in second.user_blocks]
+    assert not any(plain(str(block)).startswith("<issues>") for block in first.user_blocks)
+    blocks = [plain(str(block)) for block in second.user_blocks]
     assert any(block.startswith("<issues>") and "aspects_mismatch" in block for block in blocks)
     assert any(block.startswith("<previous_attempt>") for block in blocks)
 
@@ -197,7 +197,9 @@ async def test_blocking_critique_issues_trigger_one_revision_that_is_stored_as_t
     assert harness.store.origins == [StoryboardOrigin.PLANNER, StoryboardOrigin.CRITIC]
     assert harness.tasks[LlmTask.PLAN] == 2
     revision = harness.llm.calls_of(LlmTask.PLAN)[1]
-    assert any(str(block).startswith("<issues>") and "suggestedFix" in str(block) for block in revision.user_blocks)
+    assert any(
+        plain(str(block)).startswith("<issues>") and "suggestedFix" in str(block) for block in revision.user_blocks
+    )
     (completed,) = harness.store.events_of("critique.completed")
     assert completed.payload == {"revised": True, "blockingIssues": 1}
     assert len(harness.store.events_of("storyboard.ready")) == 2

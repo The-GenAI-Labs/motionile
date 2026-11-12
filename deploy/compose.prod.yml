@@ -16,6 +16,15 @@ x-render-worker-required-environment: &render-worker-required-environment
   MEDIA_DELIVERY_MODE: ${MEDIA_DELIVERY_MODE:?set MEDIA_DELIVERY_MODE}
   RELEASE_VERSION: ${RELEASE_VERSION:?set RELEASE_VERSION}
 
+x-render-worker-provenance-environment: &render-worker-provenance-environment
+  PROVENANCE_ENABLED: "true"
+  PROVENANCE_SIGNER: ${PROVENANCE_SIGNER:?set PROVENANCE_SIGNER}
+  PROVENANCE_KMS_KEY_ARN: ${PROVENANCE_KMS_KEY_ARN:?set PROVENANCE_KMS_KEY_ARN}
+  PROVENANCE_CERT_CHAIN_PEM: ${PROVENANCE_CERT_CHAIN_PEM:?set PROVENANCE_CERT_CHAIN_PEM}
+  PROVENANCE_LOCAL_PRIVATE_KEY_PEM: ""
+  PROVENANCE_TSA_URL: ${PROVENANCE_TSA_URL:-}
+  PROVENANCE_TRUST_ANCHORS_PEM: ${PROVENANCE_TRUST_ANCHORS_PEM:-}
+
 x-render-worker-eval-environment: &render-worker-eval-environment
   AI_ANTHROPIC_API_KEY: ${AI_ANTHROPIC_API_KEY:-}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
@@ -30,6 +39,11 @@ x-required-environment: &required-environment
   KNOWLEDGE_ALLOW_PRIVATE_FETCH_FOR_TESTS: "false"
   PUBLISHING_TEST_ORIGINS: ""
   PUBLISHING_FAKE_PROVIDERS: "false"
+  SAFETY_FAIL_CLOSED: "true"
+  SAFETY_MODERATION_PROVIDER: openai
+  SAFETY_INJECTION_MODEL_DIR: /opt/models/prompt-guard-2
+  SAFETY_CLAMD_HOST: clamav
+  SAFETY_CLAMD_PORT: "3310"
   AI_ANTHROPIC_API_KEY: ${AI_ANTHROPIC_API_KEY:?set AI_ANTHROPIC_API_KEY}
   AI_LANGFUSE_PUBLIC_KEY: ${AI_LANGFUSE_PUBLIC_KEY:?set AI_LANGFUSE_PUBLIC_KEY}
   AI_LANGFUSE_SECRET_KEY: ${AI_LANGFUSE_SECRET_KEY:?set AI_LANGFUSE_SECRET_KEY}
@@ -99,13 +113,23 @@ services:
   worker-render:
     image: ${MOTIONILE_WORKER_IMAGE:?set MOTIONILE_WORKER_IMAGE}
     environment:
-      <<: [*render-worker-required-environment, *render-worker-eval-environment]
+      <<:
+        [
+          *render-worker-required-environment,
+          *render-worker-provenance-environment,
+          *render-worker-eval-environment,
+        ]
     logging: *logging
 
   migrate:
     image: ${MOTIONILE_API_IMAGE:?set MOTIONILE_API_IMAGE}
     env_file: *parameters
     environment: *required-environment
+    logging: *logging
+
+  clamav:
+    mem_limit: 4g
+    memswap_limit: 4g
     logging: *logging
 
   redis:

@@ -28,13 +28,22 @@ interface PinnedSkillsPickerProps {
   failingSkillId?: string | null;
 }
 
-const layers = ["style", "visual", "domain"] as const satisfies readonly PinnedSkillLayer[];
+const layers = [
+  "style",
+  "format",
+  "visual",
+  "domain",
+] as const satisfies readonly PinnedSkillLayer[];
 
 const layerHint = {
   style: "Replaces the visual style chosen above.",
+  format: "Your own version of a video type. Its base type must match the video type above.",
   visual: "Presentation techniques for the scenes.",
   domain: "Subject knowledge and tone.",
 } as const satisfies Record<PinnedSkillLayer, string>;
+
+const systemPinnable = (layer: PinnedSkillLayer): boolean =>
+  layer !== "style" && layer !== "format";
 
 export function PinnedSkillsPicker({
   value,
@@ -57,7 +66,7 @@ export function PinnedSkillsPicker({
       isUser: true,
     }));
   const builtIn: Candidate[] = skills.system
-    .filter((skill) => skill.layer !== "style")
+    .filter((skill) => systemPinnable(skill.layer))
     .map((skill) => ({
       id: skill.id,
       slug: skill.slug,
@@ -78,9 +87,9 @@ export function PinnedSkillsPicker({
     <fieldset className="space-y-4" aria-describedby={error ? `${headingId}-error` : undefined}>
       <legend className="text-sm font-medium">Pinned skills</legend>
       <p className="text-xs text-muted-foreground">
-        Pin skills to always use them for this video. You can pin one style, three visual and two
-        domain skills. Pinned skills share one size budget; if they are too long to fit together,
-        Motionile tells you which one to unpin.{" "}
+        Pin skills to always use them for this video. You can pin one style, one video type, three
+        visual and two domain skills. Pinned skills share one size budget; if they are too long to
+        fit together, Motionile tells you which one to unpin.{" "}
         <Link href="/skills" className="underline underline-offset-4">
           Manage your skills
         </Link>
@@ -139,7 +148,7 @@ export function PinnedSkillsPicker({
               })}
             </ul>
             <p role="status" className="text-xs text-muted-foreground">
-              {`${String(pinnedInLayer)} of ${String(limit)} ${layer} skills pinned${pinnedInLayer >= limit ? ". The limit is reached." : ""}`}
+              {`${String(pinnedInLayer)} of ${String(limit)} ${pinnedLayerLabels[layer].toLowerCase()} skills pinned${pinnedInLayer >= limit ? ". The limit is reached." : ""}`}
             </p>
           </fieldset>
         );

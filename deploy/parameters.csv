@@ -24,6 +24,8 @@ EMAIL_FROM_DOMAIN,infra,yes,Verified SES sending domain
 DATABASE_STATEMENT_CACHE_SIZE,infra,yes,0 behind a transaction-mode pooler such as Neon's
 METRICS_EMF_ENABLED,infra,yes,true to write CloudWatch embedded metric format lines to stdout for the dashboard and alarms
 MCP_RESOURCE_URL,infra,yes,Canonical URL of the MCP endpoint https://mcp.<domain>/mcp that tokens are bound to
+PROVENANCE_SIGNER,infra,yes,C2PA signer of the render worker; OpenTofu writes kms
+PROVENANCE_KMS_KEY_ARN,infra,yes,ARN of the ECC_NIST_P256 KMS key that signs the content credentials of every rendition and poster
 CLOUDFRONT_KEY_PAIR_ID,infra,no,ID of the CloudFront public key; present once the CDN is enabled; used from Phase 8 and required when MEDIA_DELIVERY_MODE=cloudfront
 DATABASE_URL,owner,yes,"Pooled PostgreSQL URL used by the application, postgresql://..."
 DATABASE_DIRECT_URL,owner,yes,"Direct PostgreSQL URL used by migrations and workers, postgresql://..."
@@ -154,3 +156,22 @@ MCP_MAX_REQUEST_BYTES,owner,no,Largest MCP request body in bytes from 65536 to 1
 MCP_VERIFIED_CLIENT_IDS,owner,no,Comma-separated client ID metadata document URLs shown as verified on the consent screen; defaults to the Claude and ChatGPT documents
 SENTRY_DSN,owner,no,Sentry or GlitchTip DSN https://<key>@<host>/<project>; error tracking stays off while it is unset
 SENTRY_TRACES_SAMPLE_RATE,owner,no,Share of requests traced from 0 to 1; defaults to 0 so only errors are sent
+PROVENANCE_CERT_CHAIN_PEM,owner,yes,"PEM certificate chain of the C2PA signing key, leaf first and without the root, stored on one line with \n escapes; a private CA chain until the conformance programme issues a trusted one"
+PROVENANCE_TSA_URL,owner,no,RFC 3161 timestamp URL of the CA that issued the signing certificate; the native C2PA library calls it directly (ADR 0074); leave unset to sign without a timestamp
+PROVENANCE_TRUST_ANCHORS_PEM,owner,no,"PEM root certificates the round-trip verification trusts, stored on one line with \n escapes; set to the private CA root until the certificate is on the C2PA trust list"
+SAFETY_CHILD_SAFETY_PROVIDER,owner,no,"Child-safety scanner for user images: none, hive, safer or photodna; defaults to none, which keeps every user image upload disabled in production"
+SAFETY_HIVE_CSAM_KEY,owner,no,Key of the Hive CSAM Detection project; required while SAFETY_CHILD_SAFETY_PROVIDER is hive
+SAFETY_HIVE_CALLBACK_SECRET,owner,no,At least 32 random characters that sign Hive scan callbacks; required while SAFETY_CHILD_SAFETY_PROVIDER is hive
+SAFETY_MODERATION_MODEL,owner,no,Pinned OpenAI moderation snapshot; defaults to omni-moderation-2024-09-26; a change needs a full safety eval run
+SAFETY_INJECTION_THREADS,owner,no,ONNX Runtime threads of the prompt-injection classifier per process from 1 to 16; defaults to 2
+SAFETY_CLAMD_TIMEOUT_SECONDS,owner,no,Seconds one ClamAV scan may take before the upload fails closed; defaults to 30
+SAFETY_PARSER_MEMORY_MIB,owner,no,Address-space limit in MiB of the document parser subprocess; defaults to 1024
+SAFETY_PARSER_CPU_SECONDS,owner,no,CPU-time limit in seconds of the document parser subprocess; defaults to 20
+SAFETY_PARSER_WALL_SECONDS,owner,no,Wall-clock limit in seconds of the document parser subprocess; at least the CPU limit; defaults to 30
+IMAGES_OPENAI_MODEL,owner,no,Pinned OpenAI image model snapshot for scene images; defaults to gpt-image-2.5-flare-2026-09-08
+IMAGES_SECOND_PROVIDER,owner,no,"Second scene image provider: none, bfl or gemini; defaults to none"
+IMAGES_BFL_API_KEY,owner,no,Black Forest Labs API key; required while IMAGES_SECOND_PROVIDER is bfl
+IMAGES_GEMINI_API_KEY,owner,no,Gemini API key; required while IMAGES_SECOND_PROVIDER is gemini
+IMAGES_COST_FALLBACK_MICROS_USD,owner,no,Micro-dollars recorded per generated image when the provider reports no usage; defaults to 60000
+STOCK_PIXABAY_API_KEY,owner,no,Pixabay API key; stock search skips Pixabay while it is unset
+STOCK_PEXELS_API_KEY,owner,no,Pexels API key; stock search skips Pexels while it is unset

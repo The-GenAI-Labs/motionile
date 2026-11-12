@@ -5,16 +5,20 @@ from uuid import UUID
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from motionile.engine.ai.formats import format_base_of
 from motionile.engine.ai.job_options import WebSearchMode
+from motionile.modules.brand import BrandProfile
 from motionile.modules.catalog import TopicBrief, published_topic
 from motionile.modules.generation.ports import ChosenVoice, UserPreferences
 from motionile.modules.knowledge import RagSource, SourceNotFoundError, SourceNotReadyError, SourceStatus
-from motionile.modules.media import VoiceLookup
+from motionile.modules.media import Asset, AssetKind, AssetStatus, VoiceLookup
 from motionile.modules.skills import PinValidation, Skill, SkillVersion, validate_pins
 from motionile.modules.users import UserPreference
 from motionile.modules.voices import Voice, VoiceKind, VoiceNotAvailableError, VoiceStatus
 
 STYLE_LAYER = "style"
+FORMAT_LAYER = "format"
+USER_UPLOAD_SOURCE = "user_upload"
 SYSTEM_VISIBILITY = "system"
 ACTIVE_STATUS = "active"
 
@@ -131,3 +135,62 @@ class SqlPinChecks:
         self, session: AsyncSession, user_id: UUID, pinned_ids: Sequence[UUID], token_budget: int
     ) -> PinValidation:
         return await validate_pins(session, user_id, pinned_ids, token_budget)
+
+
+class SqlFormatChecks:
+    async def format_served(self, session: AsyncSession, slug: str) -> bool:
+        statement = (
+            select(Skill.id)
+            .where(
+                Skill.slug == slug,
+                Skill.visibility == SYSTEM_VISIBILITY,
+                Skill.layer == FORMAT_LAYER,
+                Skill.status == ACTIVE_STATUS,
+                Skill.is_enabled.is_(True),
+                Skill.deleted_at.is_(None),
+                Skill.current_version_id.is_not(None),
+            )
+            .limit(1)
+        )
+        return await session.scalar(statement) is not None
+
+    async def user_format_bases(
+        self, session: AsyncSession, user_id: UUID, skill_ids: Sequence[UUID]
+    ) -> dict[UUID, str | None]:
+        if not skill_ids:
+            return {}
+        statement = (
+            select(Skill.id, SkillVersion.frontmatter)
+            .join(SkillVersion, SkillVersion.id == Skill.current_version_id)
+            .where(
+                Skill.id.in_(list(skill_ids)),
+                Skill.owner_user_id == user_id,
+                Skill.layer == FORMAT_LAYER,
+                Skill.deleted_at.is_(None),
+            )
+        )
+        return {row.id: format_base_of(row.frontmatter) for row in await session.execute(statement)}
+
+
+class SqlBrandChoices:
+    async def owned(self, session: AsyncSession, user_id: UUID, profile_id: UUID) -> bool:
+        statement = select(BrandProfile.id).where(BrandProfile.id == profile_id, BrandProfile.user_id == user_id)
+        return await session.scalar(statement) is not None
+
+    async def default_for(self, session: AsyncSession, user_id: UUID) -> UUID | None:
+        statement = select(BrandProfile.id).where(BrandProfile.user_id == user_id, BrandProfile.is_default.is_(True))
+        return await session.scalar(statement.limit(1))
+
+
+class SqlUploadChecks:
+    async def owned_uploads(self, session: AsyncSession, user_id: UUID, asset_ids: Sequence[UUID]) -> set[UUID]:
+        if not asset_ids:
+            return set()
+        statement = select(Asset.id).where(
+            Asset.id.in_(list(asset_ids)),
+            Asset.owner_user_id == user_id,
+            Asset.kind == AssetKind.SCENE_IMAGE.value,
+            Asset.status == AssetStatus.READY.value,
+            Asset.provenance_source == USER_UPLOAD_SOURCE,
+        )
+        return set(await session.scalars(statement))

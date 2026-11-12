@@ -39,6 +39,7 @@ class SkillDraft(StrictModel):
     layer: SkillLayer
     license: str | None = Field(default=None, min_length=1, max_length=MAX_LICENSE_LENGTH)
     tokens: str | None = Field(default=None, min_length=1, max_length=MAX_TOKENS_LENGTH)
+    format_base: str | None = Field(default=None, min_length=1, max_length=64, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
     body: SkillBody
     files: list[DraftFile] = Field(default_factory=list[DraftFile], max_length=MAX_FILES)
     keep_files: list[FilePath] = Field(default_factory=list[FilePath], max_length=MAX_FILES)
@@ -111,6 +112,9 @@ class UserSkillVersionDetailView(UserSkillVersionView):
     body: str
     files: list[FileView]
     override_reason: str | None
+    format_base: str | None = Field(
+        description="The built-in format slug a format skill extends; null for other layers"
+    )
 
 
 class UserSkillView(ResponseModel):

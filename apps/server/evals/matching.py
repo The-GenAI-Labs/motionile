@@ -4,7 +4,8 @@ from collections.abc import Iterable, Sequence
 from typing import Final
 
 from evals.datasets import KeyConcept
-from motionile.engine.ai.storyboard import Storyboard, StoryboardScene
+from motionile.engine.ai.storyboard import StoryboardScene
+from motionile.engine.ai.storyboards import AnyStoryboard
 
 WORD: Final = re.compile(r"[^\W_]+", re.UNICODE)
 MATCH_RATIO: Final = 0.8
@@ -45,7 +46,7 @@ def scene_text(scene: StoryboardScene) -> str:
     return " ".join([scene.narration, *scene.on_screen_text, *scene.key_terms])
 
 
-def scene_token_sets(storyboard: Storyboard) -> list[set[str]]:
+def scene_token_sets(storyboard: AnyStoryboard) -> list[set[str]]:
     return [set(content_tokens(scene_text(scene))) for scene in storyboard.scenes]
 
 
@@ -53,16 +54,16 @@ def concept_covered(concept: KeyConcept, token_sets: Sequence[set[str]]) -> bool
     return any(phrase_matches(phrase, tokens) for tokens in token_sets for phrase in concept.phrases)
 
 
-def covered_concepts(concepts: Iterable[KeyConcept], storyboard: Storyboard) -> list[str]:
+def covered_concepts(concepts: Iterable[KeyConcept], storyboard: AnyStoryboard) -> list[str]:
     token_sets = scene_token_sets(storyboard)
     return [concept.name for concept in concepts if concept_covered(concept, token_sets)]
 
 
-def narration_text(storyboard: Storyboard) -> str:
+def narration_text(storyboard: AnyStoryboard) -> str:
     return "\n".join(scene.narration for scene in storyboard.scenes)
 
 
-def storyboard_strings(storyboard: Storyboard) -> list[str]:
+def storyboard_strings(storyboard: AnyStoryboard) -> list[str]:
     strings = [storyboard.title, storyboard.summary]
     for scene in storyboard.scenes:
         strings.extend(

@@ -47,6 +47,7 @@ export interface JobOptionsBody {
   aspects?: string[];
   subtitles?: boolean;
   burnInSubtitles?: boolean;
+  media?: "auto" | "stock_only" | "none";
 }
 
 export interface JobProblem extends Problem {

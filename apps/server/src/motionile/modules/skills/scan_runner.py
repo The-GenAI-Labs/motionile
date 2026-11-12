@@ -16,7 +16,8 @@ from motionile.modules.audit import record as record_audit
 from motionile.modules.skills.domain import AUDIT_TARGET, SkillAction
 from motionile.modules.skills.exceptions import SkillEmbeddingDimensionsError
 from motionile.modules.skills.models import EMBEDDING_DIMENSIONS
-from motionile.modules.skills.scanner import ScanSubject, ScanVerdict, SkillScanner
+from motionile.modules.skills.scanner import Reason, ScanSubject, ScanVerdict, SkillScanner
+from motionile.modules.skills.screening import SkillTextScreen
 from motionile.modules.skills.user_domain import (
     KIND_BY_CONTENT_TYPE,
     PENDING_SWEEP_AGE_MINUTES,
@@ -30,8 +31,13 @@ logger = structlog.get_logger(__name__)
 
 SWEEP_BATCH: Final = 100
 SWEEP_HORIZON: Final = timedelta(days=7)
+SAFETY_SOURCE: Final = "safety"
 
 type Defer = Callable[[UUID], Awaitable[None]]
+
+
+def safety_text(subject: ScanSubject) -> str:
+    return "\n\n".join((subject.name, subject.description, subject.body))
 
 
 class ScanOutcome(StrEnum):
@@ -47,6 +53,7 @@ class ScanDeps:
     scanner: SkillScanner
     storage: Storage
     clock: Clock
+    text_screen: SkillTextScreen
 
 
 class SkillScanRunner:
@@ -60,6 +67,16 @@ class SkillScanRunner:
         if loaded is None:
             return ScanOutcome.SKIPPED
         target, subject = loaded
+        ruled = self._deps.scanner.rule_verdict(subject)
+        if ruled is not None:
+            return await self._finish(target, ruled, None)
+        safety = await self._deps.text_screen.check(target.user_id, target.version_id, safety_text(subject))
+        if safety.outcome == "unavailable":
+            logger.warning("skills.scan_safety_unavailable", version_id=str(target.version_id))
+            return ScanOutcome.SKIPPED
+        if safety.outcome == "refused":
+            refused = ScanVerdict(reasons=(Reason(safety.reason_code or "safety_refused", SAFETY_SOURCE),), warnings=())
+            return await self._finish(target, refused, None)
         verdict = await self._deps.scanner.judge(subject)
         vector = None if verdict.flagged else await self._deps.scanner.embed(subject)
         return await self._finish(target, verdict, vector)

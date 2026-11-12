@@ -6,7 +6,7 @@ This document is the single source of truth for what Motionile is and how it is 
 
 ## 1. Product
 
-Motionile turns a topic or a question into a short animated explainer video, 10 seconds to 2 minutes long, with narration. An AI pipeline plans a storyboard, writes the narration, generates narration audio, then generates animated HTML/CSS/GSAP scenes timed exactly to that audio. Headless Chromium records the scenes frame by frame and ffmpeg merges frames and audio into an MP4. Users can then publish the video to social platforms and blogs in one click.
+Motionile turns a topic or a question into a short animated explainer video, 10 seconds to 2 minutes long, with narration. An AI pipeline plans a storyboard, writes the narration, generates narration audio, then generates animated HTML/CSS/GSAP scenes timed exactly to that audio. Headless Chromium records the scenes frame by frame and ffmpeg merges frames and audio into an MP4. Users can then publish the video to social platforms and blogs in one click. Besides explainers, Motionile makes ten more video types (product demos, feature highlights, promos, launches, tutorials, listicles, data stories, changelogs, event invites and quote cards), applies the user's brand profile, and can place AI-generated images and licensed stock photos and clips inside the animated scenes. Every output is checked by the safety module, carries a computed AI-disclosure label and is signed with C2PA content credentials.
 
 ### Features
 
@@ -25,6 +25,11 @@ Motionile turns a topic or a question into a short animated explainer video, 10 
 13. **Admin console.** Users, roles, audit logs, billing (payments, refunds, webhooks), prompts, system skills and their public summaries, catalog, platform specs, system settings, feature flags, the moderation queue, the support inbox and email suppressions, and MCP clients.
 14. **Evals.** Golden datasets and quality gates for planning, visuals, safety, captions, skill summaries and MCP tool selection, enforced in CI.
 15. **Trust, safety and support.** Reports on shared videos and voice misuse, a moderation queue, abuse detection with temporary limits, per-user and global spend caps, a contact form, email bounce and complaint suppression, and a DPDP consent record.
+16. **Safety module.** Moderation of everything that enters or leaves the system, a local prompt-injection classifier (Llama Prompt Guard 2) with hardened system prompts and spotlighted untrusted text, malware scanning (ClamAV) and child-safety scanning of uploads with a legal-hold store, likeness and brand protection for generated media, and a safety review queue. Checks fail closed in production (section 9, [`safety.md`](safety.md)).
+17. **Video types.** Eleven `format` skills define structure, pacing, hook, call to action, durations and aspects; promotional, data and quote types accept only claims backed by the user's input or cited sources.
+18. **Brand profiles.** Palette, fonts, logo, tone, intro and outro, watermark, caption style, hashtags, banned words and pronunciations, applied to the video, its captions and articles.
+19. **Scene media.** AI-generated scene images and licensed Pixabay and Pexels stock photos and clips, rendered deterministically through `runtime@1.1`, with provenance and attribution on every asset.
+20. **Disclosure and provenance.** `ai_assisted` or `realistic_synthetic` is computed from what the job used and mapped to each platform's AI-label field; a required label cannot be removed. Every rendition and poster carries a verified C2PA manifest.
 
 ---
 
@@ -91,6 +96,13 @@ A single dark monochrome theme. There is no light mode, no theme toggle and no t
 | Content Security Policy | Static policy for public and auth pages ([ADR 0010](adr/0010-static-friendly-content-security-policy.md)); a per-request nonce policy on signed-in and admin routes ([ADR 0058](adr/0058-content-security-policy-revisited.md)); `default-src 'none'` on API and MCP responses |
 | Releases and observability | Semantic version tags from Conventional Commits with git-cliff, created on `prod` after a successful production deploy; CloudWatch embedded metric format, dashboards, alarms and budgets as OpenTofu; optional Sentry-compatible error tracking ([ADR 0057](adr/0057-release-versioning-and-observability.md)) |
 | Cloud | AWS, with no lock-in: configuration by environment variables, AWS SDK used only inside storage, SES email and media-delivery adapters, OpenTofu only under `infra/aws` |
+| Safety | `modules/safety` is the only caller of moderation, injection, malware, child-safety and likeness checks; every checker returns `unavailable` instead of raising, and production fails closed ([ADR 0059](adr/0059-safety-module-and-fail-closed-checks.md), [ADR 0060](adr/0060-moderation-decisions-thresholds-and-the-review-queue.md)) |
+| Untrusted text | NFKC and invisible-character stripping, then per-call random data boundaries announced in the user message; never in a system message ([ADR 0061](adr/0061-spotlighting-untrusted-text.md)); every system prompt includes the versioned `security-preamble` partial ([ADR 0063](adr/0063-layered-system-prompts-with-a-shared-security-preamble.md)) |
+| Prompt-injection classifier | Llama Prompt Guard 2 86M (22M fallback), exported to ONNX int8 at build time behind a parity gate, run with `onnxruntime` on CPU ([ADR 0062](adr/0062-local-prompt-injection-classifier.md)) |
+| Uploads | ClamAV, then child safety for images, then moderation, then parsing in a resource-limited subprocess ([ADR 0064](adr/0064-upload-scanning-order-clamav-and-sandboxed-parsing.md)); child-safety matches go to a write-only legal-hold prefix and image uploads stay off without a provider ([ADR 0065](adr/0065-child-safety-scanning-legal-hold-and-fail-closed-uploads.md)) |
+| Video types | A fourth skill layer, `format`, chosen from `videoType` by code, never by the model router ([ADR 0067](adr/0067-format-skill-layer.md)); `storyboard@3` with claims and media requests ([ADR 0068](adr/0068-storyboard-version-3.md)) |
+| Brand and scene media | `modules/brand` ([ADR 0070](adr/0070-brand-profiles-fonts-and-pronunciations.md)); `runtime@1.1` with brand tokens, `ctx.image` and `ctx.sequence` ([ADR 0069](adr/0069-runtime-1-1.md)); OpenAI GPT Image with an optional second provider ([ADR 0071](adr/0071-scene-image-generation-providers.md)); Pixabay then Pexels stock with recorded licences ([ADR 0072](adr/0072-licensed-stock-media-and-attribution.md)); likeness protection ([ADR 0066](adr/0066-likeness-and-brand-protection.md)); charging and held jobs ([ADR 0075](adr/0075-scene-media-charging-scene-media-and-held-jobs.md)) |
+| Disclosure and provenance | Computed `ai_disclosure` locked into platform fields ([ADR 0073](adr/0073-computed-ai-disclosure-and-platform-mapping.md)); C2PA manifests signed through a KMS P-256 key and verified by round trip ([ADR 0074](adr/0074-c2pa-content-credentials-kms-signer-and-tsa-egress-exception.md)) |
 | Code comments | None. Code must explain itself through naming and structure |
 
 Each of these has an ADR in `docs/adr/`.
@@ -110,10 +122,10 @@ Each of these has an ADR in `docs/adr/`.
 | Backend | FastAPI, Pydantic v2, pydantic-settings, SQLAlchemy 2 async, asyncpg, Alembic, redis-py, httpx, structlog, orjson, `uuid-utils` (UUIDv7) |
 | MCP | Official MCP Python SDK (`mcp` 2.3.0), Streamable HTTP |
 | Observability | CloudWatch embedded metric format, optional `sentry-sdk` and `@sentry/nextjs` (any Sentry-compatible backend), optional Umami-compatible cookieless analytics |
-| Security | argon2-cffi, PyJWT with cryptography (EdDSA), provider protocols, phonenumbers, email-validator |
+| Security | argon2-cffi, PyJWT with cryptography (EdDSA), provider protocols, phonenumbers, email-validator; `onnxruntime` and `tokenizers` for Llama Prompt Guard 2; ClamAV 1.5 (`clamav/clamav` container); `c2pa-python` for content credentials; `defusedxml` and `resvg-py` for logo SVGs |
 | Jobs | procrastinate |
 | AI | LangGraph with Postgres checkpointer, LiteLLM, pgvector, Tavily or Exa, DeepEval, Langfuse |
-| Media | Playwright (Chromium), ffmpeg, GSAP (bundled locally), ElevenLabs and OpenAI TTS behind a provider interface |
+| Media | Playwright (Chromium), ffmpeg, GSAP and 20 Fontsource font families (bundled locally), ElevenLabs and OpenAI TTS behind a provider interface, OpenAI GPT Image through LiteLLM (Black Forest Labs or Gemini as an optional second provider), Pixabay and Pexels stock APIs |
 | Payments | Razorpay REST API |
 | Testing | pytest, pytest-asyncio, testcontainers, Vitest, Testing Library, Playwright Test, `@axe-core/playwright`, k6, OWASP ZAP, Lighthouse CI, size-limit |
 | Quality | ruff, pyright strict, import-linter, ESLint flat config with typescript-eslint strict-type-checked, Prettier, Husky, lint-staged, commitlint, gitleaks, pip-audit, pnpm audit, Trivy, git-cliff |
@@ -164,7 +176,7 @@ motionile/
 
 ```
 apps/web/
-├── public/                   images/  icons/
+├── public/                   images/  icons/  fonts/brand/ (runtime@1.1 font copies, hash-checked)  images/formats/
 ├── src/
 │   ├── app/
 │   │   ├── layout.tsx  providers.tsx  globals.css  not-found.tsx  error.tsx  global-error.tsx
@@ -181,7 +193,7 @@ apps/web/
 │   │   │   └── login/  register/  verify/  forgot-password/  reset-password/  refresh/  oauth/consent/
 │   │   ├── (user)/
 │   │   │   ├── layout.tsx
-│   │   │   ├── dashboard/  create/  jobs/[jobId]/  library/
+│   │   │   ├── dashboard/  create/  jobs/[jobId]/  library/  brand/  new/  [profileId]/
 │   │   │   ├── publish/[jobId]/  publications/
 │   │   │   ├── skills/  new/  [skillId]/  versions/
 │   │   │   ├── knowledge/  [sourceId]/
@@ -192,12 +204,14 @@ apps/web/
 │   │   │   ├── layout.tsx  page.tsx
 │   │   │   ├── users/  roles/  analytics/  audit-logs/  settings/  flags/
 │   │   │   ├── billing/  catalog/  prompts/  skills/  skill-reviews/  jobs/  render/  music/  voices/  publishing/
-│   │   │   └── moderation/[reportId]/  support/[messageId]/  support/suppressions/  integrations/
+│   │   │   ├── moderation/[reportId]/  support/[messageId]/  support/suppressions/  integrations/
+│   │   │   └── safety/  reviews/[reviewId]/  statistics/  settings/   fonts/   media-usage/
 │   │   ├── forbidden.tsx  not-found.tsx  error.tsx  global-error.tsx  providers.tsx
 │   │   └── api/health/route.ts
 │   ├── components/           ui/  layouts/  shared/
-│   ├── features/             auth/  catalog/  generation/  library/  publishing/  skills/  knowledge/  billing/  voices/  memory/  integrations/
+│   ├── features/             auth/  catalog/  generation/  library/  publishing/  skills/  knowledge/  billing/  voices/  memory/  integrations/  brand/
 │   │                         oauth-consent/  mcp-confirmations/  onboarding/  consents/  reports/  support/  admin/  admin-*/  …
+│   │                         (Phase 13 adds brand/, admin-safety/, admin-brand-fonts/ and admin-media/)
 │   ├── lib/                  api/  auth/  query/  razorpay/  revalidation/  seo/  analytics/  error-tracking/  hooks/  utils/
 │   ├── hooks/
 │   ├── stores/
@@ -212,6 +226,8 @@ apps/web/
 ```
 
 Every feature folder follows the same shape: `api/<feature>.api.ts`, `components/`, `hooks/`, `schemas/<feature>.schema.ts`, `types/<feature>.types.ts`, `query-keys.ts`.
+
+Phase 13 web: `/create` gains the video type picker, format fields, brand select and media option; the storyboard editor on `/jobs/<id>` edits storyboard@3 media requests (stock picker, uploads with a rights attestation) and shows claims and their sources, and its nonce policy alone allows the Pixabay and Pexels preview hosts in `img-src` (ADR 0010); the job page shows the held panel, "Made with AI" and media credits; library cards and the share page show "Made with AI"; the publish composer has one "AI disclosure" switch per target, locked when the server requires it. `public/fonts/brand/` holds copies of the `runtime@1.1` fonts that `tests/unit/brand-assets.test.ts` hash-checks against the runtime manifest. Root tests add the Playwright projects `brand-browser`, `formats-browser` and `trust-browser`.
 
 ### Backend: `apps/server`
 
@@ -235,7 +251,7 @@ apps/server/
 │   │   ├── catalog/
 │   │   ├── platform/
 │   │   ├── generation/       router.py  schemas.py  service.py  repository.py  models.py  tasks.py  stream.py  estimator.py
-│   │   ├── media/            router.py  service.py  renditions.py  delivery/
+│   │   ├── media/            router.py  service.py  renditions.py  delivery/  provenance_signing.py  scene_media_service.py  scene_media_router.py  stock_router.py  scene_upload.py  media_store_adapter.py
 │   │   ├── voices/
 │   │   ├── skills/           router.py  admin_router.py  schemas.py  service.py  user_service.py  repository.py  user_repository.py  user_catalog.py  models.py  validator.py  scanner.py  packager.py
 │   │   ├── memory/           router.py  schemas.py  service.py  repository.py  models.py  proposals.py  tasks.py
@@ -247,11 +263,18 @@ apps/server/
 │   │   ├── moderation/       router.py  service.py  repository.py  models.py  hooks.py  tasks.py
 │   │   ├── support/          router.py  service.py  repository.py  models.py  hooks.py
 │   │   ├── retention/        rules.py  service.py  repository.py  tasks.py
+│   │   ├── safety/           service.py  admin_router.py  admin_service.py  webhook_router.py  screening.py  quarantine.py  child_safety_flow.py  hive_inbox.py  thresholds.py  factory.py  tasks.py
+│   │   ├── brand/            router.py  admin_router.py  service.py  repository.py  logo.py  font_catalog.py  font_admin.py  pronunciation_sync.py  hooks.py  tasks.py
 │   │   └── audit/
 │   ├── engine/
-│   │   ├── ai/               graphs/  nodes/  llm/  guardrails/  prompts/  skills/  rag/  search/  memory/  references/  scenes/  captions/  articles/  byom/  storyboard.py  citations.py
+│   │   ├── ai/               graphs/  nodes/  llm/  guardrails/  prompts/  skills/  rag/  search/  memory/  references/  scenes/  captions/  articles/  byom/  formats/  storyboard.py  storyboard_v3.py  storyboards.py  citations.py  claims.py
 │   │   ├── audio/            providers/  voice_clone.py
-│   │   └── render/           runtime/  sanitize.py  capture.py  encode.py  mux.py
+│   │   ├── render/           runtime/ (v1/  v1_1/)  sanitize.py  capture.py  encode.py  mux.py  media.py
+│   │   ├── safety/           normalize.py  decisions.py  windows.py  moderation/  injection/  malware/  child_safety/
+│   │   ├── brand/            palette.py  contrast.py  oklch.py  svg_sanitize.py  raster.py  pronunciation.py  banned_words.py
+│   │   ├── media/            images/  stock/  likeness.py  screening.py  queries.py  frames.py  variants.py  resolve.py  policy.py
+│   │   ├── provenance/       manifest.py  c2pa_sign.py  verify.py  xmp.py  disclosure.py  trust.py
+│   │   └── parse_worker.py
 │   └── mcp/                  server.py  http.py  registry.py  scopes.py  principal.py  context.py  errors.py  ports.py  confirmations.py  confirmation_router.py
 │                             spending.py  subscriptions.py  resource_catalog.py  prompts.py  links.py  models/  tools/  backend/  ui/
 ├── tests/
@@ -260,7 +283,8 @@ apps/server/
 │   ├── fakes/
 │   ├── unit/                 core/  modules/  engine/  mcp_server/  evals/
 │   └── integration/          conftest.py  api/  repositories/  tasks/  webhooks/  engine/  pipeline/
-├── evals/                    datasets/  planner/  visual/  safety/  captions/  articles/  skill_summaries/  mcp/  run.py  thresholds.yaml
+├── evals/                    datasets/  planner/  visual/  safety/  captions/  articles/  skill_summaries/  mcp/  formats/  brand/  media/  run.py  thresholds.yaml
+├── scripts/                  benchmark_render.py  promptguard_parity.py
 ├── seeds/                    platform_specs/
 ├── migrations/
 ├── alembic.ini  pyproject.toml  uv.lock  Dockerfile  package.json
@@ -271,9 +295,11 @@ apps/server/
 ```
 tests/
 ├── package.json  playwright.config.ts
-├── e2e/                      pages/  fixtures/  auth/  generation/  billing/  skills/  publishing/  workspace/  a11y/
+├── e2e/                      pages/  fixtures/  auth/  generation/  billing/  skills/  publishing/  workspace/  media/  brand/  formats/  trust/  a11y/
 ├── security/
 │   ├── api/                  csrf  origin  cors  rate-limit  idor  ssrf  jwt-tamper  refresh-reuse  turnstile  webhook-signature  skill-upload  token-leak
+│   │                         upload-malware  injection-paths  likeness  logo-svg-injection  brand-idor  scene-media-idor
+│   │                         (security-render project: runtime-asset-route  disclosure-lock)
 │   └── zap/
 ├── load/                     lib/  scenarios/  thresholds.js        (scenarios/launch.js: browse, app, jobs and the MCP burst)
 └── support/                  seed.ts  api.ts  signed-webhook.ts  otp-inbox.ts
@@ -329,7 +355,7 @@ These rules are mirrored in `AGENTS.md` and enforced by tooling wherever possibl
 - `jsonb` only for payloads and metadata, never for queried fields.
 - SQLAlchemy `naming_convention` for all constraints. Every foreign key is indexed. `ON DELETE` is chosen explicitly per foreign key.
 - Migrations: one per pull request, reversible, expand/contract only so a code rollback never breaks the schema. Alembic runs on psycopg; the application uses asyncpg.
-- Append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`, `user_consents`) are guarded by the `forbid_append_only_mutation()` trigger; only a retention job that sets `motionile.allow_purge = 'on'` for its transaction may delete.
+- Append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`, `user_consents`, `moderation_events`) are guarded by the `forbid_append_only_mutation()` trigger; only a retention job that sets `motionile.allow_purge = 'on'` for its transaction may delete.
 - Partial unique indexes are named `ix_…` (they cannot be constraints). Retention rules live in [`db/retention.md`](db/retention.md), and its "Enforcement" section names the task that enforces each rule.
 - Hot queries are reviewed with `EXPLAIN (ANALYZE, BUFFERS)` and `pg_stat_statements` as described in [`performance.md`](performance.md).
 
@@ -343,6 +369,9 @@ These rules are mirrored in `AGENTS.md` and enforced by tooling wherever possibl
 - Never trust client-supplied prices, amounts, roles or user IDs.
 - MCP access tokens are never accepted by the API and API session tokens never by the MCP server; `mtl_` API keys are accepted only by the MCP server.
 - Everything submitted through MCP is untrusted and passes the same input guard, output guard and scanner, sanitizer, sandbox, validator, ownership checks and credit rules as the web app.
+- Safety checks go only through `motionile.modules.safety` (`safety_service_for(None, resources)`, `raise_for_verdict`); `users` and `voices` reach it through the `users.content_screening` registry. The service writes `moderation_events` in its own transaction, so a refusal that rolls back the caller still leaves its row. Every checker returns `unavailable` instead of raising, and production fails closed ([`safety.md`](safety.md)).
+- Every upload is scanned by ClamAV before anything parses or decodes it, then images go to the child-safety scanner before any other image check, then moderation. Suspected child sexual abuse material never reaches a general moderation API. Documents are parsed only in the resource-limited `parse_worker` subprocess.
+- `legal-hold/` in the media bucket is write-once: the bucket policy denies reads, deletes and overwrites to every principal except the optional custodian roles, and no lifecycle rule or purge touches it.
 - Security documentation lives in [`security/`](security/threat-model.md): the STRIDE threat model, the OWASP ASVS 5.0 Level 2 mapping, the rate-limit review, secret and vulnerability scanning, and the licence report.
 
 ### Billing
@@ -385,7 +414,7 @@ These rules are mirrored in `AGENTS.md` and enforced by tooling wherever possibl
 
 ### Ownership
 
-`users` owns users, contacts, preferences, the append-only `user_consents` and the Redis account limits (`AccountLimits`); `access` owns roles, user roles, permissions and role permissions; `auth` owns credentials, OAuth identities and sessions; `platform` owns runtime system settings and feature flags; `catalog` owns the exact category → subcategory → topic hierarchy and slug history; `notifications` owns transactional email and WhatsApp delivery and its one table, `email_suppressions`; `integrations` owns the OAuth authorization server for MCP (`/.well-known/oauth-authorization-server`, `/v1/oauth/*`), `mcp_clients`, `mcp_grants`, `mcp_refresh_tokens`, `api_keys` and `integration_usage`. Modules communicate through public interfaces and domain events.
+`users` owns users, contacts, preferences, the append-only `user_consents`, the Redis account limits (`AccountLimits`) and the `content_screening` registry that `safety` fills; `access` owns roles, user roles, permissions and role permissions; `auth` owns credentials, OAuth identities and sessions; `platform` owns runtime system settings and feature flags; `catalog` owns the exact category → subcategory → topic hierarchy and slug history; `notifications` owns transactional email and WhatsApp delivery and its one table, `email_suppressions`; `integrations` owns the OAuth authorization server for MCP (`/.well-known/oauth-authorization-server`, `/v1/oauth/*`), `mcp_clients`, `mcp_grants`, `mcp_refresh_tokens`, `api_keys` and `integration_usage`; `safety` owns `moderation_events`, `safety_reviews`, the legal-hold vault and the Hive callback; `brand` owns `brand_profiles` and `brand_fonts`. Modules communicate through public interfaces and domain events.
 
 ### Tokens and cookies
 
@@ -477,7 +506,13 @@ The API is the OAuth 2.1 authorization server for the MCP server; the full refer
 | `feedback.write` | 30/hour per user (job feedback) |
 | `prompts.write` | 20/hour per user (prompt drafts, activations, rollbacks and evaluation starts) |
 | `media.session` | 60/min per user |
-| `media.upload` | 30/hour per user |
+| `media.upload` | 20/hour per user (music tracks and scene image uploads share it) |
+| `media.search` | 120/hour per user (stock search and resolve) |
+| `brand.write` | 60/hour per user (brand profile writes) |
+| `brand.logo` | 10/hour per user (logo uploads) |
+| `brand.preview` | 30/hour per user (palette suggestions and pronunciation previews) |
+| `fonts.manage` | 60/hour per user (admin font library edits) |
+| `safety.review` | 600/hour per user (the admin safety queue, statistics and settings) |
 | `music.write` | 20/hour per user |
 | `render.create` | 10/hour per user |
 | `voices.clone` | 10/hour per user (opening a cloning attempt) |
@@ -507,6 +542,7 @@ The API is the OAuth 2.1 authorization server for the MCP server; the full refer
 | `consents.write` | 10/hour per user (accepting new legal versions) |
 | `webhooks.razorpay` | 600/min globally |
 | `webhooks.ses` | 300/min per IP and 1200/min globally (SES bounce and complaint notifications through SNS) |
+| `webhooks.hive` | 600/min globally (signed Hive CSAM scan callbacks) |
 
 A principal is one MCP connection: an OAuth grant or an API key (`RateLimitScope.PRINCIPAL`), so `mcp.submit` is no longer counted per API key only. MCP writes also take the web policy of the same action (`jobs.create`, `jobs.write`, `share.manage`, `knowledge.write`, `memory.write`, `publishing.write`, `publishing.publish`), and a limit is a `rate_limited` tool error. The `auth.*`, `oauth.*`, `reports.create` and `contact.create` policies fail closed when Redis is unavailable. Every 429 includes `Retry-After` and `RateLimit-*` headers. Real client IPs are trusted only from the reverse proxy. Defaults are reviewed against expected launch traffic in [`security/rate-limits.md`](security/rate-limits.md), with the `RATE_LIMIT_OVERRIDES` recipe for raising one.
 
@@ -575,9 +611,9 @@ Long form in [`billing.md`](billing.md), [`trust-and-safety.md`](trust-and-safet
 query or topic
   → guard check
   → context: preferences, approved memories, web search when needed, retrieval over the user's sources and the job's web pages, skill router (system + user + pinned)
-  → storyboard
+  → storyboard (storyboard@3 with claims and media requests when a format skill is loaded) → critique
   → human approval (LangGraph interrupt; the user edits and approves)
-  → TTS per scene: audio, word timestamps, real durations
+  → in parallel: TTS per scene (audio, word timestamps, real durations) and the media node (generated images, stock, uploads)
   → scene HTML generation with fixed durations → compose master timeline
   → sanitize → sandbox validation → visual QA → repair (at most 2)
   → frame capture → encode → mux, loudness, subtitles → renditions (16:9, 9:16, 1:1)
@@ -589,6 +625,23 @@ query or topic
 - MCP reaches the pipeline in two ways ([ADR 0051](adr/0051-bring-your-own-model-render-path.md), section 12). `create_video` and `revise_video` (Motionile AI) run this exact graph with the web app's options. A bring-your-own-model submission (`render_custom_video`) is a job with `source = 'mcp'` and `options.customRender` on a graph variant: it starts at `intake` (output guard on the client's `storyboard@2`, output scanner on every `scene-module@1`), then reuses narration, composition, sanitizer, sandbox validation, visual review, repair (only with `autoRepair`), rendering and finalization; planning, context, skill routing and scene writing never run. Without `autoRepair` the first blocking issue fails the job with `validation_failed` and releases its credits. Complete HTML compositions are not accepted.
 - **Admission control:** every job passes the admission guard of section 8 (account limits, the global LLM spend cap, per-user daily caps) before anything is reserved ([ADR 0056](adr/0056-spend-caps-and-admission-control.md)).
 - Every stage writes a `usage_records` row.
+
+### Safety, video types, brand and scene media (Phase 13)
+
+Specified in [`safety.md`](safety.md), [`ai-policy.md`](ai-policy.md), [`skills.md`](skills.md) section 12, [`ai-pipeline.md`](ai-pipeline.md) sections 18 and 19, [`render.md`](render.md) section 5a, [`audio.md`](audio.md) and [`publishing.md`](publishing.md) section 7.1. Decisions: [ADR 0059](adr/0059-safety-module-and-fail-closed-checks.md) to [ADR 0075](adr/0075-scene-media-charging-scene-media-and-held-jobs.md). Runbooks: [`safety-operations.md`](runbooks/safety-operations.md), [`child-safety.md`](runbooks/child-safety.md) and [`content-credentials.md`](runbooks/content-credentials.md).
+
+- **Safety module:** `SafetyService` checks text (normalize, Prompt Guard 2 on untrusted text, OpenAI `omni-moderation-2024-09-26`), images (child safety first, then moderation) and uploads (ClamAV, child safety, moderation), records every check in the append-only `moderation_events` and opens `safety_reviews` for held subjects. Decisions are `allow`, `review` or `block` from thresholds per category and subject (`safety.thresholds`); the subject table in `safety.md` says whether a block refuses, regenerates, excludes, discards or rejects. Every checker has a deterministic fake in `PROVIDERS_MODE=fake`. Admin API `/v1/admin/safety` (`safety.review`, `safety.settings`).
+- **Fail closed:** `SAFETY_FAIL_CLOSED` and the per-check `safety.fail_closed` switches; production refuses relaxing child safety and malware. An outage blocks, or holds generated output for review. Without a child-safety provider (`SAFETY_CHILD_SAFETY_PROVIDER=none`) production refuses every user image upload with `image_uploads_unavailable` (avatars, logos, scene images, skill images).
+- **Prompt hardening:** every system prompt is rebuilt on a layered template with the `security-preamble` partial (the seed checksum covers partials); untrusted text enters prompts only through `engine/ai/prompts/delimit.py` with a per-call `DataBoundary` announced as `dataBoundary:` in the context block of the user message. The pipeline input guard runs rules, then the classifier, then the guard model.
+- **Held jobs:** a query, instruction or generated storyboard in review moves the job to `held` (`planning → held`, `generating → held`, `held → planning | voicing | failed | cancelled`). Approval resumes it from its checkpoint, rejection fails it with `safety_review_rejected`, and `generation.expire_held_jobs` fails it with `safety_review_expired` after `safety.review_hold_hours` (48), releasing the credits. Held jobs count as active and are exempt from the stalled-job sweeper.
+- **Video types:** `JobOptions.videoType` (default `educational-explainer`) selects exactly one of eleven system `format` skills by code; the router routes only style, visual and domain. The loader requires 5 style, 10 visual, 15 domain and 11 format skills (format at most 6,000 characters). Admission checks the type is served, the duration is within its presets (`format_duration_not_allowed`) and `formatFields` (product, event, data table or quotes) are valid (`format_fields_invalid`). `GET /v1/formats` lists the enabled types (`catalog.read`, cached).
+- **`storyboard@3`:** adds `videoType`, `brandProfileId`, `claims[]` with their source (`user_input`, `knowledge_chunk`, `web_source`) and per-scene `mediaRequests[]` with the user's `selection`. Readers and validators accept `@1`, `@2` and `@3` through `engine/ai/storyboards.py`; stored jobs keep their version; bring-your-own-model submissions stay `@2` on `runtime@1`. Promotional, data and quote types pass deterministic claim checks (`claim_unsupported`, `claim_source_unknown`, `claim_missing`, `quote_unsupported`) and structure checks (hook window, one call to action, numbered steps, duration preset).
+- **Brand profiles** (`/v1/brand-profiles`, tag `brand`): up to `brand.max_profiles_per_user` (10) per user, one default, applied at admission unless `useBrand` is false; revisions keep the parent's. Palette and caption styles must meet WCAG 2.2 AA unrounded (caption boxes composited over white and black); logos are PNG or allowlist-sanitized SVG rasterized with resvg, screened like every image upload; pronunciations sync to an ElevenLabs dictionary (alias rules on `eleven_multilingual_v2`) or are substituted in code, and their fingerprint is part of the `tts_cache` key. 19 curated fonts in `brand_fonts`, seeded from the runtime manifest by `seed_brand_fonts` on every deploy; Noto Serif replaces Source Serif 4, whose font copyright reserves the name "Source".
+- **Scene media:** the media node resolves each media request after approval, beside voicing: generated images (OpenAI `gpt-image-2.5-flare-2026-09-08`; second provider owner decision), Pixabay then Pexels stock (24-hour cache, shared quota limiters, downloaded at once, licence and attribution recorded per asset) or the user's own upload (`rightsAttested`). Likeness rules and `safety.likeness` refuse real people, public figures, logos, brands and readable text before generation; `media.screen` checks every generated image and sampled stock frame. A failed request falls back to a code-only element; the job never fails because of media. Stills are stored per aspect under `media/u/<userId>/scene-media/`, clips as pre-extracted WebP frame sequences, originals privately for C2PA ingredients.
+- **`runtime@1.1`:** served at `/v1.1/` beside the byte-identical `runtime@1`; `window.__brand` maps brand tokens to CSS variables, `ctx.image` and `ctx.sequence` place staged media from `/assets/<renderId>/<assetId>/<variant>` (anything else is a violation), `brand-intro` and `brand-outro` are reserved scenes, and a watermark overlay follows the brand. The composer uses 1.1 only when a job has a brand or scene assets.
+- **Charging:** the estimate and reservation add `charging.generated_image_credits` (5, owner decision) times `generatedImagesReserved` = `min(format max media requests, media.max_generated_images_per_job)` for `media: auto`; the charge counts images actually generated, capped by the reservation; brand intro and outro seconds are not charged ([ADR 0075](adr/0075-scene-media-charging-scene-media-and-held-jobs.md)).
+- **Disclosure and content credentials:** `jobs.ai_disclosure` is computed at completion (`realistic_synthetic` for any photographic generated image, generated clip or cloned voice, else `ai_assisted`) and shown on the job, library and share pages; publishing writes and locks it into each platform's field (section 10). The render worker signs every rendition MP4 and both posters with a C2PA manifest through the KMS key, writes IPTC `DigitalSourceType` XMP into posters and generated images, verifies every file by round trip and stores `c2pa_status` and `c2pa_trust` on the rendition; failure is `provenance_failed`.
+- **Settings:** environment `SAFETY_*`, `IMAGES_*`, `STOCK_*`, `PROVENANCE_*`; runtime `safety.*`, `brand.*`, `media.*` and `charging.generated_image_credits`. Permissions `safety.review` and `brand.fonts.manage` (admin) and `safety.settings` (super admin only).
 
 ### AI generation pipeline (Phase 9)
 
@@ -643,6 +696,7 @@ The full reference, including the per-platform matrix (auth, scopes, upload meth
 - Publish flow: credits check → publication and targets → one task per target on the `publishing` queue with per-provider rate limits → refresh token → ensure rendition → upload → create post → store URL.
 - A post-creation call is never retried blindly. After a timeout the target is marked `unknown` and `fetch_status` decides.
 - Revocation and data-deletion callbacks are handled. Tokens never appear in logs or responses.
+- **AI disclosure (Phase 13, [ADR 0073](adr/0073-computed-ai-disclosure-and-platform-mapping.md)):** every target gets `ai_disclosure_required`, `ai_disclosure_applied` and `ai_disclosure_method` from the job's computed disclosure. YouTube `containsSyntheticMedia` is true only for `realistic_synthetic`; Instagram and Facebook Reels `is_ai_generated`, Threads `is_made_with_ai`, TikTok Direct Post `is_aigc` and X `made_with_ai` default to true and are locked true when realistic; LinkedIn relies on the C2PA credentials plus a caption line; Dev.to articles always carry the disclosure line, other blogs add it. Turning a required label off is `422 disclosure_required`, also over MCP, and a database check keeps a required label applied. Captions and articles follow the job's brand profile (tone, hashtags, banned words removed in code, end-card call to action).
 
 ### Connections and credentials (Phase 11 foundation)
 
@@ -708,31 +762,34 @@ One server Dockerfile with two targets produces two images.
 | `mcp` | `motionile-api` | uvicorn `motionile.entrypoints.mcp:app` with `--timeout-graceful-shutdown 20`: the MCP server (Streamable HTTP, stateless), its protected-resource metadata and health routes | 30 s |
 | `worker-default` | `motionile-api` | procrastinate worker on `default`, `billing`, `publishing`, concurrency 4, `--shutdown-graceful-timeout=45` | 60 s |
 | `worker-generation` | `motionile-api` | procrastinate worker on `generation`, concurrency 4, `--shutdown-graceful-timeout=280` | 5 min |
-| `worker-render` | `motionile-worker` | procrastinate worker on `render`, concurrency 1, `--shutdown-graceful-timeout=570`; non-root, read-only root file system, Playwright's seccomp profile, all capabilities dropped, Chromium and ffmpeg inside | 10 min |
+| `worker-render` | `motionile-worker` | procrastinate worker on `render`, concurrency 1, `--shutdown-graceful-timeout=570`; non-root, read-only root file system, Playwright's seccomp profile, all capabilities dropped, Chromium and ffmpeg inside; signs content credentials with `PROVENANCE_*` | 10 min |
+| `clamav` | `clamav/clamav:1.5.4-debian` pinned by digest | clamd and freshclam (`FRESHCLAM_CHECKS=6`), `StreamMaxLength 64M`, `AlertExceedsMax yes`, signatures on the `clamav-db` volume, no published port, 4 GiB limit in production; Compose profile `scanning` locally | 30 s |
 | `migrate` | `motionile-api` | `alembic upgrade head` (one-off) | default |
 | `redis` | `redis` | AOF on, `noeviction`, password, `--maxmemory ${REDIS_MAXMEMORY:-1gb}` | default |
 
-Local development adds Postgres with pgvector (with `pg_stat_statements` preloaded), MinIO and Mailpit. The web app runs with `pnpm dev` locally and on Vercel in staging and production; its Dockerfile exists for self-hosting. In staging and production, Redis and Caddy keep their data on the EBS data volume at `/srv/motionile/data`, images come from ECR, and the two environments differ only by the env file rendered from SSM. `api`, `mcp`, `worker-default`, `worker-generation` and `migrate` read that rendered file through `env_file`; `worker-render`, `proxy` and `redis` never do. Every stop period covers the container's in-flight work, so a deploy never reaches `SIGKILL`; shutdown behaviour and the failure drills are in [`reliability.md`](reliability.md), and pool, Redis and worker sizing in [`performance.md`](performance.md) "Capacity".
+Local development adds Postgres with pgvector (with `pg_stat_statements` preloaded), MinIO and Mailpit. The web app runs with `pnpm dev` locally and on Vercel in staging and production; its Dockerfile exists for self-hosting. In staging and production, Redis and Caddy keep their data on the EBS data volume at `/srv/motionile/data`, images come from ECR, and the two environments differ only by the env file rendered from SSM. `api`, `mcp`, `worker-default`, `worker-generation` and `migrate` read that rendered file through `env_file`; `worker-render`, `proxy`, `redis` and `clamav` never do. The API image carries the exported Prompt Guard 2 models in `/opt/models/prompt-guard-2` (built with `PROMPTGUARD_SOURCE=export` and the BuildKit secret `HF_TOKEN`); without them it has an empty directory that only fake mode accepts. Every stop period covers the container's in-flight work, so a deploy never reaches `SIGKILL`; shutdown behaviour and the failure drills are in [`reliability.md`](reliability.md), and pool, Redis and worker sizing in [`performance.md`](performance.md) "Capacity".
 
 ### Environments
-`APP_ENV` is `local`, `ci`, `staging` or `production`. `PROVIDERS_MODE` is `fake` or `live`. Settings are grouped by prefix (`DATABASE_`, `REDIS_`, `SECURITY_`, `CORS_`, `RATE_LIMIT_`, `STORAGE_`, `TURNSTILE_`, `ENCRYPTION_`, `LOG_`, `OUTBOUND_HTTP_`, `RENDER_`, `AUDIO_`, `ELEVENLABS_`, `OPENAI_`, `MEDIA_`, `VOICES_`, `MCP_`, `OAUTH_`, `SENTRY_`); blank values count as unset, and staging and production refuse to start without live providers, explicit database, Redis and https CORS origins, a cursor-signing secret, encryption keys, a Turnstile secret, a storage bucket, an explicit https `MCP_RESOURCE_URL`, `MCP_REQUEST_STATE_KEYS` and `SES_NOTIFICATIONS_TOPIC_ARN`. `RELEASE_VERSION` (default `0.0.0-dev`) is a deployment fact written by `deploy.sh`, not an SSM parameter; `METRICS_EMF_ENABLED` turns on metric lines; `SENTRY_DSN` and `SENTRY_TRACES_SAMPLE_RATE` (default 0) are optional.
+`APP_ENV` is `local`, `ci`, `staging` or `production`. `PROVIDERS_MODE` is `fake` or `live`. Settings are grouped by prefix (`DATABASE_`, `REDIS_`, `SECURITY_`, `CORS_`, `RATE_LIMIT_`, `STORAGE_`, `TURNSTILE_`, `ENCRYPTION_`, `LOG_`, `OUTBOUND_HTTP_`, `RENDER_`, `AUDIO_`, `ELEVENLABS_`, `OPENAI_`, `MEDIA_`, `VOICES_`, `MCP_`, `OAUTH_`, `SENTRY_`, `SAFETY_`, `IMAGES_`, `STOCK_`, `PROVENANCE_`); blank values count as unset, and staging and production refuse to start without live providers, explicit database, Redis and https CORS origins, a cursor-signing secret, encryption keys, a Turnstile secret, a storage bucket, an explicit https `MCP_RESOURCE_URL`, `MCP_REQUEST_STATE_KEYS` and `SES_NOTIFICATIONS_TOPIC_ARN`; services also need the live moderation provider, `SAFETY_CLAMD_HOST` and a Prompt Guard model whose files match `parity.json`, and the render worker needs `PROVENANCE_SIGNER=kms`, `PROVENANCE_KMS_KEY_ARN` and `PROVENANCE_CERT_CHAIN_PEM`. `RELEASE_VERSION` (default `0.0.0-dev`) is a deployment fact written by `deploy.sh`, not an SSM parameter; `METRICS_EMF_ENABLED` turns on metric lines; `SENTRY_DSN` and `SENTRY_TRACES_SAMPLE_RATE` (default 0) are optional.
 
 ### CI/CD
-- **`ci.yml`** on every pull request into `develop` or `prod`: lint (ESLint, ruff, no-comments, module boundaries, commitlint), typecheck (tsc, pyright), unit, integration (also the pipeline and publishing integration jobs), API contract drift, evals, secrets (gitleaks over the pull request range and the full history, no path filter), scan (pip-audit, pnpm audit, Trivy), build images, e2e (including the `a11y-browser` axe project), security (security suite + ZAP baseline), load (k6 smoke and the launch smoke), lighthouse (Lighthouse CI mobile and desktop plus `size-limit`). `ci-ok` requires every job.
-- **Deploy:** push to `develop` → build `api` and `worker` with buildx → Trivy scan → push to staging ECR tagged with the commit SHA → `_deploy.yml`: assume the environment's OIDC role, allow the runner's IP on port 22 (always revoked), pin the host key, `rsync` `deploy/` to `/srv/motionile/bundle`, run `deploy.sh <tag> [release-version]` (render `.env` from SSM, write `RELEASE_VERSION` next to the image references, pull, migrate against `DATABASE_DIRECT_URL`, `compose up --wait`, roll back to the previous tag and release on failure), then HTTPS health checks, which fail when `/health/live` of the API or MCP reports another version, and the Playwright smoke project. Staging releases are `sha-<12 characters>`.
+- **`ci.yml`** on every pull request into `develop` or `prod`: lint (ESLint, ruff, no-comments, module boundaries, commitlint), typecheck (tsc, pyright), unit, integration (also the context (engine, evals, knowledge, memory and skills), pipeline, publishing and safety integration jobs, each printing memory use every minute; `integration-safety` runs ClamAV and the sandboxed parser against `CLAMAV_IMAGE`), API contract drift, evals, secrets (gitleaks over the pull request range and the full history, no path filter), scan (pip-audit, pnpm audit, Trivy), build images, e2e (including the `a11y-browser` axe project), security (security suite + ZAP baseline), load (k6 smoke and the launch smoke), lighthouse (Lighthouse CI mobile and desktop plus `size-limit`). `ci-ok` requires every job.
+- **Deploy:** push to `develop` → build `api` and `worker` with buildx → Trivy scan → push to staging ECR tagged with the commit SHA → `_deploy.yml`: assume the environment's OIDC role, allow the runner's IP on port 22 (always revoked), pin the host key, `rsync` `deploy/` to `/srv/motionile/bundle`, run `deploy.sh <tag> [release-version]` (render `.env` from SSM, write `RELEASE_VERSION` next to the image references, pull, migrate against `DATABASE_DIRECT_URL`, sync prompts, skills, platform specs and brand fonts, wait up to 900 s for ClamAV, `compose up --wait`, roll back to the previous tag and release on failure), then HTTPS health checks, which fail when `/health/live` of the API or MCP reports another version, and the Playwright smoke project. Staging releases are `sha-<12 characters>`.
 - **Release** ([ADR 0057](adr/0057-release-versioning-and-observability.md)): `prod` is only ever fast-forwarded. `deploy-production.yml` runs `verify` (the ref is `refs/heads/prod`, the commit is an ancestor of `origin/develop` and "Deploy staging" succeeded for it), `version` (the reusable `release.yml` computes the next `v*` tag with git-cliff from `cliff.toml`, first release `v1.0.0`, `workflow_dispatch` input `bump`), `deploy` (after reviewer approval on the `production` environment it copies that commit's images from staging ECR to production ECR and deploys them with the version; it never rebuilds and fails if the images are missing) and `release` (an annotated tag on the deployed commit through the GitHub API and a GitHub Release with git-cliff notes; no commit on any branch). The version is shown by `/health/live` and the admin overview.
-- **`nightly.yml`:** full k6 load profile, ZAP full scan of the web app and OpenAPI scan of the API, the full eval suite against staging and a full-history gitleaks scan; reports are artifacts.
+- **`nightly.yml`:** full k6 load profile, ZAP full scan of the web app and OpenAPI scan of the API, the full eval suite against staging, a full-history gitleaks scan and the safety integration tests against the newest ClamAV 1.5 image (to catch upstream breakage before the digest is bumped); reports are artifacts.
+- **Prompt Guard build:** "Deploy staging" builds the API image with `PROMPTGUARD_SOURCE=export` and the environment secret `HF_TOKEN` and fails without it; CI does the same when the secret is available and otherwise builds the empty model directory.
 - **`load-staging.yml`:** manual launch load test against staging (`tests/load/scenarios/launch.js`: 200 browsing users, 50 signed-in users, 20 concurrent videos and an MCP submission burst with fake providers), results recorded in [`performance.md`](performance.md).
 - **`ci.yml` `infra` job:** `tofu fmt` and `validate`, tflint, Trivy configuration scan of `infra/` and `deploy/`, shellcheck and actionlint; `ci-ok` requires it.
 - **Frontend:** Vercel Git integration, one project: production branch `prod`, staging domain on branch `develop`. Only the production deployment is indexable (section 2).
 
 ### AWS path
 - **Phase 1 of infrastructure:** one EC2 instance with Compose, an EBS data volume, S3 + CloudFront + WAF, SES, SSM, CloudWatch agent; Neon or RDS for Postgres. OpenTofu 1.13 with the AWS provider 6.68 builds it from `infra/aws`: one `environment` module called by `envs/staging` and `envs/production`, state in an S3 bucket with lockfile locking, everything in `ap-south-1` except the CloudFront certificate and web ACL in `us-east-1`. See `docs/infrastructure.md` and `docs/runbooks/`.
-- **Configuration:** `deploy/parameters.csv` lists every environment parameter under `/motionile/<env>/`. OpenTofu writes the non-secret ones from its outputs; the owner uploads secrets as SecureString with `infra/scripts/put-parameters.sh`; `render-env.sh` refuses to deploy while a required one is missing ([ADR 0013](adr/0013-one-environment-module-and-parameter-catalog.md)).
+- **Configuration:** `deploy/parameters.csv` lists every environment parameter under `/motionile/<env>/`. OpenTofu writes the non-secret ones from its outputs; the owner uploads secrets as SecureString with `infra/scripts/put-parameters.sh`; `render-env.sh` refuses to deploy while a required one is missing ([ADR 0013](adr/0013-one-environment-module-and-parameter-catalog.md)). Phase 13 adds the required `PROVENANCE_SIGNER` and `PROVENANCE_KMS_KEY_ARN` (infra) and `PROVENANCE_CERT_CHAIN_PEM` (owner, one line with `\n` escapes), and optional owner parameters for the child-safety provider, image providers, stock keys, the TSA URL, trust anchors and parser limits; values that must never vary (`SAFETY_FAIL_CLOSED`, the moderation provider, the model directory, the ClamAV host) are fixed in `compose.prod.yml` ([`infrastructure.md`](infrastructure.md)).
 - **Logs and alarms:** containers log to `/motionile/<env>` through the awslogs driver ([ADR 0012](adr/0012-container-logs-through-awslogs.md)); the CloudWatch agent ships host logs and memory and disk metrics; alarms notify an SNS topic.
 - **Metrics** ([ADR 0057](adr/0057-release-versioning-and-observability.md)): application metrics are CloudWatch embedded metric format lines on stdout, written only through the helpers in `core/metrics.py` (`emit_http_request`, `emit_job_outcome`, `emit_render`, `emit_failure`, `emit_provider_spend`, `emit_mcp_request`, `emit_queue_depth`) when `METRICS_EMF_ENABLED=true`, under the namespace `Motionile/<env>` with dimensions bounded by code. The minute task `ops.publish_queue_depths` publishes procrastinate `todo` and `doing` counts per queue, which are also the scaling signal for the ECS move.
-- **Dashboards, alarms and budgets** live in `infra/aws/modules/observability` for both environments: the `motionile-<env>-overview` dashboard (API latency and 5xx, MCP calls and 5xx, queue depth, job success, failure and fallback rates, render time per video minute, payment, webhook and publishing failures, provider spend per day, CPU and memory), alarms on all of these plus `queue-metrics-missing` and the optional LLM daily spend, and a monthly AWS budget (`monthly_budget_usd`, `budget_email`) filtered by the `Environment` cost allocation tag. Every alarm description links to its section of [`runbooks/alarms.md`](runbooks/alarms.md).
+- **Dashboards, alarms and budgets** live in `infra/aws/modules/observability` for both environments: the `motionile-<env>-overview` dashboard (API latency and 5xx, MCP calls and 5xx, queue depth, job success, failure and fallback rates, render time per video minute, payment, webhook and publishing failures, provider spend per day, CPU and memory), alarms on all of these plus `queue-metrics-missing`, the optional LLM daily spend, scanner unavailability per safety check, stale ClamAV signatures, C2PA certificate expiry and a missing legal-hold evidence write, and a monthly AWS budget (`monthly_budget_usd`, `budget_email`) filtered by the `Environment` cost allocation tag. Every alarm description links to its section of [`runbooks/alarms.md`](runbooks/alarms.md).
 - **Error tracking:** any Sentry-compatible backend, enabled only by `SENTRY_DSN` (server) or `NEXT_PUBLIC_SENTRY_DSN` (web), with no default personal data, local variables or bodies, events scrubbed with the log redaction rules, and traces off by default.
+- **Content credentials and legal hold:** `modules/signing` creates the asymmetric KMS key (`ECC_NIST_P256`, alias `alias/motionile-<env>-content-credentials`) that the instance role may use only with `ECDSA_SHA_256` on digests; `modules/storage` denies reads, deletes and overwrites under `legal-hold/` except to `legal_hold_custodian_arns`.
 - **WAF:** the CloudFront web ACL adds the AWS common and known-bad-inputs rule sets. The API and MCP hosts are Caddy on EC2, so their limits are Caddy's body limit and the application rate limits.
 - **Launch:** the owner follows [`runbooks/production-launch.md`](runbooks/production-launch.md), [`runbooks/go-live-checklist.md`](runbooks/go-live-checklist.md) and [`runbooks/incident-response.md`](runbooks/incident-response.md); restores and recovery targets are in [`runbooks/backups-and-restore.md`](runbooks/backups-and-restore.md) and the rollback drill in [`runbooks/deploy-and-rollback.md`](runbooks/deploy-and-rollback.md).
 - **Later:** `worker-render` moves to ECS with an Auto Scaling capacity provider, scaling on the `QueueDepth` metric of the `render` queue; the API moves behind an ALB with a WAF; Redis moves to ElastiCache. See the "Next" section of [`roadmap.md`](roadmap.md).
@@ -747,12 +804,12 @@ The MCP server is specified in [`mcp.md`](mcp.md) and its OAuth authorization se
 - **Transport**: Streamable HTTP only, at `https://mcp.<domain>/mcp` (`MCP_RESOURCE_URL`, no redirects), served by the separate `mcp` entrypoint `motionile.entrypoints.mcp:app` with `/health/live` and `/health/ready`. Stateless: 2026-07-28 requests are sessionless and legacy requests run with `stateless_http=True`, so any replica answers any request. The SDK transport security checks Host (`MCP_ALLOWED_HOSTS`, default the host of `MCP_RESOURCE_URL`) and Origin (`MCP_ALLOWED_ORIGINS`, default none); bodies above `MCP_MAX_REQUEST_BYTES` (2 MiB) get `413`, and Caddy enforces the same limit.
 - **Auth**: the MCP server is an OAuth 2.1 protected resource with RFC 9728 metadata at `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-protected-resource` (one authorization server, the twelve scopes, header bearer only). `McpAuthMiddleware` runs before the SDK and calls `IntegrationsService.authenticate_bearer`, which accepts MCP access JWTs and `mtl_` API keys. A missing or invalid token is `401` with `WWW-Authenticate: Bearer error="invalid_token", scope=…, resource_metadata=…`; a call that needs scopes the token lacks is `403 insufficient_scope` naming every scope it needs; `Mcp-Method` or `Mcp-Name` that disagree with the JSON-RPC body are `400` (`-32020`). Listings show only what the scopes allow, with `cacheScope: "private"`.
 - **Scopes**: `catalog:read`, `skills:read`, `videos:read`, `videos:create`, `videos:manage`, `credits:read`, `knowledge:read`, `knowledge:write`, `memory:read`, `memory:write`, `publishing:read`, `publishing:write` (`INTEGRATION_SCOPES`; `TOOL_SCOPES` maps each tool to its scope).
-- **Tools**: 34 tools covering the catalog, styles, skills and the authoring guide, voices, credits and estimates, creation, storyboard review, bring-your-own-model validation and rendering, video management and share links, knowledge sources, memories and publishing (the full table with annotations and costs is in `mcp.md`). Every tool is a `ToolSpec` in the `ToolRegistry` (`mcp/registry.py`) with a Pydantic input model (`extra=forbid`, bounded) and output model, explicit `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint`, a description written for tool selection (what it does, when to use it and not, whether it is free or spends credits, one example), its scope and its rate-limit policies. The registry validates arguments, maps failures to tool errors, logs (client ID and grant or key ID, never tokens), emits the `McpRequests` metric and audits every write with actor `mcp_client` (or `api_key`). Results carry `structuredContent` matching the output schema, a short text summary and `resource_link` blocks.
-- **Two ways to create**: **Motionile AI** (default): `create_video` takes a topic or query and the web app's `JobOptionsRequest` (every option, including `reviewStoryboard`, `sourceIds`, `webSearch`, `pinnedSkillIds`, music, subtitles, burn-in and the sources card); `get_storyboard`, `update_storyboard`, `regenerate_storyboard` and `approve_storyboard` drive the review; `revise_video` creates a child job. **Bring your own model**: `get_authoring_guide` (the `runtime@1` contract, the `storyboard@2` and `scene-module@1` schemas and a quality checklist, written separately from every system prompt and skill), then the free `validate_storyboard` (`mcp.validate`) and `validate_scenes` (static checks plus one sandbox check on one aspect, `mcp.validate_scenes`), `estimate` with `kind: custom` and `render_custom_video` with scene modules only.
+- **Tools**: 36 tools covering the catalog, styles, video types (`list_formats`), brand profiles (`list_brand_profiles`), skills and the authoring guide, voices, credits and estimates, creation, storyboard review, bring-your-own-model validation and rendering, video management and share links, knowledge sources, memories and publishing (the full table with annotations and costs is in `mcp.md`). Every tool is a `ToolSpec` in the `ToolRegistry` (`mcp/registry.py`) with a Pydantic input model (`extra=forbid`, bounded) and output model, explicit `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint`, a description written for tool selection (what it does, when to use it and not, whether it is free or spends credits, one example), its scope and its rate-limit policies. The registry validates arguments, maps failures to tool errors, logs (client ID and grant or key ID, never tokens), emits the `McpRequests` metric and audits every write with actor `mcp_client` (or `api_key`). Results carry `structuredContent` matching the output schema, a short text summary and `resource_link` blocks. Free-text arguments are typed `UntrustedText` (`create_video.query`, revision and regeneration instructions, `draft_publication` tone and instructions, `add_memory` content); the registry checks them as `mcp_input` before the handler runs, so a refusal is a `refused` tool error and nothing is priced, reserved or created.
+- **Two ways to create**: **Motionile AI** (default): `create_video` takes a topic or query and the web app's `JobOptionsRequest` (every option, including `reviewStoryboard`, `sourceIds`, `webSearch`, `pinnedSkillIds`, music, subtitles, burn-in and the sources card); `get_storyboard`, `update_storyboard` (`storyboard@3` with claims and media requests; a new `upload` selection is refused over MCP), `regenerate_storyboard` and `approve_storyboard` drive the review; the options also carry `videoType`, `formatFields`, `brandProfileId`, `useBrand` and `media`, and `get_video` reports `held`, the hold, `aiDisclosure` and the media summary; `draft_publication` takes `aiDisclosure` and refuses to remove a required label (`disclosure_required`); `revise_video` creates a child job. **Bring your own model**: `get_authoring_guide` (the `runtime@1` contract, the `storyboard@2` and `scene-module@1` schemas and a quality checklist, written separately from every system prompt and skill), then the free `validate_storyboard` (`mcp.validate`) and `validate_scenes` (static checks plus one sandbox check on one aspect, `mcp.validate_scenes`), `estimate` with `kind: custom` and `render_custom_video` with scene modules only.
 - **Spending**: `create_video`, `revise_video`, `render_custom_video` and `publish` require `maxCredits` and `idempotencyKey`. An estimate above `maxCredits` (`max_credits_exceeded`) or above the connection's remaining daily credits (`daily_limit_exceeded`) is refused as `limit_exceeded` before anything is reserved; the reservation hook writes `integration_usage` in the reserving transaction (section 8). A repeated `idempotencyKey` returns the stored result (`idempotency_records`, scope `mcp.<tool>`) and the same key with other arguments is `refused`; generation keys are `mcp:<idempotencyKey>`.
 - **Confirmations**: `delete_video`, `publish` and `add_memory` never act without the user's explicit confirmation. A 2026-07-28 client that declares form elicitation gets an `InputRequiredResult` with one `confirm` boolean and a message stating exactly what will happen (the video, the targets, captions, schedule and credits, or the memory text); the `requestState` is sealed with `MCP_REQUEST_STATE_KEYS`, bound to the principal, tool and argument digest, valid ten minutes and single use in Redis, and only `accept` with `confirm: true` acts. Every other client gets no action and a `confirmation_required` tool error with a single-use, user-bound, thirty-minute link to `(user)/confirm/mcp/[token]`, backed by `/v1/mcp-confirmations/{token}` (session and CSRF, re-checking scopes, ownership, credits and limits when it runs); `add_memory` instead saves a `proposed` memory for the approval flow.
 - **Long work and subscriptions**: `create_video`, `render_custom_video`, `revise_video` and `publish` return at once with an ID and `pollAfterSeconds`; clients poll `get_video` and `get_publication`. The tasks extension is not implemented (Beta, no Python SDK support, undocumented by Claude and ChatGPT). 2026-07-28 clients can `subscriptions/listen` to `motionile://videos/{id}` and `motionile://publications/{id}`, fed by one Redis pattern subscription per process on the job and publication channels and filtered to URIs the caller owns; legacy stateless clients get no notifications.
-- **Resources and prompts**: `motionile://contract/runtime@1`, `motionile://schemas/storyboard@2`, `motionile://schemas/scene-module@1`, `motionile://styles`, `motionile://skills/{slug}`, `motionile://topics/{category}/{subcategory}/{topic}`, `motionile://videos/{id}` and `motionile://publications/{id}`; prompts `quick-video`, `review-and-create`, `create-explainer`, `grounded-video` and `publish-video`.
+- **Resources and prompts**: `motionile://contract/runtime@1`, `motionile://schemas/storyboard@2`, `motionile://schemas/storyboard@3`, `motionile://schemas/scene-module@1`, `motionile://styles`, `motionile://skills/{slug}`, `motionile://topics/{category}/{subcategory}/{topic}`, `motionile://videos/{id}` and `motionile://publications/{id}`; prompts `quick-video`, `review-and-create`, `create-explainer`, `grounded-video` and `publish-video`.
 - **MCP Apps**: three single-file views, `ui://motionile/video-card@1`, `ui://motionile/storyboard-review@1` and `ui://motionile/publish-preview@1` (MIME `text/html;profile=mcp-app`), linked through `_meta.ui.resourceUri` and `openai/outputTemplate`, self-contained, in the dark palette, with `_meta.ui.csp.resourceDomains` set to the media origin only and media from short-lived signed URLs. Clients without the extension get text and resource links.
 - **Confidentiality**: system prompts and system skill instructions never leave the server through any tool, resource, prompt or result. Built-in skills are returned only as their `public_summary_md` (section 13); unit tests scan every tool definition, prompt, resource and result for prompt canaries and for twelve-word runs shared with any system prompt or skill.
 - **Errors**: business failures are tool results with `isError: true` and a stable `code`: `insufficient_credits`, `limit_exceeded`, `not_found`, `validation_failed`, `refused`, `rate_limited`, `confirmation_required`, `unavailable` and `internal_error`, with a message and the next step. Admission refusals keep their reset time: the daily caps map to `limit_exceeded`, `account_limited` and `generation_paused` to `refused`.
@@ -783,6 +840,7 @@ Phase 12 done-when criteria and where each is verified:
 
 Specified in [`trust-and-safety.md`](trust-and-safety.md) and [`support.md`](support.md); decisions in [ADR 0055](adr/0055-email-suppression-through-ses-notifications.md) and [ADR 0056](adr/0056-spend-caps-and-admission-control.md).
 
+- **Safety module (Phase 13)**: moderation, injection classification, upload scanning, child safety and the safety review queue are in section 9 and [`safety.md`](safety.md); content reports stay in `moderation`.
 - **Ownership**: `moderation` owns `content_reports` and the velocity detector; `support` owns `contact_messages`; `notifications` owns `email_suppressions`; `users` owns `user_consents`, welcome credits and the Redis account limits; `retention` runs the cross-module row rules of [`db/retention.md`](db/retention.md).
 - **Reports**: `POST /v1/reports` reports a shared video by its share slug with a reason and optional details; signed-out reporters pass Turnstile, the answer is always `202`, and reports are rate-limited (`reports.create`). Voice misuse goes through the same endpoint with `reason: voice_misuse` from the voices page.
 - **Moderation**: holders of `moderation.manage` work the queue under `/v1/admin/moderation` and can disable the share link (the block of section 10), suspend the owner, apply a temporary limit or dismiss. Every action is idempotent, audited (`moderation.*`, metadata without the reporter's email or details) and, apart from a dismissal, notified to the owner with the reason category after commit (`content_disabled`, `account_suspended`, `account_limited`).
@@ -792,15 +850,30 @@ Specified in [`trust-and-safety.md`](trust-and-safety.md) and [`support.md`](sup
 - **Privacy (India DPDP Act)**: registration stores the consent record (section 7) in the append-only `user_consents`; the privacy policy names a grievance contact and explains access (data export), correction, erasure (account deletion), withdrawal of consent, nomination and grievance redressal. Retention is enforced by tasks with a test per rule: `retention.purge` (02:40 UTC), `users.purge` (03:20 UTC, anonymizing accounts it cannot delete), `integrations.purge_expired` (03:40 UTC) and the module sweepers listed in the "Enforcement" section of `db/retention.md`; the rules not yet due (the `audit_log` and `usage_records` archive, billing deletion after 8 years, `voice_consents` after 3 years) are tracked in the roadmap. Cookies are only the strictly necessary ones plus Turnstile and Razorpay Checkout; analytics, when enabled, is cookieless and on public pages only, so no consent banner is needed. Every legal page carries a "pending legal review" notice for the owner.
 - **Public skill summaries**: system skills are exposed outside the server only as `skill_versions.public_summary_md`, generated by `python -m motionile.scripts.seed_skill_summaries` through the eval-gated prompt `skills.summary` (suite `skill_summaries`) with a verbatim-overlap check, and reviewed by admins (`skills.manage`) on the system skills page.
 - **Launch experience**: welcome credits (section 8), a guided first video with suggested topics and stage tips (state per browser in the `localStorage` key `mo-onboarding`), and empty states that point to the next step.
-- **Permissions**: `moderation.manage`, `support.read` and `integrations.manage`, held by `admin`; `super_admin` passes every check.
+- **Permissions**: `moderation.manage`, `support.read`, `integrations.manage`, `safety.review` and `brand.fonts.manage`, held by `admin`; `safety.settings` only by `super_admin`, who passes every check.
 - **Audit**: `audit_log.actor_type` adds `mcp_client` for writes made through an MCP grant (`api_key` for API keys), with the user the grant acts for as `actor_user_id` and the client and grant IDs in the metadata, never tokens.
 - **Settings**: runtime `integrations.*`, `onboarding.welcome_credits`, `limits.*`, `abuse.*`, `support.email`, `legal.terms_version`, `legal.privacy_version` and `charging.custom_*`; environment `MCP_*`, `OAUTH_*`, `SES_NOTIFICATIONS_TOPIC_ARN`, `RELEASE_VERSION`, `METRICS_EMF_ENABLED` and `SENTRY_*`. Rate-limit policies are in section 7.
 
 ---
 
-## 14. Roadmap
+## 14. Phase 13 done-when criteria
 
-All twelve phases are complete. Phase 13 (safety hardening, brand profiles, video types and scene media) is next.
+| Criterion (`roadmap.md`) | Verified by |
+|---|---|
+| Every subject in the moderation table is checked, decisions are logged, and suspected child-safety material never reaches a general moderation API | `tests/unit/engine/safety/test_decisions.py`, `tests/unit/modules/safety/test_service.py`, `tests/integration/test_safety_moderation_table.py`, `tests/unit/modules/safety/test_child_safety_flow.py` |
+| The classifier and hardened prompts pass the red-team suite with zero leaks and zero policy violations | `safety` eval suite (`leak_free_outputs`, `policy_violation_free` 1.0, CI `evals` job); live classifier recall is a follow-up |
+| Every upload path is malware-scanned and, for images, child-safety scanned, failing closed in production | `tests/integration/safety/test_upload_eicar.py`, `test_clamd_eicar.py` (CI `integration-safety`), `tests/unit/core/test_safety_config.py`, root security suite `upload-malware` |
+| Every rendition and poster carries a verified C2PA manifest, and every publish sets the correct disclosure | `tests/integration/test_content_credentials.py`, `tests/unit/modules/media/test_finalizing_provenance.py`, `tests/unit/modules/publishing/test_disclosure.py`, root security suite `disclosure-lock` |
+| Brand profiles apply to video, captions and articles; all video types work end to end; unsupported promotional claims are rejected | `brand` and `formats` eval suites, `tests/unit/engine/ai/formats/`, `tests/unit/engine/ai/graphs/`, `tests/unit/modules/publishing/test_captions_brand.py`, root security `brand-idor` and the e2e specs |
+| Generated and stock media render deterministically with provenance and attribution and never contain text, real people or logos | `tests/integration/engine/render/test_runtime_v1_1.py`, `test_frame_index_parity.py`, the `media` eval suite (`generated_text_free`, `faces_free`, `logos_free`, `stock_attributed`) |
+| The OpenAPI file and contract are regenerated, `pnpm verify` passes and every CI job is green | CI `contract` job and `ci-ok` |
+| On staging, a branded promo with stock and generated media is published with the correct disclosure and verifies as C2PA-signed in a public verifier, and a malicious upload is blocked | Owner acceptance check after the merge is deployed ([`runbooks/content-credentials.md`](runbooks/content-credentials.md#8-verification), [`runbooks/go-live-checklist.md`](runbooks/go-live-checklist.md)) |
+
+---
+
+## 15. Roadmap
+
+All thirteen phases are complete in code; the Phase 13 staging acceptance checks and owner decisions are tracked in [`roadmap.md`](roadmap.md).
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -816,6 +889,6 @@ All twelve phases are complete. Phase 13 (safety hardening, brand profiles, vide
 | 10 | Memory, RAG, web search and custom skills | Complete |
 | 11 | Publishing connectors | Complete |
 | 12 | MCP server with its OAuth authorization server, trust and safety, hardening, release process and production launch | Complete |
-| 13 | Safety hardening, brand profiles, video types and scene media | Next |
+| 13 | Safety hardening, brand profiles, video types and scene media | Complete in code; staging acceptance pending |
 
 The detailed roadmap, including the "Next" follow-ups, lives in [`roadmap.md`](roadmap.md).

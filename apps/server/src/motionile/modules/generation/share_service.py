@@ -22,9 +22,11 @@ from motionile.modules.generation.exceptions import (
     ShareRenditionNotFoundError,
 )
 from motionile.modules.generation.models import Job, ShareLink
+from motionile.modules.generation.ports import MediaCreditSource
 from motionile.modules.generation.share_repository import ShareStore, SqlShareRepository
 from motionile.modules.generation.share_schemas import ShareCreateRequest, SharedVideoView, ShareLinkView
 from motionile.modules.generation.slugs import lookup_slug, new_slug
+from motionile.modules.generation.views import disclosure_of
 from motionile.modules.media import RenditionStatus, RenditionView, SignedRendition
 
 type ShareStoreFactory = Callable[[AsyncSession], ShareStore]
@@ -121,6 +123,7 @@ class ShareService:
         clock: Clock,
         views: ViewCounter,
         *,
+        media_credits: MediaCreditSource,
         web_origin: str,
         playback_ttl: timedelta,
         store_factory: ShareStoreFactory = SqlShareRepository,
@@ -129,6 +132,7 @@ class ShareService:
         self._media = media
         self._clock = clock
         self._views = views
+        self._credits = media_credits
         self._web_origin = web_origin
         self._playback_ttl = playback_ttl
         self._store_factory = store_factory
@@ -253,6 +257,8 @@ class ShareService:
             allow_indexing=link.is_public,
             uploaded_at=job.completed_at or link.created_at,
             music_attribution=await self._music_attribution(session, job.user_id, render_id, link.rendition_id),
+            ai_disclosure=disclosure_of(job),
+            media_credits=await self._credits.media_credits(session, job.user_id, job.id),
         )
 
     async def record_view(self, session: AsyncSession, slug: str, viewer: str) -> None:

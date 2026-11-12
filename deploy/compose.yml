@@ -86,6 +86,38 @@ x-publishing-environment: &publishing-environment
   PUBLISHING_TIKTOK_CLIENT_KEY: ${PUBLISHING_TIKTOK_CLIENT_KEY:-}
   PUBLISHING_TIKTOK_CLIENT_SECRET: ${PUBLISHING_TIKTOK_CLIENT_SECRET:-}
 
+x-safety-environment: &safety-environment
+  SAFETY_FAIL_CLOSED: ${SAFETY_FAIL_CLOSED:-}
+  SAFETY_MODERATION_PROVIDER: ${SAFETY_MODERATION_PROVIDER:-}
+  SAFETY_MODERATION_MODEL: ${SAFETY_MODERATION_MODEL:-}
+  SAFETY_INJECTION_MODEL_DIR: ${SAFETY_INJECTION_MODEL_DIR:-}
+  SAFETY_INJECTION_THREADS: ${SAFETY_INJECTION_THREADS:-}
+  SAFETY_CHILD_SAFETY_PROVIDER: ${SAFETY_CHILD_SAFETY_PROVIDER:-}
+  SAFETY_HIVE_CSAM_KEY: ${SAFETY_HIVE_CSAM_KEY:-}
+  SAFETY_HIVE_CALLBACK_SECRET: ${SAFETY_HIVE_CALLBACK_SECRET:-}
+  SAFETY_CLAMD_HOST: ${SAFETY_CLAMD_HOST:-}
+  SAFETY_CLAMD_PORT: ${SAFETY_CLAMD_PORT:-}
+  SAFETY_CLAMD_TIMEOUT_SECONDS: ${SAFETY_CLAMD_TIMEOUT_SECONDS:-}
+  SAFETY_PARSER_MEMORY_MIB: ${SAFETY_PARSER_MEMORY_MIB:-}
+  SAFETY_PARSER_CPU_SECONDS: ${SAFETY_PARSER_CPU_SECONDS:-}
+  SAFETY_PARSER_WALL_SECONDS: ${SAFETY_PARSER_WALL_SECONDS:-}
+  IMAGES_OPENAI_MODEL: ${IMAGES_OPENAI_MODEL:-}
+  IMAGES_SECOND_PROVIDER: ${IMAGES_SECOND_PROVIDER:-}
+  IMAGES_BFL_API_KEY: ${IMAGES_BFL_API_KEY:-}
+  IMAGES_GEMINI_API_KEY: ${IMAGES_GEMINI_API_KEY:-}
+  IMAGES_COST_FALLBACK_MICROS_USD: ${IMAGES_COST_FALLBACK_MICROS_USD:-}
+  STOCK_PIXABAY_API_KEY: ${STOCK_PIXABAY_API_KEY:-}
+  STOCK_PEXELS_API_KEY: ${STOCK_PEXELS_API_KEY:-}
+
+x-provenance-environment: &provenance-environment
+  PROVENANCE_ENABLED: ${PROVENANCE_ENABLED:-}
+  PROVENANCE_SIGNER: ${PROVENANCE_SIGNER:-}
+  PROVENANCE_KMS_KEY_ARN: ${PROVENANCE_KMS_KEY_ARN:-}
+  PROVENANCE_CERT_CHAIN_PEM: ${PROVENANCE_CERT_CHAIN_PEM:-}
+  PROVENANCE_LOCAL_PRIVATE_KEY_PEM: ${PROVENANCE_LOCAL_PRIVATE_KEY_PEM:-}
+  PROVENANCE_TSA_URL: ${PROVENANCE_TSA_URL:-}
+  PROVENANCE_TRUST_ANCHORS_PEM: ${PROVENANCE_TRUST_ANCHORS_PEM:-}
+
 x-eval-environment: &eval-environment
   AI_ANTHROPIC_API_KEY: ${AI_ANTHROPIC_API_KEY:-}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
@@ -117,7 +149,7 @@ x-shared-environment: &shared-environment
   SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-}
 
 x-render-worker-environment: &render-worker-environment
-  <<: [*media-environment, *shared-environment, *eval-environment]
+  <<: [*media-environment, *provenance-environment, *shared-environment, *eval-environment]
   APP_ROLE: render_worker
   HOME: /tmp
   RENDER_WORK_DIRECTORY: /work
@@ -128,6 +160,7 @@ x-server-environment: &server-environment
       *media-environment,
       *ai-environment,
       *publishing-environment,
+      *safety-environment,
       *cloudfront-signing,
       *shared-environment,
     ]
@@ -342,6 +375,36 @@ services:
     networks:
       - backend
 
+  clamav:
+    image: clamav/clamav:1.5.4-debian@sha256:c21aa18cc0a358678255a3dfb343a4555b58f71b97d7b869df8fdf7ea0a5b4b1
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      CLAMAV_NO_MILTERD: "true"
+      FRESHCLAM_CHECKS: "6"
+      CLAMD_CONF_StreamMaxLength: 64M
+      CLAMD_CONF_AlertExceedsMax: "yes"
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10m
+    stop_grace_period: 30s
+    volumes:
+      - clamav-db:/var/lib/clamav
+    networks:
+      - backend
+
 networks:
   backend:
     ipam:
@@ -352,3 +415,4 @@ volumes:
   caddy-data:
   caddy-config:
   redis-data:
+  clamav-db:

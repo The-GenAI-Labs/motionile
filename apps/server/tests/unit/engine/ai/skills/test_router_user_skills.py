@@ -17,6 +17,7 @@ from motionile.engine.ai.skills import (
     PinnedSkillsUnfitError,
     PinnedSkillUnavailableError,
 )
+from motionile.engine.ai.skills.router import ROUTED_LAYERS
 from motionile.engine.ai.skills.selection import PINNED_REASON, plan_pins
 
 BUDGET = 12_000
@@ -81,9 +82,13 @@ async def test_a_user_skill_competes_in_its_layer_and_is_marked_as_a_user_skill(
     (user,) = selected.user
     assert user.summary.is_user is True
     assert user.summary.skill_id == users.id_of("calm-pacing")
-    assert [skill.summary.slug for skill in selected.system] == ["minimal-dark", "flow-diagram"]
+    assert [skill.summary.slug for skill in selected.system] == [
+        "minimal-dark",
+        "educational-explainer",
+        "flow-diagram",
+    ]
     assert selected.pinned == frozenset()
-    assert users.candidate_calls == [(snapshot.user_id, layer, 6) for layer in SkillLayer]
+    assert users.candidate_calls == [(snapshot.user_id, layer, 6) for layer in ROUTED_LAYERS]
     assert users.load_calls == [(snapshot.user_id, [users.skills[0][1].version_id])]
     assert client.calls[0].user_blocks[1] == (
         '<user_skill name="calm-pacing">\nlayer: visual\ncost: 200 tokens\nsimilarity: 0.50\n'
@@ -323,7 +328,9 @@ async def test_budget_trimming_drops_system_skills_before_user_skills_and_never_
     pin = user_pin(users, "pinned-visual")
     snapshot = pinned(job(hints=["flow-diagram", "backend"]), pin.skill_id)
     answer = selection("minimal-dark", ["routed-visual", "flow-diagram"], ["backend"])
-    style_tokens = next(document.token_count for document in library() if document.slug == "minimal-dark")
+    style_tokens = sum(
+        document.token_count for document in library() if document.slug in {"minimal-dark", "educational-explainer"}
+    )
     loose, _ = await route(snapshot, answer, users=users, pins=StaticPins(pin))
     everything = sum(skill.token_count for skill in loose.all)
 

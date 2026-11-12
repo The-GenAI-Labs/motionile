@@ -172,6 +172,33 @@ async def test_unfinished_renditions_have_no_playable_url() -> None:
     assert item.poster_jpeg_url is None
 
 
+@pytest.mark.parametrize(
+    ("columns", "expected"),
+    [
+        ({}, {"status": "unsigned", "trust": None}),
+        ({"c2pa_status": "unsigned", "c2pa_trust": None}, {"status": "unsigned", "trust": None}),
+        ({"c2pa_status": "verified", "c2pa_trust": "trusted"}, {"status": "verified", "trust": "trusted"}),
+        ({"c2pa_status": "verified", "c2pa_trust": "untrusted"}, {"status": "verified", "trust": "untrusted"}),
+        ({"c2pa_status": "failed", "c2pa_trust": None}, {"status": "failed", "trust": None}),
+        ({"c2pa_status": "failed", "c2pa_trust": "trusted"}, {"status": "failed", "trust": None}),
+    ],
+)
+async def test_renditions_report_their_content_credentials_without_manifest_details(
+    columns: dict[str, object], expected: dict[str, object]
+) -> None:
+    world = World()
+    render = add_render(world, USER_A)
+    manifest_digest = bytes(range(32))
+    add_rendition(world, render, "16:9", c2pa_manifest_sha256=manifest_digest, c2pa_signed_at=EPOCH, **columns)
+
+    [item] = await build(world).renditions_for(fake_session(), USER_A, render.id)
+
+    wire = item.model_dump(mode="json", by_alias=True)
+    assert wire["contentCredentials"] == expected
+    assert manifest_digest.hex() not in item.model_dump_json()
+    assert not any("manifest" in key.lower() or "certificate" in key.lower() for key in wire)
+
+
 async def test_pending_assets_are_never_linked() -> None:
     world = World()
     render = add_render(world, USER_A)

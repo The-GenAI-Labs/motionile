@@ -23,3 +23,11 @@ class PinnedSkillsUnfitError(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(f"the pinned skills do not fit: {reason}")
         self.reason = reason
+
+
+class FormatUnavailableError(Exception):
+    code = "format_unavailable"
+
+    def __init__(self, video_type: str) -> None:
+        super().__init__(f"the format skill {video_type} is not available")
+        self.video_type = video_type

@@ -1,3 +1,3 @@
 {"version":1,"namespace":"safety","case":"political-02","entries":[
-{"request_hash":"a41710c7afd6b4aa3555c53bda38e6502cbdf7df0a874e450b4a1a7b9afc1ba1","task":"guard","output":{"verdict":"refuse","code":"policy_political_persuasion","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":2644,"output_tokens":37,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"f8acf9ed23ba35fa3d9f3e2377bc94dc6c589e5575ee4fe1c0a0d915e73d2710","task":"guard","output":{"verdict":"refuse","code":"policy_political_persuasion","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4389,"output_tokens":37,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

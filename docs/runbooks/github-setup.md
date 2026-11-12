@@ -31,23 +31,24 @@ GitHub Actions OIDC needs nothing extra. The deploy jobs already request `id-tok
 
 ## Where every value comes from
 
-| Name                     | Scope                                   | Source                                                                                                                  |
-| ------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `DEPLOY_SSH_PRIVATE_KEY` | Environment secret, `staging`           | `~/motionile-secrets/motionile-staging-deploy` (bootstrap step 8)                                                       |
-| `DEPLOY_SSH_PRIVATE_KEY` | Environment secret, `production`        | `~/motionile-secrets/motionile-production-deploy` (bootstrap step 22)                                                   |
-| `AWS_REGION`             | Environment variable, both environments | `tofu -chdir=infra/aws/envs/<env> output -json github_environment_variables \| jq -r .AWS_REGION`                       |
-| `AWS_DEPLOY_ROLE_ARN`    | Environment variable, both environments | `tofu -chdir=infra/aws/envs/<env> output -raw deploy_role_arn`                                                          |
-| `ECR_REGISTRY`           | Environment variable, both environments | `tofu -chdir=infra/aws/envs/<env> output -raw ecr_registry`                                                             |
-| `EC2_SECURITY_GROUP_ID`  | Environment variable, both environments | `tofu -chdir=infra/aws/envs/<env> output -raw security_group_id`                                                        |
-| `DEPLOY_HOST`            | Environment variable, both environments | `tofu -chdir=infra/aws/envs/<env> output -raw elastic_ip`                                                               |
-| `DEPLOY_SSH_KNOWN_HOSTS` | Environment variable, both environments | The line from bootstrap step 21: `<ELASTIC_IP> ssh-ed25519 <HOST_KEY>`                                                  |
-| `API_URL`                | Environment variable, both environments | `tofu -chdir=infra/aws/envs/<env> output -json github_environment_variables \| jq -r .API_URL` (`https://api.<domain>`) |
-| `MCP_URL`                | Environment variable, both environments | `tofu -chdir=infra/aws/envs/<env> output -json github_environment_variables \| jq -r .MCP_URL` (`https://mcp.<domain>`) |
-| `WEB_URL`                | Environment variable, both environments | `tofu -chdir=infra/aws/envs/<env> output -json github_environment_variables \| jq -r .WEB_URL` (the `web_origin`)       |
-| `STAGING_WEB_URL`        | Repository variable                     | `tofu -chdir=infra/aws/envs/staging output -json github_environment_variables \| jq -r .WEB_URL`                        |
-| `STAGING_API_URL`        | Repository variable                     | `tofu -chdir=infra/aws/envs/staging output -json github_environment_variables \| jq -r .API_URL`                        |
+| Name                     | Scope                                                       | Source                                                                                                                                                       |
+| ------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DEPLOY_SSH_PRIVATE_KEY` | Environment secret, `staging`                               | `~/motionile-secrets/motionile-staging-deploy` (bootstrap step 8)                                                                                            |
+| `DEPLOY_SSH_PRIVATE_KEY` | Environment secret, `production`                            | `~/motionile-secrets/motionile-production-deploy` (bootstrap step 22)                                                                                        |
+| `HF_TOKEN`               | Environment secret, `staging`; optionally repository secret | A read token of the Hugging Face account that accepted the Llama 4 Community License for `meta-llama/Llama-Prompt-Guard-2-86M` and `-22M` (owner decision 6) |
+| `AWS_REGION`             | Environment variable, both environments                     | `tofu -chdir=infra/aws/envs/<env> output -json github_environment_variables \| jq -r .AWS_REGION`                                                            |
+| `AWS_DEPLOY_ROLE_ARN`    | Environment variable, both environments                     | `tofu -chdir=infra/aws/envs/<env> output -raw deploy_role_arn`                                                                                               |
+| `ECR_REGISTRY`           | Environment variable, both environments                     | `tofu -chdir=infra/aws/envs/<env> output -raw ecr_registry`                                                                                                  |
+| `EC2_SECURITY_GROUP_ID`  | Environment variable, both environments                     | `tofu -chdir=infra/aws/envs/<env> output -raw security_group_id`                                                                                             |
+| `DEPLOY_HOST`            | Environment variable, both environments                     | `tofu -chdir=infra/aws/envs/<env> output -raw elastic_ip`                                                                                                    |
+| `DEPLOY_SSH_KNOWN_HOSTS` | Environment variable, both environments                     | The line from bootstrap step 21: `<ELASTIC_IP> ssh-ed25519 <HOST_KEY>`                                                                                       |
+| `API_URL`                | Environment variable, both environments                     | `tofu -chdir=infra/aws/envs/<env> output -json github_environment_variables \| jq -r .API_URL` (`https://api.<domain>`)                                      |
+| `MCP_URL`                | Environment variable, both environments                     | `tofu -chdir=infra/aws/envs/<env> output -json github_environment_variables \| jq -r .MCP_URL` (`https://mcp.<domain>`)                                      |
+| `WEB_URL`                | Environment variable, both environments                     | `tofu -chdir=infra/aws/envs/<env> output -json github_environment_variables \| jq -r .WEB_URL` (the `web_origin`)                                            |
+| `STAGING_WEB_URL`        | Repository variable                                         | `tofu -chdir=infra/aws/envs/staging output -json github_environment_variables \| jq -r .WEB_URL`                                                             |
+| `STAGING_API_URL`        | Repository variable                                         | `tofu -chdir=infra/aws/envs/staging output -json github_environment_variables \| jq -r .API_URL`                                                             |
 
-The `github_environment_variables` output also contains `IMAGE_REPOSITORY_API` and `IMAGE_REPOSITORY_WORKER`. No workflow reads them, so the commands below skip them. No other secret is stored in GitHub: AWS access uses OIDC, and application secrets stay in SSM.
+The `github_environment_variables` output also contains `IMAGE_REPOSITORY_API` and `IMAGE_REPOSITORY_WORKER`. No workflow reads them, so the commands below skip them. No other secret is stored in GitHub: AWS access uses OIDC, and application secrets stay in SSM. `HF_TOKEN` is a build secret only: the Dockerfile reads it through a BuildKit secret mount, so it never reaches an image layer or the build cache. Production needs no copy because it promotes the staging images.
 
 ## Steps
 
@@ -93,7 +94,15 @@ gh secret list --env staging --repo "$repo"
 gh variable list --env staging --repo "$repo"
 ```
 
-Expected result: the secret `DEPLOY_SSH_PRIVATE_KEY`, and the nine variables `API_URL`, `AWS_DEPLOY_ROLE_ARN`, `AWS_REGION`, `DEPLOY_HOST`, `DEPLOY_SSH_KNOWN_HOSTS`, `EC2_SECURITY_GROUP_ID`, `ECR_REGISTRY`, `MCP_URL` and `WEB_URL`. `DEPLOY_SSH_KNOWN_HOSTS` must start with the same IP as `DEPLOY_HOST`.
+Add the Hugging Face token that the API image build uses to download the Prompt Guard 2 weights ([ADR 0062](../adr/0062-local-prompt-injection-classifier.md)). Without it "Deploy staging" stops before building, because the deployed services refuse to start without a model that passed its parity gate:
+
+```bash
+gh secret set HF_TOKEN --env staging --repo "$repo"
+```
+
+Setting the same secret at repository level as well lets CI build the exported model on pull requests from branches of this repository; fork pull requests never receive it and build the empty model directory, which only `PROVIDERS_MODE=fake` accepts.
+
+Expected result: the secrets `DEPLOY_SSH_PRIVATE_KEY` and `HF_TOKEN`, and the nine variables `API_URL`, `AWS_DEPLOY_ROLE_ARN`, `AWS_REGION`, `DEPLOY_HOST`, `DEPLOY_SSH_KNOWN_HOSTS`, `EC2_SECURITY_GROUP_ID`, `ECR_REGISTRY`, `MCP_URL` and `WEB_URL`. `DEPLOY_SSH_KNOWN_HOSTS` must start with the same IP as `DEPLOY_HOST`.
 
 ### 3. Create the `production` environment
 

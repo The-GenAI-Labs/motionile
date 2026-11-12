@@ -2,7 +2,7 @@ import base64
 
 import pytest
 from pydantic import SecretStr, ValidationError
-from tests.fakes.settings import ENCRYPTION_KEY, STRONG_SECRET
+from tests.fakes.settings import ENCRYPTION_KEY, STRONG_SECRET, deployed_provenance
 from tests.fakes.settings import deployed_settings as deployed
 
 from motionile.core.config import (
@@ -403,6 +403,7 @@ def render_worker_settings(**overrides: object) -> Settings:
         encryption=EncryptionSettings(keys={1: ENCRYPTION_KEY}),
         storage=StorageSettings(bucket="motionile-production"),
         rate_limit=RateLimitSettings(enabled=False),
+        provenance=deployed_provenance(),
     ).model_copy(update=overrides)
 
 

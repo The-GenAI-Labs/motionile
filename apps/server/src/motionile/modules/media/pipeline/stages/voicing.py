@@ -1,7 +1,9 @@
+import asyncio
 from pathlib import Path
 
 from motionile.core.storage.base import ObjectNotFoundError
-from motionile.engine.audio.narration import SceneAudio, assemble_narration
+from motionile.engine.audio.narration import SceneAudio, assemble_narration, silence_wav, silent_scene
+from motionile.engine.render.media import BRAND_INTRO_SCENE_ID, BRAND_OUTRO_SCENE_ID
 from motionile.modules.media.domain import RenderFailureCode, RenderStage
 from motionile.modules.media.pipeline.context import (
     NARRATION,
@@ -16,12 +18,35 @@ from motionile.modules.media.pipeline.narrator import SceneNarrator
 from motionile.modules.media.render_options import SceneScript, SynthesizeNarration, UploadedScene
 
 NARRATION_NAME = "narration.json"
+BRAND_FIELD = "brandMs"
 WAV_CONTENT_TYPE = "audio/wav"
 JSON_CONTENT_TYPE = "application/json"
 
 
 def scene_name(index: int) -> str:
     return f"scene-{index}.wav"
+
+
+def check_limit(spoken_ms: int, limit: int) -> None:
+    if spoken_ms > limit:
+        raise RenderFailedError(
+            RenderFailureCode.DURATION_LIMIT_EXCEEDED,
+            f"The narration lasts at least {spoken_ms} ms; the limit is {limit} ms.",
+        )
+
+
+async def write_silence(scene_id: str, duration_ms: int, destination: Path) -> SceneAudio:
+    await asyncio.to_thread(destination.write_bytes, silence_wav(duration_ms))
+    return silent_scene(scene_id, duration_ms, destination)
+
+
+def brand_scene_ms(scenes: list[SceneAudio], padding_ms: int) -> int:
+    total = 0
+    last = len(scenes) - 1
+    for index, scene in enumerate(scenes):
+        if scene.id in {BRAND_INTRO_SCENE_ID, BRAND_OUTRO_SCENE_ID}:
+            total += scene.duration_ms + (padding_ms if index < last else 0)
+    return total
 
 
 class VoicingStage:
@@ -38,13 +63,24 @@ class VoicingStage:
         narrator = SceneNarrator(deps.speech, run.toolchain, deps.transcriber, run.toolchain.config.tools)
         scenes: list[SceneAudio] = []
         spoken_ms = 0
-        total = len(narration.scenes)
-        for index, scene in enumerate(narration.scenes):
+        intro_ms, outro_ms = run.options.intro_ms, run.options.outro_ms
+        if intro_ms is not None:
+            scenes.append(await write_silence(BRAND_INTRO_SCENE_ID, intro_ms, run.workspace.path(scene_name(0))))
+            spoken_ms += intro_ms + padding
+        offset = len(scenes)
+        total = len(narration.scenes) + offset + (1 if outro_ms is not None else 0)
+        for position, scene in enumerate(narration.scenes):
+            index = position + offset
             await run.checkpoint()
             destination = run.workspace.path(scene_name(index))
             if isinstance(narration, SynthesizeNarration) and isinstance(scene, SceneScript):
                 audio = await narrator.synthesized(
-                    run.owner_id, narration.voice, scene.scene_id, scene.text, destination
+                    run.owner_id,
+                    narration.voice,
+                    scene.scene_id,
+                    scene.text,
+                    destination,
+                    pronunciation=run.options.pronunciation,
                 )
             elif isinstance(scene, UploadedScene):
                 audio = await self._uploaded(run, narrator, scene, destination)
@@ -52,12 +88,14 @@ class VoicingStage:
                 raise TypeError("the narration scene does not match the narration mode")
             scenes.append(audio)
             spoken_ms += audio.duration_ms + (padding if index < total - 1 else 0)
-            if spoken_ms > limit:
-                raise RenderFailedError(
-                    RenderFailureCode.DURATION_LIMIT_EXCEEDED,
-                    f"The narration lasts at least {spoken_ms} ms; the limit is {limit} ms.",
-                )
+            check_limit(spoken_ms, limit)
             await run.progress.update(RenderStage.VOICING, (index + 1) / total)
+        if outro_ms is not None:
+            scenes.append(
+                await write_silence(BRAND_OUTRO_SCENE_ID, outro_ms, run.workspace.path(scene_name(total - 1)))
+            )
+            spoken_ms += outro_ms
+            check_limit(spoken_ms, limit)
         document = assemble_narration(scenes, padding)
         keys: dict[str, str] = {}
         for index in range(total):
@@ -72,7 +110,11 @@ class VoicingStage:
         run.narration = document
         return StageResult(
             keys=keys,
-            data={PADDING_FIELD: padding, "durationMs": document.total_duration_ms},
+            data={
+                PADDING_FIELD: padding,
+                "durationMs": document.total_duration_ms,
+                BRAND_FIELD: brand_scene_ms(scenes, padding),
+            },
             columns={"duration_ms": document.total_duration_ms},
         )
 

@@ -60,6 +60,8 @@ class StaticFindingCode(StrEnum):
     CSS_UNSCOPED = "css_unscoped"
     CSS_FORBIDDEN = "css_forbidden"
     ASSET_INVALID = "asset_invalid"
+    ASSET_UNKNOWN = "asset_unknown"
+    ASSET_REFERENCE = "asset_reference"
     MODULE_TOO_LARGE = "module_too_large"
 
 

@@ -1,7 +1,8 @@
 import hashlib
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from types import MappingProxyType
 from typing import Annotated, Final
@@ -9,6 +10,7 @@ from typing import Annotated, Final
 import yaml
 from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
 
+from motionile.engine.ai.formats.spec import FORMAT_SLUGS, FormatMetadata, FormatSpec, spec_from_metadata
 from motionile.engine.ai.job_options import SLUG_PATTERN
 from motionile.engine.ai.ports import SkillLayer
 from motionile.engine.ai.prompts.loader import normalize_body
@@ -22,7 +24,7 @@ MAX_TITLE_LENGTH: Final = 64
 CHARACTERS_PER_TOKEN: Final = 4
 FRONTMATTER: Final = re.compile(r"\A---\n(?P<frontmatter>.*?)\n---\n(?P<body>.*)\Z", re.DOTALL)
 TITLE: Final = re.compile(r"^# (?P<title>.+)$", re.MULTILINE)
-LAYER_ORDER: Final[tuple[SkillLayer, ...]] = (SkillLayer.STYLE, SkillLayer.VISUAL, SkillLayer.DOMAIN)
+LAYER_ORDER: Final[tuple[SkillLayer, ...]] = (SkillLayer.STYLE, SkillLayer.VISUAL, SkillLayer.DOMAIN, SkillLayer.FORMAT)
 
 SHIPPED_SKILLS: Final[Mapping[SkillLayer, tuple[str, ...]]] = MappingProxyType(
     {
@@ -56,10 +58,11 @@ SHIPPED_SKILLS: Final[Mapping[SkillLayer, tuple[str, ...]]] = MappingProxyType(
             "cs-fundamentals",
             "economics",
         ),
+        SkillLayer.FORMAT: FORMAT_SLUGS,
     }
 )
 MAX_FILE_CHARACTERS: Final[Mapping[SkillLayer, int]] = MappingProxyType(
-    {SkillLayer.STYLE: 3_600, SkillLayer.VISUAL: 12_000, SkillLayer.DOMAIN: 7_200}
+    {SkillLayer.STYLE: 3_600, SkillLayer.VISUAL: 12_000, SkillLayer.DOMAIN: 7_200, SkillLayer.FORMAT: 6_000}
 )
 
 type SkillName = Annotated[str, StringConstraints(pattern=SLUG_PATTERN, max_length=MAX_SLUG_LENGTH)]
@@ -79,6 +82,7 @@ class SkillMetadata(BaseModel):
 
     layer: SkillLayer
     tokens: str | None = None
+    format: FormatMetadata | None = None
 
 
 class SkillFrontmatter(BaseModel):
@@ -101,10 +105,15 @@ class SkillDocument:
     token_count: int
     frontmatter: Mapping[str, object]
     characters: int
+    format_spec: FormatSpec | None = None
 
     @property
     def is_style(self) -> bool:
         return self.layer is SkillLayer.STYLE
+
+    @property
+    def is_format(self) -> bool:
+        return self.layer is SkillLayer.FORMAT
 
 
 def token_count_for(characters: int) -> int:
@@ -153,6 +162,13 @@ def token_problems(frontmatter: SkillFrontmatter, origin: str) -> list[str]:
     return []
 
 
+def format_problems(frontmatter: SkillFrontmatter, origin: str) -> list[str]:
+    declared = frontmatter.metadata.format is not None
+    if frontmatter.metadata.layer is SkillLayer.FORMAT:
+        return [] if declared else [f"{origin}: a format skill needs metadata.format"]
+    return [f"{origin}: only format skills carry metadata.format"] if declared else []
+
+
 def structure_problems(
     frontmatter: SkillFrontmatter, title: str | None, characters: int, folder_layer: SkillLayer, folder_name: str
 ) -> list[str]:
@@ -170,7 +186,15 @@ def structure_problems(
     elif len(title) > MAX_TITLE_LENGTH:
         problems.append(f"{origin}: the title exceeds {MAX_TITLE_LENGTH} characters")
     problems.extend(token_problems(frontmatter, origin))
+    problems.extend(format_problems(frontmatter, origin))
     return problems
+
+
+def format_spec_of(frontmatter: SkillFrontmatter, title: str) -> FormatSpec | None:
+    metadata = frontmatter.metadata.format
+    if metadata is None:
+        return None
+    return spec_from_metadata(frontmatter.name, title, frontmatter.description, metadata)
 
 
 def parse_skill_document(text: str, *, folder_layer: SkillLayer, folder_name: str) -> SkillDocument:
@@ -195,6 +219,7 @@ def parse_skill_document(text: str, *, folder_layer: SkillLayer, folder_name: st
         token_count=token_count_of(document_body),
         frontmatter=MappingProxyType(frontmatter.model_dump(mode="json", exclude_none=True)),
         characters=len(normalized),
+        format_spec=format_spec_of(frontmatter, title),
     )
 
 
@@ -203,7 +228,7 @@ def folder_problems(root: Path) -> list[str]:
     layer_names = {layer.value for layer in SkillLayer}
     for entry in sorted(root.iterdir()):
         if entry.name not in layer_names or not entry.is_dir():
-            problems.append(f"{entry.name}: only the style, visual and domain folders may sit in the library")
+            problems.append(f"{entry.name}: only the style, visual, domain and format folders may sit in the library")
             continue
         for skill_folder in sorted(entry.iterdir()):
             files = sorted(path.name for path in skill_folder.iterdir()) if skill_folder.is_dir() else []
@@ -243,3 +268,12 @@ def load_library(root: Path = LIBRARY_ROOT) -> tuple[SkillDocument, ...]:
     if problems:
         raise SkillLibraryError(tuple(problems))
     return tuple(documents)
+
+
+def format_specs(documents: Sequence[SkillDocument]) -> dict[str, FormatSpec]:
+    return {document.slug: document.format_spec for document in documents if document.format_spec is not None}
+
+
+@cache
+def shipped_format_specs() -> Mapping[str, FormatSpec]:
+    return MappingProxyType(format_specs(load_library()))

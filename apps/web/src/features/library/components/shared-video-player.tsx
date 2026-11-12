@@ -17,6 +17,7 @@ export const sharedRendition = (slug: string, video: SharedVideo): Rendition => 
   durationMs: video.durationMs,
   status: "ready",
   burnedInSubtitles: false,
+  contentCredentials: { status: "unsigned", trust: null },
   url: video.playbackUrl,
   posterUrl: video.posterUrl,
 });

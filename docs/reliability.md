@@ -15,8 +15,11 @@ Docker sends `SIGTERM`, waits for the container's `stop_grace_period` (in `deplo
 | `worker-render`     | 10 min      | Same, with `--shutdown-graceful-timeout=570`. Most renders of a video up to two minutes finish inside it; a render longer than the grace period is aborted at 570 s.                                                                | The retried `render.run` resumes at the first incomplete stage from its checkpoint: every stage checkpoint is recorded in `renders.checkpoints` in the transaction that advances the status, and `capturing` skips the segments already uploaded. If no retry is left, `media.fail_stalled_renders` fails the render after `RENDER_STALL_SECONDS` (900 s) and the job releases its credits. |
 | `proxy` (Caddy)     | 10 s        | Caddy finishes in-flight proxying and closes listeners.                                                                                                                                                                             | Nothing to resume; certificates are on the data volume.                                                                                                                                                                                                                                                                                                                                     |
 | `redis`             | 10 s        | Redis writes the append-only file (`appendfsync everysec`) and exits.                                                                                                                                                               | Redis reloads the AOF on start; at most the last second of writes is lost.                                                                                                                                                                                                                                                                                                                  |
+| `clamav`            | 30 s        | clamd finishes the scans in progress (each is bounded by `SAFETY_CLAMD_TIMEOUT_SECONDS`, 30 s) and freshclam stops.                                                                                                                 | An upload whose scan was cut off fails closed with `safety_unavailable`; the user uploads again. The signature database stays on the `clamav-db` volume, so a restart reloads it without a download (one to two minutes before the health check passes).                                                                                                                                    |
 
 `deploy.sh` replaces containers with `docker compose up --wait`, so a deployment triggers exactly these shutdowns. A render that is aborted during a deployment is not lost; it continues on the new worker image from its checkpoint.
+
+Two Phase 13 paths add waits that are not containers: a document parse runs in a short-lived `parse_worker` subprocess that the parent kills with its process group after `SAFETY_PARSER_WALL_SECONDS` (30 s), so a hostile file cannot take the worker down; and a Hive child-safety scan keeps the upload request open for up to 60 seconds before it fails closed.
 
 ## Failure scenarios
 
@@ -59,14 +62,21 @@ Expected outcome from the code:
 - procrastinate workers lose their listen connection and their queries fail; a task that failed because of the outage is retried by its retry strategy (`DEFAULT_RETRY`: 5 attempts with exponential back-off). Periodic sweepers simply run again at their next tick.
 - When Neon scales from zero, the first queries wait for the compute to start (a few seconds).
 
+### 5. Stop the malware scanner
+
+`compose.sh stop clamav`, upload an avatar or a knowledge document, then `compose.sh up --detach --wait clamav`.
+
+Expected outcome from the code: the upload is refused with `safety_unavailable` (fail closed in production and staging), `ScannerUnavailable` with `Check=malware` is emitted and `scanner-unavailable-malware` fires within five minutes. Nothing is stored. After the restart the scanner is healthy once clamd has loaded the signatures, and the same upload succeeds.
+
 ## Results
 
-| Scenario                                                                                 | Date | Expected                                                              | Observed outcome       | Time to recover | Follow-up |
-| ---------------------------------------------------------------------------------------- | ---- | --------------------------------------------------------------------- | ---------------------- | --------------- | --------- |
-| Kill the render worker mid-render                                                        |      | Render resumes from its checkpoint or fails without a charge          | not yet run on staging |                 |           |
-| Restart Redis                                                                            |      | Auth fails closed for seconds, streams reconnect, AOF state survives  | not yet run on staging |                 |           |
-| Restart the API during an event stream                                                   |      | Stream reconnects with `Last-Event-ID` and replays missed events      | not yet run on staging |                 |           |
-| Lose Postgres briefly                                                                    |      | Readiness 503, pool and workers recover without a restart             | not yet run on staging |                 |           |
-| Graceful shutdown of every container (`compose.sh stop` with a job of each kind running) |      | Each container exits inside its stop period; aborted jobs are retried | not yet run on staging |                 |           |
+| Scenario                                                                                 | Date | Expected                                                                       | Observed outcome       | Time to recover | Follow-up |
+| ---------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------ | ---------------------- | --------------- | --------- |
+| Kill the render worker mid-render                                                        |      | Render resumes from its checkpoint or fails without a charge                   | not yet run on staging |                 |           |
+| Restart Redis                                                                            |      | Auth fails closed for seconds, streams reconnect, AOF state survives           | not yet run on staging |                 |           |
+| Restart the API during an event stream                                                   |      | Stream reconnects with `Last-Event-ID` and replays missed events               | not yet run on staging |                 |           |
+| Lose Postgres briefly                                                                    |      | Readiness 503, pool and workers recover without a restart                      | not yet run on staging |                 |           |
+| Stop the malware scanner                                                                 |      | Uploads refused with `safety_unavailable`, alarm fires, recovery after restart | not yet run on staging |                 |           |
+| Graceful shutdown of every container (`compose.sh stop` with a job of each kind running) |      | Each container exits inside its stop period; aborted jobs are retried          | not yet run on staging |                 |           |
 
 Backup, restore and rollback drills are in [backups-and-restore.md](runbooks/backups-and-restore.md#8-launch-restore-drill) and [deploy-and-rollback.md](runbooks/deploy-and-rollback.md#drill-roll-back-a-production-like-release-by-hand).

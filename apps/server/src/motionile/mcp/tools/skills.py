@@ -4,8 +4,10 @@ from motionile.mcp.context import ToolContext
 from motionile.mcp.links import skill_uri
 from motionile.mcp.models.skills import (
     AuthoringGuide,
+    FormatList,
     GetAuthoringGuideInput,
     GetSkillInput,
+    ListFormatsInput,
     ListSkillsInput,
     ListStylesInput,
     SkillDocument,
@@ -28,6 +30,10 @@ async def list_styles(ctx: ToolContext, _: ListStylesInput) -> StyleList:
 
 async def list_skills(ctx: ToolContext, args: ListSkillsInput) -> SkillList:
     return await ctx.runtime.backends.skills.skills(ctx.user_id, args.layer, args.cursor, args.limit)
+
+
+async def list_formats(ctx: ToolContext, _: ListFormatsInput) -> FormatList:
+    return await ctx.runtime.backends.skills.formats()
 
 
 async def get_skill(ctx: ToolContext, args: GetSkillInput) -> SkillDocument:
@@ -60,6 +66,25 @@ def skills_tools() -> list[AnyTool]:
             output_model=StyleList,
             handler=list_styles,
             summarize=lambda out: ", ".join(style.name for style in out.styles) or "No styles.",
+            read_only=True,
+            destructive=False,
+            idempotent=True,
+            open_world=False,
+        ),
+        ToolSpec(
+            name="list_formats",
+            title="List video types",
+            description=(
+                "Lists the video types Motionile can make, such as an educational explainer, a product demo, a "
+                "promo ad, an event invite or a data story, with their allowed durations, default aspects, the "
+                "formatFields each needs (none, product, event, data_table or quotes) and whether it is "
+                "promotional. Use it before create_video to choose options.videoType and to know which "
+                "formatFields to collect from the user. Free. Example: list_formats with no arguments."
+            ),
+            input_model=ListFormatsInput,
+            output_model=FormatList,
+            handler=list_formats,
+            summarize=lambda out: ", ".join(item.slug for item in out.formats) or "No video types.",
             read_only=True,
             destructive=False,
             idempotent=True,

@@ -281,6 +281,33 @@ describe("completed job", () => {
     ).toBeInTheDocument();
   });
 
+  it("adds the content credentials note only when the files are verified", async () => {
+    libraryApi.listRenditions.mockResolvedValue({
+      items: [
+        rendition({ contentCredentials: { status: "verified", trust: "untrusted" } }),
+        { ...portrait, contentCredentials: { status: "verified", trust: "trusted" } },
+      ],
+    });
+    open();
+
+    const section = await screen.findByRole("region", { name: "Made with AI" });
+    await waitFor(() => {
+      expect(section).toHaveTextContent("valid, untrusted");
+    });
+  });
+
+  it("leaves out the content credentials note for unsigned files", async () => {
+    libraryApi.listRenditions.mockResolvedValue({
+      items: [rendition({ contentCredentials: { status: "unsigned", trust: null } })],
+    });
+    open();
+
+    await screen.findByRole("button", { name: `Share 1 versions of ${JOB_ID}` });
+    expect(screen.getByRole("region", { name: "Made with AI" })).not.toHaveTextContent(
+      "Content Credentials",
+    );
+  });
+
   it("passes the finished renditions to the share dialog", async () => {
     open();
     expect(

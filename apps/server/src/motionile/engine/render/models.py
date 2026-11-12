@@ -182,6 +182,7 @@ class IssueCode(StrEnum):
     SCENE_BOUNDARY_MISMATCH = "scene_boundary_mismatch"
     SCENE_OVERFLOW = "scene_overflow"
     NON_DETERMINISTIC_STATE = "non_deterministic_state"
+    ASSET_UNKNOWN = "asset_unknown"
     TEXT_OVERFLOW = "text_overflow"
     SAFE_AREA_VIOLATION = "safe_area_violation"
     TEXT_OVERLAP = "text_overlap"
@@ -189,6 +190,7 @@ class IssueCode(StrEnum):
     CONTRAST_LOW = "contrast_low"
     ELEMENT_OFFSCREEN = "element_offscreen"
     EMPTY_SCENE = "empty_scene"
+    MEDIA_SAFE_AREA_VIOLATION = "media_safe_area_violation"
     NETWORK_VIOLATION = "network_violation"
     TIMEOUT = "timeout"
     PAGE_ERROR = "page_error"
@@ -214,6 +216,7 @@ ISSUE_CATALOG: dict[IssueCode, tuple[Severity, IssueKind]] = {
     IssueCode.SCENE_BOUNDARY_MISMATCH: ("error", "contract"),
     IssueCode.SCENE_OVERFLOW: ("error", "contract"),
     IssueCode.NON_DETERMINISTIC_STATE: ("error", "runtime"),
+    IssueCode.ASSET_UNKNOWN: ("error", "contract"),
     IssueCode.TEXT_OVERFLOW: ("error", "layout"),
     IssueCode.SAFE_AREA_VIOLATION: ("error", "layout"),
     IssueCode.TEXT_OVERLAP: ("error", "layout"),
@@ -221,6 +224,7 @@ ISSUE_CATALOG: dict[IssueCode, tuple[Severity, IssueKind]] = {
     IssueCode.CONTRAST_LOW: ("error", "layout"),
     IssueCode.ELEMENT_OFFSCREEN: ("error", "layout"),
     IssueCode.EMPTY_SCENE: ("warning", "layout"),
+    IssueCode.MEDIA_SAFE_AREA_VIOLATION: ("error", "layout"),
     IssueCode.NETWORK_VIOLATION: ("error", "runtime"),
     IssueCode.TIMEOUT: ("error", "runtime"),
     IssueCode.PAGE_ERROR: ("error", "runtime"),

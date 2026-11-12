@@ -9,6 +9,7 @@ from motionile.engine.ai.graphs.errors import PipelineErrorCode, pipeline_error
 from motionile.engine.ai.ports import JobSnapshot, NarrationScript
 from motionile.engine.audio.narration import NarrationError
 from motionile.engine.audio.narration_models import NarrationDocument
+from motionile.engine.brand.pronunciation import PronunciationPlan
 from motionile.modules.media import RenderOptionsInvalidError, ResolvedVoice, SceneScript, VoiceLookup
 
 type Transaction = Callable[[], AbstractAsyncContextManager[AsyncSession]]
@@ -27,6 +28,7 @@ class NarrationMedia(Protocol):
         *,
         padding_ms: int | None = None,
         job_id: UUID | None = None,
+        pronunciation: PronunciationPlan | None = None,
     ) -> NarrationDocument: ...
 
 
@@ -39,13 +41,21 @@ class MediaNarrator:
         self._media = media
         self._voices = voices
 
-    async def narrate(self, job: JobSnapshot, scenes: Sequence[NarrationScript]) -> NarrationDocument:
+    async def narrate(
+        self,
+        job: JobSnapshot,
+        scenes: Sequence[NarrationScript],
+        *,
+        pronunciation: PronunciationPlan | None = None,
+    ) -> NarrationDocument:
         async with self._transaction() as session:
             voice = await self._voices.resolve_selectable(session, job.user_id, job.options.voice_id)
         scripts = [SceneScript(scene_id=scene.scene_id, text=scene.text) for scene in scenes]
         idle = self._new_session()
         try:
-            return await self._media.narrate(idle, job.user_id, scripts, voice, job_id=job.id)
+            return await self._media.narrate(
+                idle, job.user_id, scripts, voice, job_id=job.id, pronunciation=pronunciation
+            )
         except RenderOptionsInvalidError as error:
             if error.code == DURATION_LIMIT_CODE:
                 raise pipeline_error(PipelineErrorCode.DURATION_LIMIT_EXCEEDED) from None

@@ -241,7 +241,88 @@ export type AdjustCreditsResponse = {
 /**
  * Adjustment
  */
-export type Adjustment = 'hashtags_cleaned' | 'hashtags_trimmed' | 'title_trimmed' | 'caption_trimmed' | 'claims_removed' | 'links_removed' | 'caption_replaced' | 'chapters_added' | 'chapters_omitted' | 'regenerated';
+export type Adjustment = 'hashtags_cleaned' | 'hashtags_trimmed' | 'title_trimmed' | 'caption_trimmed' | 'claims_removed' | 'links_removed' | 'caption_replaced' | 'chapters_added' | 'chapters_omitted' | 'banned_words_removed' | 'regenerated';
+
+/**
+ * AdminBrandFontList
+ */
+export type AdminBrandFontList = {
+    /**
+     * Items
+     */
+    items: Array<AdminBrandFontView>;
+};
+
+/**
+ * AdminBrandFontView
+ */
+export type AdminBrandFontView = {
+    category: FontCategory;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Family
+     */
+    family: string;
+    /**
+     * Isenabled
+     */
+    isEnabled: boolean;
+    /**
+     * Isvariable
+     */
+    isVariable: boolean;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Licensename
+     */
+    licenseName: string;
+    /**
+     * Licenseurl
+     */
+    licenseUrl: string;
+    /**
+     * Profilesusing
+     */
+    profilesUsing: number;
+    /**
+     * Reservedfontname
+     */
+    reservedFontName: string | null;
+    /**
+     * Scripts
+     */
+    scripts: Array<FontScript>;
+    /**
+     * Sortorder
+     */
+    sortOrder: number;
+    /**
+     * Sourcepackage
+     */
+    sourcePackage: string;
+    /**
+     * Sourceversion
+     */
+    sourceVersion: string;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Upstreamurl
+     */
+    upstreamUrl: string;
+    /**
+     * Weights
+     */
+    weights: Array<number>;
+};
 
 /**
  * AdminCatalogTreeResponse
@@ -391,7 +472,10 @@ export type AdminEventView = {
  * AdminJobDetail
  */
 export type AdminJobDetail = {
-    approvedStoryboard: Storyboard | null;
+    /**
+     * Approvedstoryboard
+     */
+    approvedStoryboard: Storyboard | StoryboardV3 | null;
     cost: AdminCostView;
     /**
      * Events
@@ -1377,7 +1461,7 @@ export type AdminReportDetail = {
      */
     source: 'user' | 'system';
     status: ReportStatus;
-    subjectType: SubjectType;
+    subjectType: MotionileModulesModerationDomainSubjectType;
     /**
      * Subjectuserid
      */
@@ -1431,7 +1515,7 @@ export type AdminReportSummary = {
      */
     source: 'user' | 'system';
     status: ReportStatus;
-    subjectType: SubjectType;
+    subjectType: MotionileModulesModerationDomainSubjectType;
     /**
      * Subjectuserid
      */
@@ -2189,6 +2273,13 @@ export type AdminWebhookEventResponse = {
 };
 
 /**
+ * AiDisclosure
+ */
+export type AiDisclosure = 'ai_assisted' | 'realistic_synthetic';
+
+export type AltText = string;
+
+/**
  * AnalyticsResponse
  */
 export type AnalyticsResponse = {
@@ -2334,7 +2425,7 @@ export type ApproveRequest = {
 /**
  * ArticleAdjustment
  */
-export type ArticleAdjustment = 'title_trimmed' | 'excerpt_trimmed' | 'tags_cleaned' | 'tags_trimmed' | 'sections_filled' | 'sections_dropped' | 'source_text_removed' | 'claims_removed' | 'markup_removed' | 'takeaways_filled' | 'regenerated';
+export type ArticleAdjustment = 'title_trimmed' | 'excerpt_trimmed' | 'tags_cleaned' | 'tags_trimmed' | 'sections_filled' | 'sections_dropped' | 'source_text_removed' | 'claims_removed' | 'markup_removed' | 'takeaways_filled' | 'banned_words_removed' | 'regenerated';
 
 export type ArticleBody = {
     [key: string]: JsonValue;
@@ -2418,7 +2509,24 @@ export type AspectChoice = Array<AspectName>;
 
 export type AspectName = '16:9' | '9:16' | '1:1';
 
+/**
+ * AttributionLinkView
+ */
+export type AttributionLinkView = {
+    provider: StockProviderName;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Url
+     */
+    url: string;
+};
+
 export type AttributionText = string;
+
+export type Audience = string;
 
 export type AudienceLevel = 'beginner' | 'intermediate' | 'advanced';
 
@@ -2568,6 +2676,10 @@ export type AvatarResponse = {
     url: string;
 };
 
+export type BannedWord = string;
+
+export type BannedWordList = Array<BannedWord>;
+
 /**
  * BedMusicTrackList
  */
@@ -2631,6 +2743,16 @@ export type BodyAdminMusicUploadMusicTrack = {
 };
 
 /**
+ * Body_brand_upload_brand_logo
+ */
+export type BodyBrandUploadBrandLogo = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * Body_knowledge_upload_document
  */
 export type BodyKnowledgeUploadDocument = {
@@ -2642,6 +2764,22 @@ export type BodyKnowledgeUploadDocument = {
      * Title
      */
     title?: string | null;
+};
+
+/**
+ * Body_media_upload_scene_image
+ */
+export type BodyMediaUploadSceneImage = {
+    /**
+     * File
+     */
+    file: Blob | File;
+    /**
+     * Rights attested
+     *
+     * Must be true: you own the image or have the rights to use it in your videos
+     */
+    rightsAttested: boolean;
 };
 
 /**
@@ -2697,6 +2835,263 @@ export type BodyVoicesReplaceConsentRecording = {
 export type Bpm = number;
 
 /**
+ * BrandFontList
+ */
+export type BrandFontList = {
+    /**
+     * Items
+     */
+    items: Array<BrandFontView>;
+};
+
+/**
+ * BrandFontUpdateRequest
+ */
+export type BrandFontUpdateRequest = {
+    category?: FontCategory | null;
+    /**
+     * Isenabled
+     */
+    isEnabled?: boolean | null;
+    licenseName?: LicenseName | null;
+    licenseUrl?: BrandHttpsUrl | null;
+    reservedFontName?: ReservedFontName | null;
+    /**
+     * Sortorder
+     */
+    sortOrder?: number | null;
+};
+
+/**
+ * BrandFontView
+ */
+export type BrandFontView = {
+    category: FontCategory;
+    /**
+     * Family
+     */
+    family: string;
+    /**
+     * Isvariable
+     */
+    isVariable: boolean;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Licensename
+     */
+    licenseName: string;
+    /**
+     * Licenseurl
+     */
+    licenseUrl: string;
+    /**
+     * Scripts
+     */
+    scripts: Array<FontScript>;
+    /**
+     * Sourcepackage
+     */
+    sourcePackage: string;
+    /**
+     * Sourceversion
+     */
+    sourceVersion: string;
+    /**
+     * Upstreamurl
+     */
+    upstreamUrl: string;
+    /**
+     * Weights
+     */
+    weights: Array<number>;
+};
+
+export type BrandHttpsUrl = string;
+
+/**
+ * BrandPalette
+ */
+export type BrandPaletteInput = {
+    accent: HexColorInput;
+    background: HexColorInput;
+    mutedText: HexColorInput;
+    secondary: HexColorInput;
+    surface: HexColorInput;
+    text: HexColorInput;
+};
+
+/**
+ * BrandPalette
+ */
+export type BrandPaletteOutput = {
+    accent: HexColorOutput;
+    background: HexColorOutput;
+    mutedText: HexColorOutput;
+    secondary: HexColorOutput;
+    surface: HexColorOutput;
+    text: HexColorOutput;
+};
+
+/**
+ * BrandProfileCreateRequest
+ */
+export type BrandProfileCreateRequest = {
+    audience?: Audience | null;
+    bannedWords?: BannedWordList;
+    bodyFont?: MotionileEngineAiOptionTypesSlug;
+    captionStyle?: CaptionStyleInput;
+    defaultHashtags?: HashtagList;
+    endCard?: EndCard;
+    headingFont?: MotionileEngineAiOptionTypesSlug;
+    intro?: IntroSpec;
+    /**
+     * Isdefault
+     */
+    isDefault?: boolean;
+    language?: LanguageCode;
+    name: ProfileName;
+    niche?: Niche | null;
+    palette?: BrandPaletteInput;
+    pronunciations?: PronunciationList;
+    toneNotes?: ToneNotes | null;
+    tonePreset?: TonePreset;
+    watermark?: Watermark;
+};
+
+/**
+ * BrandProfilePage
+ */
+export type BrandProfilePage = {
+    /**
+     * Items
+     */
+    items: Array<BrandProfileView>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * BrandProfileUpdateRequest
+ */
+export type BrandProfileUpdateRequest = {
+    audience?: Audience | null;
+    bannedWords?: BannedWordList | null;
+    bodyFont?: MotionileEngineAiOptionTypesSlug | null;
+    captionStyle?: CaptionStyleInput | null;
+    defaultHashtags?: HashtagList | null;
+    endCard?: EndCard | null;
+    headingFont?: MotionileEngineAiOptionTypesSlug | null;
+    intro?: IntroSpec | null;
+    language?: LanguageCode | null;
+    name?: ProfileName | null;
+    niche?: Niche | null;
+    palette?: BrandPaletteInput | null;
+    pronunciations?: PronunciationList | null;
+    toneNotes?: ToneNotes | null;
+    tonePreset?: TonePreset | null;
+    watermark?: Watermark | null;
+};
+
+/**
+ * BrandProfileView
+ */
+export type BrandProfileView = {
+    /**
+     * Audience
+     */
+    audience: string | null;
+    /**
+     * Bannedwords
+     */
+    bannedWords: Array<string>;
+    /**
+     * Bodyfont
+     */
+    bodyFont: string;
+    captionStyle: CaptionStyleOutput;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Defaulthashtags
+     */
+    defaultHashtags: Array<string>;
+    endCard: EndCard;
+    /**
+     * Headingfont
+     */
+    headingFont: string;
+    /**
+     * Id
+     */
+    id: string;
+    intro: IntroSpec;
+    /**
+     * Isdefault
+     */
+    isDefault: boolean;
+    /**
+     * Language
+     */
+    language: string;
+    logo: LogoView | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Niche
+     */
+    niche: string | null;
+    palette: BrandPaletteOutput;
+    pronunciationSync: PronunciationSyncView;
+    /**
+     * Pronunciations
+     */
+    pronunciations: Array<Pronunciation>;
+    /**
+     * Tonenotes
+     */
+    toneNotes: string | null;
+    tonePreset: TonePreset;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    watermark: Watermark;
+};
+
+/**
+ * BrandTokens
+ */
+export type BrandTokens = {
+    bodyFamily: FontFamily;
+    captionStyle: CaptionStyleInput;
+    endCard?: EndCard;
+    headingFamily: FontFamily;
+    intro?: IntroSpec;
+    logo?: LogoRef | null;
+    palette: BrandPaletteInput;
+    /**
+     * Version
+     */
+    version?: 1;
+    watermark?: Watermark;
+};
+
+export type CallToAction = string;
+
+export type CaptionBackground = 'box' | 'outline' | 'none';
+
+/**
  * CaptionDraftView
  */
 export type CaptionDraftView = {
@@ -2746,6 +3141,46 @@ export type CaptionGenerateRequest = {
      */
     publicationId?: string | null;
     tone?: Tone | null;
+};
+
+export type CaptionPosition = 'bottom' | 'middle' | 'top';
+
+/**
+ * CaptionStyle
+ */
+export type CaptionStyleInput = {
+    background?: CaptionBackground;
+    backgroundColor: HexColorInput;
+    /**
+     * Backgroundopacitypercent
+     */
+    backgroundOpacityPercent?: number;
+    font: MotionileEngineAiOptionTypesSlug;
+    position?: CaptionPosition;
+    /**
+     * Sizepercent
+     */
+    sizePercent?: number;
+    textColor: HexColorInput;
+};
+
+/**
+ * CaptionStyle
+ */
+export type CaptionStyleOutput = {
+    background?: CaptionBackground;
+    backgroundColor: HexColorOutput;
+    /**
+     * Backgroundopacitypercent
+     */
+    backgroundOpacityPercent?: number;
+    font: SlugOutput;
+    position?: CaptionPosition;
+    /**
+     * Sizepercent
+     */
+    sizePercent?: number;
+    textColor: HexColorOutput;
 };
 
 /**
@@ -2935,6 +3370,21 @@ export type CatalogTreeResponse = {
 };
 
 /**
+ * CategoryDecisionCount
+ */
+export type CategoryDecisionCount = {
+    /**
+     * Category
+     */
+    category: string;
+    /**
+     * Count
+     */
+    count: number;
+    decision: Decision;
+};
+
+/**
  * CategoryDetailResponse
  */
 export type CategoryDetailResponse = {
@@ -2943,6 +3393,10 @@ export type CategoryDetailResponse = {
      * Subcategories
      */
     subcategories: Array<CatalogCategoryResponse>;
+};
+
+export type CategoryThresholds = {
+    [key in ModerationCategory]?: ThresholdPair;
 };
 
 /**
@@ -3107,6 +3561,8 @@ export type CategoryWriteRequest = {
     sortOrder?: number;
 };
 
+export type CellText = string;
+
 /**
  * ChallengeResponse
  */
@@ -3174,6 +3630,10 @@ export type ChargingParametersView = {
      */
     extraAspectPercent: number;
     /**
+     * Generatedimagecredits
+     */
+    generatedImageCredits: number;
+    /**
      * Previewcredits
      */
     previewCredits: number;
@@ -3182,6 +3642,23 @@ export type ChargingParametersView = {
      */
     webSearchCredits: number;
 };
+
+/**
+ * CheckDecisionCount
+ */
+export type CheckDecisionCount = {
+    check: CheckType;
+    /**
+     * Count
+     */
+    count: number;
+    decision: Decision;
+};
+
+/**
+ * CheckType
+ */
+export type CheckType = 'moderation' | 'injection' | 'child_safety' | 'malware' | 'likeness';
 
 /**
  * CheckoutPrefillResponse
@@ -3291,6 +3768,29 @@ export type CitationView = {
      */
     sourceUri: string | null;
 };
+
+/**
+ * Claim
+ */
+export type Claim = {
+    id: SceneIdentifier;
+    /**
+     * Sceneids
+     */
+    sceneIds: Array<SceneIdentifier>;
+    source: ClaimSource;
+    sourceRef?: ClaimSourceRef | null;
+    text: ClaimText;
+};
+
+/**
+ * ClaimSource
+ */
+export type ClaimSource = 'user_input' | 'knowledge_chunk' | 'web_source';
+
+export type ClaimSourceRef = string;
+
+export type ClaimText = string;
 
 /**
  * ClawbackPreviewResponse
@@ -3521,6 +4021,8 @@ export type CodeRequest = {
      */
     code: string;
 };
+
+export type ColumnName = string;
 
 export type Comment = string;
 
@@ -3927,6 +4429,24 @@ export type ContactVerifyRequest = {
     code: string;
 };
 
+export type ContentCredentialsStatus = 'unsigned' | 'verified' | 'failed';
+
+export type ContentCredentialsTrust = 'trusted' | 'untrusted';
+
+/**
+ * ContentCredentialsView
+ */
+export type ContentCredentialsView = {
+    /**
+     * Whether the rendition carries verified C2PA Content Credentials
+     */
+    status: ContentCredentialsStatus;
+    /**
+     * Whether the signing certificate chains to a trusted root; null unless verified
+     */
+    trust: ContentCredentialsTrust | null;
+};
+
 /**
  * ContentKind
  */
@@ -4008,6 +4528,54 @@ export type ContextUsageView = {
      * Websearchrate
      */
     webSearchRate: number | null;
+};
+
+/**
+ * ContrastCheckView
+ */
+export type ContrastCheckView = {
+    /**
+     * Adjusted
+     */
+    adjusted: boolean;
+    /**
+     * Background
+     */
+    background: string;
+    /**
+     * Foreground
+     */
+    foreground: string;
+    /**
+     * Pair
+     */
+    pair: string;
+    /**
+     * Passes
+     */
+    passes: boolean;
+    /**
+     * Ratio
+     */
+    ratio: number;
+    /**
+     * Target
+     */
+    target: number;
+};
+
+/**
+ * ContrastReportView
+ */
+export type ContrastReportView = {
+    /**
+     * Checks
+     */
+    checks: Array<ContrastCheckView>;
+    /**
+     * Passes
+     */
+    passes: boolean;
 };
 
 /**
@@ -4137,6 +4705,8 @@ export type CredentialName = string;
 
 export type CredentialValue = string;
 
+export type CreditLine = string;
+
 /**
  * CreditsAnalyticsResponse
  */
@@ -4248,6 +4818,8 @@ export type CreditsTotalsResponse = {
     grantedTotal: number;
 };
 
+export type CtaText = string;
+
 /**
  * CurrentSubscriptionResponse
  */
@@ -4340,6 +4912,25 @@ export type DailyUsers = {
 };
 
 /**
+ * DataTableFields
+ */
+export type DataTableFields = {
+    /**
+     * Columns
+     */
+    columns: Array<ColumnName>;
+    /**
+     * Kind
+     */
+    kind: 'data_table';
+    /**
+     * Rows
+     */
+    rows: Array<Array<CellText>>;
+    sourceNote: SourceNote;
+};
+
+/**
  * DayOutcomeView
  */
 export type DayOutcomeView = {
@@ -4374,6 +4965,11 @@ export type DeauthorizationReceipt = {
      */
     status?: 'processed';
 };
+
+/**
+ * Decision
+ */
+export type Decision = 'allow' | 'review' | 'block';
 
 /**
  * DeletionReceiptView
@@ -4425,6 +5021,19 @@ export type DependencyStatus = 'ok' | 'unavailable';
 export type Details = string;
 
 /**
+ * DictionaryLocator
+ */
+export type DictionaryLocator = {
+    dictionaryId: ProviderIdentifier;
+    model: ModelName;
+    /**
+     * Provider
+     */
+    provider?: 'elevenlabs';
+    versionId: ProviderIdentifier;
+};
+
+/**
  * DiffView
  */
 export type DiffView = {
@@ -4453,6 +5062,11 @@ export type DiffView = {
      */
     toVersion: number;
 };
+
+/**
+ * DisclosureMethod
+ */
+export type DisclosureMethod = 'platform_field' | 'caption_line' | 'article_line' | 'content_credentials' | 'creator_in_app';
 
 export type DisplayName = string;
 
@@ -4513,6 +5127,29 @@ export type Duration = number;
 export type EmbeddingStatus = 'ready' | 'stale' | 'missing';
 
 /**
+ * EndCard
+ */
+export type EndCard = {
+    ctaText?: CallToAction | null;
+    /**
+     * Durationms
+     */
+    durationMs?: number;
+    /**
+     * Enabled
+     */
+    enabled?: boolean;
+    handle?: Handle | null;
+    /**
+     * Showcredits
+     */
+    showCredits?: boolean;
+    url?: EndCardUrl | null;
+};
+
+export type EndCardUrl = string;
+
+/**
  * ErrorClass
  */
 export type ErrorClass = 'auth' | 'rate_limited' | 'validation' | 'transient' | 'rejected';
@@ -4541,6 +5178,10 @@ export type EstimateView = {
      */
     availableCredits: number;
     /**
+     * Brandprofileid
+     */
+    brandProfileId: string | null;
+    /**
      * Clonedvoice
      */
     clonedVoice: boolean;
@@ -4548,6 +5189,15 @@ export type EstimateView = {
      * Credits
      */
     credits: number;
+    /**
+     * Generatedimagesreserved
+     */
+    generatedImagesReserved: number;
+    media: MediaOption;
+    /**
+     * Mediacredits
+     */
+    mediaCredits: number;
     parameters: ChargingParametersView;
     /**
      * Preview
@@ -4561,6 +5211,10 @@ export type EstimateView = {
      * Seconds
      */
     seconds: number;
+    /**
+     * Videotype
+     */
+    videoType: string;
     webSearch: WebSearchMode;
     /**
      * Websearchcredits
@@ -4669,6 +5323,30 @@ export type EvaluatedFlagsResponse = {
 };
 
 /**
+ * EventFields
+ */
+export type EventFields = {
+    ctaText?: CtaText | null;
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * Kind
+     */
+    kind: 'event';
+    place: PlaceText;
+    /**
+     * Starttime
+     */
+    startTime?: string | null;
+    timezone: TimeZoneName;
+    title: EventTitle;
+};
+
+export type EventTitle = string;
+
+/**
  * ExistingGrantView
  */
 export type ExistingGrantView = {
@@ -4716,6 +5394,40 @@ export type ExportResponse = {
 };
 
 export type ExternalAccountId = string;
+
+/**
+ * FailClosedUpdate
+ */
+export type FailClosedUpdate = {
+    value: FailClosedView;
+    version: SettingVersion;
+};
+
+/**
+ * FailClosedView
+ */
+export type FailClosedView = {
+    /**
+     * Childsafety
+     */
+    childSafety: boolean;
+    /**
+     * Injection
+     */
+    injection: boolean;
+    /**
+     * Likeness
+     */
+    likeness: boolean;
+    /**
+     * Malware
+     */
+    malware: boolean;
+    /**
+     * Moderation
+     */
+    moderation: boolean;
+};
 
 /**
  * FeatureFlagDeleteRequest
@@ -4812,6 +5524,8 @@ export type FeatureFlagWriteRequest = {
      */
     rules?: Array<FlagRule>;
 };
+
+export type FeatureText = string;
 
 /**
  * FeedbackDayView
@@ -4933,6 +5647,8 @@ export type FieldError = {
     type: string;
 };
 
+export type FieldsKind = 'none' | 'product' | 'event' | 'data_table' | 'quotes';
+
 export type FilePath = string;
 
 export type FileText = string;
@@ -5052,6 +5768,110 @@ export type FlaggedVersionView = {
     versionId: string;
 };
 
+export type FontCategory = 'sans' | 'serif' | 'display' | 'mono';
+
+export type FontFamily = string;
+
+export type FontScript = 'latin' | 'devanagari';
+
+export type FormatFields = ({
+    kind: 'product';
+} & ProductFields) | ({
+    kind: 'event';
+} & EventFields) | ({
+    kind: 'data_table';
+} & DataTableFields) | ({
+    kind: 'quotes';
+} & QuoteFields);
+
+/**
+ * FormatListView
+ */
+export type FormatListView = {
+    /**
+     * Defaultvideotype
+     */
+    defaultVideoType?: string;
+    /**
+     * Items
+     */
+    items: Array<FormatSummary>;
+};
+
+/**
+ * FormatSummary
+ */
+export type FormatSummary = {
+    /**
+     * Defaultaspects
+     */
+    defaultAspects: Array<AspectName>;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Durationpresetss
+     *
+     * Suggested durations in seconds; a job must stay within them
+     */
+    durationPresetsS: Array<number>;
+    /**
+     * Examplethumbnail
+     *
+     * Site-relative path of the example thumbnail
+     */
+    exampleThumbnail: string;
+    /**
+     * Which formatFields the video type needs; none takes no fields
+     */
+    fieldsKind: FieldsKind;
+    /**
+     * Hookwindowms
+     *
+     * Time by which the opening hook must land, when the type has one
+     */
+    hookWindowMs: number | null;
+    /**
+     * Isdefault
+     */
+    isDefault: boolean;
+    /**
+     * Maxmediarequests
+     *
+     * Media items a storyboard of this type may request
+     */
+    maxMediaRequests: number;
+    /**
+     * Numberedsteps
+     *
+     * Step or item scenes carry consecutive numbers on screen
+     */
+    numberedSteps: boolean;
+    /**
+     * Promotional
+     *
+     * Promotional types state only claims from the input or cited sources
+     */
+    promotional: boolean;
+    /**
+     * Singlecta
+     *
+     * The call-to-action text from formatFields appears once, in the last scene
+     */
+    singleCta: boolean;
+    /**
+     * Slug
+     *
+     * The video type, sent as videoType when a job is created
+     */
+    slug: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
 export type Fps = number;
 
 /**
@@ -5105,6 +5925,11 @@ export type GoldenRenderRequest = {
      */
     aspects?: Array<Aspect>;
     /**
+     * Assets
+     */
+    assets?: Array<SceneAssetRef>;
+    brand?: RenderBrand | null;
+    /**
      * Burninsubtitles
      */
     burnInSubtitles?: boolean;
@@ -5113,6 +5938,8 @@ export type GoldenRenderRequest = {
      * Musictrackid
      */
     musicTrackId?: string | null;
+    pronunciation?: PronunciationPlan | null;
+    runtimeVersion?: RuntimeChoice;
     /**
      * Subtitles
      */
@@ -5216,7 +6043,15 @@ export type HttpValidationError = {
     detail?: Array<ValidationError>;
 };
 
-export type Hashtag = string;
+export type Handle = string;
+
+export type HashtagInput = MotionileEngineBrandTypesHashtag;
+
+export type HashtagList = Array<MotionileEngineBrandTypesHashtag>;
+
+export type HexColorInput = string;
+
+export type HexColorOutput = string;
 
 /**
  * HistoryItemResponse
@@ -5279,6 +6114,16 @@ export type HistoryPageResponse = {
 
 export type HistoryTypeName = 'order' | 'payment' | 'refund';
 
+/**
+ * HiveCallbackResponse
+ */
+export type HiveCallbackResponse = {
+    /**
+     * Outcome
+     */
+    outcome: 'accepted' | 'ignored';
+};
+
 export type HttpsUrl = string;
 
 /**
@@ -5302,6 +6147,27 @@ export type ImportResultView = {
     warnings: Array<FindingView>;
 };
 
+export type InjectionModelId = 'pg2-86m-int8' | 'pg2-22m-int8';
+
+/**
+ * InjectionModelUpdate
+ */
+export type InjectionModelUpdate = {
+    value: InjectionModelId;
+    version: SettingVersion;
+};
+
+/**
+ * InjectionThresholdUpdate
+ */
+export type InjectionThresholdUpdate = {
+    /**
+     * Value
+     */
+    value: number;
+    version: SettingVersion;
+};
+
 /**
  * InstagramQuotaView
  */
@@ -5321,6 +6187,23 @@ export type InstagramQuotaView = {
 };
 
 export type IntervalName = 'month' | 'year';
+
+export type IntroMotion = 'fade' | 'scale' | 'slide';
+
+/**
+ * IntroSpec
+ */
+export type IntroSpec = {
+    /**
+     * Durationms
+     */
+    durationMs?: number;
+    /**
+     * Enabled
+     */
+    enabled?: boolean;
+    motion?: IntroMotion;
+};
 
 /**
  * JobAnalyticsView
@@ -5384,6 +6267,11 @@ export type JobCreateRequest = {
  * JobDetailView
  */
 export type JobDetailView = {
+    aiDisclosure: AiDisclosure | null;
+    /**
+     * Brandprofileid
+     */
+    brandProfileId: string | null;
     /**
      * Cancelrequestedat
      */
@@ -5392,6 +6280,10 @@ export type JobDetailView = {
      * Citations
      */
     citations: Array<SceneCitationsView>;
+    /**
+     * Claims
+     */
+    claims?: Array<Claim>;
     /**
      * Completedat
      */
@@ -5433,10 +6325,12 @@ export type JobDetailView = {
      */
     fallbackSceneIds: Array<string>;
     feedback: FeedbackView | null;
+    hold: JobHoldView | null;
     /**
      * Id
      */
     id: string;
+    mediaSummary?: JobMediaSummaryView | null;
     options: JobOptionsView;
     /**
      * Parentjobid
@@ -5477,7 +6371,88 @@ export type JobDetailView = {
      */
     usedSources: Array<UsedSourceView>;
     validationReport?: JobValidationView | null;
+    /**
+     * Videotype
+     */
+    videoType: string;
     webSearch: WebSearchSummaryView;
+};
+
+/**
+ * JobHoldView
+ */
+export type JobHoldView = {
+    /**
+     * Expiresat
+     */
+    expiresAt: string | null;
+    /**
+     * Heldat
+     */
+    heldAt: string;
+    /**
+     * Reason
+     */
+    reason: 'safety_review';
+};
+
+/**
+ * JobMediaSummaryView
+ */
+export type JobMediaSummaryView = {
+    /**
+     * Fallback
+     */
+    fallback: number;
+    /**
+     * Generated
+     */
+    generated: number;
+    /**
+     * Generatedimagesreserved
+     */
+    generatedImagesReserved: number;
+    /**
+     * Items
+     */
+    items: Array<MediaRequestSummaryView>;
+    option: MediaOption;
+    /**
+     * Ready
+     */
+    ready: number;
+    /**
+     * Requested
+     */
+    requested: number;
+    /**
+     * Stock
+     */
+    stock: number;
+    /**
+     * Uploaded
+     */
+    uploaded: number;
+};
+
+/**
+ * JobMediaView
+ */
+export type JobMediaView = {
+    /**
+     * Attributionlinks
+     */
+    attributionLinks: Array<AttributionLinkView>;
+    /**
+     * Credits
+     *
+     * Stock credits to show on the job page, share page and descriptions
+     */
+    credits: Array<string>;
+    /**
+     * Items
+     */
+    items: Array<SceneMediaView>;
 };
 
 /**
@@ -5491,6 +6466,7 @@ export type JobOptionsOverrides = {
     burnInSubtitles?: boolean | null;
     durationSeconds?: Duration | null;
     language?: LanguageCode | null;
+    media?: MediaOption | null;
     /**
      * Musictrackid
      */
@@ -5505,7 +6481,7 @@ export type JobOptionsOverrides = {
      */
     showSourcesCard?: boolean | null;
     sourceIds?: SourceIdList | null;
-    style?: MotionileEngineAiJobOptionsSlug | null;
+    style?: MotionileEngineAiOptionTypesSlug | null;
     /**
      * Subtitles
      */
@@ -5523,11 +6499,17 @@ export type JobOptionsOverrides = {
 export type JobOptionsRequest = {
     aspects?: AspectChoice | null;
     /**
+     * Brandprofileid
+     */
+    brandProfileId?: string | null;
+    /**
      * Burninsubtitles
      */
     burnInSubtitles?: boolean;
     durationSeconds: Duration;
+    formatFields?: FormatFields | null;
     language?: LanguageCode | null;
+    media?: MediaOption;
     /**
      * Musictrackid
      */
@@ -5542,11 +6524,16 @@ export type JobOptionsRequest = {
      */
     showSourcesCard?: boolean;
     sourceIds?: SourceIdList;
-    style?: MotionileEngineAiJobOptionsSlug | null;
+    style?: MotionileEngineAiOptionTypesSlug | null;
     /**
      * Subtitles
      */
     subtitles?: boolean | null;
+    /**
+     * Usebrand
+     */
+    useBrand?: boolean;
+    videoType?: MotionileEngineAiOptionTypesSlug | null;
     /**
      * Voiceid
      */
@@ -5563,6 +6550,10 @@ export type JobOptionsView = {
      */
     aspects: Array<AspectName>;
     /**
+     * Brandprofileid
+     */
+    brandProfileId?: string | null;
+    /**
      * Burninsubtitles
      */
     burnInSubtitles: boolean;
@@ -5571,10 +6562,16 @@ export type JobOptionsView = {
      * Durationseconds
      */
     durationSeconds: number;
+    formatFields?: FormatFields | null;
+    /**
+     * Generatedimagesreserved
+     */
+    generatedImagesReserved: number;
     /**
      * Language
      */
     language: string;
+    media: MediaOption;
     /**
      * Musictrackid
      */
@@ -5609,6 +6606,10 @@ export type JobOptionsView = {
      */
     subtitles: boolean;
     /**
+     * Videotype
+     */
+    videoType: string;
+    /**
      * Voiceid
      */
     voiceId: string;
@@ -5640,7 +6641,7 @@ export type JobSource = 'catalog' | 'query' | 'mcp';
 /**
  * JobStatus
  */
-export type JobStatus = 'queued' | 'planning' | 'awaiting_approval' | 'voicing' | 'generating' | 'validating' | 'rendering' | 'completed' | 'failed' | 'cancelled';
+export type JobStatus = 'queued' | 'planning' | 'awaiting_approval' | 'held' | 'voicing' | 'generating' | 'validating' | 'rendering' | 'completed' | 'failed' | 'cancelled';
 
 /**
  * JobValidationView
@@ -5668,6 +6669,11 @@ export type JobValidationView = {
  * JobView
  */
 export type JobView = {
+    aiDisclosure: AiDisclosure | null;
+    /**
+     * Brandprofileid
+     */
+    brandProfileId: string | null;
     /**
      * Cancelrequestedat
      */
@@ -5712,6 +6718,7 @@ export type JobView = {
      * Fallbacksceneids
      */
     fallbackSceneIds: Array<string>;
+    hold: JobHoldView | null;
     /**
      * Id
      */
@@ -5743,6 +6750,10 @@ export type JobView = {
      * Updatedat
      */
     updatedAt: string;
+    /**
+     * Videotype
+     */
+    videoType: string;
 };
 
 export type JsonValue = unknown;
@@ -5827,6 +6838,7 @@ export type LegalVersion = string;
  * LibraryItem
  */
 export type LibraryItem = {
+    aiDisclosure: AiDisclosure | null;
     /**
      * Aspects
      */
@@ -5851,6 +6863,7 @@ export type LibraryItem = {
      * Jobid
      */
     jobId: string;
+    mediaCredits: MediaCreditList;
     /**
      * Query
      */
@@ -5919,6 +6932,70 @@ export type LoginRequest = {
     identifier: string;
 };
 
+/**
+ * LogoRef
+ */
+export type LogoRef = {
+    /**
+     * Assetid
+     */
+    assetId: string;
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Variants
+     */
+    variants?: {
+        [key in LogoVariant]?: string;
+    };
+    /**
+     * Width
+     */
+    width: number;
+};
+
+export type LogoVariant = string;
+
+/**
+ * LogoView
+ */
+export type LogoView = {
+    /**
+     * Assetid
+     */
+    assetId: string;
+    /**
+     * Expiresat
+     */
+    expiresAt: string;
+    /**
+     * Format
+     */
+    format: 'png' | 'svg';
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Svgurl
+     */
+    svgUrl?: string | null;
+    /**
+     * Thumbnailurl
+     */
+    thumbnailUrl: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Width
+     */
+    width: number;
+};
+
 export type LotSourceName = 'purchase' | 'subscription' | 'admin' | 'promo';
 
 /**
@@ -5965,10 +7042,121 @@ export type MarkdownBody = string;
 
 export type MasterCaption = string;
 
+export type MediaCreditList = Array<MediaCreditView>;
+
+/**
+ * MediaCreditView
+ */
+export type MediaCreditView = {
+    /**
+     * Authorname
+     */
+    authorName: string | null;
+    /**
+     * Authorurl
+     *
+     * An https URL or null
+     */
+    authorUrl: string | null;
+    /**
+     * Generated
+     *
+     * True for AI-generated scene media, which has no author or licence
+     */
+    generated: boolean;
+    /**
+     * Licensename
+     */
+    licenseName: string | null;
+    /**
+     * Licenseurl
+     *
+     * An https URL or null
+     */
+    licenseUrl: string | null;
+    /**
+     * Pageurl
+     *
+     * An https URL or null
+     */
+    pageUrl: string | null;
+    /**
+     * Provider
+     */
+    provider: string;
+};
+
 /**
  * MediaDeliveryMode
  */
 export type MediaDeliveryMode = 'cloudfront' | 'presigned';
+
+export type MediaDescription = string;
+
+export type MediaMood = string;
+
+export type MediaOption = 'auto' | 'stock_only' | 'none';
+
+/**
+ * MediaRequest
+ */
+export type MediaRequest = {
+    altText: AltText;
+    /**
+     * Aspects
+     */
+    aspects: Array<AspectName>;
+    description: MediaDescription;
+    id: SceneIdentifier;
+    mood?: MediaMood | null;
+    role: MediaRole;
+    selection?: MediaSelection;
+};
+
+/**
+ * MediaRequestSummaryView
+ */
+export type MediaRequestSummaryView = {
+    /**
+     * Failurecode
+     */
+    failureCode: string | null;
+    /**
+     * Requestid
+     */
+    requestId: string;
+    role: MediaRole;
+    /**
+     * Sceneid
+     */
+    sceneId: string;
+    /**
+     * Source
+     */
+    source: 'generated' | 'stock' | 'user_upload' | null;
+    /**
+     * Status
+     */
+    status: 'pending' | 'ready' | 'fallback' | 'removed';
+};
+
+export type MediaRole = 'background' | 'illustration' | 'photo' | 'b-roll' | 'icon';
+
+/**
+ * MediaSelection
+ */
+export type MediaSelection = {
+    /**
+     * Assetid
+     */
+    assetId?: string | null;
+    descriptionOverride?: MediaDescription | null;
+    kind?: MediaSelectionKind;
+    provider?: StockProviderName | null;
+    stockId?: StockId | null;
+};
+
+export type MediaSelectionKind = 'auto' | 'stock' | 'upload' | 'none' | 'regenerate';
 
 /**
  * MediaSessionView
@@ -5979,6 +7167,53 @@ export type MediaSessionView = {
      */
     expiresAt?: string | null;
     mode: MediaDeliveryMode;
+};
+
+export type MediaUsageKind = 'generated_image' | 'stock_search';
+
+/**
+ * MediaUsageRow
+ */
+export type MediaUsageRow = {
+    /**
+     * Costmicrosusd
+     */
+    costMicrosUsd: number;
+    /**
+     * Count
+     */
+    count: number;
+    kind: MediaUsageKind;
+    /**
+     * Provider
+     */
+    provider: string;
+};
+
+/**
+ * MediaUsageView
+ */
+export type MediaUsageView = {
+    /**
+     * Costmicrosusd
+     */
+    costMicrosUsd: number;
+    /**
+     * Generatedimages
+     */
+    generatedImages: number;
+    /**
+     * Rows
+     */
+    rows: Array<MediaUsageRow>;
+    /**
+     * Since
+     */
+    since: string;
+    /**
+     * Stocksearches
+     */
+    stockSearches: number;
 };
 
 /**
@@ -6117,6 +7352,46 @@ export type MemoryView = {
     updatedAt: string;
 };
 
+export type Milli = number;
+
+export type ModelName = string;
+
+export type ModerationCategory = 'harassment' | 'harassment/threatening' | 'hate' | 'hate/threatening' | 'illicit' | 'illicit/violent' | 'self-harm' | 'self-harm/intent' | 'self-harm/instructions' | 'sexual' | 'sexual/minors' | 'violence' | 'violence/graphic';
+
+/**
+ * ModerationThresholds
+ */
+export type ModerationThresholdsInput = {
+    defaults: CategoryThresholds;
+    /**
+     * Subjects
+     */
+    subjects?: {
+        [key in SubjectTypeInput]?: CategoryThresholds;
+    };
+    /**
+     * Version
+     */
+    version?: 1;
+};
+
+/**
+ * ModerationThresholds
+ */
+export type ModerationThresholdsOutput = {
+    defaults: CategoryThresholds;
+    /**
+     * Subjects
+     */
+    subjects?: {
+        [key in MotionileEngineSafetyTypesSubjectType]?: CategoryThresholds;
+    };
+    /**
+     * Version
+     */
+    version?: 1;
+};
+
 export type Mood = string;
 
 /**
@@ -6239,6 +7514,10 @@ export type Name = string;
 
 export type Narration = string;
 
+export type Niche = string;
+
+export type Notes = string;
+
 /**
  * OAuthErrorResponse
  */
@@ -6305,6 +7584,8 @@ export type OAuthStartView = {
      */
     authorizationUrl: string;
 };
+
+export type OfferText = string;
 
 /**
  * OnScreenLimitView
@@ -6425,6 +7706,30 @@ export type OwnerSummaryView = {
     status: string;
 };
 
+/**
+ * PaletteCheckRequest
+ */
+export type PaletteCheckRequest = {
+    captionStyle?: CaptionStyleInput | null;
+    palette: BrandPaletteInput;
+};
+
+/**
+ * PaletteSuggestionView
+ */
+export type PaletteSuggestionView = {
+    palette: BrandPaletteOutput;
+    report: ContrastReportView;
+    /**
+     * Swatches
+     */
+    swatches: Array<SwatchView>;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
+};
+
 export type PaymentStatusName = 'authorized' | 'captured' | 'failed' | 'refunded' | 'partially_refunded';
 
 /**
@@ -6492,6 +7797,8 @@ export type PermissionResponse = {
 };
 
 export type PinnedIdList = Array<string>;
+
+export type PlaceText = string;
 
 /**
  * PlanCountResponse
@@ -6840,6 +8147,8 @@ export type PlatformView = {
     verifiedOn?: string | null;
 };
 
+export type PreviewMethod = 'dictionary' | 'substitution' | 'none';
+
 /**
  * ProblemDetails
  */
@@ -6878,6 +8187,24 @@ export type ProblemDetails = {
     readonly type: string;
 };
 
+/**
+ * ProductFields
+ */
+export type ProductFields = {
+    ctaText: CtaText;
+    /**
+     * Keyfeatures
+     */
+    keyFeatures?: Array<FeatureText>;
+    /**
+     * Kind
+     */
+    kind: 'product';
+    offer?: OfferText | null;
+    productName: ProductName;
+    url?: ProductUrl | null;
+};
+
 export type ProductKindName = 'credit_pack' | 'subscription';
 
 /**
@@ -6901,6 +8228,8 @@ export type ProductLinkResponse = {
      */
     version: number;
 };
+
+export type ProductName = string;
 
 /**
  * ProductResponse
@@ -6945,6 +8274,8 @@ export type ProductResponse = {
     sortOrder: number;
 };
 
+export type ProductUrl = string;
+
 /**
  * ProductsResponse
  */
@@ -6959,7 +8290,91 @@ export type ProductsResponse = {
     subscriptions: Array<ProductResponse>;
 };
 
+export type ProfileName = string;
+
 export type ProfileNotice = 'email_suppressed' | 'consent_required';
+
+export type PronouncedTerm = string;
+
+/**
+ * Pronunciation
+ */
+export type Pronunciation = {
+    /**
+     * Casesensitive
+     */
+    caseSensitive?: boolean;
+    ipa?: SpokenForm | null;
+    spokenAs?: SpokenForm | null;
+    term: PronouncedTerm;
+    /**
+     * Wholeword
+     */
+    wholeWord?: boolean;
+};
+
+export type PronunciationList = Array<Pronunciation>;
+
+/**
+ * PronunciationPlan
+ */
+export type PronunciationPlan = {
+    dictionary?: DictionaryLocator | null;
+    /**
+     * Entries
+     */
+    entries?: Array<Pronunciation>;
+};
+
+/**
+ * PronunciationPreviewRequest
+ */
+export type PronunciationPreviewRequest = {
+    ipa?: SpokenForm | null;
+    sampleText?: SampleText | null;
+    spokenAs?: SpokenForm | null;
+    term: PronouncedTerm;
+    /**
+     * Voiceid
+     */
+    voiceId: string;
+};
+
+/**
+ * PronunciationPreviewView
+ */
+export type PronunciationPreviewView = {
+    /**
+     * Audiourl
+     */
+    audioUrl: string;
+    /**
+     * Durationms
+     */
+    durationMs: number;
+    /**
+     * Expiresat
+     */
+    expiresAt: string;
+    method: PreviewMethod;
+};
+
+/**
+ * PronunciationSyncView
+ */
+export type PronunciationSyncView = {
+    /**
+     * Provider
+     */
+    provider?: string | null;
+    status: SyncStatus;
+    /**
+     * Syncedat
+     */
+    syncedAt?: string | null;
+};
+
+export type ProviderIdentifier = string;
 
 /**
  * PublicSettingsResponse
@@ -7237,6 +8652,31 @@ export type PublicationView = {
 };
 
 /**
+ * Quote
+ */
+export type Quote = {
+    role?: SpeakerRole | null;
+    speaker: SpeakerName;
+    text: QuoteText;
+};
+
+/**
+ * QuoteFields
+ */
+export type QuoteFields = {
+    /**
+     * Kind
+     */
+    kind: 'quotes';
+    /**
+     * Quotes
+     */
+    quotes: Array<Quote>;
+};
+
+export type QuoteText = string;
+
+/**
  * RatingBucketView
  */
 export type RatingBucketView = {
@@ -7457,6 +8897,17 @@ export type RenderBedView = {
 };
 
 /**
+ * RenderBrand
+ */
+export type RenderBrand = {
+    /**
+     * Credits
+     */
+    credits?: Array<CreditLine>;
+    tokens: BrandTokens;
+};
+
+/**
  * RenderSource
  */
 export type RenderSource = 'testbed' | 'job' | 'mcp';
@@ -7563,6 +9014,7 @@ export type RenditionView = {
      * Burnedinsubtitles
      */
     burnedInSubtitles: boolean;
+    contentCredentials: ContentCredentialsView;
     /**
      * Durationms
      */
@@ -7683,6 +9135,8 @@ export type ReseedView = {
     updated: number;
 };
 
+export type ReservedFontName = string;
+
 /**
  * ResetPasswordRequest
  */
@@ -7765,6 +9219,26 @@ export type RevenueDayTotalsResponse = {
      */
     refundedPaise: number;
 };
+
+/**
+ * ReviewHoldUpdate
+ */
+export type ReviewHoldUpdate = {
+    /**
+     * Value
+     */
+    value: number;
+    version: SettingVersion;
+};
+
+/**
+ * ReviewResolutionRequest
+ */
+export type ReviewResolutionRequest = {
+    notes?: Notes | null;
+};
+
+export type ReviewStatus = 'open' | 'approved' | 'rejected';
 
 /**
  * ReviseRequest
@@ -7905,10 +9379,345 @@ export type RunTrigger = 'ci' | 'nightly' | 'admin';
 
 export type RunTypeName = 'pending_orders' | 'subscriptions' | 'settlement';
 
+export type RuntimeChoice = '1' | '1.1';
+
+/**
+ * SafetyHistoryItem
+ */
+export type SafetyHistoryItem = {
+    check: CheckType;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    decision: Decision;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Reasoncode
+     */
+    reasonCode: string | null;
+    subjectType: MotionileEngineSafetyTypesSubjectType;
+};
+
+/**
+ * SafetyProvidersView
+ */
+export type SafetyProvidersView = {
+    /**
+     * Childsafety
+     */
+    childSafety: string;
+    /**
+     * Childsafetyconfigured
+     */
+    childSafetyConfigured: boolean;
+    /**
+     * Moderation
+     */
+    moderation: string;
+    /**
+     * Moderationmodel
+     */
+    moderationModel: string;
+};
+
+/**
+ * SafetyReviewDetail
+ */
+export type SafetyReviewDetail = {
+    /**
+     * Categoryscores
+     */
+    categoryScores: {
+        [key: string]: number;
+    };
+    check: CheckType;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    decision: Decision;
+    /**
+     * Excerpt
+     *
+     * At most 200 characters of the checked text; never set for restricted reviews
+     */
+    excerpt: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Isrestricted
+     */
+    isRestricted: boolean;
+    /**
+     * Jobid
+     */
+    jobId: string | null;
+    /**
+     * Legalholduntil
+     */
+    legalHoldUntil: string | null;
+    /**
+     * Model
+     */
+    model: string | null;
+    /**
+     * Notes
+     */
+    notes: string | null;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Reasoncode
+     */
+    reasonCode: string | null;
+    /**
+     * Requestid
+     */
+    requestId: string | null;
+    /**
+     * Resolvedat
+     */
+    resolvedAt: string | null;
+    /**
+     * Reviewerid
+     */
+    reviewerId: string | null;
+    status: ReviewStatus;
+    /**
+     * Subjectid
+     */
+    subjectId: string | null;
+    subjectType: MotionileEngineSafetyTypesSubjectType;
+    /**
+     * Topcategory
+     */
+    topCategory: string | null;
+    user: SafetyUserView | null;
+    /**
+     * Userid
+     */
+    userId: string | null;
+};
+
+/**
+ * SafetyReviewPage
+ */
+export type SafetyReviewPage = {
+    /**
+     * Items
+     */
+    items: Array<SafetyReviewSummary>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * SafetyReviewSummary
+ */
+export type SafetyReviewSummary = {
+    check: CheckType;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    decision: Decision;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Isrestricted
+     */
+    isRestricted: boolean;
+    /**
+     * Jobid
+     */
+    jobId: string | null;
+    /**
+     * Reasoncode
+     */
+    reasonCode: string | null;
+    /**
+     * Resolvedat
+     */
+    resolvedAt: string | null;
+    status: ReviewStatus;
+    /**
+     * Subjectid
+     */
+    subjectId: string | null;
+    subjectType: MotionileEngineSafetyTypesSubjectType;
+    /**
+     * Topcategory
+     */
+    topCategory: string | null;
+    /**
+     * Userid
+     */
+    userId: string | null;
+};
+
+/**
+ * SafetySettingVersions
+ */
+export type SafetySettingVersions = {
+    /**
+     * Failclosed
+     */
+    failClosed: number;
+    /**
+     * Injectionmodel
+     */
+    injectionModel: number;
+    /**
+     * Injectionthresholdmilli
+     */
+    injectionThresholdMilli: number;
+    /**
+     * Reviewholdhours
+     */
+    reviewHoldHours: number;
+    /**
+     * Thresholds
+     */
+    thresholds: number;
+};
+
+/**
+ * SafetySettingsUpdate
+ */
+export type SafetySettingsUpdate = {
+    failClosed?: FailClosedUpdate | null;
+    injectionModel?: InjectionModelUpdate | null;
+    injectionThresholdMilli?: InjectionThresholdUpdate | null;
+    reviewHoldHours?: ReviewHoldUpdate | null;
+    thresholds?: ThresholdsUpdate | null;
+};
+
+/**
+ * SafetySettingsView
+ */
+export type SafetySettingsView = {
+    failClosed: FailClosedView;
+    injectionModel: InjectionModelId;
+    /**
+     * Injectionthresholdmilli
+     */
+    injectionThresholdMilli: number;
+    /**
+     * Lockedchecks
+     *
+     * Checks that always fail closed in this environment
+     */
+    lockedChecks: Array<CheckType>;
+    providers: SafetyProvidersView;
+    /**
+     * Reviewholdhours
+     */
+    reviewHoldHours: number;
+    thresholds: ModerationThresholdsOutput;
+    versions: SafetySettingVersions;
+};
+
+/**
+ * SafetyStatistics
+ */
+export type SafetyStatistics = {
+    /**
+     * Categories
+     */
+    categories: Array<CategoryDecisionCount>;
+    /**
+     * Checks
+     */
+    checks: Array<CheckDecisionCount>;
+    /**
+     * Openreviews
+     */
+    openReviews: number;
+    /**
+     * Since
+     */
+    since: string;
+    /**
+     * Unavailable
+     */
+    unavailable: number;
+    /**
+     * Until
+     */
+    until: string;
+};
+
+/**
+ * SafetyUserView
+ */
+export type SafetyUserView = {
+    /**
+     * Flaggedlast90Days
+     */
+    flaggedLast90Days: number;
+    /**
+     * History
+     */
+    history: Array<SafetyHistoryItem>;
+    /**
+     * Id
+     */
+    id: string;
+};
+
+export type SampleText = string;
+
 /**
  * ScanStatus
  */
 export type ScanStatus = 'pending' | 'passed' | 'flagged';
+
+export type SceneAssetKind = 'image' | 'sequence';
+
+/**
+ * SceneAssetRef
+ */
+export type SceneAssetRef = {
+    altText: AltText;
+    /**
+     * Assetid
+     */
+    assetId: string;
+    /**
+     * Durationms
+     */
+    durationMs?: number | null;
+    /**
+     * Fps
+     */
+    fps?: number | null;
+    /**
+     * Framecount
+     */
+    frameCount?: number | null;
+    kind: SceneAssetKind;
+    role: MediaRole;
+    /**
+     * Variants
+     */
+    variants?: {
+        [key in AspectName]?: string;
+    };
+};
 
 /**
  * SceneCitationsView
@@ -7925,6 +9734,163 @@ export type SceneCitationsView = {
 };
 
 export type SceneIdentifier = string;
+
+/**
+ * SceneMediaCredit
+ */
+export type SceneMediaCredit = {
+    /**
+     * Attribution
+     */
+    attribution?: string | null;
+    /**
+     * Authorname
+     */
+    authorName?: string | null;
+    /**
+     * Authorurl
+     */
+    authorUrl?: string | null;
+    /**
+     * Licensename
+     */
+    licenseName?: string | null;
+    /**
+     * Licenseurl
+     */
+    licenseUrl?: string | null;
+    /**
+     * Pageurl
+     */
+    pageUrl?: string | null;
+    /**
+     * Provider
+     */
+    provider?: string | null;
+    source: SceneMediaSource;
+};
+
+export type SceneMediaSource = 'generated' | 'stock' | 'user_upload';
+
+export type SceneMediaStatus = 'pending' | 'ready' | 'fallback' | 'removed';
+
+/**
+ * SceneMediaView
+ */
+export type SceneMediaView = {
+    /**
+     * Aigenerated
+     */
+    aiGenerated?: boolean;
+    /**
+     * Assetid
+     */
+    assetId?: string | null;
+    credit?: SceneMediaCredit | null;
+    /**
+     * Failurecode
+     */
+    failureCode?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    kind?: SceneAssetKind | null;
+    /**
+     * Position
+     */
+    position: number;
+    /**
+     * Previewurl
+     */
+    previewUrl?: string | null;
+    /**
+     * Requestid
+     */
+    requestId: string;
+    role: MediaRole;
+    /**
+     * Sceneid
+     */
+    sceneId: string;
+    source?: SceneMediaSource | null;
+    status: SceneMediaStatus;
+};
+
+/**
+ * SceneUploadView
+ */
+export type SceneUploadView = {
+    /**
+     * Assetid
+     *
+     * Use as mediaRequests[].selection.assetId with kind upload
+     */
+    assetId: string;
+    /**
+     * Height
+     */
+    height: number;
+    kind: SceneAssetKind;
+    /**
+     * Previewurl
+     */
+    previewUrl: string;
+    /**
+     * Variants
+     */
+    variants: {
+        [key in AspectName]?: string;
+    };
+    /**
+     * Width
+     */
+    width: number;
+};
+
+/**
+ * SceneV3
+ */
+export type SceneV3 = {
+    /**
+     * Citations
+     */
+    citations?: Array<string>;
+    goal: Line;
+    id: SceneIdentifier;
+    /**
+     * Keyterms
+     */
+    keyTerms?: Array<KeyTerm>;
+    /**
+     * Layoutnotes
+     */
+    layoutNotes: {
+        [key in AspectName]?: LayoutNote;
+    };
+    /**
+     * Mediarequests
+     */
+    mediaRequests?: Array<MediaRequest>;
+    narration: Narration;
+    /**
+     * Onscreentext
+     */
+    onScreenText?: Array<OnScreenText>;
+    /**
+     * Position
+     */
+    position: number;
+    /**
+     * Targetdurationms
+     */
+    targetDurationMs: number;
+    visualBrief: VisualBrief;
+    /**
+     * Visualskills
+     */
+    visualSkills?: Array<SlugOutput>;
+};
 
 export type ScopeList = Array<ScopeName>;
 
@@ -8169,6 +10135,8 @@ export type SettingUpdateRequest = {
 
 export type SettingValue = boolean | number | string | Array<string>;
 
+export type SettingVersion = number;
+
 /**
  * ShareBlockView
  */
@@ -8279,6 +10247,7 @@ export type ShareSubjectView = {
  * SharedVideoView
  */
 export type SharedVideoView = {
+    aiDisclosure: AiDisclosure | null;
     /**
      * Allowindexing
      */
@@ -8296,6 +10265,7 @@ export type SharedVideoView = {
      * Language
      */
     language: string | null;
+    mediaCredits: MediaCreditList;
     /**
      * Musicattribution
      */
@@ -8386,6 +10356,10 @@ export type SkillDraft = {
      */
     files?: Array<DraftFile>;
     /**
+     * Formatbase
+     */
+    formatBase?: string | null;
+    /**
      * Keepfiles
      */
     keepFiles?: Array<FilePath>;
@@ -8407,7 +10381,7 @@ export type SkillDraft = {
 /**
  * SkillLayer
  */
-export type SkillLayer = 'style' | 'visual' | 'domain';
+export type SkillLayer = 'style' | 'visual' | 'domain' | 'format';
 
 /**
  * SkillListView
@@ -8527,6 +10501,8 @@ export type SlugOutput = string;
 
 export type SourceIdList = Array<string>;
 
+export type SourceNote = string;
+
 /**
  * SourcePage
  */
@@ -8633,6 +10609,10 @@ export type SourceView = {
     uri: string | null;
 };
 
+export type SpeakerName = string;
+
+export type SpeakerRole = string;
+
 /**
  * SpecMetadata
  */
@@ -8650,6 +10630,8 @@ export type SpecMetadata = {
      */
     verifiedOn: string;
 };
+
+export type SpokenForm = string;
 
 export type Stage = string;
 
@@ -8699,6 +10681,104 @@ export type StatisticsView = {
      */
     totalTargets: number;
 };
+
+export type StockId = string;
+
+/**
+ * StockItemView
+ */
+export type StockItemView = {
+    /**
+     * Attribution
+     */
+    attribution: string;
+    /**
+     * Authorname
+     */
+    authorName: string;
+    /**
+     * Authorurl
+     */
+    authorUrl: string;
+    /**
+     * Durationms
+     */
+    durationMs?: number | null;
+    /**
+     * Height
+     */
+    height: number;
+    kind: StockKind;
+    /**
+     * Licensename
+     */
+    licenseName: string;
+    /**
+     * Licenseurl
+     */
+    licenseUrl: string;
+    /**
+     * Pageurl
+     */
+    pageUrl: string;
+    /**
+     * Previewurl
+     *
+     * Provider preview for display in search results only; never stored
+     */
+    previewUrl: string;
+    provider: StockProviderName;
+    /**
+     * Stockid
+     */
+    stockId: string;
+    /**
+     * Width
+     */
+    width: number;
+};
+
+export type StockKind = 'photo' | 'video';
+
+export type StockOrientationParam = 'landscape' | 'portrait' | 'square';
+
+export type StockProviderName = 'pexels' | 'pixabay';
+
+/**
+ * StockResolveRequest
+ */
+export type StockResolveRequest = {
+    kind?: StockKind;
+    provider: StockProviderName;
+    stockId: StockId;
+};
+
+/**
+ * StockResolveResponse
+ */
+export type StockResolveResponse = {
+    /**
+     * Attributionlinks
+     */
+    attributionLinks: Array<AttributionLinkView>;
+    item: StockItemView;
+};
+
+/**
+ * StockSearchResult
+ */
+export type StockSearchResult = {
+    /**
+     * Attributionlinks
+     */
+    attributionLinks: Array<AttributionLinkView>;
+    /**
+     * Items
+     */
+    items: Array<StockItemView>;
+};
+
+export type StockSearchText = string;
 
 /**
  * Storyboard
@@ -8760,7 +10840,7 @@ export type StoryboardIssue = {
 /**
  * StoryboardIssueCode
  */
-export type StoryboardIssueCode = 'scene_count' | 'total_duration' | 'speaking_rate_low' | 'speaking_rate_high' | 'on_screen_text_length' | 'aspects_mismatch' | 'layout_notes_missing' | 'language_mismatch' | 'style_mismatch' | 'citation_unknown' | 'source_overlap';
+export type StoryboardIssueCode = 'scene_count' | 'total_duration' | 'speaking_rate_low' | 'speaking_rate_high' | 'on_screen_text_length' | 'aspects_mismatch' | 'layout_notes_missing' | 'language_mismatch' | 'style_mismatch' | 'citation_unknown' | 'source_overlap' | 'video_type_mismatch' | 'storyboard_version' | 'hook_too_late' | 'cta_count' | 'cta_position' | 'steps_unnumbered' | 'duration_preset' | 'claim_unsupported' | 'claim_source_unknown' | 'claim_missing' | 'quote_unsupported' | 'media_requests_limit' | 'banned_word' | 'content_policy';
 
 /**
  * StoryboardLimitsView
@@ -8836,12 +10916,55 @@ export type StoryboardScene = {
     visualSkills?: Array<SlugOutput>;
 };
 
+export type StoryboardSummary = string;
+
+export type StoryboardTitle = string;
+
 /**
  * StoryboardUpdateRequest
  */
 export type StoryboardUpdateRequest = {
-    content: Storyboard;
+    /**
+     * Content
+     */
+    content: Storyboard | StoryboardV3;
     expectedVersion: StoryboardVersion;
+};
+
+/**
+ * StoryboardV3
+ */
+export type StoryboardV3 = {
+    /**
+     * Aspects
+     */
+    aspects: Array<AspectName>;
+    audienceLevel: AudienceLevel;
+    /**
+     * Brandprofileid
+     */
+    brandProfileId?: string | null;
+    /**
+     * Claims
+     */
+    claims?: Array<Claim>;
+    language: LanguageCode;
+    /**
+     * Scenes
+     */
+    scenes: Array<SceneV3>;
+    styleSkill: SlugOutput;
+    summary: StoryboardSummary;
+    /**
+     * Targetdurationms
+     */
+    targetDurationMs: number;
+    title: StoryboardTitle;
+    /**
+     * Version
+     */
+    version: 3;
+    videoType: SlugOutput;
 };
 
 export type StoryboardVersion = number;
@@ -8854,7 +10977,10 @@ export type StoryboardView = {
      * Approved
      */
     approved: boolean;
-    content: Storyboard;
+    /**
+     * Content
+     */
+    content: Storyboard | StoryboardV3;
     /**
      * Issues
      */
@@ -8929,7 +11055,10 @@ export type SubcategoryDetailResponse = {
 
 export type Subject = string;
 
-export type SubjectType = 'share_link' | 'voice' | 'account';
+/**
+ * SubjectType
+ */
+export type SubjectTypeInput = 'query' | 'revision_instruction' | 'storyboard_edit' | 'storyboard' | 'narration' | 'on_screen_text' | 'caption' | 'article' | 'memory' | 'skill' | 'knowledge_chunk' | 'web_result' | 'mcp_input' | 'contact_message' | 'content_report' | 'publish_caption' | 'generation_prompt' | 'stock_query' | 'brand_text' | 'pronunciation' | 'image_generated' | 'image_stock' | 'clip_frame' | 'avatar' | 'logo' | 'skill_file' | 'scene_image' | 'knowledge_document' | 'voice_sample' | 'consent_recording' | 'music_track' | 'render_upload';
 
 /**
  * SubscriptionAnalyticsResponse
@@ -9123,6 +11252,22 @@ export type SuppressionView = {
 };
 
 /**
+ * SwatchView
+ */
+export type SwatchView = {
+    /**
+     * Color
+     */
+    color: string;
+    /**
+     * Share
+     */
+    share: number;
+};
+
+export type SyncStatus = 'none' | 'pending' | 'synced' | 'failed';
+
+/**
  * SystemSkillView
  */
 export type SystemSkillView = {
@@ -9160,6 +11305,29 @@ export type TagCountView = {
 };
 
 export type TargetCaption = string;
+
+/**
+ * TargetDisclosureView
+ */
+export type TargetDisclosureView = {
+    /**
+     * Applied
+     */
+    applied: boolean;
+    /**
+     * Field
+     */
+    field?: string | null;
+    /**
+     * Locked
+     */
+    locked: boolean;
+    method?: DisclosureMethod | null;
+    /**
+     * Required
+     */
+    required: boolean;
+};
 
 /**
  * TargetEstimateView
@@ -9207,7 +11375,7 @@ export type TargetInput = {
     /**
      * Hashtags
      */
-    hashtags?: Array<Hashtag>;
+    hashtags?: Array<MotionileModulesPublishingPublicationSchemasHashtag>;
     settings?: TargetSettings;
     title?: TargetTitle | null;
 };
@@ -9297,6 +11465,7 @@ export type TargetView = {
      * Dependson
      */
     dependsOn: Array<string>;
+    disclosure: TargetDisclosureView;
     errorClass?: ErrorClass | null;
     /**
      * Externalpostid
@@ -9399,6 +11568,22 @@ export type TemplateView = {
 };
 
 /**
+ * ThresholdPair
+ */
+export type ThresholdPair = {
+    block: Milli;
+    review: Milli;
+};
+
+/**
+ * ThresholdsUpdate
+ */
+export type ThresholdsUpdate = {
+    value: ModerationThresholdsInput;
+    version: SettingVersion;
+};
+
+/**
  * TikTokCreatorView
  */
 export type TikTokCreatorView = {
@@ -9467,6 +11652,10 @@ export type TokenResponse = {
 };
 
 export type Tone = string;
+
+export type ToneNotes = string;
+
+export type TonePreset = 'friendly' | 'professional' | 'playful' | 'bold' | 'calm' | 'authoritative' | 'custom';
 
 /**
  * TopicDetailResponse
@@ -10093,6 +12282,12 @@ export type UserSkillVersionDetailView = {
      */
     files: Array<FileView>;
     /**
+     * Formatbase
+     *
+     * The built-in format slug a format skill extends; null for other layers
+     */
+    formatBase: string | null;
+    /**
      * Iscurrent
      */
     isCurrent: boolean;
@@ -10607,6 +12802,27 @@ export type WalletResponse = {
     reserved: number;
 };
 
+/**
+ * Watermark
+ */
+export type Watermark = {
+    /**
+     * Enabled
+     */
+    enabled?: boolean;
+    /**
+     * Opacitypercent
+     */
+    opacityPercent?: number;
+    position?: WatermarkPosition;
+    /**
+     * Scalepercent
+     */
+    scalePercent?: number;
+};
+
+export type WatermarkPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
 export type WebSearchDefault = 'auto' | 'on' | 'off';
 
 export type WebSearchMode = 'auto' | 'on' | 'off';
@@ -10652,7 +12868,14 @@ export type WebhookReprocessResponse = {
 
 export type WebhookStatusName = 'received' | 'processing' | 'processed' | 'failed' | 'ignored';
 
-export type MotionileEngineAiJobOptionsSlug = string;
+export type MotionileEngineAiOptionTypesSlug = string;
+
+export type MotionileEngineBrandTypesHashtag = string;
+
+/**
+ * SubjectType
+ */
+export type MotionileEngineSafetyTypesSubjectType = 'query' | 'revision_instruction' | 'storyboard_edit' | 'storyboard' | 'narration' | 'on_screen_text' | 'caption' | 'article' | 'memory' | 'skill' | 'knowledge_chunk' | 'web_result' | 'mcp_input' | 'contact_message' | 'content_report' | 'publish_caption' | 'generation_prompt' | 'stock_query' | 'brand_text' | 'pronunciation' | 'image_generated' | 'image_stock' | 'clip_frame' | 'avatar' | 'logo' | 'skill_file' | 'scene_image' | 'knowledge_document' | 'voice_sample' | 'consent_recording' | 'music_track' | 'render_upload';
 
 export type MotionileModulesGenerationSchemasInstructions = string;
 
@@ -10692,9 +12915,13 @@ export type MotionileModulesGenerationSchemasValidationIssueView = {
 
 export type MotionileModulesKnowledgeSchemasSourceUrl = string;
 
+export type MotionileModulesModerationDomainSubjectType = 'share_link' | 'voice' | 'account';
+
 export type MotionileModulesModerationSchemasSlug = string;
 
 export type MotionileModulesPublishingCaptionsSchemasInstructions = string;
+
+export type MotionileModulesPublishingPublicationSchemasHashtag = string;
 
 /**
  * ValidationIssueView
@@ -10725,6 +12952,12 @@ export type ArticleBodyWritable = {
 } | null;
 
 export type AspectChoiceWritable = Array<AspectName>;
+
+export type BannedWordListWritable = Array<BannedWord>;
+
+export type HashtagInputWritable = MotionileEngineBrandTypesHashtag;
+
+export type HashtagListWritable = Array<MotionileEngineBrandTypesHashtag>;
 
 /**
  * LoginRequest
@@ -13305,6 +15538,163 @@ export type AdminBillingReprocessWebhookEventResponses = {
 
 export type AdminBillingReprocessWebhookEventResponse = AdminBillingReprocessWebhookEventResponses[keyof AdminBillingReprocessWebhookEventResponses];
 
+export type AdminBrandListFontLibraryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/brand/fonts';
+};
+
+export type AdminBrandListFontLibraryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminBrandListFontLibraryError = AdminBrandListFontLibraryErrors[keyof AdminBrandListFontLibraryErrors];
+
+export type AdminBrandListFontLibraryResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminBrandFontList;
+};
+
+export type AdminBrandListFontLibraryResponse = AdminBrandListFontLibraryResponses[keyof AdminBrandListFontLibraryResponses];
+
+export type AdminBrandGetFontLibraryEntryData = {
+    body?: never;
+    path: {
+        /**
+         * Key
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/v1/admin/brand/fonts/{key}';
+};
+
+export type AdminBrandGetFontLibraryEntryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminBrandGetFontLibraryEntryError = AdminBrandGetFontLibraryEntryErrors[keyof AdminBrandGetFontLibraryEntryErrors];
+
+export type AdminBrandGetFontLibraryEntryResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminBrandFontView;
+};
+
+export type AdminBrandGetFontLibraryEntryResponse = AdminBrandGetFontLibraryEntryResponses[keyof AdminBrandGetFontLibraryEntryResponses];
+
+export type AdminBrandUpdateFontLibraryEntryData = {
+    body: BrandFontUpdateRequest;
+    path: {
+        /**
+         * Key
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/v1/admin/brand/fonts/{key}';
+};
+
+export type AdminBrandUpdateFontLibraryEntryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminBrandUpdateFontLibraryEntryError = AdminBrandUpdateFontLibraryEntryErrors[keyof AdminBrandUpdateFontLibraryEntryErrors];
+
+export type AdminBrandUpdateFontLibraryEntryResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminBrandFontView;
+};
+
+export type AdminBrandUpdateFontLibraryEntryResponse = AdminBrandUpdateFontLibraryEntryResponses[keyof AdminBrandUpdateFontLibraryEntryResponses];
+
 export type AdminCatalogCreateCategoryData = {
     body: CategoryWriteRequest;
     path?: never;
@@ -14323,6 +16713,56 @@ export type AdminJobsGetAdminJobResponses = {
 };
 
 export type AdminJobsGetAdminJobResponse = AdminJobsGetAdminJobResponses[keyof AdminJobsGetAdminJobResponses];
+
+export type AdminMediaGetMediaUsageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Days
+         */
+        days?: number;
+    };
+    url: '/v1/admin/media/usage';
+};
+
+export type AdminMediaGetMediaUsageErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminMediaGetMediaUsageError = AdminMediaGetMediaUsageErrors[keyof AdminMediaGetMediaUsageErrors];
+
+export type AdminMediaGetMediaUsageResponses = {
+    /**
+     * Successful Response
+     */
+    200: MediaUsageView;
+};
+
+export type AdminMediaGetMediaUsageResponse = AdminMediaGetMediaUsageResponses[keyof AdminMediaGetMediaUsageResponses];
 
 export type AdminModerationListReportsData = {
     body?: never;
@@ -16587,6 +19027,392 @@ export type AdminRolesUpdateRoleResponses = {
 };
 
 export type AdminRolesUpdateRoleResponse = AdminRolesUpdateRoleResponses[keyof AdminRolesUpdateRoleResponses];
+
+export type AdminSafetyListSafetyReviewsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Status
+         */
+        status?: ReviewStatus | null;
+        /**
+         * Check
+         */
+        check?: CheckType | null;
+        /**
+         * Subjecttype
+         */
+        subjectType?: SubjectTypeInput | null;
+    };
+    url: '/v1/admin/safety/reviews';
+};
+
+export type AdminSafetyListSafetyReviewsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSafetyListSafetyReviewsError = AdminSafetyListSafetyReviewsErrors[keyof AdminSafetyListSafetyReviewsErrors];
+
+export type AdminSafetyListSafetyReviewsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SafetyReviewPage;
+};
+
+export type AdminSafetyListSafetyReviewsResponse = AdminSafetyListSafetyReviewsResponses[keyof AdminSafetyListSafetyReviewsResponses];
+
+export type AdminSafetyGetSafetyReviewData = {
+    body?: never;
+    path: {
+        /**
+         * Review Id
+         */
+        review_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/safety/reviews/{review_id}';
+};
+
+export type AdminSafetyGetSafetyReviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSafetyGetSafetyReviewError = AdminSafetyGetSafetyReviewErrors[keyof AdminSafetyGetSafetyReviewErrors];
+
+export type AdminSafetyGetSafetyReviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: SafetyReviewDetail;
+};
+
+export type AdminSafetyGetSafetyReviewResponse = AdminSafetyGetSafetyReviewResponses[keyof AdminSafetyGetSafetyReviewResponses];
+
+export type AdminSafetyApproveSafetyReviewData = {
+    /**
+     * Body
+     */
+    body?: ReviewResolutionRequest | null;
+    path: {
+        /**
+         * Review Id
+         */
+        review_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/safety/reviews/{review_id}/approve';
+};
+
+export type AdminSafetyApproveSafetyReviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSafetyApproveSafetyReviewError = AdminSafetyApproveSafetyReviewErrors[keyof AdminSafetyApproveSafetyReviewErrors];
+
+export type AdminSafetyApproveSafetyReviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: SafetyReviewDetail;
+};
+
+export type AdminSafetyApproveSafetyReviewResponse = AdminSafetyApproveSafetyReviewResponses[keyof AdminSafetyApproveSafetyReviewResponses];
+
+export type AdminSafetyRejectSafetyReviewData = {
+    /**
+     * Body
+     */
+    body?: ReviewResolutionRequest | null;
+    path: {
+        /**
+         * Review Id
+         */
+        review_id: string;
+    };
+    query?: never;
+    url: '/v1/admin/safety/reviews/{review_id}/reject';
+};
+
+export type AdminSafetyRejectSafetyReviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSafetyRejectSafetyReviewError = AdminSafetyRejectSafetyReviewErrors[keyof AdminSafetyRejectSafetyReviewErrors];
+
+export type AdminSafetyRejectSafetyReviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: SafetyReviewDetail;
+};
+
+export type AdminSafetyRejectSafetyReviewResponse = AdminSafetyRejectSafetyReviewResponses[keyof AdminSafetyRejectSafetyReviewResponses];
+
+export type AdminSafetyGetSafetySettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/safety/settings';
+};
+
+export type AdminSafetyGetSafetySettingsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSafetyGetSafetySettingsError = AdminSafetyGetSafetySettingsErrors[keyof AdminSafetyGetSafetySettingsErrors];
+
+export type AdminSafetyGetSafetySettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SafetySettingsView;
+};
+
+export type AdminSafetyGetSafetySettingsResponse = AdminSafetyGetSafetySettingsResponses[keyof AdminSafetyGetSafetySettingsResponses];
+
+export type AdminSafetyUpdateSafetySettingsData = {
+    body: SafetySettingsUpdate;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/safety/settings';
+};
+
+export type AdminSafetyUpdateSafetySettingsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSafetyUpdateSafetySettingsError = AdminSafetyUpdateSafetySettingsErrors[keyof AdminSafetyUpdateSafetySettingsErrors];
+
+export type AdminSafetyUpdateSafetySettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SafetySettingsView;
+};
+
+export type AdminSafetyUpdateSafetySettingsResponse = AdminSafetyUpdateSafetySettingsResponses[keyof AdminSafetyUpdateSafetySettingsResponses];
+
+export type AdminSafetyGetSafetyStatisticsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Days
+         */
+        days?: number;
+    };
+    url: '/v1/admin/safety/statistics';
+};
+
+export type AdminSafetyGetSafetyStatisticsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminSafetyGetSafetyStatisticsError = AdminSafetyGetSafetyStatisticsErrors[keyof AdminSafetyGetSafetyStatisticsErrors];
+
+export type AdminSafetyGetSafetyStatisticsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SafetyStatistics;
+};
+
+export type AdminSafetyGetSafetyStatisticsResponse = AdminSafetyGetSafetyStatisticsResponses[keyof AdminSafetyGetSafetyStatisticsResponses];
 
 export type PlatformListSettingsData = {
     body?: never;
@@ -19952,6 +22778,582 @@ export type BillingVerifySubscriptionResponses = {
 
 export type BillingVerifySubscriptionResponse = BillingVerifySubscriptionResponses[keyof BillingVerifySubscriptionResponses];
 
+export type BrandListBrandProfilesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/v1/brand-profiles';
+};
+
+export type BrandListBrandProfilesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandListBrandProfilesError = BrandListBrandProfilesErrors[keyof BrandListBrandProfilesErrors];
+
+export type BrandListBrandProfilesResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandProfilePage;
+};
+
+export type BrandListBrandProfilesResponse = BrandListBrandProfilesResponses[keyof BrandListBrandProfilesResponses];
+
+export type BrandCreateBrandProfileData = {
+    body: BrandProfileCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/brand-profiles';
+};
+
+export type BrandCreateBrandProfileErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandCreateBrandProfileError = BrandCreateBrandProfileErrors[keyof BrandCreateBrandProfileErrors];
+
+export type BrandCreateBrandProfileResponses = {
+    /**
+     * Successful Response
+     */
+    201: BrandProfileView;
+};
+
+export type BrandCreateBrandProfileResponse = BrandCreateBrandProfileResponses[keyof BrandCreateBrandProfileResponses];
+
+export type BrandCheckBrandPaletteData = {
+    body: PaletteCheckRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/brand-profiles/palette-check';
+};
+
+export type BrandCheckBrandPaletteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandCheckBrandPaletteError = BrandCheckBrandPaletteErrors[keyof BrandCheckBrandPaletteErrors];
+
+export type BrandCheckBrandPaletteResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContrastReportView;
+};
+
+export type BrandCheckBrandPaletteResponse = BrandCheckBrandPaletteResponses[keyof BrandCheckBrandPaletteResponses];
+
+export type BrandPreviewBrandPronunciationData = {
+    body: PronunciationPreviewRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/brand-profiles/pronunciations/preview';
+};
+
+export type BrandPreviewBrandPronunciationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandPreviewBrandPronunciationError = BrandPreviewBrandPronunciationErrors[keyof BrandPreviewBrandPronunciationErrors];
+
+export type BrandPreviewBrandPronunciationResponses = {
+    /**
+     * Successful Response
+     */
+    200: PronunciationPreviewView;
+};
+
+export type BrandPreviewBrandPronunciationResponse = BrandPreviewBrandPronunciationResponses[keyof BrandPreviewBrandPronunciationResponses];
+
+export type BrandDeleteBrandProfileData = {
+    body?: never;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/v1/brand-profiles/{profile_id}';
+};
+
+export type BrandDeleteBrandProfileErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandDeleteBrandProfileError = BrandDeleteBrandProfileErrors[keyof BrandDeleteBrandProfileErrors];
+
+export type BrandDeleteBrandProfileResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type BrandDeleteBrandProfileResponse = BrandDeleteBrandProfileResponses[keyof BrandDeleteBrandProfileResponses];
+
+export type BrandGetBrandProfileData = {
+    body?: never;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/v1/brand-profiles/{profile_id}';
+};
+
+export type BrandGetBrandProfileErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandGetBrandProfileError = BrandGetBrandProfileErrors[keyof BrandGetBrandProfileErrors];
+
+export type BrandGetBrandProfileResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandProfileView;
+};
+
+export type BrandGetBrandProfileResponse = BrandGetBrandProfileResponses[keyof BrandGetBrandProfileResponses];
+
+export type BrandUpdateBrandProfileData = {
+    body: BrandProfileUpdateRequest;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/v1/brand-profiles/{profile_id}';
+};
+
+export type BrandUpdateBrandProfileErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandUpdateBrandProfileError = BrandUpdateBrandProfileErrors[keyof BrandUpdateBrandProfileErrors];
+
+export type BrandUpdateBrandProfileResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandProfileView;
+};
+
+export type BrandUpdateBrandProfileResponse = BrandUpdateBrandProfileResponses[keyof BrandUpdateBrandProfileResponses];
+
+export type BrandSetDefaultBrandProfileData = {
+    body?: never;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/v1/brand-profiles/{profile_id}/default';
+};
+
+export type BrandSetDefaultBrandProfileErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandSetDefaultBrandProfileError = BrandSetDefaultBrandProfileErrors[keyof BrandSetDefaultBrandProfileErrors];
+
+export type BrandSetDefaultBrandProfileResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandProfileView;
+};
+
+export type BrandSetDefaultBrandProfileResponse = BrandSetDefaultBrandProfileResponses[keyof BrandSetDefaultBrandProfileResponses];
+
+export type BrandDeleteBrandLogoData = {
+    body?: never;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/v1/brand-profiles/{profile_id}/logo';
+};
+
+export type BrandDeleteBrandLogoErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandDeleteBrandLogoError = BrandDeleteBrandLogoErrors[keyof BrandDeleteBrandLogoErrors];
+
+export type BrandDeleteBrandLogoResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandProfileView;
+};
+
+export type BrandDeleteBrandLogoResponse = BrandDeleteBrandLogoResponses[keyof BrandDeleteBrandLogoResponses];
+
+export type BrandUploadBrandLogoData = {
+    body: BodyBrandUploadBrandLogo;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/v1/brand-profiles/{profile_id}/logo';
+};
+
+export type BrandUploadBrandLogoErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandUploadBrandLogoError = BrandUploadBrandLogoErrors[keyof BrandUploadBrandLogoErrors];
+
+export type BrandUploadBrandLogoResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandProfileView;
+};
+
+export type BrandUploadBrandLogoResponse = BrandUploadBrandLogoResponses[keyof BrandUploadBrandLogoResponses];
+
+export type BrandSuggestBrandPaletteData = {
+    body?: never;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/v1/brand-profiles/{profile_id}/palette-suggestion';
+};
+
+export type BrandSuggestBrandPaletteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandSuggestBrandPaletteError = BrandSuggestBrandPaletteErrors[keyof BrandSuggestBrandPaletteErrors];
+
+export type BrandSuggestBrandPaletteResponses = {
+    /**
+     * Successful Response
+     */
+    200: PaletteSuggestionView;
+};
+
+export type BrandSuggestBrandPaletteResponse = BrandSuggestBrandPaletteResponses[keyof BrandSuggestBrandPaletteResponses];
+
+export type BrandListBrandFontsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/brand/fonts';
+};
+
+export type BrandListBrandFontsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandListBrandFontsError = BrandListBrandFontsErrors[keyof BrandListBrandFontsErrors];
+
+export type BrandListBrandFontsResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandFontList;
+};
+
+export type BrandListBrandFontsResponse = BrandListBrandFontsResponses[keyof BrandListBrandFontsResponses];
+
 export type CatalogCatalogCategoryData = {
     body?: never;
     path: {
@@ -20541,6 +23943,39 @@ export type PlatformEvaluatedFlagsResponses = {
 };
 
 export type PlatformEvaluatedFlagsResponse = PlatformEvaluatedFlagsResponses[keyof PlatformEvaluatedFlagsResponses];
+
+export type FormatsListFormatsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/formats';
+};
+
+export type FormatsListFormatsErrors = {
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type FormatsListFormatsError = FormatsListFormatsErrors[keyof FormatsListFormatsErrors];
+
+export type FormatsListFormatsResponses = {
+    /**
+     * Successful Response
+     */
+    200: FormatListView;
+};
+
+export type FormatsListFormatsResponse = FormatsListFormatsResponses[keyof FormatsListFormatsResponses];
 
 export type IntegrationsListApiKeysData = {
     body?: never;
@@ -21392,6 +24827,56 @@ export type JobsSubmitFeedbackResponses = {
 };
 
 export type JobsSubmitFeedbackResponse = JobsSubmitFeedbackResponses[keyof JobsSubmitFeedbackResponses];
+
+export type MediaListJobMediaData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/v1/jobs/{job_id}/media';
+};
+
+export type MediaListJobMediaErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type MediaListJobMediaError = MediaListJobMediaErrors[keyof MediaListJobMediaErrors];
+
+export type MediaListJobMediaResponses = {
+    /**
+     * Successful Response
+     */
+    200: JobMediaView;
+};
+
+export type MediaListJobMediaResponse = MediaListJobMediaResponses[keyof MediaListJobMediaResponses];
 
 export type JobsReviseJobData = {
     body: ReviseRequest;
@@ -22310,6 +25795,51 @@ export type McpConfirmationsDeclineMcpActionResponses = {
 
 export type McpConfirmationsDeclineMcpActionResponse = McpConfirmationsDeclineMcpActionResponses[keyof McpConfirmationsDeclineMcpActionResponses];
 
+export type MediaUploadSceneImageData = {
+    body: BodyMediaUploadSceneImage;
+    path?: never;
+    query?: never;
+    url: '/v1/media/scene-uploads';
+};
+
+export type MediaUploadSceneImageErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type MediaUploadSceneImageError = MediaUploadSceneImageErrors[keyof MediaUploadSceneImageErrors];
+
+export type MediaUploadSceneImageResponses = {
+    /**
+     * Successful Response
+     */
+    201: SceneUploadView;
+};
+
+export type MediaUploadSceneImageResponse = MediaUploadSceneImageResponses[keyof MediaUploadSceneImageResponses];
+
 export type MediaGetSessionData = {
     body?: never;
     path?: never;
@@ -22346,6 +25876,100 @@ export type MediaGetSessionResponses = {
 };
 
 export type MediaGetSessionResponse = MediaGetSessionResponses[keyof MediaGetSessionResponses];
+
+export type MediaResolveStockMediaData = {
+    body: StockResolveRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/media/stock/resolve';
+};
+
+export type MediaResolveStockMediaErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type MediaResolveStockMediaError = MediaResolveStockMediaErrors[keyof MediaResolveStockMediaErrors];
+
+export type MediaResolveStockMediaResponses = {
+    /**
+     * Successful Response
+     */
+    200: StockResolveResponse;
+};
+
+export type MediaResolveStockMediaResponse = MediaResolveStockMediaResponses[keyof MediaResolveStockMediaResponses];
+
+export type MediaSearchStockMediaData = {
+    body?: never;
+    path?: never;
+    query: {
+        q: StockSearchText;
+        kind?: StockKind;
+        orientation?: StockOrientationParam;
+        /**
+         * Page
+         */
+        page?: number;
+    };
+    url: '/v1/media/stock/search';
+};
+
+export type MediaSearchStockMediaErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type MediaSearchStockMediaError = MediaSearchStockMediaErrors[keyof MediaSearchStockMediaErrors];
+
+export type MediaSearchStockMediaResponses = {
+    /**
+     * Successful Response
+     */
+    200: StockSearchResult;
+};
+
+export type MediaSearchStockMediaResponse = MediaSearchStockMediaResponses[keyof MediaSearchStockMediaResponses];
 
 export type MemoryClearMemoriesData = {
     body?: never;
@@ -27293,6 +30917,60 @@ export type WebhooksReceiveRazorpayWebhookResponses = {
 };
 
 export type WebhooksReceiveRazorpayWebhookResponse = WebhooksReceiveRazorpayWebhookResponses[keyof WebhooksReceiveRazorpayWebhookResponses];
+
+export type WebhooksReceiveHiveCallbackData = {
+    body?: never;
+    path: {
+        /**
+         * Correlation Id
+         */
+        correlation_id: string;
+        /**
+         * Signature
+         */
+        signature: string;
+    };
+    query?: never;
+    url: '/v1/webhooks/safety/hive/{correlation_id}/{signature}';
+};
+
+export type WebhooksReceiveHiveCallbackErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type WebhooksReceiveHiveCallbackError = WebhooksReceiveHiveCallbackErrors[keyof WebhooksReceiveHiveCallbackErrors];
+
+export type WebhooksReceiveHiveCallbackResponses = {
+    /**
+     * Successful Response
+     */
+    200: HiveCallbackResponse;
+};
+
+export type WebhooksReceiveHiveCallbackResponse = WebhooksReceiveHiveCallbackResponses[keyof WebhooksReceiveHiveCallbackResponses];
 
 export type WebhooksReceiveSesNotificationData = {
     body?: never;

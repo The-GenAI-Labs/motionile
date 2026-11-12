@@ -143,13 +143,57 @@ Target settings the code reads:
 | `visibility`                                                                                                         | LinkedIn            | Required by the spec                                                                                                                             |
 | `privacy_level`, `disable_comment`, `disable_duet`, `disable_stitch`, `brand_content_toggle`, `brand_organic_toggle` | TikTok              | Required by the spec; privacy is checked against the live creator options and forced to `SELF_ONLY` while `PUBLISHING_TIKTOK_API_AUDITED` is off |
 | `share_to_feed`, `thumb_offset_ms`                                                                                   | Instagram           | Share the Reel to the feed; frame used as cover                                                                                                  |
-| `is_ai_generated`                                                                                                    | Facebook            | Sets the AI-generated flag on the Reel                                                                                                           |
+| `aiDisclosure`                                                                                                       | Every platform      | The user's disclosure choice; the server writes the effective value back (section 7.1)                                                           |
+| `is_ai_generated`                                                                                                    | Facebook, Instagram | AI label on the Reel or media container; written by the server from the disclosure rule                                                          |
+| `contains_synthetic_media`                                                                                           | YouTube             | `status.containsSyntheticMedia`; written by the server from the disclosure rule                                                                  |
+| `is_made_with_ai`, `made_with_ai`, `is_aigc`                                                                         | Threads, X, TikTok  | AI flag on the container, the post or the Direct Post; written by the server from the disclosure rule                                            |
+| `ai_disclosure_line`                                                                                                 | LinkedIn, blogs     | Server-written caption or article line; a value sent by a client is always discarded                                                             |
 | `status`                                                                                                             | Blogs               | `draft` or `published`; required by the spec                                                                                                     |
 | `embedVideo`, `embedPlatform`                                                                                        | Blogs               | Embed the video (default true) from the named video platform (default YouTube)                                                                   |
 | `canonicalUrl`, `canonicalToShare`, `shareAllowIndexing`                                                             | Blogs               | Explicit canonical address, or canonical = public share page, and whether that share page may be indexed                                         |
 | `embed_style`                                                                                                        | Hashnode, WordPress | `native` or `link` embed form                                                                                                                    |
 
 `POST /{id}/validate` returns per-target issues (`error` or `warning`): account status and scopes (`account_needs_reconnect`, `scopes_missing`), aspect, duration and size against the spec and the live limits (`aspect_unsupported`, `duration_too_long`, `file_too_large`, `quota_exhausted`), text against the counting rule (`caption_too_long`, `title_required`, `title_too_long`, `too_many_hashtags`, `article_required`), required settings (`setting_required`), the live privacy options (`privacy_not_allowed`), and the schedule (`schedule_in_past`, `schedule_too_far`). `GET /{id}/estimate` prices it (section 14). `POST /{id}/publish` (with `Idempotency-Key`) revalidates, reserves credits per target and either starts the publication (`publishing`) or schedules it (`scheduled`).
+
+### 7.1 AI disclosure
+
+Every job carries `jobs.ai_disclosure` ([ADR 0073](adr/0073-computed-ai-disclosure-and-platform-mapping.md)), computed at completion by `engine/provenance/disclosure.py` `compute_disclosure`: `realistic_synthetic` when the job used a photographic generated image, a generated clip or a cloned voice, otherwise `ai_assisted`. A legacy `NULL` reads as `ai_assisted`. `PublishableJob.ai_disclosure` carries it into publishing.
+
+`platform_disclosure(disclosure, platform, *, inbox_upload)` maps it to a `PlatformDisclosure` (`field`, `value`, `required`, `locked`, `method`). `modules/publishing/disclosure.py` applies it to each target on create and on every update:
+
+- The user's choice is `settings.aiDisclosure` (or the platform's own setting key). Without one the rule's default applies.
+- A required disclosure cannot be switched off: `aiDisclosure: false`, or the native key set to `false`, answers `422 disclosure_required` with the field `targets.<n>.settings.aiDisclosure`. The user can always add an optional disclosure.
+- The server writes `aiDisclosure` and the native key with the effective value, writes or removes `ai_disclosure_line`, and stores `ai_disclosure_required`, `ai_disclosure_applied` and `ai_disclosure_method` on `publication_targets`. Check constraints keep a required disclosure applied and the method set exactly when applied, so the lock also holds in the database. MCP `draft_publication` and `publish` create targets through the same service.
+- `TargetView.disclosure` returns `required`, `applied`, `method`, `field` and `locked` for the composer toggle.
+- `POST /{id}/validate` adds `disclosure_auto_label` (warning) when a target is not labelled on a platform that labels from content credentials (YouTube, Instagram, Facebook, Threads, TikTok, LinkedIn), and `disclosure_in_app` (warning) when the creator must label in the platform's app. Caption length checks count the disclosure line.
+
+| Platform                             | Field the provider sends                           | `ai_assisted`                | `realistic_synthetic` | Method           |
+| ------------------------------------ | -------------------------------------------------- | ---------------------------- | --------------------- | ---------------- |
+| YouTube                              | `status.containsSyntheticMedia`                    | `false` by default, optional | `true`, locked        | `platform_field` |
+| Instagram                            | `is_ai_generated` on the media container           | `true` by default, optional  | `true`, locked        | `platform_field` |
+| Facebook Pages (Reels)               | `is_ai_generated` on the `video_reels` finish call | `true` by default, optional  | `true`, locked        | `platform_field` |
+| Threads                              | `is_made_with_ai` on the container                 | `true` by default, optional  | `true`, locked        | `platform_field` |
+| TikTok Direct Post                   | `post_info.is_aigc`                                | `true` by default, optional  | `true`, locked        | `platform_field` |
+| TikTok inbox upload (not used today) | none; the creator labels in the app                | recommended                  | required, warned      | `creator_in_app` |
+| X                                    | `made_with_ai` on `POST /2/tweets`                 | `true` by default, optional  | `true`, locked        | `platform_field` |
+| LinkedIn                             | none; caption line and the C2PA CR icon            | off by default, optional     | caption line, locked  | `caption_line`   |
+| Dev.to                               | none; article line (DEV guidelines)                | article line, locked         | article line, locked  | `article_line`   |
+| Hashnode, Blogger, WordPress, Ghost  | none; article line                                 | on by default, optional      | article line, locked  | `article_line`   |
+
+The caption line is "Made with AI." or, for realistic media, "Made with AI: this video contains realistic AI-generated media."; the article line is "This article was created with the help of AI.", extended with "and its video contains realistic AI-generated media." for realistic media. LinkedIn appends the caption line after the caption, escaped like the rest of the commentary. Every blog provider appends the article line through `article_content.article_from` to the Markdown (`*line*`) and HTML (`<p><em>line</em></p>`) bodies. Medium and Substack use the share kit only.
+
+Sources, verified 2026-11-05:
+
+- YouTube `status.containsSyntheticMedia`, settable on insert and update, "will only update if explicitly set": https://developers.google.com/youtube/v3/docs/videos
+- Instagram `is_ai_generated` on `POST /<IG_USER_ID>/media`, "Applies to all versions", not on carousel children: https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
+- Facebook `is_ai_generated` on `POST /{page-id}/video_reels`: https://developers.facebook.com/docs/graph-api/reference/page/video_reels/
+- Threads `is_made_with_ai` on container creation: https://developers.facebook.com/documentation/threads/reference/publishing
+- TikTok `post_info.is_aigc`: https://developers.tiktok.com/doc/content-posting-api-reference-direct-post (read through the official search index; the live page returned 503)
+- X `made_with_ai` in `CreatePostsRequest`: https://api.x.com/2/openapi.json (version 2.173)
+- LinkedIn has no AI field and shows the C2PA icon: https://www.linkedin.com/help/linkedin/answer/a6282984
+- DEV requires disclosure of AI-assisted articles: https://dev.to/guidelines-for-ai-assisted-articles-on-dev
+
+Every rendition and poster also carries a C2PA manifest with a generative-AI source type (`docs/render.md`). YouTube, TikTok, Meta and LinkedIn may label posts from it, and the creator cannot remove a label applied that way, so the API flags agree with the manifest.
 
 ### Counting rules
 
@@ -302,6 +346,15 @@ Captions (`engine/ai/captions`, prompt `captions.generate`):
 - YouTube descriptions append chapters built by code from scene boundaries (at least three chapters, each at least ten seconds, titles up to 50 characters); the model never writes timestamps.
 
 Articles (`engine/ai/articles`, prompt `article.generate`): title, intro, one section per scene, code blocks copied from code-walkthrough scenes, key takeaways, a sources section and a marker where the video is embedded. The output is Markdown plus HTML sanitized by an allowlist sanitizer; sentences that repeat a cited passage verbatim for 12 words or more are removed (the Phase 10 overlap check). Both go through the output scanner for canaries and system prompt text.
+
+Brand profiles ([ADR 0070](adr/0070-brand-profiles-fonts-and-pronunciations.md)): when the job was made with a brand profile (`jobs.brand_profile_id`, read by `JobBrandCopy` through `BrandService.resolve_in`), its `BrandCopyRules` shape both captions and articles. A job without a brand never falls back to the user's default profile, and a profile deleted since the job ran means no brand.
+
+- The rules reach the model only as a delimited `<brand_profile>` block: tone preset and notes, audience, niche, language, default hashtags, banned words and the end-card call to action (never its URL). The brand's free text (tone notes, audience, niche, call to action) passes the input guard with the user's wishes.
+- Default hashtags come first, then the model's, without duplicates (case-insensitive) and within the platform cap.
+- Banned words are checked with `find_banned` (NFKC, casefolded, whole words and phrases) in every field: title, caption, hashtags, chapter titles, article title, excerpt, intro, headings, sections, takeaways and tags. A hit is a `banned_word` issue that sends the answer back to the model; whatever is still there after the last attempt is removed by code (sentences with a banned word are dropped, a banned title falls back to the video title, banned tags and chapter titles are left out) and reported as `banned_words_removed`.
+- Articles end with the brand's call to action as a link when the end card is enabled and has a URL.
+
+Every caption and article call uses one fresh `DataBoundary` for all of its blocks, announced in its `<context>` block ([ADR 0061](adr/0061-spotlighting-untrusted-text.md)); a retry gets a new one.
 
 Both prompts are versioned in the prompt registry and activated only through the eval gate ([ADR 0033](adr/0033-eval-gated-prompt-activation.md)): `captions.generate` needs the `captions` suite and `article.generate` the `articles` suite (`modules/prompts/gate.py`, [`evals.md`](evals.md)). Every call writes a `usage_records` row linked to the job and the publication.
 
@@ -511,6 +564,7 @@ Everything below was not confirmed on an official page on 2026-11-02 and must be
 - X: sufficiency of `media.write`, post URL pattern, pricing page effective date.
 - Dev.to: the create response body; Hashnode: embed syntax and cover addresses; WordPress: embed markup and tag IDs; Ghost: upload response shape and filter syntax; Blogger: error table and iframe survival.
 - Conservative limits chosen by Motionile (not platform limits) are flagged in every seed; raise them only after a live account accepts more.
+- AI disclosure: TikTok's Direct Post reference was read only through the official search index (the live page answered 503); Facebook does not say whether `is_ai_generated` belongs to the `START` or `FINISH` phase (Motionile sends it on `FINISH`); Graph API v27.0 adds post-edit disclosure on Pages, but Motionile pins v26.0, so a Page disclosure is set only at publish time. Whether every output must be labelled under IT Rules 3(3) is owner decision 9; the `ai_assisted` defaults above assume it need not be.
 - Platforms change these APIs often. When a provider answers an unexpected shape, the classification falls back to `transient` or `rejected` and the target fails or becomes `unknown` rather than guessing.
 
 ## 21. API summary

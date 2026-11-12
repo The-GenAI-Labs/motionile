@@ -214,12 +214,45 @@ jobs:
           render: "true"
       - name: pytest integration
         env:
-          PYTEST_ADDOPTS: --ignore=tests/integration/pipeline --ignore=tests/integration/publishing -v --durations=30
-        run: pnpm run test:integration --log-order=stream
+          PYTEST_ADDOPTS: --ignore=tests/integration/pipeline --ignore=tests/integration/publishing --ignore=tests/integration/safety --ignore=tests/integration/engine --ignore=tests/integration/evals --ignore=tests/integration/knowledge --ignore=tests/integration/memory --ignore=tests/integration/skills -v --durations=30
+        run: |
+          ( while sleep 60; do echo "resources $(free -m | awk 'NR==2 {print $3 "/" $2 " MiB used"}') $(ps -eo rss=,comm= --sort=-rss | head -5 | awk '{printf "%s:%d MiB ", $2, $1 / 1024}')"; done ) &
+          monitor=$!
+          trap 'kill "$monitor"' EXIT
+          pnpm run test:integration --log-order=stream
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: integration-coverage
+          path: apps/server/coverage/
+          if-no-files-found: warn
+          retention-days: 14
+
+  integration-context:
+    name: integration-context
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          render: "true"
+      - name: pytest integration
+        env:
+          PYTEST_ADDOPTS: tests/integration/engine tests/integration/evals tests/integration/knowledge tests/integration/memory tests/integration/skills -v --durations=30
+        run: |
+          ( while sleep 60; do echo "resources $(free -m | awk 'NR==2 {print $3 "/" $2 " MiB used"}') $(ps -eo rss=,comm= --sort=-rss | head -5 | awk '{printf "%s:%d MiB ", $2, $1 / 1024}')"; done ) &
+          monitor=$!
+          trap 'kill "$monitor"' EXIT
+          pnpm run test:integration --log-order=stream
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: integration-context-coverage
           path: apps/server/coverage/
           if-no-files-found: warn
           retention-days: 14
@@ -270,6 +303,33 @@ jobs:
         if: always()
         with:
           name: integration-publishing-coverage
+          path: apps/server/coverage/
+          if-no-files-found: warn
+          retention-days: 14
+
+  integration-safety:
+    name: integration-safety
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CLAMAV_IMAGE: clamav/clamav:1.5.4-debian@sha256:c21aa18cc0a358678255a3dfb343a4555b58f71b97d7b869df8fdf7ea0a5b4b1
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Pull the ClamAV image
+        run: docker pull --quiet "$CLAMAV_IMAGE"
+      - name: pytest integration for upload scanning and sandboxed parsing
+        env:
+          PYTEST_ADDOPTS: tests/integration/safety -v --durations=30
+        run: pnpm run test:integration --log-order=stream
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: integration-safety-coverage
           path: apps/server/coverage/
           if-no-files-found: warn
           retention-days: 14
@@ -376,7 +436,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.images == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -385,6 +445,7 @@ jobs:
             context: apps/server
             file: apps/server/Dockerfile
             target: api
+            promptguard: "true"
           - image: motionile-worker
             context: apps/server
             file: apps/server/Dockerfile
@@ -394,10 +455,28 @@ jobs:
             file: apps/web/Dockerfile
             target: runner
     steps:
+      - name: Free runner disk space for the image export and scan
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: docker/setup-buildx-action@v4.4.1
+      - name: Choose the prompt-injection model source
+        id: promptguard
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          NEEDS_MODEL: ${{ matrix.promptguard || 'false' }}
+        run: |
+          if [[ "$NEEDS_MODEL" == "true" && -n "$HF_TOKEN" ]]; then
+            echo "source=export" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=empty" >> "$GITHUB_OUTPUT"
+            if [[ "$NEEDS_MODEL" == "true" ]]; then
+              echo "::notice::HF_TOKEN is not available to this run (fork pull requests receive none), so the API image ships an empty Prompt Guard directory that only PROVIDERS_MODE=fake accepts."
+            fi
+          fi
       - name: Build ${{ matrix.image }}
         uses: docker/build-push-action@v7.4.0
         with:
@@ -406,6 +485,9 @@ jobs:
           target: ${{ matrix.target }}
           build-args: |
             NEXT_PUBLIC_SITE_URL=http://localhost:3000
+            PROMPTGUARD_SOURCE=${{ steps.promptguard.outputs.source }}
+          secrets: |
+            HF_TOKEN=${{ secrets.HF_TOKEN }}
           tags: ${{ matrix.image }}:ci
           load: true
           push: false
@@ -457,15 +539,17 @@ jobs:
           WEB_BASE_URL: http://127.0.0.1:3000
         run: pnpm --filter @motionile/tests run security:render
       - name: Stack logs
-        if: failure()
+        if: failure() || cancelled()
         run: |
           docker compose -f deploy/compose.yml -f deploy/compose.dev.yml logs --no-color
           cat web-server.log || true
       - uses: actions/upload-artifact@v7.0.2
-        if: failure()
+        if: failure() || cancelled()
         with:
           name: playwright-e2e-report
-          path: tests/playwright-report/
+          path: |
+            tests/playwright-report/
+            tests/test-results/
           retention-days: 14
 
   security:
@@ -627,8 +711,10 @@ jobs:
         typecheck,
         unit,
         integration,
+        integration-context,
         integration-pipeline,
         integration-publishing,
+        integration-safety,
         contract,
         evals,
         secrets,

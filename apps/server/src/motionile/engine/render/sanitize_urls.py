@@ -6,7 +6,13 @@ from dataclasses import dataclass
 from enum import StrEnum
 from urllib.parse import unquote, urljoin, urlsplit
 
-from motionile.engine.render.runtime import COMPOSITION_URL, RUNTIME_BASE_PATH, RUNTIME_HOST
+from motionile.engine.render.runtime import (
+    COMPOSITION_URL,
+    RUNTIME_BASE_PATHS,
+    RUNTIME_HOST,
+    RuntimeVersion,
+    runtime_version_of_path,
+)
 
 DATA_SCHEME = "data:"
 JAVASCRIPT_SCHEME = "javascript"
@@ -79,10 +85,13 @@ def check_data_uri(normalized: str) -> UrlCheck:
     return UrlCheck(UrlVerdict.ALLOWED, "data svg image", size)
 
 
+def normalized_runtime_path(path: str) -> str:
+    return posixpath.normpath(unquote(path))
+
+
 def is_runtime_path(path: str) -> bool:
-    decoded = unquote(path)
-    normalized = posixpath.normpath(decoded)
-    return normalized.startswith(RUNTIME_BASE_PATH.rstrip("/") + "/")
+    normalized = normalized_runtime_path(path)
+    return any(normalized.startswith(base) for base in RUNTIME_BASE_PATHS)
 
 
 def check_remote_url(normalized: str) -> UrlCheck:
@@ -115,6 +124,13 @@ def check_url(value: str) -> UrlCheck:
 def is_runtime_url(value: str) -> bool:
     check = check_url(value)
     return check.allowed and check.reason == RUNTIME_REASON
+
+
+def runtime_version_of_url(value: str) -> RuntimeVersion | None:
+    if not is_runtime_url(value):
+        return None
+    resolved = urlsplit(urljoin(COMPOSITION_URL, normalize_url(value)))
+    return runtime_version_of_path(normalized_runtime_path(resolved.path))
 
 
 def split_srcset(value: str) -> list[str]:

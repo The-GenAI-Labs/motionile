@@ -1,34 +1,44 @@
 from collections.abc import Mapping
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from motionile.engine.ai.base import AiModel
+from motionile.engine.ai.formats.fields import FormatFields
+from motionile.engine.ai.option_types import (
+    DEFAULT_VIDEO_TYPE,
+    MAX_ASPECTS,
+    MAX_DURATION_SECONDS,
+    MIN_DURATION_SECONDS,
+    SLUG_PATTERN,
+    AspectName,
+    Slug,
+)
 
-MIN_DURATION_SECONDS = 10
-MAX_DURATION_SECONDS = 120
-MAX_ASPECTS = 3
-SLUG_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 LANGUAGE_PATTERN = r"^[a-z]{2,3}(-[A-Z]{2})?$"
 SCENE_ID_PATTERN = r"^[a-z][a-z0-9-]{0,31}$"
 MAX_SOURCES = 10
 MAX_PINNED_SKILLS = 6
 PREVIEW_DURATION_SECONDS = 10
 PREVIEW_PINNED_SKILLS = 1
+MAX_GENERATED_IMAGES_RESERVED = 24
 
 type WebSearchMode = Literal["auto", "on", "off"]
-type AspectName = Literal["16:9", "9:16", "1:1"]
-type Slug = Annotated[str, StringConstraints(strip_whitespace=True, pattern=SLUG_PATTERN, max_length=64)]
+type MediaOption = Literal["auto", "stock_only", "none"]
 type LanguageCode = Annotated[str, StringConstraints(strip_whitespace=True, pattern=LANGUAGE_PATTERN)]
 type SceneIdentifier = Annotated[str, StringConstraints(strip_whitespace=True, pattern=SCENE_ID_PATTERN)]
+
+MEDIA_OPTIONS: Final[tuple[MediaOption, ...]] = ("auto", "stock_only", "none")
+DEFAULT_MEDIA_OPTION: Final[MediaOption] = "auto"
 
 
 class JobStatus(StrEnum):
     QUEUED = "queued"
     PLANNING = "planning"
     AWAITING_APPROVAL = "awaiting_approval"
+    HELD = "held"
     VOICING = "voicing"
     GENERATING = "generating"
     VALIDATING = "validating"
@@ -72,6 +82,11 @@ class JobOptions(AiModel):
     show_sources_card: bool = False
     preview: bool = False
     custom_render: CustomRender | None = None
+    video_type: Slug = DEFAULT_VIDEO_TYPE
+    format_fields: FormatFields | None = None
+    brand_profile_id: UUID | None = None
+    media: MediaOption = DEFAULT_MEDIA_OPTION
+    generated_images_reserved: Annotated[int, Field(ge=0, le=MAX_GENERATED_IMAGES_RESERVED)] = 0
 
     @field_validator("aspects")
     @classmethod
@@ -112,6 +127,7 @@ class JobOptions(AiModel):
                 (self.review_storyboard, "a preview skips the storyboard review"),
                 (len(self.pinned_skill_ids) != PREVIEW_PINNED_SKILLS, "a preview pins exactly one skill"),
                 (self.revision is not None, "a preview is not a revision"),
+                (self.generated_images_reserved != 0, "a preview generates no images"),
             )
             if broken
         ]
@@ -132,6 +148,9 @@ class JobOptions(AiModel):
                 (bool(self.pinned_skill_ids), "a custom render pins no skills"),
                 (self.web_search not in (None, "off"), "a custom render does not search the web"),
                 (self.show_sources_card, "a custom render brings its own scenes"),
+                (self.generated_images_reserved != 0, "a custom render generates no images"),
+                (self.brand_profile_id is not None, "a custom render uses no brand profile"),
+                (self.format_fields is not None, "a custom render takes no format fields"),
             )
             if broken
         ]
@@ -145,3 +164,32 @@ class JobOptions(AiModel):
 
     def with_changes(self, changes: Mapping[str, object]) -> "JobOptions":
         return type(self).model_validate({**self.model_dump(by_alias=False), **changes})
+
+
+__all__ = [
+    "DEFAULT_MEDIA_OPTION",
+    "DEFAULT_VIDEO_TYPE",
+    "LANGUAGE_PATTERN",
+    "MAX_ASPECTS",
+    "MAX_DURATION_SECONDS",
+    "MAX_GENERATED_IMAGES_RESERVED",
+    "MAX_PINNED_SKILLS",
+    "MAX_SOURCES",
+    "MEDIA_OPTIONS",
+    "MIN_DURATION_SECONDS",
+    "PREVIEW_DURATION_SECONDS",
+    "PREVIEW_PINNED_SKILLS",
+    "SCENE_ID_PATTERN",
+    "SLUG_PATTERN",
+    "TERMINAL_JOB_STATUSES",
+    "AspectName",
+    "CustomRender",
+    "JobOptions",
+    "JobStatus",
+    "LanguageCode",
+    "MediaOption",
+    "RevisionRequest",
+    "SceneIdentifier",
+    "Slug",
+    "WebSearchMode",
+]

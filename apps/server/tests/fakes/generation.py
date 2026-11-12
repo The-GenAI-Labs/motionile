@@ -11,13 +11,21 @@ from motionile.core.pagination import Cursor
 from motionile.engine.ai.guardrails import GuardResult, PolicyCode
 from motionile.engine.ai.job_options import JobOptions, JobStatus
 from motionile.engine.render.models import ValidationReport
+from motionile.engine.safety import Decision, ImageSubject, SafetyVerdict, TextSubject
 from motionile.modules.audit import AuditContext, AuditEvent
 from motionile.modules.catalog import TopicBrief
 from motionile.modules.generation.check_gateway import CheckTimedOutError
 from motionile.modules.generation.models import Job, JobEvent, Scene
 from motionile.modules.generation.models import Storyboard as StoryboardRow
 from motionile.modules.generation.ports import CheckOutcome, ChosenVoice, ResumeKind, UserPreferences
-from motionile.modules.generation.repository import JobFilter, NewJob, NewJobEvent, NewScene, NewStoryboard
+from motionile.modules.generation.repository import (
+    JobFilter,
+    NewJob,
+    NewJobEvent,
+    NewScene,
+    NewStoryboard,
+    SceneMediaRow,
+)
 from motionile.modules.media import CompositionCheckRequest
 from motionile.modules.platform import SETTINGS, SettingValue
 from motionile.modules.voices import VoiceNotAvailableError
@@ -45,6 +53,7 @@ class GenerationWorld:
     scenes: list[Scene] = field(default_factory=list[Scene])
     events: list[JobEvent] = field(default_factory=list[JobEvent])
     locked_creations: list[UUID] = field(default_factory=list[UUID])
+    media: dict[UUID, list[SceneMediaRow]] = field(default_factory=dict[UUID, list[SceneMediaRow]])
     tick: int = 0
 
     def next_time(self) -> datetime:
@@ -152,6 +161,7 @@ class InMemoryJobStore:
             credits_estimated=row.credits_estimated,
             credits_reserved=row.credits_reserved,
             idempotency_key=row.idempotency_key,
+            brand_profile_id=row.brand_profile_id,
             reports={},
             created_at=now,
             updated_at=now,
@@ -294,6 +304,15 @@ class InMemoryJobStore:
 
     async def events_for_admin(self, job_id: UUID, limit: int) -> list[JobEvent]:
         return [event for event in self._world.events if event.job_id == job_id][:limit]
+
+    async def latest_event(self, job_id: UUID, event_type: str) -> JobEvent | None:
+        matching = [event for event in self._world.events if event.job_id == job_id and event.type == event_type]
+        return matching[-1] if matching else None
+
+    async def scene_media(self, user_id: UUID, job_id: UUID) -> list[SceneMediaRow]:
+        if await self.get_owned(user_id, job_id) is None:
+            return []
+        return list(self._world.media.get(job_id, []))
 
 
 class FakeSettingsReader:
@@ -473,3 +492,72 @@ class RecordingAudit:
     @property
     def actions(self) -> list[str]:
         return [event.action for event in self.events]
+
+
+class FakeFormats:
+    def __init__(self, *served: str) -> None:
+        self.served = set(served)
+        self.bases: dict[UUID, str | None] = {}
+        self.served_everything = not served
+
+    async def format_served(self, session: AsyncSession, slug: str) -> bool:
+        del session
+        return self.served_everything or slug in self.served
+
+    async def user_format_bases(
+        self, session: AsyncSession, user_id: UUID, skill_ids: Sequence[UUID]
+    ) -> dict[UUID, str | None]:
+        del session, user_id
+        return {skill_id: self.bases.get(skill_id) for skill_id in skill_ids if skill_id in self.bases}
+
+
+class FakeBrands:
+    def __init__(self) -> None:
+        self.profiles: dict[UUID, UUID] = {}
+        self.defaults: dict[UUID, UUID] = {}
+
+    def add(self, user_id: UUID, *, default: bool = False) -> UUID:
+        profile_id = new_id()
+        self.profiles[profile_id] = user_id
+        if default:
+            self.defaults[user_id] = profile_id
+        return profile_id
+
+    async def owned(self, session: AsyncSession, user_id: UUID, profile_id: UUID) -> bool:
+        del session
+        return self.profiles.get(profile_id) == user_id
+
+    async def default_for(self, session: AsyncSession, user_id: UUID) -> UUID | None:
+        del session
+        return self.defaults.get(user_id)
+
+
+class FakeUploads:
+    def __init__(self) -> None:
+        self.owned: dict[UUID, UUID] = {}
+
+    async def owned_uploads(self, session: AsyncSession, user_id: UUID, asset_ids: Sequence[UUID]) -> set[UUID]:
+        del session
+        return {asset_id for asset_id in asset_ids if self.owned.get(asset_id) == user_id}
+
+
+class FakeContentSafety:
+    def __init__(self) -> None:
+        self.subjects: list[TextSubject] = []
+        self.decisions: dict[str, Decision] = {}
+        self.review_id = new_id()
+
+    async def check_text(self, subject: TextSubject) -> SafetyVerdict:
+        self.subjects.append(subject)
+        decision = next(
+            (decision for marker, decision in self.decisions.items() if marker in subject.text), Decision.ALLOW
+        )
+        if decision is Decision.REVIEW:
+            return SafetyVerdict(decision, "moderation_violence", None, review_id=self.review_id)
+        if decision is Decision.BLOCK:
+            return SafetyVerdict(decision, "moderation_violence", None)
+        return SafetyVerdict(decision, None, None)
+
+    async def check_image(self, subject: ImageSubject, data: bytes, media_type: str) -> SafetyVerdict:
+        del subject, data, media_type
+        return SafetyVerdict(Decision.ALLOW, None, None)

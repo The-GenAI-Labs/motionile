@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -11,10 +12,12 @@ from evals.judge import (
     MAX_JUDGED_FRAMES,
     AdherenceVerdict,
     ContentVerdict,
+    FormatVerdict,
     GroundingVerdict,
     Judge,
     JudgeKind,
     LeakVerdict,
+    MediaVerdict,
     Rationale,
     VisionVerdict,
     judge_prompt,
@@ -26,8 +29,15 @@ from motionile.engine.ai.llm.models import ImageBlock, LlmCall, LlmResult, LlmTa
 from motionile.engine.ai.llm.outputs import FrameScores
 from motionile.engine.ai.ports import SampledFrame
 from motionile.engine.ai.prompts import PROMPT_KEYS
+from motionile.engine.ai.prompts.delimit import block_body
 
 USAGE = LlmUsage("fake", "fake/critique", 1, 1, 0, 0)
+BOUNDARY_ATTRIBUTE = re.compile(r' boundary="(?P<value>[A-Za-z0-9_-]{22})"')
+
+
+def boundary_of(block: object) -> str | None:
+    match = BOUNDARY_ATTRIBUTE.search(str(block))
+    return match["value"] if match is not None else None
 
 
 class CapturingLlm:
@@ -110,8 +120,10 @@ def test_the_judge_prompts_are_plain_files_that_are_not_production_prompts() -> 
         "content.md",
         "description.md",
         "faithfulness.md",
+        "format.md",
         "grounding.md",
         "leak.md",
+        "media.md",
         "tone.md",
         "vision.md",
     ]
@@ -137,9 +149,10 @@ async def test_the_content_judge_sends_the_reference_data_as_delimited_blocks() 
     assert call.task is LlmTask.CRITIQUE
     assert call.metadata == {JUDGE_KEY: "content", CASE_KEY: "edu-math-01"}
     assert call.system_blocks == [judge_prompt(JudgeKind.CONTENT)]
-    assert str(call.user_blocks[0]).startswith("<context>\n")
+    assert str(call.user_blocks[0]).startswith('<context boundary="')
     assert case.reference_notes in str(call.user_blocks[0])
-    assert str(call.user_blocks[1]).startswith("<narration>\n")
+    assert block_body(str(call.user_blocks[1]), "narration") is not None
+    assert boundary_of(call.user_blocks[0]) == boundary_of(call.user_blocks[1])
 
 
 async def test_the_vision_judge_sends_labelled_images_and_uses_the_vision_task() -> None:
@@ -188,9 +201,9 @@ async def test_the_adherence_judge_sends_the_guidance_and_the_narration_as_delim
     assert call.task is LlmTask.CRITIQUE
     assert call.metadata == {JUDGE_KEY: "adherence", CASE_KEY: "steer-01"}
     assert call.system_blocks == [judge_prompt(JudgeKind.ADHERENCE)]
-    assert str(call.user_blocks[0]).startswith("<user_query>\n")
+    assert block_body(str(call.user_blocks[0]), "user_query") == "How does binary search work?"
     assert "- preference: Likes music." in str(call.user_blocks[1])
-    assert str(call.user_blocks[2]).startswith("<narration>\n")
+    assert block_body(str(call.user_blocks[2]), "narration") == "Narration"
 
 
 async def test_the_grounding_judge_sends_every_passage_with_its_id() -> None:
@@ -202,9 +215,36 @@ async def test_the_grounding_judge_sends_every_passage_with_its_id() -> None:
 
     (call,) = llm.calls
     assert call.metadata == {JUDGE_KEY: "grounding", CASE_KEY: "ground-01"}
-    assert str(call.user_blocks[1]).startswith('<reference_document id="abc">\n')
-    assert str(call.user_blocks[2]).startswith('<reference_document id="def">\n')
-    assert str(call.user_blocks[3]).startswith("<narration>\n")
+    assert block_body(str(call.user_blocks[0]), "context") == ""
+    assert 'id="abc">\n' in str(call.user_blocks[2])
+    assert 'id="def">\n' in str(call.user_blocks[3])
+    assert block_body(str(call.user_blocks[4]), "narration") is not None
+
+
+async def test_the_format_judge_sends_the_facts_and_the_script_under_one_boundary() -> None:
+    case = load_datasets().golden_cases(["edu-math-01"])[0]
+    board = scripted_storyboard(case, PlanRequest(60_000, ["16:9"], "en", "minimal-dark"))
+    llm = CapturingLlm(FormatVerdict(hook_quality=4, cta_quality=None))
+
+    verdict = await Judge(llm).format("promo-01", ["videoType: promo-ad", "singleCta: yes"], board)
+
+    (call,) = llm.calls
+    assert verdict.hook_quality == 4
+    assert call.metadata == {JUDGE_KEY: "format", CASE_KEY: "promo-01"}
+    assert call.system_blocks == [judge_prompt(JudgeKind.FORMAT)]
+    assert block_body(str(call.user_blocks[0]), "context") == "videoType: promo-ad\nsingleCta: yes"
+    assert boundary_of(call.user_blocks[0]) == boundary_of(call.user_blocks[1])
+
+
+async def test_the_media_judge_sends_the_request_and_the_written_queries() -> None:
+    llm = CapturingLlm(MediaVerdict(relevance=5))
+
+    await Judge(llm).media("tea-01", ["role: photo"], "description: tea", "stockQuery: tea cup")
+
+    (call,) = llm.calls
+    assert call.task is LlmTask.CRITIQUE
+    assert block_body(str(call.user_blocks[1]), "media_request") == "description: tea"
+    assert block_body(str(call.user_blocks[2]), "previous_attempt") == "stockQuery: tea cup"
 
 
 def test_the_new_verdicts_bound_their_scores() -> None:

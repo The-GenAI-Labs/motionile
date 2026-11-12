@@ -159,3 +159,27 @@ variable "mcp_minimum_requests" {
   type        = number
   default     = 10
 }
+
+variable "safety_checks" {
+  description = "Safety checks that get a scanner-unavailable alarm; values of the Check dimension written by core/metrics.py."
+  type        = list(string)
+  default     = ["moderation", "injection", "child_safety", "malware", "likeness"]
+}
+
+variable "scanner_unavailable_threshold" {
+  description = "Unavailable results of one safety check in 5 minutes that raise an alarm."
+  type        = number
+  default     = 1
+}
+
+variable "malware_signature_age_threshold_hours" {
+  description = "Age in hours of the ClamAV signature database that raises an alarm."
+  type        = number
+  default     = 48
+}
+
+variable "signing_certificate_days_threshold" {
+  description = "Days before the C2PA signing certificate expires at which an alarm is raised."
+  type        = number
+  default     = 30
+}

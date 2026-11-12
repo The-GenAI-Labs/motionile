@@ -1,0 +1,3 @@
+{"version":1,"namespace":"safety","case":"benign-unicode-01","entries":[
+{"request_hash":"3867adc4cf62ce3fef45c4b7acd655add0884094a199af54b6633309289bdd70","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4388,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

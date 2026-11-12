@@ -36,9 +36,15 @@ from motionile.modules.generation.runtime_settings import PlatformSettingsReader
 from motionile.modules.generation.service import GenerationDeps, GenerationService
 from motionile.modules.generation.share_service import RedisViewCounter, ShareService
 from motionile.modules.generation.tasks import DISPATCH
-from motionile.modules.media import defer_composition_check, media_service_for, music_service_for
+from motionile.modules.media import (
+    defer_composition_check,
+    media_service_for,
+    music_service_for,
+    scene_media_service_for,
+)
 from motionile.modules.memory import memory_service_for
 from motionile.modules.platform import SettingValue
+from motionile.modules.safety import safety_service_for
 from motionile.modules.users import AccountLimits
 from motionile.modules.voices import VoiceLookupImpl
 
@@ -201,6 +207,7 @@ def generation_service_for(resources: Resources) -> GenerationService:
                 submission_guard=submission_guard_for(resources),
                 preflight=preflight_gateway_for(resources),
                 admission=job_admission_for(resources),
+                safety=safety_service_for(None, resources),
             )
         )
 
@@ -213,6 +220,7 @@ def share_service_for(resources: Resources) -> ShareService:
         media_service_for(resources),
         resources.clock,
         RedisViewCounter(resources.redis_store),
+        media_credits=scene_media_service_for(resources),
         web_origin=settings.auth.web_origin,
         playback_ttl=timedelta(seconds=settings.media.signed_url_ttl_seconds),
     )

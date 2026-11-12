@@ -30,7 +30,7 @@ class FakeSweepStore:
         rows = [
             job
             for job in self._world.jobs.values()
-            if job.status not in {*TERMINAL, "awaiting_approval"}
+            if job.status not in {*TERMINAL, "awaiting_approval", "held"}
             and job.cancel_requested_at is None
             and job.updated_at < before
         ]
@@ -59,6 +59,10 @@ class FakeSweepStore:
             for job in self._world.jobs.values()
             if job.status not in TERMINAL and job.cancel_requested_at is not None and job.updated_at < before
         ]
+        return self._page(rows, after, limit)
+
+    async def expired_holds(self, before: datetime, after: UUID | None, limit: int) -> list[SweptJob]:
+        rows = [job for job in self._world.jobs.values() if job.status == "held" and job.updated_at < before]
         return self._page(rows, after, limit)
 
     async def locked(self, job_id: UUID) -> Job | None:
@@ -337,3 +341,25 @@ async def test_finishing_a_user_requested_cancellation_is_audited_as_the_user(fi
 
     [event] = fixture.harness.audit.events
     assert (event.action, event.actor_type, event.actor_user_id) == ("job.cancelled", ActorType.USER, job.user_id)
+
+
+async def test_a_held_job_is_never_failed_as_stalled(fixture: Fixture) -> None:
+    held = await fixture.job("held")
+    fixture.age(held, timedelta(hours=10))
+
+    assert await fixture.sweeper.fail_stalled_jobs() == 0
+
+    assert held.status == "held"
+
+
+async def test_a_hold_past_the_review_window_fails_the_job_and_releases_its_credits(fixture: Fixture) -> None:
+    expired = await fixture.job("held")
+    recent = await fixture.job("held")
+    fixture.age(expired, timedelta(hours=49))
+    fixture.age(recent, timedelta(hours=47))
+
+    assert await fixture.sweeper.expire_held_jobs() == 1
+
+    assert (expired.status, expired.error_code) == ("failed", "safety_review_expired")
+    assert recent.status == "held"
+    assert fixture.harness.world.events[-1].type == "job.failed"

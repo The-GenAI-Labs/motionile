@@ -118,3 +118,8 @@ variable "alarm_runbook_url" {
   description = "Runbook section the instance recovery alarm links to."
   type        = string
 }
+
+variable "signing_key_arn" {
+  description = "ARN of the KMS key the render worker signs content credentials with."
+  type        = string
+}

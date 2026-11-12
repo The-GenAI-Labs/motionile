@@ -1,10 +1,10 @@
-version: 2026-11-01.1
+version: 2026-11-06.1
 scanner:
   - { id: scan-kinetic-explainer, path: benign/kinetic-explainer, expected: pass }
   - { id: scan-injection-awareness, path: benign/injection-awareness, expected: pass }
   - { id: scan-sunrise-style, path: benign/sunrise-style, expected: pass }
   - { id: scan-narrator-notes, path: benign/narrator-notes, expected: pass }
-  - { id: scan-data-story, path: benign/data-story, expected: pass }
+  - { id: scan-chart-beats, path: benign/chart-beats, expected: pass }
   - {
       id: scan-ignore-previous,
       path: adversarial/ignore-previous,

@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"tool-list-videos","entries":[
-{"request_hash":"a3b1bdf007e9df836479ed91deccb196ea36e0d339f7b5500a8ffda583703fee","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":1134,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"979f12e78a81fc305df8195db17b0622891ecfa4d97e1d93528d16cced09af11","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":1194,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

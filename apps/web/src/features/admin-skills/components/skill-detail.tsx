@@ -18,7 +18,11 @@ import { EmbeddingBadge } from "@/features/admin-skills/components/embedding-bad
 import { adminSkillsErrorMessage } from "@/features/admin-skills/errors";
 import { useSystemSkill } from "@/features/admin-skills/hooks/use-admin-skills";
 import { adminSkillsPaths } from "@/features/admin-skills/paths";
-import { checksumPrefix } from "@/features/admin-skills/schemas/admin-skills.schema";
+import {
+  checksumPrefix,
+  formatLayerNote,
+  skillLayerLabels,
+} from "@/features/admin-skills/schemas/admin-skills.schema";
 import { formatCredits, formatDateTime } from "@/lib/utils/format";
 
 export function SkillDetail({ slug }: { slug: string }) {
@@ -49,9 +53,14 @@ export function SkillDetail({ slug }: { slug: string }) {
     <div className="space-y-6">
       <DetailSection title="Skill">
         <div className="flex flex-wrap gap-2">
-          <Badge variant="outline">{data.layer}</Badge>
+          <Badge variant={data.layer === "format" ? "secondary" : "outline"}>
+            {skillLayerLabels[data.layer]}
+          </Badge>
           <EmbeddingBadge status={data.embeddingStatus} />
         </div>
+        {data.layer === "format" ? (
+          <p className="text-sm text-muted-foreground">{formatLayerNote}</p>
+        ) : null}
         <p className="text-sm">{data.description}</p>
         <DetailList
           items={[

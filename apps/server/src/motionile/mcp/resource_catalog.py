@@ -1,6 +1,7 @@
 import json
 import re
 from dataclasses import dataclass
+from functools import cache
 from typing import Final
 from uuid import UUID
 
@@ -9,6 +10,7 @@ from mcp_types import INVALID_PARAMS, ReadResourceResult, Resource, ResourceTemp
 from pydantic import BaseModel
 
 from motionile.core.errors import AppError
+from motionile.engine.ai.storyboard_v3 import StoryboardV3
 from motionile.mcp.context import Runtime
 from motionile.mcp.models.skills import SkillDocument
 from motionile.mcp.principal import McpPrincipal
@@ -22,6 +24,8 @@ from motionile.mcp.ui.resources import APP_MIME_TYPE, UI_BY_URI, UI_RESOURCES, r
 
 CONTRACT_URI: Final = "motionile://contract/runtime@1"
 STORYBOARD_SCHEMA_URI: Final = "motionile://schemas/storyboard@2"
+STORYBOARD_V3_SCHEMA_URI: Final = "motionile://schemas/storyboard@3"
+SCHEMA_DIALECT: Final = "https://json-schema.org/draft/2020-12/schema"
 SCENE_MODULE_SCHEMA_URI: Final = "motionile://schemas/scene-module@1"
 STYLES_URI: Final = "motionile://styles"
 JSON: Final = "application/json"
@@ -47,6 +51,13 @@ class Read:
 STATIC_RESOURCES: Final = (
     (CONTRACT_URI, "runtime-contract", "Runtime contract runtime@1", MARKDOWN, SKILLS_READ),
     (STORYBOARD_SCHEMA_URI, "storyboard-schema", "Storyboard schema storyboard@2", SCHEMA_JSON, SKILLS_READ),
+    (
+        STORYBOARD_V3_SCHEMA_URI,
+        "storyboard-v3-schema",
+        "Storyboard schema storyboard@3 (video types, claims, scene media) used by Motionile AI videos",
+        SCHEMA_JSON,
+        SKILLS_READ,
+    ),
     (SCENE_MODULE_SCHEMA_URI, "scene-module-schema", "Scene module schema scene-module@1", SCHEMA_JSON, SKILLS_READ),
     (STYLES_URI, "styles", "Video styles", JSON, SKILLS_READ),
 )
@@ -93,6 +104,12 @@ def required_scope(uri: str) -> str | None:
         (PUBLICATION_PATTERN, PUBLISHING_READ),
     )
     return next((scope for pattern, scope in patterns if pattern.fullmatch(uri)), None)
+
+
+@cache
+def storyboard_v3_schema() -> str:
+    schema = StoryboardV3.model_json_schema(by_alias=True, mode="validation")
+    return json.dumps({"$schema": SCHEMA_DIALECT, "$id": STORYBOARD_V3_SCHEMA_URI, **schema})
 
 
 def skill_markdown(skill: SkillDocument) -> str:
@@ -167,6 +184,8 @@ class ResourceCatalog:
         guide = self._runtime.backends.skills.authoring_guide()
         if uri == CONTRACT_URI and guide.runtime_contract is not None:
             return Read(guide.runtime_contract, MARKDOWN, public=True)
+        if uri == STORYBOARD_V3_SCHEMA_URI:
+            return Read(storyboard_v3_schema(), SCHEMA_JSON, public=True)
         if uri == STORYBOARD_SCHEMA_URI and guide.storyboard_schema is not None:
             return Read(json.dumps(guide.storyboard_schema), SCHEMA_JSON, public=True)
         if uri == SCENE_MODULE_SCHEMA_URI and guide.scene_module_schema is not None:

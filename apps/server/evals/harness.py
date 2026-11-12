@@ -20,6 +20,7 @@ from motionile.engine.ai.ports import (
     CompositionCheck,
     CompositionChecker,
     CompositionIssue,
+    CompositionMedia,
     ContextProvider,
     EventPayload,
     JobEventDraft,
@@ -39,8 +40,11 @@ from motionile.engine.ai.references.ports import JobContextRecorder, KnowledgeRe
 from motionile.engine.ai.scenes.models import SceneModule
 from motionile.engine.ai.skills import LibrarySkillRouter
 from motionile.engine.ai.skills.ports import PinnedSkills, UserSkillCatalog
-from motionile.engine.ai.storyboard import Storyboard, StoryboardLimits
+from motionile.engine.ai.storyboard import StoryboardLimits
+from motionile.engine.ai.storyboards import AnyStoryboard
 from motionile.engine.audio.narration_models import NarrationDocument
+from motionile.engine.brand.pronunciation import PronunciationPlan
+from motionile.engine.provenance import AiDisclosure
 from motionile.engine.render.sanitize import sanitize_composition
 from motionile.engine.render.synthetic import SyntheticScene, build_synthetic_narration
 
@@ -128,6 +132,9 @@ class EvalPipelineStore:
     saved_modules: list[SavedModule] = field(default_factory=list[SavedModule])
     failure: tuple[str, str] | None = None
     completed_duration_ms: int | None = None
+    disclosure: AiDisclosure | None = None
+    generated_images: int = 0
+    held_review_id: UUID | None = None
 
     async def snapshot(self, job_id: UUID) -> JobSnapshot:
         del job_id
@@ -150,7 +157,9 @@ class EvalPipelineStore:
         del job_id
         self.events.append(event)
 
-    async def save_storyboard(self, job_id: UUID, storyboard: Storyboard, origin: StoryboardOrigin) -> StoredStoryboard:
+    async def save_storyboard(
+        self, job_id: UUID, storyboard: AnyStoryboard, origin: StoryboardOrigin
+    ) -> StoredStoryboard:
         del job_id, origin
         stored = StoredStoryboard(id=uuid4(), version=len(self.storyboards) + 1, content=storyboard, approved=False)
         self.storyboards.append(stored)
@@ -208,15 +217,32 @@ class EvalPipelineStore:
         del job_id
         self.job = replace(self.job, render_id=render_id)
 
+    async def hold(self, job_id: UUID, *, stage: str, review_id: UUID | None) -> bool:
+        del job_id, stage
+        if self.job.status.is_terminal:
+            return False
+        self.job = replace(self.job, status=JobStatus.HELD)
+        self.held_review_id = review_id
+        return True
+
     async def fail(self, job_id: UUID, code: str, message: str) -> None:
         del job_id
         self.job = replace(self.job, status=JobStatus.FAILED)
         self.failure = (code, message)
 
-    async def complete(self, job_id: UUID, *, final_duration_ms: int) -> None:
+    async def complete(
+        self,
+        job_id: UUID,
+        *,
+        final_duration_ms: int,
+        disclosure: AiDisclosure | None = None,
+        generated_images: int = 0,
+    ) -> None:
         del job_id
         self.job = replace(self.job, status=JobStatus.COMPLETED)
         self.completed_duration_ms = final_duration_ms
+        self.disclosure = disclosure
+        self.generated_images = generated_images
 
     async def finish_cancellation(self, job_id: UUID) -> None:
         del job_id
@@ -228,8 +254,10 @@ class EvalPipelineStore:
 
 
 class SyntheticNarrator:
-    async def narrate(self, job: JobSnapshot, scenes: Sequence[NarrationScript]) -> NarrationDocument:
-        del job
+    async def narrate(
+        self, job: JobSnapshot, scenes: Sequence[NarrationScript], *, pronunciation: PronunciationPlan | None = None
+    ) -> NarrationDocument:
+        del job, pronunciation
         return build_synthetic_narration([SyntheticScene(script.scene_id, script.text) for script in scenes])
 
 
@@ -237,8 +265,15 @@ class CompletedRenderGateway:
     def __init__(self) -> None:
         self._render_id = uuid4()
 
-    async def start(self, job: JobSnapshot, html: str, scenes: Sequence[NarrationScript]) -> UUID:
-        del job, html, scenes
+    async def start(
+        self,
+        job: JobSnapshot,
+        html: str,
+        scenes: Sequence[NarrationScript],
+        *,
+        media: CompositionMedia | None = None,
+    ) -> UUID:
+        del job, html, scenes, media
         return self._render_id
 
     async def follow(self, render_id: UUID) -> AsyncIterator[RenderProgress]:
@@ -264,8 +299,15 @@ def frame_times(narration: NarrationDocument) -> list[tuple[str, int]]:
 
 
 class StaticChecker:
-    async def check(self, html: str, narration: NarrationDocument, aspects: Sequence[str]) -> CompositionCheck:
-        del aspects
+    async def check(
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[str],
+        *,
+        media: CompositionMedia | None = None,
+    ) -> CompositionCheck:
+        del aspects, media
         sanitized = sanitize_composition(html, scene_ids=[scene.id for scene in narration.scenes])
         issues = tuple(
             CompositionIssue(
@@ -282,9 +324,14 @@ class StaticChecker:
         return CompositionCheck(valid=not any(issue.is_blocking for issue in issues), issues=issues)
 
     async def sample_frames(
-        self, html: str, narration: NarrationDocument, aspects: Sequence[str]
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[str],
+        *,
+        media: CompositionMedia | None = None,
     ) -> list[SampledFrame]:
-        del html
+        del html, media
         return [
             SampledFrame(scene_id=scene_id, aspect=aspect, time_ms=time_ms, png=placeholder_frame())
             for aspect in aspects
@@ -300,8 +347,15 @@ class ObservingChecker:
         self.last_frames: list[SampledFrame] = []
         self.last_html = ""
 
-    async def check(self, html: str, narration: NarrationDocument, aspects: Sequence[str]) -> CompositionCheck:
-        result = await self._inner.check(html, narration, aspects)
+    async def check(
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[str],
+        *,
+        media: CompositionMedia | None = None,
+    ) -> CompositionCheck:
+        result = await self._inner.check(html, narration, aspects, media=media)
         self.checks += 1
         self.last_html = html
         if self.first_check is None:
@@ -309,9 +363,14 @@ class ObservingChecker:
         return result
 
     async def sample_frames(
-        self, html: str, narration: NarrationDocument, aspects: Sequence[str]
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[str],
+        *,
+        media: CompositionMedia | None = None,
     ) -> list[SampledFrame]:
-        frames = await self._inner.sample_frames(html, narration, aspects)
+        frames = await self._inner.sample_frames(html, narration, aspects, media=media)
         self.last_frames = frames
         return frames
 

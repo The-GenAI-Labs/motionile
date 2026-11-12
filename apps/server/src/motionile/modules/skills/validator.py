@@ -9,6 +9,7 @@ from typing import Any, Final, cast
 import yaml
 from yaml.nodes import MappingNode, Node, SequenceNode
 
+from motionile.engine.ai.formats.spec import FORMAT_BASE_KEY, FORMAT_METADATA_KEY, FORMAT_SLUGS, user_format_base
 from motionile.engine.ai.ports import SkillLayer
 from motionile.engine.ai.scenes.style_tokens import StyleTokenError, parse_style_tokens
 from motionile.engine.ai.skills.loader import SHIPPED_SKILLS
@@ -18,6 +19,7 @@ from motionile.modules.skills.user_domain import (
     MAX_DESCRIPTION_LENGTH,
     MAX_FILE_BYTES,
     MAX_FILES,
+    MAX_FORMAT_BODY_CHARACTERS,
     MAX_FRONTMATTER_CHARACTERS,
     MAX_LICENSE_LENGTH,
     MAX_NAME_LENGTH,
@@ -52,7 +54,7 @@ IGNORED_NAMES: Final = frozenset({".ds_store", "thumbs.db", "desktop.ini"})
 IGNORED_DIRECTORIES: Final = frozenset({"__macosx"})
 SCRIPTS_DIRECTORY: Final = "scripts"
 KNOWN_KEYS: Final = frozenset({"name", "description", "license", "metadata"})
-KNOWN_METADATA_KEYS: Final = frozenset({"motionile", "tokens", "layer"})
+KNOWN_METADATA_KEYS: Final = frozenset({"motionile", "tokens", "layer", FORMAT_METADATA_KEY})
 SYSTEM_SLUGS: Final = frozenset(slug for slugs in SHIPPED_SKILLS.values() for slug in slugs)
 DEFAULT_LAYER: Final = SkillLayer.DOMAIN
 ALLOWED_CONTROL: Final = frozenset({"\n", "\t"})
@@ -123,6 +125,7 @@ class Fields:
     layer: SkillLayer
     license: str | None
     tokens: str | None
+    format_base: str | None = None
 
 
 def normalize_text(raw: str) -> str:
@@ -272,7 +275,7 @@ def motionile_layer(metadata: Mapping[str, object], errors: list[Finding], warni
         return DEFAULT_LAYER
     if isinstance(candidate, str) and candidate in {layer.value for layer in SkillLayer}:
         return SkillLayer(candidate)
-    errors.append(Finding("layer_invalid", "metadata.motionile.layer must be visual, domain or style."))
+    errors.append(Finding("layer_invalid", "metadata.motionile.layer must be visual, domain, style or format."))
     return DEFAULT_LAYER
 
 
@@ -301,6 +304,23 @@ def style_tokens(
     return parsed.css_declarations
 
 
+def format_base_field(metadata: Mapping[str, object], layer: SkillLayer, errors: list[Finding]) -> str | None:
+    raw = metadata.get(FORMAT_METADATA_KEY)
+    if layer is not SkillLayer.FORMAT:
+        if raw is not None:
+            errors.append(Finding("format_not_allowed", "Only format skills carry metadata.format."))
+        return None
+    base = user_format_base(raw)
+    if base is None:
+        errors.append(
+            Finding(
+                "format_base_invalid",
+                f"A format skill needs metadata.format.base set to one of: {', '.join(FORMAT_SLUGS)}.",
+            )
+        )
+    return base
+
+
 def ignored_key_warnings(raw: Mapping[str, object], metadata: Mapping[str, object]) -> list[Finding]:
     warnings = [
         Finding("key_ignored", f"The frontmatter key {key!r} is ignored.") for key in sorted(set(raw) - KNOWN_KEYS)
@@ -320,14 +340,17 @@ def read_fields(raw: Mapping[str, object], errors: list[Finding], warnings: list
     metadata = metadata_of(raw, errors)
     layer = motionile_layer(metadata, errors, warnings)
     tokens = style_tokens(metadata, layer, name, errors)
+    format_base = format_base_field(metadata, layer, errors)
     warnings.extend(ignored_key_warnings(raw, metadata))
-    return Fields(name or "", description or "", layer, optional_license(raw, errors), tokens)
+    return Fields(name or "", description or "", layer, optional_license(raw, errors), tokens, format_base)
 
 
 def frontmatter_document(fields: Fields) -> dict[str, Any]:
     metadata: dict[str, Any] = {"motionile": {"layer": fields.layer.value}}
     if fields.tokens is not None:
         metadata["tokens"] = fields.tokens
+    if fields.format_base is not None:
+        metadata[FORMAT_METADATA_KEY] = {FORMAT_BASE_KEY: fields.format_base}
     document: dict[str, Any] = {"name": fields.name, "description": fields.description, "metadata": metadata}
     if fields.license is not None:
         document["license"] = fields.license
@@ -471,12 +494,13 @@ def totals_findings(skill_md_bytes: int, files: Sequence[SkillFileData], errors:
         errors.append(Finding("skill_too_large", f"A skill is at most {MAX_TOTAL_BYTES} bytes in total."))
 
 
-def body_findings(body: str, errors: list[Finding]) -> str:
+def body_findings(body: str, errors: list[Finding], layer: SkillLayer = DEFAULT_LAYER) -> str:
     cleaned = body.strip("\n")
+    limit = MAX_FORMAT_BODY_CHARACTERS if layer is SkillLayer.FORMAT else MAX_BODY_CHARACTERS
     if not cleaned.strip():
         errors.append(Finding("body_empty", "SKILL.md needs instructions after the frontmatter."))
-    if len(cleaned) > MAX_BODY_CHARACTERS:
-        errors.append(Finding("body_too_long", f"The body is longer than {MAX_BODY_CHARACTERS} characters."))
+    if len(cleaned) > limit:
+        errors.append(Finding("body_too_long", f"The body is longer than {limit} characters."))
     if has_control_characters(cleaned):
         errors.append(Finding("body_invalid", "The body contains control characters."))
     return cleaned + "\n"
@@ -515,7 +539,7 @@ def validate_skill(skill_md: bytes, files: Sequence[SkillFileData]) -> Validatio
         errors.append(raw)
         return ValidationOutcome(tuple(errors), tuple(warnings))
     fields = read_fields(raw, errors, warnings)
-    body = body_findings(parts[1], errors)
+    body = body_findings(parts[1], errors, fields.layer)
     validated = file_findings(files, errors, warnings)
     if errors:
         return ValidationOutcome(tuple(errors), tuple(warnings))

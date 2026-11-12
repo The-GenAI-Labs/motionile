@@ -46,6 +46,10 @@ class LostCacheRaceError(Exception):
     pass
 
 
+def audio_extension(content_type: str) -> str:
+    return AUDIO_EXTENSIONS.get(content_type, FALLBACK_EXTENSION)
+
+
 def words_to_json(words: tuple[WordTiming, ...]) -> list[dict[str, Any]]:
     return [{"text": word.text, "start_ms": word.start_ms, "end_ms": word.end_ms} for word in words]
 
@@ -109,9 +113,8 @@ class SqlSynthesisCache:
 
     async def _insert(self, entry: NewCacheEntry) -> CachedSynthesis:
         result = entry.result
-        extension = AUDIO_EXTENSIONS.get(result.content_type, FALLBACK_EXTENSION)
         spec = AssetSpec(
-            key=tts_key(entry.cache_key.hex(), extension),
+            key=tts_key(entry.cache_key.hex(), audio_extension(result.content_type)),
             kind=AssetKind.AUDIO,
             content_type=result.content_type,
             duration_ms=result.duration_ms,

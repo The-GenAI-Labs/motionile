@@ -11,6 +11,7 @@ from motionile.modules.knowledge.factory import embedder_for, page_fetcher_for, 
 from motionile.modules.knowledge.ingest import IngestionRunner
 from motionile.modules.knowledge.repository import SqlKnowledgeRepository
 from motionile.modules.knowledge.runtime import PlatformRuntimeSettings
+from motionile.modules.knowledge.screening import SafetyKnowledgeScreening, sandboxed_extractor
 from motionile.modules.media import assets_for
 
 SECTIONS = 600
@@ -45,6 +46,8 @@ def runner_with(api: KnowledgeApi, embedder: Embedder) -> IngestionRunner:
         tracer=tracer_for(resources),
         runtime=PlatformRuntimeSettings(resources.redis_store),
         clock=resources.clock,
+        screening=SafetyKnowledgeScreening(resources),
+        extract=sandboxed_extractor(resources.settings),
     )
 
 

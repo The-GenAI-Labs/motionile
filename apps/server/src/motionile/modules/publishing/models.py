@@ -228,6 +228,15 @@ class PublicationTarget(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             name="credits_range",
         ),
         CheckConstraint("status <> 'unknown' OR unknown_since IS NOT NULL", name="unknown_has_time"),
+        CheckConstraint(
+            "ai_disclosure_method IS NULL OR ai_disclosure_method IN ('platform_field', 'caption_line', "
+            "'article_line', 'content_credentials', 'creator_in_app')",
+            name="ai_disclosure_method",
+        ),
+        CheckConstraint("NOT ai_disclosure_required OR ai_disclosure_applied", name="ai_disclosure_required_applied"),
+        CheckConstraint(
+            "ai_disclosure_applied = (ai_disclosure_method IS NOT NULL)", name="ai_disclosure_method_consistent"
+        ),
         Index("ix_publication_targets_connected_account_id", "connected_account_id"),
         Index("ix_publication_targets_platform", "platform"),
         Index("ix_publication_targets_rendition_id", "rendition_id"),
@@ -277,3 +286,6 @@ class PublicationTarget(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     credits_reserved: Mapped[int] = mapped_column(BigInteger, server_default="0")
     credits_charged: Mapped[int] = mapped_column(BigInteger, server_default="0")
     reservation_id: Mapped[UUID | None]
+    ai_disclosure_required: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    ai_disclosure_applied: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    ai_disclosure_method: Mapped[str | None]

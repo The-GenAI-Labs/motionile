@@ -27,6 +27,13 @@ from motionile.modules.platform.schemas import (
 CACHE_TTL = timedelta(hours=1)
 
 
+NO_ROLES_KEY_PART = "none"
+
+
+def roles_key_part(roles: frozenset[str]) -> str:
+    return "+".join(sorted(roles)) if roles else NO_ROLES_KEY_PART
+
+
 class PlatformService:
     def __init__(self, session: AsyncSession, redis: RedisStore) -> None:
         self.session = session
@@ -149,7 +156,7 @@ class PlatformService:
             "platform.flags.evaluated",
             generation.decode() if generation is not None else "0",
             subject,
-            ",".join(sorted(roles)),
+            roles_key_part(roles),
         )
         cached = await self.redis.get(cache_key)
         if cached is not None:

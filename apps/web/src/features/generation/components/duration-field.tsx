@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -11,9 +12,20 @@ import {
 interface DurationFieldProps {
   value: number;
   onChange: (seconds: number) => void;
+  min?: number;
+  max?: number;
+  presets?: readonly number[];
+  error?: string | null;
 }
 
-export function DurationField({ value, onChange }: DurationFieldProps) {
+export function DurationField({
+  value,
+  onChange,
+  min = DURATION_MIN_SECONDS,
+  max = DURATION_MAX_SECONDS,
+  presets = [],
+  error = null,
+}: DurationFieldProps) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -23,8 +35,8 @@ export function DurationField({ value, onChange }: DurationFieldProps) {
         </output>
       </div>
       <Slider
-        min={DURATION_MIN_SECONDS}
-        max={DURATION_MAX_SECONDS}
+        min={min}
+        max={max}
         step={DURATION_STEP_SECONDS}
         value={[value]}
         thumbLabel="Video length in seconds"
@@ -37,9 +49,37 @@ export function DurationField({ value, onChange }: DurationFieldProps) {
         className="flex justify-between font-mono text-xs text-muted-foreground"
         aria-hidden="true"
       >
-        <span>{DURATION_MIN_SECONDS} s</span>
-        <span>{DURATION_MAX_SECONDS} s</span>
+        <span>{min} s</span>
+        <span>{max} s</span>
       </div>
+      {presets.length > 0 ? (
+        <div
+          role="group"
+          aria-label="Suggested lengths for this video type"
+          className="flex flex-wrap gap-2"
+        >
+          {presets.map((seconds) => (
+            <Button
+              key={seconds}
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-pressed={seconds === value}
+              className="font-mono aria-pressed:border-ring aria-pressed:bg-elevated"
+              onClick={() => {
+                onChange(seconds);
+              }}
+            >
+              {`${String(seconds)} s`}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      {error === null ? null : (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

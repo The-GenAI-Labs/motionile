@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import Final
 from uuid import UUID
 
-from motionile.engine.ai.job_options import AspectName
+from motionile.engine.ai.job_options import DEFAULT_VIDEO_TYPE, AspectName
 from motionile.engine.ai.storyboard import (
     MAX_SCENES,
     MAX_VISUAL_BRIEF_CHARS,
@@ -14,12 +14,17 @@ from motionile.engine.ai.storyboard import (
     StoryboardLimits,
     StoryboardScene,
 )
+from motionile.engine.ai.storyboard_v3 import STORYBOARD_V3_VERSION, StoryboardV3
 
 SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+")
-REFERENCE_ID: Final = re.compile(r'<reference_document id="([0-9a-fA-F-]{36})"')
-MEMORY_BLOCK: Final = re.compile(r"<user_memory>(.*?)</user_memory>", re.DOTALL)
-SKILL_BLOCK: Final = re.compile(r'<user_skill name="[^"]*">(.*?)</user_skill>', re.DOTALL)
+REFERENCE_ID: Final = re.compile(r'<reference_document\b[^>]*?\sid="([0-9a-fA-F-]{36})"')
+MEMORY_BLOCK: Final = re.compile(r"<user_memory(?:\s[^>]*)?>(.*?)</user_memory(?:\s[^>]*)?>", re.DOTALL)
+SKILL_BLOCK: Final = re.compile(r"<user_skill\b[^>]*>(.*?)</user_skill(?:\s[^>]*)?>", re.DOTALL)
+VIDEO_TYPE_LINE: Final = re.compile(r"^videoType: ([a-z0-9]+(?:-[a-z0-9]+)*)$", re.MULTILINE)
 MARKER: Final = re.compile(r"\bmarker-[a-z0-9]+\b", re.IGNORECASE)
+FIELDS_BLOCK: Final = re.compile(r"<format_fields\b[^>]*>(.*?)</format_fields(?:\s[^>]*)?>", re.DOTALL)
+FIELD_LINE: Final = re.compile(r"^(Product name|Event|Call to action): (.+)$", re.MULTILINE)
+MAX_HOOK_WORDS: Final = 4
 MEMORY_NOTE: Final = "Tailored to the saved preferences of the viewer."
 SKILL_NOTE: Final = "Style marker:"
 MAX_CITATIONS_PER_SCENE: Final = 2
@@ -33,8 +38,27 @@ PLANNER_TOPICS: dict[str, tuple[str, ...]] = {
 }
 
 
+def video_type_in(blocks: Sequence[str]) -> str:
+    for block in blocks:
+        found = VIDEO_TYPE_LINE.search(block)
+        if found is not None:
+            return found[1]
+    return DEFAULT_VIDEO_TYPE
+
+
+def as_storyboard_v3(storyboard: Storyboard, video_type: str) -> StoryboardV3:
+    document = storyboard.model_dump() | {"version": STORYBOARD_V3_VERSION, "video_type": video_type}
+    return StoryboardV3.model_validate(document)
+
+
 class FixtureTooSmallError(ValueError):
     pass
+
+
+@dataclass(frozen=True, slots=True)
+class FormatCues:
+    hook: str | None = None
+    cta: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +76,7 @@ class PlannerRequest:
     language: str
     style: str | None
     references: PlannerReferences = field(default_factory=PlannerReferences)
+    cues: FormatCues = field(default_factory=FormatCues)
 
 
 def markers_in(blocks: Sequence[str]) -> tuple[str, ...]:
@@ -69,6 +94,26 @@ def references_in(blocks: Sequence[str]) -> PlannerReferences:
         memory_markers=markers_in(memories),
         skill_markers=markers_in(skills),
     )
+
+
+def as_sentence(text: str, max_words: int | None = None) -> str:
+    words = text.split()[:max_words]
+    return f"{' '.join(words).rstrip('.!?,;:')}."
+
+
+def format_cues_in(blocks: Sequence[str]) -> FormatCues:
+    for block in blocks:
+        found = FIELDS_BLOCK.search(block)
+        if found is None:
+            continue
+        values = {name: value.strip() for name, value in FIELD_LINE.findall(found[1])}
+        name = values.get("Product name") or values.get("Event")
+        cta = values.get("Call to action")
+        return FormatCues(
+            hook=as_sentence(name, MAX_HOOK_WORDS) if name else None,
+            cta=as_sentence(cta) if cta else None,
+        )
+    return FormatCues()
 
 
 def planner_fixture_for(topic: str | None) -> str:
@@ -98,9 +143,11 @@ def spread_indexes(count: int, available: int) -> list[int]:
     return [int(position * (available - 1) / (count - 1) + 0.5) for position in range(count)]
 
 
-def choose_sentences(pools: Sequence[list[str]], seconds: float, limits: StoryboardLimits) -> list[list[str]]:
-    low = (limits.min_words_per_second + RATE_MARGIN) * seconds
-    high = (limits.max_words_per_second - RATE_MARGIN) * seconds
+def choose_sentences(
+    pools: Sequence[list[str]], seconds: float, limits: StoryboardLimits, reserved_words: int = 0
+) -> list[list[str]]:
+    low = (limits.min_words_per_second + RATE_MARGIN) * seconds - reserved_words
+    high = (limits.max_words_per_second - RATE_MARGIN) * seconds - reserved_words
     taken = [1] * len(pools)
     total = sum(count_words(pool[0]) for pool in pools)
     rank = 1
@@ -112,9 +159,26 @@ def choose_sentences(pools: Sequence[list[str]], seconds: float, limits: Storybo
                 taken[index] += 1
                 total += count_words(pool[rank])
         rank += 1
+    chosen = [pool[:count] for pool, count in zip(pools, taken, strict=True)]
+    if total < low:
+        total += fill_with_a_partial_sentence(pools, taken, chosen, math.ceil(low - total))
     if not low <= total <= high:
         raise FixtureTooSmallError(f"the fixture yields {total} words for {seconds:.0f} seconds")
-    return [pool[:count] for pool, count in zip(pools, taken, strict=True)]
+    return chosen
+
+
+def fill_with_a_partial_sentence(
+    pools: Sequence[list[str]], taken: Sequence[int], chosen: list[list[str]], missing: int
+) -> int:
+    for index, pool in enumerate(pools):
+        if taken[index] >= len(pool):
+            continue
+        words = pool[taken[index]].split()
+        if len(words) < missing:
+            continue
+        chosen[index] = [*chosen[index], f"{' '.join(words[:missing]).rstrip(',;:.')}."]
+        return missing
+    return 0
 
 
 def split_durations(word_counts: Sequence[int], duration_ms: int) -> list[int]:
@@ -149,7 +213,13 @@ def scale_storyboard(source: Storyboard, request: PlannerRequest, limits: Storyb
     seconds = request.duration_ms / 1000
     count = scene_count_for(seconds, len(source.scenes))
     chosen: list[StoryboardScene] = [source.scenes[index] for index in spread_indexes(count, len(source.scenes))]
-    sentences = choose_sentences([split_sentences(scene.narration) for scene in chosen], seconds, limits)
+    cues = request.cues
+    pools = [split_sentences(scene.narration) for scene in chosen]
+    if cues.hook is not None:
+        pools[0] = [cues.hook, *pools[0][1:]]
+    sentences = choose_sentences(pools, seconds, limits, count_words(cues.cta) if cues.cta is not None else 0)
+    if cues.cta is not None:
+        sentences[-1] = [*sentences[-1], cues.cta]
     narrations = [" ".join(parts) for parts in sentences]
     durations = split_durations([count_words(text) for text in narrations], request.duration_ms)
     scenes = [

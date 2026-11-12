@@ -19,11 +19,13 @@ from motionile.engine.ai.captions import (
 )
 from motionile.engine.ai.llm.models import CallContext, LlmError
 from motionile.engine.ai.material import PostMaterial
+from motionile.engine.brand import BrandCopyRules
+from motionile.modules.brand import BrandProfileNotFoundError
 from motionile.modules.generation import AiUnavailableError, InputRefusedError
 from motionile.modules.publishing.captions_exceptions import NotAnArticlePlatformError
 from motionile.modules.publishing.captions_limits import instructions_of, limits_of, tone_of
 from motionile.modules.publishing.captions_llm import PostEngine
-from motionile.modules.publishing.captions_material import JobRef, MaterialSource
+from motionile.modules.publishing.captions_material import BrandCopySource, JobRef, MaterialSource
 from motionile.modules.publishing.domain import ContentKind, Platform
 from motionile.modules.publishing.exceptions import PlatformSpecNotFoundError, PublicationNotFoundError
 from motionile.modules.publishing.models import PlatformSpec
@@ -57,6 +59,7 @@ class PostDeps:
     materials: MaterialSource
     engine: PostEngine
     publications: PublicationOwnership | None = None
+    brands: BrandCopySource | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +67,16 @@ class PostInputs:
     spec: PlatformSpec
     limits: CaptionLimits
     material: PostMaterial
+    brand: BrandCopyRules | None = None
+
+
+async def brand_rules(deps: PostDeps, session: AsyncSession, job: JobRef) -> BrandCopyRules | None:
+    if deps.brands is None:
+        return None
+    try:
+        return await deps.brands.copy_rules(session, job)
+    except BrandProfileNotFoundError:
+        return None
 
 
 def call_context(job: JobRef, kind: str, stage: str, platform: Platform) -> CallContext:
@@ -83,10 +96,11 @@ async def load_inputs(deps: PostDeps, job: JobRef, platform: Platform) -> PostIn
         ):
             raise PublicationNotFoundError
         material = await deps.materials.load(session, job)
+        brand = await brand_rules(deps, session, job)
         spec = await deps.store_factory(session).get_spec(platform.value)
     if spec is None:
         raise PlatformSpecNotFoundError
-    return PostInputs(spec, limits_of(spec), material)
+    return PostInputs(spec, limits_of(spec), material, brand)
 
 
 class CaptionService:
@@ -107,6 +121,7 @@ class CaptionService:
             context=call_context(job, CAPTION_CALL, CAPTION_STAGE, platform),
             tone=tone_of(target_settings),
             instructions=instructions_of(instructions),
+            brand=inputs.brand,
         )
         try:
             return await self._deps.engine.captions(job.publication_id).generate(request)
@@ -137,6 +152,7 @@ class ArticleService:
             context=call_context(job, ARTICLE_CALL, ARTICLE_STAGE, platform),
             tone=tone_of({"tone": tone}),
             instructions=instructions_of(instructions),
+            brand=inputs.brand,
         )
         try:
             return await self._deps.engine.articles(job.publication_id).generate(request)

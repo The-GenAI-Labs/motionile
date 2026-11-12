@@ -30,10 +30,17 @@ ALLOWED: dict[JobStatus, set[JobStatus]] = {
         JobStatus.CANCELLED,
         JobStatus.FAILED,
     },
-    JobStatus.PLANNING: {JobStatus.AWAITING_APPROVAL, JobStatus.VOICING, JobStatus.CANCELLED, JobStatus.FAILED},
+    JobStatus.PLANNING: {
+        JobStatus.AWAITING_APPROVAL,
+        JobStatus.HELD,
+        JobStatus.VOICING,
+        JobStatus.CANCELLED,
+        JobStatus.FAILED,
+    },
     JobStatus.AWAITING_APPROVAL: {JobStatus.PLANNING, JobStatus.VOICING, JobStatus.CANCELLED, JobStatus.FAILED},
+    JobStatus.HELD: {JobStatus.PLANNING, JobStatus.VOICING, JobStatus.CANCELLED, JobStatus.FAILED},
     JobStatus.VOICING: {JobStatus.GENERATING, JobStatus.CANCELLED, JobStatus.FAILED},
-    JobStatus.GENERATING: {JobStatus.VALIDATING, JobStatus.CANCELLED, JobStatus.FAILED},
+    JobStatus.GENERATING: {JobStatus.VALIDATING, JobStatus.HELD, JobStatus.CANCELLED, JobStatus.FAILED},
     JobStatus.VALIDATING: {JobStatus.GENERATING, JobStatus.RENDERING, JobStatus.CANCELLED, JobStatus.FAILED},
     JobStatus.RENDERING: {JobStatus.COMPLETED, JobStatus.CANCELLED, JobStatus.FAILED},
     JobStatus.COMPLETED: set(),
@@ -132,6 +139,24 @@ def test_a_regeneration_returns_an_awaiting_job_to_planning_and_it_can_still_be_
 
 def test_an_approved_job_whose_resume_never_ran_can_be_failed_from_awaiting_approval() -> None:
     assert can_transition(JobStatus.AWAITING_APPROVAL, JobStatus.FAILED)
+
+
+@pytest.mark.parametrize("status", [JobStatus.PLANNING, JobStatus.GENERATING])
+def test_a_safety_review_holds_a_job_before_tts_or_rendering_is_paid_for(status: JobStatus) -> None:
+    assert can_transition(status, JobStatus.HELD)
+
+
+@pytest.mark.parametrize("status", [JobStatus.QUEUED, JobStatus.AWAITING_APPROVAL, JobStatus.VALIDATING])
+def test_no_other_stage_holds_a_job(status: JobStatus) -> None:
+    assert not can_transition(status, JobStatus.HELD)
+
+
+def test_a_resolved_review_resumes_the_held_job_or_ends_it() -> None:
+    assert JOB_TRANSITIONS[JobStatus.HELD] == frozenset(
+        {JobStatus.PLANNING, JobStatus.VOICING, JobStatus.CANCELLED, JobStatus.FAILED}
+    )
+    assert not is_terminal(JobStatus.HELD)
+    assert JobStatus.HELD in ACTIVE_JOB_STATUSES
 
 
 def test_the_repair_loop_runs_between_generating_and_validating() -> None:

@@ -6,16 +6,22 @@ from uuid import UUID
 
 from pydantic import JsonValue
 
+from motionile.engine.ai.base import AiModel
 from motionile.engine.ai.job_options import JobOptions, JobStatus, WebSearchMode
 from motionile.engine.ai.llm.models import CallContext
 from motionile.engine.ai.scenes.models import SceneModule
-from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.storyboards import AnyStoryboard
 from motionile.engine.audio.narration_models import NarrationDocument
+from motionile.engine.brand import BrandCopyRules, BrandTokens
+from motionile.engine.brand.pronunciation import PronunciationPlan
+from motionile.engine.media import MediaSource, SceneAssetRef
+from motionile.engine.provenance import AiDisclosure
 
 type JobSource = Literal["catalog", "query", "mcp"]
 type EventPayload = Mapping[str, JsonValue]
 type SourceKindName = Literal["url", "document", "web"]
 type ContributionKind = Literal["memory", "knowledge", "web"]
+type SceneMediaStatus = Literal["pending", "ready", "fallback", "removed"]
 
 
 class StoryboardOrigin(StrEnum):
@@ -35,6 +41,7 @@ class SkillLayer(StrEnum):
     STYLE = "style"
     VISUAL = "visual"
     DOMAIN = "domain"
+    FORMAT = "format"
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,14 +68,14 @@ class PreferenceContext:
 class StoredStoryboard:
     id: UUID
     version: int
-    content: Storyboard
+    content: AnyStoryboard
     approved: bool
 
 
 @dataclass(frozen=True, slots=True)
 class ParentContext:
     job_id: UUID
-    storyboard: Storyboard
+    storyboard: AnyStoryboard
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,10 +197,12 @@ class SelectedSkills:
     domain: tuple[LoadedSkill, ...]
     reasons: Mapping[str, str]
     pinned: frozenset[str] = frozenset()
+    format_skill: LoadedSkill | None = None
 
     @property
     def all(self) -> tuple[LoadedSkill, ...]:
-        return (self.style, *self.visual, *self.domain)
+        formats = () if self.format_skill is None else (self.format_skill,)
+        return (self.style, *formats, *self.visual, *self.domain)
 
     @property
     def system(self) -> tuple[LoadedSkill, ...]:
@@ -245,6 +254,53 @@ class ContextSection:
     contribution: ContextContribution | None = None
 
 
+class JobBrand(AiModel):
+    profile_id: UUID
+    tokens: BrandTokens
+    copy_rules: BrandCopyRules
+    pronunciation: PronunciationPlan | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SceneMediaRecord:
+    scene_id: str
+    request_key: str
+    status: SceneMediaStatus
+    asset: SceneAssetRef | None = None
+    source: MediaSource | None = None
+    failure_code: str | None = None
+    generated_images: int = 0
+
+    @property
+    def ready(self) -> bool:
+        return self.status == "ready" and self.asset is not None
+
+
+@dataclass(frozen=True, slots=True)
+class MediaInventory:
+    records: tuple[SceneMediaRecord, ...] = ()
+    credits: tuple[str, ...] = ()
+    photographic_generated_images: int = 0
+    generated_clips: int = 0
+    generated_images: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class CompositionMedia:
+    brand: BrandTokens | None = None
+    assets: tuple[SceneAssetRef, ...] = ()
+    credits: tuple[str, ...] = ()
+    pronunciation: PronunciationPlan | None = None
+
+    @property
+    def empty(self) -> bool:
+        return self.brand is None and not self.assets and self.pronunciation is None
+
+    @property
+    def needs_runtime_one_one(self) -> bool:
+        return self.brand is not None or bool(self.assets)
+
+
 class PipelineStore(Protocol):
     async def snapshot(self, job_id: UUID) -> JobSnapshot: ...
 
@@ -255,7 +311,7 @@ class PipelineStore(Protocol):
     async def emit(self, job_id: UUID, event: JobEventDraft) -> None: ...
 
     async def save_storyboard(
-        self, job_id: UUID, storyboard: Storyboard, origin: StoryboardOrigin
+        self, job_id: UUID, storyboard: AnyStoryboard, origin: StoryboardOrigin
     ) -> StoredStoryboard: ...
 
     async def latest_storyboard(self, job_id: UUID) -> StoredStoryboard | None: ...
@@ -282,27 +338,61 @@ class PipelineStore(Protocol):
 
     async def attach_render(self, job_id: UUID, render_id: UUID) -> None: ...
 
+    async def hold(self, job_id: UUID, *, stage: str, review_id: UUID | None) -> bool: ...
+
     async def fail(self, job_id: UUID, code: str, message: str) -> None: ...
 
-    async def complete(self, job_id: UUID, *, final_duration_ms: int) -> None: ...
+    async def complete(
+        self,
+        job_id: UUID,
+        *,
+        final_duration_ms: int,
+        disclosure: AiDisclosure | None = None,
+        generated_images: int = 0,
+    ) -> None: ...
 
     async def finish_cancellation(self, job_id: UUID) -> None: ...
 
 
 class Narrator(Protocol):
-    async def narrate(self, job: JobSnapshot, scenes: Sequence[NarrationScript]) -> NarrationDocument: ...
+    async def narrate(
+        self,
+        job: JobSnapshot,
+        scenes: Sequence[NarrationScript],
+        *,
+        pronunciation: PronunciationPlan | None = None,
+    ) -> NarrationDocument: ...
 
 
 class CompositionChecker(Protocol):
-    async def check(self, html: str, narration: NarrationDocument, aspects: Sequence[str]) -> CompositionCheck: ...
+    async def check(
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[str],
+        *,
+        media: CompositionMedia | None = None,
+    ) -> CompositionCheck: ...
 
     async def sample_frames(
-        self, html: str, narration: NarrationDocument, aspects: Sequence[str]
+        self,
+        html: str,
+        narration: NarrationDocument,
+        aspects: Sequence[str],
+        *,
+        media: CompositionMedia | None = None,
     ) -> list[SampledFrame]: ...
 
 
 class RenderGateway(Protocol):
-    async def start(self, job: JobSnapshot, html: str, scenes: Sequence[NarrationScript]) -> UUID: ...
+    async def start(
+        self,
+        job: JobSnapshot,
+        html: str,
+        scenes: Sequence[NarrationScript],
+        *,
+        media: CompositionMedia | None = None,
+    ) -> UUID: ...
 
     def follow(self, render_id: UUID) -> AsyncIterator[RenderProgress]: ...
 
@@ -339,3 +429,7 @@ class ContextProvider(Protocol):
     def name(self) -> str: ...
 
     async def gather(self, job: JobSnapshot) -> ContextSection | None: ...
+
+
+class BrandLookup(Protocol):
+    async def resolve(self, job: JobSnapshot) -> JobBrand | None: ...

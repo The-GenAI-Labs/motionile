@@ -57,6 +57,13 @@ export const target = (overrides: Partial<PublicationTarget> = {}): PublicationT
   creditsReserved: 0,
   creditsCharged: 12,
   dependsOn: [],
+  disclosure: {
+    required: false,
+    applied: false,
+    locked: false,
+    method: null,
+    field: "status.containsSyntheticMedia",
+  },
   warnings: [],
   errorClass: null,
   lastError: null,

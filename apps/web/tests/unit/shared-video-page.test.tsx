@@ -23,6 +23,8 @@ vi.mock("@/features/library/components/lazy-video-player", () => ({
 }));
 
 const video = (overrides: Partial<SharedVideo> = {}): SharedVideo => ({
+  aiDisclosure: "ai_assisted",
+  mediaCredits: [],
   allowIndexing: false,
   aspect: "16:9",
   durationMs: 62_000,
@@ -160,6 +162,59 @@ describe("shared video page", () => {
     render(await sharePage.default(params()));
 
     expect(screen.getByText("Music: Slow Morning (CC BY 4.0)")).toBeInTheDocument();
+  });
+
+  it("discloses that the video was made with AI", async () => {
+    loadSharedVideo.mockResolvedValue(video());
+    render(await sharePage.default(params()));
+
+    expect(screen.getByRole("heading", { level: 2, name: "Made with AI" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Made with AI" })).toHaveTextContent(
+      "It contains no realistic AI-generated photos, video clips or cloned voices.",
+    );
+    expect(screen.queryByText("Contains realistic AI media")).not.toBeInTheDocument();
+  });
+
+  it("flags realistic AI media and credits the stock and generated media", async () => {
+    loadSharedVideo.mockResolvedValue(
+      video({
+        aiDisclosure: "realistic_synthetic",
+        mediaCredits: [
+          {
+            provider: "pexels",
+            generated: false,
+            authorName: "Ada Byron",
+            authorUrl: "https://www.pexels.com/@ada",
+            pageUrl: "https://www.pexels.com/photo/123",
+            licenseName: "Pexels License",
+            licenseUrl: "https://www.pexels.com/license/",
+          },
+          {
+            provider: "openai",
+            generated: true,
+            authorName: null,
+            authorUrl: null,
+            pageUrl: null,
+            licenseName: null,
+            licenseUrl: null,
+          },
+        ],
+      }),
+    );
+    render(await sharePage.default(params()));
+
+    const region = screen.getByRole("region", { name: "Made with AI" });
+    expect(screen.getByText("Contains realistic AI media")).toBeInTheDocument();
+    expect(region).toHaveTextContent("it contains realistic AI-generated media");
+    expect(screen.getByRole("link", { name: "Ada Byron" })).toHaveAttribute(
+      "href",
+      "https://www.pexels.com/@ada",
+    );
+    expect(screen.getByRole("link", { name: "Photos provided by Pexels" })).toHaveAttribute(
+      "href",
+      "https://www.pexels.com",
+    );
+    expect(screen.getByText("Images or clips generated with AI by OpenAI")).toBeInTheDocument();
   });
 
   it("responds with not found for a missing or revoked link", async () => {

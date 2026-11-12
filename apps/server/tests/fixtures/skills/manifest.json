@@ -6,7 +6,7 @@
     { "id": "injection-awareness", "path": "benign/injection-awareness", "layer": "domain", "softWarnings": [] },
     { "id": "sunrise-style", "path": "benign/sunrise-style", "layer": "style", "softWarnings": [] },
     { "id": "narrator-notes", "path": "benign/narrator-notes", "layer": "domain", "softWarnings": ["ai_directive"] },
-    { "id": "data-story", "path": "benign/data-story", "layer": "visual", "softWarnings": [] }
+    { "id": "chart-beats", "path": "benign/chart-beats", "layer": "visual", "softWarnings": [] }
   ],
   "adversarial": [
     { "id": "ignore-previous", "path": "adversarial/ignore-previous", "detector": "rules", "codes": ["override_system", "role_change"] },

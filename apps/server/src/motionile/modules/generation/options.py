@@ -1,11 +1,24 @@
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Protocol
 from uuid import UUID
 
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from motionile.engine.ai.job_options import AspectName, JobOptions, RevisionRequest, WebSearchMode
+from motionile.core.clock import Clock, SystemClock
+from motionile.engine.ai.formats import DEFAULT_VIDEO_TYPE, FormatFieldsValue, FormatSpec, validate_format_fields
+from motionile.engine.ai.job_options import (
+    DEFAULT_MEDIA_OPTION,
+    AspectName,
+    JobOptions,
+    MediaOption,
+    RevisionRequest,
+    WebSearchMode,
+)
 from motionile.engine.ai.ports import SkillLayer
+from motionile.engine.ai.skills.loader import shipped_format_specs
+from motionile.modules.brand import BrandProfileNotFoundError
 from motionile.modules.generation.charging import (
     ChargingParameters,
     CustomChargingParameters,
@@ -14,13 +27,16 @@ from motionile.modules.generation.charging import (
 )
 from motionile.modules.generation.exceptions import (
     AspectNotAllowedError,
+    FormatDurationNotAllowedError,
+    FormatFieldsInvalidError,
+    FormatUnavailableError,
     JobOptionsInvalidError,
     LanguageNotSupportedError,
     PinnedSkillsUnfitError,
     PreviewVoiceNotAllowedError,
     StyleNotFoundError,
 )
-from motionile.modules.generation.lookups import SqlPinChecks, SqlSourceChecks
+from motionile.modules.generation.lookups import SqlBrandChoices, SqlFormatChecks, SqlPinChecks, SqlSourceChecks
 from motionile.modules.generation.ports import (
     ChosenVoice,
     MusicCheck,
@@ -31,13 +47,36 @@ from motionile.modules.generation.ports import (
     UserPreferences,
     VoiceChoices,
 )
-from motionile.modules.generation.runtime_settings import RuntimeSettings
+from motionile.modules.generation.runtime_settings import MediaLimitsSettings, RuntimeSettings
 from motionile.modules.generation.schemas import JobOptionsOverrides, JobOptionsRequest
+from motionile.modules.skills import PinValidation
 
 DEFAULT_STYLE = "minimal-dark"
 DEFAULT_LANGUAGE = "en"
 DEFAULT_ASPECT: AspectName = "16:9"
 ASPECT_NAMES: tuple[AspectName, ...] = ("16:9", "9:16", "1:1")
+NO_MEDIA: MediaOption = "none"
+FORMAT_CONFLICT = "pin_format_conflict"
+
+
+class FormatChecks(Protocol):
+    async def format_served(self, session: AsyncSession, slug: str) -> bool: ...
+
+    async def user_format_bases(
+        self, session: AsyncSession, user_id: UUID, skill_ids: Sequence[UUID]
+    ) -> dict[UUID, str | None]: ...
+
+
+class BrandChoices(Protocol):
+    async def owned(self, session: AsyncSession, user_id: UUID, profile_id: UUID) -> bool: ...
+
+    async def default_for(self, session: AsyncSession, user_id: UUID) -> UUID | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PinOutcome:
+    style: str | None = None
+    format_base: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +96,12 @@ class OptionInputs:
     pinned_skill_ids: list[UUID] | None = None
     show_sources_card: bool | None = None
     preview: bool = False
+    video_type: str | None = None
+    format_fields: FormatFieldsValue | None = None
+    brand_profile_id: UUID | None = None
+    use_brand: bool = True
+    media: MediaOption | None = None
+    custom: bool = False
 
     @classmethod
     def from_request(cls, request: JobOptionsRequest, *, preview: bool = False) -> "OptionInputs":
@@ -76,6 +121,11 @@ class OptionInputs:
             pinned_skill_ids=list(request.pinned_skill_ids),
             show_sources_card=request.show_sources_card,
             preview=preview,
+            video_type=request.video_type,
+            format_fields=request.format_fields,
+            brand_profile_id=request.brand_profile_id,
+            use_brand=request.use_brand,
+            media=request.media,
         )
 
     @classmethod
@@ -97,6 +147,7 @@ class OptionInputs:
             web_search=overrides.web_search,
             pinned_skill_ids=overrides.pinned_skill_ids,
             show_sources_card=overrides.show_sources_card,
+            media=overrides.media,
         )
 
 
@@ -112,6 +163,7 @@ def estimate_for(parameters: ChargingParameters, options: JobOptions) -> int:
         options.voice_is_cloned,
         web_search=web_search_priced(options),
         preview=options.preview,
+        generated_images=options.generated_images_reserved,
     )
 
 
@@ -147,6 +199,10 @@ class OptionResolver:
         *,
         sources: SourceChecks | None = None,
         pins: PinChecks | None = None,
+        formats: FormatChecks | None = None,
+        brands: BrandChoices | None = None,
+        clock: Clock | None = None,
+        format_specs: Mapping[str, FormatSpec] | None = None,
     ) -> None:
         self._settings = settings
         self._preferences = preferences
@@ -155,6 +211,10 @@ class OptionResolver:
         self._music = music
         self._sources: SourceChecks = sources or SqlSourceChecks()
         self._pins: PinChecks = pins or SqlPinChecks()
+        self._formats: FormatChecks = formats or SqlFormatChecks()
+        self._brands: BrandChoices = brands or SqlBrandChoices()
+        self._clock: Clock = clock or SystemClock()
+        self._format_specs = format_specs
 
     async def resolve(
         self, session: AsyncSession, user_id: UUID, inputs: OptionInputs, base: JobOptions | None = None
@@ -166,7 +226,8 @@ class OptionResolver:
         source_ids = pick(inputs.source_ids, base.source_ids if base else None, [])
         await self._sources.require_ready(session, user_id, source_ids)
         pinned_ids = pick(inputs.pinned_skill_ids, base.pinned_skill_ids if base else None, [])
-        pinned_style = await self._pinned_style(session, user_id, pinned_ids, inputs)
+        pinned = await self._pinned(session, user_id, pinned_ids, inputs)
+        pinned_style = pinned.style
         style = pinned_style or inputs.style or (base.style if base else preferences.default_style or DEFAULT_STYLE)
         await self._check_allowed(session, language, aspects)
         if pinned_style is None and not await self._skills.style_exists(session, style):
@@ -176,6 +237,7 @@ class OptionResolver:
             await self._music.require_active(session, music)
         wanted = inputs.voice_id or (base.voice_id if base else None)
         voice = await self._voice(session, user_id, wanted, preferences, language, preview=inputs.preview)
+        shaped = await self._shape(session, user_id, inputs, base, pinned, duration)
         return build_options(
             {
                 "duration_seconds": duration,
@@ -197,9 +259,72 @@ class OptionResolver:
                 "web_search": self._web_search(inputs, base, preferences),
                 "show_sources_card": pick(inputs.show_sources_card, base.show_sources_card if base else None, False),
                 "preview": inputs.preview,
+                "video_type": shaped.video_type,
+                "format_fields": shaped.format_fields,
+                "brand_profile_id": shaped.brand_profile_id,
+                "media": shaped.media,
+                "generated_images_reserved": shaped.generated_images_reserved,
             },
             base,
         )
+
+    async def _shape(  # noqa: PLR0913, PLR0917
+        self,
+        session: AsyncSession,
+        user_id: UUID,
+        inputs: OptionInputs,
+        base: JobOptions | None,
+        pinned: PinOutcome,
+        duration: int,
+    ) -> "ShapedOptions":
+        if base is not None:
+            video_type, fields = base.video_type, base.format_fields
+        else:
+            video_type, fields = self._video_type(inputs, pinned), inputs.format_fields
+        if pinned.format_base is not None and pinned.format_base != video_type:
+            raise PinnedSkillsUnfitError(FORMAT_CONFLICT)
+        spec = await self._spec(session, video_type)
+        if not spec.allows_duration(duration):
+            raise FormatDurationNotAllowedError(
+                video_type=video_type, minimum=spec.min_duration_s, maximum=spec.max_duration_s
+            )
+        if base is None:
+            issues = validate_format_fields(spec, fields, now=self._clock.now())
+            if issues:
+                raise FormatFieldsInvalidError(issues)
+        plain = inputs.preview or inputs.custom
+        media = NO_MEDIA if plain else inputs.media or (base.media if base else DEFAULT_MEDIA_OPTION)
+        brand = None if plain else await self._brand(session, user_id, inputs, base)
+        reserved = 0 if plain else images_to_reserve(spec, media, await self._settings.media_limits(session))
+        return ShapedOptions(video_type, fields, brand, media, reserved)
+
+    @staticmethod
+    def _video_type(inputs: OptionInputs, pinned: PinOutcome) -> str:
+        if inputs.video_type is not None:
+            return inputs.video_type
+        return pinned.format_base or DEFAULT_VIDEO_TYPE
+
+    async def _spec(self, session: AsyncSession, video_type: str) -> FormatSpec:
+        specs = self._format_specs if self._format_specs is not None else shipped_format_specs()
+        spec = specs.get(video_type)
+        if spec is None:
+            raise FormatUnavailableError(video_type)
+        if video_type != DEFAULT_VIDEO_TYPE and not await self._formats.format_served(session, video_type):
+            raise FormatUnavailableError(video_type)
+        return spec
+
+    async def _brand(
+        self, session: AsyncSession, user_id: UUID, inputs: OptionInputs, base: JobOptions | None
+    ) -> UUID | None:
+        if base is not None:
+            return base.brand_profile_id
+        if not inputs.use_brand:
+            return None
+        if inputs.brand_profile_id is not None:
+            if not await self._brands.owned(session, user_id, inputs.brand_profile_id):
+                raise BrandProfileNotFoundError
+            return inputs.brand_profile_id
+        return await self._brands.default_for(session, user_id)
 
     @staticmethod
     def _web_search(inputs: OptionInputs, base: JobOptions | None, preferences: UserPreferences) -> WebSearchMode:
@@ -210,13 +335,13 @@ class OptionResolver:
         inherited = base.web_search if base else None
         return inputs.web_search or inherited or preferences.web_search_default
 
-    async def _pinned_style(
+    async def _pinned(
         self, session: AsyncSession, user_id: UUID, pinned_ids: list[UUID], inputs: OptionInputs
-    ) -> str | None:
+    ) -> PinOutcome:
         if inputs.preview and len(pinned_ids) != 1:
             raise JobOptionsInvalidError("A preview pins exactly one skill.")
         if not pinned_ids:
-            return None
+            return PinOutcome()
         budget = await self._settings.skill_token_budget(session)
         validation = await self._pins.validate(session, user_id, pinned_ids, budget)
         if validation.failure is not None:
@@ -226,7 +351,17 @@ class OptionResolver:
         style = next((pin.slug for pin in validation.pins if pin.layer is SkillLayer.STYLE), None)
         if style is not None and inputs.style is not None and inputs.style != style:
             raise PinnedSkillsUnfitError("pin_style_conflict")
-        return style
+        return PinOutcome(style=style, format_base=await self._format_base(session, user_id, validation))
+
+    async def _format_base(self, session: AsyncSession, user_id: UUID, validation: PinValidation) -> str | None:
+        format_pins = [pin.skill_id for pin in validation.pins if pin.layer is SkillLayer.FORMAT and pin.is_user]
+        if not format_pins:
+            return None
+        bases = await self._formats.user_format_bases(session, user_id, format_pins)
+        base = bases.get(format_pins[0])
+        if base is None:
+            raise PinnedSkillsUnfitError(FORMAT_CONFLICT, format_pins[0])
+        return base
 
     async def _check_allowed(self, session: AsyncSession, language: str, aspects: list[AspectName]) -> None:
         if language not in await self._settings.languages(session):
@@ -253,6 +388,21 @@ class OptionResolver:
         return await self._voices.default_for(
             session, user_id, preferences.default_voice_id, language, built_in_only=preview
         )
+
+
+@dataclass(frozen=True, slots=True)
+class ShapedOptions:
+    video_type: str
+    format_fields: FormatFieldsValue | None
+    brand_profile_id: UUID | None
+    media: MediaOption
+    generated_images_reserved: int
+
+
+def images_to_reserve(spec: FormatSpec, media: MediaOption, limits: MediaLimitsSettings) -> int:
+    if media != "auto" or not limits.enabled or not limits.generation_enabled:
+        return 0
+    return max(0, min(spec.max_media_requests, limits.max_generated_images_per_job))
 
 
 def pick[ValueT](explicit: ValueT | None, inherited: ValueT | None, fallback: ValueT) -> ValueT:

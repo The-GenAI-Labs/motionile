@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 
 from tree_sitter import Node
@@ -149,6 +149,7 @@ ELEMENT_FACTORIES = {"createElement": 0, "createElementNS": 1}
 HTML_COMMENT_OPEN = "<!--"
 HTML_COMMENT_CLOSE = re.compile(r"^\s*-->")
 SNIPPET_CHARS = 60
+MEDIA_METHODS = frozenset({"image", "sequence"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -318,6 +319,60 @@ def comment_marker_findings(lines: tuple[str, ...]) -> Iterator[StaticFinding]:
             yield forbidden("HTML comment markers are not allowed in a scene builder", index, snippet)
 
 
+def media_call_method(node: Node, context_ids: frozenset[int]) -> str | None:
+    function = node.child_by_field_name("function")
+    if function is None or function.type != "member_expression":
+        return None
+    target = function.child_by_field_name("object")
+    property_node = function.child_by_field_name("property")
+    if target is None or property_node is None or target.id not in context_ids:
+        return None
+    method = text_of(property_node)
+    return method if method in MEDIA_METHODS else None
+
+
+def first_argument(node: Node) -> Node | None:
+    arguments = node.child_by_field_name("arguments")
+    if arguments is None or arguments.type != "arguments" or not arguments.named_children:
+        return None
+    return arguments.named_children[0]
+
+
+def media_findings(
+    parsed: ParsedBuilder, context_ids: frozenset[int], available: Collection[str]
+) -> list[StaticFinding]:
+    body = parsed.body
+    if body is None:
+        return []
+    findings: list[StaticFinding] = []
+    for node in walk(body):
+        if node.type != "call_expression":
+            continue
+        method = media_call_method(node, context_ids)
+        if method is None:
+            continue
+        asset_id = string_value(first_argument(node))
+        if asset_id is None:
+            findings.append(
+                builder_finding(
+                    StaticFindingCode.ASSET_REFERENCE,
+                    f"ctx.{method} takes the asset ID as a string literal",
+                    line_of(node),
+                    method,
+                )
+            )
+        elif asset_id not in available:
+            findings.append(
+                builder_finding(
+                    StaticFindingCode.ASSET_UNKNOWN,
+                    f"ctx.{method} asks for asset {asset_id[:SNIPPET_CHARS]}, which is not available to this scene",
+                    line_of(node),
+                    asset_id[:SNIPPET_CHARS],
+                )
+            )
+    return findings
+
+
 def syntax_findings(parsed: ParsedBuilder) -> list[StaticFinding]:
     return [
         builder_finding(StaticFindingCode.BUILDER_SYNTAX, problem.message, problem.line, "syntax")
@@ -325,7 +380,7 @@ def syntax_findings(parsed: ParsedBuilder) -> list[StaticFinding]:
     ]
 
 
-def policy_findings(parsed: ParsedBuilder) -> list[StaticFinding]:
+def policy_findings(parsed: ParsedBuilder, available_assets: Collection[str] = ()) -> list[StaticFinding]:
     body = parsed.body
     if body is None:
         return []
@@ -338,11 +393,12 @@ def policy_findings(parsed: ParsedBuilder) -> list[StaticFinding]:
     for node in walk(body):
         findings.extend(node_findings(node, context))
     findings.extend(comment_marker_findings(parsed.lines))
+    findings.extend(media_findings(parsed, analysis.context_ids, available_assets))
     return findings
 
 
-def check_builder(parsed: ParsedBuilder) -> list[StaticFinding]:
-    findings = syntax_findings(parsed) if parsed.problems else policy_findings(parsed)
+def check_builder(parsed: ParsedBuilder, available_assets: Collection[str] = ()) -> list[StaticFinding]:
+    findings = syntax_findings(parsed) if parsed.problems else policy_findings(parsed, available_assets)
     unique = {(item.code.value, item.line, item.detail, item.message): item for item in findings}
     return [unique[key] for key in sorted(unique, key=sort_key)]
 

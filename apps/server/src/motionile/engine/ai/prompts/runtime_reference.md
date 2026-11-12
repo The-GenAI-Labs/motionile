@@ -15,19 +15,17 @@ A scene module is one piece of a larger HTML composition. You write the body of 
 
 All times are seconds relative to the scene start.
 
-| Member                | Meaning                                                                                                                                                                                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ctx.id`, `ctx.index` | Scene id and zero-based position                                                                                                                                                                                                                 |
-| `ctx.root`            | The scene element                                                                                                                                                                                                                                |
-| `ctx.duration`        | Scene length in seconds, including trailing padding                                                                                                                                                                                              |
-| `ctx.text`            | The scene narration text                                                                                                                                                                                                                         |
-| `ctx.words`           | Array of `{ index, text, start, end }` in seconds                                                                                                                                                                                                |
-| `ctx.at(target)`      | Start time of a word. `target` is a word index or a string matched case-insensitively against word text without edge punctuation (first match; `ctx.at("word", 2)` is the third match). It throws when nothing matches and the render then fails |
-| `ctx.end(target)`     | End time of a word, same lookup                                                                                                                                                                                                                  |
-| `ctx.aspect`          | `"16:9"`, `"9:16"` or `"1:1"`                                                                                                                                                                                                                    |
-| `ctx.stage`           | `{ width, height }` in pixels: 1920x1080, 1080x1920 or 1080x1080                                                                                                                                                                                 |
-| `ctx.safeArea`        | `{ x, y, width, height }` in pixels inside the stage                                                                                                                                                                                             |
-| `ctx.timeline`        | The scene's GSAP timeline, time zero at the scene start. Add every tween to it                                                                                                                                                                   |
+- `ctx.id`, `ctx.index`: Scene id and zero-based position.
+- `ctx.root`: The scene element.
+- `ctx.duration`: Scene length in seconds, including trailing padding.
+- `ctx.text`: The scene narration text.
+- `ctx.words`: Array of `{ index, text, start, end }` in seconds.
+- `ctx.at(target)`: Start time of a word. `target` is a word index or a string matched case-insensitively against word text without edge punctuation (first match; `ctx.at("word", 2)` is the third match). It throws when nothing matches and the render then fails.
+- `ctx.end(target)`: End time of a word, same lookup.
+- `ctx.aspect`: `"16:9"`, `"9:16"` or `"1:1"`.
+- `ctx.stage`: `{ width, height }` in pixels: 1920x1080, 1080x1920 or 1080x1080.
+- `ctx.safeArea`: `{ x, y, width, height }` in pixels inside the stage.
+- `ctx.timeline`: The scene's GSAP timeline, time zero at the scene start. Add every tween to it.
 
 The builder runs once per page load and the page is loaded once per aspect, so a builder may branch on `ctx.aspect`. The builder is synchronous.
 
@@ -64,6 +62,16 @@ Exposed as `--mo-safe-left`, `--mo-safe-right`, `--mo-safe-top`, `--mo-safe-bott
 
 `.mo-stage` is a size container named `stage`: use `@container stage (aspect-ratio <= 1)` for portrait and square layouts and `@container stage (aspect-ratio < 1)` for portrait only. Classes you may put on elements you create: `.mo-center` (centered column), `.mo-stack` (vertical flex with gap), `.mo-row` (horizontal flex with gap), `.mo-split` (two columns in landscape, one column in portrait and square), `.mo-card` (surface box with border and padding), `.mo-code` (monospace block, `white-space: pre`), `.mo-title`, `.mo-body`, `.mo-caption`, `.mo-muted`, `.mo-accent`, `.mo-safe` (absolute box inside the safe area).
 
+### Scene media (runtime@1.1)
+
+Only when the scene is given `availableAssets`. Each listed asset has an id, a role, alt text and its aspect variants.
+
+- `ctx.image("ID", { fit })` returns an `<img class="mo-media">` showing that still in the variant made for the current aspect, or the first variant available when there is none. `fit` is `"cover"` (the default) or `"contain"`. An asset whose role is `background` also gets `.mo-media-fill` and covers the whole stage behind the other content.
+- `ctx.sequence("ID", { start, loop, fit })` returns an `<img class="mo-media">` that steps through a stock clip's frames in time with the timeline. `start` is in seconds from the scene start (default 0); before it the first frame is shown, and after the last frame the clip holds its final frame unless `loop` is true.
+- Your builder appends the returned element itself, for example `ctx.root.prepend(ctx.image("harbor-dawn"))`.
+- Every image other than a `background` one stays inside the safe area.
+- These two calls are the only way to show a raster image. Never write an asset URL into markup or CSS, and never create a `video` element.
+
 ### Rules every composition follows
 
 1. Time is a function of the timeline only. Animate with GSAP tweens on `ctx.timeline` and position them in seconds, usually with `ctx.at(...)`. Do not use CSS animations, transitions, `requestAnimationFrame`, timers or callbacks that start animations.
@@ -97,8 +105,13 @@ Assets (`asset_invalid`):
 - Each asset is one well-formed XML `<svg>` element (quoted attributes, closed tags) with an id matching `^[a-z][a-z0-9-]{0,31}$`.
 - No `script`, `foreignObject`, `iframe`, `img`, `canvas`, `input`, `button`, `link`, `meta`, `form` or HTML elements inside. `href` and `xlink:href` only reference a `#fragment`. No `on*` attributes, no external URLs.
 
+Media (`asset_reference`, `asset_unknown`):
+
+- The first argument of `ctx.image` and `ctx.sequence` is a string literal. A variable, a template string or any other expression is `asset_reference`.
+- That literal is one of the ids in `availableAssets`. Any other id is `asset_unknown`, and a scene without `availableAssets` has none to use.
+
 Size (`module_too_large`): builder at most 20,000 characters, CSS at most 20,000, each SVG at most 60,000, up to 8 assets, all together at most 120,000.
 
 ### Validation issue codes you may be shown
 
-`text_overflow`, `safe_area_violation`, `text_overlap`, `font_too_small`, `contrast_low`, `element_offscreen`, `empty_scene`, `scene_overflow`, `non_deterministic_state`, `duration_mismatch`, `scene_boundary_mismatch`, `page_error`, `network_violation`, `timeout`, `forbidden_element`, `forbidden_attribute`, `forbidden_url`, `too_many_elements`, `invalid_data_uri`, `data_uris_too_large`, `html_too_large`, plus review issues from a visual check (legibility, layout, relevance, style, visual error).
+`text_overflow`, `safe_area_violation`, `text_overlap`, `font_too_small`, `contrast_low`, `element_offscreen`, `empty_scene`, `scene_overflow`, `non_deterministic_state`, `duration_mismatch`, `scene_boundary_mismatch`, `page_error`, `network_violation`, `timeout`, `forbidden_element`, `forbidden_attribute`, `forbidden_url`, `too_many_elements`, `invalid_data_uri`, `data_uris_too_large`, `html_too_large`, `asset_unknown`, `media_safe_area_violation`, plus review issues from a visual check (legibility, layout, relevance, style, visual error).

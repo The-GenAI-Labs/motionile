@@ -25,15 +25,24 @@ def canonical_settings(options: SynthesisOptions) -> tuple[str, str, str, str]:
     )
 
 
-def tts_cache_key(provider: str, model: str, provider_voice_id: str, text: str, settings: SynthesisOptions) -> bytes:
-    fields = (
+def tts_cache_key(  # noqa: PLR0913, PLR0917
+    provider: str,
+    model: str,
+    provider_voice_id: str,
+    text: str,
+    settings: SynthesisOptions,
+    pronunciation: str | None = None,
+) -> bytes:
+    fields = [
         CACHE_KEY_VERSION,
         provider,
         model,
         provider_voice_id,
         normalize_text(text),
         *canonical_settings(settings),
-    )
+    ]
+    if pronunciation is not None:
+        fields.append(pronunciation)
     digest = hashlib.sha256()
     for field in fields:
         encoded = field.encode("utf-8")

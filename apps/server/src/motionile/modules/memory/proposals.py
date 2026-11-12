@@ -25,6 +25,7 @@ from motionile.engine.ai.memory import (
 from motionile.modules.memory.domain import LIVE_STATUSES, MemoryStatus
 from motionile.modules.memory.repository import MemoryStore, NewMemory, StoreFactory, Transaction
 from motionile.modules.memory.runtime import MemoryLimits, RuntimeSettings
+from motionile.modules.memory.screening import MemoryScreen
 from motionile.modules.memory.sources import UserTextSources
 
 logger = structlog.get_logger(__name__)
@@ -68,6 +69,7 @@ class MemoryProposer:
         embedder: Embedder,
         sources: UserTextSources,
         clock: Clock,
+        screen: MemoryScreen,
     ) -> None:
         self._transaction = transaction
         self._store_factory = store_factory
@@ -76,6 +78,7 @@ class MemoryProposer:
         self._embedder = embedder
         self._sources = sources
         self._clock = clock
+        self._screen = screen
 
     async def propose(self, job_id: UUID, origin: ProposalOrigin) -> int:
         plan = await self._plan(job_id, origin)
@@ -89,14 +92,28 @@ class MemoryProposer:
                 context,
             )
         )
-        if not screened.kept:
+        kept = await self._safe(plan.user_id, screened.kept)
+        if not kept:
             return 0
         vectors = await self._embedder.embed(
-            [candidate.content for candidate in screened.kept],
+            [candidate.content for candidate in kept],
             CallContext(plan.user_id, None, PROPOSE_STAGE, f"{context.call_key}:embed"),
         )
-        pending = [Pending(candidate, vector) for candidate, vector in zip(screened.kept, vectors, strict=True)]
+        pending = [Pending(candidate, vector) for candidate, vector in zip(kept, vectors, strict=True)]
         return await self._store(plan, job_id, origin, pending)
+
+    async def _safe(self, user_id: UUID, candidates: Sequence[MemoryCandidate]) -> list[MemoryCandidate]:
+        kept: list[MemoryCandidate] = []
+        for candidate in candidates:
+            verdict = await self._screen.screen(user_id, candidate.content)
+            if verdict == "unavailable":
+                logger.warning("memory.proposal_safety_unavailable")
+                return []
+            if verdict == "blocked":
+                logger.info("memory.proposal_refused")
+                continue
+            kept.append(candidate)
+        return kept
 
     async def _plan(self, job_id: UUID, origin: ProposalOrigin) -> Plan | None:
         async with self._transaction() as session:

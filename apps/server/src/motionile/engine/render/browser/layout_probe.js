@@ -205,5 +205,13 @@
     .filter((element) => ownTextNodes(element).length === 0)
     .map(describeImportant);
 
-  return { texts, important };
+  const media = Array.from(document.querySelectorAll("img[data-mo-asset]")).map(
+    (element, index) => ({
+      ...describeImportant(element, index),
+      assetId: element.dataset.moAsset,
+      role: element.dataset.moRole ?? "",
+    }),
+  );
+
+  return { texts, important, media };
 })();

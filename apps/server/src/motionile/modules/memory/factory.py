@@ -4,6 +4,7 @@ from motionile.modules.memory.embeddings import MemoryEmbeddings
 from motionile.modules.memory.proposals import MemoryProposer
 from motionile.modules.memory.repository import SqlMemoryRepository
 from motionile.modules.memory.runtime import PlatformRuntimeSettings
+from motionile.modules.memory.screening import SafetyMemoryScreen
 from motionile.modules.memory.service import EnqueueEmbed, EnqueueFeedback, MemoryService
 from motionile.modules.memory.sources import user_text_sources
 
@@ -19,6 +20,7 @@ def build_memory_service(
         clock=resources.clock,
         enqueue_embed=enqueue_embed,
         enqueue_feedback=enqueue_feedback,
+        screen=SafetyMemoryScreen(resources),
     )
 
 
@@ -35,4 +37,5 @@ def build_proposer(resources: Resources) -> MemoryProposer:
         embedder=embedder_for(resources),
         sources=user_text_sources,
         clock=resources.clock,
+        screen=SafetyMemoryScreen(resources),
     )

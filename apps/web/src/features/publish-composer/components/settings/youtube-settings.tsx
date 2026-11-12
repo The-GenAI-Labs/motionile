@@ -11,7 +11,6 @@ import {
 } from "@/features/publish-composer/components/settings/privacy-issues";
 import {
   SelectSetting,
-  SwitchSetting,
   useSetting,
 } from "@/features/publish-composer/components/settings/setting-controls";
 import {
@@ -81,11 +80,6 @@ export function YouTubeSettings({ index, accountName, limits, issues }: YouTubeS
         max={null}
         value={Array.isArray(tags.value) ? tags.value : []}
         onChange={tags.set}
-      />
-      <SwitchSetting
-        index={index}
-        settingKey="contains_synthetic_media"
-        label="Tell viewers the video uses AI-generated narration or visuals"
       />
     </div>
   );

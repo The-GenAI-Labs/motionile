@@ -5,7 +5,19 @@ from typing import cast
 
 from pydantic import ValidationError
 
+from motionile.core.config import AppEnv, get_settings
 from motionile.engine.ai.llm.routing import DEFAULT_ROUTING_JSON, parse_routing
+from motionile.engine.safety import (
+    CHECKS_NEVER_RELAXED_IN_PRODUCTION,
+    DEFAULT_FAIL_CLOSED,
+    DEFAULT_INJECTION_MODEL,
+    DEFAULT_MODERATION_THRESHOLDS,
+    INJECTION_MODEL_IDS,
+    FailClosedSwitches,
+    ModerationThresholds,
+    fail_closed_json,
+    thresholds_json,
+)
 
 type SettingValue = bool | int | str | list[str]
 
@@ -44,6 +56,26 @@ def check_model_routing(value: str) -> None:
         parse_routing(value)
     except ValidationError as error:
         raise ValueError("Setting is not a valid model routing document") from error
+
+
+def check_moderation_thresholds(value: str) -> None:
+    try:
+        ModerationThresholds.model_validate_json(value)
+    except ValidationError as error:
+        raise ValueError("Setting is not a valid moderation threshold document") from error
+
+
+def check_fail_closed_for(value: str, environment: AppEnv) -> None:
+    try:
+        switches = FailClosedSwitches.model_validate_json(value)
+    except ValidationError as error:
+        raise ValueError("Setting is not a valid fail-closed document") from error
+    if environment is AppEnv.PRODUCTION and switches.relaxed() & CHECKS_NEVER_RELAXED_IN_PRODUCTION:
+        raise ValueError("Child-safety and malware checks always fail closed in production")
+
+
+def check_fail_closed(value: str) -> None:
+    check_fail_closed_for(value, get_settings().app.env)
 
 
 @dataclass(frozen=True)
@@ -173,6 +205,148 @@ def launch_definitions() -> tuple[SettingDefinition, ...]:
             {"type": "string", "minLength": 1, "maxLength": 40, "pattern": VERSION_LABEL_PATTERN},
             LEGAL_DOCUMENTS_VERSION,
             "Version label of the privacy policy; change it whenever the policy changes",
+            True,
+        ),
+    )
+
+
+INJECTION_MODEL_PATTERN = "^(" + "|".join(re.escape(model) for model in INJECTION_MODEL_IDS) + ")$"
+
+
+def safety_definitions() -> tuple[SettingDefinition, ...]:
+    return (
+        SettingDefinition(
+            "safety.thresholds",
+            {"type": "string", "minLength": 2, "maxLength": 20000},
+            thresholds_json(DEFAULT_MODERATION_THRESHOLDS),
+            "JSON moderation thresholds in thousandths per category, with overrides per subject type: "
+            "a score at or above review holds the subject for review and at or above block refuses it",
+            False,
+            check=check_moderation_thresholds,
+        ),
+        SettingDefinition(
+            "safety.fail_closed",
+            {"type": "string", "minLength": 2, "maxLength": 1000},
+            fail_closed_json(DEFAULT_FAIL_CLOSED),
+            "JSON switches per check (moderation, injection, child_safety, malware, likeness) that block the "
+            "guarded action when the check is unavailable; child safety and malware cannot be relaxed in production",
+            False,
+            check=check_fail_closed,
+        ),
+        SettingDefinition(
+            "safety.injection_model",
+            {"type": "string", "minLength": 1, "maxLength": 40, "pattern": INJECTION_MODEL_PATTERN},
+            DEFAULT_INJECTION_MODEL,
+            "Local prompt-injection classifier: the multilingual 86M model or the 22M model with the model guard "
+            "deciding non-English text",
+            False,
+        ),
+        SettingDefinition(
+            "safety.injection_threshold_milli",
+            {"type": "integer", "minimum": 500, "maximum": 1000},
+            900,
+            "Prompt-injection classifier score in thousandths at or above which a window is malicious",
+            False,
+        ),
+        SettingDefinition(
+            "safety.review_hold_hours",
+            {"type": "integer", "minimum": 1, "maximum": 720},
+            48,
+            "Hours a job may stay held for a safety review before it is cancelled and its credits released",
+            False,
+        ),
+    )
+
+
+def brand_definitions() -> tuple[SettingDefinition, ...]:
+    return (
+        SettingDefinition(
+            "brand.max_profiles_per_user",
+            {"type": "integer", "minimum": 1, "maximum": 50},
+            10,
+            "Brand profiles one user may keep",
+            True,
+        ),
+        SettingDefinition(
+            "brand.max_pronunciations",
+            {"type": "integer", "minimum": 0, "maximum": 200},
+            200,
+            "Pronunciation entries one brand profile may hold",
+            True,
+        ),
+        SettingDefinition(
+            "brand.max_banned_words",
+            {"type": "integer", "minimum": 0, "maximum": 200},
+            200,
+            "Banned words one brand profile may hold",
+            True,
+        ),
+        SettingDefinition(
+            "brand.logo_max_bytes",
+            {"type": "integer", "minimum": 65536, "maximum": 10485760},
+            2097152,
+            "Maximum size in bytes of an uploaded brand logo",
+            True,
+        ),
+    )
+
+
+def media_definitions() -> tuple[SettingDefinition, ...]:
+    return (
+        SettingDefinition(
+            "media.enabled",
+            {"type": "boolean"},
+            True,
+            "Whether scenes may use images and stock clips at all; off makes every scene code only",
+            True,
+        ),
+        SettingDefinition(
+            "media.generation_enabled",
+            {"type": "boolean"},
+            True,
+            "Whether scene images may be generated by an image model",
+            True,
+        ),
+        SettingDefinition(
+            "media.stock_enabled",
+            {"type": "boolean"},
+            True,
+            "Whether scenes may use licensed stock photos and clips",
+            True,
+        ),
+        SettingDefinition(
+            "media.uploads_enabled",
+            {"type": "boolean"},
+            True,
+            "Whether users may upload their own scene images; always off in production without a child-safety provider",
+            True,
+        ),
+        SettingDefinition(
+            "media.max_requests_per_job",
+            {"type": "integer", "minimum": 0, "maximum": 24},
+            8,
+            "Media requests one storyboard may contain across its scenes",
+            True,
+        ),
+        SettingDefinition(
+            "media.max_generated_images_per_job",
+            {"type": "integer", "minimum": 0, "maximum": 24},
+            6,
+            "Scene images one job may generate, regenerations included",
+            True,
+        ),
+        SettingDefinition(
+            "media.max_clip_seconds",
+            {"type": "integer", "minimum": 1, "maximum": 8},
+            8,
+            "Longest stock clip in seconds a scene may use",
+            True,
+        ),
+        SettingDefinition(
+            "charging.generated_image_credits",
+            {"type": "integer", "minimum": 0, "maximum": 100000},
+            5,
+            "Credits charged for each generated scene image; stock media is free",
             True,
         ),
     )
@@ -650,6 +824,9 @@ SETTING_DEFINITIONS = (
         False,
     ),
     *launch_definitions(),
+    *safety_definitions(),
+    *brand_definitions(),
+    *media_definitions(),
 )
 
 SETTINGS = {item.key: item for item in SETTING_DEFINITIONS}

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateVideoForm } from "@/features/generation/components/create-video-form";
 import { ApiError } from "@/lib/api/api-error";
 
+import { formatList } from "./format-fixtures";
 import { estimateView, job, styles } from "./generation-fixtures";
 import { documentSource, pendingSource, source } from "./knowledge-fixtures";
 import { memory, summary as memorySummary } from "./memory-fixtures";
@@ -25,6 +26,8 @@ const catalogApi = vi.hoisted(() => ({ searchCatalog: vi.fn() }));
 const memoryApi = vi.hoisted(() => ({ memorySummary: vi.fn(), listMemories: vi.fn() }));
 const knowledgeApi = vi.hoisted(() => ({ listSources: vi.fn() }));
 const skillsApi = vi.hoisted(() => ({ listSkills: vi.fn() }));
+const formatsApi = vi.hoisted(() => ({ listFormats: vi.fn() }));
+const brandApi = vi.hoisted(() => ({ listBrandProfiles: vi.fn() }));
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 
 vi.mock("@/features/generation/api/generation.api", () => api);
@@ -37,6 +40,8 @@ vi.mock("@/features/catalog/api/catalog.api", () => catalogApi);
 vi.mock("@/features/memory/api/memory.api", () => memoryApi);
 vi.mock("@/features/knowledge/api/knowledge.api", () => knowledgeApi);
 vi.mock("@/features/skills/api/skills.api", () => skillsApi);
+vi.mock("@/features/generation/api/formats.api", () => formatsApi);
+vi.mock("@/features/brand/api/brand.api", () => brandApi);
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const preferences = (webSearchDefault: "auto" | "on" | "off" = "auto") => ({
@@ -53,6 +58,8 @@ const preferences = (webSearchDefault: "auto" | "on" | "off" = "auto") => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  formatsApi.listFormats.mockResolvedValue(formatList);
+  brandApi.listBrandProfiles.mockResolvedValue({ items: [], nextCursor: null });
   api.listStyles.mockResolvedValue({ items: styles });
   api.estimateJob.mockResolvedValue(estimateView());
   api.createJob.mockResolvedValue(job());

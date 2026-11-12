@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.engine.ai.job_options import JobOptions
-from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.storyboards import read_storyboard
 from motionile.modules.generation.edits import changed_texts
 from motionile.modules.generation.models import Job, JobFeedback
 from motionile.modules.generation.models import Storyboard as StoryboardRow
@@ -29,7 +29,7 @@ async def edited_texts(session: AsyncSession, job_id: UUID) -> list[UserText]:
     for previous, row in pairwise(rows):
         if row.origin != USER_ORIGIN:
             continue
-        edited = changed_texts(Storyboard.model_validate(previous.content), Storyboard.model_validate(row.content))
+        edited = changed_texts(read_storyboard(previous.content), read_storyboard(row.content))
         texts.extend(UserText("storyboard_edit", text) for text in edited)
     return texts
 

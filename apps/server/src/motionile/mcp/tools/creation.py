@@ -1,7 +1,10 @@
 import math
 from typing import Final
 
+from motionile.engine.ai.formats import fields_text
+from motionile.engine.ai.storyboard_v3 import MediaSelection, StoryboardV3
 from motionile.mcp.context import ToolContext
+from motionile.mcp.errors import FieldProblem, ToolFailed, ToolFailure
 from motionile.mcp.models.creation import (
     ApproveStoryboardInput,
     CreateVideoInput,
@@ -17,7 +20,7 @@ from motionile.mcp.models.creation import (
     ValidateStoryboardInput,
     VideoJob,
 )
-from motionile.mcp.registry import READ_POLICY, SUBMIT_POLICY, AnyTool, LinkSpec, ToolSpec
+from motionile.mcp.registry import READ_POLICY, SUBMIT_POLICY, AnyTool, LinkSpec, ToolSpec, marked_texts
 from motionile.mcp.spending import guard_spend, replayed, reservation_hook, run_once
 from motionile.mcp.ui.resources import STORYBOARD_REVIEW_URI, VIDEO_CARD_URI
 from motionile.modules.generation import (
@@ -35,6 +38,45 @@ VALIDATE_SCENES_POLICY: Final = "mcp.validate_scenes"
 REQUEST_TARGET: Final = "mcp_request"
 MILLISECONDS: Final = 1000
 SPENDING_POLICIES: Final = (READ_POLICY, SUBMIT_POLICY, JOBS_CREATE_POLICY)
+UPLOAD_SELECTION: Final = "upload"
+
+type SelectionKey = tuple[str, str]
+
+
+def creation_texts(args: CreateVideoInput) -> list[str]:
+    texts = marked_texts(args)
+    fields = args.options.format_fields
+    if fields is not None:
+        texts.append(fields_text(fields))
+    return texts
+
+
+def upload_selections(storyboard: StoryboardV3 | None) -> dict[SelectionKey, MediaSelection]:
+    if storyboard is None:
+        return {}
+    return {
+        (scene_id, request.id): request.selection
+        for scene_id, request in storyboard.media_requests
+        if request.selection.kind == UPLOAD_SELECTION
+    }
+
+
+def new_uploads(current: StoryboardV3 | None, edited: StoryboardV3) -> list[FieldProblem]:
+    kept = upload_selections(current)
+    problems: list[FieldProblem] = []
+    for position, scene in enumerate(edited.scenes):
+        for index, request in enumerate(scene.media_requests):
+            selection = request.selection
+            if selection.kind != UPLOAD_SELECTION or kept.get((scene.id, request.id)) == selection:
+                continue
+            problems.append(
+                FieldProblem(
+                    field=f"arguments.content.scenes.{position}.mediaRequests.{index}.selection",
+                    message="Uploads are chosen in the web app; keep an existing upload or pick auto, stock or none.",
+                    code="media_upload_not_supported",
+                )
+            )
+    return problems
 
 
 async def create_video(ctx: ToolContext, args: CreateVideoInput) -> VideoJob:
@@ -105,7 +147,21 @@ async def get_storyboard(ctx: ToolContext, args: GetStoryboardInput) -> Storyboa
 
 
 async def update_storyboard(ctx: ToolContext, args: UpdateStoryboardInput) -> StoryboardDetail:
-    return await ctx.runtime.backends.creation.update_storyboard(ctx.user_id, args)
+    creation = ctx.runtime.backends.creation
+    if isinstance(args.content, StoryboardV3):
+        current = (await creation.storyboard(ctx.user_id, args.video_id)).content
+        problems = new_uploads(current if isinstance(current, StoryboardV3) else None, args.content)
+        if problems:
+            raise ToolFailed(
+                ToolFailure(
+                    code="validation_failed",
+                    message="Media uploads are not possible over MCP. Nothing was saved.",
+                    next_step=ctx.runtime.links.video(args.video_id),
+                    reason="media_upload_not_supported",
+                    field_errors=tuple(problems),
+                )
+            )
+    return await creation.update_storyboard(ctx.user_id, args)
 
 
 async def regenerate_storyboard(ctx: ToolContext, args: RegenerateStoryboardInput) -> VideoJob:
@@ -175,18 +231,20 @@ def motionile_ai_tools() -> list[AnyTool]:
             name="create_video",
             title="Create a video with Motionile AI",
             description=(
-                "Makes a narrated, animated explainer video (10 seconds to 2 minutes) with Motionile AI: Motionile "
-                "plans the storyboard, writes and repairs the scenes, narrates and renders. This is the default way "
-                "to make a video and gives the best quality; use render_custom_video only when you want to write the "
-                "storyboard and scene code yourself. Pass topicId (from search_topics) or query, and options: "
-                "durationSeconds, aspects, style, voiceId, language, reviewStoryboard, sourceIds, webSearch, "
-                "pinnedSkillIds, musicTrackId, subtitles, burnInSubtitles, showSourcesCard. Spends credits: call "
-                "estimate with the same options, tell the user the cost, then pass maxCredits (refused above it, "
-                "nothing reserved) and a unique idempotencyKey (a repeat returns the first result). Returns at once "
-                "with the video ID; poll get_video every pollAfterSeconds. With reviewStoryboard the video waits "
-                "for approve_storyboard. "
-                'Example: {"query": "How does HTTPS work?", "options": {"durationSeconds": 60, "aspects": ["16:9"]}, '
-                '"maxCredits": 80, "idempotencyKey": "https-explainer-001"}.'
+                "Makes a narrated, animated explainer video (10 seconds to 2 minutes) with Motionile AI: it plans the "
+                "storyboard, writes the scenes, narrates and renders. It is the default way to make a video; use "
+                "render_custom_video only when you want to write the storyboard and scene code yourself. Pass "
+                "topicId or query, and options such as durationSeconds, aspects, style, voiceId, language, "
+                "reviewStoryboard, webSearch, videoType (a format slug, default educational-explainer), formatFields "
+                "(what that type needs), brandProfileId (the default brand applies unless useBrand is false) and "
+                "media (auto, stock_only or none). Spends credits, more with media auto: call estimate with the same "
+                "options, tell the user the cost, then pass maxCredits (refused above it, nothing reserved) and a "
+                "unique idempotencyKey (a repeat returns the first result). Returns the video ID at once; poll its "
+                "status every pollAfterSeconds. It may wait for storyboard approval or a safety review (status "
+                "held). "
+                'Example: {"query": "How does HTTPS work?", "options": {"durationSeconds": 60, "aspects": ["16:9"], '
+                '"videoType": "educational-explainer", "media": "stock_only"}, "maxCredits": 80, '
+                '"idempotencyKey": "https-explainer-001"}.'
             ),
             input_model=CreateVideoInput,
             output_model=VideoJob,
@@ -194,6 +252,7 @@ def motionile_ai_tools() -> list[AnyTool]:
             summarize=describe_job,
             links=job_links,
             audit_target=request_target,
+            screened_texts=creation_texts,
             rate_policies=SPENDING_POLICIES,
             read_only=False,
             destructive=False,
@@ -205,8 +264,9 @@ def motionile_ai_tools() -> list[AnyTool]:
             name="get_storyboard",
             title="Get a storyboard",
             description=(
-                "Returns a video's current storyboard: every scene's narration, visual brief, duration and word "
-                "count, the version, whether it is approved or still editable, and its validation issues. Use it "
+                "Returns a video's current storyboard: every scene's narration, visual brief, duration, word "
+                "count and media requests, the claims with their sources, the version, whether it is approved or "
+                "still editable, and its validation issues. Use it "
                 "after create_video with reviewStoryboard when get_video shows awaiting_approval, and show the "
                 "scenes to the user before update_storyboard or approve_storyboard. Free. "
                 'Example: {"videoId": "<id>"}.'
@@ -227,10 +287,13 @@ def motionile_ai_tools() -> list[AnyTool]:
             title="Edit a storyboard",
             description=(
                 "Saves the user's edits to a storyboard that awaits approval: narration, visual briefs, scene "
-                "order, added or removed scenes. Send the whole edited content from get_storyboard with its version "
-                "as expectedVersion; an outdated version is refused. Edits are checked by the content guard and the "
-                "storyboard rules, like in the web app. It does not start rendering; call approve_storyboard after "
-                "the user agrees. Only make the changes the user asked for. Free. "
+                "order, added or removed scenes, and in a storyboard@3 the claims and each scene's mediaRequests "
+                "(selection auto, stock with provider and stockId, none or regenerate; images are uploaded only in "
+                "the web app). Send the whole edited content from get_storyboard with its version as "
+                "expectedVersion; an outdated version is refused. Edits are checked by the content guard, the "
+                "storyboard rules and the video type's claim checks, like in the web app. It does not start "
+                "rendering; call approve_storyboard after the user agrees. Only make the changes the user asked "
+                "for. Free. "
                 'Example: {"videoId": "<id>", "expectedVersion": 1, "content": {"title": "...", "scenes": []}}.'
             ),
             input_model=UpdateStoryboardInput,

@@ -40,17 +40,21 @@ Reviewed on 2026-11-05 against `apps/server/src/motionile/core/ratelimit/policie
 
 ### Generation, media and skills
 
-| Policy                                              | Limit                                 | Verdict                                                                     |
-| --------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
-| `jobs.create`                                       | 5/min per user, at most 2 active jobs | Keep. The active-job cap and the daily caps (ADR 0056) are the real bound.  |
-| `jobs.write`                                        | 30/min per user                       | Keep. Storyboard editing is interactive.                                    |
-| `render.create`                                     | 10/hour per user                      | Keep. Test bed only (`render.testbed` permission).                          |
-| `media.session`, `media.upload`                     | 60/min, 30/hour per user              | Keep.                                                                       |
-| `voices.clone`, `voices.upload`                     | 10/hour, 60/hour per user             | Keep.                                                                       |
-| `music.write`                                       | 20/hour per user                      | Keep. Admin only.                                                           |
-| `skills.write`, `skills.validate`, `skills.try`     | 20/hour, 30/min, 10/hour              | Keep. `skills.try` starts a paid preview job.                               |
-| `memory.write`, `knowledge.write`, `feedback.write` | 60/hour, 30/hour, 30/hour             | Keep. `knowledge.write` also bounds outbound fetches of user-supplied URLs. |
-| `prompts.write`                                     | 20/hour per user                      | Keep. Admin only.                                                           |
+| Policy                                              | Limit                                 | Verdict                                                                                                                                                              |
+| --------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jobs.create`                                       | 5/min per user, at most 2 active jobs | Keep. The active-job cap and the daily caps (ADR 0056) are the real bound.                                                                                           |
+| `jobs.write`                                        | 30/min per user                       | Keep. Storyboard editing is interactive.                                                                                                                             |
+| `render.create`                                     | 10/hour per user                      | Keep. Test bed only (`render.testbed` permission).                                                                                                                   |
+| `media.session`, `media.upload`                     | 60/min, 20/hour per user              | Keep. Phase 13 lowered `media.upload` from 30 to 20; music tracks and scene image uploads share it.                                                                  |
+| `voices.clone`, `voices.upload`                     | 10/hour, 60/hour per user             | Keep.                                                                                                                                                                |
+| `music.write`                                       | 20/hour per user                      | Keep. Admin only.                                                                                                                                                    |
+| `skills.write`, `skills.validate`, `skills.try`     | 20/hour, 30/min, 10/hour              | Keep. `skills.try` starts a paid preview job.                                                                                                                        |
+| `memory.write`, `knowledge.write`, `feedback.write` | 60/hour, 30/hour, 30/hour             | Keep. `knowledge.write` also bounds outbound fetches of user-supplied URLs.                                                                                          |
+| `prompts.write`                                     | 20/hour per user                      | Keep. Admin only.                                                                                                                                                    |
+| `media.search`                                      | 120/hour per user                     | Phase 13. Stock search and resolve; the provider quotas (Pixabay 100 per minute, Pexels 200 per hour and 20,000 per month) are shared through Redis limiters on top. |
+| `brand.write`, `brand.logo`, `brand.preview`        | 60/hour, 10/hour, 30/hour per user    | Phase 13. Logo uploads are screened like every image upload.                                                                                                         |
+| `fonts.manage`                                      | 60/hour per user                      | Phase 13. Admin font library only.                                                                                                                                   |
+| `catalog.read` on `GET /v1/formats`                 | 600/min per IP                        | Phase 13. Public and cached for 300 seconds.                                                                                                                         |
 
 ### Sharing, publishing and billing
 
@@ -85,12 +89,14 @@ Reviewed on 2026-11-05 against `apps/server/src/motionile/core/ratelimit/policie
 
 ### Trust and support
 
-| Policy             | Limit                           | Verdict                                         |
-| ------------------ | ------------------------------- | ----------------------------------------------- |
-| `reports.create`   | 10/hour per IP, 30/day per user | Keep. Turnstile also guards signed-out reports. |
-| `contact.create`   | 5/hour per IP                   | Keep. Turnstile always required.                |
-| `moderation.write` | 60/hour per user                | Keep. Moderators only.                          |
-| `support.write`    | 120/hour per user               | Keep. Support staff only.                       |
+| Policy             | Limit                           | Verdict                                                                  |
+| ------------------ | ------------------------------- | ------------------------------------------------------------------------ |
+| `reports.create`   | 10/hour per IP, 30/day per user | Keep. Turnstile also guards signed-out reports.                          |
+| `contact.create`   | 5/hour per IP                   | Keep. Turnstile always required.                                         |
+| `moderation.write` | 60/hour per user                | Keep. Moderators only.                                                   |
+| `support.write`    | 120/hour per user               | Keep. Support staff only.                                                |
+| `safety.review`    | 600/hour per user               | Phase 13. Safety queue, statistics and settings; admins only.            |
+| `webhooks.hive`    | 600/min globally                | Phase 13. Signed single-use Hive callbacks; a scan accepts one delivery. |
 
 ## What the review did not change, and why
 

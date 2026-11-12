@@ -14,6 +14,7 @@ from motionile.core.config import Settings
 from motionile.core.ids import new_id
 from motionile.engine.audio.providers.base import TTSProvider
 from motionile.engine.audio.providers.fake import FakeTranscriber, FakeTranscriptMode, FakeTTSProvider, FakeVoiceService
+from motionile.engine.safety import SubjectType
 from motionile.modules.audit import AuditContext, AuditEvent
 from motionile.modules.credits import CreditRef, CreditsService, GrantCommand
 from motionile.modules.media import AssetService, SpeechService
@@ -41,6 +42,24 @@ class CatalogSwitch:
 
 
 @dataclass
+class RecordingAudioScreen:
+    audio_error: Exception | None = None
+    transcript_error: Exception | None = None
+    audio: list[tuple[UUID, SubjectType, int]] = field(default_factory=list[tuple[UUID, SubjectType, int]])
+    transcripts: list[tuple[UUID, SubjectType, str]] = field(default_factory=list[tuple[UUID, SubjectType, str]])
+
+    async def screen_audio(self, user_id: UUID, subject_type: SubjectType, data: bytes) -> None:
+        self.audio.append((user_id, subject_type, len(data)))
+        if self.audio_error is not None:
+            raise self.audio_error
+
+    async def screen_transcript(self, user_id: UUID, subject_type: SubjectType, text: str) -> None:
+        self.transcripts.append((user_id, subject_type, text))
+        if self.transcript_error is not None:
+            raise self.transcript_error
+
+
+@dataclass
 class Harness:
     world: VoiceWorld
     storage: InMemoryStorage
@@ -63,6 +82,7 @@ class Harness:
     switch: CatalogSwitch
     enqueued: list[tuple[UUID, UUID | None]] = field(default_factory=list[tuple[UUID, UUID | None]])
     audit: list[AuditEvent] = field(default_factory=list[AuditEvent])
+    screen: RecordingAudioScreen = field(default_factory=RecordingAudioScreen)
 
     async def fund(self, user_id: UUID, amount: int) -> None:
         session = AsyncSession()
@@ -97,6 +117,7 @@ def build_harness(monkeypatch: pytest.MonkeyPatch, *, seconds: float = 40.0) -> 
     provider = FakeVoiceService()
     tts = FakeTTSProvider()
     transcriber = FakeTranscriber()
+    screen = RecordingAudioScreen()
     credits_store = FakeCreditsStore(clock)
     wallet_service = CreditsService(clock, settings.billing, store_factory=credits_store, audit=FakeAudit())
     assets = AssetService(storage, world.media.asset_store)
@@ -139,6 +160,7 @@ def build_harness(monkeypatch: pytest.MonkeyPatch, *, seconds: float = 40.0) -> 
         runtime=runtime,
         enqueue=enqueue,
         provider="fake",
+        screen=screen,
     )
     runner = CloneRunner(
         transaction=world.transaction,
@@ -152,6 +174,7 @@ def build_harness(monkeypatch: pytest.MonkeyPatch, *, seconds: float = 40.0) -> 
         credit_service=wallet_service,
         settings=settings.voices,
         clock=clock,
+        screen=screen,
     )
     switch = CatalogSwitch()
 
@@ -195,6 +218,7 @@ def build_harness(monkeypatch: pytest.MonkeyPatch, *, seconds: float = 40.0) -> 
         switch,
         enqueued,
         audit,
+        screen,
     )
 
 

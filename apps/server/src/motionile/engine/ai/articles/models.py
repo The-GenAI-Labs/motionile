@@ -36,6 +36,7 @@ class ArticleAdjustment(StrEnum):
     CLAIMS_REMOVED = "claims_removed"
     MARKUP_REMOVED = "markup_removed"
     TAKEAWAYS_FILLED = "takeaways_filled"
+    BANNED_WORDS_REMOVED = "banned_words_removed"
     REGENERATED = "regenerated"
 
 
@@ -46,6 +47,7 @@ class ArticleIssueCode(StrEnum):
     UNSUPPORTED_NUMBER = "unsupported_number"
     SOURCE_OVERLAP = "source_overlap"
     UNKNOWN_SCENE = "unknown_scene"
+    BANNED_WORD = "banned_word"
 
 
 class ArticleSectionOutput(AiModel):

@@ -25,9 +25,15 @@ class Asset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UniqueConstraint("storage_key", name="uq_assets_storage_key"),
         CheckConstraint(
             "kind IN ('video', 'audio', 'image', 'subtitle', 'thumbnail', 'voice_sample', 'skill_file', 'avatar', "
-            "'html', 'knowledge_document')",
+            "'html', 'knowledge_document', 'logo', 'scene_image', 'scene_sequence', 'media_original')",
             name="kind",
         ),
+        CheckConstraint(
+            "provenance_source IS NULL OR provenance_source IN ('generated', 'stock', 'user_upload', 'rendered')",
+            name="provenance_source",
+        ),
+        CheckConstraint("provenance IS NULL OR jsonb_typeof(provenance) = 'object'", name="provenance_object"),
+        CheckConstraint("provenance IS NULL OR provenance_source IS NOT NULL", name="provenance_has_source"),
         CheckConstraint("status IN ('pending', 'ready', 'failed')", name="status"),
         CheckConstraint("size_bytes >= 0", name="size_bytes_non_negative"),
         CheckConstraint("sha256 IS NULL OR octet_length(sha256) = 32", name="sha256_length"),
@@ -39,6 +45,7 @@ class Asset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ),
         Index("ix_assets_owner_user_id_kind_created_at", "owner_user_id", "kind", "created_at"),
         Index("ix_assets_status_created_at", "status", "created_at", postgresql_where=text("status = 'pending'")),
+        Index("ix_assets_moderation_event_id", "moderation_event_id"),
     )
 
     owner_user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
@@ -52,6 +59,11 @@ class Asset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     height: Mapped[int | None]
     status: Mapped[str] = mapped_column(server_default=text("'pending'"))
     metadata_: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB, server_default=text("'{}'::jsonb"))
+    provenance_source: Mapped[str | None]
+    provenance: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    moderation_event_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("moderation_events.id", ondelete="SET NULL", use_alter=True)
+    )
 
 
 class Render(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -126,6 +138,17 @@ class Rendition(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("width > 0 AND height > 0", name="dimensions_positive"),
         CheckConstraint("duration_ms IS NULL OR duration_ms >= 0", name="duration_non_negative"),
         CheckConstraint("status <> 'ready' OR asset_id IS NOT NULL", name="ready_has_asset"),
+        CheckConstraint("c2pa_status IN ('unsigned', 'verified', 'failed')", name="c2pa_status"),
+        CheckConstraint("c2pa_trust IS NULL OR c2pa_trust IN ('trusted', 'untrusted')", name="c2pa_trust"),
+        CheckConstraint(
+            "c2pa_manifest_sha256 IS NULL OR octet_length(c2pa_manifest_sha256) = 32",
+            name="c2pa_manifest_sha256_length",
+        ),
+        CheckConstraint(
+            "(c2pa_status = 'verified') = (c2pa_trust IS NOT NULL) AND (c2pa_status <> 'verified' "
+            "OR (c2pa_manifest_sha256 IS NOT NULL AND c2pa_signed_at IS NOT NULL))",
+            name="c2pa_verified_consistent",
+        ),
         Index("ix_renditions_asset_id", "asset_id"),
         Index("ix_renditions_poster_webp_asset_id", "poster_webp_asset_id"),
         Index("ix_renditions_poster_jpeg_asset_id", "poster_jpeg_asset_id"),
@@ -141,6 +164,10 @@ class Rendition(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(server_default=text("'pending'"))
     duration_ms: Mapped[int | None]
     burned_in_subtitles: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    c2pa_status: Mapped[str] = mapped_column(server_default=text("'unsigned'"))
+    c2pa_trust: Mapped[str | None]
+    c2pa_manifest_sha256: Mapped[bytes | None]
+    c2pa_signed_at: Mapped[datetime | None]
 
 
 class TtsCacheEntry(UUIDPrimaryKeyMixin, TimestampMixin, Base):

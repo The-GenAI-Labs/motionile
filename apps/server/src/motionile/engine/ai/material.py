@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from typing import Final
 
 from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.storyboard_v3 import StoryboardV3
 
 CODE_SKILL: Final = "code-walkthrough"
 MS_PER_SECOND: Final = 1_000
@@ -82,7 +83,7 @@ def format_timestamp(milliseconds: int) -> str:
 
 
 def material_from(
-    storyboard: Storyboard,
+    storyboard: Storyboard | StoryboardV3,
     sources: Sequence[SourceMaterial] = (),
     durations_ms: Mapping[str, int] | None = None,
 ) -> PostMaterial:

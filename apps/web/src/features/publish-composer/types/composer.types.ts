@@ -1,11 +1,13 @@
 import type {
   zArticleDraftView,
   zCaptionDraftView,
+  zDisclosureMethod,
   zPlatformView,
   zPublicationCreateRequest,
   zPublicationEstimateView,
   zPublicationUpdateRequest,
   zPublicationView,
+  zTargetDisclosureView,
   zTargetEstimateView,
   zTargetValidationView,
   zValidationView,
@@ -26,6 +28,8 @@ export type Estimate = z.output<typeof zPublicationEstimateView>;
 export type TargetEstimate = z.output<typeof zTargetEstimateView>;
 export type CreateRequest = z.input<typeof zPublicationCreateRequest>;
 export type UpdateRequest = z.input<typeof zPublicationUpdateRequest>;
+export type TargetDisclosure = z.output<typeof zTargetDisclosureView>;
+export type DisclosureMethod = z.output<typeof zDisclosureMethod>;
 
 export type SettingValue = string | number | boolean | string[] | null;
 export type TargetSettings = Record<string, SettingValue>;

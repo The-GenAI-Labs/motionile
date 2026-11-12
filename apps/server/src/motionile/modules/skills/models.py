@@ -18,7 +18,7 @@ class Skill(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     __table_args__ = (
         CheckConstraint("visibility IN ('system', 'private')", name="visibility"),
         CheckConstraint("status IN ('draft', 'active', 'archived')", name="status"),
-        CheckConstraint("layer IN ('style', 'visual', 'domain')", name="layer"),
+        CheckConstraint("layer IN ('style', 'visual', 'domain', 'format')", name="layer"),
         CheckConstraint("(visibility = 'system') = (owner_user_id IS NULL)", name="ownership"),
         CheckConstraint("slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 64", name="slug_format"),
         CheckConstraint("char_length(name) BETWEEN 1 AND 64", name="name_length"),
@@ -64,7 +64,7 @@ class SkillVersion(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("jsonb_typeof(frontmatter) = 'object'", name="frontmatter_object"),
         CheckConstraint("char_length(body_md) <= 100000", name="body_md_length"),
         CheckConstraint("(scan_status = 'pending') = (scanned_at IS NULL)", name="scanned_consistent"),
-        CheckConstraint("layer IN ('style', 'visual', 'domain')", name="layer"),
+        CheckConstraint("layer IN ('style', 'visual', 'domain', 'format')", name="layer"),
         CheckConstraint(
             "override_reason IS NULL OR char_length(override_reason) BETWEEN 1 AND 1000", name="override_reason_length"
         ),

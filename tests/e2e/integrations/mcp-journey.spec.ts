@@ -16,6 +16,7 @@ import {
 } from "../../support/generation-ui.js";
 import { INGESTION_TIMEOUT_MS, KNOWLEDGE_FIXTURE_PAGE } from "../../support/knowledge.js";
 import {
+  authoredStoryboard,
   challengeOf,
   MCP_SCOPES,
   McpClient,
@@ -295,9 +296,10 @@ test("a video made with Motionile AI goes through storyboard review over MCP and
 
 test("a custom video written by the assistant is validated for free and rendered", async () => {
   test.setTimeout(COMPLETION_TIMEOUT_MS + PLANNING_TIMEOUT_MS);
-  const { content: storyboard } = await mcp.call<StoryboardDetail>("get_storyboard", {
+  const { content: planned } = await mcp.call<StoryboardDetail>("get_storyboard", {
     videoId: original.id,
   });
+  const storyboard = authoredStoryboard(planned);
   const scenes = sceneModulesFor(storyboard);
   const before = await mcp.call<CreditBalance>("get_credits");
 

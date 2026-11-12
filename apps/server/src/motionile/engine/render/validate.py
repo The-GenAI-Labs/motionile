@@ -9,6 +9,7 @@ from PIL import Image
 
 from motionile.engine.audio.narration_models import NarrationDocument, NarrationScene
 from motionile.engine.render.contrast import contrast_ratio, relative_luminance
+from motionile.engine.render.media import RenderMedia
 from motionile.engine.render.models import (
     Aspect,
     AspectSpec,
@@ -27,6 +28,7 @@ FRAME_MS = 33
 CONTRACT_TOLERANCE_MS = 50
 OVERFLOW_TOLERANCE_PX = 2.0
 SAFE_AREA_TOLERANCE_PX = 1.0
+FULL_BLEED_ROLE = "background"
 OVERLAP_THRESHOLD_PX2 = 16.0
 VISIBLE_OPACITY = 0.05
 ANIMATION_RECT_TOLERANCE_PX = 0.5
@@ -145,9 +147,29 @@ class ImportantItem:
 
 
 @dataclass(frozen=True)
+class MediaItem:
+    index: int
+    selector: str
+    rect: Rect
+    opacity: float
+    visible: bool
+    asset_id: str
+    role: str
+
+    @property
+    def shown(self) -> bool:
+        return self.visible and self.opacity >= VISIBLE_OPACITY
+
+    @property
+    def full_bleed(self) -> bool:
+        return self.role == FULL_BLEED_ROLE
+
+
+@dataclass(frozen=True)
 class Probe:
     texts: tuple[TextItem, ...]
     important: tuple[ImportantItem, ...]
+    media: tuple[MediaItem, ...] = ()
 
 
 def parse_rect(raw: dict[str, Any]) -> Rect:
@@ -186,10 +208,23 @@ def parse_important_item(raw: dict[str, Any]) -> ImportantItem:
     )
 
 
+def parse_media_item(raw: dict[str, Any]) -> MediaItem:
+    return MediaItem(
+        index=int(raw["index"]),
+        selector=str(raw["selector"]),
+        rect=parse_rect(raw["rect"]),
+        opacity=float(raw["opacity"]),
+        visible=bool(raw["visible"]),
+        asset_id=str(raw["assetId"]),
+        role=str(raw["role"]),
+    )
+
+
 def parse_probe(raw: dict[str, Any]) -> Probe:
     return Probe(
         texts=tuple(parse_text_item(item) for item in cast("list[dict[str, Any]]", raw["texts"])),
         important=tuple(parse_important_item(item) for item in cast("list[dict[str, Any]]", raw["important"])),
+        media=tuple(parse_media_item(item) for item in cast("list[dict[str, Any]]", raw.get("media", []))),
     )
 
 
@@ -206,8 +241,12 @@ def rect_moved(first: Rect, second: Rect) -> bool:
 
 
 def animating_keys(first: Probe, second: Probe) -> frozenset[str]:
-    if len(first.texts) != len(second.texts) or len(first.important) != len(second.important):
-        return frozenset({item.selector for item in (*first.texts, *first.important)})
+    if (
+        len(first.texts) != len(second.texts)
+        or len(first.important) != len(second.important)
+        or len(first.media) != len(second.media)
+    ):
+        return frozenset({item.selector for item in (*first.texts, *first.important, *first.media)})
     moving: set[str] = set()
     for before, after in zip(first.texts, second.texts, strict=True):
         if (
@@ -222,6 +261,13 @@ def animating_keys(first: Probe, second: Probe) -> frozenset[str]:
             or abs(before_important.opacity - after_important.opacity) > ANIMATION_OPACITY_TOLERANCE
         ):
             moving.add(before_important.selector)
+    for before_media, after_media in zip(first.media, second.media, strict=True):
+        if (
+            rect_moved(before_media.rect, after_media.rect)
+            or abs(before_media.opacity - after_media.opacity) > ANIMATION_OPACITY_TOLERANCE
+            or before_media.visible != after_media.visible
+        ):
+            moving.add(before_media.selector)
     return frozenset(moving)
 
 
@@ -333,6 +379,15 @@ def contract_issues(
             )
         )
     issues.extend(timing_issues(info, narration, aspect))
+    issues.extend(
+        make_issue(
+            IssueCode.ASSET_UNKNOWN,
+            f"ctx.{unknown.kind} asks for asset {unknown.asset_id}, which this render does not provide",
+            Where(scene=unknown.scene_id or None, aspect=aspect.value),
+            {"assetId": unknown.asset_id, "kind": unknown.kind},
+        )
+        for unknown in info.unknown_assets
+    )
     return issues
 
 
@@ -492,6 +547,7 @@ def layout_issues(
                         {"other": second.selector, "areaPx2": round(area)},
                     )
                 )
+    issues.extend(media_issues(probe, moving, context, spec))
     for important in probe.important:
         if not important.shown or important.selector in moving:
             continue
@@ -504,6 +560,32 @@ def layout_issues(
                 )
             )
     return issues
+
+
+def media_issues(
+    probe: Probe, moving: frozenset[str], context: SampleContext, spec: AspectSpec
+) -> list[ValidationIssue]:
+    return [
+        make_issue(
+            IssueCode.MEDIA_SAFE_AREA_VIOLATION,
+            f"Media {item.asset_id} with role {item.role} extends outside the safe area; only backgrounds may bleed",
+            context.where(item.selector),
+            {
+                "assetId": item.asset_id,
+                "role": item.role,
+                "x": round(item.rect.x),
+                "y": round(item.rect.y),
+                "right": round(item.rect.right),
+                "bottom": round(item.rect.bottom),
+            },
+        )
+        for item in probe.media
+        if item.shown
+        and not item.full_bleed
+        and item.selector not in moving
+        and item.rect.area > 0
+        and outside_safe_area(item.rect, spec)
+    ]
 
 
 def deduplicate(issues: Iterable[ValidationIssue]) -> tuple[ValidationIssue, ...]:
@@ -521,6 +603,7 @@ class ValidationRun:
     frame_ms: int
     should_cancel: CancelCheck | None
     script: str
+    media: RenderMedia | None = None
     issues: list[ValidationIssue] = field(default_factory=list[ValidationIssue])
     samples: int = 0
 
@@ -612,7 +695,9 @@ async def validate_aspect(
     aspect: Aspect,
     seed: int,
 ) -> None:
-    page = await opener.open_page(PageSpec(html=html, narration=run.narration, aspect=aspect, seed=seed))
+    page = await opener.open_page(
+        PageSpec(html=html, narration=run.narration, aspect=aspect, seed=seed, media=run.media)
+    )
     try:
         contract = contract_issues(page.composition, run.narration, aspect)
         run.issues.extend(contract)
@@ -632,12 +717,14 @@ async def validate_composition(  # noqa: PLR0913
     *,
     seed: int,
     should_cancel: CancelCheck | None = None,
+    media: RenderMedia | None = None,
 ) -> ValidationReport:
     run = ValidationRun(
         narration=narration,
         frame_ms=FRAME_MS,
         should_cancel=should_cancel,
         script=load_browser_expression("layout_probe.js"),
+        media=media,
     )
     for aspect in aspects:
         await run.checkpoint()

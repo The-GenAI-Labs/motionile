@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from motionile.engine.provenance import AiDisclosure
+
 PERCENT = 100
 MILLISECONDS_PER_SECOND = 1_000
 
@@ -12,6 +14,7 @@ class ChargingParameters:
     cloned_voice_premium: int
     web_search_credits: int
     preview_credits: int
+    generated_image_credits: int = 0
 
     def __post_init__(self) -> None:
         smallest = min(
@@ -21,6 +24,7 @@ class ChargingParameters:
             self.cloned_voice_premium,
             self.web_search_credits,
             self.preview_credits,
+            self.generated_image_credits,
         )
         if smallest < 0:
             raise ValueError("charging parameters must not be negative")
@@ -35,6 +39,27 @@ class CustomChargingParameters:
     def __post_init__(self) -> None:
         if min(self.base_credits, self.credits_per_second, self.repair_percent) < 0:
             raise ValueError("custom charging parameters must not be negative")
+
+
+@dataclass(frozen=True, slots=True)
+class CompletionFacts:
+    generated_images: int = 0
+    brand_ms: int = 0
+    ai_disclosure: AiDisclosure | None = None
+
+    def __post_init__(self) -> None:
+        if self.generated_images < 0 or self.brand_ms < 0:
+            raise ValueError("completion facts must not be negative")
+
+
+def media_credits(parameters: ChargingParameters, generated_images: int) -> int:
+    if generated_images < 0:
+        raise ValueError("generated images must not be negative")
+    return parameters.generated_image_credits * generated_images
+
+
+def charged_duration_ms(final_duration_ms: int, brand_ms: int) -> int:
+    return max(final_duration_ms - brand_ms, 0)
 
 
 def ceil_div(numerator: int, denominator: int) -> int:
@@ -88,6 +113,7 @@ def estimate_credits(  # noqa: PLR0913
     *,
     web_search: bool = False,
     preview: bool = False,
+    generated_images: int = 0,
 ) -> int:
     if seconds < 0:
         raise ValueError("seconds must not be negative")
@@ -102,7 +128,7 @@ def estimate_credits(  # noqa: PLR0913
         total += parameters.cloned_voice_premium
     if web_search:
         total += parameters.web_search_credits
-    return total
+    return total + media_credits(parameters, generated_images)
 
 
 def charge_for(  # noqa: PLR0913
@@ -114,11 +140,20 @@ def charge_for(  # noqa: PLR0913
     *,
     web_search: bool = False,
     preview: bool = False,
+    generated_images: int = 0,
 ) -> int:
     if final_duration_ms < 0:
         raise ValueError("the final duration must not be negative")
     seconds = ceil_div(final_duration_ms, MILLISECONDS_PER_SECOND)
-    formula = estimate_credits(parameters, seconds, aspect_count, cloned_voice, web_search=web_search, preview=preview)
+    formula = estimate_credits(
+        parameters,
+        seconds,
+        aspect_count,
+        cloned_voice,
+        web_search=web_search,
+        preview=preview,
+        generated_images=generated_images,
+    )
     return min(formula, reserved)
 
 

@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -18,7 +18,7 @@ from motionile.engine.ai.graphs.deps import PipelineDependencies
 from motionile.engine.ai.llm.factory import FakeLlmConfig, build_llm_client
 from motionile.engine.ai.llm.fake import FakeScript
 from motionile.engine.ai.llm.models import LlmCall, LlmClient, LlmResult, LlmTask
-from motionile.engine.ai.ports import JobSnapshot, NarrationScript, RenderProgress
+from motionile.engine.ai.ports import CompositionMedia, JobSnapshot, NarrationScript, RenderProgress
 from motionile.engine.ai.prompts import load_prompt_sources
 from motionile.engine.ai.skills import load_library
 from motionile.modules.generation import ai_fixtures_directory, settings_read_for, usage_ledger_for
@@ -94,8 +94,15 @@ class InlineRenders:
         self._inner = inner
         self._pipeline = pipeline
 
-    async def start(self, job: JobSnapshot, html: str, scenes: list[NarrationScript]) -> UUID:
-        render_id = await self._inner.start(job, html, scenes)
+    async def start(
+        self,
+        job: JobSnapshot,
+        html: str,
+        scenes: Sequence[NarrationScript],
+        *,
+        media: CompositionMedia | None = None,
+    ) -> UUID:
+        render_id = await self._inner.start(job, html, scenes, media=media)
         await self._pipeline.run(render_id)
         return render_id
 

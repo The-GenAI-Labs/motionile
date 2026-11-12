@@ -38,11 +38,42 @@ Transcribers: ElevenLabs speech-to-text (`scribe_v1`), OpenAI `whisper-1` with w
 
 Every synthesis goes through `tts_cache`:
 
-- **Key:** SHA-256 over length-prefixed provider, model, provider voice ID, normalized text (NFC, whitespace collapsed and trimmed) and the synthesis settings.
+- **Key:** SHA-256 over length-prefixed provider, model, provider voice ID, normalized text (NFC, whitespace collapsed and trimmed) and the synthesis settings. When a brand pronunciation changes what is spoken, a pronunciation fingerprint is appended as one more length-prefixed field (section 2.1); text that no pronunciation touches keeps exactly the key it had before Phase 13, so existing entries stay valid.
 - **Hit:** the stored audio and word timings are returned; nothing is synthesized, no usage row is written and `hit_count` and `last_used_at` are updated.
 - **Miss:** the provider is called, the audio is stored as a system asset under `tts/`, the entry is inserted, and one `usage_records` row is written through `motionile.modules.credits.record_usage`: stage `tts`, the provider, the model, the characters, the cost in micro-dollars and zero credits. The engine draws one nonce before it calls the provider and records the usage immediately after the call and before `tts_cache` stores the audio, with the idempotency key `tts:<cache-key-hex>:<nonce>`; a failure after a billed call therefore never loses the row, a retry that misses the cache is a new paid call with its own nonce, and recording the same nonce twice is a no-op. `SpeechService.synthesize_text` takes an optional `job_id` that is stored in `usage_records.job_id` so a render can attribute its narration.
 - **Race:** concurrent identical requests insert the same hash; the loser reads the winner's entry. Both syntheses were paid for and both write a usage row.
 - A cloned voice's entries are deleted with the voice. Entries unused for 90 days are pruned by `media.prune_tts_cache`.
+
+### 2.1 Pronunciations (Phase 13, [ADR 0070](adr/0070-brand-profiles-fonts-and-pronunciations.md))
+
+A brand profile owns up to `brand.max_pronunciations` (default 200) ordered entries `{term, spokenAs?, ipa?, caseSensitive = true, wholeWord = true}`. Terms and spoken forms are NFC-normalized and refuse control, private-use and bidirectional characters; the term is unique per profile (case-insensitive). Every entry is moderated as subject `pronunciation` before it is saved. The engine type is `PronunciationPlan(entries, dictionary)` in `engine/brand/pronunciation.py`; `SpeechService.synthesize_text(..., pronunciation=plan)` and `CachedSynthesizer.synthesize(text, voice, options, plan)` take it, and narration without a plan behaves exactly as before.
+
+**Matching.** Whole-word matching treats letters, combining marks (Devanagari vowel signs and viramas), digits, `_`, ZWJ and ZWNJ as word characters, so `राम` does not match inside `रामा`. Terms are matched leftmost-longest: where two terms overlap, the earlier and then the longer one wins. ElevenLabs rules are sent in the same order (longest term first), because "the dictionary is checked from start to end and only the very first replacement is used".
+
+**Routing per synthesis** (`engine/audio/synthesis.py` `speech_route`):
+
+1. No plan, or no entry occurs in the text: plain synthesis, unchanged cache key.
+2. The plan carries a synced ElevenLabs dictionary locator whose provider and model equal the TTS provider's, and some term occurs in the text: the request carries `pronunciation_dictionary_locators: [{pronunciation_dictionary_id, version_id}]`, pinned to the synced version (ElevenLabs allows up to three locators; Motionile sends one). Fingerprint `dictionary:elevenlabs:<dictionaryId>:<versionId>`.
+3. Otherwise (OpenAI, fake, ElevenLabs without a synced dictionary, a dictionary for another model): code substitution. Each matching term is replaced by its `spokenAs`; entries with only `ipa` are not substituted. The provider receives the spoken text and bills its characters; fingerprint `substitution:<sha256 of the spoken text>`.
+
+**Word timings map back to the original text.** Subtitles, captions and `window.__narration` always show the brand spelling. For substitution, `remap_words` maps each original word to the spoken words its characters cover: an unaffected word keeps its own timing, a term spans from its first spoken word's start to its last spoken word's end, and the words of a multi-word term share that span by character weight. If the provider returns a different number of words than the spoken text has, the `Aligner` sequence matcher aligns the original words to the returned ones. For the dictionary route, the ElevenLabs `alignment` is used directly when its characters equal the sent text; otherwise the same sequence matcher aligns the original words to the aligned words (**UNVERIFIED**: the documentation does not say whether `alignment` stays keyed to the original characters when an alias applies; both cases are handled).
+
+**ElevenLabs dictionaries** (verified 2026-11-05 and 2026-11-06 against the official API reference):
+
+| Call    | Endpoint                                                                                    | Use                                                                                                       |
+| ------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Create  | `POST /v1/pronunciation-dictionaries/add-from-rules` (`name`, `rules`)                      | First sync of a profile; name `motionile-brand-<profileId>`, no personal data; returns `id`, `version_id` |
+| Replace | `POST /v1/pronunciation-dictionaries/{id}/set-rules` (`rules`)                              | Every later sync; returns a new `version_id`                                                              |
+| Archive | `PATCH /v1/pronunciation-dictionaries/{id}` (`archived: true`)                              | Profile deletion and user purge                                                                           |
+| Use     | `pronunciation_dictionary_locators` on `POST /v1/text-to-speech/{voice_id}/with-timestamps` | Synthesis                                                                                                 |
+
+Rules are `{string_to_replace, type: "alias", alias}` or `{string_to_replace, type: "phoneme", phoneme, alphabet: "ipa"}` with `case_sensitive` and `word_boundaries`. Phoneme rules only work on `eleven_v4`, `eleven_v4_turbo`, `eleven_v3` and `eleven_flash_v2`; other models skip them. On the configured `eleven_multilingual_v2` Motionile therefore sends alias rules from `spokenAs` only and leaves IPA-only entries out (they have no effect there). No per-dictionary rule limit is documented (**UNVERIFIED**); Motionile's own cap is `brand.max_pronunciations`.
+
+**Sync.** A profile write that changes pronunciations stores `pronunciation_sync = {status: "pending", ...}` and defers `brand.sync_pronunciations` (queue `default`, lock per profile) after commit; the task creates or replaces the dictionary and, under the profile row lock, stores `{status: "synced", provider, model, entriesSha256, dictionaryId, versionId, rulesCount, syncedAt}` only if the entries still hash to what was pushed (a newer edit wins). A non-retryable provider error stores `status: "failed"` with the error code; retryable errors retry the task. A locator is used only while `status = synced`, the model matches and `entriesSha256` equals the current entries, so an edited profile falls back to substitution until its sync finishes. Sync runs only when `PROVIDERS_MODE` is not `fake`, `AUDIO_TTS_PROVIDER=elevenlabs` and `ELEVENLABS_API_KEY` is set; otherwise substitution is used everywhere.
+
+**Hear it.** `POST /v1/brand-profiles/pronunciations/preview` (`brand.preview`, 30/hour) moderates the entry and the optional sample sentence, resolves a voice the user may select, synthesizes the sample (or the term) through the TTS cache with a one-entry plan (substitution route, usage row written on a miss) and returns a short-lived presigned URL of the cached audio, its duration and the method used (`substitution` or `none`).
+
+**Caveat for Eleven v4.** Eleven v4 reads `/.../` spans in text as inline IPA; narration with slashes ("and/or", paths) could be misread if the model is ever switched to v4 (**UNVERIFIED**). Add a normalizer rule before changing `ELEVENLABS_TTS_MODEL` to a v4 model.
 
 ## 3. Narration assembly
 
@@ -140,4 +171,4 @@ The `voices.clone` task retries only infrastructure errors (provider unavailable
 | `VOICES_SAMPLE_MAX_BYTES`                                            | `26214400`                            | Size limit per uploaded file                               |
 | `VOICES_ATTEMPT_TTL_SECONDS`                                         | `3600`                                | Lifetime of a clone attempt                                |
 
-In `PROVIDERS_MODE=fake` the fake provider, transcriber and cloner are used and no key is read. Runtime settings (editable in the admin console, validated, audited): `voices.max_cloned_per_user`, `voices.clone_credit_cost`, `voices.consent_statement`, `voices.consent_statement_version`.
+In `PROVIDERS_MODE=fake` the fake provider, transcriber and cloner are used and no key is read; pronunciation dictionaries are not synced and substitution is used. Brand runtime settings: `brand.max_pronunciations` (default 200, at most 200). Runtime settings (editable in the admin console, validated, audited): `voices.max_cloned_per_user`, `voices.clone_credit_cost`, `voices.consent_statement`, `voices.consent_statement_version`.

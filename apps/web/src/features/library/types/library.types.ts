@@ -1,12 +1,19 @@
 import type {
+  zAiDisclosure,
   zAspect,
+  zAttributionLinkView,
+  zContentCredentialsView,
+  zJobMediaView,
   zJobView,
   zLibraryItem,
+  zMediaCreditView,
   zMediaDeliveryMode,
   zMediaSessionView,
   zMusicAttributionView,
   zRenderView,
   zRenditionView,
+  zSceneMediaCredit,
+  zSceneMediaView,
   zSharedVideoView,
   zShareLinkView,
 } from "@motionile/api-contract";
@@ -22,6 +29,13 @@ export type LibraryItem = z.output<typeof zLibraryItem>;
 export type ShareLink = z.output<typeof zShareLinkView>;
 export type SharedVideo = z.output<typeof zSharedVideoView>;
 export type JobSummary = z.output<typeof zJobView>;
+export type AiDisclosure = z.output<typeof zAiDisclosure>;
+export type JobMedia = z.output<typeof zJobMediaView>;
+export type SceneMedia = z.output<typeof zSceneMediaView>;
+export type SceneMediaCredit = z.output<typeof zSceneMediaCredit>;
+export type AttributionLink = z.output<typeof zAttributionLinkView>;
+export type MediaCredit = z.output<typeof zMediaCreditView>;
+export type ContentCredentials = z.output<typeof zContentCredentialsView>;
 
 export interface LibraryFilters {
   q?: string;

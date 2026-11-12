@@ -3,6 +3,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.modules.media import ResolvedVoice
+from motionile.modules.voices.domain import VoiceKind
 from motionile.modules.voices.exceptions import VoiceNotAvailableError
 from motionile.modules.voices.repository import SqlVoiceRepository, StoreFactory
 from motionile.modules.voices.selectable import selectable_voice
@@ -22,4 +23,5 @@ class VoiceLookupImpl:
             provider=voice.provider,
             provider_voice_id=provider_voice_id,
             language=voice.language,
+            cloned=voice.kind == VoiceKind.CLONED.value,
         )

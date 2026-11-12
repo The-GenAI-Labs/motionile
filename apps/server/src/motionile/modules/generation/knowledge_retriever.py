@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.engine.ai.ports import JobSnapshot, SourceKindName
 from motionile.engine.ai.references.ports import RetrievedPassage, RetrievedPassages
 from motionile.modules.generation.context_repository import SourceScope, SqlWebSearchRepository, WebSearchStore
+from motionile.modules.generation.safety_adapter import ReferenceScreen
 from motionile.modules.knowledge import Reranker
 from motionile.modules.knowledge import RetrievedPassage as LibraryPassage
 
@@ -72,11 +73,18 @@ class KnowledgeRetrieverAdapter:
         library: Library,
         store_factory: StoreFactory = SqlWebSearchRepository,
         reranker: Reranker | None = None,
+        screen: ReferenceScreen | None = None,
     ) -> None:
         self._transaction = transaction
         self._library = library
         self._store_factory = store_factory
         self._reranker = reranker
+        self._screen = screen
+
+    async def _screened(self, job: JobSnapshot, found: RetrievedPassages, *, check: bool) -> RetrievedPassages:
+        if self._screen is None or not found.items:
+            return found
+        return await self._screen.passages(job, found, check=check)
 
     async def retrieve(  # noqa: PLR0913
         self,
@@ -101,7 +109,7 @@ class KnowledgeRetrieverAdapter:
                 rerank=self._reranker if rerank else None,
             )
             scopes = await self._store_factory(session).source_scopes(job.user_id, {item.source_id for item in found})
-        return scoped(job, found, scopes)
+        return await self._screened(job, scoped(job, found, scopes), check=True)
 
     async def passages_by_ids(self, job: JobSnapshot, chunk_ids: Sequence[UUID]) -> RetrievedPassages:
         if not chunk_ids:
@@ -111,4 +119,4 @@ class KnowledgeRetrieverAdapter:
             source_ids = {item.source_id for item in found.values()}
             scopes = await self._store_factory(session).source_scopes(job.user_id, source_ids)
         ordered = [found[chunk_id] for chunk_id in dict.fromkeys(chunk_ids) if chunk_id in found]
-        return scoped(job, ordered, scopes)
+        return await self._screened(job, scoped(job, ordered, scopes), check=False)

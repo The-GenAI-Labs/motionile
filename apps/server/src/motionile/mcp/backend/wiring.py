@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 from motionile.core.config import MediaDeliveryMode, Settings
 from motionile.core.resources import Resources
 from motionile.mcp.backend.account import AccountAdapter
+from motionile.mcp.backend.brand import BrandAdapter
 from motionile.mcp.backend.catalog import CatalogAdapter
 from motionile.mcp.backend.creation import CreationAdapter
 from motionile.mcp.backend.infra import (
@@ -16,6 +17,7 @@ from motionile.mcp.backend.infra import (
 from motionile.mcp.backend.integrations import IntegrationsGateway
 from motionile.mcp.backend.knowledge import KnowledgeAdapter, MemoryAdapter
 from motionile.mcp.backend.publishing import PublishingAdapter
+from motionile.mcp.backend.safety import SafetyScreen
 from motionile.mcp.backend.skills import SkillsAdapter
 from motionile.mcp.backend.videos import VideosAdapter
 from motionile.mcp.context import Runtime
@@ -42,6 +44,7 @@ def build_backends(resources: Resources, links: WebLinks) -> Backends:
     return Backends(
         catalog=CatalogAdapter(resources, links),
         skills=SkillsAdapter(resources),
+        brand=BrandAdapter(resources, links),
         account=AccountAdapter(resources),
         videos=VideosAdapter(resources, links),
         creation=CreationAdapter(resources, links),
@@ -61,6 +64,7 @@ def build_runtime(resources: Resources) -> Runtime:
         backends=build_backends(resources, links),
         spend=integrations_gateway_for(resources),
         throttle=RateLimitThrottle(resources.rate_limiter),
+        screen=SafetyScreen(resources),
         audit=DatabaseAudit(resources.database),
         metrics=EmfMetrics(),
         replays=IdempotencyReplays(resources.idempotency),

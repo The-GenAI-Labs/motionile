@@ -1,4 +1,5 @@
 import asyncio
+import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
@@ -181,9 +182,9 @@ async def test_a_job_uses_its_memory_sources_web_pages_and_pinned_skill_and_reco
     job = await context.detail(env.generation.primary, job_id)
     assert job["status"] == "completed", (job["status"], job["errorCode"], job["errorMessage"])
     plan = user_text_blocks(env.llm_requests, job_id, LlmTask.PLAN)
-    assert "<user_memory>" in plan
+    assert re.search(r'<user_memory boundary="[^"]+">', plan)
     assert "marker-alpha" in plan
-    assert '<reference_document id="' in plan
+    assert re.search(r'<reference_document boundary="[^"]+" id="', plan)
     assert "recursive resolver" in plan
     assert "Live DNS facts" in plan
     assert "<user_skill" in plan

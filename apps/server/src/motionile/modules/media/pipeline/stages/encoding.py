@@ -2,11 +2,11 @@ import asyncio
 from pathlib import Path
 
 from motionile.engine.audio.narration_models import NarrationDocument
-from motionile.engine.audio.subtitles import parse_aspect, render_ass
+from motionile.engine.audio.subtitles import cue_settings_for, parse_aspect, render_ass
 from motionile.engine.render.models import Aspect
 from motionile.modules.media.domain import RenderStage
 from motionile.modules.media.keys import mixed_audio_key
-from motionile.modules.media.pipeline.captions import narration_cues
+from motionile.modules.media.pipeline.captions import caption_style, narration_cues
 from motionile.modules.media.pipeline.context import PipelineDeps, RenderRun, StageResult
 from motionile.modules.media.pipeline.ports import AssembleJob
 from motionile.modules.media.pipeline.stages.capturing import segment_key
@@ -48,9 +48,14 @@ class EncodingStage:
         if run.options.burn_in_subtitles:
             ass_path = run.workspace.path("subtitles", f"{aspect.label}.ass")
             await asyncio.to_thread(ass_path.parent.mkdir, parents=True, exist_ok=True)
-            document = render_ass(narration_cues(narration), parse_aspect(aspect.value))
+            label = parse_aspect(aspect.value)
+            style = caption_style(run.options.brand_tokens)
+            cues = narration_cues(narration, cue_settings_for(style, label))
+            document = render_ass(cues, label, style=style)
             await asyncio.to_thread(ass_path.write_bytes, document.encode("utf-8"))
-            fonts_directory = await toolchain.write_fonts(run.workspace.path("fonts"))
+            fonts_directory = await toolchain.write_fonts(
+                run.workspace.path("fonts", run.options.engine_runtime.directory), run.options.engine_runtime
+            )
         output = await toolchain.assemble(
             AssembleJob(
                 segments=plan.segments,

@@ -60,6 +60,7 @@ async def pipeline_env(
     service = build_generation_service(media_api, dispatch, guard)
     media_api.app.dependency_overrides[get_generation_service] = lambda: service
     generation = GenerationApi(media_api, service, dispatch, guard, voice_id)
+    await generation.set_setting("media.generation_enabled", False)
     pipeline = render_pipeline_for(resources, lambda fps: build_toolchain(settings, fps))
     env = PipelineEnv(generation, settings, pipeline)
     monkeypatch.setattr(pipeline_deps, "llm_client_for", env.scripted_llm)

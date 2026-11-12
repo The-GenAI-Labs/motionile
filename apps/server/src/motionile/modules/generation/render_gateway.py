@@ -1,12 +1,12 @@
 import asyncio
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import AbstractAsyncContextManager
-from typing import Final, Protocol
+from typing import Any, Final, Protocol
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from motionile.engine.ai.ports import JobSnapshot, NarrationScript, RenderProgress
+from motionile.engine.ai.ports import CompositionMedia, JobSnapshot, NarrationScript, RenderProgress
 from motionile.modules.generation.pipeline_repository import SqlPipelineRepository
 from motionile.modules.media import (
     Aspect,
@@ -29,6 +29,21 @@ POLL_SECONDS: Final = 1.0
 RECHECK_SECONDS: Final = 5.0
 CANCELLED_CODE: Final = "render_cancelled"
 FAILED_STATUSES: Final = frozenset({RenderStatus.FAILED, RenderStatus.CANCELLED})
+RUNTIME_ONE_ONE: Final = "1.1"
+
+
+def media_options(media: CompositionMedia | None) -> dict[str, Any]:
+    if media is None or media.empty:
+        return {}
+    options: dict[str, Any] = {}
+    if media.needs_runtime_one_one:
+        options["runtime_version"] = RUNTIME_ONE_ONE
+        options["assets"] = list(media.assets)
+    if media.brand is not None:
+        options["brand"] = {"tokens": media.brand, "credits": list(media.credits)}
+    if media.pronunciation is not None:
+        options["pronunciation"] = media.pronunciation
+    return options
 
 
 class RenderFeed(Protocol):
@@ -108,19 +123,28 @@ class MediaRenderGateway:
         self._poll_seconds = poll_seconds
         self._recheck_seconds = recheck_seconds
 
-    async def start(self, job: JobSnapshot, html: str, scenes: Sequence[NarrationScript]) -> UUID:
+    async def start(
+        self,
+        job: JobSnapshot,
+        html: str,
+        scenes: Sequence[NarrationScript],
+        *,
+        media: CompositionMedia | None = None,
+    ) -> UUID:
         options = job.options
-        request = RenderOptionsRequest(
-            aspects=[Aspect(aspect) for aspect in options.aspects],
-            narration=SynthesizeRequest(
+        document: dict[str, Any] = {
+            "aspects": [Aspect(aspect) for aspect in options.aspects],
+            "narration": SynthesizeRequest(
                 mode="synthesize",
                 voice_id=options.voice_id,
                 scenes=[SceneScript(scene_id=scene.scene_id, text=scene.text) for scene in scenes],
             ),
-            music_track_id=options.music_track_id,
-            subtitles=options.subtitles,
-            burn_in_subtitles=options.burn_in_subtitles,
-        )
+            "music_track_id": options.music_track_id,
+            "subtitles": options.subtitles,
+            "burn_in_subtitles": options.burn_in_subtitles,
+            **media_options(media),
+        }
+        request = RenderOptionsRequest.model_validate(document)
         async with self._transaction() as session:
             resolved = await resolve_render_options(
                 session, job.user_id, request, self._voices, default_fps=self._default_fps

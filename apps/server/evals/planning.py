@@ -11,13 +11,13 @@ from motionile.engine.ai.nodes.critique import run_critique
 from motionile.engine.ai.nodes.guard import run_guard
 from motionile.engine.ai.nodes.plan import run_plan
 from motionile.engine.ai.ports import JobSnapshot
-from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.storyboards import AnyStoryboard
 
 
 @dataclass(frozen=True, slots=True)
 class PlanOutcome:
     rig: Rig
-    storyboard: Storyboard | None
+    storyboard: AnyStoryboard | None
     error: str | None
 
 

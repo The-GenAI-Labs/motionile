@@ -14,10 +14,12 @@ MAX_DOMAIN: Final = 2
 FALLBACK_VISUAL: Final = 2
 FALLBACK_DOMAIN: Final = 1
 MAX_REASON_LENGTH: Final = 160
+MAX_FORMAT: Final = 1
 LAYER_LIMITS: Final[Mapping[SkillLayer, int]] = MappingProxyType(
-    {SkillLayer.STYLE: 1, SkillLayer.VISUAL: MAX_VISUAL, SkillLayer.DOMAIN: MAX_DOMAIN}
+    {SkillLayer.STYLE: 1, SkillLayer.VISUAL: MAX_VISUAL, SkillLayer.DOMAIN: MAX_DOMAIN, SkillLayer.FORMAT: MAX_FORMAT}
 )
 REQUESTED_STYLE_REASON: Final = "The style requested for this video."
+REQUESTED_FORMAT_REASON: Final = "The video type requested for this video."
 PINNED_REASON: Final = "Pinned for this video."
 SIMILARITY_REASON: Final = "Closest match to the request by similarity."
 HINT_REASON: Final = "Suggested by the topic catalog."
@@ -25,11 +27,13 @@ NO_REASON: Final = "Chosen for this video."
 PIN_STYLE_CONFLICT: Final = "pin_style_conflict"
 PIN_BUDGET_EXCEEDED: Final = "pin_token_budget"
 PIN_DUPLICATE: Final = "pin_duplicate"
+PIN_FORMAT_CONFLICT: Final = "pin_format_conflict"
 LIMIT_REASONS: Final[Mapping[SkillLayer, str]] = MappingProxyType(
     {
         SkillLayer.STYLE: "pin_style_limit",
         SkillLayer.VISUAL: "pin_visual_limit",
         SkillLayer.DOMAIN: "pin_domain_limit",
+        SkillLayer.FORMAT: "pin_format_limit",
     }
 )
 
@@ -73,10 +77,12 @@ class Picks:
     domain: tuple[str, ...]
     reasons: Mapping[str, str]
     pinned: frozenset[str] = frozenset()
+    format_slug: str | None = None
 
     @property
     def slugs(self) -> tuple[str, ...]:
-        return (self.style, *self.visual, *self.domain)
+        formats = () if self.format_slug is None else (self.format_slug,)
+        return (self.style, *formats, *self.visual, *self.domain)
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,10 +90,11 @@ class PinPlan:
     style: PinnedSkill | None
     visual: tuple[PinnedSkill, ...]
     domain: tuple[PinnedSkill, ...]
+    format_pin: PinnedSkill | None = None
 
     @property
     def all(self) -> tuple[PinnedSkill, ...]:
-        return tuple(pin for pin in (self.style, *self.visual, *self.domain) if pin is not None)
+        return tuple(pin for pin in (self.style, self.format_pin, *self.visual, *self.domain) if pin is not None)
 
     @property
     def slugs(self) -> frozenset[str]:
@@ -110,7 +117,7 @@ class PinPlan:
         return self.visual_left <= 0 and self.domain_left <= 0
 
 
-def plan_pins(pins: Sequence[PinnedSkill], requested_style: str) -> PinPlan:
+def plan_pins(pins: Sequence[PinnedSkill], requested_style: str, video_type: str | None = None) -> PinPlan:
     skill_ids = [pin.skill_id for pin in pins]
     if len(set(skill_ids)) != len(skill_ids):
         raise PinnedSkillsUnfitError(PIN_DUPLICATE)
@@ -121,12 +128,27 @@ def plan_pins(pins: Sequence[PinnedSkill], requested_style: str) -> PinPlan:
     style = by_layer[SkillLayer.STYLE][0] if by_layer[SkillLayer.STYLE] else None
     if style is not None and style.summary.slug != requested_style:
         raise PinnedSkillsUnfitError(PIN_STYLE_CONFLICT)
-    return PinPlan(style=style, visual=by_layer[SkillLayer.VISUAL], domain=by_layer[SkillLayer.DOMAIN])
+    format_pin = by_layer[SkillLayer.FORMAT][0] if by_layer[SkillLayer.FORMAT] else None
+    if format_pin is not None and not format_pin.is_user and format_pin.summary.slug != video_type:
+        raise PinnedSkillsUnfitError(PIN_FORMAT_CONFLICT)
+    return PinPlan(
+        style=style,
+        visual=by_layer[SkillLayer.VISUAL],
+        domain=by_layer[SkillLayer.DOMAIN],
+        format_pin=format_pin,
+    )
 
 
-def ensure_pins_fit(plan: PinPlan, style_tokens: int, token_budget: int) -> None:
-    if plan.all and style_tokens + plan.tokens > token_budget:
+def ensure_pins_fit(plan: PinPlan, fixed_tokens: int, token_budget: int) -> None:
+    if plan.all and fixed_tokens + plan.tokens > token_budget:
         raise PinnedSkillsUnfitError(PIN_BUDGET_EXCEEDED)
+
+
+def with_format(picks: Picks, summary: SkillSummary | None, *, pinned: bool) -> Picks:
+    if summary is None:
+        return picks
+    reason = PINNED_REASON if pinned else REQUESTED_FORMAT_REASON
+    return replace(picks, format_slug=summary.slug, reasons={**picks.reasons, summary.slug: reason})
 
 
 def clean_reason(choice: SkillChoice) -> str:
@@ -207,19 +229,22 @@ def removal_order(
     return ordered
 
 
-def within_budget(
+def within_budget(  # noqa: PLR0913
     style: LoadedSkill,
     visual: Sequence[LoadedSkill],
     domain: Sequence[LoadedSkill],
     token_budget: int,
     pinned: frozenset[str] = frozenset(),
+    *,
+    format_skill: LoadedSkill | None = None,
 ) -> tuple[list[LoadedSkill], list[LoadedSkill]]:
     kept_visual = list(visual)
     kept_domain = list(domain)
     candidates = removal_order(visual, domain, pinned)
+    fixed = style.token_count + (format_skill.token_count if format_skill is not None else 0)
 
     def total() -> int:
-        return style.token_count + sum(skill.token_count for skill in (*kept_visual, *kept_domain))
+        return fixed + sum(skill.token_count for skill in (*kept_visual, *kept_domain))
 
     while total() > token_budget and candidates:
         dropped = candidates.pop(0)
@@ -235,9 +260,14 @@ def as_user_skill(skill: LoadedSkill, skill_id: UUID | None) -> LoadedSkill:
 
 
 def selected_from(
-    style: LoadedSkill, visual: Sequence[LoadedSkill], domain: Sequence[LoadedSkill], picks: Picks
+    style: LoadedSkill,
+    visual: Sequence[LoadedSkill],
+    domain: Sequence[LoadedSkill],
+    picks: Picks,
+    format_skill: LoadedSkill | None = None,
 ) -> SelectedSkills:
-    chosen = (style, *visual, *domain)
+    formats = () if format_skill is None else (format_skill,)
+    chosen = (style, *formats, *visual, *domain)
     reasons = {skill.summary.slug: picks.reasons.get(skill.summary.slug, NO_REASON) for skill in chosen}
     return SelectedSkills(
         style=style,
@@ -245,4 +275,5 @@ def selected_from(
         domain=tuple(domain),
         reasons=MappingProxyType(reasons),
         pinned=picks.pinned & frozenset(skill.summary.slug for skill in chosen),
+        format_skill=format_skill,
     )

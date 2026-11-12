@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useStoryboard } from "@/features/generation/hooks/use-storyboard";
 import type { Job } from "@/features/generation/types/generation.types";
+import { effectiveDisclosure } from "@/features/library/ai-disclosure";
 import { useRenditions } from "@/features/library/hooks/use-renditions";
 import { playableRenditions } from "@/features/library/schemas/library.schema";
 import type { Aspect } from "@/features/library/types/library.types";
@@ -95,6 +96,7 @@ export function ComposerForm({ job, renderId }: ComposerFormProps) {
     videoDurationMs: longestDurationMs(playable),
   });
 
+  const jobDisclosure = effectiveDisclosure(job.aiDisclosure);
   const selected = new Set(fields.map((field) => field.accountId));
   const result = review.result;
   const stale = result !== null && result.fingerprint !== requestFingerprint(values, context);
@@ -106,7 +108,12 @@ export function ComposerForm({ job, renderId }: ComposerFormProps) {
         append(
           defaultTarget(
             account,
-            { title, masterCaption: form.getValues("masterCaption"), availableAspects },
+            {
+              title,
+              masterCaption: form.getValues("masterCaption"),
+              availableAspects,
+              aiDisclosure: jobDisclosure,
+            },
             rules,
           ),
         );
@@ -270,6 +277,11 @@ export function ComposerForm({ job, renderId }: ComposerFormProps) {
                       jobId={job.id}
                       posters={posters}
                       issues={issuesFor(account.id)}
+                      jobDisclosure={jobDisclosure}
+                      disclosure={
+                        result?.publication.targets.find((item) => item.accountId === account.id)
+                          ?.disclosure
+                      }
                     />
                   );
                 })}

@@ -1,4 +1,4 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Protocol
@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.mcp.models.account import CreateQuoteRequest, CustomQuoteRequest, Quote, ReviseQuoteRequest, VoiceList
 from motionile.mcp.models.account import Wallet as WalletSnapshot
+from motionile.mcp.models.brand import BrandProfileList
 from motionile.mcp.models.catalog import CategoryTree, TopicDetail, TopicSummary
 from motionile.mcp.models.creation import (
     ApproveStoryboardInput,
@@ -33,7 +34,7 @@ from motionile.mcp.models.publishing import (
     PublishPlan,
     PublishResult,
 )
-from motionile.mcp.models.skills import AuthoringGuide, SkillDocument, SkillList, StyleItem
+from motionile.mcp.models.skills import AuthoringGuide, FormatList, SkillDocument, SkillList, StyleItem
 from motionile.mcp.models.videos import ShareLink, VideoBrief, VideoDetail, VideoList, VideoState
 from motionile.mcp.principal import McpPrincipal
 
@@ -68,6 +69,10 @@ class AuditSink(Protocol):
     async def record(
         self, principal: McpPrincipal, action: str, target: tuple[str, str] | None, metadata: dict[str, str | int]
     ) -> None: ...
+
+
+class TextScreen(Protocol):
+    async def screen(self, principal: McpPrincipal, texts: Sequence[str]) -> None: ...
 
 
 class MetricsSink(Protocol):
@@ -119,7 +124,13 @@ class SkillsPort(Protocol):
 
     async def skill(self, user_id: UUID, slug: str) -> SkillDocument: ...
 
+    async def formats(self) -> FormatList: ...
+
     def authoring_guide(self) -> AuthoringGuide: ...
+
+
+class BrandPort(Protocol):
+    async def profiles(self, user_id: UUID, cursor: str | None, limit: int) -> BrandProfileList: ...
 
 
 class AccountPort(Protocol):
@@ -215,6 +226,7 @@ class PublishingPort(Protocol):
 class Backends:
     catalog: CatalogPort
     skills: SkillsPort
+    brand: BrandPort
     account: AccountPort
     videos: VideosPort
     creation: CreationPort

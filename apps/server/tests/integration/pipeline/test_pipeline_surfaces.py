@@ -1,5 +1,6 @@
 import json
 from dataclasses import dataclass
+from typing import Any
 from uuid import UUID
 
 import httpx
@@ -16,6 +17,9 @@ FUNDS = 1_000
 ADMIN_JOBS = "/v1/admin/jobs"
 ANALYTICS = "/v1/admin/analytics/jobs"
 LIBRARY = "/v1/library"
+MEDIA_CREDIT_KEYS = {"provider", "generated", "authorName", "authorUrl", "pageUrl", "licenseName", "licenseUrl"}
+CREDIT_LINKS = ("authorUrl", "pageUrl", "licenseUrl")
+DISCLOSURES = {"ai_assisted", "realistic_synthetic"}
 
 
 @dataclass
@@ -50,6 +54,21 @@ class Finished:
 
 def csrf_if_signed_in(client: httpx.AsyncClient) -> dict[str, str]:
     return csrf(client) if CSRF_COOKIE in client.cookies else {}
+
+
+def assert_media_credits(listed: list[dict[str, object]]) -> None:
+    for credit in listed:
+        assert set(credit) == MEDIA_CREDIT_KEYS
+        assert all(credit[link] is None or str(credit[link]).startswith("https://") for link in CREDIT_LINKS)
+        if credit["generated"]:
+            assert (credit["authorName"], credit["pageUrl"], credit["licenseUrl"]) == (None, None, None)
+
+
+def assert_content_credentials(rendition: dict[str, Any]) -> None:
+    credentials: dict[str, object] = rendition["contentCredentials"]
+    assert set(credentials) == {"status", "trust"}
+    assert credentials["status"] in {"unsigned", "verified", "failed"}
+    assert (credentials["status"] == "verified") == (credentials["trust"] in {"trusted", "untrusted"})
 
 
 @pytest.fixture
@@ -132,6 +151,10 @@ async def test_the_library_lists_the_finished_video_for_its_owner_only(finished:
     assert item["thumbnailUrl"] is not None
     assert item["fallbackSceneIds"] == []
     assert [rendition["status"] for rendition in item["renditions"]] == ["ready"]
+    for rendition in item["renditions"]:
+        assert_content_credentials(rendition)
+    assert item["aiDisclosure"] in DISCLOSURES
+    assert_media_credits(item["mediaCredits"])
     assert theirs.json()["items"] == []
     assert signed_out.status_code == 401
 
@@ -165,6 +188,8 @@ async def test_a_shared_video_opens_signed_out_without_revealing_the_owner(finis
     assert body["aspect"] == "16:9"
     assert body["allowIndexing"] is True
     assert body["playbackUrl"]
+    assert body["aiDisclosure"] in DISCLOSURES
+    assert_media_credits(body["mediaCredits"])
     assert page.headers["cache-control"] == "no-store"
     without_urls = json.dumps({key: value for key, value in body.items() if not key.endswith("Url")})
     assert str(finished.env.generation.primary_id) not in without_urls

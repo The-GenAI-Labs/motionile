@@ -14,6 +14,7 @@ from motionile.core.pagination import Cursor
 from motionile.modules.audit import AuditContext
 from motionile.modules.media import Aspect
 from motionile.modules.publishing.checkpoints import CreditSplit
+from motionile.modules.publishing.disclosure import DISCLOSURE_SETTING, apply_disclosure
 from motionile.modules.publishing.domain import (
     AccountStatus,
     Platform,
@@ -111,6 +112,10 @@ def issue_view(issue: Issue) -> ValidationIssueView:
     return ValidationIssueView(code=issue.code, message=issue.message, field=issue.field, severity=issue.severity)
 
 
+def disclosure_field(index: int) -> str:
+    return f"targets.{index}.settings.{DISCLOSURE_SETTING}"
+
+
 def build_target(  # noqa: PLR0913, PLR0917
     publication_id: UUID,
     spec: PlatformSpec,
@@ -118,6 +123,7 @@ def build_target(  # noqa: PLR0913, PLR0917
     item: TargetInput,
     job: PublishableJob,
     master_caption: str | None,
+    index: int,
 ) -> PublicationTarget:
     target = PublicationTarget(
         id=new_id(),
@@ -134,13 +140,21 @@ def build_target(  # noqa: PLR0913, PLR0917
         credits_reserved=0,
         credits_charged=0,
         aspect=default_aspect(spec, job).value,
+        ai_disclosure_required=False,
+        ai_disclosure_applied=False,
+        ai_disclosure_method=None,
     )
-    apply_item(target, item, spec, job, master_caption)
+    apply_item(target, item, spec, job, master_caption, index)
     return target
 
 
-def apply_item(
-    target: PublicationTarget, item: TargetInput, spec: PlatformSpec, job: PublishableJob, master_caption: str | None
+def apply_item(  # noqa: PLR0913, PLR0917
+    target: PublicationTarget,
+    item: TargetInput,
+    spec: PlatformSpec,
+    job: PublishableJob,
+    master_caption: str | None,
+    index: int,
 ) -> None:
     target.aspect = (item.aspect or default_aspect(spec, job)).value
     target.title = item.title if item.title is not None else default_title(spec, job)
@@ -149,6 +163,7 @@ def apply_item(
     target.settings = dict(item.settings)
     target.article = dict(item.article) if item.article is not None else None
     target.rendition_id = None
+    apply_disclosure(target, job.ai_disclosure, field=disclosure_field(index))
 
 
 def link_dependencies(targets: list[PublicationTarget]) -> None:
@@ -194,8 +209,9 @@ class PublicationsService:
                     item,
                     job,
                     request.master_caption,
+                    index,
                 )
-                for item in request.targets
+                for index, item in enumerate(request.targets)
             ]
             self._require_aspects(targets, specs)
             link_dependencies(targets)
@@ -457,17 +473,17 @@ class PublicationsService:
         await store.remove_targets(publication.id, [t.id for t in current if t.connected_account_id not in wanted])
         final: list[PublicationTarget] = []
         added: list[PublicationTarget] = []
-        for item in items:
+        for index, item in enumerate(items):
             account = accounts[item.account_id]
             existing = by_account.get(item.account_id)
             if existing is None:
                 created = build_target(
-                    publication.id, specs[account.platform], account, item, job, publication.master_caption
+                    publication.id, specs[account.platform], account, item, job, publication.master_caption, index
                 )
                 added.append(created)
                 final.append(created)
                 continue
-            apply_item(existing, item, specs[account.platform], job, publication.master_caption)
+            apply_item(existing, item, specs[account.platform], job, publication.master_caption, index)
             final.append(existing)
         self._require_aspects(final, specs)
         link_dependencies(final)

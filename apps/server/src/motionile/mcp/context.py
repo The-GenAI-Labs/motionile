@@ -8,7 +8,16 @@ from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 
 from motionile.core.clock import Clock
 from motionile.mcp.links import WebLinks
-from motionile.mcp.ports import AuditSink, Backends, KeyValue, MetricsSink, ReplayStore, SpendLedger, Throttle
+from motionile.mcp.ports import (
+    AuditSink,
+    Backends,
+    KeyValue,
+    MetricsSink,
+    ReplayStore,
+    SpendLedger,
+    TextScreen,
+    Throttle,
+)
 from motionile.mcp.principal import McpPrincipal
 
 UI_EXTENSION: Final = "io.modelcontextprotocol/ui"
@@ -49,6 +58,7 @@ class Runtime:
     backends: Backends
     spend: SpendLedger
     throttle: Throttle
+    screen: TextScreen
     audit: AuditSink
     metrics: MetricsSink
     replays: ReplayStore

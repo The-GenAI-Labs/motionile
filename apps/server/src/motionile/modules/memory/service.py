@@ -45,6 +45,8 @@ from motionile.modules.memory.schemas import (
     MemoryUpdateRequest,
     MemoryView,
 )
+from motionile.modules.memory.screening import MemoryScreen, MemoryVerdict
+from motionile.modules.safety import ContentBlockedError, ContentHeldError, SafetyUnavailableError
 
 logger = structlog.get_logger(__name__)
 
@@ -93,6 +95,7 @@ class MemoryService:
         clock: Clock,
         enqueue_embed: EnqueueEmbed,
         enqueue_feedback: EnqueueFeedback,
+        screen: MemoryScreen,
     ) -> None:
         self._transaction = transaction
         self._store_factory = store_factory
@@ -101,6 +104,7 @@ class MemoryService:
         self._clock = clock
         self._enqueue_embed = enqueue_embed
         self._enqueue_feedback = enqueue_feedback
+        self._screen = screen
 
     async def list_memories(
         self, user_id: UUID, kind: MemoryKind | None, status: MemoryStatus | None, cursor: Cursor | None, limit: int
@@ -121,6 +125,8 @@ class MemoryService:
     async def create_memory(
         self, user_id: UUID, request: MemoryCreateRequest, *, status: MemoryStatus = MemoryStatus.ACTIVE
     ) -> MemoryView:
+        if await self._screened(user_id, request.content) == "held":
+            status = MemoryStatus.PROPOSED
         async with self._transaction() as session:
             store = self._store_factory(session)
             limits = await self._runtime.limits(session)
@@ -142,6 +148,7 @@ class MemoryService:
             return view_of(memory)
 
     async def update_memory(self, user_id: UUID, memory_id: UUID, request: MemoryUpdateRequest) -> MemoryView:
+        held = request.content is not None and await self._screened(user_id, request.content) == "held"
         async with self._transaction() as session:
             store = self._store_factory(session)
             memory = await self._owned(store, user_id, memory_id)
@@ -151,10 +158,20 @@ class MemoryService:
                 memory.kind = request.kind.value
             if request.content is not None:
                 await self._replace_content(session, store, memory, request.content)
+            if held:
+                memory.status = MemoryStatus.PROPOSED.value
             await store.save(memory)
             return view_of(memory)
 
     async def approve_memory(self, user_id: UUID, memory_id: UUID, content: str | None) -> MemoryView:
+        async with self._transaction() as session:
+            store = self._store_factory(session)
+            memory = await self._owned(store, user_id, memory_id)
+            if memory.status != MemoryStatus.PROPOSED.value:
+                raise MemoryNotProposedError
+            final_content = content if content is not None else memory.content
+        if await self._screened(user_id, final_content) == "held":
+            raise ContentHeldError
         async with self._transaction() as session:
             store = self._store_factory(session)
             memory = await self._owned(store, user_id, memory_id)
@@ -288,6 +305,14 @@ class MemoryService:
             logger.warning("memory.recall_embedding_unavailable", code=error.code.value)
             return None
         return vector
+
+    async def _screened(self, user_id: UUID, content: str) -> MemoryVerdict:
+        verdict = await self._screen.screen(user_id, content)
+        if verdict == "blocked":
+            raise ContentBlockedError
+        if verdict == "unavailable":
+            raise SafetyUnavailableError
+        return verdict
 
     async def _owned(self, store: MemoryStore, user_id: UUID, memory_id: UUID) -> Memory:
         memory = await store.get(user_id, memory_id)

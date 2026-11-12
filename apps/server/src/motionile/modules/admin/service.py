@@ -20,6 +20,7 @@ from motionile.modules.auth import Credential, OAuthIdentity, Session
 from motionile.modules.users import User, UserContact
 
 ANALYTICS_TTL = timedelta(minutes=5)
+ANALYTICS_CACHE_PART = "snapshot"
 
 
 class AdminInsightsService:
@@ -81,7 +82,7 @@ class AdminInsightsService:
         return self.audit_response(row)
 
     async def analytics(self) -> AnalyticsSnapshot:
-        key = self.redis.keys.key("admin.analytics")
+        key = self.redis.keys.key("admin.analytics", ANALYTICS_CACHE_PART)
         cached = await self.redis.get(key)
         if cached is not None:
             return AnalyticsSnapshot.model_validate_json(cached)

@@ -61,7 +61,12 @@ async def test_create_lets_the_user_override_the_aspect_the_caption_and_the_sett
     target = view.targets[0]
     assert target.aspect is Aspect.PORTRAIT
     assert target.caption == "Short version"
-    assert target.settings == {"privacy": "private", "kids": False}
+    assert target.settings == {
+        "privacy": "private",
+        "kids": False,
+        "aiDisclosure": False,
+        "contains_synthetic_media": False,
+    }
 
 
 async def test_create_makes_a_blog_target_depend_on_the_youtube_target() -> None:

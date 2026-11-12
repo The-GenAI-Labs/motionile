@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from motionile.engine.audio.narration_models import NarrationDocument
+from motionile.engine.render.media import RenderMedia
 from motionile.engine.render.models import Aspect, ValidationReport
 from motionile.modules.media.domain import RenderFailureCode, RenderStage
 from motionile.modules.media.pipeline.context import (
@@ -13,6 +14,7 @@ from motionile.modules.media.pipeline.context import (
     StageResult,
 )
 from motionile.modules.media.pipeline.failures import RenderFailedError, listed
+from motionile.modules.media.pipeline.media_staging import MediaStager, MediaStagingError
 from motionile.modules.media.pipeline.ports import BrowserValidation, CaptureJob, RenderBrowser
 from motionile.modules.media.pipeline.reports import report_bytes, report_from_bytes, report_payload
 
@@ -39,6 +41,7 @@ class AspectJob:
     position: int
     html: str
     narration: NarrationDocument
+    media: RenderMedia | None = None
 
 
 class CapturingStage:
@@ -51,30 +54,37 @@ class CapturingStage:
         narration = await run.load_narration()
         html = await run.load_clean_html()
         aspects = run.options.engine_aspects
+        media = await self._staged_media(run)
         totals: dict[str, int] = {}
         async with run.toolchain.browser() as browser:
-            report = await self._validated(run, browser, html, narration, aspects)
+            report = await self._validated(run, browser, AspectJob(aspects[0], 0, html, narration, media), aspects)
             for position, aspect in enumerate(aspects):
-                totals[aspect.label] = await self._capture(run, browser, AspectJob(aspect, position, html, narration))
+                job = AspectJob(aspect, position, html, narration, media)
+                totals[aspect.label] = await self._capture(run, browser, job)
         return StageResult(
             keys={VALIDATION_REPORT: run.workspace.key(REPORT_NAME)},
             data={FRAMES_FIELD: totals},
             columns={"validation_report": report_payload(report)},
         )
 
+    async def _staged_media(self, run: RenderRun) -> RenderMedia | None:
+        deps = self._deps
+        stager = MediaStager(deps.transaction, deps.assets, run.workspace, run.owner_id)
+        try:
+            return await stager.stage(run.render_id, run.options)
+        except MediaStagingError as error:
+            raise RenderFailedError(RenderFailureCode.UNSUPPORTED_COMPOSITION, error.message) from error
+
     async def _validated(
-        self,
-        run: RenderRun,
-        browser: RenderBrowser,
-        html: str,
-        narration: NarrationDocument,
-        aspects: list[Aspect],
+        self, run: RenderRun, browser: RenderBrowser, job: AspectJob, aspects: list[Aspect]
     ) -> ValidationReport:
         key = run.workspace.key(REPORT_NAME)
         if await run.workspace.exists(key):
             return report_from_bytes(await run.workspace.get_bytes(key))
         await run.checkpoint()
-        found = await browser.validate(BrowserValidation(html, narration, aspects, run.seed, run.cancel.requested))
+        found = await browser.validate(
+            BrowserValidation(job.html, job.narration, aspects, run.seed, run.cancel.requested, job.media)
+        )
         report = ValidationReport.merge(await run.load_sanitize_report(), found)
         async with self._deps.transaction() as session:
             await self._deps.store_factory(session).set_validation_report(run.render_id, report_payload(report))
@@ -114,6 +124,7 @@ class CapturingStage:
                 on_segment=uploaded,
                 on_progress=frame_progress(run, job.position, len(run.options.aspects)),
                 should_cancel=run.cancel.requested,
+                media=job.media,
             )
         )
         return plan.total_frames

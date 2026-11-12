@@ -10,6 +10,7 @@ from tests.integration.skills.conftest import UserSkillsApi
 from tests.integration.test_auth import csrf
 from tests.unit.modules.skills.user_support import cases, load_case
 
+from motionile.engine.ai.formats import FORMAT_SLUGS
 from motionile.engine.ai.llm.embeddings import FakeEmbedder
 from motionile.engine.ai.llm.models import CallContext
 from motionile.engine.ai.ports import SkillLayer
@@ -220,6 +221,20 @@ async def test_export_then_import_round_trips_the_skill_and_its_files(user_skill
     assert [(item["path"], item["sha256"]) for item in restored["files"]] == [
         (item["path"], item["sha256"]) for item in original["files"]
     ]
+
+
+async def test_a_version_detail_returns_the_format_base_of_a_format_skill_only(user_skills: UserSkillsApi) -> None:
+    client = user_skills.skills.media.primary
+    base = FORMAT_SLUGS[1]
+    format_skill = await create(client, draft(name="launch-format", layer="format", formatBase=base))
+    visual_skill = await create(client)
+
+    format_version = await client.get(f"{SKILLS}/{format_skill['id']}/versions/1")
+    visual_version = await client.get(f"{SKILLS}/{visual_skill['id']}/versions/1")
+
+    assert format_version.status_code == 200, format_version.text
+    assert (format_version.json()["layer"], format_version.json()["formatBase"]) == ("format", base)
+    assert visual_version.json()["formatBase"] is None
 
 
 async def test_import_rejects_hostile_archives_with_a_problem_and_stores_nothing(user_skills: UserSkillsApi) -> None:

@@ -54,6 +54,8 @@ EXPECTED_CONSTRAINTS = {
         "ck_jobs_error_code_format",
         "ck_jobs_error_message_length",
         "ck_jobs_not_own_parent",
+        "ck_jobs_ai_disclosure",
+        "fk_jobs_brand_profile_id_brand_profiles",
     },
     "storyboards": {
         "pk_storyboards",
@@ -198,6 +200,7 @@ EXPECTED_INDEXES = {
         "ix_jobs_completed_at",
         "ix_jobs_in_flight_id",
         "ix_jobs_awaiting_approval_id",
+        "ix_jobs_brand_profile_id",
     },
     "storyboards": {"ix_storyboards_approved_by"},
     "scenes": {"ix_scenes_audio_asset_id", "ix_scenes_html_asset_id"},
@@ -474,6 +477,7 @@ def test_a_new_job_starts_queued_with_empty_documents_and_no_credits(connection:
         ({"error_code": "Policy"}, "ck_jobs_error_code_format"),
         ({"error_code": "p"}, "ck_jobs_error_code_format"),
         ({"error_message": "m" * 2001}, "ck_jobs_error_message_length"),
+        ({"ai_disclosure": "maybe"}, "ck_jobs_ai_disclosure"),
     ],
 )
 def test_job_value_checks(connection: Connection, overrides: dict[str, Any], constraint: str) -> None:
@@ -493,7 +497,7 @@ def test_jobs_accept_every_documented_source(connection: Connection, source: str
 
 @pytest.mark.parametrize(
     "status",
-    ["queued", "planning", "awaiting_approval", "voicing", "generating", "validating", "rendering"],
+    ["queued", "planning", "awaiting_approval", "held", "voicing", "generating", "validating", "rendering"],
 )
 def test_running_jobs_have_no_completion_time(connection: Connection, status: str) -> None:
     user_id = make_user(connection)

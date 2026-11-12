@@ -2,6 +2,7 @@ from motionile.core.resources import Resources
 from motionile.engine.ai.llm.config import LlmClientConfig, ProviderKeys
 from motionile.engine.ai.llm.factory import FakeLlmConfig, build_llm_client
 from motionile.engine.ai.llm.models import LlmClient, UsageLedger
+from motionile.modules.brand import brand_service_for
 from motionile.modules.generation import (
     ai_fixtures_directory,
     generation_service_for,
@@ -11,7 +12,7 @@ from motionile.modules.generation import (
 )
 from motionile.modules.knowledge import knowledge_service_for
 from motionile.modules.publishing.captions_llm import LlmPostEngine, SettingsBudgetProvider, SettingsRoutingProvider
-from motionile.modules.publishing.captions_material import GenerationMaterialSource
+from motionile.modules.publishing.captions_material import GenerationMaterialSource, JobBrandCopy
 from motionile.modules.publishing.captions_service import ArticleService, CaptionService, PostDeps, RepositoryOwnership
 from motionile.modules.publishing.job_catalog import GenerationJobCatalog
 from motionile.modules.publishing.publication_repository import SqlPublicationRepository
@@ -55,6 +56,7 @@ def post_deps_for(resources: Resources) -> PostDeps:
             ),
             engine=post_engine_for(resources),
             publications=RepositoryOwnership(SqlPublicationRepository),
+            brands=JobBrandCopy(GenerationJobCatalog(generation), brand_service_for(resources)),
         )
 
     return resources.shared_instance(DEPS_KEY, build)

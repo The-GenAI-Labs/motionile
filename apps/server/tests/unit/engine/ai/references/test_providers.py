@@ -17,6 +17,7 @@ from motionile.engine.ai.job_options import JobOptions
 from motionile.engine.ai.llm.embeddings import FakeEmbedder
 from motionile.engine.ai.llm.models import LlmTask, LlmUnavailableError
 from motionile.engine.ai.ports import ContextSection, JobSnapshot, PreferenceContext, TopicContext
+from motionile.engine.ai.prompts.delimit import block_body
 from motionile.engine.ai.references import (
     IsolationViolationError,
     KnowledgeContextConfig,
@@ -431,6 +432,11 @@ async def test_the_classifier_asks_the_route_model_with_delimited_data() -> None
     assert call.metadata == {"fixture": "search-need", "trace": "withheld"}
     assert prompts.requested == ["search.decide"]
     context_block, query_block = (str(block) for block in call.user_blocks)
-    assert context_block == "<context>\ntopic: Companies\n</context>"
-    assert query_block.count("</user_query>") == 1
+    boundary = context_block.split('boundary="', 1)[1].split('"', 1)[0]
+    assert context_block == (
+        f'<context boundary="{boundary}">\ndataBoundary: {boundary}\ntopic: Companies\n</context boundary="{boundary}">'
+    )
+    assert block_body(query_block, "user_query") is not None
+    assert query_block.count("</user_query") == 1
+    assert f'boundary="{boundary}"' in query_block
     assert prompts.prompts["search.decide"].canary in call.system_blocks[0]

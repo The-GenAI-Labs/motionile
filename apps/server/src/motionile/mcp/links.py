@@ -43,6 +43,13 @@ class WebLinks:
         return self._url("/settings/connections")
 
     @property
+    def brand(self) -> str:
+        return self._url("/brand")
+
+    def brand_profile(self, profile_id: UUID | str) -> str:
+        return self._url(f"/brand/{profile_id}")
+
+    @property
     def documentation(self) -> str:
         return self._url("/integrations/mcp")
 

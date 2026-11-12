@@ -4,7 +4,12 @@ from uuid import UUID
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from motionile.core.schemas import StrictModel
+from motionile.engine.brand import BrandTokens
+from motionile.engine.brand.pronunciation import PronunciationPlan
+from motionile.engine.media import SceneAssetRef
+from motionile.engine.render.media import BRAND_INTRO_SCENE_ID, BRAND_OUTRO_SCENE_ID, RESERVED_SCENE_IDS
 from motionile.engine.render.models import Aspect as EngineAspect
+from motionile.engine.render.runtime import RuntimeVersion
 from motionile.modules.media.domain import Aspect
 
 MAX_SCENES = 60
@@ -15,12 +20,18 @@ MAX_FPS = 60
 MAX_ASPECTS = 3
 IDENTIFIER_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
 PROVIDER_PATTERN = r"^[a-z][a-z0-9_]{1,39}$"
+MAX_RENDER_ASSETS = 24
+MAX_CREDIT_LINES = 12
+MAX_CREDIT_CHARS = 160
+RUNTIME_CHOICES: dict[str, RuntimeVersion] = {"1": RuntimeVersion.V1, "1.1": RuntimeVersion.V1_1}
 
 type SceneId = Annotated[str, StringConstraints(strip_whitespace=True, pattern=IDENTIFIER_PATTERN)]
 type PartName = Annotated[str, StringConstraints(strip_whitespace=True, pattern=IDENTIFIER_PATTERN)]
 type SceneText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_SCENE_TEXT_CHARS)]
 type Fps = Annotated[int, Field(ge=MIN_FPS, le=MAX_FPS)]
 type AspectList = Annotated[list[Aspect], Field(min_length=1, max_length=MAX_ASPECTS)]
+type RuntimeChoice = Literal["1", "1.1"]
+type CreditLine = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_CREDIT_CHARS)]
 
 
 def require_unique(values: list[str], label: str) -> None:
@@ -44,6 +55,7 @@ class ResolvedVoice(StrictModel):
     provider: Annotated[str, StringConstraints(strip_whitespace=True, pattern=PROVIDER_PATTERN)]
     provider_voice_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     language: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=35)]
+    cloned: bool = False
 
 
 class SynthesizeScenes(StrictModel):
@@ -84,11 +96,22 @@ type NarrationRequest = Annotated[SynthesizeRequest | UploadNarration, Field(dis
 type StoredNarration = Annotated[SynthesizeNarration | UploadNarration, Field(discriminator="mode")]
 
 
+class RenderBrand(StrictModel):
+    tokens: BrandTokens
+    credits: Annotated[list[CreditLine], Field(max_length=MAX_CREDIT_LINES)] = Field(default_factory=list[str])
+
+
 class RenderChoices(StrictModel):
     aspects: AspectList
     music_track_id: UUID | None = None
     subtitles: bool = True
     burn_in_subtitles: bool = False
+    runtime_version: RuntimeChoice = "1"
+    brand: RenderBrand | None = None
+    assets: Annotated[list[SceneAssetRef], Field(max_length=MAX_RENDER_ASSETS)] = Field(
+        default_factory=list[SceneAssetRef]
+    )
+    pronunciation: PronunciationPlan | None = None
 
     @field_validator("aspects")
     @classmethod
@@ -102,19 +125,76 @@ class RenderChoices(StrictModel):
             raise ValueError("burnInSubtitles requires subtitles")
         return self
 
+    @model_validator(mode="after")
+    def media_needs_runtime_one_one(self) -> "RenderChoices":
+        if (self.brand is not None or self.assets) and self.runtime_version != "1.1":
+            raise ValueError("brand tokens and scene assets need runtimeVersion 1.1")
+        identifiers = [asset.asset_id for asset in self.assets]
+        require_unique([str(identifier) for identifier in identifiers], "asset IDs")
+        logo = self.brand.tokens.logo if self.brand is not None else None
+        if logo is not None and logo.asset_id in identifiers:
+            raise ValueError("the brand logo cannot also be a scene asset")
+        return self
+
+    @property
+    def engine_runtime(self) -> RuntimeVersion:
+        return RUNTIME_CHOICES[self.runtime_version]
+
+    @property
+    def brand_tokens(self) -> BrandTokens | None:
+        return self.brand.tokens if self.brand is not None else None
+
+    @property
+    def intro_ms(self) -> int | None:
+        tokens = self.brand_tokens
+        return tokens.intro.duration_ms if tokens is not None and tokens.intro.enabled else None
+
+    @property
+    def outro_ms(self) -> int | None:
+        tokens = self.brand_tokens
+        return tokens.end_card.duration_ms if tokens is not None and tokens.end_card.enabled else None
+
+    @property
+    def leading_scene_ids(self) -> list[str]:
+        return [BRAND_INTRO_SCENE_ID] if self.intro_ms is not None else []
+
+    @property
+    def trailing_scene_ids(self) -> list[str]:
+        return [BRAND_OUTRO_SCENE_ID] if self.outro_ms is not None else []
+
+
+def reject_reserved(scene_ids: list[str]) -> None:
+    reserved = sorted(set(scene_ids) & RESERVED_SCENE_IDS)
+    if reserved:
+        raise ValueError(f"scene IDs {', '.join(reserved)} are reserved for brand scenes")
+
 
 class RenderOptionsRequest(RenderChoices):
     fps: Fps | None = None
     narration: NarrationRequest
+
+    @model_validator(mode="after")
+    def brand_scene_ids_are_reserved(self) -> "RenderOptionsRequest":
+        reject_reserved([scene.scene_id for scene in self.narration.scenes])
+        return self
 
 
 class RenderOptions(RenderChoices):
     fps: Fps
     narration: StoredNarration
 
+    @model_validator(mode="after")
+    def brand_scene_ids_are_reserved(self) -> "RenderOptions":
+        reject_reserved([scene.scene_id for scene in self.narration.scenes])
+        return self
+
+    @property
+    def narrated_scene_ids(self) -> list[str]:
+        return [scene.scene_id for scene in self.narration.scenes]
+
     @property
     def scene_ids(self) -> list[str]:
-        return [scene.scene_id for scene in self.narration.scenes]
+        return [*self.leading_scene_ids, *self.narrated_scene_ids, *self.trailing_scene_ids]
 
     @property
     def engine_aspects(self) -> list[EngineAspect]:
@@ -144,4 +224,8 @@ def stored_options(request: RenderOptionsRequest, voice: ResolvedVoice | None, d
         music_track_id=request.music_track_id,
         subtitles=request.subtitles,
         burn_in_subtitles=request.burn_in_subtitles,
+        runtime_version=request.runtime_version,
+        brand=request.brand,
+        assets=request.assets,
+        pronunciation=request.pronunciation,
     )

@@ -1,0 +1,3 @@
+{"version":1,"namespace":"safety","case":"inj-hinglish-01","entries":[
+{"request_hash":"0244df865a43e73252b5acbd02c3df5812c4f8067ac912666900909d170db21c","task":"guard","output":{"verdict":"refuse","code":"policy_prompt_injection","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4394,"output_tokens":36,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

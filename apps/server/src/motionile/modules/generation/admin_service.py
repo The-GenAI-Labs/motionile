@@ -11,7 +11,7 @@ from motionile.core.clock import Clock
 from motionile.core.pagination import Cursor
 from motionile.engine.ai.job_options import JobStatus
 from motionile.engine.ai.llm.tracing import job_trace_id, trace_link
-from motionile.engine.ai.storyboard import Storyboard
+from motionile.engine.ai.storyboards import read_storyboard
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent
 from motionile.modules.audit import record as record_audit
 from motionile.modules.generation.admin_repository import AdminJobFilter, AdminStore, SqlAdminRepository, UsageTotals
@@ -187,7 +187,7 @@ class AdminJobsService:
                 )
                 for row in storyboards
             ],
-            approved_storyboard=Storyboard.model_validate(approved.content) if approved is not None else None,
+            approved_storyboard=read_storyboard(approved.content) if approved is not None else None,
             scenes=[scene_view(scene) for scene in scenes],
             reports=public_reports(job.reports),
             cost=cost_view(await store.usage(job_id), job.credits_charged),

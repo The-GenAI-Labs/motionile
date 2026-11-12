@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"tool-cancel-video","entries":[
-{"request_hash":"de3fbd2ff929118e4154718469bdc9638fc34eb882466c02c63da92b2cbb3bef","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":977,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"3e6560d58b9e4614551fd954ee9f768e09668b9c0c47f0984f98fe2eee81f1a6","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":1035,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

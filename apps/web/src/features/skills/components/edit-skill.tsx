@@ -18,6 +18,7 @@ const initialValuesOf = (version: SkillVersionDetail): SkillFormValues => ({
   layer: version.layer,
   tokens: version.tokens ?? "",
   body: version.body,
+  formatBase: version.formatBase ?? "",
   files: [],
   keepFiles: version.files.map((file) => file.path),
 });

@@ -12,7 +12,7 @@ from motionile.engine.render.capture import CaptureHooks, CaptureRequest, captur
 from motionile.engine.render.encode import ffmpeg_sink_factory, join_segments, segment_path
 from motionile.engine.render.models import Aspect, RenderEngineConfig, ValidationReport
 from motionile.engine.render.mux import MuxRequest, OutputExpectation, mux_video, verify_output
-from motionile.engine.render.runtime import load_runtime_bundle
+from motionile.engine.render.runtime import RuntimeVersion, load_runtime_bundle
 from motionile.engine.render.sandbox import RenderSandbox
 from motionile.engine.render.thumbnails import PosterFiles, PosterTiming, write_posters
 from motionile.engine.render.validate import validate_composition
@@ -59,13 +59,19 @@ class EngineBrowser:
 
     async def validate(self, job: BrowserValidation) -> ValidationReport:
         return await validate_composition(
-            self._sandbox, job.html, job.narration, job.aspects, seed=job.seed, should_cancel=job.should_cancel
+            self._sandbox,
+            job.html,
+            job.narration,
+            job.aspects,
+            seed=job.seed,
+            should_cancel=job.should_cancel,
+            media=job.media,
         )
 
     async def capture(self, job: CaptureJob) -> None:
         await capture_aspect(
             self._sandbox,
-            CaptureRequest(job.html, job.narration, job.aspect, job.seed),
+            CaptureRequest(job.html, job.narration, job.aspect, job.seed, job.media),
             self._config,
             ffmpeg_sink_factory(self._config, job.segment_directory),
             CaptureHooks(
@@ -127,8 +133,8 @@ class EngineToolchain:
         timing = PosterTiming(poster_ms=config.poster_ms, duration_ms=job.duration_ms, fps=config.fps)
         return await write_posters(config.tools, job.video, job.directory, job.aspect, timing)
 
-    async def write_fonts(self, directory: Path) -> Path:
-        bundle = load_runtime_bundle()
+    async def write_fonts(self, directory: Path, version: RuntimeVersion = RuntimeVersion.V1) -> Path:
+        bundle = load_runtime_bundle(version)
         await asyncio.to_thread(bundle.write_fonts, directory)
         return directory
 

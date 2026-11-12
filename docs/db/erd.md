@@ -885,3 +885,25 @@ erDiagram
         uuid brand_profile_id FK
     }
 ```
+
+## Runtime assets
+
+```mermaid
+erDiagram
+    users |o--o{ runtime_assets : "uploads"
+
+    runtime_assets {
+        uuid id PK
+        text kind
+        text slug UK
+        text storage_key
+        bytea sha256
+        text licence
+        boolean attribution_required
+        boolean enabled
+        uuid created_by FK
+    }
+    users {
+        uuid id PK
+    }
+```

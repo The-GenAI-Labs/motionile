@@ -123,6 +123,8 @@ LAUNCH_PERFORMANCE_INDEXES = {
 }
 SAFETY_BRAND_TABLES = {"moderation_events", "safety_reviews", "brand_fonts", "brand_profiles", "scene_media"}
 SAFETY_PERMISSIONS = {"safety.review", "safety.settings", "brand.fonts.manage"}
+RUNTIME_ASSET_TABLES = {"runtime_assets"}
+RUNTIME_PERMISSIONS = {"runtime.assets.manage"}
 SAFETY_COLUMNS = {
     "assets": {"provenance_source", "provenance", "moderation_event_id"},
     "renditions": {"c2pa_status", "c2pa_trust", "c2pa_manifest_sha256", "c2pa_signed_at"},
@@ -139,8 +141,9 @@ APPLICATION_TABLES = (
     | PUBLISHING_TABLES
     | LAUNCH_TABLES
     | SAFETY_BRAND_TABLES
+    | RUNTIME_ASSET_TABLES
 )
-HEAD_REVISION = "0011"
+HEAD_REVISION = "0012"
 
 
 @pytest.fixture
@@ -279,6 +282,7 @@ def test_billing_revision_downgrades_cleanly_and_reapplies(scratch_database_url:
         - PUBLISHING_TABLES
         - LAUNCH_TABLES
         - SAFETY_BRAND_TABLES
+        - RUNTIME_ASSET_TABLES
     )
     assert billing_permissions(engine) == set()
     assert database_functions(engine) == {"forbid_append_only_mutation"}
@@ -319,6 +323,7 @@ def test_media_revision_downgrades_cleanly_and_reapplies(scratch_database_url: s
         - PUBLISHING_TABLES
         - LAUNCH_TABLES
         - SAFETY_BRAND_TABLES
+        - RUNTIME_ASSET_TABLES
     )
     assert media_permissions(engine) == set()
     assert default_voice_foreign_keys(engine) == set()
@@ -376,6 +381,7 @@ def test_generation_revision_downgrades_cleanly_and_reapplies(scratch_database_u
         - PUBLISHING_TABLES
         - LAUNCH_TABLES
         - SAFETY_BRAND_TABLES
+        - RUNTIME_ASSET_TABLES
     )
     assert generation_permissions(engine) == set()
     assert checkpoint_tables(engine) == set()
@@ -469,7 +475,12 @@ def test_the_memory_revision_downgrades_cleanly_and_reapplies(scratch_database_u
 
     assert current_revision(engine) == "0007"
     assert application_tables(engine) == (
-        APPLICATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES - SAFETY_BRAND_TABLES
+        APPLICATION_TABLES
+        - MEMORY_TABLES
+        - PUBLISHING_TABLES
+        - LAUNCH_TABLES
+        - SAFETY_BRAND_TABLES
+        - RUNTIME_ASSET_TABLES
     )
     for table, columns in MEMORY_COLUMNS.items():
         assert not columns & table_columns(engine, table)
@@ -518,7 +529,12 @@ def test_the_memory_revision_stops_when_a_skill_version_has_no_layer(scratch_dat
 
     assert current_revision(engine) == "0007"
     assert application_tables(engine) == (
-        APPLICATION_TABLES - MEMORY_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES - SAFETY_BRAND_TABLES
+        APPLICATION_TABLES
+        - MEMORY_TABLES
+        - PUBLISHING_TABLES
+        - LAUNCH_TABLES
+        - SAFETY_BRAND_TABLES
+        - RUNTIME_ASSET_TABLES
     )
     assert not {"layer"} & table_columns(engine, "skills")
 
@@ -559,7 +575,10 @@ def test_the_publishing_revision_downgrades_cleanly_and_reapplies(scratch_databa
     command.downgrade(config, "0008")
 
     assert current_revision(engine) == "0008"
-    assert application_tables(engine) == APPLICATION_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES - SAFETY_BRAND_TABLES
+    assert (
+        application_tables(engine)
+        == APPLICATION_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES - SAFETY_BRAND_TABLES - RUNTIME_ASSET_TABLES
+    )
     assert publishing_permissions(engine) == set()
     assert usage_publication_foreign_keys(engine) == set()
     assert generation_permissions(engine) == GENERATION_PERMISSIONS
@@ -652,7 +671,7 @@ def test_the_launch_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     command.downgrade(config, "0009")
 
     assert current_revision(engine) == "0009"
-    assert application_tables(engine) == APPLICATION_TABLES - LAUNCH_TABLES - SAFETY_BRAND_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - LAUNCH_TABLES - SAFETY_BRAND_TABLES - RUNTIME_ASSET_TABLES
     assert launch_permissions(engine) == set()
     assert not LAUNCH_SKILL_VERSION_COLUMNS & table_columns(engine, "skill_versions")
     assert not LAUNCH_SHARE_LINK_COLUMNS & table_columns(engine, "share_links")
@@ -799,7 +818,7 @@ def test_the_safety_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     command.downgrade(config, "0010")
 
     assert current_revision(engine) == "0010"
-    assert application_tables(engine) == APPLICATION_TABLES - SAFETY_BRAND_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - SAFETY_BRAND_TABLES - RUNTIME_ASSET_TABLES
     assert safety_permissions(engine) == set()
     assert safety_triggers(engine) == set()
     for table, columns in SAFETY_COLUMNS.items():
@@ -867,3 +886,85 @@ def test_the_safety_revision_refuses_to_downgrade_over_phase_13_rows(
     command.downgrade(config, "0010")
     command.upgrade(config, "head")
     assert schema_drift(engine) == []
+
+
+def runtime_permissions(engine: Engine) -> set[str]:
+    query = text("SELECT key FROM permissions WHERE key = 'runtime.assets.manage'")
+    with engine.connect() as connection:
+        return set(connection.execute(query).scalars())
+
+
+def admin_runtime_grants(engine: Engine) -> int:
+    query = text(
+        "SELECT count(*) FROM role_permissions JOIN roles ON roles.id = role_permissions.role_id "
+        "JOIN permissions ON permissions.id = role_permissions.permission_id "
+        "WHERE roles.key = 'admin' AND permissions.key = 'runtime.assets.manage'"
+    )
+    with engine.connect() as connection:
+        return int(connection.execute(query).scalar_one())
+
+
+def test_the_runtime_libraries_revision_downgrades_cleanly_and_reapplies(
+    scratch_database_url: str, engine: Engine
+) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+    assert runtime_permissions(engine) == RUNTIME_PERMISSIONS
+    assert admin_runtime_grants(engine) == 1
+    assert "uq_runtime_assets_slug" in constraint_names(engine, "runtime_assets")
+
+    command.downgrade(config, "0011")
+
+    assert current_revision(engine) == "0011"
+    assert application_tables(engine) == APPLICATION_TABLES - RUNTIME_ASSET_TABLES
+    assert runtime_permissions(engine) == set()
+    assert safety_permissions(engine) == SAFETY_PERMISSIONS
+
+    command.upgrade(config, "head")
+
+    assert current_revision(engine) == HEAD_REVISION
+    assert application_tables(engine) == APPLICATION_TABLES
+    assert runtime_permissions(engine) == RUNTIME_PERMISSIONS
+    assert admin_runtime_grants(engine) == 1
+    assert schema_drift(engine) == []
+
+
+RUNTIME_ASSET_INSERT = (
+    "INSERT INTO runtime_assets (id, kind, slug, title, description, tags, storage_key, content_type, size_bytes, "
+    "sha256, licence, licence_url, source_url, author) VALUES (gen_random_uuid(), :kind, :slug, 'Title', "
+    "'Description', CAST(:tags AS text[]), 'runtime-assets/x/asset.json', :content_type, 10, "
+    "decode(repeat('00', 32), 'hex'), 'CC0-1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', "
+    "'https://motionile.example/', 'Motionile')"
+)
+VALID_RUNTIME_ASSET = {
+    "kind": "lottie",
+    "slug": "icon-check",
+    "tags": "{icon,success}",
+    "content_type": "application/json",
+}
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"kind": "video"},
+        {"slug": "Icon Check"},
+        {"slug": "icon--check"},
+        {"tags": "{Icon}"},
+        {"tags": "{a,b,c,d,e,f,g,h,i,j,k,l,m}"},
+        {"content_type": "model/gltf-binary"},
+        {"kind": "texture", "content_type": "image/svg+xml"},
+    ],
+)
+def test_runtime_asset_checks_reject_bad_rows(migrated_engine: Engine, overrides: dict[str, str]) -> None:
+    with pytest.raises(DBAPIError), migrated_engine.begin() as connection:
+        connection.execute(text(RUNTIME_ASSET_INSERT), {**VALID_RUNTIME_ASSET, **overrides})
+
+
+def test_runtime_asset_slugs_are_unique(migrated_engine: Engine) -> None:
+    with migrated_engine.connect() as connection:
+        transaction = connection.begin()
+        connection.execute(text(RUNTIME_ASSET_INSERT), VALID_RUNTIME_ASSET)
+        with pytest.raises(DBAPIError):
+            connection.execute(text(RUNTIME_ASSET_INSERT), VALID_RUNTIME_ASSET)
+        transaction.rollback()

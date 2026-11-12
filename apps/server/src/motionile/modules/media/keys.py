@@ -15,6 +15,7 @@ SKILL_ROOT = "skills"
 PRIVATE_ROOT = "private"
 BRAND_ROOT = "brand"
 LEGAL_HOLD_ROOT = "legal-hold"
+RUNTIME_ASSET_ROOT = "runtime-assets"
 SCENE_MEDIA_SEGMENT = "scene-media"
 FRAME_SEQUENCE_NAME = "frames.webps"
 EXTENSION_PATTERN = re.compile(r"^[a-z0-9]{1,8}$")
@@ -201,3 +202,15 @@ def legal_hold_key(review_id: UUID, content_sha256_hex: str) -> str:
     if CONTENT_HASH_PATTERN.fullmatch(content_sha256_hex) is None:
         raise ValueError("content hash must be 64 lowercase hexadecimal characters")
     return validate_key(f"{legal_hold_prefix(review_id)}{content_sha256_hex}")
+
+
+def runtime_asset_prefix(asset_id: UUID) -> str:
+    return validate_key(f"{RUNTIME_ASSET_ROOT}/{asset_id}") + "/"
+
+
+def runtime_asset_key(asset_id: UUID, ext: str) -> str:
+    return validate_key(f"{runtime_asset_prefix(asset_id)}asset.{extension(ext)}")
+
+
+def runtime_asset_preview_key(asset_id: UUID, ext: str) -> str:
+    return validate_key(f"{runtime_asset_prefix(asset_id)}preview.{extension(ext)}")

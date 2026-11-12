@@ -59,3 +59,4 @@ IntegrationsManageDep = Annotated[Principal, Depends(RequirePermission("integrat
 SafetyReviewDep = Annotated[Principal, Depends(RequirePermission("safety.review"))]
 SafetySettingsDep = Annotated[Principal, Depends(RequirePermission("safety.settings"))]
 BrandFontsManageDep = Annotated[Principal, Depends(RequirePermission("brand.fonts.manage"))]
+RuntimeAssetsManageDep = Annotated[Principal, Depends(RequirePermission("runtime.assets.manage"))]

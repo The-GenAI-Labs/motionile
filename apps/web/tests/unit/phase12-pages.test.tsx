@@ -145,7 +145,7 @@ describe("legal pages", () => {
   it("explains DPDP rights, cookies and assistants in the privacy policy", () => {
     render(<privacyPage.default />);
     expect(screen.getByRole("note", { name: "Draft notice" })).toHaveTextContent(
-      "Draft — pending legal review.",
+      "Draft: pending legal review.",
     );
     for (const right of [
       "Access:",

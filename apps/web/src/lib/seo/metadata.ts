@@ -73,6 +73,8 @@ export const buildMetadata = ({
     },
     twitter: {
       card: "summary_large_image",
+      site: siteConfig.xHandle,
+      creator: siteConfig.xHandle,
       title: socialTitle,
       description,
       images: socialImages,

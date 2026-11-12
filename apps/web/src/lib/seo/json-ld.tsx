@@ -18,6 +18,16 @@ export interface OrganizationJsonLd extends JsonLdBase {
   sameAs: string[];
 }
 
+export interface WebSiteJsonLd extends JsonLdBase {
+  "@type": "WebSite";
+  name: string;
+  alternateName: string;
+  url: string;
+  description: string;
+  inLanguage: string;
+  publisher: { "@type": "Organization"; name: string; url: string };
+}
+
 export interface SoftwareApplicationJsonLd extends JsonLdBase {
   "@type": "SoftwareApplication";
   name: string;
@@ -122,6 +132,7 @@ export interface FaqPageJsonLd extends JsonLdBase {
 
 export type JsonLdDocument =
   | OrganizationJsonLd
+  | WebSiteJsonLd
   | SoftwareApplicationJsonLd
   | BreadcrumbListJsonLd
   | VideoObjectJsonLd
@@ -165,6 +176,17 @@ export const buildOrganizationJsonLd = (): OrganizationJsonLd => ({
   description: siteConfig.description,
   email: siteConfig.contact.supportEmail,
   sameAs: Object.values(siteConfig.social),
+});
+
+export const buildWebSiteJsonLd = (): WebSiteJsonLd => ({
+  "@context": SCHEMA_CONTEXT,
+  "@type": "WebSite",
+  name: siteConfig.name,
+  alternateName: siteConfig.title,
+  url: absoluteUrl("/"),
+  description: siteConfig.description,
+  inLanguage: "en-IN",
+  publisher: publisher(),
 });
 
 export const buildSoftwareApplicationJsonLd = (): SoftwareApplicationJsonLd => ({

@@ -27,8 +27,8 @@ export function LegalDocument({ title, summary, sections }: LegalDocumentProps) 
       >
         <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
         <p>
-          <strong className="font-semibold">Draft — pending legal review.</strong> This document is
-          a draft and has not yet been reviewed by a lawyer. Placeholders in square brackets will be
+          <strong className="font-semibold">Draft: pending legal review.</strong> This document is a
+          draft and has not yet been reviewed by a lawyer. Placeholders in square brackets will be
           completed before it takes effect.
         </p>
       </aside>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { BrandMarkIcon } from "@/components/shared/brand-mark-icon";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils/cn";
 
@@ -16,12 +17,7 @@ export function SiteLogo({ className }: SiteLogoProps) {
         className,
       )}
     >
-      <span
-        aria-hidden="true"
-        className="grid size-6 place-items-center rounded-md bg-primary font-mono text-xs font-bold text-primary-foreground"
-      >
-        M
-      </span>
+      <BrandMarkIcon className="size-7" />
       <span>{siteConfig.name}</span>
     </Link>
   );

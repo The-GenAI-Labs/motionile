@@ -41,6 +41,8 @@ describe("buildMetadata", () => {
     });
     expect(metadata.twitter).toEqual({
       card: "summary_large_image",
+      site: "@motionile",
+      creator: "@motionile",
       title: "Pricing · Motionile",
       description: "How credits work.",
       images: [defaultSocialImage()],
@@ -51,8 +53,10 @@ describe("buildMetadata", () => {
   it("uses the absolute default title when no title is given", () => {
     const metadata = buildMetadata({ description: "Home", path: "/" });
 
-    expect(metadata.title).toEqual({ absolute: "Motionile — AI Animated Explainer Videos" });
-    expect(metadata.openGraph?.title).toBe("Motionile — AI Animated Explainer Videos");
+    expect(metadata.title).toEqual({
+      absolute: "Motionile: AI Animated Explainer Video Generator",
+    });
+    expect(metadata.openGraph?.title).toBe("Motionile: AI Animated Explainer Video Generator");
     expect(metadata.alternates?.canonical).toBe("https://motionile.test/");
   });
 

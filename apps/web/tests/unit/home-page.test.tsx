@@ -45,16 +45,22 @@ describe("home page", () => {
     expect(screen.getByRole("list", { name: "Cybersecurity sample topics" })).toBeInTheDocument();
   });
 
-  it("emits Organization and SoftwareApplication JSON-LD", () => {
+  it("emits Organization, WebSite and SoftwareApplication JSON-LD", () => {
     const { container } = render(<HomePage />);
     const script = container.querySelector('script[type="application/ld+json"]');
     const data = JSON.parse(script?.textContent ?? "[]") as { "@type": string }[];
 
-    expect(data.map((item) => item["@type"])).toEqual(["Organization", "SoftwareApplication"]);
+    expect(data.map((item) => item["@type"])).toEqual([
+      "Organization",
+      "WebSite",
+      "SoftwareApplication",
+    ]);
   });
 
   it("uses the absolute default title and the home canonical url", () => {
-    expect(metadata.title).toEqual({ absolute: "Motionile — AI Animated Explainer Videos" });
+    expect(metadata.title).toEqual({
+      absolute: "Motionile: AI Animated Explainer Video Generator",
+    });
     expect(metadata.alternates?.canonical).toBe("https://motionile.test/");
   });
 });

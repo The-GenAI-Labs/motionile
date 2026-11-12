@@ -253,6 +253,20 @@ The seccomp file travels with the rest of `deploy/` (the deploy workflow rsyncs 
 - GitHub-hosted `ubuntu-24.04` runners run Chromium without a profile in the integration tests, so the `setup` action with `render: "true"` sets the sysctl to `0` on the runner, for that job only.
 - Sizing: a render may use up to the 6 GB limit (browser, tmpfs and shared memory). Keep the instance at 8 GB of memory or more; production's `c7i.2xlarge` has 16 GB.
 
+### Software WebGL
+
+Compositions that load `three` or `pixi` (`runtime@1.2`) need WebGL 2. The instances have no GPU, so `worker-render` starts a second Chromium with `--use-angle=swiftshader --use-gl=angle --enable-unsafe-swiftshader`, which renders WebGL on the CPU through ANGLE and SwiftShader, inside the same container and sandbox ([`render.md`](render.md) section 5b.9, threat model row R-10). The worker logs `render.webgl_probe` with the renderer string when that browser first starts; a host without WebGL 2 fails such renders with `webgl_unavailable`. WebGL pages are capped by `RENDER_WEBGL_PARALLEL_PAGES` (2) and by available memory over `RENDER_WEBGL_PAGE_MEMORY_MB` (512), so a WebGL render uses fewer cores than a plain one. No instance or container setting changed for this.
+
+### GPU worker option (not provisioned)
+
+If the benchmark of [`render.md`](render.md) section 16.1 shows that 3D on SwiftShader is too slow on the staging host, `worker-render` can move to a GPU host. Nothing below exists today; it is the plan for that change.
+
+- **Host.** A GPU instance type (an NVIDIA G-family instance) for `worker-render` only, preferably as its own ECS capacity provider in the ECS move of [Later](#later), so the API and the other workers stay on CPU instances. The OpenTofu change lives in `infra/aws` like every other resource, with a runbook update in the same pull request.
+- **Image and container.** The NVIDIA driver's user-space GL and Vulkan libraries in the `motionile-worker` image, and GPU device access for the container (the NVIDIA container toolkit). Device access is a new privilege for the sandbox container and needs a security review; the non-root user, read-only filesystem, seccomp profile, dropped capabilities and `no-new-privileges` stay.
+- **Chromium switches.** The WebGL browser would use the hardware path that Chrome documents for GPU testing on Linux (`--use-angle=vulkan --enable-features=Vulkan --disable-vulkan-surface`, https://developer.chrome.com/blog/supercharge-web-ai-testing, checked 2026-11-08) instead of `--enable-unsafe-swiftshader`. Today `WEBGL_LAUNCH_ARGS` is a constant in `engine/render/sandbox.py`, so the switches would become part of `RenderEngineConfig` with a setting. That article also passes `--no-sandbox`; that switch is never copied. The probe must report a GPU renderer, not SwiftShader, and the render must fail closed otherwise.
+- **Determinism.** GPU output can differ between GPU models and driver versions, so the instance type and driver are pinned, the WebGL goldens are re-checked on that host, and renders of one job never mix GPU and CPU hosts.
+- **Capacity.** `RENDER_WEBGL_PARALLEL_PAGES` and `RENDER_WEBGL_PAGE_MEMORY_MB` are re-measured on the GPU host, and the library weights are re-measured from its benchmark.
+
 ## Later
 
 Per `docs/context.md`, `worker-render` moves to ECS with queue-depth autoscaling, the API moves behind an ALB and Redis moves to ElastiCache. The private subnets already exist for that move.

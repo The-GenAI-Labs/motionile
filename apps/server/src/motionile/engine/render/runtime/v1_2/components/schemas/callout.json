@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "callout",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["text", "target"],
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "The label"
+    },
+    "target": {
+      "$ref": "#/$defs/point",
+      "description": "The point to mark, as fractions of the safe area"
+    },
+    "placement": {
+      "enum": ["auto", "above", "below", "left", "right"],
+      "description": "Label side (default auto)"
+    },
+    "marker": {
+      "enum": ["ring", "dot"],
+      "description": "Marker style (default ring)"
+    },
+    "at": {
+      "$ref": "#/$defs/wordRef",
+      "description": "When the component starts: a spoken word or seconds into the scene (default 0)"
+    }
+  },
+  "$defs": {
+    "wordRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["word"],
+          "properties": {
+            "word": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2000,
+              "description": "Index of the spoken word in the scene"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["text"],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "A spoken word, matched without case and edge punctuation"
+            },
+            "occurrence": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "description": "Which occurrence of the word, starting at 1"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["seconds"],
+          "properties": {
+            "seconds": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 120,
+              "description": "Seconds from the start of the scene"
+            }
+          }
+        }
+      ]
+    },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Fraction of the width"
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Fraction of the height"
+        }
+      }
+    }
+  }
+}

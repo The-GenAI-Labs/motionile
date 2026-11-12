@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "terminal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["lines"],
+  "properties": {
+    "lines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 14,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "text"],
+        "properties": {
+          "kind": {
+            "enum": ["command", "output"],
+            "description": "A typed command or printed output"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 200,
+            "description": "The line"
+          },
+          "at": {
+            "$ref": "#/$defs/wordRef",
+            "description": "When this line starts"
+          }
+        }
+      },
+      "description": "The lines in order"
+    },
+    "prompt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 12,
+      "description": "Prompt before commands (default $)"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Window title"
+    },
+    "charactersPerSecond": {
+      "type": "number",
+      "minimum": 5,
+      "maximum": 80,
+      "description": "Typing speed (default 30)"
+    },
+    "pause": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "Seconds after each line (default 0.3)"
+    },
+    "at": {
+      "$ref": "#/$defs/wordRef",
+      "description": "When the component starts: a spoken word or seconds into the scene (default 0)"
+    },
+    "region": {
+      "$ref": "#/$defs/region",
+      "description": "Part of the safe area to fill; left and right stack in portrait and square"
+    }
+  },
+  "$defs": {
+    "wordRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["word"],
+          "properties": {
+            "word": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2000,
+              "description": "Index of the spoken word in the scene"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["text"],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "A spoken word, matched without case and edge punctuation"
+            },
+            "occurrence": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "description": "Which occurrence of the word, starting at 1"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["seconds"],
+          "properties": {
+            "seconds": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 120,
+              "description": "Seconds from the start of the scene"
+            }
+          }
+        }
+      ]
+    },
+    "region": {
+      "enum": ["full", "top", "bottom", "left", "right"]
+    }
+  }
+}

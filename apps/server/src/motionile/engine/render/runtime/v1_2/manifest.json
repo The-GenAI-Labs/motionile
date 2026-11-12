@@ -356,8 +356,71 @@
       "path": "base.css",
       "source": "v1_2/base.css",
       "contentType": "text/css; charset=utf-8",
-      "size": 7229,
-      "sha256": "0b988589a7b8c37905fa2de4a6df4275313b64de6926e3b1d2edcf6a14a466b3"
+      "size": 39330,
+      "sha256": "39e00a2a50815f8296a57735dd4aa450260b9fb48015a1de64cfa530c119add2"
+    },
+    {
+      "path": "components/catalog.json",
+      "source": "v1_2/components/catalog.json",
+      "contentType": "application/json; charset=utf-8",
+      "size": 20712,
+      "sha256": "6e4d18bd6ef71d5de0f8878f6cf58bd4653c578d0525aacc8632db624c6667da"
+    },
+    {
+      "path": "components/data.js",
+      "source": "v1_2/components/data.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 29375,
+      "sha256": "b71f5b152f058f03a27d04c108125a11f6528ff09d8de28366e50da7698204cf"
+    },
+    {
+      "path": "components/layout.js",
+      "source": "v1_2/components/layout.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 18910,
+      "sha256": "61ece92ec8a98f2444eb36496c8e3d8e09dbd8ebe4c7b6377854033ee76f3ba3"
+    },
+    {
+      "path": "components/math.js",
+      "source": "v1_2/components/math.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 15803,
+      "sha256": "5389599602e22cd64ac9af71bad69e8671de187d59017061100e7c3f863a6d14"
+    },
+    {
+      "path": "components/media.js",
+      "source": "v1_2/components/media.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 7484,
+      "sha256": "792bc98061d182361d892648eeb842160191dc14004d9a6bc8ab403f7dbbdedf"
+    },
+    {
+      "path": "components/style.js",
+      "source": "v1_2/components/style.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 9640,
+      "sha256": "61b927a8c5b7946598ae1b91b1ce75e042e12afb7fffaae9bedcf5a15cec92c4"
+    },
+    {
+      "path": "components/tech.js",
+      "source": "v1_2/components/tech.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 30371,
+      "sha256": "b127ccb27b132ac93c986a2d337183a9a2ea1397a03c8c93b9622846c06d17b3"
+    },
+    {
+      "path": "components/text.js",
+      "source": "v1_2/components/text.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 14182,
+      "sha256": "4255235fb6a8750cefc5a29883c97eb1c3a1ea06d16d7315defe513a29bf1771"
+    },
+    {
+      "path": "components/three-d.js",
+      "source": "v1_2/components/three-d.js",
+      "contentType": "text/javascript; charset=utf-8",
+      "size": 32880,
+      "sha256": "055c635230cf50a33f28166430e296763d5713e90b404a41feb0b558f1c579aa"
     },
     {
       "path": "fonts/LICENSE-anek-devanagari.txt",
@@ -797,8 +860,8 @@
       "path": "motionile.js",
       "source": "v1_2/motionile.js",
       "contentType": "text/javascript; charset=utf-8",
-      "size": 61093,
-      "sha256": "3140c4d4b1921402ab9ede1adb7681e36d0883b3eecb1343056fed8b76a14b3c"
+      "size": 59367,
+      "sha256": "4e6e5cd15354893acc564420cf8ecfcdcbd3ae52c42ef0f5f5c132f4d33319ba"
     }
   ]
 }

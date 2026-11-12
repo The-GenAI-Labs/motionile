@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "barChart",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bars"],
+  "properties": {
+    "bars": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "value"],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Category"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "Value"
+          },
+          "highlight": {
+            "type": "boolean",
+            "description": "Draw this bar in the accent colour"
+          },
+          "at": {
+            "$ref": "#/$defs/wordRef",
+            "description": "When this bar grows"
+          }
+        }
+      },
+      "description": "The bars"
+    },
+    "orientation": {
+      "enum": ["auto", "vertical", "horizontal"],
+      "description": "auto is vertical in landscape and horizontal in portrait"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "Chart title"
+    },
+    "max": {
+      "type": "number",
+      "minimum": 1e-6,
+      "maximum": 1000000000000,
+      "description": "Top of the value axis (default the largest value)"
+    },
+    "format": {
+      "$ref": "#/$defs/format",
+      "description": "How values are written"
+    },
+    "stagger": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Seconds between bars (default 0.12)"
+    },
+    "at": {
+      "$ref": "#/$defs/wordRef",
+      "description": "When the component starts: a spoken word or seconds into the scene (default 0)"
+    },
+    "region": {
+      "$ref": "#/$defs/region",
+      "description": "Part of the safe area to fill; left and right stack in portrait and square"
+    }
+  },
+  "$defs": {
+    "wordRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["word"],
+          "properties": {
+            "word": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2000,
+              "description": "Index of the spoken word in the scene"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["text"],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "A spoken word, matched without case and edge punctuation"
+            },
+            "occurrence": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "description": "Which occurrence of the word, starting at 1"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["seconds"],
+          "properties": {
+            "seconds": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 120,
+              "description": "Seconds from the start of the scene"
+            }
+          }
+        }
+      ]
+    },
+    "region": {
+      "enum": ["full", "top", "bottom", "left", "right"]
+    },
+    "format": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prefix": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4,
+          "description": "Text before every value, such as $"
+        },
+        "suffix": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8,
+          "description": "Text after every value, such as %"
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "Digits after the decimal point"
+        },
+        "compact": {
+          "type": "boolean",
+          "description": "Shorten large values to K, M and B"
+        },
+        "separator": {
+          "type": "boolean",
+          "description": "Group thousands with commas (default true)"
+        }
+      }
+    }
+  }
+}

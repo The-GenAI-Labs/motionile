@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "endCard",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "cta": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "Call to action (default the brand end card's)"
+    },
+    "handle": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "Social handle (default the brand's)"
+    },
+    "url": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Link shown without its scheme (default the brand's)"
+    },
+    "logo": {
+      "type": "boolean",
+      "description": "Show the brand logo (default true)"
+    },
+    "showCredits": {
+      "type": "boolean",
+      "description": "Show the brand credits (default the brand's setting)"
+    }
+  },
+  "$defs": {}
+}

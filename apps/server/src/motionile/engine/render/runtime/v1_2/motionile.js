@@ -1668,7 +1668,9 @@
 
   const templateEndCard = (ctx, options) => {
     if (typeof components.endCard !== "function") {
-      throw new Error("component_unknown: Motionile.templates.endCard needs the endCard component script");
+      throw new Error(
+        "component_unknown: Motionile.templates.endCard needs the endCard component script",
+      );
     }
     const props = deepFreeze({ ...readOptions(options) });
     return mountComponent(ctx, "endCard", props, componentHost(ctx, "endCard", null)).element;

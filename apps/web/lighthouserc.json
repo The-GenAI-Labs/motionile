@@ -8,8 +8,6 @@
         "http://localhost:3000/explore/education",
         "http://localhost:3000/explore/education/mathematics",
         "http://localhost:3000/explore/education/mathematics/linear-equations",
-        "http://localhost:3000/about",
-        "http://localhost:3000/contact",
         "http://localhost:3000/integrations/mcp",
         "http://localhost:3000/legal/privacy"
       ],
@@ -39,7 +37,7 @@
           }
         },
         {
-          "matchingUrlPattern": "^http://localhost:3000/(about|contact|legal/privacy)?$",
+          "matchingUrlPattern": "^http://localhost:3000/(legal/privacy)?$",
           "assertions": {
             "resource-summary:script:size": [
               "error",

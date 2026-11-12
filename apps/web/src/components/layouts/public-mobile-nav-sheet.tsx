@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { SiteLogo } from "@/components/layouts/site-logo";
+import { buttonVariants } from "@/components/ui/button-variants";
 import {
   Sheet,
   SheetContent,
@@ -10,7 +11,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { publicNavigation } from "@/config/navigation";
+import { publicAuthLinks, publicNavigation } from "@/config/navigation";
 
 interface PublicMobileNavSheetProps {
   open: boolean;
@@ -23,6 +24,7 @@ export function PublicMobileNavSheet({ open, onOpenChange, onClosed }: PublicMob
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
+        className="bg-ink"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onClosed();
@@ -52,6 +54,28 @@ export function PublicMobileNavSheet({ open, onOpenChange, onClosed }: PublicMob
               </li>
             ))}
           </ul>
+          <div className="mt-6 flex flex-col gap-2 border-t pt-6">
+            <Link
+              href={publicAuthLinks.getStarted.href}
+              prefetch={false}
+              onClick={() => {
+                onOpenChange(false);
+              }}
+              className={buttonVariants({ variant: "brand", size: "pill" })}
+            >
+              {publicAuthLinks.getStarted.title}
+            </Link>
+            <Link
+              href={publicAuthLinks.signIn.href}
+              prefetch={false}
+              onClick={() => {
+                onOpenChange(false);
+              }}
+              className={buttonVariants({ variant: "glass", size: "pill" })}
+            >
+              {publicAuthLinks.signIn.title}
+            </Link>
+          </div>
         </nav>
       </SheetContent>
     </Sheet>

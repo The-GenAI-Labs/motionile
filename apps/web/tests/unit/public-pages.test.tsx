@@ -3,8 +3,6 @@ import type { Metadata } from "next";
 import type { ComponentType } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import * as about from "@/app/(public)/about/page";
-import * as contact from "@/app/(public)/contact/page";
 import * as dataDeletion from "@/app/(public)/legal/data-deletion/page";
 import * as privacy from "@/app/(public)/legal/privacy/page";
 import * as refundPolicy from "@/app/(public)/legal/refund-policy/page";
@@ -36,10 +34,8 @@ const pricingPage: PageModule = {
 };
 
 const pages: [string, string, PageModule][] = [
-  ["/", "Motionile", home],
-  ["/about", "About Motionile", about],
-  ["/pricing", "Simple, credit-based pricing", pricingPage],
-  ["/contact", "Get in touch", contact],
+  ["/", "Create stunning explainer videos from one question", home],
+  ["/pricing", "Plans and pricing", pricingPage],
   ["/legal/terms", "Terms of Service", terms],
   ["/legal/privacy", "Privacy Policy", privacy],
   ["/legal/refund-policy", "Refund and Cancellation Policy", refundPolicy],
@@ -274,18 +270,5 @@ describe("public pages", () => {
       screen.getByRole("heading", { name: "Pricing is temporarily unavailable" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "How credits work" })).toBeInTheDocument();
-  });
-
-  it("lists contact emails as mail links", () => {
-    renderWithQuery(<contact.default />);
-
-    expect(screen.getByRole("link", { name: "support@motionile.com" })).toHaveAttribute(
-      "href",
-      "mailto:support@motionile.com",
-    );
-    expect(screen.getByRole("link", { name: /^YouTube/ })).toHaveAttribute(
-      "rel",
-      "noopener noreferrer",
-    );
   });
 });

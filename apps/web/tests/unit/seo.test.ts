@@ -19,8 +19,6 @@ describe("sitemap", () => {
         changeFrequency: "monthly",
         priority: 0.7,
       },
-      { url: "https://motionile.test/about", changeFrequency: "monthly", priority: 0.6 },
-      { url: "https://motionile.test/contact", changeFrequency: "yearly", priority: 0.5 },
       { url: "https://motionile.test/legal/terms", changeFrequency: "yearly", priority: 0.3 },
       { url: "https://motionile.test/legal/privacy", changeFrequency: "yearly", priority: 0.3 },
       {

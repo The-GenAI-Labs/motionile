@@ -4,6 +4,7 @@ import { MailWarningIcon } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { siteConfig } from "@/config/site";
 import { useUserProfile } from "@/features/users/hooks/use-user-settings";
 
 export const EMAIL_SUPPRESSED_MESSAGE =
@@ -43,7 +44,7 @@ export function AccountNotices({ showProfileLink = true }: { showProfileLink?: b
           </Button>
         ) : null}
         <Button asChild size="sm" variant="ghost">
-          <Link href="/contact">Contact support</Link>
+          <a href={`mailto:${siteConfig.contact.supportEmail}`}>Contact support</a>
         </Button>
       </div>
     </section>

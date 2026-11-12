@@ -30,9 +30,7 @@ describe("pricing page", () => {
 
     expect(loadPricingProducts).toHaveBeenCalledTimes(1);
     expect(pricing.revalidate).toBe(300);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Simple, credit-based pricing",
-    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Plans and pricing");
   });
 
   it("has a unique description and a canonical url", () => {

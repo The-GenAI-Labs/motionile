@@ -111,7 +111,7 @@ describe("nonce routes", () => {
       "/login",
       "/oauth/consent",
       "/v/abc",
-      "/contact",
+      "/pricing",
       "/integrations/mcp",
       "/dashboards",
       "/administrator",

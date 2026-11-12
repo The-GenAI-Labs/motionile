@@ -6,9 +6,9 @@ import { loadOptions } from "../thresholds.js";
 const webBaseUrl = __ENV.WEB_BASE_URL || "http://localhost:3000";
 const publicPaths = [
   "/",
-  "/about",
+  "/explore",
   "/pricing",
-  "/contact",
+  "/integrations/mcp",
   "/legal/terms",
   "/legal/privacy",
   "/legal/refund-policy",

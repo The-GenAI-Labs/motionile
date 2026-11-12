@@ -93,9 +93,5 @@ export const phase12Handlers = (origin: string, recorder: Phase12Recorder) => {
       await record(request);
       return HttpResponse.json({ status: "received" }, { status: 202 });
     }),
-    http.post(`${origin}/v1/contact`, async ({ request }) => {
-      await record(request);
-      return HttpResponse.json({ status: "received" }, { status: 202 });
-    }),
   ];
 };

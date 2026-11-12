@@ -61,11 +61,16 @@ describe("public layout", () => {
       "href",
       "/pricing",
     );
-    expect(within(primary).getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
-    expect(within(primary).getByRole("link", { name: "Contact" })).toHaveAttribute(
+    expect(within(primary).getByRole("link", { name: "Explore" })).toHaveAttribute(
       "href",
-      "/contact",
+      "/explore",
     );
+    expect(within(primary).getByRole("link", { name: "Claude and ChatGPT" })).toHaveAttribute(
+      "href",
+      "/integrations/mcp",
+    );
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/register");
     expect(screen.getAllByRole("link", { name: "Motionile" })[0]).toHaveAttribute("href", "/");
   });
 
@@ -89,7 +94,7 @@ describe("public layout", () => {
       within(mobileNav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Explore", "Pricing", "About", "Contact"]);
+    ).toEqual(["Explore", "Pricing", "Claude and ChatGPT", "Get started", "Sign in"]);
 
     await user.click(within(mobileNav).getByRole("link", { name: "Pricing" }));
     await waitFor(() => {
@@ -136,7 +141,14 @@ describe("public layout", () => {
       "/legal/data-deletion",
     );
     expect(screen.getByRole("navigation", { name: "Product" })).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Company" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "support@motionile.com" })).toHaveAttribute(
+      "href",
+      "mailto:support@motionile.com",
+    );
+    expect(screen.getByRole("link", { name: /^YouTube/ })).toHaveAttribute(
+      "rel",
+      "noopener noreferrer",
+    );
   });
 });
 

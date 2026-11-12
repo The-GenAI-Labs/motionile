@@ -9,9 +9,7 @@ interface CatalogPaths {
 
 const STATIC_PUBLIC_PAGES = [
   "/",
-  "/about",
   "/pricing",
-  "/contact",
   "/explore",
   "/integrations/mcp",
   "/legal/terms",

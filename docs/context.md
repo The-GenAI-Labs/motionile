@@ -41,7 +41,7 @@ Motionile turns a topic or a question into a short animated explainer video, 10 
 - Code identifiers: npm scope `@motionile/*`, Python package `motionile`, images `motionile-api` and `motionile-worker`, cookie prefix `mo_`, API key prefix `mtl_`.
 
 ### Theme
-A single dark theme. There is no light mode, no theme toggle and no theme provider. The workspace, admin and auth pages are monochrome; public pages use a black canvas with an orange brand accent ([ADR 0076](adr/0076-orange-brand-accent-on-public-pages.md)).
+A single dark theme. There is no light mode, no theme toggle and no theme provider. The workspace and admin pages are monochrome; public and auth pages use a black canvas with an orange brand accent ([ADR 0076](adr/0076-orange-brand-accent-on-public-pages.md)).
 
 | Token | Value | Use |
 |---|---|---|
@@ -62,7 +62,7 @@ A single dark theme. There is no light mode, no theme toggle and no theme provid
 | `--brand-foreground` | `#0A0A0A` | Text on the brand accent |
 
 - `color-scheme: dark` on the root and a `theme-color` meta tag of `#0E0E10`.
-- Fonts: Geist Sans for UI, Geist Mono for code and numbers, both through `next/font`. The landing hero sets its accent line in Instrument Serif Italic (`font-display`, loaded with `next/font/local` from `apps/web/src/lib/fonts`, SIL Open Font License) ([ADR 0076](adr/0076-orange-brand-accent-on-public-pages.md)).
+- Fonts: Geist Sans for UI, Geist Mono for code and numbers, both through `next/font`. The landing hero accent line and the auth page headings use Instrument Serif Italic (`font-display`, loaded with `next/font/local` from `apps/web/src/lib/fonts`, SIL Open Font License) ([ADR 0076](adr/0076-orange-brand-accent-on-public-pages.md)).
 - shadcn/ui CSS variables are mapped to these tokens; components never use raw hex values.
 - The default video style skill uses the same palette, and so do the MCP Apps views, even where a host suggests following its own light theme ([ADR 0054](adr/0054-mcp-apps-ui-resources.md)).
 

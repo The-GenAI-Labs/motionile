@@ -43,7 +43,7 @@ export function VerifyForm() {
   });
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">
+      <h1 className="font-display text-5xl leading-[1.05] font-normal tracking-[-0.01em] italic">
         Check your {challenge?.channel === "whatsapp" ? "WhatsApp" : "inbox"}
       </h1>
       <p className="text-muted-foreground">
@@ -73,7 +73,12 @@ export function VerifyForm() {
         />
         <FieldError message={form.formState.errors.code?.message} />
         <FormFeedback message={feedback.message} errorRef={feedback.errorRef} />
-        <Button type="submit" className="w-full" disabled={busy || feedback.wait > 0}>
+        <Button
+          type="submit"
+          variant="brand"
+          className="h-11 w-full rounded-lg"
+          disabled={busy || feedback.wait > 0}
+        >
           Verify code
         </Button>
       </form>

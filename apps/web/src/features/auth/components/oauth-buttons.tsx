@@ -48,15 +48,20 @@ export function OAuthButtons({
               <Button
                 key={provider.id}
                 type="button"
-                variant="outline"
-                className="w-full"
+                variant={provider.id === "google" ? "default" : "outline"}
+                className="h-11 w-full rounded-lg"
                 disabled
                 aria-describedby="oauth-acceptance-hint"
               >
                 <span aria-hidden="true">{provider.mark}</span>Continue with {provider.name}
               </Button>
             ) : (
-              <Button key={provider.id} asChild variant="outline" className="w-full">
+              <Button
+                key={provider.id}
+                asChild
+                variant={provider.id === "google" ? "default" : "outline"}
+                className="h-11 w-full rounded-lg"
+              >
                 <a
                   href={`${env.NEXT_PUBLIC_API_URL}/v1/auth/oauth/${provider.id}/start?${startQuery(next, intent, acceptance).toString()}`}
                 >

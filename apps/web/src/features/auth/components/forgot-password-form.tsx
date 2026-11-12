@@ -37,7 +37,9 @@ export function ForgotPasswordForm() {
   });
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Forgot your password?</h1>
+      <h1 className="font-display text-5xl leading-[1.05] font-normal tracking-[-0.01em] italic">
+        Forgot your password?
+      </h1>
       <p className="text-muted-foreground">
         If an account exists, we will send a reset code to your email or WhatsApp.
       </p>
@@ -54,7 +56,12 @@ export function ForgotPasswordForm() {
         </div>
         <TurnstileField action="password_forgot" onToken={setToken} resetKey={resetKey} />
         <FormFeedback message={feedback.message} errorRef={feedback.errorRef} />
-        <Button type="submit" disabled={mutation.isPending || !token || feedback.wait > 0}>
+        <Button
+          type="submit"
+          variant="brand"
+          className="h-11 w-full rounded-lg"
+          disabled={mutation.isPending || !token || feedback.wait > 0}
+        >
           {feedback.wait ? `Try again in ${String(feedback.wait)}s` : "Send reset code"}
         </Button>
       </form>

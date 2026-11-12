@@ -13,6 +13,7 @@ import { useChallengeStore } from "@/features/auth/challenge-store";
 import { FieldError, FormFeedback } from "@/features/auth/components/form-feedback";
 import { IdentifierInput } from "@/features/auth/components/identifier-input";
 import { OAuthButtons } from "@/features/auth/components/oauth-buttons";
+import { OrDivider } from "@/features/auth/components/or-divider";
 import { PasswordInput } from "@/features/auth/components/password-input";
 import { useAuthFeedback } from "@/features/auth/hooks/use-auth-feedback";
 import { useRegister } from "@/features/auth/hooks/use-auth-mutations";
@@ -62,8 +63,10 @@ export function RegisterForm() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Create your account</h1>
-        <p className="mt-2 text-muted-foreground">
+        <h1 className="font-display text-5xl leading-[1.05] font-normal tracking-[-0.01em] italic">
+          Create your account
+        </h1>
+        <p className="mt-3 text-muted-foreground">
           Start creating with Motionile. Verify your email or phone to continue.
         </p>
       </div>
@@ -121,20 +124,25 @@ export function RegisterForm() {
         <TurnstileField action="register" onToken={setToken} resetKey={resetKey} />
         <FormFeedback message={feedback.message} errorRef={feedback.errorRef} />
         <Button
-          className="w-full"
+          className="h-11 w-full rounded-lg"
+          variant="brand"
           type="submit"
           disabled={mutation.isPending || !token || !legal.isReady || feedback.wait > 0}
         >
           {feedback.wait ? `Try again in ${String(feedback.wait)}s` : "Create account"}
         </Button>
       </form>
+      <OrDivider />
       <OAuthButtons
         next={next}
         acceptance={{ accepted: termsAccepted && legal.isReady, versions: legal.versions }}
       />
-      <p>
+      <p className="border-t border-foreground/10 pt-6 text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link href={`/login?next=${encodeURIComponent(next)}`} className="underline">
+        <Link
+          href={`/login?next=${encodeURIComponent(next)}`}
+          className="text-foreground underline underline-offset-4"
+        >
           Sign in
         </Link>
       </p>

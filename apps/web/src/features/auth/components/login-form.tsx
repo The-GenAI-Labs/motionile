@@ -13,6 +13,7 @@ import { useChallengeStore } from "@/features/auth/challenge-store";
 import { FieldError, FormFeedback } from "@/features/auth/components/form-feedback";
 import { IdentifierInput } from "@/features/auth/components/identifier-input";
 import { OAuthButtons } from "@/features/auth/components/oauth-buttons";
+import { OrDivider } from "@/features/auth/components/or-divider";
 import { PasswordInput } from "@/features/auth/components/password-input";
 import { authErrorMessages } from "@/features/auth/errors";
 import { useAuthFeedback } from "@/features/auth/hooks/use-auth-feedback";
@@ -65,8 +66,10 @@ export function LoginForm() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Welcome back</h1>
-        <p className="mt-2 text-muted-foreground">Sign in to Motionile.</p>
+        <h1 className="font-display text-5xl leading-[1.05] font-normal tracking-[-0.01em] italic">
+          Welcome back
+        </h1>
+        <p className="mt-3 text-muted-foreground">Sign in to keep creating.</p>
       </div>
       {params.get("reason") === "expired" ? (
         <p role="status">Your session expired. Sign in to continue.</p>
@@ -75,7 +78,13 @@ export function LoginForm() {
         <p role="status">Password reset. Sign in with your new password.</p>
       ) : null}
       {params.has("error") ? <p role="alert">{authErrorMessages["oauth_failed"]}</p> : null}
-      <div role="tablist" aria-label="Sign-in method" className="flex gap-2">
+      <OAuthButtons next={next} />
+      <OrDivider />
+      <div
+        role="tablist"
+        aria-label="Sign-in method"
+        className="grid grid-cols-2 gap-1 rounded-xl border border-foreground/10 bg-surface/60 p-1"
+      >
         {(["password", "otp"] as const).map((value) => (
           <Button
             key={value}
@@ -100,7 +109,8 @@ export function LoginForm() {
             }}
             aria-controls="login-panel"
             id={`tab-${value}`}
-            variant={method === value ? "default" : "outline"}
+            variant={method === value ? "secondary" : "ghost"}
+            className="rounded-lg"
             onClick={() => {
               setMethod(value);
               setToken("");
@@ -146,7 +156,8 @@ export function LoginForm() {
           />
           <FormFeedback message={feedback.message} errorRef={feedback.errorRef} />
           <Button
-            className="w-full"
+            className="h-11 w-full rounded-lg"
+            variant="brand"
             type="submit"
             disabled={busy || !token || feedback.wait > 0}
             aria-busy={busy}
@@ -159,11 +170,13 @@ export function LoginForm() {
           </Button>
         </form>
       </div>
-      <Link className="underline" href="/forgot-password">
+      <Link
+        className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        href="/forgot-password"
+      >
         Forgot password?
       </Link>
-      <OAuthButtons next={next} />
-      <p className="text-sm text-muted-foreground">
+      <p className="border-t border-foreground/10 pt-6 text-sm text-muted-foreground">
         New to Motionile?{" "}
         <Link
           className="text-foreground underline"

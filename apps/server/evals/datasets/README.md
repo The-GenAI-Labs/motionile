@@ -118,3 +118,18 @@ The changed-AI subsets are `MCP_SELECTION_CHANGED` and `MCP_BYOM_CHANGED` in `ev
 | `media.yaml`   | `cases` with `videoType`, `option` (`auto`, `stock_only`, `none`), an optional `narration`, a `request` (a storyboard@3 media request), the fixture images the generator (`generated`) and the stock library (`stock`) return in order (`clean`, `text`, `face`, `person`, `logo`), and `expected`: `outcome` (`generated`, `stock`, `fallback` with its `fallback` code), `likeness` with `likenessReasons` for refusals the model decides, and `needsPeople`. Descriptions are unique. `scripted.queryLeaksBrand` makes the fake query writer put a brand name in its stock query |
 
 The changed-AI subsets are `FORMATS_CHANGED`, `BRAND_CHANGED` and `MEDIA_CHANGED` in `evals/selection.py`. After editing a file, run `pytest tests/unit/evals/test_phase13_suites.py` and re-record the suite with `python -m evals.run --mode cassette --record --suites <suite>`.
+
+## Phase 13.5 file
+
+`libraries.yaml` feeds the `libraries` suite and is validated by `evals/library_datasets.py`. It starts with `version` and holds `cases` with `id`, `query` (unique), `durationSeconds` (10 to 40), `aspects` and two to four `scenes`. The scene count must sit inside the planner's range for the duration and the narration must speak 2.0 to 2.8 words per second, because the suite pins the storyboard instead of planning it.
+
+| Field          | Rule                                                                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `need`         | `three-d`, `chart`, `equation`, `icon`, `particles`, `sketch`, `pattern` or `plain` (GSAP and the layout and text components only); the file covers every need                              |
+| `goal`         | The scene goal                                                                                                                                                                              |
+| `narration`    | The spoken text                                                                                                                                                                             |
+| `visualBrief`  | The brief the scene generator receives. It must select the fake's fixture of its need (`engine/ai/llm/fake_scenes.py`) and, for `plain`, select none; `test_libraries_suite.py` checks both |
+| `onScreenText` | One or two short on-screen lines                                                                                                                                                            |
+| `keyTerms`     | Up to four terms                                                                                                                                                                            |
+
+The changed-AI subset is `LIBRARIES_CHANGED` in `evals/libraries/__init__.py`. After editing the file, run `pytest tests/unit/evals/test_libraries_suite.py` and re-record the suite with `python -m evals.run --mode cassette --record --suites libraries` (Chromium needed).

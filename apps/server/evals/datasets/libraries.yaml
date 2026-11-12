@@ -1,0 +1,138 @@
+version: 2026-11-12.1
+cases:
+  - id: three-d-phone-01
+    query: Why do phone makers keep the same rectangular shape for every screen?
+    durationSeconds: 16
+    aspects: ["16:9"]
+    scenes:
+      - need: three-d
+        goal: Show the familiar phone shape from every side
+        narration: Look at almost every phone and you see the same flat slab, a thin body wrapped around one bright screen.
+        visualBrief: A rotating 3D phone model that turns slowly so the viewer sees its thin body and glowing screen.
+        onScreenText: ["Every screen"]
+        keyTerms: ["phone", "screen"]
+      - need: plain
+        goal: State the reason in one line
+        narration: That shape fits a hand, a pocket and a video frame, so makers rarely change it at all today.
+        visualBrief: A bold title card with three short labels that slide in one after another as they are spoken.
+        onScreenText: ["Hand, pocket, frame"]
+        keyTerms: ["hand", "pocket"]
+  - id: chart-sales-01
+    query: Which region sold the most units last year?
+    durationSeconds: 16
+    aspects: ["9:16"]
+    scenes:
+      - need: chart
+        goal: Compare units sold by region
+        narration: Last year Asia sold four hundred units, Europe sold two hundred fifty, and America sold one hundred twenty units.
+        visualBrief: An animated bar chart with one bar per region that grows as each region and its number is spoken.
+        onScreenText: ["Units sold last year"]
+        keyTerms: ["Asia", "Europe", "America"]
+      - need: plain
+        goal: Name the leader
+        narration: So Asia leads clearly, selling more than Europe and America together, and the gap keeps growing every single year.
+        visualBrief: A large headline naming the leading region with a short supporting line underneath it.
+        onScreenText: ["Asia leads"]
+        keyTerms: ["Asia"]
+  - id: equation-linear-01
+    query: How do you solve two x plus three equals eleven?
+    durationSeconds: 16
+    aspects: ["1:1"]
+    scenes:
+      - need: equation
+        goal: Solve the equation step by step
+        narration: Start with two x plus three equals eleven, so subtract three to get eight, and therefore x is four.
+        visualBrief: Typeset equation steps stacked vertically, each new line of algebra appearing as it is spoken.
+        onScreenText: ["2x + 3 = 11"]
+        keyTerms: ["subtract", "x"]
+      - need: plain
+        goal: Check the answer
+        narration: Check it by putting four back in, two times four is eight, plus three gives eleven, which matches perfectly.
+        visualBrief: A clean card with the word Check and a short line of arithmetic that slides in from the left.
+        onScreenText: ["Check: 8 + 3 = 11"]
+        keyTerms: ["check"]
+  - id: icon-tests-01
+    query: What does it mean when every test in a project passes?
+    durationSeconds: 16
+    aspects: ["16:9"]
+    scenes:
+      - need: plain
+        goal: Introduce automated tests
+        narration: Automated tests run small checks on your code every time you change it, long before any user sees it.
+        visualBrief: A simple stacked list of three short labels that fade in one by one as they are named.
+        onScreenText: ["Automated tests"]
+        keyTerms: ["tests"]
+      - need: icon
+        goal: Celebrate a green test run
+        narration: When the whole suite passes, every check agreed with what you expected, so the change is safe to ship.
+        visualBrief: An animated icon of a check mark that draws itself beside the words All tests pass.
+        onScreenText: ["All tests pass"]
+        keyTerms: ["passes"]
+  - id: particles-traffic-01
+    query: What does thousands of requests per second look like for a server?
+    durationSeconds: 16
+    aspects: ["16:9"]
+    scenes:
+      - need: particles
+        goal: Picture the flood of requests
+        narration: Every visitor sends a request, and on a busy day thousands of them stream toward one server every second.
+        visualBrief: Hundreds of small particles streaming from the left toward a server card on the right.
+        onScreenText: ["Thousands of requests"]
+        keyTerms: ["requests", "server"]
+      - need: plain
+        goal: Explain how servers cope
+        narration: Servers cope by sharing the work, answering quickly and saving common answers so they never repeat slow work.
+        visualBrief: Three short labelled cards for share, answer and save that appear in order as each is spoken.
+        onScreenText: ["Share, answer, save"]
+        keyTerms: ["sharing"]
+  - id: sketch-tradeoffs-01
+    query: What matters most when you choose a database for a busy app?
+    durationSeconds: 16
+    aspects: ["9:16"]
+    scenes:
+      - need: plain
+        goal: Set up the choice
+        narration: Choosing a database for a busy app means weighing a few qualities against each other before you commit.
+        visualBrief: A clean heading that asks the question with a thin underline that grows from the left.
+        onScreenText: ["Choosing a database"]
+        keyTerms: ["database"]
+      - need: sketch
+        goal: Circle the quality that matters most
+        narration: Throughput, latency and cost all count, but for most busy apps the latency users feel matters most of all.
+        visualBrief: Three labels with a hand-drawn ring that circles the word latency when it is spoken.
+        onScreenText: ["Throughput, latency, cost"]
+        keyTerms: ["latency"]
+  - id: pattern-wind-01
+    query: How does wind move across a landscape?
+    durationSeconds: 16
+    aspects: ["1:1"]
+    scenes:
+      - need: pattern
+        goal: Show the swirling motion of wind
+        narration: Wind is air moving from high pressure to low pressure, and it swirls around hills, trees and buildings.
+        visualBrief: A generative flow field of thin curved lines that drift and swirl behind the title How wind moves.
+        onScreenText: ["How wind moves"]
+        keyTerms: ["pressure"]
+      - need: plain
+        goal: Summarise the cause
+        narration: So the bigger the pressure difference between two places, the faster and stronger the wind will blow there.
+        visualBrief: A short headline with two labels, high and low, joined by a simple arrow that slides across.
+        onScreenText: ["High to low"]
+        keyTerms: ["difference"]
+  - id: plain-recipe-01
+    query: What are the three steps to brew a good cup of tea?
+    durationSeconds: 16
+    aspects: ["16:9"]
+    scenes:
+      - need: plain
+        goal: List the first steps
+        narration: First boil fresh water, then warm the cup, and add one spoon of loose leaves or a single tea bag.
+        visualBrief: A numbered list of the first steps where each line slides up and fades in as it is spoken.
+        onScreenText: ["Boil, warm, add"]
+        keyTerms: ["boil", "warm"]
+      - need: plain
+        goal: Finish the routine
+        narration: Pour the hot water, wait three to five minutes, then remove the leaves and enjoy your calm cup of tea.
+        visualBrief: A clean title card that reads Steep and enjoy with a short timer label beneath it.
+        onScreenText: ["Steep and enjoy"]
+        keyTerms: ["wait"]

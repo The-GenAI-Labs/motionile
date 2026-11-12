@@ -31,11 +31,13 @@ from motionile.engine.ai.guardrails.decision import GuardDecision
 from motionile.engine.ai.job_options import AspectName
 from motionile.engine.ai.llm.config import StaticBudget
 from motionile.engine.ai.llm.fake import FakeLlm
+from motionile.engine.ai.llm.fake_scenes import library_fixture_for
 from motionile.engine.ai.llm.metadata import CallMetadataKey, split_aspects
 from motionile.engine.ai.llm.models import LlmCall, LlmResult, LlmTask, LlmUsage, UsageLedger
 from motionile.engine.ai.llm.outputs import FrameScores, SkillChoice, SkillSelection
 from motionile.engine.ai.llm.usage import estimate_blocks_tokens, estimate_tokens, usage_context
 from motionile.engine.ai.prompts.delimit import block_body, data_text
+from motionile.engine.ai.scenes.models import SceneModuleV2
 from motionile.engine.ai.skills.summary import SUMMARY_FIXTURE
 
 JOB_TOKEN_BUDGET: Final = 600_000
@@ -147,7 +149,7 @@ class ScriptedLlm:
         if call.task is LlmTask.PLAN:
             return await self._plan(call, output)
         if call.task in (LlmTask.SCENE, LlmTask.REPAIR):
-            return await self._fake.generate(self._with_scene_fixture(call), output)
+            return await self._fake.generate(self._with_scene_fixture(call, library=output is SceneModuleV2), output)
         return await self._fake.generate(call, output)
 
     async def _answer[OutputT: BaseModel](
@@ -216,11 +218,15 @@ class ScriptedLlm:
             domain=[SkillChoice(slug=slug, reason=reason) for slug in domain],
         )
 
-    def _with_scene_fixture(self, call: LlmCall) -> LlmCall:
-        first = next((block for block in call.user_blocks if isinstance(block, str)), "")
+    def _with_scene_fixture(self, call: LlmCall, *, library: bool = False) -> LlmCall:
+        texts = [block for block in call.user_blocks if isinstance(block, str)]
+        first = texts[0] if texts else ""
         position_match = POSITION.search(first)
         position = int(position_match["position"]) if position_match else 0
-        if call.task is LlmTask.REPAIR:
+        hinted = library_fixture_for(texts) if library and call.task is LlmTask.SCENE else None
+        if hinted is not None:
+            name = hinted
+        elif call.task is LlmTask.REPAIR:
             name = REPAIR_FIXTURE
         elif position % OVERFLOW_EVERY == OVERFLOW_AT:
             name = "broken-overflow"

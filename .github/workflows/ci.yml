@@ -83,6 +83,8 @@ jobs:
               - "apps/server/src/motionile/engine/ai/**"
               - "apps/server/src/motionile/mcp/**"
               - "apps/server/evals/mcp/**"
+              - "apps/server/evals/libraries/**"
+              - "apps/server/evals/datasets/libraries.yaml"
               - "apps/server/evals/datasets/mcp.yaml"
             infra:
               - *workflow

@@ -145,7 +145,7 @@ Prefer a component to raw library code when one fits: it is shorter, already bra
 
 ### Mounting components
 
-Declare the component in `components`, then mount it in the builder with `ctx.use("ID")`, where `ID` is the string literal of its declared id. It returns `{ id, name, element, timeline }`. The component is mounted inside its own box that covers the safe area and its timeline is added to `ctx.timeline` at time zero, so it starts with the scene. Mount each id once. Word references in props are `{ "word": INDEX }` or `{ "text": "WORD", "occurrence": 1 }` and are resolved with `ctx.at`. Never set props that the composer writes, such as the highlighted tokens of a code block.
+Declare the component in `components`, then mount it in the builder with `ctx.use("ID")`, where `ID` is the string literal of its declared id. It returns `{ id, name, element, timeline }`. The component is mounted inside its own box that covers the safe area and its timeline is added to `ctx.timeline` at time zero, so it starts with the scene. Mount each id once. Word references in props are `{ "word": INDEX }`, `{ "text": "WORD", "occurrence": 1 }` or `{ "seconds": TIME }`; the first two are resolved with `ctx.at`. Never set props that the composer writes, such as the highlighted tokens of a code block.
 
 You may add your own elements and tweens around a component, for example a heading above it, but leave its inner elements alone.
 

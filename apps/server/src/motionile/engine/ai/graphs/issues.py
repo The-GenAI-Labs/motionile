@@ -6,8 +6,10 @@ from pydantic import JsonValue
 
 from motionile.engine.ai.graphs.state import IssueRecord
 from motionile.engine.ai.ports import CompositionIssue, SceneRecord
-from motionile.engine.ai.scenes.models import SceneModule, StaticFinding
-from motionile.engine.ai.scenes.static_checks import check_scene_module
+from motionile.engine.ai.scenes.models import ComposableModule, SceneBudgets, SceneModuleV2, StaticFinding
+from motionile.engine.ai.scenes.static_checks import check_job_budget, check_scene_module, scene_weight
+from motionile.engine.render.library_rules import load_library_rules
+from motionile.engine.render.runtime.components import load_component_catalog
 
 MAX_ISSUES_PER_SCENE: Final = 8
 MAX_MESSAGE_CHARS: Final = 400
@@ -62,21 +64,56 @@ def static_issue(scene_id: str, finding: StaticFinding) -> CompositionIssue:
     )
 
 
-def module_issues(module: SceneModule, available_assets: Collection[str] = ()) -> list[CompositionIssue]:
-    findings = check_scene_module(module, available_assets=available_assets)
+def module_issues(
+    module: ComposableModule,
+    available_assets: Collection[str] = (),
+    *,
+    budgets: SceneBudgets | None = None,
+    runtime_assets: Collection[str] | None = None,
+) -> list[CompositionIssue]:
+    findings = check_scene_module(
+        module, available_assets=available_assets, budgets=budgets, runtime_assets=runtime_assets
+    )
     return [static_issue(module.scene_id, finding) for finding in findings]
 
 
+def heaviest_scene(modules: Sequence[ComposableModule]) -> str | None:
+    candidates = [module for module in modules if isinstance(module, SceneModuleV2)]
+    if not candidates:
+        return None
+    rules = load_library_rules()
+    catalog = load_component_catalog()
+    return max(candidates, key=lambda module: scene_weight(module, rules, catalog)).scene_id
+
+
+def job_budget_issues(
+    modules: Sequence[ComposableModule], budgets: SceneBudgets | None = None
+) -> list[CompositionIssue]:
+    target = heaviest_scene(modules)
+    if target is None:
+        return []
+    return [static_issue(target, finding) for finding in check_job_budget(modules, budgets=budgets)]
+
+
 def static_records(
-    records: Iterable[SceneRecord], available_assets: Mapping[str, Collection[str]] | None = None
+    records: Iterable[SceneRecord],
+    available_assets: Mapping[str, Collection[str]] | None = None,
+    *,
+    budgets: SceneBudgets | None = None,
+    runtime_assets: Collection[str] | None = None,
 ) -> list[IssueRecord]:
     found: list[IssueRecord] = []
     assets = available_assets or {}
+    checked: list[ComposableModule] = []
     for record in records:
         if record.module is None or record.is_fallback:
             continue
-        issues = module_issues(record.module, assets.get(record.scene_id, ()))[:MAX_ISSUES_PER_SCENE]
-        found.extend(to_record(issue, record.scene_id) for issue in issues)
+        checked.append(record.module)
+        issues = module_issues(
+            record.module, assets.get(record.scene_id, ()), budgets=budgets, runtime_assets=runtime_assets
+        )
+        found.extend(to_record(issue, record.scene_id) for issue in issues[:MAX_ISSUES_PER_SCENE])
+    found.extend(to_record(issue, issue.scene_id or "") for issue in job_budget_issues(checked, budgets))
     return found
 
 

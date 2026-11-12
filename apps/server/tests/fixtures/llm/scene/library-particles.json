@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "sceneId": "{{sceneId}}",
+  "builder": "const settle = (time) => Math.min(Math.max(time, 0), Math.max(ctx.duration - 0.9, 0));\nconst card = document.createElement(\"div\");\ncard.className = \"mo-card server\";\ncard.textContent = \"Server\";\nconst caption = document.createElement(\"p\");\ncaption.className = \"mo-body caption\";\ncaption.textContent = \"Thousands of requests per second\";\nctx.root.append(caption, card);\nconst rand = ctx.random(\"requests\");\nconst { width, height } = ctx.stage;\nconst lanes = Array.from({ length: 90 }, () => ({\n  y: 0.3 + rand() * 0.4,\n  phase: rand(),\n  speed: 0.18 + rand() * 0.22,\n  size: 4 + rand() * 6,\n}));\nconst start = settle(ctx.at(0) + 0.2);\nconst dots = [];\nctx.pixi(\n  (app) => {\n    lanes.forEach((lane) => {\n      const dot = new PIXI.Graphics().circle(0, 0, lane.size).fill({ color: 0x7aa2ff, alpha: 0.75 });\n      dots.push(dot);\n      app.stage.addChild(dot);\n    });\n  },\n  (time) => {\n    const seconds = time / 1000;\n    const span = width * 0.62;\n    dots.forEach((dot, index) => {\n      const lane = lanes[index];\n      const travel = (lane.phase + Math.max(seconds - start, 0) * lane.speed) % 1;\n      dot.x = width * 0.1 + travel * span;\n      dot.y = lane.y * height;\n      dot.alpha = seconds < start ? 0 : 0.35 + 0.5 * (1 - travel);\n    });\n  },\n);\nctx.timeline.from(caption, { opacity: 0, y: 20, duration: 0.5, ease: \"power3.out\" }, 0.1);\nctx.timeline.from(card, { opacity: 0, x: 40, duration: 0.5, ease: \"power3.out\" }, settle(ctx.at(Math.min(10, ctx.words.length - 1))));",
+  "css": ".mo-s-{{sceneId}} {\n  display: flex;\n  flex-direction: column;\n  justify-content: space-between;\n  align-items: flex-end;\n}\n.mo-s-{{sceneId}} .caption {\n  align-self: flex-start;\n  color: var(--mo-text-secondary);\n}\n.mo-s-{{sceneId}} .server {\n  font-size: var(--mo-text-subtitle);\n  color: var(--mo-text);\n  margin-bottom: calc(var(--mo-unit) * 2);\n}",
+  "assets": [],
+  "libraries": [
+    "pixi"
+  ],
+  "components": []
+}

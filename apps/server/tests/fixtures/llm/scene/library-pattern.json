@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "sceneId": "{{sceneId}}",
+  "builder": "const title = document.createElement(\"h1\");\ntitle.className = \"mo-title mo-card title\";\ntitle.textContent = \"How wind moves\";\nctx.root.append(title);\nconst field = ctx.noise(\"wind\");\nconst rand = ctx.random(\"seeds\");\nconst seeds = Array.from({ length: 220 }, () => ({ x: rand(), y: rand() }));\nctx.canvas((context, time, info) => {\n  const seconds = time / 1000;\n  const strength = Math.min(seconds / 1.2, 1);\n  context.strokeStyle = `rgba(150, 175, 255, ${0.35 * strength})`;\n  context.lineWidth = 2;\n  context.beginPath();\n  seeds.forEach((seed) => {\n    let x = seed.x * info.width;\n    let y = seed.y * info.height;\n    context.moveTo(x, y);\n    for (let step = 0; step < 18; step += 1) {\n      const angle = field.noise3D(x * 0.0016, y * 0.0016, seconds * 0.15) * Math.PI * 2;\n      x += Math.cos(angle) * 9;\n      y += Math.sin(angle) * 9;\n      context.lineTo(x, y);\n    }\n  });\n  context.stroke();\n});\nctx.timeline.from(title, { opacity: 0, y: 24, duration: 0.6, ease: \"power3.out\" }, 0.2);",
+  "css": ".mo-s-{{sceneId}} {\n  display: flex;\n  justify-content: center;\n  align-items: center;\n}\n.mo-s-{{sceneId}} .title {\n  text-align: center;\n  color: var(--mo-text);\n  max-width: 90%;\n}",
+  "assets": [],
+  "libraries": [
+    "canvas2d",
+    "noise"
+  ],
+  "components": []
+}

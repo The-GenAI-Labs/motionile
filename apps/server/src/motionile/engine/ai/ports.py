@@ -9,7 +9,7 @@ from pydantic import JsonValue
 from motionile.engine.ai.base import AiModel
 from motionile.engine.ai.job_options import JobOptions, JobStatus, WebSearchMode
 from motionile.engine.ai.llm.models import CallContext
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.models import ComposableModule
 from motionile.engine.ai.storyboards import AnyStoryboard
 from motionile.engine.audio.narration_models import NarrationDocument
 from motionile.engine.brand import BrandCopyRules, BrandTokens
@@ -106,7 +106,7 @@ class JobEventDraft:
 class SceneRecord:
     scene_id: str
     position: int
-    module: SceneModule | None
+    module: ComposableModule | None
     attempts: int
     is_fallback: bool
 
@@ -327,7 +327,7 @@ class PipelineStore(Protocol):
     async def save_scene_module(
         self,
         job_id: UUID,
-        module: SceneModule,
+        module: ComposableModule,
         kind: SceneAttemptKind,
         issues: Sequence[CompositionIssue],
     ) -> None: ...
@@ -433,3 +433,16 @@ class ContextProvider(Protocol):
 
 class BrandLookup(Protocol):
     async def resolve(self, job: JobSnapshot) -> JobBrand | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class RuntimeAssetEntry:
+    slug: str
+    kind: str
+    tags: tuple[str, ...]
+    description: str
+    licence: str
+
+
+class RuntimeAssetCatalog(Protocol):
+    async def enabled(self) -> Sequence[RuntimeAssetEntry]: ...

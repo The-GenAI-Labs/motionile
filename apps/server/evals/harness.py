@@ -37,7 +37,7 @@ from motionile.engine.ai.ports import (
 )
 from motionile.engine.ai.prompts.canary import OutputScanner
 from motionile.engine.ai.references.ports import JobContextRecorder, KnowledgeRetriever, MemoryRecall
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.models import ComposableModule
 from motionile.engine.ai.skills import LibrarySkillRouter
 from motionile.engine.ai.skills.ports import PinnedSkills, UserSkillCatalog
 from motionile.engine.ai.storyboard import StoryboardLimits
@@ -190,7 +190,7 @@ class EvalPipelineStore:
         return self.narration_document
 
     async def save_scene_module(
-        self, job_id: UUID, module: SceneModule, kind: SceneAttemptKind, issues: Sequence[CompositionIssue]
+        self, job_id: UUID, module: ComposableModule, kind: SceneAttemptKind, issues: Sequence[CompositionIssue]
     ) -> None:
         previous = self.records.get(module.scene_id)
         approved = await self.approved_storyboard(job_id)

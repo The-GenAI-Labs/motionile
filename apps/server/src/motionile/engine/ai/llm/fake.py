@@ -17,6 +17,7 @@ from motionile.engine.ai.llm.fake_planner import (
     scale_storyboard,
     video_type_in,
 )
+from motionile.engine.ai.llm.fake_scenes import as_scene_module_v2, library_fixture_for
 from motionile.engine.ai.llm.metadata import CallMetadataKey, split_aspects
 from motionile.engine.ai.llm.models import (
     LlmCall,
@@ -32,6 +33,7 @@ from motionile.engine.ai.llm.routing import DEFAULT_ROUTING
 from motionile.engine.ai.llm.trace_policy import trace_input, trace_output
 from motionile.engine.ai.llm.tracing import NoopTracer
 from motionile.engine.ai.llm.usage import BudgetGuard, estimate_blocks_tokens, estimate_tokens, usage_context
+from motionile.engine.ai.scenes.models import SceneModuleV2
 from motionile.engine.ai.storyboard import Storyboard, StoryboardLimits
 from motionile.engine.ai.storyboard_v3 import StoryboardV3
 
@@ -196,9 +198,12 @@ class FakeLlm:
     async def _produce[OutputT: BaseModel](
         self, call: LlmCall, output: type[OutputT], input_tokens: int
     ) -> LlmResult[OutputT]:
-        text = await self._respond(call)
+        library_scene = call.task in SCENE_TASKS and output is SceneModuleV2
+        text = await self._respond(call, library_scene=library_scene)
         if call.task is LlmTask.PLAN and output is StoryboardV3:
             text = upgraded_storyboard(text, call)
+        if library_scene:
+            text = as_scene_module_v2(text)
         try:
             parsed = output.model_validate_json(text)
         except ValidationError:
@@ -227,20 +232,24 @@ class FakeLlm:
             return pick(task_attempts, index)
         return None
 
-    def _fixture_key(self, call: LlmCall) -> str:
+    def _fixture_key(self, call: LlmCall, *, library_scene: bool = False) -> str:
         explicit = call.metadata.get(CallMetadataKey.FIXTURE.value)
         if explicit is not None:
             return explicit
         if call.task is LlmTask.PLAN:
             topic = call.metadata.get(CallMetadataKey.TOPIC.value)
             return planner_fixture_for(topic) if topic is not None else DEFAULT_KEY
+        if library_scene:
+            hinted = library_fixture_for([block for block in call.user_blocks if isinstance(block, str)])
+            return hinted if hinted is not None else DEFAULT_KEY
         return DEFAULT_KEY
 
-    async def _respond(self, call: LlmCall) -> str:
+    async def _respond(self, call: LlmCall, *, library_scene: bool = False) -> str:
         step = self._next_step(call)
         if isinstance(step, LlmError):
             raise step
-        name = step if step is not None else self._script.fixture_name(call.task, self._fixture_key(call))
+        key = self._fixture_key(call, library_scene=library_scene)
+        name = step if step is not None else self._script.fixture_name(call.task, key)
         text = await self._library.text(call.task, name)
         if call.task is LlmTask.PLAN:
             return self._scaled_storyboard(text, call)

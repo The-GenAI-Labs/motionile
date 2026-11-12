@@ -15,9 +15,10 @@ from motionile.engine.ai.nodes.blocks import narration_block, narration_scene_of
 from motionile.engine.ai.nodes.calls import REVIEW_KEY, system_blocks
 from motionile.engine.ai.nodes.common import call_context, job_id_of, run_bounded, stage_scope
 from motionile.engine.ai.nodes.composition import Composition, load_composition
-from motionile.engine.ai.ports import CompositionIssue, JobSnapshot, SampledFrame
+from motionile.engine.ai.ports import CompositionIssue, JobSnapshot, SampledFrame, SceneRecord
 from motionile.engine.ai.prompts.delimit import DataBoundary
 from motionile.engine.ai.review import review_issues
+from motionile.engine.ai.scenes.static_checks import canvas_scene_ids
 from motionile.engine.ai.storyboard import StoryboardScene
 from motionile.engine.render.models import RenderEngineError
 
@@ -108,8 +109,22 @@ async def review_pending(
     return await run_bounded(deps.config.scene_concurrency, jobs)
 
 
+def mandatory_review_ids(records: Sequence[SceneRecord]) -> frozenset[str]:
+    modules = [record.module for record in records if record.module is not None and not record.is_fallback]
+    return frozenset(canvas_scene_ids(modules))
+
+
+async def review_scope(deps: PipelineDependencies, state: PipelineState) -> frozenset[str] | None:
+    if state.get("issues"):
+        return frozenset()
+    if deps.config.visual_review_enabled:
+        return None
+    return mandatory_review_ids(await deps.store.scenes(job_id_of(state)))
+
+
 async def run_visual_review(deps: PipelineDependencies, state: PipelineState) -> PipelineState:
-    if not deps.config.visual_review_enabled or state.get("issues"):
+    scope = await review_scope(deps, state)
+    if scope is not None and not scope:
         return {}
     job_id = job_id_of(state)
     async with stage_scope(deps, job_id, Stage.VISUAL_REVIEW):
@@ -118,7 +133,9 @@ async def run_visual_review(deps: PipelineDependencies, state: PipelineState) ->
         pending = [
             scene
             for scene in composition.storyboard.scenes
-            if scene.id not in done and scene.id not in composition.fallback_ids
+            if scene.id not in done
+            and scene.id not in composition.fallback_ids
+            and (scope is None or scene.id in scope)
         ]
         reviews = await review_pending(deps, await deps.store.snapshot(job_id), composition, pending) if pending else []
         issues = [issue for review in reviews for issue in review.issues]

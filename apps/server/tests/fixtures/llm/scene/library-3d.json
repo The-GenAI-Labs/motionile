@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "sceneId": "{{sceneId}}",
+  "builder": "const heading = document.createElement(\"h2\");\nheading.className = \"mo-title heading\";\nheading.textContent = \"Every screen\";\nctx.root.append(heading);\nconst view = ctx.three({ fov: 35, position: [0, 0, 8] }, (time) => spin(time));\nconst { THREE, scene } = view;\nconst phone = new THREE.Group();\nconst body = new THREE.Mesh(\n  new THREE.BoxGeometry(1.5, 3, 0.16),\n  new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.45 }),\n);\nconst screen = new THREE.Mesh(\n  new THREE.PlaneGeometry(1.3, 2.7),\n  new THREE.MeshStandardMaterial({ color: 0x4f7cff, roughness: 0.3, emissive: 0x1a2a66 }),\n);\nscreen.position.z = 0.081;\nphone.add(body, screen);\nphone.position.y = -0.4;\nscene.add(phone, new THREE.AmbientLight(0xffffff, 0.55));\nconst sun = new THREE.DirectionalLight(0xffffff, 1.3);\nsun.position.set(3, 4, 5);\nscene.add(sun);\nfunction spin(time) {\n  const seconds = time / 1000;\n  phone.rotation.y = -0.9 + Math.min(seconds, ctx.duration) * 0.3;\n  phone.rotation.x = 0.12 * Math.sin(seconds * 0.7);\n}\nctx.timeline.from(heading, { opacity: 0, y: 24, duration: 0.5, ease: \"power3.out\" }, 0.1);\nctx.timeline.from(phone.scale, { x: 0.7, y: 0.7, z: 0.7, duration: 0.7, ease: \"power3.out\" }, 0.2);",
+  "css": ".mo-s-{{sceneId}} {\n  display: flex;\n  flex-direction: column;\n  justify-content: flex-start;\n  align-items: center;\n}\n.mo-s-{{sceneId}} .heading {\n  text-align: center;\n}",
+  "assets": [],
+  "libraries": [
+    "three"
+  ],
+  "components": []
+}

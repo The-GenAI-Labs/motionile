@@ -18,7 +18,7 @@ from motionile.modules.skills.service import LibraryLoader, SkillsService
 
 ADMIN = UUID("01939a5e-0000-7000-8000-0000000000a3")
 CONTEXT = AuditContext()
-LIBRARY_SIZE = 41
+LIBRARY_SIZE = 48
 
 
 class CountingEmbedder(FakeEmbedder):

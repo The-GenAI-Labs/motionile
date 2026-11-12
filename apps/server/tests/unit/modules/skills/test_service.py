@@ -1,3 +1,4 @@
+import math
 from collections.abc import Sequence
 from dataclasses import replace
 
@@ -72,19 +73,22 @@ async def test_the_list_filters_by_layer(seeded: Harness) -> None:
     assert len(listing.items) == 5
 
 
+PAGE_SIZE = 7
+
+
 async def test_the_list_pages_with_a_cursor(seeded: Harness) -> None:
     seen: list[str] = []
     cursor: Cursor | None = None
     pages = 0
     while True:
-        listing = await seeded.service.list_skills(None, cursor, 7)
+        listing = await seeded.service.list_skills(None, cursor, PAGE_SIZE)
         seen.extend(item.slug for item in listing.items)
         pages += 1
         cursor = listing.next_cursor
         if cursor is None:
             break
 
-    assert pages == 6
+    assert pages == math.ceil(LIBRARY_SIZE / PAGE_SIZE)
     assert len(seen) == len(set(seen)) == LIBRARY_SIZE
 
 

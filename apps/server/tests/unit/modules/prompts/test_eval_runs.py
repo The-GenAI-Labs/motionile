@@ -94,6 +94,7 @@ def test_every_known_suite_has_exactly_one_queue_and_only_the_browser_suites_use
         "scenes",
         "sync",
         "mcp",
+        "libraries",
     }
     assert {suite for suite, queue in EVAL_QUEUE_BY_SUITE.items() if queue is EvalQueue.GENERATION} == {
         "planner",
@@ -127,6 +128,7 @@ def test_every_known_suite_has_exactly_one_queue_and_only_the_browser_suites_use
         ("scenes", EvalQueue.BROWSER),
         ("sync", EvalQueue.BROWSER),
         ("mcp", EvalQueue.BROWSER),
+        ("libraries", EvalQueue.BROWSER),
     ],
 )
 async def test_each_suite_is_deferred_to_its_own_queue(harness: Harness, suite: str, queue: EvalQueue) -> None:

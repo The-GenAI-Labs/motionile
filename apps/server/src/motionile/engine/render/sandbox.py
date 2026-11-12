@@ -36,7 +36,6 @@ from motionile.engine.render.models import (
     BrowserCrashError,
     NetworkViolationError,
     NondeterministicLoopError,
-    PageError,
     RenderEngineConfig,
     RenderLimits,
     SandboxError,
@@ -44,6 +43,7 @@ from motionile.engine.render.models import (
     SceneTooHeavyError,
     ShaderTimeoutError,
     WebglUnavailableError,
+    page_error_for,
 )
 from motionile.engine.render.reaper import PROCESS_MARKER_FLAG, ProcessReaper, SystemProcessReaper
 from motionile.engine.render.runtime import (
@@ -667,7 +667,7 @@ class SandboxPage:
             return self.timeout_error(message)
         if any(marker in message.lower() for marker in CRASH_MARKERS):
             return BrowserCrashError(message)
-        return PageError(unique_limited([*self._errors, message]))
+        return page_error_for(unique_limited([*self._errors, message]))
 
     async def _guard[T](self, awaitable: Awaitable[T], *, limit_seconds: float, what: str) -> T:
         if self._dead:
@@ -698,7 +698,7 @@ class SandboxPage:
         if violations:
             raise NetworkViolationError(violations)
         if self._errors:
-            raise PageError(self.errors)
+            raise page_error_for(self.errors)
 
     async def kill(self) -> None:
         self._dead = True

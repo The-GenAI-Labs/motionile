@@ -4,7 +4,7 @@ import pytest
 from tests.integration.engine.render.support import TINY_COMPOSITION, tiny_narration
 from tests.integration.engine.render.support_v1_2 import CLOCK_BASE_MS, SEED, composition, frame_hashes, page_spec
 
-from motionile.engine.render.models import Aspect, NondeterministicLoopError, PageError
+from motionile.engine.render.models import Aspect, LibraryUndeclaredError, NondeterministicLoopError, PageError
 from motionile.engine.render.runtime.libraries import load_library_registry
 from motionile.engine.render.sandbox import PageSpec, RenderSandbox
 
@@ -97,9 +97,11 @@ async def test_library_scripts_loaded_before_the_runtime_are_refused(sandbox: Re
 
 
 async def test_a_helper_for_an_undeclared_library_is_refused(sandbox: RenderSandbox) -> None:
-    with pytest.raises(PageError, match="library_undeclared"):
+    with pytest.raises(LibraryUndeclaredError, match="library_undeclared") as raised:
         async with sandbox.page(page_spec(composition("ctx.canvas(() => undefined);"))):
             pass
+
+    assert raised.value.code == "library_undeclared"
 
 
 async def test_a_helper_called_after_the_build_is_refused(sandbox: RenderSandbox) -> None:

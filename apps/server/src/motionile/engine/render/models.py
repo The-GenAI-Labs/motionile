@@ -23,6 +23,7 @@ DEFAULT_MAX_DRAW_CALLS = 400
 DEFAULT_MAX_TRIANGLES = 1_500_000
 DEFAULT_MAX_TEXTURE_BYTES = 268_435_456
 DEFAULT_MAX_PIXI_OBJECTS = 20_000
+LIBRARY_UNDECLARED_MARKER = "library_undeclared:"
 
 
 class Aspect(StrEnum):
@@ -418,6 +419,17 @@ class PageError(SandboxError):
     def __init__(self, messages: Iterable[str]) -> None:
         self.messages = tuple(messages)
         super().__init__("; ".join(self.messages[:5]) or "The page reported an error")
+
+
+class LibraryUndeclaredError(PageError):
+    code = IssueCode.LIBRARY_UNDECLARED.value
+
+
+def page_error_for(messages: Iterable[str]) -> PageError:
+    collected = tuple(messages)
+    if any(LIBRARY_UNDECLARED_MARKER in message for message in collected):
+        return LibraryUndeclaredError(collected)
+    return PageError(collected)
 
 
 class BrowserCrashError(SandboxError):

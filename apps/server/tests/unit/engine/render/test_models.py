@@ -149,6 +149,16 @@ def test_every_documented_code_is_in_the_catalog() -> None:
         "timeout",
         "page_error",
         "browser_crash",
+        "nondeterministic_loop",
+        "scene_too_heavy",
+        "library_unknown",
+        "library_integrity",
+        "library_undeclared",
+        "webgl_unavailable",
+        "shader_timeout",
+        "canvas_blank",
+        "canvas_static",
+        "canvas_contrast_low",
     }
 
     assert documented == {code.value for code in IssueCode}

@@ -213,5 +213,13 @@
     }),
   );
 
-  return { texts, important, media };
+  const canvases = Array.from(
+    document.querySelectorAll("[data-scene] canvas[data-mo-adapter]"),
+  ).map((element, index) => ({
+    ...describeImportant(element, index),
+    adapter: element.dataset.moAdapter ?? "",
+    static: element.closest("[data-mo-static]") !== null,
+  }));
+
+  return { texts, important, media, canvases };
 })();

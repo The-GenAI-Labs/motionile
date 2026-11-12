@@ -1,11 +1,13 @@
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol, cast
+from urllib.parse import urljoin
 from xml.etree.ElementTree import Element
 
 import html5lib
 from pydantic import JsonValue
 
+from motionile.engine.render.library_rules import LibraryRules, library_path_of, load_library_rules
 from motionile.engine.render.models import (
     InvalidCompositionError,
     IssueCode,
@@ -15,6 +17,7 @@ from motionile.engine.render.models import (
     Where,
     make_issue,
 )
+from motionile.engine.render.runtime import COMPOSITION_URL
 from motionile.engine.render.sanitize_css import (
     CssScan,
     clean_inline_style,
@@ -27,6 +30,7 @@ from motionile.engine.render.sanitize_urls import (
     UrlVerdict,
     check_url,
     is_runtime_url,
+    normalize_url,
     runtime_version_of_url,
     snippet,
     split_srcset,
@@ -83,6 +87,8 @@ ANIMATION_ELEMENTS = frozenset({"animate", "set", "animatetransform", "animatemo
 SCRIPT_TYPES = frozenset({"", "text/javascript", "application/javascript", "module"})
 CSS_FUNCTION_MARKERS = ("url(", "image-set(", "@import")
 SCENE_ATTRIBUTE = "data-scene"
+LOTTIE_LIBRARY = "lottie"
+LOTTIE_CLASS_NAMES = frozenset({"lottie", "bodymovin"})
 PERSISTENT_CODES = frozenset(
     {
         IssueCode.COMPOSITION_MULTIPLE.value,
@@ -113,6 +119,8 @@ class SanitizeResult:
     composition_calls: int = 0
     scene_ids: tuple[str, ...] = ()
     runtime_versions: tuple[str, ...] = ()
+    libraries: tuple[str, ...] = ()
+    webgl: bool = False
 
     @property
     def runtime_version(self) -> str | None:
@@ -146,6 +154,14 @@ class SanitizeRun:
     composition_calls: int = 0
     scene_ids: list[str] = field(default_factory=list[str])
     runtime_versions: list[str] = field(default_factory=list[str])
+    libraries: list[str] = field(default_factory=list[str])
+    webgl: bool = False
+    rules: LibraryRules | None = None
+
+    def library_rules(self) -> LibraryRules:
+        if self.rules is None:
+            self.rules = load_library_rules()
+        return self.rules
 
     def add(
         self,
@@ -247,6 +263,14 @@ def sanitize_attributes(run: SanitizeRun, element: Element, name: str, selector:
                 {"attribute": "attributeName", "element": name, "value": value},
             )
             return False
+        elif local == "class" and lottie_class_names(run, value):
+            run.add(
+                IssueCode.FORBIDDEN_ATTRIBUTE,
+                "The lottie and bodymovin classes make lottie-web start animations on its own",
+                selector,
+                {"attribute": "class", "element": name, "classes": json_list(lottie_class_names(run, value))},
+            )
+            del element.attrib[key]
         elif local == "style":
             clean_style_attribute(run, element, value, selector)
         elif local in URL_ATTRIBUTES or local in SRCSET_ATTRIBUTES:
@@ -260,15 +284,58 @@ def sanitize_attributes(run: SanitizeRun, element: Element, name: str, selector:
     return True
 
 
+def lottie_class_names(run: SanitizeRun, value: str) -> list[str]:
+    if LOTTIE_LIBRARY not in run.libraries:
+        return []
+    return sorted(set(value.lower().split()) & LOTTIE_CLASS_NAMES)
+
+
 def is_dangerous_animation_target(value: str) -> bool:
     lowered = value.strip().lower()
     return lowered.startswith("on") or lowered.endswith("href")
 
 
-def require_runtime_source(run: SanitizeRun, value: str, attribute: str, selector: str) -> bool:
+def resolved_runtime_url(value: str) -> str:
+    return urljoin(COMPOSITION_URL, normalize_url(value))
+
+
+def require_library_file(run: SanitizeRun, element: Element, value: str, selector: str) -> bool:
+    url = resolved_runtime_url(value)
+    if library_path_of(url) is None:
+        return True
+    found = run.library_rules().file_for_url(url)
+    if found is None:
+        run.add(
+            IssueCode.LIBRARY_UNKNOWN,
+            "The composition loads a library file that is not in the runtime registry",
+            selector,
+            {"url": snippet(value)},
+        )
+        return False
+    rule, item = found
+    integrity = element.attrib.get("integrity", "").strip()
+    if integrity != item.integrity:
+        run.add(
+            IssueCode.LIBRARY_INTEGRITY,
+            f"The {rule.name} file {item.path} needs integrity {item.integrity}",
+            selector,
+            {"library": rule.name, "path": item.path, "integrity": snippet(integrity)},
+        )
+        return False
+    if rule.name not in run.libraries:
+        run.libraries.append(rule.name)
+    run.webgl = run.webgl or rule.webgl
+    return True
+
+
+def require_runtime_source(
+    run: SanitizeRun, value: str, attribute: str, selector: str, element: Element | None = None
+) -> bool:
     if not judge_attribute_url(run, value, attribute, selector):
         return False
     if is_runtime_url(value):
+        if element is not None and not require_library_file(run, element, value, selector):
+            return False
         version = runtime_version_of_url(value)
         if version is not None and version.value not in run.runtime_versions:
             run.runtime_versions.append(version.value)
@@ -293,7 +360,7 @@ def inspect_link(run: SanitizeRun, element: Element, selector: str) -> bool:
             {"element": "link", "rel": " ".join(relations), "href": snippet(href)},
         )
         return False
-    return require_runtime_source(run, href, "href", selector)
+    return require_runtime_source(run, href, "href", selector, element)
 
 
 def screen_inline_script(run: SanitizeRun, element: Element, selector: str) -> None:
@@ -320,7 +387,7 @@ def inspect_script(run: SanitizeRun, element: Element, selector: str) -> bool:
         return False
     source_key = next((key for key in element.attrib if local_name(key).lower() in {"src", "href"}), None)
     if source_key is not None:
-        return require_runtime_source(run, element.attrib[source_key], "src", selector)
+        return require_runtime_source(run, element.attrib[source_key], "src", selector, element)
     screen_inline_script(run, element, selector)
     return True
 
@@ -442,8 +509,10 @@ def compare_scenes(run: SanitizeRun, expected: Sequence[str]) -> None:
         )
 
 
-def sanitize_once(html: str, scene_ids: Sequence[str] | None) -> tuple[SanitizeRun, str]:
-    run = SanitizeRun()
+def sanitize_once(
+    html: str, scene_ids: Sequence[str] | None, rules: LibraryRules | None = None
+) -> tuple[SanitizeRun, str]:
+    run = SanitizeRun(rules=rules)
     size = len(html.encode("utf-8"))
     if size > MAX_HTML_BYTES + MAX_DATA_URI_BYTES:
         run.add(
@@ -498,11 +567,13 @@ def sanitize_once(html: str, scene_ids: Sequence[str] | None) -> tuple[SanitizeR
     return run, serialize_document(root)
 
 
-def sanitize_composition(html: str, *, scene_ids: Sequence[str] | None = None) -> SanitizeResult:
-    run, cleaned = sanitize_once(html, scene_ids)
+def sanitize_composition(
+    html: str, *, scene_ids: Sequence[str] | None = None, libraries: LibraryRules | None = None
+) -> SanitizeResult:
+    run, cleaned = sanitize_once(html, scene_ids, libraries)
     findings = list(run.findings)
     if cleaned:
-        verification, _ = sanitize_once(cleaned, None)
+        verification, _ = sanitize_once(cleaned, None, run.rules)
         for finding in verification.findings:
             if finding.severity == "error" and finding.code not in PERSISTENT_CODES:
                 detail = {**finding.detail, "pass": 2}
@@ -513,4 +584,6 @@ def sanitize_composition(html: str, *, scene_ids: Sequence[str] | None = None) -
         composition_calls=run.composition_calls,
         scene_ids=tuple(run.scene_ids),
         runtime_versions=tuple(run.runtime_versions),
+        libraries=tuple(run.libraries),
+        webgl=run.webgl,
     )

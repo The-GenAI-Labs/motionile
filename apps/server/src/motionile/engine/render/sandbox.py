@@ -6,12 +6,13 @@ import re
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Iterable, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import resources
 from types import TracebackType
-from typing import Any, Protocol, Self, cast
+from typing import Any, Literal, Protocol, Self, cast
 from urllib.parse import urldefrag, urlsplit
 
+import structlog
 from playwright.async_api import (
     Browser,
     BrowserContext,
@@ -28,15 +29,21 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from motionile.engine.audio.narration_models import NarrationDocument
+from motionile.engine.render.library_rules import LibraryRules, document_libraries, load_library_rules
 from motionile.engine.render.media import RenderMedia, RenderMediaError, is_asset_url, parse_asset_url
 from motionile.engine.render.models import (
     Aspect,
     BrowserCrashError,
     NetworkViolationError,
+    NondeterministicLoopError,
     PageError,
     RenderEngineConfig,
+    RenderLimits,
     SandboxError,
     SandboxTimeoutError,
+    SceneTooHeavyError,
+    ShaderTimeoutError,
+    WebglUnavailableError,
 )
 from motionile.engine.render.reaper import PROCESS_MARKER_FLAG, ProcessReaper, SystemProcessReaper
 from motionile.engine.render.runtime import (
@@ -45,6 +52,7 @@ from motionile.engine.render.runtime import (
     RuntimeAssetSource,
     load_runtime_catalog,
 )
+from motionile.engine.render.runtime.libraries import is_library_url
 
 EPOCH_MS = 1_700_000_000_000
 CLOCK_PAUSED_AT_MS = EPOCH_MS + 1_000
@@ -113,6 +121,20 @@ CORS_PREFLIGHT_HEADERS: Mapping[str, str] = {
 MATCH_ALL = re.compile(".*")
 CRASH_MARKERS = ("crash", "target closed", "has been closed", "browser closed", "connection closed")
 IGNORED_CONSOLE_MARKERS = ("ERR_BLOCKED_BY_CLIENT",)
+WEBGL_LAUNCH_ARGS = (
+    "--use-angle=swiftshader",
+    "--use-gl=angle",
+    "--enable-unsafe-swiftshader",
+)
+WEBGL_PROBE_URL = "about:blank"
+WEBGL_PROBE_SCRIPT = (
+    "() => { const canvas = document.createElement('canvas'); const gl = canvas.getContext('webgl2'); "
+    "if (!gl) { return { available: false, renderer: '' }; } "
+    "const info = gl.getExtension('WEBGL_debug_renderer_info'); "
+    "return { available: true, renderer: String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "
+    "gl.getParameter(gl.RENDERER)).slice(0, 200) }; }"
+)
+logger = structlog.get_logger(__name__)
 POLICY_CONSOLE_MARKERS = (
     "Content Security Policy",
     "violates the following",
@@ -147,6 +169,15 @@ def chromium_launch_args(config: RenderEngineConfig, marker: str) -> list[str]:
     ]
 
 
+def webgl_launch_args() -> list[str]:
+    return list(WEBGL_LAUNCH_ARGS)
+
+
+def sandbox_launch_args(config: RenderEngineConfig, marker: str, *, webgl: bool) -> list[str]:
+    arguments = chromium_launch_args(config, marker)
+    return [*arguments, *webgl_launch_args()] if webgl else arguments
+
+
 def browser_launch_environment(config: RenderEngineConfig) -> dict[str, str | float | bool]:
     return {**config.browser_environment, "LANG": "C.UTF-8", "TZ": "UTC"}
 
@@ -164,7 +195,7 @@ def load_browser_expression(name: str) -> str:
     return load_browser_script(name).strip().removesuffix(";")
 
 
-def init_script_source(spec: "PageSpec") -> str:
+def init_script_source(spec: "PageSpec", limits: RenderLimits | None = None) -> str:
     configuration: dict[str, Any] = {
         "aspect": spec.aspect.value,
         "seed": spec.seed,
@@ -173,7 +204,29 @@ def init_script_source(spec: "PageSpec") -> str:
     if spec.media is not None:
         configuration["brand"] = spec.media.brand_payload()
         configuration["media"] = spec.media.media_payload()
+    if limits is not None:
+        configuration["limits"] = limits.window_payload()
+    if spec.runtime_assets:
+        configuration["runtimeAssets"] = {
+            asset_id: payload.window_payload() for asset_id, payload in sorted(spec.runtime_assets.items())
+        }
     return f"window.__motionileConfig = {json.dumps(configuration)};\n{load_browser_expression('sandbox_init.js')};"
+
+
+type RuntimeAssetKind = Literal["lottie", "gltf", "texture", "environment"]
+
+
+@dataclass(frozen=True)
+class RuntimeAssetPayload:
+    kind: RuntimeAssetKind
+    content_type: str
+    body: bytes
+
+    def window_payload(self) -> dict[str, str]:
+        payload = {"kind": self.kind, "contentType": self.content_type}
+        if self.kind == "lottie":
+            return {**payload, "text": self.body.decode("utf-8")}
+        return {**payload, "base64": base64.b64encode(self.body).decode("ascii")}
 
 
 @dataclass(frozen=True)
@@ -185,6 +238,7 @@ class PageSpec:
     language: str = "en-US"
     fps: int | None = None
     media: RenderMedia | None = None
+    runtime_assets: Mapping[str, RuntimeAssetPayload] = field(default_factory=dict[str, RuntimeAssetPayload])
 
 
 @dataclass(frozen=True)
@@ -203,6 +257,55 @@ class UnknownAsset:
 
 
 @dataclass(frozen=True)
+class LoopViolation:
+    api: str
+    phase: str
+    scene: str | None = None
+    adapter: str | None = None
+
+    def describe(self) -> str:
+        where = f" in scene {self.scene}" if self.scene else ""
+        through = f" through the {self.adapter} adapter" if self.adapter else ""
+        return f"{self.api} during {self.phase}{where}{through}"
+
+
+@dataclass(frozen=True)
+class HeavyScene:
+    scene: str
+    metric: str
+    value: float
+    limit: float
+
+
+@dataclass(frozen=True)
+class RuntimeState:
+    loop_violations: tuple[LoopViolation, ...] = ()
+    heavy: HeavyScene | None = None
+
+    def error(self) -> SandboxError | None:
+        if self.loop_violations:
+            return NondeterministicLoopError(violation.describe() for violation in self.loop_violations)
+        if self.heavy is not None:
+            return SceneTooHeavyError(self.heavy.scene, self.heavy.metric, self.heavy.value, self.heavy.limit)
+        return None
+
+
+@dataclass(frozen=True)
+class AdapterInfo:
+    scene: str
+    name: str
+    kind: str
+    canvas: bool
+
+
+@dataclass(frozen=True)
+class ComponentInfo:
+    scene: str
+    id: str
+    name: str
+
+
+@dataclass(frozen=True)
 class CompositionInfo:
     duration_ms: int
     timeline_duration_ms: int
@@ -211,6 +314,79 @@ class CompositionInfo:
     scene_elements: tuple[str, ...]
     runtime: str | None = None
     unknown_assets: tuple[UnknownAsset, ...] = ()
+    libraries: tuple[str, ...] = ()
+    adapters: tuple[AdapterInfo, ...] = ()
+    components: tuple[ComponentInfo, ...] = ()
+    state: RuntimeState = field(default_factory=RuntimeState)
+
+
+def optional_text(value: object) -> str | None:
+    return None if value is None else str(value)
+
+
+def mappings(value: object) -> list[Mapping[str, Any]]:
+    if not isinstance(value, list):
+        return []
+    items = cast("list[object]", value)[:MAX_REPORTED_ERRORS]
+    return [cast("Mapping[str, Any]", item) for item in items if isinstance(item, Mapping)]
+
+
+def parse_heavy(value: object) -> HeavyScene | None:
+    if not isinstance(value, Mapping):
+        return None
+    heavy = cast("Mapping[str, Any]", value)
+    return HeavyScene(
+        scene=str(heavy.get("scene", "")),
+        metric=str(heavy.get("metric", "")),
+        value=float(heavy.get("value", 0)),
+        limit=float(heavy.get("limit", 0)),
+    )
+
+
+def parse_runtime_state(payload: Mapping[str, Any]) -> RuntimeState:
+    loops = tuple(
+        LoopViolation(
+            api=str(item.get("api", "")),
+            phase=str(item.get("phase", "")),
+            scene=optional_text(item.get("scene")),
+            adapter=optional_text(item.get("adapter")),
+        )
+        for item in mappings(payload.get("loopViolations"))
+    )
+    return RuntimeState(loop_violations=loops, heavy=parse_heavy(payload.get("heavy")))
+
+
+def seek_state(result: object) -> RuntimeState | None:
+    if not isinstance(result, Mapping):
+        return None
+    runtime = cast("Mapping[str, Any]", result).get("runtime")
+    return parse_runtime_state(cast("Mapping[str, Any]", runtime)) if isinstance(runtime, Mapping) else None
+
+
+def parse_adapters(composition: Mapping[str, Any]) -> tuple[AdapterInfo, ...]:
+    return tuple(
+        AdapterInfo(
+            scene=str(item.get("scene", "")),
+            name=str(item.get("name", "")),
+            kind=str(item.get("kind", "")),
+            canvas=item.get("canvas") is True,
+        )
+        for item in mappings(composition.get("adapters"))
+    )
+
+
+def parse_components(composition: Mapping[str, Any]) -> tuple[ComponentInfo, ...]:
+    return tuple(
+        ComponentInfo(scene=str(item.get("scene", "")), id=str(item.get("id", "")), name=str(item.get("name", "")))
+        for item in mappings(composition.get("components"))
+    )
+
+
+def parse_libraries(composition: Mapping[str, Any]) -> tuple[str, ...]:
+    libraries = composition.get("libraries")
+    if not isinstance(libraries, list):
+        return ()
+    return tuple(str(name) for name in cast("list[object]", libraries))
 
 
 def parse_unknown_assets(composition: Mapping[str, Any]) -> tuple[UnknownAsset, ...]:
@@ -249,6 +425,10 @@ def parse_composition_info(payload: Mapping[str, Any]) -> CompositionInfo:
         scene_elements=tuple(str(item) for item in cast("list[str]", payload["sceneElements"])),
         runtime=None if composition.get("runtime") is None else str(composition["runtime"]),
         unknown_assets=parse_unknown_assets(composition),
+        libraries=parse_libraries(composition),
+        adapters=parse_adapters(composition),
+        components=parse_components(composition),
+        state=parse_runtime_state(composition),
     )
 
 
@@ -286,7 +466,10 @@ class SandboxPage:
         sandbox: "RenderSandbox",
         context: BrowserContext,
         spec: PageSpec,
+        *,
+        webgl: bool = False,
     ) -> None:
+        self._webgl = webgl
         self._sandbox = sandbox
         self._config = sandbox.config
         self._runtime = sandbox.runtime
@@ -385,6 +568,8 @@ class SandboxPage:
                 await route.fulfill(status=204)
                 return
             if url.startswith(f"{RUNTIME_ORIGIN}/") and request.method in {"GET", "HEAD"}:
+                if is_library_url(url):
+                    self.record_violation(f"library_unknown {request.method} {url[:200]}")
                 await route.fulfill(status=404, headers={"Content-Type": "text/plain"}, body=f"not found: {url}")
                 return
             self.record_violation(f"request {request.method} {url} ({request.resource_type})")
@@ -473,10 +658,13 @@ class SandboxPage:
             return NetworkViolationError(violations)
         return error
 
+    def timeout_error(self, message: str) -> SandboxTimeoutError:
+        return ShaderTimeoutError(message) if self._webgl else SandboxTimeoutError(message)
+
     def _error_from(self, error: PlaywrightError) -> SandboxError:
         message = summarize_playwright_message(error.message)
         if isinstance(error, PlaywrightTimeoutError):
-            return SandboxTimeoutError(message)
+            return self.timeout_error(message)
         if any(marker in message.lower() for marker in CRASH_MARKERS):
             return BrowserCrashError(message)
         return PageError(unique_limited([*self._errors, message]))
@@ -488,9 +676,7 @@ class SandboxPage:
             return await asyncio.wait_for(awaitable, limit_seconds)
         except TimeoutError:
             await self.kill()
-            raise self.classify(
-                SandboxTimeoutError(f"{what} did not finish within {limit_seconds:g} seconds")
-            ) from None
+            raise self.classify(self.timeout_error(f"{what} did not finish within {limit_seconds:g} seconds")) from None
         except PlaywrightError as error:
             await self._refresh_violations()
             raise self.classify(self._error_from(error)) from error
@@ -537,7 +723,7 @@ class SandboxPage:
         )
         await context.route(MATCH_ALL, self.handle_route)
         await context.route_web_socket(MATCH_ALL, self._handle_websocket)
-        await context.add_init_script(script=init_script_source(spec))
+        await context.add_init_script(script=init_script_source(spec, self._config.limits))
         await context.clock.install(time=EPOCH_MS)
         await context.clock.pause_at(CLOCK_PAUSED_AT_MS)
         page = await context.new_page()
@@ -583,7 +769,13 @@ class SandboxPage:
         if payload is None:
             return None
         self.composition = parse_composition_info(cast("Mapping[str, Any]", payload))
+        self.raise_for_state(self.composition.state)
         return self.composition
+
+    def raise_for_state(self, state: RuntimeState | None) -> None:
+        error = None if state is None else state.error()
+        if error is not None:
+            raise self.classify(error)
 
     async def evaluate(self, expression: str, argument: object = None, *, what: str = "A page evaluation") -> Any:
         result = await self._guard(
@@ -595,11 +787,12 @@ class SandboxPage:
         return result
 
     async def seek(self, time_ms: float) -> None:
-        await self._guard(
+        result = await self._guard(
             self.page().evaluate("(timeMs) => window.__motionileSandbox.seek(timeMs)", time_ms),
             limit_seconds=self._config.frame_timeout_seconds,
             what="Seeking the timeline",
         )
+        self.raise_for_state(seek_state(result))
 
     async def advance_clock_to(self, target_ms: int) -> None:
         delta = target_ms - self._clock_ms
@@ -667,40 +860,97 @@ class RenderSandbox:
         runtime: RuntimeAssetSource | None = None,
         process_marker: str | None = None,
         reaper: ProcessReaper | None = None,
+        libraries: LibraryRules | None = None,
     ) -> None:
         self.config = config
         self.reaper = reaper or SystemProcessReaper()
         self.runtime = runtime or load_runtime_catalog()
         self.process_marker = process_marker or uuid.uuid4().hex
+        self._libraries = libraries
         self._playwright: Playwright | None = None
         self._browser: Browser | None = None
+        self._webgl_browser: Browser | None = None
+        self._webgl_available: bool | None = None
+
+    @property
+    def webgl_available(self) -> bool | None:
+        return self._webgl_available
+
+    def needs_webgl(self, spec: "PageSpec") -> bool:
+        names = document_libraries(spec.html)
+        if not names:
+            return False
+        if self._libraries is None:
+            self._libraries = load_library_rules()
+        return self._libraries.needs_webgl(names)
+
+    async def _launch(self, playwright: Playwright, *, webgl: bool) -> Browser:
+        return await playwright.chromium.launch(
+            headless=True,
+            chromium_sandbox=True,
+            args=sandbox_launch_args(self.config, self.process_marker, webgl=webgl),
+            env=browser_launch_environment(self.config),
+            timeout=LAUNCH_TIMEOUT_MS,
+            handle_sigint=False,
+            handle_sigterm=False,
+            handle_sighup=False,
+        )
 
     async def start(self) -> Self:
         playwright = await async_playwright().start()
         self._playwright = playwright
         try:
-            self._browser = await playwright.chromium.launch(
-                headless=True,
-                chromium_sandbox=True,
-                args=chromium_launch_args(self.config, self.process_marker),
-                env=browser_launch_environment(self.config),
-                timeout=LAUNCH_TIMEOUT_MS,
-                handle_sigint=False,
-                handle_sigterm=False,
-                handle_sighup=False,
-            )
+            self._browser = await self._launch(playwright, webgl=self.config.webgl)
         except BaseException:
             await self.close()
             raise
         return self
 
+    async def probe_webgl(self, browser: Browser) -> bool:
+        if self._webgl_available is not None:
+            return self._webgl_available
+        context = await browser.new_context()
+        try:
+            page = await context.new_page()
+            await page.goto(WEBGL_PROBE_URL)
+            result = cast(
+                "Mapping[str, Any]",
+                await asyncio.wait_for(page.evaluate(WEBGL_PROBE_SCRIPT), self.config.frame_timeout_seconds),
+            )
+        except (PlaywrightError, TimeoutError):
+            result = {"available": False, "renderer": ""}
+        finally:
+            await close_quietly(context.close(), self.config.shutdown_timeout_seconds)
+        available = bool(result.get("available"))
+        logger.info("render.webgl_probe", available=available, renderer=str(result.get("renderer", ""))[:200])
+        self._webgl_available = available
+        return available
+
+    async def browser_for(self, spec: "PageSpec") -> tuple[Browser, bool]:
+        if self._browser is None or self._playwright is None:
+            raise BrowserCrashError("The render sandbox is not running")
+        if not self.needs_webgl(spec):
+            return self._browser, False
+        if self.config.webgl:
+            browser = self._browser
+        else:
+            if self._webgl_browser is None:
+                self._webgl_browser = await self._launch(self._playwright, webgl=True)
+            browser = self._webgl_browser
+        if not await self.probe_webgl(browser):
+            raise WebglUnavailableError("This render needs WebGL 2, which the render worker cannot provide")
+        return browser, True
+
     async def close(self) -> None:
-        browser, playwright = self._browser, self._playwright
+        browser, playwright, webgl_browser = self._browser, self._playwright, self._webgl_browser
         self._browser = None
         self._playwright = None
+        self._webgl_browser = None
         closed = True
+        if webgl_browser is not None:
+            closed = await close_quietly(webgl_browser.close(), self.config.shutdown_timeout_seconds)
         if browser is not None:
-            closed = await close_quietly(browser.close(), self.config.shutdown_timeout_seconds)
+            closed = await close_quietly(browser.close(), self.config.shutdown_timeout_seconds) and closed
         if playwright is not None:
             stopped = await close_quietly(playwright.stop(), self.config.shutdown_timeout_seconds)
             closed = closed and stopped
@@ -721,9 +971,13 @@ class RenderSandbox:
     async def open_page(self, spec: PageSpec) -> SandboxPage:
         if self._browser is None:
             raise BrowserCrashError("The render sandbox is not running")
+        try:
+            browser, webgl = await self.browser_for(spec)
+        except PlaywrightError as error:
+            raise BrowserCrashError(summarize_playwright_message(error.message)) from error
         viewport = spec.aspect.spec.viewport
         try:
-            context = await self._browser.new_context(
+            context = await browser.new_context(
                 viewport={"width": viewport.width, "height": viewport.height},
                 device_scale_factor=1,
                 java_script_enabled=True,
@@ -743,7 +997,7 @@ class RenderSandbox:
             )
         except PlaywrightError as error:
             raise BrowserCrashError(summarize_playwright_message(error.message)) from error
-        page = SandboxPage(self, context, spec)
+        page = SandboxPage(self, context, spec, webgl=webgl)
         try:
             await page.open()
         except BaseException:

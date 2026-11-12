@@ -100,7 +100,7 @@
     enumerable: true,
   });
 
-  ["brand", "media"].forEach((name) => {
+  ["brand", "media", "limits", "runtimeAssets"].forEach((name) => {
     if (Object.hasOwn(config, name)) {
       Object.defineProperty(window, `__${name}`, {
         value: deepFreeze(config[name]),
@@ -151,6 +151,28 @@
   );
   defineRefusingAccessor(Document.prototype, "cookie", "document.cookie");
 
+  const removeInterface = (owner, name, label) => {
+    if (!owner) {
+      return;
+    }
+    try {
+      Object.defineProperty(owner, name, {
+        value: undefined,
+        configurable: false,
+        writable: false,
+      });
+    } catch {
+      hardeningFailures.push(label);
+    }
+  };
+
+  removeInterface(window, "OffscreenCanvas", "OffscreenCanvas");
+  removeInterface(
+    window.HTMLCanvasElement?.prototype,
+    "transferControlToOffscreen",
+    "HTMLCanvasElement.transferControlToOffscreen",
+  );
+
   const seekAnimations = (timeMs) => {
     for (const animation of document.getAnimations()) {
       animation.pause();
@@ -175,7 +197,15 @@
     }
     seekAnimations(timeMs);
     seekMarkup(timeMs);
+    const seekAdapters = window.__mo_seekAdapters;
     const seekMedia = window.__mo_seekMedia;
+    if (typeof seekAdapters === "function") {
+      return Promise.resolve(seekAdapters(timeMs)).then((runtime) =>
+        Promise.resolve(typeof seekMedia === "function" ? seekMedia(timeMs) : undefined).then(
+          () => ({ violations: violations.length, runtime }),
+        ),
+      );
+    }
     if (typeof seekMedia === "function") {
       return Promise.resolve(seekMedia(timeMs)).then(() => violations.length);
     }

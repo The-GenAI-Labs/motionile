@@ -138,6 +138,7 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
     RateLimitPolicy("brand.preview", (RateLimitRule(30, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("safety.review", (RateLimitRule(600, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("fonts.manage", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("runtime_assets.manage", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("test.limited", (RateLimitRule(3, 10, RateLimitScope.IP),)),
 )
 

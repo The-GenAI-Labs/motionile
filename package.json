@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "lint": "turbo run lint && pnpm run lint:root && pnpm run lint:scripts && pnpm run check:comments && pnpm run check:boundaries",
+    "lint": "turbo run lint && pnpm run lint:root && pnpm run lint:scripts && pnpm run check:comments && pnpm run check:boundaries && pnpm run vendor:check",
+    "vendor:check": "pnpm --filter @motionile/runtime-vendor run check",
     "lint:root": "eslint \"*.mjs\" --max-warnings=0",
     "lint:scripts": "uv run --project apps/server ruff check scripts && uv run --project apps/server ruff format --check scripts",
     "typecheck": "turbo run typecheck && pnpm run typecheck:scripts",

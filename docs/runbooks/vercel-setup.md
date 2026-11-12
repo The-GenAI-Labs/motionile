@@ -181,6 +181,32 @@ These headers come from `apps/web/next.config.ts` and `apps/web/src/config/secur
 
 Finally open `https://<DOMAIN>` and `https://<STAGING_DOMAIN>` in a browser: the home page renders in the dark theme, the browser console shows no CSP violations, and the page source has a `<link rel="canonical">` whose `href` starts with `https://<DOMAIN>` (staging: `https://<STAGING_DOMAIN>`).
 
+## Hobby plan: deploy from GitHub Actions
+
+Vercel's Hobby plan cannot connect a private repository owned by a GitHub organization, so the Git integration in steps 1 and 5 is unavailable there. Hobby is also limited to non-commercial use; move to Pro before taking payments. Until then, `.github/workflows/deploy-web.yml` deploys the web app with the Vercel CLI.
+
+How it works:
+
+- The project `motionile-web` exists without a Git connection, with root directory `apps/web`, Node.js 24.x and files outside the root directory included. The workflow names it through `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`.
+- Every push to `develop` that touches the web app, a workspace package, the lockfile or the workflow, and every manual run, executes `vercel pull --environment=production`, `vercel build --prod` and `vercel deploy --prebuilt --prod`. Production environment variables come from the project, so they are set once in step 3.
+- While this workflow is in use, `develop` serves the production domain. Switch to the Git integration and the `prod` branch (steps 1, 2 and 5) after upgrading to Pro, then delete the workflow.
+
+Setup:
+
+1. Open <https://vercel.com/account/settings/tokens>, create a token scoped to the team that owns `motionile-web`, with an expiry.
+2. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**, name it `VERCEL_TOKEN` and paste the token.
+3. Open **Actions → Deploy web → Run workflow** on `develop`.
+
+Expected result: the run ends with a `Production:` URL and the production domain serves the new deployment.
+
+Verify:
+
+```bash
+curl -sSI https://<DOMAIN> | head -1
+```
+
+Rotate the token before it expires by replacing the `VERCEL_TOKEN` secret.
+
 ## Skipped builds
 
 `turbo-ignore` compares `HEAD` with `VERCEL_GIT_PREVIOUS_SHA`, the commit of the last successful deployment of the same branch, and falls back to `HEAD^1` on a branch's first deployment. It builds when any of these changed:

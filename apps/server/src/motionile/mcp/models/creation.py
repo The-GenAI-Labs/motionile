@@ -4,7 +4,7 @@ from uuid import UUID
 from pydantic import Field, StringConstraints, model_validator
 
 from motionile.engine.ai.job_options import MAX_SOURCES, AspectName, SceneIdentifier
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.versions import SubmittedSceneModule
 from motionile.engine.ai.storyboard import MAX_SCENES, Storyboard, StoryboardIssue
 from motionile.engine.ai.storyboard_v3 import Claim, StoryboardV3
 from motionile.mcp.models.common import UNTRUSTED, IdempotencyKey, MaxCredits, ToolInput, ToolOutput
@@ -34,11 +34,14 @@ type StoryboardVersion = Annotated[
     Field(ge=1, le=MAX_STORYBOARD_VERSION, description="The version from get_storyboard; edits of an older one fail"),
 ]
 type SceneModules = Annotated[
-    list[SceneModule],
+    list[SubmittedSceneModule],
     Field(
         min_length=1,
         max_length=MAX_SCENES,
-        description="One scene-module@1 per storyboard scene, in any order, matched by sceneId",
+        description=(
+            "One scene-module@1, or scene-module@2 for registry libraries and components, per storyboard scene, "
+            "in any order, matched by sceneId"
+        ),
     ),
 ]
 type SourceIds = Annotated[

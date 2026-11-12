@@ -1,6 +1,6 @@
 # Authoring guide for Motionile videos
 
-This guide is for a model that writes a Motionile video itself instead of asking Motionile's own AI to plan it. You write a `storyboard@2` document and one `scene-module@1` object per scene, check both for free, then submit them for rendering. The JSON Schemas of both documents come with this guide; the page contract is the `runtime@1` document.
+This guide is for a model that writes a Motionile video itself instead of asking Motionile's own AI to plan it. You write a `storyboard@2` document and one `scene-module@1` or `scene-module@2` object per scene, check both for free, then submit them for rendering. The JSON Schemas of the documents come with this guide; the page contract is the `runtime@1` document, and the `runtime@1.2` document adds bundled libraries and components for `scene-module@2`.
 
 ## Workflow
 
@@ -36,6 +36,12 @@ A module is `{ "sceneId", "builder", "css", "assets" }`. Its `sceneId` equals th
 - `css` is at most 20000 characters. Every rule starts with `.mo-s-<sceneId>`, sibling combinators (`+` and `~`) are not allowed, and the same holds inside `@media`, `@container`, `@supports` and `@layer`. A `@keyframes` name starts with `mo-s-<sceneId>-`. Imports, font faces and other at-rules are rejected. `url()` accepts only `data:image/` URIs and `#fragment` references. `position: fixed` and `!important` are not allowed on the scene root.
 - `assets` holds at most eight SVG documents of at most 60000 characters each, with IDs in the same format as scene IDs. Each must be well-formed XML with a single `svg` root, without scripts, embedded HTML or external references, and links may only point at `#fragment` IDs inside it.
 - A whole module stays under 120000 characters.
+
+## Libraries and components
+
+- Send `scene-module@2` only when a scene needs a registry library or a component; everything else stays `scene-module@1` or a `scene-module@2` with empty `libraries` and `components`.
+- `library_registry` lists every library with its weight and the members it bans, `component_catalog` lists every component with its JSON Schema and examples, and `library_selection` suggests which to use for what.
+- The runtime@1.2 contract explains the ctx helpers, the rules that keep frames repeatable and the budgets.
 
 ## Timing to the narration
 

@@ -7,7 +7,7 @@ from uuid import UUID
 
 from mcp.shared.exceptions import MCPError
 from mcp_types import INVALID_PARAMS, ReadResourceResult, Resource, ResourceTemplate, TextResourceContents
-from pydantic import BaseModel
+from pydantic import BaseModel, JsonValue
 
 from motionile.core.errors import AppError
 from motionile.engine.ai.storyboard_v3 import StoryboardV3
@@ -23,10 +23,12 @@ from motionile.mcp.scopes import (
 from motionile.mcp.ui.resources import APP_MIME_TYPE, UI_BY_URI, UI_RESOURCES, resource_ui_meta, ui_document
 
 CONTRACT_URI: Final = "motionile://contract/runtime@1"
+CONTRACT_V1_2_URI: Final = "motionile://contract/runtime@1.2"
 STORYBOARD_SCHEMA_URI: Final = "motionile://schemas/storyboard@2"
 STORYBOARD_V3_SCHEMA_URI: Final = "motionile://schemas/storyboard@3"
 SCHEMA_DIALECT: Final = "https://json-schema.org/draft/2020-12/schema"
 SCENE_MODULE_SCHEMA_URI: Final = "motionile://schemas/scene-module@1"
+SCENE_MODULE_V2_SCHEMA_URI: Final = "motionile://schemas/scene-module@2"
 STYLES_URI: Final = "motionile://styles"
 JSON: Final = "application/json"
 SCHEMA_JSON: Final = "application/schema+json"
@@ -59,6 +61,20 @@ STATIC_RESOURCES: Final = (
         SKILLS_READ,
     ),
     (SCENE_MODULE_SCHEMA_URI, "scene-module-schema", "Scene module schema scene-module@1", SCHEMA_JSON, SKILLS_READ),
+    (
+        CONTRACT_V1_2_URI,
+        "runtime-contract-v1-2",
+        "Runtime contract runtime@1.2 (registry libraries and components)",
+        MARKDOWN,
+        SKILLS_READ,
+    ),
+    (
+        SCENE_MODULE_V2_SCHEMA_URI,
+        "scene-module-v2-schema",
+        "Scene module schema scene-module@2 (libraries and components)",
+        SCHEMA_JSON,
+        SKILLS_READ,
+    ),
     (STYLES_URI, "styles", "Video styles", JSON, SKILLS_READ),
 )
 TEMPLATES: Final = (
@@ -116,6 +132,10 @@ def skill_markdown(skill: SkillDocument) -> str:
     if skill.content is not None:
         return skill.content
     return "\n\n".join((f"# {skill.name}", skill.description, UNPUBLISHED_SUMMARY)) + "\n"
+
+
+def json_or_none(document: dict[str, JsonValue] | None) -> str | None:
+    return None if document is None else json.dumps(document)
 
 
 def dumped(model: BaseModel) -> str:
@@ -181,16 +201,18 @@ class ResourceCatalog:
         return await self._templated(principal, uri)
 
     def _static(self, uri: str) -> Read | None:
-        guide = self._runtime.backends.skills.authoring_guide()
-        if uri == CONTRACT_URI and guide.runtime_contract is not None:
-            return Read(guide.runtime_contract, MARKDOWN, public=True)
         if uri == STORYBOARD_V3_SCHEMA_URI:
             return Read(storyboard_v3_schema(), SCHEMA_JSON, public=True)
-        if uri == STORYBOARD_SCHEMA_URI and guide.storyboard_schema is not None:
-            return Read(json.dumps(guide.storyboard_schema), SCHEMA_JSON, public=True)
-        if uri == SCENE_MODULE_SCHEMA_URI and guide.scene_module_schema is not None:
-            return Read(json.dumps(guide.scene_module_schema), SCHEMA_JSON, public=True)
-        return None
+        guide = self._runtime.backends.skills.authoring_guide()
+        documents: dict[str, tuple[str | None, str]] = {
+            CONTRACT_URI: (guide.runtime_contract, MARKDOWN),
+            CONTRACT_V1_2_URI: (guide.runtime_one_two_contract, MARKDOWN),
+            STORYBOARD_SCHEMA_URI: (json_or_none(guide.storyboard_schema), SCHEMA_JSON),
+            SCENE_MODULE_SCHEMA_URI: (json_or_none(guide.scene_module_schema), SCHEMA_JSON),
+            SCENE_MODULE_V2_SCHEMA_URI: (json_or_none(guide.scene_module_v2_schema), SCHEMA_JSON),
+        }
+        text, mime_type = documents.get(uri, (None, MARKDOWN))
+        return None if text is None else Read(text, mime_type, public=True)
 
     async def _templated(self, principal: McpPrincipal, uri: str) -> Read:
         backends = self._runtime.backends

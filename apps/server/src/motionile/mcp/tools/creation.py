@@ -411,7 +411,8 @@ def custom_model_tools() -> list[AnyTool]:
             name="validate_scenes",
             title="Validate your scene modules",
             description=(
-                "Bring your own model: checks the scene-module@1 code you wrote for a valid storyboard. Runs the "
+                "Bring your own model: checks the scene-module@1 or scene-module@2 code you wrote for a valid "
+                "storyboard. Runs the "
                 "static checks of every builder, stylesheet and asset, then a sandboxed check of the composed "
                 "video on one aspect, and returns the issues per scene. Use it after validate_storyboard and before "
                 "render_custom_video. Only scene modules are accepted, never a whole HTML document. Free, with a "
@@ -433,7 +434,8 @@ def custom_model_tools() -> list[AnyTool]:
             name="render_custom_video",
             title="Render your own storyboard and scenes",
             description=(
-                "Bring your own model: renders a video from a storyboard@2 and one scene-module@1 per scene that "
+                "Bring your own model: renders a video from a storyboard@2 and one scene-module@1 or "
+                "scene-module@2 per scene that "
                 "you wrote. Motionile narrates, composes, validates in its sandbox and renders them. Cheaper than "
                 "create_video and gives full creative control, but quality depends on your work; prefer "
                 "create_video unless the user wants that control. Scene modules only, never a complete HTML "

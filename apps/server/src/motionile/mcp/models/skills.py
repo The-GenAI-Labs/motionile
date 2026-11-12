@@ -6,7 +6,18 @@ from motionile.mcp.models.common import PageInfo, PageInput, Slug, ToolInput, To
 
 type SkillLayer = Literal["style", "visual", "domain", "format"]
 type SkillOwner = Literal["system", "user"]
-type GuideSection = Literal["all", "guide", "runtime_contract", "storyboard_schema", "scene_module_schema"]
+type GuideSection = Literal[
+    "all",
+    "guide",
+    "runtime_contract",
+    "storyboard_schema",
+    "scene_module_schema",
+    "runtime_one_two_contract",
+    "scene_module_v2_schema",
+    "library_registry",
+    "component_catalog",
+    "library_selection",
+]
 
 
 class ListStylesInput(ToolInput):
@@ -101,4 +112,9 @@ class AuthoringGuide(ToolOutput):
     runtime_contract: str | None
     storyboard_schema: dict[str, JsonValue] | None
     scene_module_schema: dict[str, JsonValue] | None
+    runtime_one_two_contract: str | None = None
+    scene_module_v2_schema: dict[str, JsonValue] | None = None
+    library_registry: dict[str, JsonValue] | None = None
+    component_catalog: dict[str, JsonValue] | None = None
+    library_selection: str | None = None
     resources: list[str]

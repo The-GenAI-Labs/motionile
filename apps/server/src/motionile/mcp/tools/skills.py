@@ -21,6 +21,11 @@ GUIDE_FIELDS: Final = {
     "runtime_contract": "runtime_contract",
     "storyboard_schema": "storyboard_schema",
     "scene_module_schema": "scene_module_schema",
+    "runtime_one_two_contract": "runtime_one_two_contract",
+    "scene_module_v2_schema": "scene_module_v2_schema",
+    "library_registry": "library_registry",
+    "component_catalog": "component_catalog",
+    "library_selection": "library_selection",
 }
 
 
@@ -129,10 +134,11 @@ def skills_tools() -> list[AnyTool]:
             name="get_authoring_guide",
             title="Get the authoring guide",
             description=(
-                "Returns the guide for writing your own Motionile videos: the runtime@1 contract, the storyboard@2 "
-                "and scene-module@1 JSON Schemas, composition rules and a quality checklist. Use it before "
-                "validate_storyboard, validate_scenes or render_custom_video. Not needed for create_video. Free. "
-                'Example: {"section": "storyboard_schema"}.'
+                "Returns the guide for writing your own Motionile videos: the runtime@1 and runtime@1.2 contracts, "
+                "the storyboard@2, scene-module@1 and scene-module@2 JSON Schemas, the library registry, the "
+                "component catalog with prop schemas, a library selection guide, composition rules and a quality "
+                "checklist. Use it before validate_storyboard, validate_scenes or render_custom_video. Not needed "
+                'for create_video. Free. Example: {"section": "component_catalog"}.'
             ),
             input_model=GetAuthoringGuideInput,
             output_model=AuthoringGuide,

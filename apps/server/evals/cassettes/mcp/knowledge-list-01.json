@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"knowledge-list-01","entries":[
-{"request_hash":"22e8945c4aebfb99370a8baf2d9c2b9d6593131515c47b97e74633fa445a30b9","task":"route","output":{"calls":[{"tool":"list_sources","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":25357,"output_tokens":54,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"04804f297f867867263d611a3ed4c56a2f36f5a8454c1df9ae780f135c079aab","task":"route","output":{"calls":[{"tool":"list_sources","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":27247,"output_tokens":54,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

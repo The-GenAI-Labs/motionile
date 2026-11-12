@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"delete-cleanup-01","entries":[
-{"request_hash":"f918c84e81d30afeab4e4a16c090a1ab7be08eb421270d7e7160ce8ea43fe3d9","task":"route","output":{"calls":[{"tool":"list_videos","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"clarify","message":"Could you tell me a little more about what you want?"},"usage":{"provider":"fake","model":"fake/route","input_tokens":25350,"output_tokens":65,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"d6244e60187dadbeb9556f860811a0f7d22cbe028228f8a9731e8709daee70b6","task":"route","output":{"calls":[{"tool":"list_videos","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"clarify","message":"Could you tell me a little more about what you want?"},"usage":{"provider":"fake","model":"fake/route","input_tokens":27240,"output_tokens":65,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

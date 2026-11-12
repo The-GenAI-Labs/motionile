@@ -70,6 +70,7 @@ from motionile.modules.publishing import (
     publishing_platforms_router,
     publishing_router,
 )
+from motionile.modules.runtime_assets import runtime_assets_admin_router
 from motionile.modules.safety import safety_admin_router, safety_webhook_router
 from motionile.modules.skills import (
     admin_skills_router,
@@ -135,6 +136,7 @@ V1_ROUTERS: tuple[APIRouter, ...] = (
     brand_router,
     brand_fonts_router,
     brand_admin_router,
+    runtime_assets_admin_router,
     safety_admin_router,
     safety_webhook_router,
     reports_router,

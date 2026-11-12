@@ -212,3 +212,11 @@ type = "forbidden"
 source_modules = ["motionile.modules.safety"]
 forbidden_modules = ["motionile.modules.generation"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "media-is-independent-of-runtime-assets"
+name = "media imports nothing from runtime_assets"
+type = "forbidden"
+source_modules = ["motionile.modules.media"]
+forbidden_modules = ["motionile.modules.runtime_assets"]
+allow_indirect_imports = true

@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from motionile.engine.ai.scenes.versions import JobWeight
 from motionile.engine.provenance import AiDisclosure
 
 PERCENT = 100
@@ -15,6 +16,7 @@ class ChargingParameters:
     web_search_credits: int
     preview_credits: int
     generated_image_credits: int = 0
+    library_weight_percent: int = 0
 
     def __post_init__(self) -> None:
         smallest = min(
@@ -25,6 +27,7 @@ class ChargingParameters:
             self.web_search_credits,
             self.preview_credits,
             self.generated_image_credits,
+            self.library_weight_percent,
         )
         if smallest < 0:
             raise ValueError("charging parameters must not be negative")
@@ -66,6 +69,19 @@ def ceil_div(numerator: int, denominator: int) -> int:
     return -(-numerator // denominator)
 
 
+def library_factor(parameters: ChargingParameters, weight: JobWeight | None) -> tuple[int, int]:
+    if weight is None or weight.scenes == 0:
+        return 1, 1
+    denominator = PERCENT * weight.scenes
+    return denominator + parameters.library_weight_percent * weight.units_above_baseline, denominator
+
+
+def scaled_subtotal(parameters: ChargingParameters, subtotal: int, aspect_count: int, weight: JobWeight | None) -> int:
+    numerator, denominator = library_factor(parameters, weight)
+    aspects = PERCENT + parameters.extra_aspect_percent * (aspect_count - 1)
+    return ceil_div(subtotal * aspects * numerator, PERCENT * denominator)
+
+
 def custom_estimate_credits(  # noqa: PLR0913
     parameters: ChargingParameters,
     custom: CustomChargingParameters,
@@ -74,13 +90,14 @@ def custom_estimate_credits(  # noqa: PLR0913
     cloned_voice: bool,
     *,
     auto_repair: bool,
+    weight: JobWeight | None = None,
 ) -> int:
     if seconds < 0:
         raise ValueError("seconds must not be negative")
     if aspect_count < 1:
         raise ValueError("a video has at least one aspect")
     subtotal = custom.base_credits + custom.credits_per_second * seconds
-    total = ceil_div(subtotal * (PERCENT + parameters.extra_aspect_percent * (aspect_count - 1)), PERCENT)
+    total = scaled_subtotal(parameters, subtotal, aspect_count, weight)
     if auto_repair:
         total += ceil_div(total * custom.repair_percent, PERCENT)
     if cloned_voice:
@@ -97,11 +114,14 @@ def custom_charge_for(  # noqa: PLR0913
     *,
     reserved: int,
     auto_repair: bool,
+    weight: JobWeight | None = None,
 ) -> int:
     if final_duration_ms < 0:
         raise ValueError("the final duration must not be negative")
     seconds = ceil_div(final_duration_ms, MILLISECONDS_PER_SECOND)
-    formula = custom_estimate_credits(parameters, custom, seconds, aspect_count, cloned_voice, auto_repair=auto_repair)
+    formula = custom_estimate_credits(
+        parameters, custom, seconds, aspect_count, cloned_voice, auto_repair=auto_repair, weight=weight
+    )
     return min(formula, reserved)
 
 
@@ -114,6 +134,7 @@ def estimate_credits(  # noqa: PLR0913
     web_search: bool = False,
     preview: bool = False,
     generated_images: int = 0,
+    weight: JobWeight | None = None,
 ) -> int:
     if seconds < 0:
         raise ValueError("seconds must not be negative")
@@ -122,8 +143,7 @@ def estimate_credits(  # noqa: PLR0913
     if preview:
         return parameters.preview_credits
     subtotal = parameters.base_credits + parameters.credits_per_second * seconds
-    scaled = subtotal * (PERCENT + parameters.extra_aspect_percent * (aspect_count - 1))
-    total = ceil_div(scaled, PERCENT)
+    total = scaled_subtotal(parameters, subtotal, aspect_count, weight)
     if cloned_voice:
         total += parameters.cloned_voice_premium
     if web_search:

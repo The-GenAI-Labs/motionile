@@ -352,6 +352,46 @@ def media_definitions() -> tuple[SettingDefinition, ...]:
     )
 
 
+RUNTIME_ONE_TWO_DEFAULT_ENVIRONMENTS = frozenset({AppEnv.LOCAL, AppEnv.CI})
+
+
+def runtime_one_two_default_for(environment: AppEnv) -> bool:
+    return environment in RUNTIME_ONE_TWO_DEFAULT_ENVIRONMENTS
+
+
+def runtime_library_definitions(environment: AppEnv) -> tuple[SettingDefinition, ...]:
+    return (
+        SettingDefinition(
+            "render.runtime_1_2_enabled",
+            {"type": "boolean"},
+            runtime_one_two_default_for(environment),
+            "Whether new scenes are written as scene-module@2 for runtime@1.2 with registry libraries and components",
+            False,
+        ),
+        SettingDefinition(
+            "render.max_libraries_per_scene",
+            {"type": "integer", "minimum": 0, "maximum": 10},
+            3,
+            "Most registry libraries besides GSAP one scene may declare; RENDER_MAX_LIBRARIES_PER_SCENE caps it",
+            False,
+        ),
+        SettingDefinition(
+            "render.max_job_weight",
+            {"type": "integer", "minimum": 1, "maximum": 1000},
+            60,
+            "Most render-cost weight units one video may use across its scenes",
+            False,
+        ),
+        SettingDefinition(
+            "charging.library_weight_percent",
+            {"type": "integer", "minimum": 0, "maximum": 100},
+            0,
+            "Percentage added to a video's charge for each render-cost weight unit above 1, averaged over its scenes",
+            True,
+        ),
+    )
+
+
 SETTING_DEFINITIONS = (
     SettingDefinition(
         "preferences.styles",
@@ -827,6 +867,7 @@ SETTING_DEFINITIONS = (
     *safety_definitions(),
     *brand_definitions(),
     *media_definitions(),
+    *runtime_library_definitions(get_settings().app.env),
 )
 
 SETTINGS = {item.key: item for item in SETTING_DEFINITIONS}

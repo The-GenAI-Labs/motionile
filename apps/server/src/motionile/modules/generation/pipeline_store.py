@@ -21,7 +21,8 @@ from motionile.engine.ai.ports import (
     StoredStoryboard,
     StoryboardOrigin,
 )
-from motionile.engine.ai.scenes.models import SceneModule
+from motionile.engine.ai.scenes.models import ComposableModule
+from motionile.engine.ai.scenes.versions import parse_scene_module
 from motionile.engine.ai.storyboards import AnyStoryboard, read_storyboard
 from motionile.engine.audio.narration_models import NarrationDocument, NarrationScene, NarrationWord
 from motionile.engine.provenance import AiDisclosure
@@ -62,7 +63,7 @@ class StoryboardVersionRaceError(RuntimeError):
         super().__init__("could not reserve a storyboard version")
 
 
-def module_checksum(module: SceneModule) -> str:
+def module_checksum(module: ComposableModule) -> str:
     return hashlib.sha256(module.model_dump_json(by_alias=True).encode("utf-8")).hexdigest()[:CHECKSUM_CHARS]
 
 
@@ -110,7 +111,7 @@ def record_of(row: Scene) -> SceneRecord:
     return SceneRecord(
         scene_id=row.scene_key,
         position=row.position,
-        module=SceneModule.model_validate(row.module) if row.module is not None else None,
+        module=parse_scene_module(row.module) if row.module is not None else None,
         attempts=row.repair_attempts,
         is_fallback=row.is_fallback,
     )
@@ -246,7 +247,7 @@ class SqlPipelineStore:
         return narration_from(scenes, len(read_storyboard(row.content).scenes))
 
     async def save_scene_module(
-        self, job_id: UUID, module: SceneModule, kind: SceneAttemptKind, issues: Sequence[CompositionIssue]
+        self, job_id: UUID, module: ComposableModule, kind: SceneAttemptKind, issues: Sequence[CompositionIssue]
     ) -> None:
         async with self._transaction() as session:
             repo = self._repo(session)

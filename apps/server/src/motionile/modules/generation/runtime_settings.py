@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.core.redis import RedisStore
 from motionile.engine.ai.storyboard import StoryboardLimits
 from motionile.modules.generation.charging import ChargingParameters, CustomChargingParameters
+from motionile.modules.generation.library_policy import LibraryPolicy, RenderCaps, library_policy
 from motionile.modules.generation.ports import SettingsReader
 from motionile.modules.platform import PlatformService, SettingValue
 
@@ -57,6 +58,7 @@ class RuntimeSettings:
             web_search_credits=await self.integer(session, "charging.web_search_credits"),
             preview_credits=await self.integer(session, "skills.preview_credits"),
             generated_image_credits=await self.integer(session, "charging.generated_image_credits"),
+            library_weight_percent=await self.integer(session, "charging.library_weight_percent"),
         )
 
     async def media_limits(self, session: AsyncSession) -> MediaLimitsSettings:
@@ -66,6 +68,9 @@ class RuntimeSettings:
             max_requests_per_job=await self.integer(session, "media.max_requests_per_job"),
             max_generated_images_per_job=await self.integer(session, "media.max_generated_images_per_job"),
         )
+
+    async def library_policy(self, session: AsyncSession, caps: RenderCaps) -> LibraryPolicy:
+        return await library_policy(self._reader, session, caps)
 
     async def review_hold_hours(self, session: AsyncSession) -> int:
         return await self.integer(session, "safety.review_hold_hours")

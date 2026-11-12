@@ -4,27 +4,66 @@ import { describe, expect, it } from "vitest";
 import HomePage, { metadata } from "@/app/(public)/page";
 
 describe("home page", () => {
-  it("shows the product name as the main heading", () => {
+  it("leads with the product promise as the main heading", () => {
     render(<HomePage />);
 
-    expect(screen.getByRole("heading", { level: 1, name: "Motionile" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Create stunning explainer videos from one question",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("shows the value proposition", () => {
     render(<HomePage />);
 
     expect(
-      screen.getByText("Turn any topic into a narrated, animated explainer video."),
+      screen.getByText(/Turn any topic into a narrated, animated explainer video\./),
     ).toBeInTheDocument();
   });
 
-  it("renders the primary calls to action as accessible links", () => {
+  it("renders the calls to action as accessible links", () => {
     render(<HomePage />);
 
-    const action = screen.getByRole("link", { name: "See how it works" });
-    expect(action).toHaveAttribute("href", "#how-it-works");
-    expect(action).toHaveAttribute("data-slot", "button");
+    for (const action of screen.getAllByRole("link", { name: "Start creating" })) {
+      expect(action).toHaveAttribute("href", "/register");
+    }
+    expect(screen.getByRole("link", { name: "Explore the gallery" })).toHaveAttribute(
+      "href",
+      "/explore",
+    );
     expect(screen.getByRole("link", { name: "See pricing" })).toHaveAttribute("href", "/pricing");
+  });
+
+  it("lists every publishing channel for screen readers", () => {
+    render(<HomePage />);
+
+    const channels = screen.getByRole("region", {
+      name: "Publish to every channel your audience uses",
+    });
+    const names = within(within(channels).getByRole("list"))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(names).toContain("YouTube");
+    expect(names).toContain("LinkedIn");
+  });
+
+  it("plays gallery previews from local sample files and links each to a new video", () => {
+    render(<HomePage />);
+
+    const preview = screen.getByRole("article", { name: "How waves interfere" });
+    const video = preview.querySelector("video");
+    expect(video).toHaveAttribute("preload", "none");
+    expect(video?.querySelector("source")).toHaveAttribute(
+      "src",
+      "/videos/gallery/wave-interference.mp4",
+    );
+    expect(
+      within(preview).getByRole("link", {
+        name: "Make a video about How two waves add up and cancel out",
+      }),
+    ).toHaveAttribute("href", "/create?topic=How%20two%20waves%20add%20up%20and%20cancel%20out");
   });
 
   it("lists the four steps in order", () => {

@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { PageHeader } from "@/components/shared/page-header";
+import { siteConfig } from "@/config/site";
 import {
   chatGptSteps,
   claudeIndividualSteps,
@@ -188,9 +189,9 @@ export default function McpIntegrationPage() {
         </dl>
         <p>
           Still stuck?{" "}
-          <Link href="/contact" className={linkClassName}>
-            Contact support
-          </Link>{" "}
+          <a href={`mailto:${siteConfig.contact.supportEmail}`} className={linkClassName}>
+            Email support
+          </a>{" "}
           with the name of your assistant and the error it showed.
         </p>
       </GuideSection>

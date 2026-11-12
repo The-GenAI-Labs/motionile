@@ -123,18 +123,3 @@ test("a user approves an MCP client with a permission unticked and a daily limit
     .click();
   await expect(clients.getByText(clientName, { exact: true })).toHaveCount(0);
 });
-
-test("a visitor sends a message through the contact form", async ({ page }) => {
-  await page.goto("/contact");
-  const form = page.getByRole("form", { name: "Contact form" });
-  await form.getByRole("textbox", { name: "Name", exact: true }).fill("Asha Visitor");
-  await form.getByRole("textbox", { name: "Email", exact: true }).fill("asha@example.com");
-  await form.getByRole("textbox", { name: "Subject", exact: true }).fill("Question about plans");
-  await form
-    .getByRole("textbox", { name: "Message", exact: true })
-    .fill("Can I share credits with my team?");
-  const send = form.getByRole("button", { name: "Send message", exact: true });
-  await expect(send).toBeEnabled({ timeout: 20000 });
-  await send.click();
-  await expect(page.getByRole("status").getByText("Message sent")).toBeVisible();
-});

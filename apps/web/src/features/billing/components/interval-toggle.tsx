@@ -12,18 +12,27 @@ interface IntervalToggleProps {
   value: BillingInterval;
   onChange: (value: BillingInterval) => void;
   intervals?: readonly BillingInterval[];
+  appearance?: "segmented" | "pill";
 }
 
 export function IntervalToggle({
   value,
   onChange,
   intervals = INTERVAL_ORDER,
+  appearance = "segmented",
 }: IntervalToggleProps) {
   const name = useId();
+  const pill = appearance === "pill";
   return (
     <fieldset>
       <legend className="sr-only">Billing period</legend>
-      <div className="inline-flex rounded-lg border bg-surface p-1">
+      <div
+        className={
+          pill
+            ? "inline-flex rounded-full border border-foreground/10 bg-surface/60 p-1 backdrop-blur"
+            : "inline-flex rounded-lg border bg-surface p-1"
+        }
+      >
         {intervals.map((interval) => (
           <label key={interval} className="relative cursor-pointer">
             <input
@@ -38,8 +47,11 @@ export function IntervalToggle({
             />
             <span
               className={cn(
-                "block w-24 rounded-md px-3 py-1.5 text-center text-sm font-medium text-muted-foreground transition-colors",
+                "block w-24 px-3 py-1.5 text-center text-sm font-medium text-muted-foreground transition-colors",
                 "peer-checked:bg-elevated peer-checked:text-foreground peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring",
+                pill
+                  ? "rounded-full peer-checked:bg-brand peer-checked:text-brand-foreground"
+                  : "rounded-md",
               )}
             >
               {labels[interval]}

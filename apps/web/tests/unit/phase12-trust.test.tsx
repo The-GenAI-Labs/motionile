@@ -7,14 +7,12 @@ import { ConfirmationView } from "@/features/mcp-confirmations/components/confir
 import { ReportDialog } from "@/features/reports/components/report-dialog";
 import { VoiceMisuseReport } from "@/features/reports/components/voice-misuse-report";
 import { extractShareSlug } from "@/features/reports/schemas/reports.schema";
-import { ContactForm } from "@/features/support/components/contact-form";
 import { ApiError } from "@/lib/api/api-error";
 
 import { CONFIRMATION_TOKEN, SHARE_SLUG } from "./phase12-fixtures";
 import { renderWithQuery } from "./render-with-query";
 
 const reportsApi = vi.hoisted(() => ({ createReport: vi.fn() }));
-const supportApi = vi.hoisted(() => ({ sendContactMessage: vi.fn() }));
 const confirmationsApi = vi.hoisted(() => ({
   readConfirmation: vi.fn(),
   confirmAction: vi.fn(),
@@ -23,7 +21,6 @@ const confirmationsApi = vi.hoisted(() => ({
 const session = vi.hoisted(() => ({ expiry: null as number | null }));
 
 vi.mock("@/features/reports/api/reports.api", () => reportsApi);
-vi.mock("@/features/support/api/support.api", () => supportApi);
 vi.mock("@/features/mcp-confirmations/api/mcp-confirmations.api", () => confirmationsApi);
 vi.mock("@/lib/auth/cookies", () => ({
   readAccessExpiry: () => session.expiry,
@@ -51,7 +48,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   session.expiry = null;
   reportsApi.createReport.mockResolvedValue({ status: "received" });
-  supportApi.sendContactMessage.mockResolvedValue({ status: "received" });
 });
 
 describe("report dialog", () => {
@@ -166,34 +162,6 @@ describe("voice misuse report", () => {
     expect(extractShareSlug(`/v/${SHARE_SLUG}`)).toBe(SHARE_SLUG);
     expect(extractShareSlug("https://motionile.test/library")).toBeNull();
     expect(extractShareSlug("https://motionile.test/v/short")).toBeNull();
-  });
-});
-
-describe("contact form", () => {
-  it("validates the fields and sends the message with Turnstile", async () => {
-    const user = userEvent.setup();
-    renderWithQuery(<ContactForm />);
-    const form = screen.getByRole("form", { name: "Contact form" });
-    expect(within(form).queryByText("Security check")).not.toBeInTheDocument();
-    expect(within(form).getByRole("button", { name: "Send message" })).toBeDisabled();
-
-    await user.click(within(form).getByRole("textbox", { name: "Name" }));
-    expect(within(form).getByText("Security check")).toBeInTheDocument();
-    await user.click(within(form).getByRole("button", { name: "Send message" }));
-    expect(await within(form).findByText("Enter your name.")).toBeInTheDocument();
-    expect(within(form).getByText("Enter a valid email address.")).toBeInTheDocument();
-    expect(supportApi.sendContactMessage).not.toHaveBeenCalled();
-
-    await user.type(within(form).getByRole("textbox", { name: "Name" }), "Asha");
-    await user.type(within(form).getByRole("textbox", { name: "Email" }), "asha@example.com");
-    await user.type(within(form).getByRole("textbox", { name: "Subject" }), "Plans");
-    await user.type(within(form).getByRole("textbox", { name: "Message" }), "Hello there");
-    await user.click(within(form).getByRole("button", { name: "Send message" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Message sent");
-    expect(supportApi.sendContactMessage).toHaveBeenCalledWith({
-      input: { name: "Asha", email: "asha@example.com", subject: "Plans", body: "Hello there" },
-      turnstileToken: "turnstile-token",
-    });
   });
 });
 

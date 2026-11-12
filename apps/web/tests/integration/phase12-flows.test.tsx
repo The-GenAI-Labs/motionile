@@ -9,7 +9,6 @@ import { ApiKeysSection } from "@/features/integrations/components/api-keys-sect
 import { ConfirmationView } from "@/features/mcp-confirmations/components/confirmation-view";
 import { ConsentScreen } from "@/features/oauth-consent/components/consent-screen";
 import { ReportDialog } from "@/features/reports/components/report-dialog";
-import { ContactForm } from "@/features/support/components/contact-form";
 import { apiClient } from "@/lib/api/client";
 
 import { CONFIRMATION_TOKEN, REQUEST_ID, SHARE_SLUG } from "../unit/phase12-fixtures";
@@ -130,21 +129,5 @@ describe("Phase 12 flows over HTTP with the generated contract", () => {
     const sent = lastRequest("/v1/reports");
     expect(sent?.body).toEqual({ shareSlug: SHARE_SLUG, reason: "privacy" });
     expect(sent?.headers.get("X-Turnstile-Token")).toBe("turnstile-token");
-  });
-
-  it("sends the contact form with the Turnstile header", async () => {
-    const user = userEvent.setup();
-    mount(<ContactForm />);
-    const form = screen.getByRole("form", { name: "Contact form" });
-    await user.type(within(form).getByRole("textbox", { name: "Name" }), "Ravi");
-    await user.type(within(form).getByRole("textbox", { name: "Email" }), "ravi@example.com");
-    await user.type(within(form).getByRole("textbox", { name: "Subject" }), "Grievance: data");
-    await user.type(
-      within(form).getByRole("textbox", { name: "Message" }),
-      "Please export my data.",
-    );
-    await user.click(within(form).getByRole("button", { name: "Send message" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Message sent");
-    expect(lastRequest("/v1/contact")?.headers.get("X-Turnstile-Token")).toBe("turnstile-token");
   });
 });

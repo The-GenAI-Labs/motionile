@@ -8,10 +8,10 @@ How Motionile keeps its pages fast, its bundles small, its queries indexed and i
 
 The `lighthouse` job in `.github/workflows/ci.yml` starts the CI stack (`start-stack` with the API, migrations and the seeded catalog), serves the production build of the web app on port 3000 exactly as the e2e job does, and runs Lighthouse CI (`@lhci/cli` 0.15.1, Lighthouse 12.6.1) twice:
 
-| Config                               | Form factor                                                        | Pages                                                                                                                                                                                               |
-| ------------------------------------ | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/lighthouserc.json`         | Mobile (Lighthouse default, simulated slow 4G and 4x CPU slowdown) | `/`, `/pricing`, `/explore`, `/explore/education`, `/explore/education/mathematics`, `/explore/education/mathematics/linear-equations`, `/about`, `/contact`, `/integrations/mcp`, `/legal/privacy` |
-| `apps/web/lighthouserc.desktop.json` | Desktop preset                                                     | `/`, `/pricing`, `/explore`, the topic page, `/integrations/mcp`                                                                                                                                    |
+| Config                               | Form factor                                                        | Pages                                                                                                                                                                         |
+| ------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/lighthouserc.json`         | Mobile (Lighthouse default, simulated slow 4G and 4x CPU slowdown) | `/`, `/pricing`, `/explore`, `/explore/education`, `/explore/education/mathematics`, `/explore/education/mathematics/linear-equations`, `/integrations/mcp`, `/legal/privacy` |
+| `apps/web/lighthouserc.desktop.json` | Desktop preset                                                     | `/`, `/pricing`, `/explore`, the topic page, `/integrations/mcp`                                                                                                              |
 
 Each page is measured three times and the median run is asserted. Any failed assertion fails the job, and `ci-ok` requires the job.
 
@@ -25,11 +25,11 @@ Each page is measured three times and the median run is asserted. Any failed ass
 
 Per-route script budgets (compressed transfer size of every script the page loads):
 
-| Routes                                      | Budget (bytes) |
-| ------------------------------------------- | -------------- |
-| `/`, `/about`, `/contact`, `/legal/privacy` | 330,000        |
-| `/pricing`, `/integrations/mcp`             | 350,000        |
-| `/explore` and every catalog page           | 340,000        |
+| Routes                            | Budget (bytes) |
+| --------------------------------- | -------------- |
+| `/`, `/legal/privacy`             | 330,000        |
+| `/pricing`, `/integrations/mcp`   | 350,000        |
+| `/explore` and every catalog page | 340,000        |
 
 The budgets were set from the last production build that could be measured locally, where every public page loaded about 287,000 bytes of compressed JavaScript at hydration (shared root chunks of about 135,000 bytes plus the root, public and page layouts). Once the first CI run reports the real numbers, tighten each budget to about 10 percent above the measured median.
 
@@ -49,8 +49,8 @@ The first CI run found every public page loading about 322,000 to 394,000 bytes 
 
 - The root layout mounts no providers. `src/app/providers.tsx` wraps only the `(auth)`, `(user)` and `(super-admin)` layouts.
 - `(public)/layout.tsx` mounts `PublicSessionRuntime`, which follows the cross-tab sign-out and expiry broadcasts like `SessionRuntime` but needs no query client (the redirect reloads the page and drops the cache).
-- A public leaf that uses TanStack Query is wrapped in `QueryProvider` by its page (contact form, deletion status, report dialog), so only that page loads the API stack.
-- The mobile menu sheet, the explore search results and the next page of topics load on demand, Turnstile on the contact form loads when the form first receives focus, and links from public pages into the auth or signed-in area set `prefetch={false}`.
+- A public leaf that uses TanStack Query is wrapped in `QueryProvider` by its page (deletion status, report dialog), so only that page loads the API stack.
+- The mobile menu sheet, the explore search results and the next page of topics load on demand, and links from public pages into the auth or signed-in area set `prefetch={false}`.
 - Error boundaries and the menu trigger style their buttons with `buttonVariants` instead of `Button`, so Radix `Slot` and `tailwind-merge` stay out of pages that do not otherwise need them.
 
 Compressed script transfer per page, measured on a production build served by `next start` with the catalog and products of a stub API (the same build settings as the CI job):
@@ -63,15 +63,14 @@ Compressed script transfer per page, measured on a production build served by `n
 | `/explore/education`                              | 326,973 | 192,114 |
 | `/explore/education/mathematics`                  | 326,973 | 192,114 |
 | `/explore/education/mathematics/linear-equations` | 393,668 | 192,114 |
-| `/about`, `/integrations/mcp`, `/legal/privacy`   | 322,272 | 176,991 |
-| `/contact`                                        | 378,438 | 293,712 |
+| `/integrations/mcp`, `/legal/privacy`             | 322,272 | 176,991 |
 
-About 151,000 bytes of every page are the framework's shared root chunks (React DOM, the Next.js runtime and router, the Turbopack runtime and `instrumentation-client.ts`). `/` and `/pricing` also download the chunks of the page their visible links prefetch, after the page has loaded. `/contact` adds the form stack: react-hook-form, Zod, Axios, TanStack Query and the generated API contract that `ApiError` imports.
+About 151,000 bytes of every page are the framework's shared root chunks (React DOM, the Next.js runtime and router, the Turbopack runtime and `instrumentation-client.ts`). `/` and `/pricing` also download the chunks of the page their visible links prefetch, after the page has loaded.
 
 What the simulated mobile metrics are made of (Lantern charges every request and script evaluation that finished before the observed paint to LCP, at 1.6 Mbps and a 150 ms round trip):
 
 - The same pages served without any script reach an LCP of about 1.9 to 2.2 seconds; the remainder of LCP is the JavaScript above. The two preloaded variable fonts (`Geist-Variable.woff2` and `GeistMono-Variable.woff2`, about 143,000 bytes together, every glyph) are part of the critical bytes too. Dropping the preloads does not help: fonts discovered through the stylesheet are requested at the highest priority, which Lantern treats as render blocking, so FCP rose from about 0.8 to 1.3 to 1.7 seconds without improving LCP.
-- Evaluating the generated contract (`packages/api-contract/src/generated/zod.gen.ts`, 1,139 Zod schemas) takes about 230 ms in Node at full speed, and four times that under Lighthouse's CPU slowdown. Any page that imports `ApiError`, the query client or a feature API pays it during hydration; it is most of the blocking time left on `/contact`.
+- Evaluating the generated contract (`packages/api-contract/src/generated/zod.gen.ts`, 1,139 Zod schemas) takes about 230 ms in Node at full speed, and four times that under Lighthouse's CPU slowdown. Any page that imports `ApiError`, the query client or a feature API pays it during hydration, so public pages load it only inside a leaf that needs it.
 
 ### Bundle-size budgets
 

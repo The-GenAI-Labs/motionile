@@ -14,7 +14,7 @@ describe("fallback pages", () => {
     expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Contact support" })).toHaveAttribute(
       "href",
-      "/contact",
+      "mailto:support@motionile.com",
     );
     expect(notFoundMetadata.robots).toEqual({ index: false, follow: false });
   });

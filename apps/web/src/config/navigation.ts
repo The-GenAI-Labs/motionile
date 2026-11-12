@@ -115,9 +115,13 @@ export const legalLinks = [
 export const publicNavigation = [
   { title: "Explore", href: "/explore" },
   { title: "Pricing", href: "/pricing" },
-  { title: "About", href: "/about" },
-  { title: "Contact", href: "/contact" },
+  { title: "Claude and ChatGPT", href: "/integrations/mcp" },
 ] as const satisfies readonly PublicLink[];
+
+export const publicAuthLinks = {
+  signIn: { title: "Sign in", href: "/login" },
+  getStarted: { title: "Get started", href: "/register" },
+} as const satisfies Record<string, PublicLink>;
 
 export const footerNavigation = [
   {
@@ -129,13 +133,6 @@ export const footerNavigation = [
       { title: "Claude and ChatGPT", href: "/integrations/mcp" },
     ],
   },
-  {
-    title: "Company",
-    links: [
-      { title: "About", href: "/about" },
-      { title: "Contact", href: "/contact" },
-    ],
-  },
   { title: "Legal", links: legalLinks },
 ] as const satisfies readonly FooterLinkGroup[];
 
@@ -144,8 +141,6 @@ export const publicPages = [
   { path: "/explore", changeFrequency: "weekly", priority: 0.9 },
   { path: "/pricing", changeFrequency: "monthly", priority: 0.8 },
   { path: "/integrations/mcp", changeFrequency: "monthly", priority: 0.7 },
-  { path: "/about", changeFrequency: "monthly", priority: 0.6 },
-  { path: "/contact", changeFrequency: "yearly", priority: 0.5 },
   { path: "/legal/terms", changeFrequency: "yearly", priority: 0.3 },
   { path: "/legal/privacy", changeFrequency: "yearly", priority: 0.3 },
   { path: "/legal/refund-policy", changeFrequency: "yearly", priority: 0.3 },

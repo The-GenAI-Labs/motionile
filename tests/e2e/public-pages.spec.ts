@@ -7,10 +7,12 @@ interface PublicPage {
 }
 
 const PUBLIC_PAGES: PublicPage[] = [
-  { path: "/", heading: "Motionile", title: /Motionile/ },
-  { path: "/about", heading: "About Motionile", title: /^About · Motionile$/ },
-  { path: "/pricing", heading: "Simple, credit-based pricing", title: /^Pricing · Motionile$/ },
-  { path: "/contact", heading: "Get in touch", title: /^Contact · Motionile$/ },
+  {
+    path: "/",
+    heading: "Create stunning explainer videos from one question",
+    title: /^Motionile: AI Animated Explainer Video Generator$/,
+  },
+  { path: "/pricing", heading: "Plans and pricing", title: /^Pricing · Motionile$/ },
   { path: "/legal/terms", heading: "Terms of Service", title: /^Terms of Service · Motionile$/ },
   { path: "/legal/privacy", heading: "Privacy Policy", title: /^Privacy Policy · Motionile$/ },
   {
@@ -124,9 +126,7 @@ test("header and footer navigation reach every public page", async ({ page }) =>
 
   await page.getByRole("banner").getByRole("link", { name: "Pricing" }).click();
   await expect(page).toHaveURL(/\/pricing$/);
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Simple, credit-based pricing" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Plans and pricing" })).toBeVisible();
 
   for (const [name, path] of [
     ["Terms of Service", "/legal/terms"],

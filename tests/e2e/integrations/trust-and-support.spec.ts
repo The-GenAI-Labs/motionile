@@ -108,31 +108,3 @@ test("a signed-out visitor reports a shared video and the share page stops worki
     await visitor.close();
   }
 });
-
-test("a visitor's contact message reaches the admin support inbox", async ({ browser, page }) => {
-  const subject = `Team credits question ${randomUUID().slice(0, 8)}`;
-  const body = "Can several people on my team share one credit balance?";
-
-  const visitor = await openAnonymousVisitor(browser);
-  try {
-    await visitor.page.goto("/contact");
-    const form = visitor.page.getByRole("form", { name: "Contact form" });
-    await form.getByRole("textbox", { name: "Name", exact: true }).fill("Asha Visitor");
-    await form.getByRole("textbox", { name: "Email", exact: true }).fill("asha@example.com");
-    await form.getByRole("textbox", { name: "Subject", exact: true }).fill(subject);
-    await form.getByRole("textbox", { name: "Message", exact: true }).fill(body);
-    const send = form.getByRole("button", { name: "Send message", exact: true });
-    await expect(send).toBeEnabled({ timeout: TURNSTILE_TIMEOUT_MS });
-    await send.click();
-    await expect(visitor.page.getByRole("status").getByText("Message sent")).toBeVisible();
-  } finally {
-    await visitor.close();
-  }
-
-  await signInAs(page, admin);
-  await page.goto("/admin/support");
-  const inbox = page.getByRole("table", { name: "Contact messages" });
-  await inbox.getByRole("link", { name: subject, exact: true }).click();
-  await expect(page.getByText(body)).toBeVisible();
-  await expect(page.getByText("asha@example.com")).toBeVisible();
-});

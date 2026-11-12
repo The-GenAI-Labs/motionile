@@ -11,11 +11,16 @@ export const buttonVariants = cva(
         secondary: "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
+        brand:
+          "bg-brand text-brand-foreground shadow-lg shadow-brand/25 hover:bg-brand-strong focus-visible:ring-brand/60",
+        glass:
+          "border border-foreground/15 bg-foreground/5 text-foreground backdrop-blur hover:bg-foreground/10",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
         sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
         lg: "h-11 rounded-md px-6 text-base has-[>svg]:px-4",
+        pill: "h-11 rounded-full px-6 text-sm has-[>svg]:px-5",
         icon: "size-9",
         "icon-sm": "size-8",
       },

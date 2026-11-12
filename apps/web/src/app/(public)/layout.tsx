@@ -8,7 +8,7 @@ import { PublicSessionRuntime } from "@/features/auth/components/public-session-
 
 export default function PublicLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col bg-ink text-foreground">
       <SkipLink />
       <PublicHeader />
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 outline-none">

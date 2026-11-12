@@ -14,7 +14,7 @@ export const metadata: Metadata = buildMetadata({
 
 const { name } = siteConfig;
 const { entityName, registeredAddress, grievanceOfficerName } = siteConfig.legal;
-const { privacyEmail, grievanceEmail } = siteConfig.contact;
+const { privacyEmail, grievanceEmail, supportEmail } = siteConfig.contact;
 
 const sections: readonly LegalSection[] = [
   {
@@ -80,8 +80,8 @@ const sections: readonly LegalSection[] = [
             prefix of each API key. Tokens and keys are stored only as one-way hashes.
           </li>
           <li>
-            <strong>Communications:</strong> messages you send through the contact form or to
-            support, reports you make about shared videos or voices, and our replies.
+            <strong>Communications:</strong> messages you send to support by email, reports you make
+            about shared videos or voices, and our replies.
           </li>
           <li>
             <strong>Consent records:</strong> the versions of our Terms of Service and this policy
@@ -320,8 +320,8 @@ const sections: readonly LegalSection[] = [
             them. Records of the credits each connection spent are deleted after 400 days.
           </li>
           <li>
-            Contact form messages are deleted after 2 years. Reports about content are kept while
-            they are open and deleted 2 years after they are handled.
+            Messages sent through our earlier contact form are deleted after 2 years. Reports about
+            content are kept while they are open and deleted 2 years after they are handled.
           </li>
           <li>Records of the policy versions you accepted are kept while your account exists.</li>
           <li>
@@ -389,8 +389,7 @@ const sections: readonly LegalSection[] = [
           </li>
         </ul>
         <p>
-          You can exercise most rights in your account settings, through our{" "}
-          <Link href="/contact">contact form</Link>, or by emailing{" "}
+          You can exercise most rights in your account settings or by emailing{" "}
           <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a>. We may need to verify your
           identity. We will respond within the period prescribed under the DPDP Act and its rules,
           and in any case within 30 days.
@@ -417,7 +416,7 @@ const sections: readonly LegalSection[] = [
           </li>
           <li>
             <strong>Cloudflare Turnstile</strong> may set its own cookies when it checks that a
-            sign-up, sign-in, report or contact request comes from a person.
+            sign-up, sign-in or report comes from a person.
           </li>
           <li>
             <strong>Razorpay</strong> runs the checkout window that opens only when you pay, under
@@ -466,9 +465,8 @@ const sections: readonly LegalSection[] = [
           Email: <a href={`mailto:${grievanceEmail}`}>{grievanceEmail}</a>
         </address>
         <p>
-          You can also reach the Grievance Officer through our{" "}
-          <Link href="/contact">contact form</Link>, with a subject that starts with
-          &quot;Grievance&quot;.
+          You can also write to <a href={`mailto:${supportEmail}`}>{supportEmail}</a> with a subject
+          that starts with &quot;Grievance&quot;.
         </p>
         <p>
           We acknowledge complaints within 48 hours and resolve them within the period prescribed by

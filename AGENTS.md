@@ -12,7 +12,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 
 - Write the product name exactly as **Motionile** in visible text.
 - Use `@motionile/*` for npm packages, `motionile` for the Python package, `motionile-api` and `motionile-worker` for images, `mo_` for cookies, `mtl_` for API keys.
-- Use the single dark monochrome theme, MCP Apps views included. Never add a light mode, theme toggle or theme provider.
+- Use the single dark theme, MCP Apps views included. Never add a light mode, theme toggle or theme provider. The workspace, admin, auth pages and MCP Apps views are monochrome; only `(public)` pages use the `ink` canvas and `brand` orange accent (ADR 0076).
 - Use the CSS tokens in `apps/web/src/app/globals.css` through Tailwind utilities. Never write raw hex values in components.
 - Use Geist Sans for UI and Geist Mono for code and numbers, both through `next/font`.
 - Give every public page metadata: unique description, canonical URL, Open Graph data. Titles follow `%s · Motionile`.

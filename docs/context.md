@@ -40,7 +40,7 @@ Motionile turns a topic or a question into a short animated explainer video, 10 
 - Code identifiers: npm scope `@motionile/*`, Python package `motionile`, images `motionile-api` and `motionile-worker`, cookie prefix `mo_`, API key prefix `mtl_`.
 
 ### Theme
-A single dark monochrome theme. There is no light mode, no theme toggle and no theme provider.
+A single dark theme. There is no light mode, no theme toggle and no theme provider. The workspace, admin and auth pages are monochrome; public pages use a black canvas with an orange brand accent ([ADR 0076](adr/0076-orange-brand-accent-on-public-pages.md)).
 
 | Token | Value | Use |
 |---|---|---|
@@ -55,6 +55,10 @@ A single dark monochrome theme. There is no light mode, no theme toggle and no t
 | `--ring` | `rgb(255 255 255 / 0.4)` | Focus outline |
 | `--danger` | `#E5484D` | Errors and failures only |
 | `--success` | `#3DD68C` | Success states only |
+| `--ink` | `#000000` | Page background of public pages |
+| `--brand` | `#FF5A1F` | Calls to action, eyebrows and glows on public pages |
+| `--brand-strong` | `#FF7A45` | Hover and highlight of the brand accent |
+| `--brand-foreground` | `#0A0A0A` | Text on the brand accent |
 
 - `color-scheme: dark` on the root and a `theme-color` meta tag of `#0E0E10`.
 - Fonts: Geist Sans for UI, Geist Mono for code and numbers, both through `next/font`.
@@ -62,14 +66,14 @@ A single dark monochrome theme. There is no light mode, no theme toggle and no t
 - The default video style skill uses the same palette, and so do the MCP Apps views, even where a host suggests following its own light theme ([ADR 0054](adr/0054-mcp-apps-ui-resources.md)).
 
 ### SEO
-- Title template `%s · Motionile`; default title "Motionile — AI Animated Explainer Videos".
+- Title template `%s · Motionile`; default title "Motionile: AI Animated Explainer Video Generator".
 - One unique description per page, generated from catalog data where applicable.
 - Canonical URL on every page; lowercase kebab-case slugs.
 - Public explore pages (`/explore`, `/explore/[category]`, `/explore/[category]/[subcategory]`, `/explore/[category]/[subcategory]/[topic]`) are statically generated with ISR.
 - `sitemap.ts` built from the catalog; `robots.ts` blocks `/admin`, the authenticated user area, auth pages, `/oauth` and `/confirm`.
 - Only production is indexable: a deployment whose `VERCEL_ENV` is set to anything but `production` (staging, previews) sends `X-Robots-Tag: noindex, nofollow`, `robots` metadata and a disallow-all `robots.ts`.
 - Open Graph images per page via `next/og` in the brand style.
-- JSON-LD comes only from the builders in `lib/seo/json-ld.tsx`: `Organization` and `SoftwareApplication` on the home page, `BreadcrumbList` on explore pages, `VideoObject` on public video pages, `FAQPage` on `/integrations/mcp`; `tests/unit/structured-data.test.tsx` checks Google's required properties.
+- JSON-LD comes only from the builders in `lib/seo/json-ld.tsx`: `Organization`, `WebSite` and `SoftwareApplication` on the home page, `BreadcrumbList` on explore pages, `VideoObject` on public video pages, `FAQPage` on `/integrations/mcp`; `tests/unit/structured-data.test.tsx` checks Google's required properties.
 - Search Console verification is the optional `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`.
 
 ---
@@ -845,7 +849,7 @@ Specified in [`trust-and-safety.md`](trust-and-safety.md) and [`support.md`](sup
 - **Reports**: `POST /v1/reports` reports a shared video by its share slug with a reason and optional details; signed-out reporters pass Turnstile, the answer is always `202`, and reports are rate-limited (`reports.create`). Voice misuse goes through the same endpoint with `reason: voice_misuse` from the voices page.
 - **Moderation**: holders of `moderation.manage` work the queue under `/v1/admin/moderation` and can disable the share link (the block of section 10), suspend the owner, apply a temporary limit or dismiss. Every action is idempotent, audited (`moderation.*`, metadata without the reporter's email or details) and, apart from a dismissal, notified to the owner with the reason category after commit (`content_disabled`, `account_suspended`, `account_limited`).
 - **Abuse controls**: `moderation.detect_job_velocity` (every 10 minutes) flags users above `abuse.velocity_jobs_per_hour` with a system `job_velocity` report and, when `abuse.auto_limit_enabled`, applies a limit for `abuse.auto_limit_hours`. A limited account cannot start jobs on the web or over MCP (`403 account_limited`).
-- **Contact form and support inbox**: `POST /v1/contact` (Turnstile always, `contact.create`) stores the message and emails it to the runtime setting `support.email` with `Reply-To` set to the sender; holders of `support.read` read and mark messages under `/v1/admin/support/messages`.
+- **Contact API and support inbox**: the web app has no contact page or about page (removed by the owner; the footer lists the support, billing, privacy and grievance addresses as mail links instead). `POST /v1/contact` (Turnstile always, `contact.create`) stores the message and emails it to the runtime setting `support.email` with `Reply-To` set to the sender; holders of `support.read` read and mark messages under `/v1/admin/support/messages`.
 - **Deliverability**: SES publishes bounces and complaints to SNS, which posts to `POST /v1/webhooks/ses`; the endpoint accepts only `SES_NOTIFICATIONS_TOPIC_ARN`, verifies the SNS signature with a certificate from the regional SNS host, confirms the subscription itself and deduplicates by `MessageId`. Permanent bounces and complaints go into `email_suppressions`, checked before every email (section 7). Admins list suppressions with `support.read`; adding or removing one needs `moderation.manage`.
 - **Privacy (India DPDP Act)**: registration stores the consent record (section 7) in the append-only `user_consents`; the privacy policy names a grievance contact and explains access (data export), correction, erasure (account deletion), withdrawal of consent, nomination and grievance redressal. Retention is enforced by tasks with a test per rule: `retention.purge` (02:40 UTC), `users.purge` (03:20 UTC, anonymizing accounts it cannot delete), `integrations.purge_expired` (03:40 UTC) and the module sweepers listed in the "Enforcement" section of `db/retention.md`; the rules not yet due (the `audit_log` and `usage_records` archive, billing deletion after 8 years, `voice_consents` after 3 years) are tracked in the roadmap. Cookies are only the strictly necessary ones plus Turnstile and Razorpay Checkout; analytics, when enabled, is cookieless and on public pages only, so no consent banner is needed. Every legal page carries a "pending legal review" notice for the owner.
 - **Public skill summaries**: system skills are exposed outside the server only as `skill_versions.public_summary_md`, generated by `python -m motionile.scripts.seed_skill_summaries` through the eval-gated prompt `skills.summary` (suite `skill_summaries`) with a verbatim-overlap check, and reviewed by admins (`skills.manage`) on the system skills page.

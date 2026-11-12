@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { StatusPage } from "@/components/shared/status-page";
 import { Button } from "@/components/ui/button";
+import { siteConfig } from "@/config/site";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 export const metadata: Metadata = buildMetadata({
@@ -24,7 +25,7 @@ export default function Forbidden() {
             <Link href="/">Back to home</Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href="/contact">Contact support</Link>
+            <a href={`mailto:${siteConfig.contact.supportEmail}`}>Contact support</a>
           </Button>
         </>
       }

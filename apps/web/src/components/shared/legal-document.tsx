@@ -17,7 +17,7 @@ interface LegalDocumentProps {
 
 export function LegalDocument({ title, summary, sections }: LegalDocumentProps) {
   return (
-    <article className="relative">
+    <article className="relative -mt-16 pt-16">
       <div
         aria-hidden="true"
         className="bg-grid-lines absolute inset-x-0 top-0 h-96 [mask-image:radial-gradient(ellipse_at_top,black_10%,transparent_70%)]"

@@ -14,7 +14,7 @@ export function LandingHero() {
   return (
     <section
       aria-labelledby="hero-title"
-      className={`relative overflow-hidden ${displaySerif.variable}`}
+      className={`relative -mt-16 overflow-hidden pt-16 ${displaySerif.variable}`}
     >
       <div
         aria-hidden="true"

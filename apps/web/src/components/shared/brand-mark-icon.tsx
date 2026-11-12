@@ -6,7 +6,7 @@ interface BrandMarkIconProps {
 }
 
 export function BrandMarkIcon({ className }: BrandMarkIconProps) {
-  const { tile, play } = brandMark;
+  const { play } = brandMark;
   return (
     <svg
       viewBox={brandMark.viewBox}
@@ -14,20 +14,11 @@ export function BrandMarkIcon({ className }: BrandMarkIconProps) {
       focusable="false"
       className={cn("size-6 shrink-0", className)}
     >
-      <rect
-        x={tile.x}
-        y={tile.y}
-        width={tile.width}
-        height={tile.height}
-        rx={tile.rx}
-        strokeWidth={tile.strokeWidth}
-        className="fill-background stroke-border"
-      />
       <polygon
         points={play.points}
-        strokeWidth={play.strokeWidth}
+        strokeWidth={play.outlineWidth}
         strokeLinejoin="round"
-        className="fill-primary stroke-primary"
+        className="fill-ink stroke-primary"
       />
     </svg>
   );

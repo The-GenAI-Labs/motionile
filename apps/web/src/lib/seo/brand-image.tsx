@@ -24,7 +24,7 @@ interface BrandMarkProps {
 }
 
 export function BrandMark({ size }: BrandMarkProps) {
-  const { tile, play } = brandMark;
+  const { play } = brandMark;
   return (
     <svg
       width={size}
@@ -33,21 +33,11 @@ export function BrandMark({ size }: BrandMarkProps) {
       role="img"
       aria-label={`${siteConfig.name} logo`}
     >
-      <rect
-        x={tile.x}
-        y={tile.y}
-        width={tile.width}
-        height={tile.height}
-        rx={tile.rx}
-        fill={brandPalette.background}
-        stroke={brandPalette.border}
-        strokeWidth={tile.strokeWidth}
-      />
       <polygon
         points={play.points}
-        fill={brandPalette.accent}
+        fill={brandPalette.ink}
         stroke={brandPalette.accent}
-        strokeWidth={play.strokeWidth}
+        strokeWidth={play.outlineWidth}
         strokeLinejoin="round"
       />
     </svg>

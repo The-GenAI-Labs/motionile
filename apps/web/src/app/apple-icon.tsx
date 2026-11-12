@@ -15,10 +15,10 @@ export default function AppleIcon() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: brandPalette.background,
+        background: brandPalette.ink,
       }}
     >
-      <BrandMark size={size.width} />
+      <BrandMark size={Math.round(size.width * 0.7)} />
     </div>,
     size,
   );

@@ -28,7 +28,7 @@ describe("brand images", () => {
 
     const mark = screen.getByRole("img", { name: "Motionile logo" });
     expect(mark).toHaveAttribute("viewBox", "0 0 64 64");
-    expect(mark.querySelector("polygon")).toHaveAttribute("points", "25,19 25,45 46,32");
+    expect(mark.querySelector("polygon")).toHaveAttribute("points", "19,8 19,56 58,32");
   });
 
   it("describes the Open Graph image", async () => {

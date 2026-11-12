@@ -1,6 +1,7 @@
 import { env } from "@/config/env";
 
 export const brandPalette = {
+  ink: "#000000",
   background: "#0E0E10",
   surface: "#16161A",
   elevated: "#1E1E23",

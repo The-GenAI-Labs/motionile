@@ -9,7 +9,6 @@
   const SECURE_SCHEME = "https://";
   const ASSET_BASE = `${SECURE_SCHEME}runtime.motionile.local/assets/`;
   const FRAME_EPSILON = 1e-6;
-  const MAX_CREDITS = 6;
   const ASPECTS = Object.freeze({
     "16:9": { width: 1920, height: 1080, safe: { left: 96, right: 96, top: 64, bottom: 160 } },
     "9:16": { width: 1080, height: 1920, safe: { left: 72, right: 72, top: 160, bottom: 420 } },
@@ -1667,61 +1666,9 @@
     return holder;
   };
 
-  const paragraph = (className, text) => {
-    const element = document.createElement("p");
-    element.className = className;
-    element.textContent = text;
-    return element;
-  };
-
-  const displayUrl = (url) => {
-    const text = String(url);
-    const bare = text.startsWith(SECURE_SCHEME) ? text.slice(SECURE_SCHEME.length) : text;
-    return bare.endsWith("/") ? bare.slice(0, -1) : bare;
-  };
-
-  const endCardParts = (card, brand, settings) => {
-    const parts = [];
-    const logo = settings.logo === false ? null : logoElement("mo-end-card-logo");
-    if (logo !== null) {
-      parts.push(logo);
-    }
-    if (typeof card.ctaText === "string" && card.ctaText !== "") {
-      parts.push(paragraph("mo-title mo-end-card-cta", card.ctaText));
-    }
-    if (typeof card.handle === "string" && card.handle !== "") {
-      parts.push(paragraph("mo-end-card-handle", card.handle));
-    }
-    if (typeof card.url === "string" && card.url !== "") {
-      parts.push(paragraph("mo-end-card-url", displayUrl(card.url)));
-    }
-    const credits = Array.isArray(brand?.credits) ? brand.credits.slice(0, MAX_CREDITS) : [];
-    if (card.showCredits !== false && credits.length > 0) {
-      parts.push(paragraph("mo-caption mo-end-card-credits", credits.map(String).join(" · ")));
-    }
-    return parts;
-  };
-
-  const endCard = (ctx, options) => {
-    const settings = readOptions(options);
-    const brand = readBrand();
-    const card = isObject(brand?.endCard) ? brand.endCard : {};
-    const holder = document.createElement("div");
-    holder.className = "mo-end-card";
-    const parts = endCardParts(card, brand, settings);
-    holder.append(...parts);
-    ctx.root.append(holder);
-    if (parts.length > 0) {
-      const stagger = Math.min(0.12, (ctx.duration * 0.3) / parts.length);
-      const duration = Math.min(0.5, ctx.duration * 0.3);
-      ctx.timeline.from(parts, { opacity: 0, y: 24, duration, stagger, ease: "power2.out" }, 0);
-    }
-    return holder;
-  };
-
   const templateEndCard = (ctx, options) => {
     if (typeof components.endCard !== "function") {
-      return endCard(ctx, options);
+      throw new Error("component_unknown: Motionile.templates.endCard needs the endCard component script");
     }
     const props = deepFreeze({ ...readOptions(options) });
     return mountComponent(ctx, "endCard", props, componentHost(ctx, "endCard", null)).element;

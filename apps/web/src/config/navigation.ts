@@ -22,6 +22,7 @@ import {
   ScrollText,
   Send,
   Settings,
+  Shapes,
   Share2,
   Shield,
   ShieldAlert,
@@ -270,6 +271,12 @@ export const adminNavigation = {
       alternatives: [{ permission: "safety.settings", href: "/admin/safety/settings" }],
     },
     { title: "Fonts", href: "/admin/fonts", icon: Type, permission: "brand.fonts.manage" },
+    {
+      title: "Runtime assets",
+      href: "/admin/runtime-assets",
+      icon: Shapes,
+      permission: "runtime.assets.manage",
+    },
     {
       title: "Media usage",
       href: "/admin/media-usage",

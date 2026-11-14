@@ -84,8 +84,8 @@ Resetting the password invalidates the old one immediately, so new connections f
 1. Prepare the rotation file template with the hosts you already use (see [neon-setup.md](neon-setup.md#5-build-the-two-connection-strings)):
 
    ```text
-   DATABASE_URL=postgresql://motionile:<NEW_PASSWORD>@<ENDPOINT_ID>-pooler.<REGION_HOST>/motionile?sslmode=require&channel_binding=require
-   DATABASE_DIRECT_URL=postgresql://motionile:<NEW_PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=require&channel_binding=require
+   DATABASE_URL=postgresql://motionile:<NEW_PASSWORD>@<ENDPOINT_ID>-pooler.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
+   DATABASE_DIRECT_URL=postgresql://motionile:<NEW_PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
    ```
 
 2. In the Neon Console select project `motionile-<ENV>`, branch `<ENV>`, open **Postgres database → Roles**, open the menu of `motionile`, choose **Reset password**, click **Reset**. Copy the new password.

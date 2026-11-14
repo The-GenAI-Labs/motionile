@@ -1,6 +1,14 @@
 import base64
+import ssl
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from urllib.parse import quote
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 from pydantic import SecretStr, ValidationError
 from tests.fakes.settings import ENCRYPTION_KEY, STRONG_SECRET, deployed_provenance
 from tests.fakes.settings import deployed_settings as deployed
@@ -398,7 +406,7 @@ def render_worker_settings(**overrides: object) -> Settings:
         app=AppSettings(env=AppEnv.PRODUCTION, providers_mode=ProvidersMode.LIVE, role=AppRole.RENDER_WORKER),
         elevenlabs=ElevenLabsSettings(api_key=STRONG_SECRET),
         media=MediaSettings(delivery_mode=MediaDeliveryMode.PRESIGNED),
-        database=DatabaseSettings(url="postgresql://app@db.internal/motionile"),
+        database=DatabaseSettings(url="postgresql://app@db.internal/motionile?sslmode=verify-full"),
         redis=RedisSettings(url="rediss://:secret@redis.internal:6379/0"),
         encryption=EncryptionSettings(keys={1: ENCRYPTION_KEY}),
         storage=StorageSettings(bucket="motionile-production"),
@@ -418,7 +426,7 @@ def test_a_service_process_still_requires_those_secrets() -> None:
     with pytest.raises(ValidationError) as raised:
         Settings(
             app=AppSettings(env=AppEnv.PRODUCTION, providers_mode=ProvidersMode.LIVE),
-            database=DatabaseSettings(url="postgresql://app@db.internal/motionile"),
+            database=DatabaseSettings(url="postgresql://app@db.internal/motionile?sslmode=verify-full"),
             redis=RedisSettings(url="rediss://:secret@redis.internal:6379/0"),
             encryption=EncryptionSettings(keys={1: ENCRYPTION_KEY}),
             storage=StorageSettings(bucket="motionile-production"),
@@ -466,3 +474,65 @@ def test_a_render_worker_in_cloudfront_mode_does_not_need_the_signing_key_but_th
 
     assert worker.media_deployment_problems() == []
     assert service.media_deployment_problems() == ["CLOUDFRONT_PRIVATE_KEY must be set"]
+
+
+def test_verify_full_moves_certificate_checks_out_of_the_asyncpg_url() -> None:
+    database = DatabaseSettings(
+        url="postgresql://app:pw@ep-x-pooler.example.neon.tech/motionile?sslmode=verify-full&channel_binding=require",
+        direct_url="postgresql://app:pw@ep-x.example.neon.tech/motionile?sslmode=verify-full&channel_binding=require",
+    )
+
+    assert database.async_url == "postgresql+asyncpg://app:pw@ep-x-pooler.example.neon.tech/motionile"
+    assert database.verifies_server_certificates
+    context = database.ssl_context()
+    assert context is not None
+    assert context.check_hostname
+    assert context.verify_mode is ssl.CERT_REQUIRED
+    assert context.minimum_version is ssl.TLSVersion.TLSv1_2
+    assert database.sqlalchemy_migration_url.endswith("?sslmode=verify-full&channel_binding=require&sslrootcert=system")
+
+
+def test_ca_bundle_path_reaches_both_drivers(tmp_path: Path) -> None:
+    bundle = tmp_path / "rds-ca.pem"
+    bundle.write_bytes(self_signed_certificate_pem())
+    database = DatabaseSettings(
+        url="postgresql://app@db.internal/motionile?sslmode=verify-full",
+        ca_cert_path=str(bundle),
+    )
+
+    assert database.ssl_context() is not None
+    assert database.libpq_migration_url.endswith(f"sslrootcert={quote(str(bundle), safe='')}")
+
+
+def test_require_mode_builds_no_verifying_context() -> None:
+    database = DatabaseSettings(url="postgresql://app@db.internal/motionile?sslmode=require")
+
+    assert database.ssl_context() is None
+    assert not database.verifies_server_certificates
+    assert database.async_url.endswith("?ssl=require")
+
+
+def test_deployed_settings_require_verify_full() -> None:
+    settings = deployed().model_copy(
+        update={"database": DatabaseSettings(url="postgresql://app@db.internal/motionile?sslmode=require")}
+    )
+
+    assert "DATABASE_URL and DATABASE_DIRECT_URL must use sslmode=verify-full" in settings.deployment_problems()
+
+
+def self_signed_certificate_pem() -> bytes:
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "motionile-test-ca")])
+    now = datetime.now(UTC)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(minutes=1))
+        .not_valid_after(now + timedelta(days=1))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .sign(key, hashes.SHA256())
+    )
+    return certificate.public_bytes(serialization.Encoding.PEM)

@@ -56,7 +56,7 @@ def render_worker(provenance: ProvenanceSettings, env: AppEnv = AppEnv.PRODUCTIO
         app=AppSettings(env=AppEnv.LOCAL, providers_mode=ProvidersMode.LIVE, role=AppRole.RENDER_WORKER),
         elevenlabs=ElevenLabsSettings(api_key=STRONG_SECRET),
         media=MediaSettings(delivery_mode=MediaDeliveryMode.PRESIGNED),
-        database=DatabaseSettings(url="postgresql://app@db.internal/motionile"),
+        database=DatabaseSettings(url="postgresql://app@db.internal/motionile?sslmode=verify-full"),
         redis=RedisSettings(url="rediss://:secret@redis.internal:6379/0"),
         encryption=EncryptionSettings(keys={1: ENCRYPTION_KEY}),
         storage=StorageSettings(bucket="motionile-production"),

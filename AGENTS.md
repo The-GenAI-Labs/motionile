@@ -118,6 +118,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Microsoft OAuth subjects include the tenant ID; validate the signing-key issuer against that tenant.
 
 - Send all outbound HTTP through `SafeHttpClient`.
+- Connect to Postgres with `sslmode=verify-full` in deployed environments (`deployment_problems` refuses anything else); certificate checks come from the system store or `DATABASE_CA_CERT_PATH`, never from a disabled verification.
 - Read secrets only as `SecretStr` settings; add every value without a safe default to `Settings.deployment_problems()`.
 - Never put secrets in logs, errors, responses or the frontend bundle.
 - Hash refresh tokens, OTPs, MCP authorization codes and refresh tokens, API keys, client secrets and confirmation tokens. Encrypt third-party credentials with AES-GCM.

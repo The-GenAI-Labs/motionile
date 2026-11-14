@@ -260,7 +260,7 @@ Where each criterion is verified is listed in section 14 of [`context.md`](conte
 
 ## Phase 19 — Reliability and supply chain
 
-**Status:** in progress. Actions pinned by SHA with the `check:actions` lint and the release SBOMs are merged.
+**Status:** in progress. Actions pinned by SHA with the `check:actions` lint, the release SBOMs and Postgres `sslmode=verify-full` are merged.
 
 **Scope:** a stalled-job retry task that resumes a job killed mid-stage from its checkpoint instead of failing it; GitHub Actions pinned by commit SHA with Dependabot updates (residual risk 8); a CycloneDX SBOM per image from Trivy attached to each release (V15.1.2); `sslmode=verify-full` for Postgres with the provider CA bundle (V12.3.2); a migration owner role separate from a DML-only runtime role (V13.2.2); `__Secure-` cookie names accepted alongside the old ones for one access-token lifetime (V3.3.1); an audited "sign out everyone" script with its runbook step (V7.4.5).
 

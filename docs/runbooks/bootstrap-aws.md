@@ -408,7 +408,7 @@ OpenTofu already wrote the non-secret parameters. You upload the secret ones (`s
 
 Gather the external values first. [neon-setup.md](neon-setup.md) explains how to create the Neon project, databases and both connection strings.
 
-- **`DATABASE_URL`**: the Neon **pooled** connection string of the staging database (the host contains `-pooler`), pasted exactly as Neon shows it, including `?sslmode=require` and any `channel_binding=require`. The server translates these for asyncpg.
+- **`DATABASE_URL`**: the Neon **pooled** connection string of the staging database (the host contains `-pooler`), as Neon shows it with `sslmode=require` changed to `sslmode=verify-full` and any `channel_binding=require` kept (see [neon-setup.md](neon-setup.md)). The server translates these for asyncpg.
 - **`DATABASE_DIRECT_URL`**: the Neon **direct** connection string (no `-pooler`), also pasted as shown. Migrations and the job queue use it through psycopg.
 - **`TURNSTILE_SECRET_KEY`**: in the Cloudflare dashboard, open Turnstile, add a widget for the host name `<STAGING_DOMAIN>`, and copy its secret key.
 - **`ELEVENLABS_API_KEY`**: in the ElevenLabs dashboard, create an API key named `motionile-staging` for narration, alignment and voice cloning. Add `OPENAI_API_KEY` the same way only if you select OpenAI with `AUDIO_TTS_PROVIDER` or `AUDIO_TRANSCRIBER`.

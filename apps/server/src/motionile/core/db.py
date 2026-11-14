@@ -53,6 +53,18 @@ class SoftDeleteMixin:
     deleted_at: Mapped[datetime | None] = mapped_column(default=None)
 
 
+def connect_arguments(settings: DatabaseSettings, *, application_name: str, direct: bool = False) -> dict[str, object]:
+    arguments: dict[str, object] = {
+        "timeout": settings.connect_timeout_seconds,
+        "statement_cache_size": settings.statement_cache_size,
+        "server_settings": {"application_name": application_name, "timezone": "UTC"},
+    }
+    ssl_context = settings.ssl_context(direct=direct)
+    if ssl_context is not None:
+        arguments["ssl"] = ssl_context
+    return arguments
+
+
 def create_engine(settings: DatabaseSettings, *, application_name: str, direct: bool = False) -> AsyncEngine:
     return create_async_engine(
         settings.direct_async_url if direct else settings.async_url,
@@ -62,11 +74,7 @@ def create_engine(settings: DatabaseSettings, *, application_name: str, direct: 
         pool_recycle=settings.pool_recycle_seconds,
         pool_pre_ping=True,
         hide_parameters=True,
-        connect_args={
-            "timeout": settings.connect_timeout_seconds,
-            "statement_cache_size": settings.statement_cache_size,
-            "server_settings": {"application_name": application_name, "timezone": "UTC"},
-        },
+        connect_args=connect_arguments(settings, application_name=application_name, direct=direct),
     )
 
 

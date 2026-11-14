@@ -1,6 +1,6 @@
 # Roadmap
 
-Motionile was built in thirteen phases. The first twelve are complete, and Phase 13 is complete in code with its staging acceptance checks and owner decisions open. Each phase lands as one or more pull requests into `develop`, merges only with `ci-ok` green, and is released to production by fast-forwarding `prod` to a commit already deployed from `develop`. A phase is done only when every "done when" item holds; the owner's launch checks for Phase 12 are tracked in [`runbooks/go-live-checklist.md`](runbooks/go-live-checklist.md). The Phase 13 launch items are tracked in the same checklist and in [Phase 13](#phase-13--safety-hardening-brand-profiles-video-types-and-scene-media) below, and the [Next](#next) section lists the documented follow-ups.
+Motionile is built in twenty phases. The first twelve are complete, Phase 13 is complete in code with its staging acceptance checks and owner decisions open, and Phases 14 to 20 turn the documented follow-ups into scheduled work. Each phase lands as one or more pull requests into `develop`, merges only with `ci-ok` green, and is released to production by fast-forwarding `prod` to a commit already deployed from `develop`. A phase is done only when every "done when" item holds; the owner's launch checks for Phase 12 are tracked in [`runbooks/go-live-checklist.md`](runbooks/go-live-checklist.md). The Phase 13 launch items are tracked in the same checklist and in [Phase 13](#phase-13--safety-hardening-brand-profiles-video-types-and-scene-media) below, and the [Next](#next) section lists the documented follow-ups.
 
 ## Phase 1 — Foundation, tooling and CI
 
@@ -157,7 +157,7 @@ Motionile was built in thirteen phases. The first twelve are complete, and Phase
 
 **Status:** complete. The owner's production launch checks are tracked in [`runbooks/go-live-checklist.md`](runbooks/go-live-checklist.md).
 
-**Scope:** the MCP server ([`mcp.md`](mcp.md)) on the official SDK with tools, resources, prompts, confirmations, subscriptions and MCP Apps views, covering creation with Motionile AI or the user's own model (the assistant writes the storyboard and scene modules, validates them for free and Motionile voices, validates and renders them), storyboard review, revisions, sharing, knowledge, memory and publishing; the OAuth 2.1 authorization server that Claude and ChatGPT connect through, with a consent screen, granular scopes and per-connection daily credit limits, plus API keys for programmatic clients ([`integrations.md`](integrations.md)); trust and safety, support, email deliverability and the DPDP consent record ([`trust-and-safety.md`](trust-and-safety.md), [`support.md`](support.md)); welcome credits, per-user caps and the global LLM spend cap; the threat model and ASVS mapping ([`security/`](security/threat-model.md)); performance, accessibility and reliability work ([`performance.md`](performance.md), [`accessibility.md`](accessibility.md), [`reliability.md`](reliability.md)); observability, budgets, release versioning and the production launch runbooks. The ECS move for `worker-render` is a follow-up in [Next](#next); its queue-depth signal ships in this phase.
+**Scope:** the MCP server ([`mcp.md`](mcp.md)) on the official SDK with tools, resources, prompts, confirmations, subscriptions and MCP Apps views, covering creation with Motionile AI or the user's own model (the assistant writes the storyboard and scene modules, validates them for free and Motionile voices, validates and renders them), storyboard review, revisions, sharing, knowledge, memory and publishing; the OAuth 2.1 authorization server that Claude and ChatGPT connect through, with a consent screen, granular scopes and per-connection daily credit limits, plus API keys for programmatic clients ([`integrations.md`](integrations.md)); trust and safety, support, email deliverability and the DPDP consent record ([`trust-and-safety.md`](trust-and-safety.md), [`support.md`](support.md)); welcome credits, per-user caps and the global LLM spend cap; the threat model and ASVS mapping ([`security/`](security/threat-model.md)); performance, accessibility and reliability work ([`performance.md`](performance.md), [`accessibility.md`](accessibility.md), [`reliability.md`](reliability.md)); observability, budgets, release versioning and the production launch runbooks. The ECS move for `worker-render` is scheduled in [Phase 20](#phase-20--scale-out-infrastructure); its queue-depth signal ships in this phase.
 
 **Done when:**
 
@@ -180,7 +180,6 @@ Where each criterion is verified is listed in section 12 of [`context.md`](conte
 - **Safety hardening:** a `safety` module that owns moderation of everything entering or leaving the system, a dedicated prompt-injection classifier with hardened system prompts and spotlighted untrusted text, malware and child-safety scanning of uploads, likeness and brand protection, a review queue, computed AI-disclosure labels and C2PA content credentials on every output. Safety checks fail closed in production.
 - **Brand profiles:** colours, fonts, logo, tone, intro and outro, watermark, caption style and pronunciations, applied to every video, caption and article.
 - **Video types beyond education:** product demos, promos, announcements, tutorials, listicles, data stories and more through a new `format` skill layer and `storyboard@3`.
-- **Scene media:** AI-generated images and licensed stock photos and clips inside animated scenes (`runtime@1.1`), with deterministic rendering, provenance and attribution.
 
 The design is in [`safety.md`](safety.md), [`ai-policy.md`](ai-policy.md), [`skills.md`](skills.md), [`ai-pipeline.md`](ai-pipeline.md), [`render.md`](render.md), [`audio.md`](audio.md) and [`publishing.md`](publishing.md), with decisions in [ADR 0059](adr/0059-safety-module-and-fail-closed-checks.md) to [ADR 0075](adr/0075-scene-media-charging-scene-media-and-held-jobs.md).
 
@@ -199,49 +198,118 @@ Where each criterion is verified is listed in section 14 of [`context.md`](conte
 
 **Owner decisions** (design section 5): the child-safety provider (Thorn Safer, Hive, PhotoDNA or Google CSAPI); the named POCSO reporting owner and counsel's review of [`child-safety.md`](runbooks/child-safety.md); the legal-hold store (write-only prefix or an Object Lock bucket); the image providers (GPT Image confirmation and organisation verification, BFL FLUX 3, Gemini or none); the C2PA conformance programme, CA and TSA; the Hugging Face account that accepts the Llama 4 licence and the "Built with Llama" placement; ClamAV capacity on the 8 GiB staging host; the Pexels and Pixabay keys and whether stock credits appear on the end card; whether every output is labelled as synthetically generated information under IT Rules 3(3); `charging.generated_image_credits` and free brand intros; the privacy policy subprocessors (OpenAI, BFL or Google, Pexels, Pixabay, Hive or Thorn); the `moderation_events` retention periods; and the eleven video types.
 
+## Phase 14 — Multi-factor authentication
+
+**Status:** planned.
+
+**Scope:** optional TOTP for every user and mandatory TOTP for every user who holds an admin role (ASVS V6.3.3, residual risk 1). Enrolment shows a secret and an `otpauth://` URI, confirms it with a first code and issues ten single-use recovery codes hashed with argon2id. Sign-in with a password, OAuth or an OTP that belongs to an enrolled user ends in an MFA challenge before any session is issued, and a password reset never removes or bypasses the second factor. Admin roles cannot be used until the holder has enrolled. Users can regenerate recovery codes and turn MFA off (when no admin role requires it); admins with `users.manage` can reset a user's MFA with a reason, which is audited and notifies the user. The TOTP secret is encrypted with AES-GCM under `ENCRYPTION_KEYS`; codes are rate limited and a code is accepted at most once per time step.
+
+**Done when:**
+
+- A user enrols, signs out, and cannot get a session again without a TOTP or recovery code; a used recovery code and a replayed TOTP are refused.
+- A password reset, an OAuth sign-in and an OTP sign-in all stop at the MFA challenge for an enrolled user.
+- A user with an admin role and no MFA is refused on every admin route with `mfa_enrollment_required` and is sent to enrolment by the web app.
+- Secrets are encrypted at rest, recovery codes are stored only as argon2id hashes, and nothing about them reaches logs, errors or audits.
+- One reversible migration, the regenerated API contract, unit and integration tests, the web settings page and challenge step, and `pnpm verify` pass.
+
+## Phase 15 — Recent re-authentication and authorization hardening
+
+**Status:** planned.
+
+**Scope:** recent re-authentication (ASVS V7.5.1, V7.5.2, residual risk 6): changing a contact, adding or removing a sign-in method, turning MFA off and "revoke all sessions" need a password, TOTP or an OTP to the current primary contact within the last 10 minutes, recorded per session family. The 10,000 most common passwords ship as a local list and are refused when Have I Been Pwned is unavailable (V6.2.4, V6.2.12). `RequirePermission` and the MCP scope checks log `authz.denied` with the user, the permission or scope and the route (V16.3.2, V16.3.3). An ESLint rule refuses `__proto__` and computed-key assignment from untrusted input (V15.3.6). The settings page explains the phone option (V6.6.1). `docs/context.md` gains a field-visibility section (V8.1.2) and `docs/infrastructure.md` a logging inventory (V16.1.1).
+
+**Done when:**
+
+- Each sensitive action answers `reauthentication_required` after 10 minutes and succeeds after a fresh re-authentication, in unit, integration and web tests.
+- A common password is refused with HIBP down; `authz.denied` events are emitted and tested; the ESLint rule fails on fixtures and passes on the code.
+- The ASVS mapping marks the covered requirements as met, and `pnpm verify` passes.
+
+## Phase 16 — Account preferences and upload hardening
+
+**Status:** planned.
+
+**Scope:** the first-run tour state moves from `localStorage` to a user preference so it follows the account across devices, migrating the browser value once. The avatar route moves from FastAPI `File()` to the bounded multipart reader; skill archive inspection moves into `parse_worker`; the 10 MiB scene upload cap becomes the runtime setting `media.scene_upload_max_bytes`. A dedicated `media.usage.read` permission replaces `jobs.read_all` on the media usage view. The last `delimit()` call sites (the memory extraction prompt and the router memory block) get a per-call data boundary, and the boundary argument becomes required.
+
+**Done when:**
+
+- The tour state persists across devices; the avatar and skill archive paths pass the upload security tests; the scene cap is read from settings; the permission is seeded and enforced.
+- `delimit()` cannot be called without a boundary, the prompt changes pass the eval gate offline, and `pnpm verify` passes.
+
+## Phase 17 — Brand preview and scene media follow-ups
+
+**Status:** planned.
+
+**Scope:** `POST /v1/brand-profiles/{id}/preview` renders stills of the intro and end card for each aspect on the `render` queue, and the brand editor shows them. Media LLM calls count toward `ai.job_token_budget`. Stock candidates are ranked with one vision call over several thumbnails. The MCP Apps views show media requests, claims and the hold state, and `list_videos` titles each video by its storyboard title.
+
+**Done when:**
+
+- The preview endpoint is rate limited, owner-scoped, free and tested, and the editor displays the stills.
+- Token budget and ranking changes are covered by unit tests and the `media` eval suite; the MCP cassettes are re-recorded; `pnpm verify` passes.
+
+## Phase 18 — MCP and integrations hardening
+
+**Status:** planned.
+
+**Scope:** an admin-set allowed-scope list on `mcp_clients` (ASVS V10.4.11) that caps every grant; `private_key_jwt` client authentication for Client ID Metadata Document clients; render progress events published to `motionile://videos/{id}` subscriptions; generated articles for blog targets in `draft_publication`; a retried target counted against the daily limit again after its first settlement; bring-your-own-model renders gain user style skills, web search, the sources card and recorded `job_sources`; a root Playwright security suite for MCP (`tests/security/mcp`).
+
+**Done when:**
+
+- A grant can never exceed the client's ceiling; a `private_key_jwt` client authenticates and a forged assertion is refused.
+- Subscribers receive progress updates; articles and the retry rule are covered by tests; custom renders record their sources.
+- The MCP security suite covers token audiences, per-tool scopes, redirect mismatch, PKCE, code replay, refresh reuse, registration flooding, consent CSRF and canary confidentiality; cassettes are re-recorded; `pnpm verify` passes.
+
+## Phase 19 — Reliability and supply chain
+
+**Status:** planned.
+
+**Scope:** a stalled-job retry task that resumes a job killed mid-stage from its checkpoint instead of failing it; GitHub Actions pinned by commit SHA with Dependabot updates (residual risk 8); a CycloneDX SBOM per image from Trivy attached to each release (V15.1.2); `sslmode=verify-full` for Postgres with the provider CA bundle (V12.3.2); a migration owner role separate from a DML-only runtime role (V13.2.2); `__Secure-` cookie names accepted alongside the old ones for one access-token lifetime (V3.3.1); an audited "sign out everyone" script with its runbook step (V7.4.5).
+
+**Done when:**
+
+- A job killed with `SIGKILL` resumes and completes in an integration test with no double charge.
+- Every workflow step uses a pinned SHA and Dependabot is configured; the release workflow attaches SBOMs.
+- The database settings, roles and cookie names are covered by tests and runbooks, and `pnpm verify` passes.
+
+## Phase 20 — Scale-out infrastructure
+
+**Status:** planned.
+
+**Scope:** OpenTofu for `worker-render` on ECS with an Auto Scaling capacity provider that scales on the `QueueDepth` metric and a task role that cannot sign or read other secrets; an Application Load Balancer with AWS WAF and an IP rate limit in front of the API and MCP hosts; ElastiCache for Redis with TLS in transit and the application's TLS client settings (V12.3.1, residual risk 11); VPC endpoints for S3, KMS, SSM, ECR and CloudWatch, plus the render egress allowlist (residual risks 2 and 5, V13.2.4, ADR 0074). Runbooks cover the apply order and the cut-over.
+
+**Done when:**
+
+- `tofu fmt`, `tofu validate`, tflint and the Trivy configuration scan pass for both environments, and the modules are wired through the shared `environment` module only.
+- The application connects to Redis over TLS in tests, the render worker runs with its own role, and the runbooks describe the apply and rollback.
+- `pnpm verify` passes. Applying to staging is an owner step after the staging stack exists.
+
 ## Next
 
-Documented follow-ups that are not scheduled in a phase yet. Each links to the document that holds its plan.
+Documented follow-ups that are not scheduled in a phase, because each waits on an owner decision, a provider, staging data or a date. Each links to the document that holds its plan.
 
 ### Product and billing
 
 - **GST tax invoices** with sequential numbering once the GST registration is final ([ADR 0020](adr/0020-gst-inclusive-pricing-and-invoices-follow-up.md)).
-- **Team accounts and shared skills.**
-- **First-run tour state per account:** the guided first video keeps its state per browser (`localStorage` key `mo-onboarding`); a user preference would carry it across devices.
+- **Team accounts and shared skills:** waits on the owner's decision on seats, a shared wallet and team pricing, which change the billing model.
 
 ### Infrastructure and operations
 
-- **Rendering on ECS with autoscaling:** move `worker-render` to ECS with an Auto Scaling capacity provider that scales on the `QueueDepth` metric (`Queue=render`, `Status=todo`) that `ops.publish_queue_depths` already publishes ([ADR 0057](adr/0057-release-versioning-and-observability.md)); put the API and MCP hosts behind an ALB with a WAF and an IP limit, and add an egress proxy or VPC endpoints (threat-model residual risks 2 and 5; ASVS V13.2.4).
-- **ElastiCache** for Redis, with TLS to Redis and service-to-service TLS (ASVS V12.3.1; residual risk 11).
-- **Stalled-job retry task:** a procrastinate job killed with `SIGKILL` stays `doing`; today the render sweeper fails it after `RENDER_STALL_SECONDS` (15 minutes) and releases the credits. A stalled-job retry task would resume it instead ([`reliability.md`](reliability.md)).
-- **Pin GitHub Actions by commit SHA** with Dependabot updates (residual risk 8).
 - **Retention jobs not yet due:** the `audit_log` and `usage_records` archive with partitioning (first rows due in 2028), the billing archive after 8 years (2035) and `voice_consents` 3 years after the voice is deleted (2029) ([`db/retention.md`](db/retention.md)).
 - **Licences:** the owner decides on Redis 8 licensing (Valkey is the alternative) and publishes a third-party notices page ([`security/licenses.md`](security/licenses.md)).
 
-### Safety, brand and scene media (Phase 13 follow-ups)
+### Safety, brand and scene media
 
 - **Live classifier recall:** wire the ONNX Prompt Guard classifier into `evals/safety/classifier.py`, measure it on the real export and gate `classifier_recall` ([`evals.md`](evals.md)); re-record the OpenAI moderation fixtures from a live call (today they follow the documented response shape).
 - **Threshold calibration:** replace the placeholder moderation thresholds and the Hive CSAM and adult thresholds (0.5) with values calibrated on eval and staging data ([`safety.md`](safety.md#41-calibration)).
-- **Worker-render egress allowlist:** a host-level egress rule that lets the render worker reach only the TSA, S3, KMS, Neon and Redis, closing the native C2PA TSA exception ([ADR 0074](adr/0074-c2pa-content-credentials-kms-signer-and-tsa-egress-exception.md)); the ECS move would also give the render worker its own role instead of the shared instance role that can sign.
 - **Legal-hold store:** move to a separate S3 Object Lock bucket if the owner chooses it (decision 3); `S3EvidenceWriter` would add the retention mode and date.
-- **Upload paths:** move the avatar route from FastAPI `File()` to the bounded multipart reader; move skill archive inspection into `parse_worker`; transcribe and moderate voice samples if the owner accepts the provider cost; a runtime key for the 10 MiB scene upload cap.
-- **Brand preview:** `POST /v1/brand-profiles/{id}/preview` with render-queue stills of the intro and end card per aspect.
-- **Scene media:** vision ranking of stock candidates (one call with several thumbnails); count media LLM calls in `ai.job_token_budget`; a dedicated `media.usage.read` permission instead of `jobs.read_all`; confirm libass weight selection in variable fonts and the ffmpeg pipe behaviour for MP4 inputs on the CI test bed.
-- **MCP:** render media requests, claims and the hold state in the MCP Apps views; title `list_videos` by the storyboard title.
-- **Data boundaries:** convert the memory extraction prompt and the router memory block, the last `delimit()` call sites without a per-call boundary, and then make the boundary argument required.
+- **Voice samples:** transcribe and moderate cloned-voice samples if the owner accepts the provider cost.
+- **Render test bed:** confirm libass weight selection in variable fonts and the ffmpeg pipe behaviour for MP4 inputs on the CI test bed once CI runs again.
 - **Disclosure:** the TikTok inbox path (`creator_in_app`) once the provider supports inbox uploads; Facebook post-edit disclosure after a move to Graph API v27.0.
 
 ### MCP and integrations
 
 - **Tasks extension** for `create_video`, `render_custom_video`, `revise_video` and `publish` once the Python SDK and Claude or ChatGPT support it; polling stays the fallback ([ADR 0053](adr/0053-mcp-server-on-the-official-sdk.md)).
-- **`private_key_jwt`** client authentication for Client ID Metadata Document clients, and CIMD in the end-to-end test once a public https fixture is available ([ADR 0052](adr/0052-oauth-authorization-server-for-mcp.md)).
 - **`OAUTH_REQUIRE_RESOURCE_ON_REFRESH=true`** once Claude and ChatGPT are confirmed to send `resource` on refresh.
-- **Per-client scope ceiling:** an admin-set allowed-scope list on `mcp_clients` (ASVS V10.4.11, needs a migration).
 - **Sender-constrained refresh tokens** when the assistants support DPoP (residual risk 10).
-- **Bring your own model:** complete composition documents, user style skills, web search, the sources card and recorded `job_sources` for custom renders ([ADR 0051](adr/0051-bring-your-own-model-render-path.md)).
-- **Publishing over MCP:** generated articles for blog targets in `draft_publication`, and counting a retried target against the daily limit again after the first settlement.
-- **Render progress events** mapped to `motionile://videos/{id}` subscriptions (job events already cover status changes).
-- **Root Playwright security suite for MCP:** token audiences, per-tool scope rejection, redirect mismatch, plain or missing PKCE, code replay, refresh reuse, registration flooding, consent CSRF and canary confidentiality are covered by server unit and integration tests, but `tests/security/api` has no MCP spec yet.
 - **Live MCP evals:** tune the live thresholds of the `mcp` suite from the first nightly run, and move tool sequencing into server instructions and prompts if a connector directory listing is pursued ([`evals.md`](evals.md)).
 - **Light theme for MCP Apps views** only if a directory review requires it, through a new ADR ([ADR 0054](adr/0054-mcp-apps-ui-resources.md)).
 
@@ -249,24 +317,11 @@ Documented follow-ups that are not scheduled in a phase yet. Each links to the d
 
 From [`security/asvs.md`](security/asvs.md) and the residual risks of [`security/threat-model.md`](security/threat-model.md) section 5:
 
-- **Multi-factor authentication** (V6.3.3, gap; residual risk 1): optional TOTP or passkeys for every user, required for admin roles, recovery codes hashed with argon2id, never bypassed by a reset.
-- **Recent re-authentication** (V7.5.1, V7.5.2; residual risk 6): a password or OTP to the current primary contact within 10 minutes before contact and sign-in method changes and "revoke all sessions".
-- **Cookie names** (V3.3.1): rename `mo_csrf` and `mo_auth` to `__Secure-` names in one release, accepting both for one access-token lifetime.
 - **Public-page CSP** (V3.4.3; residual risk 9): move public pages to hashes when Next.js can hash its inline flight scripts for static output ([ADR 0058](adr/0058-content-security-policy-revisited.md)).
 - **HTTP on the API and MCP hosts** (V4.1.2): answer plain HTTP with an error instead of a redirect once ACME HTTP-01 is confirmed unnecessary.
-- **Local common-password list** (V6.2.4, V6.2.12): the 10,000 most common passwords as the fallback when HIBP is unavailable.
-- **Phone authentication note** (V6.6.1): a short note on the phone option in settings and the help copy.
 - **Session lifetime** (V7.1.1): the owner decides between the current 60-day absolute lifetime and 30 days.
-- **Sign out everyone** (V7.4.5): a runbook step and an audited admin script that rotates `AUTH_JWT_KEYS` and revokes every family.
-- **Field-level access rules** (V8.1.2): a field-visibility section in `docs/context.md`.
 - **Key management policy** (V11.1.1): the owner adopts rotation periods for `ENCRYPTION_KEYS` and `AUTH_JWT_KEYS`.
 - **Media signing** (V11.2.3): presigned S3 URLs or CloudFront's newer signing options if AWS adds them.
 - **SNS signatures** (V11.4.1; residual risk 14): refuse SNS signature version 1 once staging shows version 2 on confirmations. The certificate is trusted through the HTTPS fetch from the regional SNS host without chain validation, as recorded in [ADR 0055](adr/0055-email-suppression-through-ses-notifications.md).
-- **Postgres TLS** (V12.3.2): `sslmode=verify-full` with the RDS or Neon CA bundle.
-- **Database roles** (V13.2.2): a migration owner role separate from a DML-only runtime role.
-- **SBOM** (V15.1.2): a CycloneDX SBOM per image from Trivy, attached to each release.
-- **Prototype pollution** (V15.3.6): an ESLint rule against `__proto__` and computed-key assignment from untrusted input.
-- **Logging inventory** (V16.1.1): one table of events, fields, destinations, retention and access in `docs/infrastructure.md`.
-- **Authorization failure events** (V16.3.2, V16.3.3): log `authz.denied` with the user, permission or scope and route in `RequirePermission` and the MCP scope checks.
 
 Accepted residual risks that need no work unless circumstances change: prompt injection steering an assistant to spend or publish (bounded by `maxCredits`, daily limits and confirmations), consent phishing with look-alike clients (warnings, the verified list and admin blocks), a Chromium zero-day in the render sandbox (current images, no secrets in the render worker), up to 60 seconds of MCP access after a suspension, and the global LLM spend cap being off until the owner sets it at launch.

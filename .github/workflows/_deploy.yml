@@ -125,6 +125,7 @@ jobs:
           name: release-sbom
           path: sbom/
           if-no-files-found: error
+          overwrite: true
           retention-days: 30
 
       - name: Allow this runner on port 22

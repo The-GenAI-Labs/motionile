@@ -37,7 +37,7 @@ jobs:
         run: |
           [[ "$GITHUB_REF" == "refs/heads/prod" ]] || { echo "::error::production deploys only from prod, not $GITHUB_REF"; exit 1; }
 
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false

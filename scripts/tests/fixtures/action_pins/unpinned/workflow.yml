@@ -1,0 +1,6 @@
+jobs:
+  build:
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@main
+      - uses: docker://alpine:3

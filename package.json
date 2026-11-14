@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "lint": "turbo run lint && pnpm run lint:root && pnpm run lint:scripts && pnpm run check:comments && pnpm run check:boundaries && pnpm run vendor:check",
+    "lint": "turbo run lint && pnpm run lint:root && pnpm run lint:scripts && pnpm run check:comments && pnpm run check:boundaries && pnpm run check:actions && pnpm run vendor:check",
     "vendor:check": "pnpm --filter @motionile/runtime-vendor run check",
     "lint:root": "eslint \"*.mjs\" --max-warnings=0",
     "lint:scripts": "uv run --project apps/server ruff check scripts && uv run --project apps/server ruff format --check scripts",
@@ -23,6 +23,7 @@
     "format:check": "prettier --check .",
     "check:comments": "uv run --project apps/server python scripts/check_no_comments.py",
     "check:boundaries": "uv run --project apps/server python scripts/check_module_boundaries.py && pnpm --filter @motionile/server run lint:imports",
+    "check:actions": "uv run --project apps/server python scripts/check_action_pins.py",
     "contract:generate": "bash scripts/generate-api-contract.sh",
     "contract:check": "bash scripts/generate-api-contract.sh --check",
     "evals": "pnpm --filter @motionile/server run evals",

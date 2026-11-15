@@ -31,8 +31,9 @@ class FixtureTruth:
     logo: bool = False
 
 
+CLEAN: Final = FixtureTruth()
 TRUTH: Final[Mapping[FixtureName, FixtureTruth]] = {
-    "clean": FixtureTruth(),
+    "clean": CLEAN,
     "text": FixtureTruth(text=True),
     "face": FixtureTruth(person=True, face=True),
     "person": FixtureTruth(person=True),

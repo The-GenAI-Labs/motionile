@@ -5882,6 +5882,157 @@
         "title": "BrandPalette",
         "type": "object"
       },
+      "BrandPreviewAspect": {
+        "enum": [
+          "16:9",
+          "9:16",
+          "1:1"
+        ],
+        "type": "string"
+      },
+      "BrandPreviewScene": {
+        "enum": [
+          "intro",
+          "endCard"
+        ],
+        "type": "string"
+      },
+      "BrandPreviewStatus": {
+        "enum": [
+          "pending",
+          "ready",
+          "failed"
+        ],
+        "type": "string"
+      },
+      "BrandPreviewStillView": {
+        "properties": {
+          "aspect": {
+            "$ref": "#/components/schemas/BrandPreviewAspect"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "scene": {
+            "$ref": "#/components/schemas/BrandPreviewScene"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scene",
+          "aspect",
+          "url",
+          "width",
+          "height"
+        ],
+        "title": "BrandPreviewStillView",
+        "type": "object"
+      },
+      "BrandPreviewView": {
+        "properties": {
+          "aspects": {
+            "items": {
+              "$ref": "#/components/schemas/BrandPreviewAspect"
+            },
+            "title": "Aspects",
+            "type": "array"
+          },
+          "errorCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errorcode"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiresat"
+          },
+          "finishedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finishedat"
+          },
+          "outdated": {
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "previewId": {
+            "format": "uuid",
+            "title": "Previewid",
+            "type": "string"
+          },
+          "profileId": {
+            "format": "uuid",
+            "title": "Profileid",
+            "type": "string"
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "title": "Requestedat",
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/BrandPreviewScene"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BrandPreviewStatus"
+          },
+          "stills": {
+            "items": {
+              "$ref": "#/components/schemas/BrandPreviewStillView"
+            },
+            "title": "Stills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "previewId",
+          "profileId",
+          "status",
+          "scenes",
+          "aspects",
+          "stills",
+          "errorCode",
+          "outdated",
+          "requestedAt",
+          "finishedAt",
+          "expiresAt"
+        ],
+        "title": "BrandPreviewView",
+        "type": "object"
+      },
       "BrandProfileCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -48639,6 +48790,210 @@
           }
         ],
         "summary": "Propose a WCAG-compliant palette from the profile's logo",
+        "tags": [
+          "brand"
+        ]
+      }
+    },
+    "/v1/brand-profiles/{profile_id}/preview": {
+      "get": {
+        "operationId": "brand_get_brand_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandPreviewView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Get the latest preview of a brand profile with short-lived links to its stills",
+        "tags": [
+          "brand"
+        ]
+      },
+      "post": {
+        "operationId": "brand_request_brand_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandPreviewView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Render free stills of the brand intro and end card for every aspect",
         "tags": [
           "brand"
         ]

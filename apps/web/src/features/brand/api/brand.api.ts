@@ -6,6 +6,7 @@ import type {
   BrandProfileUpdateInput,
   PronunciationPreviewInput,
 } from "@/features/brand/types/brand.types";
+import { ApiError } from "@/lib/api/api-error";
 import { apiClient } from "@/lib/api/client";
 
 export const BRAND_PROFILES_PAGE_SIZE = 20;
@@ -105,6 +106,31 @@ export const previewBrandPronunciation = async (input: PronunciationPreviewInput
       )
     ).data,
   );
+
+export const BRAND_PREVIEW_NOT_FOUND = "brand_preview_not_found";
+
+export const requestBrandPreview = async (profileId: string) =>
+  contract.zBrandRequestBrandPreviewResponse.parse(
+    (
+      await apiClient.post<unknown>(`${profilePath(profileId)}/preview`, undefined, {
+        authenticated: true,
+      })
+    ).data,
+  );
+
+export const getBrandPreview = async (profileId: string) => {
+  try {
+    return contract.zBrandGetBrandPreviewResponse.parse(
+      (await apiClient.get<unknown>(`${profilePath(profileId)}/preview`, { authenticated: true }))
+        .data,
+    );
+  } catch (error) {
+    if (ApiError.from(error).code === BRAND_PREVIEW_NOT_FOUND) {
+      return null;
+    }
+    throw error;
+  }
+};
 
 export const listBrandFonts = async () =>
   contract.zBrandListBrandFontsResponse.parse(

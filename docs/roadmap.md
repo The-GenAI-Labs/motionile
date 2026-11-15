@@ -237,14 +237,14 @@ Where each criterion is verified is listed in section 14 of [`context.md`](conte
 
 ## Phase 17 — Brand preview and scene media follow-ups
 
-**Status:** planned.
+**Status:** complete in code.
 
 **Scope:** `POST /v1/brand-profiles/{id}/preview` renders stills of the intro and end card for each aspect on the `render` queue, and the brand editor shows them. Media LLM calls count toward `ai.job_token_budget`. Stock candidates are ranked with one vision call over several thumbnails. The MCP Apps views show media requests, claims and the hold state, and `list_videos` titles each video by its storyboard title.
 
 **Done when:**
 
-- The preview endpoint is rate limited, owner-scoped, free and tested, and the editor displays the stills.
-- Token budget and ranking changes are covered by unit tests and the `media` eval suite; the MCP cassettes are re-recorded; `pnpm verify` passes.
+- The preview endpoint is rate limited, owner-scoped, free and tested, and the editor displays the stills. Done: `POST` and `GET /v1/brand-profiles/{id}/preview` (`brand.render_preview`, 10 per hour per user and 60 per hour globally, one pending preview per user, queued below paid renders), the `brand.render_preview` task on the `render` queue, stills under `work/brand-previews/`, unit and router tests, and the "Rendered stills" panel with its tests.
+- Token budget and ranking changes are covered by unit tests and the `media` eval suite; the MCP cassettes are re-recorded; `pnpm verify` passes. Done: `MediaLlmLedger.tokens_used` sums the job's usage rows, `media.rank` ranks stock thumbnails in one vision call (`test_ranking.py`, eval case `stock-rank-clean-01` and the `ranked_clean_first` metric), the `media` and `mcp` cassettes are re-recorded from the scripted fake, and the checks pass locally; the integration tests and `next build` wait on CI.
 
 ## Phase 18 — MCP and integrations hardening
 

@@ -648,6 +648,7 @@ class RenderSettings(GroupSettings):
     frame_timeout_seconds: int = Field(default=10, ge=1, le=120)
     stage_timeout_seconds: int = Field(default=1_800, ge=60, le=14_400)
     stall_seconds: int = Field(default=900, ge=60, le=86_400)
+    preview_max_wait_seconds: int = Field(default=3_600, ge=300, le=86_400)
     min_free_disk_mb: int = Field(default=2_048, ge=0, le=1_048_576)
     browser_memory_mb: int = Field(default=768, ge=128, le=16_384)
     work_directory: OptionalPath = None

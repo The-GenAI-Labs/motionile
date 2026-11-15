@@ -766,7 +766,7 @@ def test_the_environment_example_lists_every_new_variable_with_the_default_value
     assert settings.openai == OpenAISettings()
     assert settings.media.model_dump() == MediaSettings().model_dump()
     assert settings.voices == VoicesSettings()
-    assert len(values) == 56
+    assert len(values) == 57
 
 
 def test_every_new_setting_is_listed_in_the_environment_example() -> None:

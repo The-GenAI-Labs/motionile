@@ -1,6 +1,6 @@
 import hashlib
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -11,6 +11,7 @@ from uuid import UUID
 import structlog
 from pydantic import SecretStr, ValidationError
 from redis.exceptions import RedisError
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.config import AppEnv, Settings
@@ -42,9 +43,11 @@ from motionile.engine.media.ports import (
     LikenessRequest,
     MediaItem,
     QueryWriter,
+    StockRanker,
     StoredMedia,
 )
 from motionile.engine.media.queries import LlmQueryWriter
+from motionile.engine.media.ranking import FakeStockRanker, LlmStockRanker
 from motionile.engine.media.resolve import MediaDependencies, MediaResolver, ResolverConfig
 from motionile.engine.media.screening import FakeImageScreener, LlmImageScreener
 from motionile.engine.media.stock.base import StockProvider
@@ -58,7 +61,7 @@ from motionile.engine.media.variants import Still, inspect_image
 from motionile.engine.provenance.manifest import DigitalSourceType
 from motionile.engine.provenance.xmp import ImageFormat, XmpError, write_digital_source_type
 from motionile.engine.safety import SubjectType, TextSubject
-from motionile.modules.credits import UsageEntry, record_usage
+from motionile.modules.credits import UsageEntry, UsageRecord, record_usage
 from motionile.modules.media.assets import AssetService, AssetSpec
 from motionile.modules.media.builders import assets_for
 from motionile.modules.media.domain import AssetKind
@@ -182,9 +185,20 @@ class RecordedMediaUsage:
             emit_media_spend(self._kind, provider=usage.provider, cost_micros=usage.cost_micros_usd)
 
 
+type TokenCounter = Callable[[AsyncSession, UUID], Awaitable[int]]
+
+
+async def job_tokens_used(session: AsyncSession, job_id: UUID) -> int:
+    statement = select(func.coalesce(func.sum(UsageRecord.input_tokens + UsageRecord.output_tokens), 0)).where(
+        UsageRecord.job_id == job_id
+    )
+    return int(await session.scalar(statement) or 0)
+
+
 class MediaLlmLedger:
-    def __init__(self, transaction: Transaction) -> None:
+    def __init__(self, transaction: Transaction, used: TokenCounter = job_tokens_used) -> None:
         self._transaction = transaction
+        self._used = used
 
     async def record(self, context: CallContext, task: LlmTask, usage: LlmUsage) -> None:
         del task
@@ -203,8 +217,8 @@ class MediaLlmLedger:
             await record_usage(session, entry)
 
     async def tokens_used(self, job_id: UUID) -> int:
-        del job_id
-        return 0
+        async with self._transaction() as session:
+            return await self._used(session, job_id)
 
 
 class RedisStockCache:
@@ -646,6 +660,7 @@ class ResolverParts:
     likeness_model: LikenessModel
     queries: QueryWriter | None
     clips: FfmpegClipExtractor
+    ranker: StockRanker
 
 
 def resolver_parts(resources: Resources) -> ResolverParts:
@@ -666,6 +681,7 @@ def resolver_parts(resources: Resources) -> ResolverParts:
                 likeness_model=AllowingLikenessModel(),
                 queries=None,
                 clips=clips,
+                ranker=FakeStockRanker(),
             )
         llm = media_llm_for(resources)
         prompts = media_prompts_for(resources)
@@ -677,6 +693,7 @@ def resolver_parts(resources: Resources) -> ResolverParts:
             likeness_model=LlmLikenessModel(llm, prompts),
             queries=LlmQueryWriter(llm, prompts),
             clips=clips,
+            ranker=LlmStockRanker(llm, prompts),
         )
 
     return resources.shared_instance(RESOLVER_KEY, build)
@@ -701,6 +718,7 @@ def media_resolver_for(
         stock=parts.stock,
         clips=parts.clips,
         queries=parts.queries,
+        ranker=parts.ranker,
     )
     config = ResolverConfig(switches=switches, stage=MEDIA_STAGE, max_clip_ms=max_clip_seconds * 1000)
     return MediaResolver(dependencies, config)

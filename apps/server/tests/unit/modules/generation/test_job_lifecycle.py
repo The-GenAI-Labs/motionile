@@ -277,6 +277,21 @@ async def test_jobs_are_listed_newest_first_with_filters_and_cursors(harness: Ha
     assert isinstance(first.next_cursor, Cursor)
 
 
+async def test_storyboard_titles_use_the_latest_version_of_owned_jobs_only(harness: Harness) -> None:
+    titled = harness.world.add_job(harness.user_id, status="completed")
+    untitled = harness.world.add_job(harness.user_id, status="queued")
+    foreign = harness.world.add_job(harness.other_id, status="completed")
+    harness.world.add_storyboard(titled, {"title": "First draft"}, version=1)
+    harness.world.add_storyboard(titled, {"title": "How tides work"}, version=2)
+    harness.world.add_storyboard(foreign, {"title": "Not yours"})
+
+    titles = await harness.service.storyboard_titles(
+        harness.session, harness.user_id, [titled.id, untitled.id, foreign.id]
+    )
+
+    assert titles == {titled.id: "How tides work"}
+
+
 async def test_the_topic_filter_matches_only_that_topic(harness: Harness) -> None:
     topic_id = new_id()
     wanted = harness.world.add_job(harness.user_id, source="catalog", topic_id=topic_id)

@@ -85,12 +85,6 @@ export function PublicFooter() {
           </address>
         </div>
       </div>
-      <p
-        aria-hidden="true"
-        className="scroll-drift relative -mb-[0.16em] bg-gradient-to-b from-cobalt-bright to-cobalt-deep/20 bg-clip-text text-center text-[clamp(4rem,23.5vw,26rem)] leading-[0.82] font-semibold tracking-[-0.06em] text-transparent select-none [--drift-from:6rem] [--drift-to:-6rem]"
-      >
-        {siteConfig.name}
-      </p>
     </footer>
   );
 }

@@ -1,102 +1,74 @@
-import { ArrowRightIcon, PlayIcon } from "lucide-react";
+import { ArrowRightIcon, ArrowUpIcon, PlayIcon } from "lucide-react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button-variants";
-import { galleryVideos } from "@/config/gallery";
 import { publicAuthLinks } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
-import { HoverVideo } from "@/features/marketing/components/hover-video";
-import { Serif } from "@/features/marketing/components/landing-heading";
-import { StudioPreview } from "@/features/marketing/components/studio-preview";
+import { RecutFrame } from "@/features/marketing/components/recut-frame";
 
 const highlights = ["Narrated", "Animated", "16:9, 9:16 and 1:1", "Publish everywhere"] as const;
 
-const floatingRenditions = [
-  {
-    video: galleryVideos[2],
-    aspect: "9:16",
-    frame: "top-36 right-[4%] aspect-[9/16] w-48 rotate-[7deg] 2xl:w-56",
-    drift: "[--drift-from:2rem] [--drift-to:-9rem]",
-  },
-  {
-    video: galleryVideos[7],
-    aspect: "1:1",
-    frame: "top-[23rem] right-[21%] aspect-square w-40 -rotate-[8deg] 2xl:w-44",
-    drift: "[--drift-from:5rem] [--drift-to:-4rem]",
-  },
-] as const;
-
 export function LandingHero() {
   return (
-    <section aria-labelledby="hero-title" className="relative -mt-16 px-2 pt-2 sm:px-3 sm:pt-3">
-      <div className="panel-cobalt grain overflow-hidden rounded-[2rem] px-5 pt-28 pb-48 sm:rounded-[2.75rem] sm:px-10 sm:pt-36 sm:pb-64 lg:pb-80">
-        <div aria-hidden="true" className="absolute inset-0 hidden xl:block">
-          {floatingRenditions.map((rendition) => (
-            <div
-              key={rendition.aspect}
-              className={`scroll-drift absolute ${rendition.frame} ${rendition.drift}`}
-            >
-              <HoverVideo
-                src={rendition.video.video}
-                poster={rendition.video.poster}
-                playInView
-                className="relative size-full overflow-hidden rounded-3xl border border-foreground/25 bg-ink shadow-2xl shadow-cobalt-deep"
-                videoClassName="size-full object-cover"
+    <section
+      id="intro"
+      aria-labelledby="hero-title"
+      className="chapter-1 panel-cobalt grain -mt-16 flex min-h-svh flex-col overflow-hidden pt-16"
+    >
+      <div className="mx-auto grid w-full max-w-7xl flex-1 items-center gap-12 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-16 lg:py-16">
+        <div className="@container flex flex-col gap-8">
+          <h1 id="hero-title" className="type-poster text-[14.2cqw] whitespace-nowrap">
+            <span className="block">Create stunning</span>{" "}
+            <span className="block">explainer videos</span>{" "}
+            <span className="mt-[0.12em] flex items-center justify-between gap-[0.2em] rounded-full border-2 border-foreground/70 py-[0.07em] pr-[0.09em] pl-[0.28em]">
+              <span className="type-wide flex items-center text-[0.5em] leading-none font-medium tracking-[-0.03em] normal-case">
+                from one question
+                <span
+                  aria-hidden="true"
+                  className="auth-caret ml-[0.12em] inline-block h-[1.1em] w-[0.07em] bg-brand"
+                />
+              </span>
+              <span
+                aria-hidden="true"
+                className="grid size-[0.62em] shrink-0 place-items-center rounded-full bg-brand text-brand-foreground"
               >
-                <span className="absolute top-3 left-3 rounded-full bg-ink/70 px-2.5 py-1 font-mono text-[0.6875rem] backdrop-blur">
-                  {rendition.aspect}
-                </span>
-              </HoverVideo>
-            </div>
-          ))}
-        </div>
-        <div className="relative mx-auto w-full max-w-7xl">
-          <h1
-            id="hero-title"
-            className="max-w-5xl text-[clamp(2.75rem,7.4vw,6.75rem)] leading-[0.96] font-medium tracking-[-0.05em] text-balance"
-          >
-            <span className="block">Create stunning explainer videos</span>{" "}
-            <span className="block pb-[0.08em]">
-              <Serif>from one question</Serif>
+                <ArrowUpIcon className="size-[0.3em]" strokeWidth={3} />
+              </span>
             </span>
           </h1>
-          <div className="mt-8 flex max-w-2xl flex-col gap-8 sm:mt-10">
-            <p className="text-lg text-pretty text-foreground/85 sm:text-xl">
-              {siteConfig.tagline} {siteConfig.name} plans the storyboard, records the narration,
-              animates every scene and renders it for every channel.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                href={publicAuthLinks.getStarted.href}
-                prefetch={false}
-                className={buttonVariants({ size: "pill-lg" })}
-              >
-                Start creating
-                <ArrowRightIcon aria-hidden="true" />
-              </Link>
-              <Link
-                href="/explore"
-                className={buttonVariants({ variant: "glass", size: "pill-lg" })}
-              >
-                <PlayIcon aria-hidden="true" />
-                Explore the gallery
-              </Link>
-            </div>
-            <ul aria-label="Every video is" className="flex flex-wrap gap-2 text-sm">
-              {highlights.map((highlight) => (
-                <li
-                  key={highlight}
-                  className="rounded-full border border-foreground/20 bg-ink/30 px-3.5 py-1.5 backdrop-blur"
-                >
-                  {highlight}
-                </li>
-              ))}
-            </ul>
+          <p className="max-w-2xl text-lg text-pretty text-foreground/85 sm:text-xl">
+            {siteConfig.tagline} {siteConfig.name} plans the storyboard, records the narration,
+            animates every scene and renders it for every channel.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href={publicAuthLinks.getStarted.href}
+              prefetch={false}
+              className={buttonVariants({ size: "pill-lg" })}
+            >
+              Start creating
+              <ArrowRightIcon aria-hidden="true" />
+            </Link>
+            <Link href="/explore" className={buttonVariants({ variant: "glass", size: "pill-lg" })}>
+              <PlayIcon aria-hidden="true" />
+              Explore the gallery
+            </Link>
           </div>
+          <ul
+            aria-label="Every video is"
+            className="grid grid-cols-2 border-t border-foreground/20 sm:grid-cols-4"
+          >
+            {highlights.map((highlight) => (
+              <li key={highlight} className="type-wide flex items-center gap-2.5 pt-4 pr-3 text-xs">
+                <span aria-hidden="true" className="size-1.5 shrink-0 bg-brand" />
+                {highlight}
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
-      <div className="relative mx-auto -mt-36 w-full max-w-6xl px-2 sm:-mt-52 sm:px-6 lg:-mt-64">
-        <StudioPreview />
+        <div className="flex justify-center lg:justify-end">
+          <RecutFrame />
+        </div>
       </div>
     </section>
   );

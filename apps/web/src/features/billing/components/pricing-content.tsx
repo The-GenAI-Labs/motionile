@@ -7,7 +7,7 @@ import { siteConfig } from "@/config/site";
 import { PricingPacks } from "@/features/billing/components/pricing-packs";
 import { PricingPlans } from "@/features/billing/components/pricing-plans";
 import type { Products } from "@/features/billing/types/billing.types";
-import { ChannelMarquee } from "@/features/marketing/components/channel-marquee";
+import { ChannelBoard } from "@/features/marketing/components/channel-board";
 import { Accent, Eyebrow, SectionHeading } from "@/features/marketing/components/section-heading";
 import { buildProductJsonLd, JsonLd } from "@/lib/seo/json-ld";
 
@@ -142,7 +142,7 @@ export function PricingContent({ products }: PricingContentProps) {
         )}
       </div>
       <div className="relative mt-24">
-        <ChannelMarquee title="Every plan publishes to the channels your audience uses" />
+        <ChannelBoard title="Every plan publishes to the channels your audience uses" />
       </div>
       <div className="relative mx-auto mt-24 flex w-full max-w-6xl flex-col gap-24 px-4 sm:px-6">
         <section aria-labelledby="credits-title" className="flex flex-col gap-10">

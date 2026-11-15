@@ -114,6 +114,7 @@ module "network" {
   vpc_cidr                    = var.vpc_cidr
   nat_gateway_enabled         = var.render_on_ecs
   interface_endpoints_enabled = var.private_endpoints
+  dns_query_logging_enabled   = var.render_on_ecs
 }
 
 module "registry" {
@@ -131,7 +132,6 @@ module "storage" {
   enable_cloudfront_reads     = var.enable_cdn
   cloudfront_distribution_arn = module.cdn.distribution_arn
   legal_hold_custodian_arns   = var.legal_hold_custodian_arns
-  enable_load_balancer_logs   = var.edge_load_balancer
 }
 
 module "signing" {
@@ -304,7 +304,8 @@ module "edge" {
   target_instance_id       = module.compute.instance_id
   target_security_group_id = module.compute.security_group_id
   web_acl_arn              = module.waf.regional_web_acl_arn
-  access_log_bucket_name   = module.storage.backup_bucket_name
+  access_log_bucket_name   = module.storage.load_balancer_log_bucket_name
+  access_log_prefix        = module.storage.load_balancer_log_prefix
   deletion_protection      = var.edge_deletion_protection
 }
 
@@ -319,6 +320,7 @@ module "cache" {
   engine                    = var.redis_engine
   node_type                 = var.redis_node_type
   node_count                = var.redis_node_count
+  auth_token_expected       = var.redis_cut_over
 }
 
 module "render_cluster" {

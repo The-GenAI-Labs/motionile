@@ -163,7 +163,7 @@ All alarms notify `motionile-<ENV>-alerts`, which emails `alert_email`. Treat a 
 
 ## edge-5xx
 
-`motionile-<ENV>-edge-5xx` (only with `edge_load_balancer`): the load balancer itself answered at least `edge_5xx_threshold` (10) 5xx responses in each of two 5-minute periods (`HTTPCode_ELB_5XX_Count`, which excludes 5xx from the application). 502 means Caddy closed or reset the connection, 503 means no healthy target, 504 means the target did not answer within the idle timeout (300 seconds). Check [edge-unhealthy-targets](#edge-unhealthy-targets) first; then the access logs under `alb/AWSLogs/` in the backup bucket give `elb_status_code`, `target_status_code` and `error_reason` per request. Long-lived MCP or event streams that end with 504 need heartbeats more often than the idle timeout.
+`motionile-<ENV>-edge-5xx` (only with `edge_load_balancer`): the load balancer itself answered at least `edge_5xx_threshold` (10) 5xx responses in each of two 5-minute periods (`HTTPCode_ELB_5XX_Count`, which excludes 5xx from the application). 502 means Caddy closed or reset the connection, 503 means no healthy target, 504 means the target did not answer within the idle timeout (300 seconds). Check [edge-unhealthy-targets](#edge-unhealthy-targets) first; then the access logs under `alb/AWSLogs/` in the load balancer log bucket (`tofu output -raw load_balancer_log_bucket_name`) give `elb_status_code`, `target_status_code` and `error_reason` per request. Long-lived MCP or event streams that end with 504 need heartbeats more often than the idle timeout.
 
 ## cache-memory-high
 

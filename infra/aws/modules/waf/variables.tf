@@ -38,9 +38,17 @@ variable "regional_rate_limit_per_5_minutes" {
 }
 
 variable "regional_rate_limit_exempt_cidrs" {
-  description = "IPv4 CIDR blocks the per-IP limit of the load balancer does not count, such as the web app's server egress or an assistant's published egress ranges; the application limits still apply."
+  description = "IPv4 CIDR blocks, /16 or narrower, that the per-IP limit of the load balancer does not count, such as the web app's server egress or an assistant's published egress ranges; the application limits still apply. List only ranges the operator controls or that a provider publishes for its own egress, because every address in them can send unlimited requests to the WAF."
   type        = list(string)
   default     = []
+
+  validation {
+    condition = alltrue([
+      for cidr in var.regional_rate_limit_exempt_cidrs :
+      can(cidrnetmask(cidr)) && try(tonumber(split("/", cidr)[1]) >= 16, false)
+    ])
+    error_message = "regional_rate_limit_exempt_cidrs must hold valid IPv4 CIDR blocks of prefix /16 or narrower; 0.0.0.0/0, IPv6 ranges and wide blocks are refused."
+  }
 }
 
 variable "regional_common_rule_count_overrides" {

@@ -73,7 +73,7 @@ variable "web_acl_arn" {
 }
 
 variable "access_log_bucket_name" {
-  description = "Bucket that receives access logs; its policy must allow Elastic Load Balancing log delivery under access_log_prefix."
+  description = "Dedicated private bucket that receives access logs; its policy must allow Elastic Load Balancing log delivery under access_log_prefix and nothing else may read it."
   type        = string
 }
 
@@ -86,7 +86,12 @@ variable "access_log_prefix" {
 variable "ssl_policy" {
   description = "TLS security policy of the HTTPS listener."
   type        = string
-  default     = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  default     = "ELBSecurityPolicy-TLS13-1-2-Res-2021-06"
+
+  validation {
+    condition     = startswith(var.ssl_policy, "ELBSecurityPolicy-TLS13-")
+    error_message = "ssl_policy must be an ELBSecurityPolicy-TLS13-* policy that allows only TLS 1.3 and TLS 1.2."
+  }
 }
 
 variable "idle_timeout_seconds" {

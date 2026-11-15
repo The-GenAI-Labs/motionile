@@ -80,3 +80,9 @@ variable "maintenance_window_utc" {
   type        = string
   default     = "sun:21:30-sun:22:30"
 }
+
+variable "auth_token_expected" {
+  description = "Every process points at the cache (redis_cut_over), so plans warn while the replication group has no AUTH token."
+  type        = bool
+  default     = false
+}

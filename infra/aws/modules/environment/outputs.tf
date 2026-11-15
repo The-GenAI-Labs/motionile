@@ -181,3 +181,13 @@ output "nat_public_ip" {
   description = "Public IP the render tasks reach providers from, to allowlist at the database provider; null while render_on_ecs is false."
   value       = module.network.nat_public_ip
 }
+
+output "dns_query_log_group_name" {
+  description = "CloudWatch log group of the VPC's DNS queries, null while render_on_ecs is false."
+  value       = module.network.dns_query_log_group_name
+}
+
+output "load_balancer_log_bucket_name" {
+  description = "Private bucket of the load balancer access logs."
+  value       = module.storage.load_balancer_log_bucket_name
+}

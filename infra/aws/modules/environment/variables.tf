@@ -384,9 +384,17 @@ variable "edge_rate_limit_per_5_minutes" {
 }
 
 variable "edge_rate_limit_exempt_cidrs" {
-  description = "IPv4 CIDR blocks the load balancer's per-IP limit does not count, such as the web app's server-side egress; the application limits still apply."
+  description = "IPv4 CIDR blocks, /16 or narrower, that the load balancer's per-IP limit does not count, such as the web app's server-side egress; only operator-controlled or provider-published egress ranges, because every address in them is unlimited at the WAF. The application limits still apply."
   type        = list(string)
   default     = []
+
+  validation {
+    condition = alltrue([
+      for cidr in var.edge_rate_limit_exempt_cidrs :
+      can(cidrnetmask(cidr)) && try(tonumber(split("/", cidr)[1]) >= 16, false)
+    ])
+    error_message = "edge_rate_limit_exempt_cidrs must hold valid IPv4 CIDR blocks of prefix /16 or narrower; 0.0.0.0/0, IPv6 ranges and wide blocks are refused."
+  }
 }
 
 variable "edge_deletion_protection" {

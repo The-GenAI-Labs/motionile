@@ -38,16 +38,21 @@ variable "work_retention_days" {
   default     = 7
 }
 
-variable "enable_load_balancer_logs" {
-  description = "Let Elastic Load Balancing write access logs of the API and MCP load balancer under load_balancer_log_prefix in the backup bucket."
-  type        = bool
-  default     = false
-}
-
 variable "load_balancer_log_prefix" {
-  description = "Key prefix of the load balancer access logs in the backup bucket."
+  description = "Key prefix of the load balancer access logs in the load balancer log bucket; the only prefix Elastic Load Balancing may write."
   type        = string
   default     = "alb"
+}
+
+variable "load_balancer_log_retention_days" {
+  description = "Days to keep load balancer access logs, which contain OAuth callback URLs with single-use codes (docs/db/retention.md)."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.load_balancer_log_retention_days >= 1 && var.load_balancer_log_retention_days <= 30
+    error_message = "load_balancer_log_retention_days must be between 1 and 30."
+  }
 }
 
 variable "legal_hold_custodian_arns" {

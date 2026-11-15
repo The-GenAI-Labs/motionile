@@ -309,10 +309,16 @@ class RedisSettings(GroupSettings):
     def uses_tls(self) -> bool:
         return self.url.startswith("rediss://")
 
+    @property
+    def url_has_password(self) -> bool:
+        return bool(urlsplit(self.url).password)
+
     def tls_problems(self) -> list[str]:
         problems: list[str] = []
         if self.require_tls and not self.uses_tls:
             problems.append("REDIS_REQUIRE_TLS refuses a plain redis:// REDIS_URL; use rediss://")
+        if self.require_tls and self.auth_token is None and not self.url_has_password:
+            problems.append("REDIS_REQUIRE_TLS needs REDIS_AUTH_TOKEN or a password in REDIS_URL")
         if self.ca_cert_path is not None and not self.uses_tls:
             problems.append("REDIS_CA_CERT_PATH needs a rediss:// REDIS_URL")
         if self.ca_cert_path is not None and not self.ca_cert_path.is_file():

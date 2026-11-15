@@ -157,3 +157,13 @@ output "nat_public_ip" {
   description = "Public IP of the NAT gateway the render tasks use."
   value       = module.environment.nat_public_ip
 }
+
+output "dns_query_log_group_name" {
+  description = "CloudWatch log group of the VPC's DNS queries."
+  value       = module.environment.dns_query_log_group_name
+}
+
+output "load_balancer_log_bucket_name" {
+  description = "Private bucket of the load balancer access logs."
+  value       = module.environment.load_balancer_log_bucket_name
+}

@@ -16,12 +16,13 @@ misconfigurations:
       Buckets use SSE-S3 by design: no secrets are stored in state, media is served through CloudFront
       origin access control, and SSE-KMS would add a per-request KMS cost and key policy coupling with
       CloudFront without changing who can read the objects, which bucket policies already restrict. The
-      backup bucket also receives load balancer access logs, which Elastic Load Balancing writes only to
-      SSE-S3 buckets.
+      dedicated load balancer log bucket must use SSE-S3 because Elastic Load Balancing writes access logs
+      only to SSE-S3 buckets.
   - id: AWS-0053
     paths:
       - "**/aws/modules/edge/main.tf"
     statement: >-
       The load balancer is the public entry point of the API and MCP hosts by design. It listens only on
-      80 (redirect to HTTPS) and 443 with a TLS 1.3 policy, drops invalid headers, is protected by the
-      REGIONAL web ACL and forwards only to the Caddy listeners of the application instance.
+      80 (redirect to HTTPS) and 443 with ELBSecurityPolicy-TLS13-1-2-Res-2021-06, which allows TLS 1.3
+      and TLS 1.2 with forward-secret ECDHE AES-GCM ciphers only, drops invalid headers, is protected by
+      the REGIONAL web ACL and forwards only to the Caddy listeners of the application instance.

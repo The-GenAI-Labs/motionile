@@ -81,3 +81,14 @@ resource "aws_elasticache_replication_group" "this" {
     ignore_changes = [auth_token, auth_token_update_strategy]
   }
 }
+
+check "auth_token_enabled_after_cut_over" {
+  data "aws_elasticache_replication_group" "current" {
+    replication_group_id = local.replication_group
+  }
+
+  assert {
+    condition     = !var.auth_token_expected || data.aws_elasticache_replication_group.current.auth_token_enabled
+    error_message = "Every process uses ${local.replication_group}, but it does not require an AUTH token yet: run infra/scripts/set-redis-auth-token.sh with rotate and then set (docs/runbooks/scale-out.md, Managed Redis)."
+  }
+}

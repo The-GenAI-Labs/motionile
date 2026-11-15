@@ -56,6 +56,12 @@ DOCKER_STUB = """#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$STUB_LOG"
 images=$(cat "$MOTIONILE_ROOT/state/images.env" 2>/dev/null || true)
 case "$*" in
+  *" run --rm --no-deps -T migrate python -m motionile.scripts.copy_redis_state "*)
+    cat > "$STUB_DIR/copy-stdin"
+    echo "auth.revoked: copied=2 present=1 expired=0 without_ttl=0 unsupported=0"
+    echo "unexpected output line"
+    [[ -n "${FAIL_COPY:-}" ]] && exit 1
+    ;;
   *"motionile.scripts.seed_skills"*)
     [[ -n "${FAIL_SEED_SKILLS:-}" ]] && exit 1
     ;;
@@ -80,6 +86,9 @@ case "$*" in
     ;;
   *" exec -T api python"*)
     if [[ -n "${FAIL_READY_TAG:-}" && "$images" == *":${FAIL_READY_TAG}'"* ]]; then exit 1; fi
+    ;;
+  "login "*)
+    cat >/dev/null
     ;;
   "pull"*)
     if [[ -n "${FAIL_PULL_TAG:-}" && "$*" == *":${FAIL_PULL_TAG}"* ]]; then exit 1; fi
@@ -110,11 +119,16 @@ class Server:
         (self.stub_dir / "ssm.json").write_text(json.dumps(payload), encoding="utf-8")
 
     def run(
-        self, script: str, *arguments: str, extra_env: dict[str, str] | None = None
+        self,
+        script: str,
+        *arguments: str,
+        extra_env: dict[str, str] | None = None,
+        stdin_text: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(  # noqa: S603
             [str(self.root / "bundle" / "scripts" / script), *arguments],
             env={**self.env, **(extra_env or {})},
+            input=stdin_text,
             capture_output=True,
             text=True,
             check=False,
@@ -684,3 +698,98 @@ def test_the_edge_caddyfile_listens_only_on_the_load_balancer_ports_and_rewrites
     assert "http://:8080 {" in caddyfile
     assert "http://:8081 {" in caddyfile
     assert "{$API_DOMAIN}" not in caddyfile
+
+
+COPY_TARGET = "rediss://master.motionile-staging-cache.abc123.aps1.cache.amazonaws.com:6379/0"
+COPY_TOKEN = "Cp-" + "q" * 40
+
+
+def write_redis_env_file(server: Server, extra: str = "") -> None:
+    (server.root / ".env").write_text(f"REDIS_PASSWORD='compose-pass'\n{extra}", encoding="utf-8")
+
+
+def test_copy_redis_state_reads_the_token_from_ssm_and_pipes_both_secrets_on_stdin(server: Server) -> None:
+    write_redis_env_file(server)
+
+    result = server.run("copy-redis-state.sh", "--target", COPY_TARGET, extra_env={"STUB_AUTH_TOKEN": COPY_TOKEN})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (server.stub_dir / "copy-stdin").read_text(encoding="utf-8") == f"compose-pass\n{COPY_TOKEN}\n"
+    copy_call = next(call for call in server.log if "motionile.scripts.copy_redis_state" in call)
+    assert copy_call.endswith(
+        f"run --rm --no-deps -T migrate python -m motionile.scripts.copy_redis_state --target-url {COPY_TARGET}"
+    )
+    assert any(
+        call.startswith("ssm get-parameter") and "/motionile/staging/REDIS_AUTH_TOKEN" in call for call in server.log
+    )
+    assert all(COPY_TOKEN not in call and "compose-pass" not in call for call in server.log)
+    assert "auth.revoked: copied=2 present=1 expired=0 without_ttl=0 unsupported=0" in result.stdout
+    assert "unexpected output line" not in result.stdout + result.stderr
+    assert COPY_TOKEN not in result.stdout + result.stderr
+    assert "compose-pass" not in result.stdout + result.stderr
+
+
+def test_copy_redis_state_takes_the_token_from_stdin_and_passes_the_ca_bundle(server: Server) -> None:
+    write_redis_env_file(server, "REDIS_CA_CERT_PATH='/certs/ca.pem'\n")
+
+    result = server.run(
+        "copy-redis-state.sh", "--target", COPY_TARGET, "--token-file", "-", stdin_text=COPY_TOKEN + "\n"
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (server.stub_dir / "copy-stdin").read_text(encoding="utf-8") == f"compose-pass\n{COPY_TOKEN}\n"
+    assert not any(call.startswith("ssm ") for call in server.log)
+    copy_call = next(call for call in server.log if "motionile.scripts.copy_redis_state" in call)
+    assert copy_call.endswith("--ca-file /certs/ca.pem")
+
+
+def test_copy_redis_state_takes_the_token_from_a_file(server: Server, tmp_path: Path) -> None:
+    write_redis_env_file(server)
+    token_file = tmp_path / "token"
+    token_file.write_text(COPY_TOKEN, encoding="utf-8")
+
+    result = server.run("copy-redis-state.sh", "--target", COPY_TARGET, "--token-file", str(token_file))
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (server.stub_dir / "copy-stdin").read_text(encoding="utf-8") == f"compose-pass\n{COPY_TOKEN}\n"
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "redis://master.cache.amazonaws.com:6379/0",
+        f"rediss://:{COPY_TOKEN}@master.cache.amazonaws.com:6379/0",
+        "rediss://master.cache.amazonaws.com/0",
+        "rediss://master.cache.amazonaws.com:6379/0;id",
+    ],
+)
+def test_copy_redis_state_refuses_targets_without_tls_or_with_credentials(server: Server, target: str) -> None:
+    write_redis_env_file(server)
+
+    result = server.run("copy-redis-state.sh", "--target", target, extra_env={"STUB_AUTH_TOKEN": COPY_TOKEN})
+
+    assert result.returncode != 0
+    assert not any("copy_redis_state" in call for call in server.log)
+    assert COPY_TOKEN not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("token", ["", "too-short"])
+def test_copy_redis_state_refuses_an_unusable_token(server: Server, token: str) -> None:
+    write_redis_env_file(server)
+
+    result = server.run("copy-redis-state.sh", "--target", COPY_TARGET, extra_env={"STUB_AUTH_TOKEN": token})
+
+    assert result.returncode != 0
+    assert not any("copy_redis_state" in call for call in server.log)
+
+
+def test_copy_redis_state_fails_when_the_copy_fails_and_still_reports_counts(server: Server) -> None:
+    write_redis_env_file(server)
+
+    result = server.run(
+        "copy-redis-state.sh", "--target", COPY_TARGET, extra_env={"STUB_AUTH_TOKEN": COPY_TOKEN, "FAIL_COPY": "1"}
+    )
+
+    assert result.returncode != 0
+    assert "auth.revoked: copied=2" in result.stdout
+    assert "the copy failed" in result.stderr

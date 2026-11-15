@@ -11,10 +11,23 @@ data "aws_region" "current" {}
 
 data "aws_caller_identity" "current" {}
 
+data "aws_partition" "current" {}
+
 locals {
   zones               = slice(data.aws_availability_zones.available.names, 0, var.availability_zone_count)
   interface_endpoints = var.interface_endpoints_enabled ? toset(var.interface_endpoint_services) : toset([])
   nat_gateway_count   = var.nat_gateway_enabled ? 1 : 0
+  dns_query_log_count = var.dns_query_logging_enabled ? 1 : 0
+  region              = data.aws_region.current.region
+  account_id          = data.aws_caller_identity.current.account_id
+  partition           = data.aws_partition.current.partition
+  aws_managed_read_buckets = [
+    "prod-${local.region}-starport-layer-bucket",
+    "al2023-repos-${local.region}-de612dc2",
+    "amazoncloudwatch-agent-${local.region}",
+    "amazon-ssm-${local.region}",
+    "aws-ssm-${local.region}",
+  ]
 }
 
 resource "aws_vpc" "this" {
@@ -136,11 +149,42 @@ resource "aws_route_table_association" "private" {
   route_table_id = aws_route_table.private.id
 }
 
+data "aws_iam_policy_document" "s3_endpoint" {
+  statement {
+    sid       = "OnlyBucketsOfThisAccount"
+    actions   = ["s3:*"]
+    resources = ["*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceAccount"
+      values   = [local.account_id]
+    }
+  }
+
+  statement {
+    sid       = "ReadAwsManagedBuckets"
+    actions   = ["s3:GetObject"]
+    resources = [for bucket in local.aws_managed_read_buckets : "arn:${local.partition}:s3:::${bucket}/*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+  }
+}
+
 resource "aws_vpc_endpoint" "s3" {
   vpc_id            = aws_vpc.this.id
   service_name      = "com.amazonaws.${data.aws_region.current.region}.s3"
   vpc_endpoint_type = "Gateway"
   route_table_ids   = [aws_route_table.public.id, aws_route_table.private.id]
+  policy            = data.aws_iam_policy_document.s3_endpoint.json
 
   tags = {
     Name = "${var.name}-s3"
@@ -255,4 +299,60 @@ resource "aws_flow_log" "this" {
   log_destination_type = "cloud-watch-logs"
   log_destination      = aws_cloudwatch_log_group.flow_logs.arn
   iam_role_arn         = aws_iam_role.flow_logs.arn
+}
+
+resource "aws_cloudwatch_log_group" "dns_queries" {
+  count = local.dns_query_log_count
+
+  name              = "/${var.name}/dns-queries"
+  retention_in_days = var.dns_query_log_retention_days
+}
+
+data "aws_iam_policy_document" "dns_query_log_delivery" {
+  count = local.dns_query_log_count
+
+  statement {
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.dns_queries[0].arn}:*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["delivery.logs.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+
+    condition {
+      test     = "ArnLike"
+      variable = "aws:SourceArn"
+      values   = ["arn:${local.partition}:logs:${local.region}:${local.account_id}:*"]
+    }
+  }
+}
+
+resource "aws_cloudwatch_log_resource_policy" "dns_queries" {
+  count = local.dns_query_log_count
+
+  policy_name     = "${var.name}-dns-query-log-delivery"
+  policy_document = data.aws_iam_policy_document.dns_query_log_delivery[0].json
+}
+
+resource "aws_route53_resolver_query_log_config" "this" {
+  count = local.dns_query_log_count
+
+  name            = "${var.name}-dns-queries"
+  destination_arn = aws_cloudwatch_log_group.dns_queries[0].arn
+
+  depends_on = [aws_cloudwatch_log_resource_policy.dns_queries]
+}
+
+resource "aws_route53_resolver_query_log_config_association" "this" {
+  count = local.dns_query_log_count
+
+  resolver_query_log_config_id = aws_route53_resolver_query_log_config.this[0].id
+  resource_id                  = aws_vpc.this.id
 }

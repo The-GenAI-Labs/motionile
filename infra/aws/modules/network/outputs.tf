@@ -42,3 +42,8 @@ output "nat_public_ip" {
   description = "Public IP of the NAT gateway that private subnets reach the internet from, null while it is disabled."
   value       = var.nat_gateway_enabled ? aws_eip.nat[0].public_ip : null
 }
+
+output "dns_query_log_group_name" {
+  description = "CloudWatch log group of the Route 53 Resolver query logs, null while DNS query logging is disabled."
+  value       = var.dns_query_logging_enabled ? aws_cloudwatch_log_group.dns_queries[0].name : null
+}

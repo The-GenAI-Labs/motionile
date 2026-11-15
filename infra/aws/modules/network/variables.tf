@@ -42,3 +42,15 @@ variable "flow_log_retention_days" {
   type        = number
   default     = 30
 }
+
+variable "dns_query_logging_enabled" {
+  description = "Log every DNS query that the Route 53 Resolver answers for the VPC (the render hosts and tasks and the application instance) to a CloudWatch log group."
+  type        = bool
+  default     = false
+}
+
+variable "dns_query_log_retention_days" {
+  description = "Retention of the DNS query logs in CloudWatch."
+  type        = number
+  default     = 30
+}

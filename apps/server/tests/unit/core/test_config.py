@@ -136,10 +136,28 @@ def test_require_tls_refuses_a_plain_redis_url_in_deployed_environments() -> Non
     assert settings.deployment_problems() == ["REDIS_REQUIRE_TLS refuses a plain redis:// REDIS_URL; use rediss://"]
 
 
-def test_require_tls_accepts_rediss_in_deployed_environments() -> None:
-    settings = render_worker_settings(redis=RedisSettings(url="rediss://cache.internal:6379/0", require_tls=True))
+def test_require_tls_accepts_rediss_with_an_auth_token_in_deployed_environments() -> None:
+    settings = render_worker_settings(
+        redis=RedisSettings(url="rediss://cache.internal:6379/0", auth_token=SecretStr("a" * 32), require_tls=True)
+    )
 
     assert settings.deployment_problems() == []
+
+
+def test_require_tls_accepts_rediss_with_a_password_in_the_url() -> None:
+    settings = RedisSettings(url="rediss://:secret@cache.internal:6379/0", require_tls=True)
+
+    assert settings.tls_problems() == []
+
+
+def test_require_tls_refuses_rediss_without_an_auth_token_or_password() -> None:
+    settings = render_worker_settings(redis=RedisSettings(url="rediss://cache.internal:6379/0", require_tls=True))
+
+    assert settings.deployment_problems() == ["REDIS_REQUIRE_TLS needs REDIS_AUTH_TOKEN or a password in REDIS_URL"]
+
+
+def test_rediss_without_credentials_stays_allowed_while_tls_is_not_required() -> None:
+    assert RedisSettings(url="rediss://cache.internal:6379/0").tls_problems() == []
 
 
 def test_plain_redis_stays_allowed_while_tls_is_not_required() -> None:

@@ -57,6 +57,18 @@ export const suspendUser = (userId: string) => userAction(userId, "suspend");
 export const unsuspendUser = (userId: string) => userAction(userId, "unsuspend");
 export const restoreUser = (userId: string) => userAction(userId, "restore");
 export const forceSignOutUser = (userId: string) => userAction(userId, "sign-out");
+export const resetUserMfa = async (
+  userId: string,
+  input: z.input<typeof contract.zAdminUsersResetUserMfaBody>,
+) => {
+  const path = contract.zAdminUsersResetUserMfaPath.parse({ userId });
+  await apiClient.post(
+    `/v1/admin/users/${path.userId}/mfa/reset`,
+    contract.zAdminUsersResetUserMfaBody.parse(input),
+    { authenticated: true },
+  );
+  contract.zAdminUsersResetUserMfaResponse.parse(undefined);
+};
 export const assignUserRole = async (userId: string, roleId: string) => {
   await apiClient.post(
     `/v1/admin/users/${userId}/roles`,

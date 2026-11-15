@@ -6,9 +6,10 @@ from fastapi import Depends, Request
 from fastapi.security import APIKeyCookie
 
 from motionile.core.errors import ForbiddenError, UnauthorizedError
-from motionile.core.security.cookies import ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE, TICKET_COOKIE
+from motionile.core.security.cookies import ACCESS_COOKIE, CSRF_COOKIE, MFA_COOKIE, REFRESH_COOKIE, TICKET_COOKIE
 from motionile.core.security.rbac import Principal
 from motionile.modules.audit import context_from_request
+from motionile.modules.auth.mfa_service import MfaService
 from motionile.modules.auth.runtime import AuthRuntime
 from motionile.modules.auth.service import AuthService
 
@@ -19,6 +20,7 @@ RefreshTokenDep = Annotated[
 VerificationTicketDep = Annotated[
     str | None, Depends(APIKeyCookie(name=TICKET_COOKIE, scheme_name="VerificationTicket", auto_error=False))
 ]
+MfaTicketDep = Annotated[str | None, Depends(APIKeyCookie(name=MFA_COOKIE, scheme_name="MfaTicket", auto_error=False))]
 
 CSRF_EXEMPT_PATHS = frozenset(
     {
@@ -31,6 +33,7 @@ CSRF_EXEMPT_PATHS = frozenset(
         "/v1/auth/password/forgot",
         "/v1/auth/password/reset",
         "/v1/auth/refresh",
+        "/v1/auth/mfa/verify",
     }
 )
 
@@ -117,6 +120,13 @@ def get_auth_service(request: Request, runtime: AuthRuntimeDep) -> AuthService:
 
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+
+
+def get_mfa_service(service: AuthServiceDep) -> MfaService:
+    return MfaService(service)
+
+
+MfaServiceDep = Annotated[MfaService, Depends(get_mfa_service)]
 
 
 async def identify_for_rate_limit(request: Request, runtime: AuthRuntimeDep) -> None:

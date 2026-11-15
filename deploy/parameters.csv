@@ -31,8 +31,9 @@ REDIS_URL,infra,no,rediss:// URL of ElastiCache without credentials; present whi
 REDIS_REQUIRE_TLS,infra,no,true while managed_redis is true: the application refuses to start with a plain redis:// REDIS_URL
 RENDER_ON_ECS,infra,no,true while render_on_ecs is true: deploy.sh keeps the Compose worker-render at zero replicas because ECS runs it
 PROXY_CADDYFILE,infra,no,Caddyfile.edge while edge_load_balancer is true: Caddy serves plain HTTP on 8080 and 8081 to the load balancer instead of terminating TLS
-DATABASE_URL,owner,yes,"Pooled PostgreSQL URL used by the application, postgresql://..."
-DATABASE_DIRECT_URL,owner,yes,"Direct PostgreSQL URL used by migrations and workers, postgresql://..."
+DATABASE_URL,owner,yes,"Pooled PostgreSQL URL used by the application, postgresql://...?sslmode=verify-full"
+DATABASE_DIRECT_URL,owner,yes,"Direct PostgreSQL URL used by migrations and workers, postgresql://...?sslmode=verify-full"
+DATABASE_CA_CERT_PATH,owner,no,"Path inside the containers of the CA bundle that signs the Postgres certificate; unset for Neon, the mounted RDS global bundle for RDS"
 REDIS_PASSWORD,owner,yes,Password of the Compose Redis service
 REDIS_AUTH_TOKEN,owner,no,"AUTH token of ElastiCache, 16 to 128 letters, digits and !#$%&()*+,-.:;<=>?[]^_{|}~ without quotes, @ or /; required while managed_redis is true and applied with infra/scripts/set-redis-auth-token.sh"
 REDIS_CA_CERT_PATH,owner,no,Path inside the containers of a PEM bundle that verifies the Redis server certificate; leave unset to use the system trust store that already trusts ElastiCache
@@ -122,6 +123,7 @@ RENDER_READY_TIMEOUT_SECONDS,owner,no,Seconds the sandbox waits for the composit
 RENDER_FRAME_TIMEOUT_SECONDS,owner,no,Seconds the sandbox waits for one frame; defaults to 10
 RENDER_STAGE_TIMEOUT_SECONDS,owner,no,Wall-clock limit per render stage in seconds; defaults to 1800
 RENDER_STALL_SECONDS,owner,no,Seconds without a progress update before a render counts as stalled; defaults to 900
+RENDER_PREVIEW_MAX_WAIT_SECONDS,owner,no,Longest a free brand preview waits behind paid render work before it is dropped; defaults to 3600
 RENDER_MIN_FREE_DISK_MB,owner,no,Free disk space in megabytes required before capture; defaults to 2048
 RENDER_BROWSER_MEMORY_MB,owner,no,JavaScript heap limit of the render browser in megabytes; defaults to 768
 RENDER_WORK_DIRECTORY,owner,no,Parent directory of per-render temporary directories; defaults to the system temporary directory

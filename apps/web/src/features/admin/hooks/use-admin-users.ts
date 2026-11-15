@@ -37,6 +37,13 @@ export const useAdminUserAction = (userId: string) => {
     onSuccess: () => client.invalidateQueries({ queryKey: adminKeys.user(userId) }),
   });
 };
+export const useResetUserMfa = (userId: string) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (reason: string) => adminApi.resetUserMfa(userId, { reason }),
+    onSuccess: () => client.invalidateQueries({ queryKey: adminKeys.user(userId) }),
+  });
+};
 export const useAssignRole = (userId: string) => {
   const client = useQueryClient();
   return useMutation({

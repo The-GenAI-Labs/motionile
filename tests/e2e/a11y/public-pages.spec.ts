@@ -18,7 +18,14 @@ const STATIC_PUBLIC_PAGES = [
   "/legal/data-deletion",
 ];
 
-const AUTH_PAGES = ["/login", "/register", "/verify", "/forgot-password", "/reset-password"];
+const AUTH_PAGES = [
+  "/login",
+  "/login/mfa",
+  "/register",
+  "/verify",
+  "/forgot-password",
+  "/reset-password",
+];
 
 const CATALOG_DEPTHS = { category: 2, subcategory: 3, topic: 4 } as const;
 

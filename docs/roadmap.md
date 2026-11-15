@@ -200,27 +200,29 @@ Where each criterion is verified is listed in section 14 of [`context.md`](conte
 
 ## Phase 14 — Multi-factor authentication
 
-**Status:** planned.
+**Status:** complete in code. The server side is in this phase's pull request; the web settings page, the challenge step, the admin reset and the admin enrolment redirect are in the frontend pull request.
 
 **Scope:** optional TOTP for every user and mandatory TOTP for every user who holds an admin role (ASVS V6.3.3, residual risk 1). Enrolment shows a secret and an `otpauth://` URI, confirms it with a first code and issues ten single-use recovery codes hashed with argon2id. Sign-in with a password, OAuth or an OTP that belongs to an enrolled user ends in an MFA challenge before any session is issued, and a password reset never removes or bypasses the second factor. Admin roles cannot be used until the holder has enrolled. Users can regenerate recovery codes and turn MFA off (when no admin role requires it); admins with `users.manage` can reset a user's MFA with a reason, which is audited and notifies the user. The TOTP secret is encrypted with AES-GCM under `ENCRYPTION_KEYS`; codes are rate limited and a code is accepted at most once per time step.
 
 **Done when:**
 
-- A user enrols, signs out, and cannot get a session again without a TOTP or recovery code; a used recovery code and a replayed TOTP are refused.
-- A password reset, an OAuth sign-in and an OTP sign-in all stop at the MFA challenge for an enrolled user.
-- A user with an admin role and no MFA is refused on every admin route with `mfa_enrollment_required` and is sent to enrolment by the web app.
-- Secrets are encrypted at rest, recovery codes are stored only as argon2id hashes, and nothing about them reaches logs, errors or audits.
-- One reversible migration, the regenerated API contract, unit and integration tests, the web settings page and challenge step, and `pnpm verify` pass.
+- A user enrols, signs out, and cannot get a session again without a TOTP or recovery code; a used recovery code and a replayed TOTP are refused. **Met in code and tests** (`tests/unit/modules/auth/test_mfa.py`, `test_mfa_http.py`, `test_totp.py`; `tests/integration/test_mfa.py` written, run in CI).
+- A password reset, an OAuth sign-in and an OTP sign-in all stop at the MFA challenge for an enrolled user. **Met in code and tests;** contact verification stops there too, after committing its writes, and the OAuth callback redirects to `/login/mfa`.
+- A user with an admin role and no MFA is refused on every admin route with `mfa_enrollment_required` and is sent to enrolment by the web app. **Met on the server** (`RequirePermission`, `tests/unit/modules/test_admin_mfa_enforcement.py`; integration test written, run in CI); the web app sends the admin to `/settings/security?mfa=enrollment_required` (`MfaEnrollmentWatcher`, `apps/web/tests/unit/mfa-admin.test.tsx`).
+- Secrets are encrypted at rest, recovery codes are stored only as argon2id hashes, and nothing about them reaches logs, errors or audits. **Met in code and tests.**
+- One reversible migration, the regenerated API contract, unit and integration tests, the web settings page and challenge step, and `pnpm verify` pass. **Met for the server:** migration `0013`, the regenerated contract, unit tests passing and integration tests written (run in CI); ruff, the comment and boundary checks, pyright, the unit suite, the web typecheck and `contract:check` pass locally, and the full `pnpm verify` runs in CI; the web settings page and challenge step are in the frontend pull request with unit tests (`mfa-core`, `mfa-challenge`, `mfa-settings`, `mfa-admin`) and the `auth-browser` journey `tests/e2e/auth/mfa.spec.ts`; e2e admin sessions enrol through `enrolMfa` in `tests/support/admin.ts`.
+
+The design is in [`auth.md`](auth.md#multi-factor-authentication) and [ADR 0081](adr/0081-totp-multi-factor-authentication.md).
 
 ## Phase 15 — Recent re-authentication and authorization hardening
 
 **Status:** planned.
 
-**Scope:** recent re-authentication (ASVS V7.5.1, V7.5.2, residual risk 6): changing a contact, adding or removing a sign-in method, turning MFA off and "revoke all sessions" need a password, TOTP or an OTP to the current primary contact within the last 10 minutes, recorded per session family. The 10,000 most common passwords ship as a local list and are refused when Have I Been Pwned is unavailable (V6.2.4, V6.2.12). `RequirePermission` and the MCP scope checks log `authz.denied` with the user, the permission or scope and the route (V16.3.2, V16.3.3). An ESLint rule refuses `__proto__` and computed-key assignment from untrusted input (V15.3.6). The settings page explains the phone option (V6.6.1). `docs/context.md` gains a field-visibility section (V8.1.2) and `docs/infrastructure.md` a logging inventory (V16.1.1).
+**Scope:** recent re-authentication (ASVS V7.5.1, V7.5.2, residual risks 6 and 25): changing a contact, adding or removing a sign-in method and "revoke all sessions" need a password, TOTP or an OTP to the current primary contact within the last 10 minutes, recorded per session family. MFA setup, confirm, disable and recovery-code regeneration require re-authentication within 10 minutes (`POST /v1/auth/mfa/totp/setup`, `/totp/confirm`, `/disable` and `/recovery-codes`), so a stolen single-factor session cannot enrol an attacker's authenticator ([ADR 0081](adr/0081-totp-multi-factor-authentication.md) accepted risk). The 10,000 most common passwords ship as a local list and are refused when Have I Been Pwned is unavailable (V6.2.4, V6.2.12). `RequirePermission` and the MCP scope checks log `authz.denied` with the user, the permission or scope and the route (V16.3.2, V16.3.3). An ESLint rule refuses `__proto__` and computed-key assignment from untrusted input (V15.3.6). The settings page explains the phone option (V6.6.1). `docs/context.md` gains a field-visibility section (V8.1.2) and `docs/infrastructure.md` a logging inventory (V16.1.1).
 
 **Done when:**
 
-- Each sensitive action answers `reauthentication_required` after 10 minutes and succeeds after a fresh re-authentication, in unit, integration and web tests.
+- Each sensitive action, the four MFA management routes included, answers `reauthentication_required` after 10 minutes and succeeds after a fresh re-authentication, in unit, integration and web tests.
 - A common password is refused with HIBP down; `authz.denied` events are emitted and tested; the ESLint rule fails on fixtures and passes on the code.
 - The ASVS mapping marks the covered requirements as met, and `pnpm verify` passes.
 
@@ -237,14 +239,14 @@ Where each criterion is verified is listed in section 14 of [`context.md`](conte
 
 ## Phase 17 — Brand preview and scene media follow-ups
 
-**Status:** planned.
+**Status:** complete in code.
 
 **Scope:** `POST /v1/brand-profiles/{id}/preview` renders stills of the intro and end card for each aspect on the `render` queue, and the brand editor shows them. Media LLM calls count toward `ai.job_token_budget`. Stock candidates are ranked with one vision call over several thumbnails. The MCP Apps views show media requests, claims and the hold state, and `list_videos` titles each video by its storyboard title.
 
 **Done when:**
 
-- The preview endpoint is rate limited, owner-scoped, free and tested, and the editor displays the stills.
-- Token budget and ranking changes are covered by unit tests and the `media` eval suite; the MCP cassettes are re-recorded; `pnpm verify` passes.
+- The preview endpoint is rate limited, owner-scoped, free and tested, and the editor displays the stills. Done: `POST` and `GET /v1/brand-profiles/{id}/preview` (`brand.render_preview`, 10 per hour per user and 60 per hour globally, one pending preview per user, queued below paid renders), the `brand.render_preview` task on the `render` queue, stills under `work/brand-previews/`, unit and router tests, and the "Rendered stills" panel with its tests.
+- Token budget and ranking changes are covered by unit tests and the `media` eval suite; the MCP cassettes are re-recorded; `pnpm verify` passes. Done: `MediaLlmLedger.tokens_used` sums the job's usage rows, `media.rank` ranks stock thumbnails in one vision call (`test_ranking.py`, eval case `stock-rank-clean-01` and the `ranked_clean_first` metric), the `media` and `mcp` cassettes are re-recorded from the scripted fake, and the checks pass locally; the integration tests and `next build` wait on CI.
 
 ## Phase 18 — MCP and integrations hardening
 
@@ -260,7 +262,7 @@ Where each criterion is verified is listed in section 14 of [`context.md`](conte
 
 ## Phase 19 — Reliability and supply chain
 
-**Status:** in progress. Actions pinned by SHA with the `check:actions` lint and the release SBOMs are merged.
+**Status:** in progress. Actions pinned by SHA with the `check:actions` lint, the release SBOMs and Postgres `sslmode=verify-full` are merged.
 
 **Scope:** a stalled-job retry task that resumes a job killed mid-stage from its checkpoint instead of failing it; GitHub Actions pinned by commit SHA with Dependabot updates (residual risk 8); a CycloneDX SBOM per image from Trivy attached to each release (V15.1.2); `sslmode=verify-full` for Postgres with the provider CA bundle (V12.3.2); a migration owner role separate from a DML-only runtime role (V13.2.2); `__Secure-` cookie names accepted alongside the old ones for one access-token lifetime (V3.3.1); an audited "sign out everyone" script with its runbook step (V7.4.5).
 
@@ -297,9 +299,9 @@ Documented follow-ups that are not scheduled in a phase, because each waits on a
 
 - **Retention jobs not yet due:** the `audit_log` and `usage_records` archive with partitioning (first rows due in 2028), the billing archive after 8 years (2035) and `voice_consents` 3 years after the voice is deleted (2029) ([`db/retention.md`](db/retention.md)).
 - **Licences:** the owner decides on Redis 8 licensing (Valkey is the alternative) and publishes a third-party notices page ([`security/licenses.md`](security/licenses.md)).
-- **Security state in Postgres** (residual risk 27): move account limits (`users.limit`) to a Postgres table and add a database check of session-family revocation to `principal_user`, so Redis becomes a cache that can be lost without lifting a limit or reviving a revoked session. It needs a migration, so it waits for a phase after the ones that hold the next migration numbers (Phases 14 and 16). Until then the cut-over copy and the signing key replacement of [`runbooks/scale-out.md`](runbooks/scale-out.md#2-managed-redis) cover the planned move to ElastiCache.
-- **Domain-based render egress** (residual risks 25 and 26): Route 53 Resolver DNS Firewall on the VPC with an allowlist of the names the render path resolves (provider, TSA, AWS endpoints, database), built from the Resolver query logs of a staging week, and AWS Network Firewall with TLS SNI rules for the render subnets so a shared CDN address reaches only the provider's host names. Both have a fixed hourly cost per environment and go behind their own `environment` flag ([ADR 0082](adr/0082-render-egress-allowlist-and-task-role.md)).
-- **Least-privilege render worker** (residual risk 29): give the render worker its own Postgres role with access to the render, job, voice, music, brand and runtime asset tables it reads and the render tables it writes, and drop `ENCRYPTION_KEYS` from its task definition and Compose environment. No render-queue task encrypts or decrypts today; the key ring is required only because `Settings.deployment_problems()` asks every role for `ENCRYPTION_KEYS`, so the change makes the key ring optional for `APP_ROLE=render_worker`.
+- **Security state in Postgres** (residual risk 28): move account limits (`users.limit`) to a Postgres table and add a database check of session-family revocation to `principal_user`, so Redis becomes a cache that can be lost without lifting a limit or reviving a revoked session. It needs a migration, so it waits for a phase after the ones that hold the next migration numbers (Phases 14 and 16). Until then the cut-over copy and the signing key replacement of [`runbooks/scale-out.md`](runbooks/scale-out.md#2-managed-redis) cover the planned move to ElastiCache.
+- **Domain-based render egress** (residual risks 26 and 27): Route 53 Resolver DNS Firewall on the VPC with an allowlist of the names the render path resolves (provider, TSA, AWS endpoints, database), built from the Resolver query logs of a staging week, and AWS Network Firewall with TLS SNI rules for the render subnets so a shared CDN address reaches only the provider's host names. Both have a fixed hourly cost per environment and go behind their own `environment` flag ([ADR 0082](adr/0082-render-egress-allowlist-and-task-role.md)).
+- **Least-privilege render worker** (residual risk 30): give the render worker its own Postgres role with access to the render, job, voice, music, brand and runtime asset tables it reads and the render tables it writes, and drop `ENCRYPTION_KEYS` from its task definition and Compose environment. No render-queue task encrypts or decrypts today; the key ring is required only because `Settings.deployment_problems()` asks every role for `ENCRYPTION_KEYS`, so the change makes the key ring optional for `APP_ROLE=render_worker`.
 
 ### Safety, brand and scene media
 

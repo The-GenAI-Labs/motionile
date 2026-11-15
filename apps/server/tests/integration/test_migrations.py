@@ -125,6 +125,7 @@ SAFETY_BRAND_TABLES = {"moderation_events", "safety_reviews", "brand_fonts", "br
 SAFETY_PERMISSIONS = {"safety.review", "safety.settings", "brand.fonts.manage"}
 RUNTIME_ASSET_TABLES = {"runtime_assets"}
 RUNTIME_PERMISSIONS = {"runtime.assets.manage"}
+MFA_TABLES = {"mfa_factors", "mfa_recovery_codes"}
 SAFETY_COLUMNS = {
     "assets": {"provenance_source", "provenance", "moderation_event_id"},
     "renditions": {"c2pa_status", "c2pa_trust", "c2pa_manifest_sha256", "c2pa_signed_at"},
@@ -142,8 +143,9 @@ APPLICATION_TABLES = (
     | LAUNCH_TABLES
     | SAFETY_BRAND_TABLES
     | RUNTIME_ASSET_TABLES
+    | MFA_TABLES
 )
-HEAD_REVISION = "0012"
+HEAD_REVISION = "0013"
 
 
 @pytest.fixture
@@ -283,6 +285,7 @@ def test_billing_revision_downgrades_cleanly_and_reapplies(scratch_database_url:
         - LAUNCH_TABLES
         - SAFETY_BRAND_TABLES
         - RUNTIME_ASSET_TABLES
+        - MFA_TABLES
     )
     assert billing_permissions(engine) == set()
     assert database_functions(engine) == {"forbid_append_only_mutation"}
@@ -324,6 +327,7 @@ def test_media_revision_downgrades_cleanly_and_reapplies(scratch_database_url: s
         - LAUNCH_TABLES
         - SAFETY_BRAND_TABLES
         - RUNTIME_ASSET_TABLES
+        - MFA_TABLES
     )
     assert media_permissions(engine) == set()
     assert default_voice_foreign_keys(engine) == set()
@@ -382,6 +386,7 @@ def test_generation_revision_downgrades_cleanly_and_reapplies(scratch_database_u
         - LAUNCH_TABLES
         - SAFETY_BRAND_TABLES
         - RUNTIME_ASSET_TABLES
+        - MFA_TABLES
     )
     assert generation_permissions(engine) == set()
     assert checkpoint_tables(engine) == set()
@@ -481,6 +486,7 @@ def test_the_memory_revision_downgrades_cleanly_and_reapplies(scratch_database_u
         - LAUNCH_TABLES
         - SAFETY_BRAND_TABLES
         - RUNTIME_ASSET_TABLES
+        - MFA_TABLES
     )
     for table, columns in MEMORY_COLUMNS.items():
         assert not columns & table_columns(engine, table)
@@ -535,6 +541,7 @@ def test_the_memory_revision_stops_when_a_skill_version_has_no_layer(scratch_dat
         - LAUNCH_TABLES
         - SAFETY_BRAND_TABLES
         - RUNTIME_ASSET_TABLES
+        - MFA_TABLES
     )
     assert not {"layer"} & table_columns(engine, "skills")
 
@@ -577,7 +584,12 @@ def test_the_publishing_revision_downgrades_cleanly_and_reapplies(scratch_databa
     assert current_revision(engine) == "0008"
     assert (
         application_tables(engine)
-        == APPLICATION_TABLES - PUBLISHING_TABLES - LAUNCH_TABLES - SAFETY_BRAND_TABLES - RUNTIME_ASSET_TABLES
+        == APPLICATION_TABLES
+        - PUBLISHING_TABLES
+        - LAUNCH_TABLES
+        - SAFETY_BRAND_TABLES
+        - RUNTIME_ASSET_TABLES
+        - MFA_TABLES
     )
     assert publishing_permissions(engine) == set()
     assert usage_publication_foreign_keys(engine) == set()
@@ -671,7 +683,10 @@ def test_the_launch_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     command.downgrade(config, "0009")
 
     assert current_revision(engine) == "0009"
-    assert application_tables(engine) == APPLICATION_TABLES - LAUNCH_TABLES - SAFETY_BRAND_TABLES - RUNTIME_ASSET_TABLES
+    assert (
+        application_tables(engine)
+        == APPLICATION_TABLES - LAUNCH_TABLES - SAFETY_BRAND_TABLES - RUNTIME_ASSET_TABLES - MFA_TABLES
+    )
     assert launch_permissions(engine) == set()
     assert not LAUNCH_SKILL_VERSION_COLUMNS & table_columns(engine, "skill_versions")
     assert not LAUNCH_SHARE_LINK_COLUMNS & table_columns(engine, "share_links")
@@ -818,7 +833,7 @@ def test_the_safety_revision_downgrades_cleanly_and_reapplies(scratch_database_u
     command.downgrade(config, "0010")
 
     assert current_revision(engine) == "0010"
-    assert application_tables(engine) == APPLICATION_TABLES - SAFETY_BRAND_TABLES - RUNTIME_ASSET_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - SAFETY_BRAND_TABLES - RUNTIME_ASSET_TABLES - MFA_TABLES
     assert safety_permissions(engine) == set()
     assert safety_triggers(engine) == set()
     for table, columns in SAFETY_COLUMNS.items():
@@ -916,7 +931,7 @@ def test_the_runtime_libraries_revision_downgrades_cleanly_and_reapplies(
     command.downgrade(config, "0011")
 
     assert current_revision(engine) == "0011"
-    assert application_tables(engine) == APPLICATION_TABLES - RUNTIME_ASSET_TABLES
+    assert application_tables(engine) == APPLICATION_TABLES - RUNTIME_ASSET_TABLES - MFA_TABLES
     assert runtime_permissions(engine) == set()
     assert safety_permissions(engine) == SAFETY_PERMISSIONS
 
@@ -968,3 +983,89 @@ def test_runtime_asset_slugs_are_unique(migrated_engine: Engine) -> None:
         with pytest.raises(DBAPIError):
             connection.execute(text(RUNTIME_ASSET_INSERT), VALID_RUNTIME_ASSET)
         transaction.rollback()
+
+
+def test_the_mfa_revision_downgrades_cleanly_and_reapplies(scratch_database_url: str, engine: Engine) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+    assert "mfa_verified_at" in table_columns(engine, "sessions")
+    assert "uq_mfa_factors_user_id_kind" in constraint_names(engine, "mfa_factors")
+    assert "ck_mfa_recovery_codes_code_hash_argon2id" in constraint_names(engine, "mfa_recovery_codes")
+
+    command.downgrade(config, "0012")
+
+    assert current_revision(engine) == "0012"
+    assert application_tables(engine) == APPLICATION_TABLES - MFA_TABLES
+    assert "mfa_verified_at" not in table_columns(engine, "sessions")
+    assert runtime_permissions(engine) == RUNTIME_PERMISSIONS
+
+    command.upgrade(config, "head")
+
+    assert current_revision(engine) == HEAD_REVISION
+    assert application_tables(engine) == APPLICATION_TABLES
+    assert schema_drift(engine) == []
+
+
+MFA_FACTOR_INSERT = (
+    "INSERT INTO mfa_factors (id, user_id, kind, secret_ciphertext, secret_nonce, key_version, confirmed_at, "
+    "last_used_step) VALUES (gen_random_uuid(), :user_id, :kind, decode(repeat('00', :ciphertext), 'hex'), "
+    "decode(repeat('00', :nonce), 'hex'), :key_version, CAST(:confirmed_at AS timestamptz), :last_used_step)"
+)
+VALID_MFA_FACTOR: dict[str, object] = {
+    "kind": "totp",
+    "ciphertext": 36,
+    "nonce": 12,
+    "key_version": 1,
+    "confirmed_at": "2026-11-14T00:00:00Z",
+    "last_used_step": 1,
+}
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"kind": "sms"},
+        {"nonce": 8},
+        {"ciphertext": 16},
+        {"key_version": 0},
+        {"last_used_step": -1},
+        {"confirmed_at": None},
+    ],
+)
+def test_mfa_factor_checks_reject_bad_rows(migrated_engine: Engine, overrides: dict[str, object]) -> None:
+    with migrated_engine.connect() as connection:
+        transaction = connection.begin()
+        user_id = connection.execute(
+            text("INSERT INTO users (id) VALUES (gen_random_uuid()) RETURNING id")
+        ).scalar_one()
+        with pytest.raises(DBAPIError, match="ck_mfa_factors"):
+            connection.execute(text(MFA_FACTOR_INSERT), {**VALID_MFA_FACTOR, **overrides, "user_id": user_id})
+        transaction.rollback()
+
+
+def test_recovery_codes_must_be_argon2id_hashes_and_cascade_with_the_user(migrated_engine: Engine) -> None:
+    insert = text(
+        "INSERT INTO mfa_recovery_codes (id, user_id, code_hash) VALUES (gen_random_uuid(), :user_id, :code_hash)"
+    )
+    with migrated_engine.connect() as connection:
+        transaction = connection.begin()
+        user_id = connection.execute(
+            text("INSERT INTO users (id) VALUES (gen_random_uuid()) RETURNING id")
+        ).scalar_one()
+        connection.execute(insert, {"user_id": user_id, "code_hash": "$argon2id$v=19$m=65536,t=3,p=4$x$y"})
+        connection.execute(text(MFA_FACTOR_INSERT), {**VALID_MFA_FACTOR, "user_id": user_id})
+        nested = connection.begin_nested()
+        with pytest.raises(DBAPIError, match="ck_mfa_recovery_codes_code_hash_argon2id"):
+            connection.execute(insert, {"user_id": user_id, "code_hash": "abcd-efgh-jk"})
+        nested.rollback()
+        connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": user_id})
+        remaining = connection.execute(
+            text(
+                "SELECT (SELECT count(*) FROM mfa_recovery_codes WHERE user_id = :id) "
+                "+ (SELECT count(*) FROM mfa_factors WHERE user_id = :id)"
+            ),
+            {"id": user_id},
+        ).scalar_one()
+        transaction.rollback()
+
+    assert remaining == 0

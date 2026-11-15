@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import type { APIRequestContext } from "@playwright/test";
 
 import { BillingSession } from "./billing.js";
+import { enrol } from "./mfa.js";
 
 const run = promisify(execFile);
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -34,12 +35,21 @@ export async function grantRole(identifier: string, role: string): Promise<void>
   );
 }
 
-export async function signupWithRole(
+export async function signupWithRoleWithoutMfa(
   request: APIRequestContext,
   role: string,
 ): Promise<BillingSession> {
   const session = new BillingSession(request);
   await session.signup();
   await grantRole(session.auth.email, role);
+  return session;
+}
+
+export async function signupWithRole(
+  request: APIRequestContext,
+  role: string,
+): Promise<BillingSession> {
+  const session = await signupWithRoleWithoutMfa(request, role);
+  await enrol(session.auth);
   return session;
 }

@@ -82,11 +82,11 @@ Downgrading migration `0001` drops these extensions again; never downgrade below
 1. On the project dashboard click **Connect**. Select branch `<ENV>`, database `motionile`, role `motionile`.
 2. With **Connection pooling** on, copy the string. Its host contains `-pooler`, for example `<ENDPOINT_ID>-pooler.<REGION_HOST>`.
 3. With **Connection pooling** off, copy the string again. Its host has no `-pooler`.
-4. Keep both exactly as Neon shows them, including `sslmode=require` and `channel_binding=require`. They have these forms:
+4. Copy both as Neon shows them, then change `sslmode=require` to `sslmode=verify-full` and keep `channel_binding=require`. Deployed environments refuse to start with any other `sslmode`; Neon's certificates chain to a public CA, so the system store in the image verifies them and `DATABASE_CA_CERT_PATH` stays unset. They have these forms:
 
 ```text
-DATABASE_URL=postgresql://motionile:<PASSWORD>@<ENDPOINT_ID>-pooler.<REGION_HOST>/motionile?sslmode=require&channel_binding=require
-DATABASE_DIRECT_URL=postgresql://motionile:<PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=require&channel_binding=require
+DATABASE_URL=postgresql://motionile:<PASSWORD>@<ENDPOINT_ID>-pooler.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
+DATABASE_DIRECT_URL=postgresql://motionile:<PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
 ```
 
 What each one is for:
@@ -98,8 +98,8 @@ What each one is for:
 Verify both endpoints from your machine (psql always takes `sslmode`):
 
 ```bash
-psql "postgresql://motionile:<PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=require" -c 'select current_user, current_database(), version()'
-psql "postgresql://motionile:<PASSWORD>@<ENDPOINT_ID>-pooler.<REGION_HOST>/motionile?sslmode=require" -c 'select 1'
+psql "postgresql://motionile:<PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=verify-full" -c 'select current_user, current_database(), version()'
+psql "postgresql://motionile:<PASSWORD>@<ENDPOINT_ID>-pooler.<REGION_HOST>/motionile?sslmode=verify-full" -c 'select 1'
 ```
 
 Expected result: the first prints `motionile | motionile | PostgreSQL 17...`; the second prints `1`.
@@ -112,8 +112,8 @@ Run from the repository root with AWS credentials for the account. `infra/parame
 mkdir -p infra/parameters
 umask 077
 cat > infra/parameters/<ENV>-database.env <<'VALUES'
-DATABASE_URL=postgresql://motionile:<PASSWORD>@<ENDPOINT_ID>-pooler.<REGION_HOST>/motionile?sslmode=require&channel_binding=require
-DATABASE_DIRECT_URL=postgresql://motionile:<PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=require&channel_binding=require
+DATABASE_URL=postgresql://motionile:<PASSWORD>@<ENDPOINT_ID>-pooler.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
+DATABASE_DIRECT_URL=postgresql://motionile:<PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
 VALUES
 AWS_REGION=ap-south-1 infra/scripts/put-parameters.sh <ENV> infra/parameters/<ENV>-database.env
 ```

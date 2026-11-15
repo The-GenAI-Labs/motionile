@@ -243,6 +243,15 @@ class InMemoryJobStore:
             return None
         return await self.storyboard_pipeline(job_id)
 
+    async def storyboard_titles(self, user_id: UUID, job_ids: Collection[UUID]) -> dict[UUID, str]:
+        titles: dict[UUID, str] = {}
+        for job_id in job_ids:
+            row = await self.latest_storyboard(user_id, job_id)
+            title = row.content.get("title") if row is not None else None
+            if isinstance(title, str) and title:
+                titles[job_id] = title
+        return titles
+
     async def storyboard_pipeline(self, job_id: UUID) -> StoryboardRow | None:
         rows = [row for row in self._world.storyboards if row.job_id == job_id]
         return max(rows, key=lambda row: row.version, default=None)

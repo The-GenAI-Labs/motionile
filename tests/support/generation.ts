@@ -13,6 +13,7 @@ import { ALLOWED_ORIGIN, type Problem } from "../security/api/support.js";
 import { signupWithRole } from "./admin.js";
 import type { AuthApi } from "./auth.js";
 import { BillingSession, FakeRazorpay, type Verified } from "./billing.js";
+import { enrol } from "./mfa.js";
 import { VoiceUser } from "./voices.js";
 
 export const QUESTION = "How does a hash map handle collisions?";
@@ -535,5 +536,6 @@ export async function userWithPermissions(
     roleId: role.id,
   });
   expect(assigned.status(), await assigned.text()).toBe(204);
+  await enrol(session.auth);
   return session;
 }

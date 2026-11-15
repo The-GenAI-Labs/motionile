@@ -94,7 +94,7 @@ def deployed_settings(env: AppEnv = AppEnv.PRODUCTION) -> Settings:
         ),
         search=SearchSettings(provider="tavily", tavily_api_key=STRONG_SECRET),
         media=MediaSettings(delivery_mode=MediaDeliveryMode.PRESIGNED),
-        database=DatabaseSettings(url="postgresql://app@db.internal/motionile"),
+        database=DatabaseSettings(url="postgresql://app@db.internal/motionile?sslmode=verify-full"),
         redis=RedisSettings(url="rediss://:secret@redis.internal:6379/0"),
         cors=CorsSettings(allowed_origins=("https://motionile.com",)),
         security=SecuritySettings(pagination_secret=STRONG_SECRET),

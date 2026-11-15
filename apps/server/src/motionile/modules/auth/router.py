@@ -1,5 +1,5 @@
 from json import JSONDecodeError
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 from uuid import UUID
 
 import httpx
@@ -14,19 +14,21 @@ from motionile.core.bot.turnstile import require_turnstile
 from motionile.core.errors import AppError, ProblemDetails, problem_responses
 from motionile.core.http.safe_client import OutboundRequestBlockedError, ResponseTooLargeError
 from motionile.core.ratelimit.limiter import rate_limit
-from motionile.core.security.cookies import CSRF_COOKIE, OAUTH_COOKIE, TICKET_COOKIE, CookieManager
+from motionile.core.security.cookies import CSRF_COOKIE, MFA_COOKIE, OAUTH_COOKIE, TICKET_COOKIE, CookieManager
 from motionile.core.security.identifiers import normalize_identifier
 from motionile.modules.auth.contracts import protection
 from motionile.modules.auth.dependencies import (
     AuthRuntimeDep,
     AuthServiceDep,
     CurrentPrincipalDep,
+    MfaServiceDep,
+    MfaTicketDep,
     OAuthPrincipalDep,
     RefreshTokenDep,
     VerificationTicketDep,
     enforce_csrf,
 )
-from motionile.modules.auth.exceptions import VerificationProblem
+from motionile.modules.auth.exceptions import MfaProblem, VerificationProblem
 from motionile.modules.auth.oauth.providers import ProviderName
 from motionile.modules.auth.oauth.service import OAuthService
 from motionile.modules.auth.routes import AuthRoute
@@ -37,15 +39,22 @@ from motionile.modules.auth.schemas import (
     IdentifierRequest,
     JwksResponse,
     LoginRequest,
+    MfaDisableRequest,
+    MfaStatusResponse,
+    MfaVerifyRequest,
     OAuthCallbackQuery,
     OAuthStartQuery,
     OAuthStartResponse,
+    RecoveryCodesResponse,
     RegisterRequest,
     ResetPasswordRequest,
     SessionListQuery,
     SessionsResponse,
     SessionUser,
+    TotpCodeRequest,
+    TotpSetupResponse,
 )
+from motionile.modules.auth.service import MfaChallenged, SignedIn
 from motionile.modules.users import ConsentVersions
 
 
@@ -65,6 +74,10 @@ async def ticket_identifier(request: Request) -> str | None:
     return request.cookies.get(TICKET_COOKIE)
 
 
+async def mfa_ticket_identifier(request: Request) -> str | None:
+    return request.cookies.get(MFA_COOKIE)
+
+
 auth_router = APIRouter(
     prefix="/auth",
     route_class=AuthRoute,
@@ -75,9 +88,22 @@ auth_router = APIRouter(
 
 
 def policies(
-    policy: str, *, turnstile: str | None = None, identifier: bool = False, ticket: bool = False
+    policy: str,
+    *,
+    turnstile: str | None = None,
+    identifier: bool = False,
+    ticket: bool = False,
+    mfa_ticket: bool = False,
 ) -> list[Dependency]:
-    resolver = request_identifier if identifier else ticket_identifier if ticket else None
+    resolver = (
+        request_identifier
+        if identifier
+        else ticket_identifier
+        if ticket
+        else mfa_ticket_identifier
+        if mfa_ticket
+        else None
+    )
     result = [] if policy in {"auth.otp.send", "auth.refresh"} else [Depends(rate_limit(policy, identifier=resolver))]
     if turnstile:
         result.append(Depends(require_turnstile(turnstile)))
@@ -95,6 +121,10 @@ def cookie_manager(runtime: AuthRuntimeDep) -> CookieManager:
 
 
 CookieManagerDep = Annotated[CookieManager, Depends(cookie_manager)]
+
+MFA_REQUIRED_RESPONSE: dict[int | str, dict[str, Any]] = {
+    403: {"model": MfaProblem | ProblemDetails, "description": "mfa_required (with the MFA ticket cookie) or another"}
+}
 
 
 @auth_router.post(
@@ -133,10 +163,11 @@ async def register(
     openapi_extra=protection(
         "auth.otp.verify",
         csrf="origin",
-        errors={401: ["invalid_challenge"], 409: ["verification_conflict"]},
+        errors={401: ["invalid_challenge"], 403: ["mfa_required"], 409: ["verification_conflict"]},
         turnstile=None,
         cookie="__Secure-mo_vt",
     ),
+    responses=MFA_REQUIRED_RESPONSE,
 )
 async def verify(
     body: CodeRequest,
@@ -159,14 +190,15 @@ async def verify(
     openapi_extra=protection(
         "auth.login",
         csrf="origin",
-        errors={401: ["invalid_credentials"], 403: ["verification_required", "account_suspended"]},
+        errors={401: ["invalid_credentials"], 403: ["verification_required", "account_suspended", "mfa_required"]},
         turnstile="login",
         cookie=None,
     ),
     responses={
         403: {
-            "model": VerificationProblem | ProblemDetails,
-            "description": "verification_required (with challenge) or account_suspended",
+            "model": VerificationProblem | MfaProblem | ProblemDetails,
+            "description": "verification_required (with challenge), mfa_required (with the MFA ticket cookie) "
+            "or account_suspended",
         }
     },
 )
@@ -205,10 +237,11 @@ async def request_otp(
     openapi_extra=protection(
         "auth.otp.verify",
         csrf="origin",
-        errors={401: ["invalid_challenge", "invalid_credentials"], 403: ["account_suspended"]},
+        errors={401: ["invalid_challenge", "invalid_credentials"], 403: ["account_suspended", "mfa_required"]},
         turnstile=None,
         cookie="__Secure-mo_vt",
     ),
+    responses=MFA_REQUIRED_RESPONSE,
 )
 async def verify_otp(
     body: CodeRequest,
@@ -580,7 +613,7 @@ async def oauth_callback(
 ) -> RedirectResponse:
     cookies = CookieManager.for_settings(service.resources.settings)
     try:
-        location, tokens = await OAuthService(service).callback(
+        location, outcome = await OAuthService(service).callback(
             provider, query.state, query.code, request.cookies.get(OAUTH_COOKIE), principal
         )
     except (
@@ -602,8 +635,10 @@ async def oauth_callback(
         return response
     response = RedirectResponse(location, status_code=302)
     cookies.clear_oauth(response)
-    if tokens:
-        cookies.set_session(response, tokens)
+    if isinstance(outcome, SignedIn):
+        cookies.set_session(response, outcome.cookies)
+    elif isinstance(outcome, MfaChallenged):
+        cookies.set_mfa_ticket(response, outcome.ticket)
     return response
 
 
@@ -623,3 +658,135 @@ async def oauth_callback(
 )
 async def unlink_oauth(provider: ProviderName, principal: CurrentPrincipalDep, service: AuthServiceDep) -> None:
     await OAuthService(service).unlink(principal, provider)
+
+
+@auth_router.post(
+    "/mfa/verify",
+    response_model=SessionUser,
+    status_code=200,
+    summary="Complete sign-in with an authenticator or recovery code",
+    dependencies=policies("auth.mfa.verify", mfa_ticket=True),
+    openapi_extra=protection(
+        "auth.mfa.verify",
+        csrf="origin",
+        errors={401: ["invalid_challenge", "invalid_mfa_code", "unauthenticated"], 403: ["account_suspended"]},
+        turnstile=None,
+        cookie="__Secure-mo_mfa",
+    ),
+)
+async def verify_mfa(
+    body: MfaVerifyRequest,
+    ticket: MfaTicketDep,
+    response: Response,
+    mfa: MfaServiceDep,
+    cookies: CookieManagerDep,
+) -> SessionUser:
+    result, tokens = await mfa.verify_challenge(ticket, body.method, body.code)
+    cookies.set_session(response, tokens)
+    return result
+
+
+@auth_router.get(
+    "/mfa",
+    response_model=MfaStatusResponse,
+    status_code=200,
+    summary="Read the multi-factor authentication status",
+    dependencies=policies("api.default"),
+    openapi_extra=protection(
+        "api.default",
+        csrf="none",
+        errors={401: ["unauthenticated", "token_expired"]},
+        turnstile=None,
+        cookie="__Secure-mo_at",
+    ),
+)
+async def mfa_status(principal: CurrentPrincipalDep, mfa: MfaServiceDep) -> MfaStatusResponse:
+    return await mfa.status(principal)
+
+
+@auth_router.post(
+    "/mfa/totp/setup",
+    response_model=TotpSetupResponse,
+    status_code=200,
+    summary="Start authenticator enrolment and return its secret",
+    dependencies=policies("auth.mfa.manage"),
+    openapi_extra=protection(
+        "auth.mfa.manage",
+        csrf="session",
+        errors={401: ["unauthenticated", "token_expired"], 409: ["mfa_already_enrolled"]},
+        turnstile=None,
+        cookie="__Secure-mo_at",
+    ),
+)
+async def setup_totp(principal: CurrentPrincipalDep, mfa: MfaServiceDep) -> TotpSetupResponse:
+    return await mfa.setup(principal)
+
+
+@auth_router.post(
+    "/mfa/totp/confirm",
+    response_model=RecoveryCodesResponse,
+    status_code=200,
+    summary="Confirm the authenticator with a first code and receive recovery codes",
+    dependencies=policies("auth.mfa.manage"),
+    openapi_extra=protection(
+        "auth.mfa.manage",
+        csrf="session",
+        errors={
+            401: ["invalid_mfa_code", "unauthenticated", "token_expired"],
+            409: ["mfa_already_enrolled", "mfa_setup_required"],
+        },
+        turnstile=None,
+        cookie="__Secure-mo_at",
+    ),
+)
+async def confirm_totp(
+    body: TotpCodeRequest,
+    principal: CurrentPrincipalDep,
+    response: Response,
+    mfa: MfaServiceDep,
+    cookies: CookieManagerDep,
+) -> RecoveryCodesResponse:
+    result, access = await mfa.confirm(principal, body.code)
+    cookies.set_access(response, access)
+    return result
+
+
+@auth_router.post(
+    "/mfa/recovery-codes",
+    response_model=RecoveryCodesResponse,
+    status_code=200,
+    summary="Replace the recovery codes after an authenticator code",
+    dependencies=policies("auth.mfa.manage"),
+    openapi_extra=protection(
+        "auth.mfa.manage",
+        csrf="session",
+        errors={401: ["invalid_mfa_code", "unauthenticated", "token_expired"], 409: ["mfa_not_enrolled"]},
+        turnstile=None,
+        cookie="__Secure-mo_at",
+    ),
+)
+async def regenerate_recovery_codes(
+    body: TotpCodeRequest, principal: CurrentPrincipalDep, mfa: MfaServiceDep
+) -> RecoveryCodesResponse:
+    return await mfa.regenerate_recovery_codes(principal, body.code)
+
+
+@auth_router.post(
+    "/mfa/disable",
+    response_model=None,
+    status_code=204,
+    summary="Turn multi-factor authentication off",
+    dependencies=policies("auth.mfa.manage"),
+    openapi_extra=protection(
+        "auth.mfa.manage",
+        csrf="session",
+        errors={
+            401: ["invalid_mfa_code", "unauthenticated", "token_expired"],
+            409: ["mfa_not_enrolled", "mfa_required_by_role"],
+        },
+        turnstile=None,
+        cookie="__Secure-mo_at",
+    ),
+)
+async def disable_mfa(body: MfaDisableRequest, principal: CurrentPrincipalDep, mfa: MfaServiceDep) -> None:
+    await mfa.disable(principal, body.method, body.code)

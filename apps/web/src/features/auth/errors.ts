@@ -30,6 +30,14 @@ export const authErrorMessages: Readonly<Record<string, string>> = {
   oauth_failed: "We could not complete provider sign-in. Please try again.",
   consent_version_outdated:
     "The Terms or the Privacy Policy were just updated. Review them, tick the box again and retry.",
+  mfa_required: "Enter a code from your authenticator app to finish signing in.",
+  invalid_mfa_code: "That code did not work. Check it and try again.",
+  mfa_already_enrolled: "Two-step verification is already on for your account.",
+  mfa_setup_required: "This setup expired. Start the setup again to get a new key.",
+  mfa_not_enrolled: "Two-step verification is not on for this account.",
+  mfa_required_by_role: "Your role requires two-step verification, so it cannot be turned off.",
+  mfa_enrollment_required:
+    "Set up two-step verification on your account before using the admin console.",
 };
 
 export const authErrorMessage = (error: unknown): string => {

@@ -10,7 +10,7 @@ from motionile.engine.ai.llm.images import GeneratedImage, ImageRequest, ImageUn
 from motionile.engine.ai.llm.models import CallContext
 from motionile.engine.ai.llm.outputs import MediaQueryPlan
 from motionile.engine.ai.storyboard_v3 import StockId, StockProviderName
-from motionile.engine.media.ports import MediaItem, QueryRequest, StoredMedia
+from motionile.engine.media.ports import MediaItem, QueryRequest, RankRequest, StockRanker, StoredMedia
 from motionile.engine.media.queries import LlmQueryWriter
 from motionile.engine.media.stock.base import StockDownload, StockHit, StockPage, StockQuery
 from motionile.engine.media.stock.fake import fake_hit
@@ -146,12 +146,34 @@ class RecordingQueryWriter:
 
 
 @dataclass(frozen=True, slots=True)
+class Ranking:
+    thumbnails: tuple[bytes, ...]
+    order: tuple[int, ...]
+
+    @property
+    def best(self) -> bytes:
+        return self.thumbnails[self.order[0]]
+
+
+@dataclass
+class RecordingRanker:
+    ranker: StockRanker
+    rankings: list[Ranking]
+
+    async def rank(self, request: RankRequest, thumbnails: Sequence[bytes], context: CallContext) -> list[int]:
+        order = await self.ranker.rank(request, thumbnails, context)
+        self.rankings.append(Ranking(tuple(thumbnails), tuple(order)))
+        return order
+
+
+@dataclass(frozen=True, slots=True)
 class MediaWorld:
     safety: AllowingSafety
     generator: FixtureImageGenerator
     stock: FixtureStockProvider
     store: RecordingStore
     allowance: CountingAllowance
+    rankings: list[Ranking] = field(default_factory=list[Ranking])
 
 
 def world_for(case: MediaCase) -> MediaWorld:

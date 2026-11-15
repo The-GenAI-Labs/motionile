@@ -680,7 +680,8 @@ def test_the_production_compose_file_switches_redis_and_the_caddyfile_through_pa
     services = production["services"]
 
     render_environment = services["worker-render"]["environment"]
-    assert render_environment["REDIS_URL"] == "${REDIS_URL:-redis://:${REDIS_PASSWORD}@redis:6379/0}"
+    compose_redis_url = "redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0"
+    assert render_environment["REDIS_URL"] == f"${{REDIS_URL:-{compose_redis_url}}}"
     for name, default in (("REDIS_AUTH_TOKEN", ""), ("REDIS_REQUIRE_TLS", "false")):
         assert render_environment[name] == f"${{{name}:-{default}}}"
     for name in ("api", "mcp", "worker-default", "worker-generation", "migrate"):

@@ -7,10 +7,16 @@ from motionile.core.dependencies import CursorCodecDep
 from motionile.core.errors import problem_responses
 from motionile.core.ratelimit.limiter import rate_limit
 from motionile.modules.auth import enforce_csrf
-from motionile.modules.brand.dependencies import BrandServiceDep, CurrentUserIdDep, PronunciationPreviewerDep
+from motionile.modules.brand.dependencies import (
+    BrandPreviewServiceDep,
+    BrandServiceDep,
+    CurrentUserIdDep,
+    PronunciationPreviewerDep,
+)
 from motionile.modules.brand.logo import LOGO_UPLOAD_OPENAPI, read_logo_upload
 from motionile.modules.brand.schemas import (
     BrandFontList,
+    BrandPreviewView,
     BrandProfileCreateRequest,
     BrandProfileListQuery,
     BrandProfilePage,
@@ -38,6 +44,7 @@ brand_fonts_router = APIRouter(
 WRITE_LIMIT = [Depends(rate_limit("brand.write"))]
 LOGO_LIMIT = [Depends(rate_limit("brand.logo"))]
 PREVIEW_LIMIT = [Depends(rate_limit("brand.preview"))]
+RENDER_PREVIEW_LIMIT = [Depends(rate_limit("brand.render_preview"))]
 
 
 @brand_router.get(
@@ -193,6 +200,33 @@ async def suggest_brand_palette(
     profile_id: UUID, user_id: CurrentUserIdDep, service: BrandServiceDep
 ) -> PaletteSuggestionView:
     return await service.suggest_palette(user_id, profile_id)
+
+
+@brand_router.post(
+    "/{profile_id}/preview",
+    response_model=BrandPreviewView,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Render free stills of the brand intro and end card for every aspect",
+    dependencies=RENDER_PREVIEW_LIMIT,
+    responses=problem_responses(404, 409),
+)
+async def request_brand_preview(
+    profile_id: UUID, user_id: CurrentUserIdDep, previews: BrandPreviewServiceDep
+) -> BrandPreviewView:
+    return await previews.request(user_id, profile_id)
+
+
+@brand_router.get(
+    "/{profile_id}/preview",
+    response_model=BrandPreviewView,
+    status_code=status.HTTP_200_OK,
+    summary="Get the latest preview of a brand profile with short-lived links to its stills",
+    responses=problem_responses(404),
+)
+async def get_brand_preview(
+    profile_id: UUID, user_id: CurrentUserIdDep, previews: BrandPreviewServiceDep
+) -> BrandPreviewView:
+    return await previews.status(user_id, profile_id)
 
 
 @brand_fonts_router.get(

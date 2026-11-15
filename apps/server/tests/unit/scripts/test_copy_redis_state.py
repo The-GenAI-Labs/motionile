@@ -1,10 +1,17 @@
 import io
 from collections.abc import AsyncIterator, Sequence
 from fnmatch import fnmatchcase
-from typing import TextIO
+from types import SimpleNamespace
+from typing import TextIO, cast
+from uuid import UUID
 
 import pytest
+from fakeredis.aioredis import FakeRedis
 
+from motionile.core.redis import RedisKeyBuilder, RedisStore
+from motionile.modules.auth import MfaService
+from motionile.modules.auth.mfa_tickets import MfaTickets
+from motionile.modules.auth.service import AuthService
 from motionile.modules.integrations.cache import API_KEY_DENIED_NAMESPACE, GRANT_DENIED_NAMESPACE, JTI_DENIED_NAMESPACE
 from motionile.modules.users.limits import LIMIT_NAMESPACE
 from motionile.scripts import copy_redis_state
@@ -63,6 +70,21 @@ def test_the_copied_namespaces_match_the_code_that_writes_them() -> None:
         assert namespace in SECURITY_NAMESPACES
     assert {"auth.revoked", "auth.lockout", "auth.failures", "ratelimit"} <= set(SECURITY_NAMESPACES)
     assert "integrations.grant" not in SECURITY_NAMESPACES
+
+
+def test_the_copied_namespaces_cover_every_mfa_key_the_auth_module_writes() -> None:
+    store = RedisStore(FakeRedis(), RedisKeyBuilder("mo"))
+    tickets = MfaTickets(store)
+    auth = cast("AuthService", SimpleNamespace(runtime=None, resources=SimpleNamespace(redis_store=store)))
+    written = (
+        tickets.ticket_key("ticket"),
+        tickets.attempts_key("ticket"),
+        MfaService(auth).failures_key(UUID(int=1)),
+    )
+
+    assert {key.split(":")[1] for key in written} == {"auth.mfa_ticket", "auth.mfa_attempts", "auth.mfa_failures"}
+    for key in written:
+        assert key.split(":")[1] in SECURITY_NAMESPACES
 
 
 async def test_it_copies_strings_and_sorted_sets_with_their_remaining_ttl() -> None:

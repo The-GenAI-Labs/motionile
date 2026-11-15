@@ -210,6 +210,22 @@ def launch_definitions() -> tuple[SettingDefinition, ...]:
     )
 
 
+MFA_REQUIRED_FOR_ADMINS_SETTING = "auth.mfa_required_for_admins"
+
+
+def auth_definitions() -> tuple[SettingDefinition, ...]:
+    return (
+        SettingDefinition(
+            MFA_REQUIRED_FOR_ADMINS_SETTING,
+            {"type": "boolean"},
+            True,
+            "Whether a session must have passed multi-factor authentication to use any permission "
+            "the default user role does not hold",
+            False,
+        ),
+    )
+
+
 INJECTION_MODEL_PATTERN = "^(" + "|".join(re.escape(model) for model in INJECTION_MODEL_IDS) + ")$"
 
 
@@ -864,6 +880,7 @@ SETTING_DEFINITIONS = (
         False,
     ),
     *launch_definitions(),
+    *auth_definitions(),
     *safety_definitions(),
     *brand_definitions(),
     *media_definitions(),

@@ -1,6 +1,8 @@
 import type {
   zBrandFontView,
   zBrandPaletteOutput,
+  zBrandPreviewStillView,
+  zBrandPreviewView,
   zBrandProfileCreateRequest,
   zBrandProfilePage,
   zBrandProfileUpdateRequest,
@@ -37,6 +39,8 @@ export type ContrastReport = z.output<typeof zContrastReportView>;
 export type PaletteSuggestion = z.output<typeof zPaletteSuggestionView>;
 export type PronunciationPreviewInput = z.input<typeof zPronunciationPreviewRequest>;
 export type PronunciationPreview = z.output<typeof zPronunciationPreviewView>;
+export type BrandRenderPreview = z.output<typeof zBrandPreviewView>;
+export type BrandPreviewStill = z.output<typeof zBrandPreviewStillView>;
 
 export interface ContrastPair {
   pair: string;

@@ -33,6 +33,8 @@ const brandApi = vi.hoisted(() => ({
   suggestBrandPalette: vi.fn(),
   previewBrandPronunciation: vi.fn(),
   listBrandFonts: vi.fn(),
+  getBrandPreview: vi.fn(),
+  requestBrandPreview: vi.fn(),
 }));
 const platformApi = vi.hoisted(() => ({ publicSettings: vi.fn(), evaluatedFlags: vi.fn() }));
 const voicesApi = vi.hoisted(() => ({ listVoices: vi.fn() }));
@@ -66,6 +68,7 @@ beforeEach(() => {
   });
   brandApi.getBrandProfile.mockResolvedValue(profile());
   brandApi.listBrandFonts.mockResolvedValue({ items: fonts });
+  brandApi.getBrandPreview.mockResolvedValue(null);
   brandApi.createBrandProfile.mockImplementation((input: { name: string }) =>
     Promise.resolve(profile({ id: SECOND_PROFILE_ID, name: input.name })),
   );
@@ -143,6 +146,7 @@ describe("BrandEditor for a new profile", () => {
     renderWithQuery(<BrandEditorLoader profileId={null} />);
     const form = await screen.findByRole("form", { name: "New brand profile" });
     expect(within(form).getByText(/Save the profile first, then add a logo/)).toBeInTheDocument();
+    expect(within(form).queryByRole("region", { name: "Rendered stills" })).not.toBeInTheDocument();
     await user.type(within(form).getByRole("textbox", { name: "Profile name" }), "Studio North");
     await user.type(
       within(form).getByRole("textbox", { name: "Default hashtags" }),
@@ -196,6 +200,13 @@ describe("BrandEditor for a new profile", () => {
 });
 
 describe("BrandEditor for an existing profile", () => {
+  it("offers rendered stills of the saved profile", async () => {
+    renderWithQuery(<BrandEditorLoader profileId={PROFILE_ID} />);
+    const region = await screen.findByRole("region", { name: "Rendered stills" });
+    expect(await within(region).findByRole("button", { name: "Render preview" })).toBeEnabled();
+    expect(brandApi.getBrandPreview).toHaveBeenCalledWith(PROFILE_ID);
+  });
+
   it("saves only what changed", async () => {
     const user = userEvent.setup();
     renderWithQuery(<BrandEditorLoader profileId={PROFILE_ID} />);

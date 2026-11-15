@@ -25,6 +25,7 @@ import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
 import { useSessions } from "@/features/auth/hooks/use-sessions";
 import { changePasswordSchema, resetPasswordSchema } from "@/features/auth/schemas/auth.schema";
 import type { OAuthProvider } from "@/features/auth/types/auth.types";
+import { MfaSettings } from "@/features/mfa/components/mfa-settings";
 function ChangePasswordForm() {
   const mutation = useChangePassword();
   const feedback = useAuthFeedback();
@@ -148,7 +149,11 @@ function SetPasswordForm() {
     </div>
   );
 }
-export function SecuritySettings() {
+export function SecuritySettings({
+  mfaEnrollmentRequired = false,
+}: {
+  mfaEnrollmentRequired?: boolean;
+}) {
   const user = useCurrentUser();
   const sessions = useSessions();
   const revoke = useRevokeSession();
@@ -167,9 +172,10 @@ export function SecuritySettings() {
       <div>
         <h1 className="text-3xl font-semibold">Security</h1>
         <p className="mt-2 text-muted-foreground">
-          Manage your sign-in methods and active sessions.
+          Manage your sign-in methods, two-step verification and active sessions.
         </p>
       </div>
+      <MfaSettings enrollmentRequired={mfaEnrollmentRequired} />
       <section
         className="space-y-4 rounded-xl border bg-surface p-6"
         aria-labelledby="sessions-heading"

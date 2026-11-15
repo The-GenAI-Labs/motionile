@@ -5,6 +5,7 @@ from typing import Any, ClassVar
 from uuid import UUID
 
 import pytest
+from fakeredis.aioredis import FakeRedis
 from pydantic import SecretStr
 from redis.asyncio.connection import SSLConnection
 from sqlalchemy import MetaData
@@ -20,6 +21,7 @@ from motionile.core.db import (
     TimestampMixin,
     UUIDPrimaryKeyMixin,
     after_commit,
+    connect_arguments,
     create_engine,
     run_after_commit,
 )
@@ -81,6 +83,18 @@ def test_create_engine_uses_direct_url_when_asked() -> None:
     settings = DatabaseSettings(url="postgresql://pooled/app", direct_url="postgresql://direct/app")
 
     assert create_engine(settings, application_name="x", direct=True).url.host == "direct"
+
+
+def test_connect_arguments_carry_a_verifying_context_only_for_verify_full() -> None:
+    verified = DatabaseSettings(url="postgresql://u@db.example/app?sslmode=verify-full")
+    required = DatabaseSettings(url="postgresql://u@db.example/app?sslmode=require")
+
+    context = connect_arguments(verified, application_name="x")["ssl"]
+
+    assert isinstance(context, ssl.SSLContext)
+    assert context.check_hostname
+    assert "ssl" not in connect_arguments(required, application_name="x")
+    assert create_engine(verified, application_name="x").url.query == {}
 
 
 class FakeSession:
@@ -153,6 +167,17 @@ async def test_redis_store_passes_ttl_in_milliseconds() -> None:
 
     assert redis.calls[0][2] == {"px": 2000}
     assert redis.calls[1][2] == {"px": 1500, "nx": True}
+
+
+async def test_redis_store_reports_the_remaining_ttl_of_a_counter() -> None:
+    store = RedisStore(FakeRedis(), RedisKeyBuilder("mo"))
+
+    await store.increment("mo:x:counter", ttl=timedelta(hours=1))
+
+    remaining = await store.remaining_ttl("mo:x:counter")
+    assert remaining is not None
+    assert timedelta(minutes=59) < remaining <= timedelta(hours=1)
+    assert await store.remaining_ttl("mo:x:missing") is None
 
 
 def test_create_redis_client_parses_url() -> None:

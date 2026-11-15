@@ -29,6 +29,7 @@ DESCRIPTIONS: Final[Mapping[str, str]] = {
     "skills.summary": "Writes the public summary of a built-in skill without revealing its instructions",
     "media.screen": "Reports text, people, faces, logos, minors and unsafe content found in scene media",
     "media.query": "Turns a scene media request into a stock search query and an image generation prompt",
+    "media.rank": "Orders stock photo candidates for a scene media request from their thumbnails, best first",
     "safety.likeness": "Refuses media requests that would show real people, public figures, brands or readable text",
 }
 

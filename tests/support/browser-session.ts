@@ -2,12 +2,21 @@ import { type APIResponse, expect, type Page } from "@playwright/test";
 
 import type { BillingSession } from "./billing.js";
 import { authOrigin, signIn } from "./browser-auth.js";
+import { enrolmentOf, freshCode } from "./mfa.js";
 
 const CSRF_COOKIE = "mo_csrf";
 
 export async function signInAs(page: Page, session: BillingSession): Promise<void> {
   await page.goto("/login");
   await signIn(page, session.auth.email, session.auth.password);
+  const enrolment = enrolmentOf(session.auth);
+  if (enrolment !== undefined) {
+    await expect(page).toHaveURL(/\/login\/mfa\?next=%2Fdashboard$/);
+    await page
+      .getByRole("textbox", { name: "Authentication code", exact: true })
+      .fill(await freshCode(enrolment));
+    await page.getByRole("button", { name: "Verify and sign in", exact: true }).click();
+  }
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 

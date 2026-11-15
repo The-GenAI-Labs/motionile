@@ -10,7 +10,14 @@ from motionile.mcp.prompts import PROMPTS
 from motionile.mcp.resource_catalog import CONTRACT_URI, STORYBOARD_SCHEMA_URI, UNPUBLISHED_SUMMARY
 from motionile.mcp.scopes import CATALOG_READ, SCOPES
 from motionile.mcp.tools import core_registry
-from motionile.mcp.ui.resources import APP_MIME_TYPE, UI_RESOURCES, UiResource, ui_document
+from motionile.mcp.ui.resources import (
+    APP_MIME_TYPE,
+    STORYBOARD_REVIEW_URI,
+    UI_RESOURCES,
+    VIDEO_CARD_URI,
+    UiResource,
+    ui_document,
+)
 
 EXTERNAL_TAG = re.compile(r"<(script|link|iframe|img|object|embed)\b[^>]*\b(src|href)\s*=", re.IGNORECASE)
 URL = re.compile(r"https?://[^\s\"'`)]+")
@@ -106,6 +113,22 @@ def test_the_video_card_plays_only_https_urls() -> None:
 
     assert 'value.startsWith("https://")' in document
     assert "<video" in document
+
+
+def test_the_video_card_shows_the_hold_media_resolution_and_claim_sources() -> None:
+    document = ui_document(VIDEO_CARD_URI)
+
+    for field_name in ("video.hold", "video.media", "failureCode", "video.claimDetails", "sourceRef"):
+        assert field_name in document
+    assert 'aria-labelledby="media-heading"' in document
+    assert 'aria-labelledby="claims-heading"' in document
+
+
+def test_the_storyboard_review_lists_media_requests_and_claims() -> None:
+    document = ui_document(STORYBOARD_REVIEW_URI)
+
+    for field_name in ("scene.mediaRequests", "media.selection", "data.claims", "sourceRef"):
+        assert field_name in document
 
 
 def test_ui_actions_call_tools_that_exist_or_are_announced() -> None:

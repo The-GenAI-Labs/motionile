@@ -1,5 +1,6 @@
 export const AUTH_ROUTES = {
   login: "/login",
+  mfa: "/login/mfa",
   register: "/register",
   verify: "/verify",
   refresh: "/refresh",
@@ -11,6 +12,7 @@ export const AUTH_ROUTES = {
 
 const authPaths = new Set<string>([
   AUTH_ROUTES.login,
+  AUTH_ROUTES.mfa,
   AUTH_ROUTES.register,
   AUTH_ROUTES.verify,
   AUTH_ROUTES.refresh,
@@ -46,3 +48,12 @@ export const safeNextPath = (input: string | null | undefined): string => {
     return AUTH_ROUTES.dashboard;
   }
 };
+
+export const mfaChallengePath = (next: string | null | undefined): string =>
+  `${AUTH_ROUTES.mfa}?next=${encodeURIComponent(safeNextPath(next))}`;
+
+export const expiredMfaLoginPath = (next: string | null | undefined): string =>
+  `${AUTH_ROUTES.login}?reason=mfa_expired&next=${encodeURIComponent(safeNextPath(next))}`;
+
+export const MFA_ENROLLMENT_PATH =
+  "/settings/security?mfa=enrollment_required#two-step-verification";

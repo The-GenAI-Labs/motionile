@@ -127,3 +127,55 @@ class OAuthCallbackQuery(StrictModel):
 class SessionListQuery(StrictModel):
     cursor: str | None = Field(default=None, max_length=512)
     limit: int = Field(default=20, ge=1, le=100)
+
+
+MfaMethod = Literal["totp", "recovery"]
+TotpCode = Annotated[str, Field(pattern=r"^[0-9]{6}$", repr=False)]
+MfaCode = Annotated[
+    str,
+    Field(
+        min_length=6,
+        max_length=16,
+        pattern=r"^[0-9A-Za-z -]+$",
+        repr=False,
+        description="A six-digit authenticator code, or a recovery code such as abcd-efgh-jk",
+    ),
+]
+
+
+class MfaVerifyRequest(StrictModel):
+    code: MfaCode
+    method: MfaMethod = "totp"
+
+
+class MfaDisableRequest(MfaVerifyRequest):
+    pass
+
+
+class TotpCodeRequest(StrictModel):
+    code: TotpCode
+
+
+class MfaResetRequest(StrictModel):
+    reason: str = Field(min_length=1, max_length=500, description="Why the factor is reset; recorded in the audit log")
+
+
+class MfaChallengeResponse(ResponseModel):
+    methods: list[MfaMethod] = Field(default_factory=lambda: ["totp", "recovery"])
+    expires_in: int = 300
+
+
+class MfaStatusResponse(ResponseModel):
+    enrolled: bool
+    required: bool = Field(description="True when a role of the user makes multi-factor authentication mandatory")
+    recovery_codes_remaining: int
+    confirmed_at: datetime | None
+
+
+class TotpSetupResponse(ResponseModel):
+    secret: str = Field(repr=False, description="Base32 secret without padding. It is shown only in this response.")
+    otpauth_uri: str = Field(repr=False, description="otpauth:// provisioning URI for authenticator apps")
+
+
+class RecoveryCodesResponse(ResponseModel):
+    recovery_codes: list[str] = Field(repr=False, description="Ten single-use codes. They are shown only once.")

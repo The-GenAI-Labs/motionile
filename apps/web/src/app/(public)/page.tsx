@@ -30,7 +30,7 @@ export default function HomePage() {
         data={[buildOrganizationJsonLd(), buildWebSiteJsonLd(), buildSoftwareApplicationJsonLd()]}
       />
       <LandingHero />
-      <ChannelMarquee title="Publish to every channel your audience uses" />
+      <ChannelMarquee title="Publish to every channel your audience uses" serifAccent />
       <FeatureReel />
       <HowItWorks />
       <GalleryTeaser />

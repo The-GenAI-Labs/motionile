@@ -3,9 +3,10 @@ import { platformList } from "@/features/publishing/platforms";
 
 interface ChannelMarqueeProps {
   title: string;
+  serifAccent?: boolean;
 }
 
-export function ChannelMarquee({ title }: ChannelMarqueeProps) {
+export function ChannelMarquee({ title, serifAccent = false }: ChannelMarqueeProps) {
   const names = platformList.map((platform) => platform.name);
   return (
     <section aria-labelledby="channels-title" className="py-20 sm:py-28">
@@ -27,7 +28,11 @@ export function ChannelMarquee({ title }: ChannelMarqueeProps) {
               key={`${name}-${String(index)}`}
               className="flex items-center text-[clamp(2.5rem,6vw,5rem)] leading-none font-medium tracking-[-0.045em] whitespace-nowrap text-foreground/40 transition-colors duration-300 hover:text-foreground"
             >
-              <span className={index % 2 === 1 ? "font-display font-normal italic" : undefined}>
+              <span
+                className={
+                  serifAccent && index % 2 === 1 ? "font-display font-normal italic" : undefined
+                }
+              >
                 {name}
               </span>
               <BrandMarkIcon className="mx-8 size-5 sm:mx-12 sm:size-7" />

@@ -1,6 +1,6 @@
 import { BrandMarkIcon } from "@/components/shared/brand-mark-icon";
 import { showcaseCategories } from "@/config/showcase";
-import { ChapterHeading, Wide } from "@/features/marketing/components/chapter-heading";
+import { ChapterHeading, Mark } from "@/features/marketing/components/chapter-heading";
 
 export function TopicShowcase() {
   return (
@@ -11,7 +11,7 @@ export function TopicShowcase() {
           label="Explain anything"
           title={
             <>
-              Start from a catalog, or <Wide>ask anything</Wide>
+              Start from a catalog, or <Mark>ask anything</Mark>
             </>
           }
           description="Curated categories and topics to get going, and room for any question you can type."
@@ -22,7 +22,7 @@ export function TopicShowcase() {
         >
           {showcaseCategories.map((category) => (
             <li key={category.slug} className="group flex flex-col">
-              <h3 className="type-wide self-start rounded-t-lg border border-b-0 border-foreground/15 bg-surface px-4 py-2 text-sm transition-colors duration-200 group-hover:border-brand group-hover:bg-brand group-hover:text-brand-foreground">
+              <h3 className="self-start rounded-t-xl font-semibold border border-b-0 border-foreground/15 bg-surface px-4 py-2 text-sm transition-colors duration-200 group-hover:border-brand group-hover:bg-brand group-hover:text-brand-foreground">
                 {category.name}
               </h3>
               <div className="flex flex-1 flex-col gap-5 rounded-xl rounded-tl-none border border-foreground/15 bg-surface p-5 transition-colors duration-200 group-hover:border-brand">
@@ -34,7 +34,7 @@ export function TopicShowcase() {
                   {category.sampleTopics.map((topic) => (
                     <li
                       key={topic}
-                      className="flex items-center gap-2.5 rounded-md bg-ink/70 px-3 py-2 text-sm"
+                      className="flex items-center gap-2.5 rounded-lg bg-background px-3 py-2 text-sm"
                     >
                       <BrandMarkIcon className="size-3 shrink-0" />
                       {topic}

@@ -34,7 +34,7 @@ const pricingPage: PageModule = {
 };
 
 const pages: [string, string, PageModule][] = [
-  ["/", "Create stunning explainer videos from one question", home],
+  ["/", "The video editor you just talk to", home],
   ["/pricing", "Plans and pricing", pricingPage],
   ["/legal/terms", "Terms of Service", terms],
   ["/legal/privacy", "Privacy Policy", privacy],

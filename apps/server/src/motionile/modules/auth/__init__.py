@@ -9,6 +9,7 @@ from motionile.modules.auth.dependencies import (
     require_roles,
 )
 from motionile.modules.auth.events import SessionsRevokedEverywhere
+from motionile.modules.auth.everyone import EveryoneSignOut, LiveSessions, ReasonTooLongError, SignOutReport
 from motionile.modules.auth.exceptions import (
     MfaRequiredError,
     MfaResetForbiddenError,
@@ -31,8 +32,10 @@ __all__ = [
     "AuthRuntime",
     "Credential",
     "CurrentPrincipalDep",
+    "EveryoneSignOut",
     "FakeGrant",
     "FakeOAuthProvider",
+    "LiveSessions",
     "MfaFactor",
     "MfaRecoveryCode",
     "MfaRequiredError",
@@ -47,9 +50,11 @@ __all__ = [
     "OtpService",
     "ProviderIdentity",
     "ProviderName",
+    "ReasonTooLongError",
     "RequireRolesDep",
     "Session",
     "SessionsRevokedEverywhere",
+    "SignOutReport",
     "VerificationRequiredError",
     "active_session_count",
     "auth_router",

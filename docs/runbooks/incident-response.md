@@ -31,6 +31,7 @@ When in doubt, rate higher and lower it later. A security incident is SEV1 until
    - Turn off the feature: a `publishing.<platform>` flag, `publishing.enabled`, or the runtime limits (for example the LLM daily spend cap) in the admin console.
    - Roll back the last release ([deploy-and-rollback.md](deploy-and-rollback.md#roll-back-by-hand)) after the migration check.
    - Block an abusive MCP client or API key in the admin console, or suspend an abusive account.
+   - Sign out every user when sessions or signing keys may be compromised ([auth.md](auth.md#sign-out-everyone)).
    - Scale down work: `compose.sh stop worker-generation worker-render` pauses new videos while the API stays up; jobs wait in the queue and resume when the workers start.
 5. **Post the first status update** (template below) once you know the user impact, even if the cause is unknown.
 

@@ -228,7 +228,7 @@ The design is in [`auth.md`](auth.md#multi-factor-authentication) and [ADR 0081]
 
 ## Phase 16 — Account preferences and upload hardening
 
-**Status:** complete in code. Migration `0015` (`user_preferences` onboarding columns and the `media.usage.read` permission) follows `0013` on this branch and is renumbered at merge if `0014` lands first.
+**Status:** complete in code. Migration `0014` (`user_preferences` onboarding columns and the `media.usage.read` permission) follows `0013`.
 
 **Scope:** the first-run tour state moves from `localStorage` to a user preference so it follows the account across devices, migrating the browser value once. The avatar route moves from FastAPI `File()` to the bounded multipart reader; skill archive inspection moves into `parse_worker`; the 10 MiB scene upload cap becomes the runtime setting `media.scene_upload_max_bytes`. A dedicated `media.usage.read` permission replaces `jobs.read_all` on the media usage view. The last `delimit()` call sites (the memory extraction prompt and the router memory block) get a per-call data boundary, and the boundary argument becomes required.
 

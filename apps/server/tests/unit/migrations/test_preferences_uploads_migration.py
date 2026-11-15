@@ -11,7 +11,7 @@ from motionile.modules.access import PERMISSIONS
 from motionile.modules.users import UserPreference
 
 VERSIONS = Path(__file__).resolve().parents[3] / "migrations" / "versions"
-MIGRATION = VERSIONS / "20261115_0015_preferences_uploads.py"
+MIGRATION = VERSIONS / "20261115_0014_preferences_uploads.py"
 PREVIOUS = VERSIONS / "20261108_0012_runtime_libraries.py"
 ONBOARDING_COLUMNS = ("tour_started_at", "tour_dismissed_at", "welcome_dismissed_entry_id")
 
@@ -57,7 +57,7 @@ def run(migration: ModuleType, monkeypatch: pytest.MonkeyPatch, step: str) -> Re
 
 
 def test_the_revision_follows_the_mfa_revision(migration: ModuleType) -> None:
-    assert migration.revision == "0015"
+    assert migration.revision == "0014"
     assert migration.down_revision == "0013"
 
 

@@ -1,4 +1,4 @@
-# 83. Recent re-authentication per session family
+# 84. Recent re-authentication per session family
 
 - Status: Accepted
 - Date: 2026-11-15, revised 2026-11-16 after the Phase 15 security review

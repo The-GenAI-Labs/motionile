@@ -66,6 +66,50 @@ describe("home page", () => {
     ).toHaveAttribute("href", "/create?topic=How%20two%20waves%20add%20up%20and%20cancel%20out");
   });
 
+  it("describes every video with the hero highlights", () => {
+    render(<HomePage />);
+
+    const highlights = within(screen.getByRole("list", { name: "Every video is" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(highlights).toEqual([
+      "Narrated",
+      "Animated",
+      "16:9, 9:16 and 1:1",
+      "Publish everywhere",
+    ]);
+  });
+
+  it("presents the six features in one reel", () => {
+    render(<HomePage />);
+
+    const features = within(screen.getByRole("list", { name: "Features" }))
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(features).toEqual([
+      "Narration comes first",
+      "A storyboard you approve",
+      "Your brand on every frame",
+      "Every aspect ratio",
+      "Publish everywhere",
+      "Inside Claude and ChatGPT",
+    ]);
+  });
+
+  it("names the people it is made for", () => {
+    render(<HomePage />);
+
+    const audiences = within(screen.getByRole("list", { name: "Audiences" }))
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(audiences).toEqual([
+      "Educators",
+      "Developers and DevRel",
+      "Marketers",
+      "Founders and teams",
+    ]);
+  });
+
   it("lists the four steps in order", () => {
     render(<HomePage />);
 

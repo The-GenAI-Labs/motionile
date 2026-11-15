@@ -243,7 +243,7 @@ Signed-in management needs the session cookie, an allowlisted Origin and the CSR
 
 ## Recent re-authentication
 
-Decision: [ADR 0083](adr/0083-recent-re-authentication-per-session-family.md). A session family can make sensitive changes for 10 minutes after it signed in or after the user confirmed it is them. The proof is one Redis key per family (`auth.reauthenticated:<familyId>`, 10-minute TTL, time and kind of proof, no secret); refresh keeps it because the family ID does not change, and revoking the family deletes it. Without a current proof the service answers:
+Decision: [ADR 0084](adr/0084-recent-re-authentication-per-session-family.md). A session family can make sensitive changes for 10 minutes after it signed in or after the user confirmed it is them. The proof is one Redis key per family (`auth.reauthenticated:<familyId>`, 10-minute TTL, time and kind of proof, no secret); refresh keeps it because the family ID does not change, and revoking the family deletes it. Without a current proof the service answers:
 
 ```json
 {

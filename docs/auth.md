@@ -6,7 +6,7 @@ Authorization resolves effective permissions from current database assignments t
 
 ## Request protection and cookies
 
-Clients send an allowlisted Origin on unsafe requests. Authenticated unsafe requests copy mo_csrf into X-CSRF-Token. Refresh validates CSRF against the refresh token's family and works with an expired access token. OAuth linking also requires this header when starting the flow. Callback linking checks the initiating user and family.
+Clients send an allowlisted Origin on unsafe requests. Authenticated unsafe requests copy \_\_Secure-mo_csrf into X-CSRF-Token. Refresh validates CSRF against the refresh token's family and works with an expired access token. OAuth linking also requires this header when starting the flow. Callback linking checks the initiating user and family.
 
 All cookies are Secure, including local development. Browser tests need HTTPS; API tests explicitly retain cookies on a local HTTP stack.
 
@@ -15,12 +15,12 @@ All cookies are Secure, including local development. Browser tests need HTTPS; A
 | __Secure-mo_at    | Configured shared domain | /        | Yes      | Lax      | 900 seconds                             |
 | __Secure-mo_rt    | API host                 | /v1/auth | Yes      | Strict   | Remaining idle lifetime, at most 7 days |
 | __Secure-mo_vt    | API host                 | /v1/auth | Yes      | Strict   | 600 seconds                             |
-| mo_csrf           | Configured shared domain | /        | No       | Lax      | Browser session                         |
-| mo_auth           | Configured shared domain | /        | No       | Lax      | 900 seconds                             |
+| __Secure-mo_csrf  | Configured shared domain | /        | No       | Lax      | Browser session                         |
+| __Secure-mo_auth  | Configured shared domain | /        | No       | Lax      | 900 seconds                             |
 | __Secure-mo_oauth | API host                 | /v1/auth | Yes      | Lax      | 600 seconds                             |
 | __Secure-mo_mfa   | API host                 | /v1/auth | Yes      | Strict   | 300 seconds                             |
 
-mo_auth contains access expiry as a UI hint and grants no authority. The separate OAuth cookie survives a provider redirect; see ADR 0016. Logout clears cookies using their original scopes. Verification tickets and OTPs never appear in URLs.
+Every cookie uses the `__Secure-` prefix; `__Host-` fits none of them, because the shared cookies need `Domain` and the API-only ones `Path=/v1/auth` (ADR 0091). The CSRF and hint cookies were `mo_csrf` and `mo_auth` before Phase 19: the API reads the CSRF cookie under the new name first and the old one second, the web app does the same for both, and every response that writes a new name clears the old one, so a browser moves over at its next refresh. The fallback is removed in a later release, at least one access-token lifetime after production runs Phase 19. __Secure-mo_auth contains access expiry as a UI hint and grants no authority. The separate OAuth cookie survives a provider redirect; see ADR 0016. Logout clears cookies using their original scopes. Verification tickets and OTPs never appear in URLs.
 
 ## Registration and contact verification
 

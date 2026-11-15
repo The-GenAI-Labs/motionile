@@ -15,7 +15,7 @@ vi.mock("@/features/billing/api/billing.server.api", () => ({ loadPricingProduct
 const plain = (value: string | null): string => (value ?? "").replace(/\s+/g, " ");
 
 const clearSessionHint = () => {
-  document.cookie = "mo_auth=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+  document.cookie = "__Secure-mo_auth=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; Secure";
 };
 
 afterEach(() => {
@@ -91,7 +91,7 @@ describe("pricing plans", () => {
   });
 
   it("sends signed-in visitors straight to checkout", async () => {
-    document.cookie = "mo_auth=4102444800; path=/";
+    document.cookie = "__Secure-mo_auth=4102444800; path=/; Secure";
     const user = userEvent.setup();
     render(<PricingContent products={products} />);
 
@@ -112,7 +112,7 @@ describe("pricing plans", () => {
   });
 
   it("renders the signed-out destination on the server before hydration", () => {
-    document.cookie = "mo_auth=4102444800; path=/";
+    document.cookie = "__Secure-mo_auth=4102444800; path=/; Secure";
 
     const html = renderToString(<PricingContent products={products} />);
 

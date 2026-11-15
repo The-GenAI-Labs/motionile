@@ -6,7 +6,13 @@ from fastapi import Depends, Request
 from fastapi.security import APIKeyCookie
 
 from motionile.core.errors import ForbiddenError, UnauthorizedError
-from motionile.core.security.cookies import ACCESS_COOKIE, CSRF_COOKIE, MFA_COOKIE, REFRESH_COOKIE, TICKET_COOKIE
+from motionile.core.security.cookies import (
+    ACCESS_COOKIE,
+    MFA_COOKIE,
+    REFRESH_COOKIE,
+    TICKET_COOKIE,
+    csrf_cookie_of,
+)
 from motionile.core.security.rbac import Principal
 from motionile.modules.audit import context_from_request
 from motionile.modules.auth.mfa_service import MfaService
@@ -113,7 +119,7 @@ async def enforce_csrf(request: Request, runtime: AuthRuntimeDep) -> None:
     request.state.principal = principal
     if principal.session_id is None:
         raise UnauthorizedError(code="unauthenticated")
-    runtime.csrf.verify(principal.session_id, request.cookies.get(CSRF_COOKIE), request.headers.get("X-CSRF-Token"))
+    runtime.csrf.verify(principal.session_id, csrf_cookie_of(request.cookies), request.headers.get("X-CSRF-Token"))
 
 
 def get_auth_service(request: Request, runtime: AuthRuntimeDep) -> AuthService:

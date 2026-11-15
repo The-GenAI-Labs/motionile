@@ -3,7 +3,7 @@ import { zAuthRefreshResponse } from "@motionile/api-contract";
 import { ApiError } from "@/lib/api/api-error";
 import { apiClient } from "@/lib/api/client";
 import { broadcastAuth } from "@/lib/auth/broadcast";
-import { readCookie } from "@/lib/auth/cookies";
+import { readSessionHint } from "@/lib/auth/cookies";
 import { expireSession } from "@/lib/auth/session-expiry";
 
 const refreshMarkerKey = "mo-auth-refresh-generation";
@@ -50,12 +50,12 @@ const rotate = async (): Promise<void> => {
 
 export const refreshSession = (): Promise<void> => {
   if (pending) return pending;
-  const hint = readCookie("mo_auth");
+  const hint = readSessionHint();
   const generation = readGeneration();
   const refresh = async (): Promise<void> => {
     if (typeof navigator !== "undefined" && "locks" in navigator) {
       await navigator.locks.request("mo-auth-refresh", async () => {
-        if (readCookie("mo_auth") !== hint || readGeneration() !== generation) {
+        if (readSessionHint() !== hint || readGeneration() !== generation) {
           broadcastAuth("refreshed");
           return;
         }

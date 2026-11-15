@@ -9,7 +9,7 @@ from tests.fakes.auth import CURRENT_VERSIONS, AuthState
 from tests.unit.modules.auth.test_auth import clear_cooldown, registered
 
 from motionile.core.errors import UnauthorizedError, ValidationAppError
-from motionile.core.security.cookies import CookieManager, SessionCookies
+from motionile.core.security.cookies import CookieManager, SessionCookies, csrf_cookie_of
 from motionile.core.security.identifiers import normalize_identifier
 from motionile.core.security.tokens import base64url, token_hash
 from motionile.modules.auth.oauth.fake import FakeGrant, FakeOAuthProvider
@@ -77,8 +77,11 @@ async def test_cookie_attributes_and_clear_scopes(auth_service: AuthService) -> 
         assert value["secure"]
     for name in ("__Secure-mo_at", "__Secure-mo_rt", "__Secure-mo_vt", "__Secure-mo_oauth"):
         assert parsed[name]["httponly"]
-    for name in ("mo_csrf", "mo_auth"):
+    for name in ("__Secure-mo_csrf", "__Secure-mo_auth"):
         assert not parsed[name]["httponly"]
+        assert parsed[name]["domain"] == ".motionile.com"
+    for name in ("mo_csrf", "mo_auth"):
+        assert parsed[name]["max-age"] == "0"
         assert parsed[name]["domain"] == ".motionile.com"
     assert parsed["__Secure-mo_rt"]["path"] == "/v1/auth"
     assert parsed["__Secure-mo_rt"]["domain"] == ""
@@ -221,3 +224,10 @@ def test_password_schema_stays_a_write_only_password_string() -> None:
         "type": "string",
         "writeOnly": True,
     }
+
+
+def test_the_csrf_cookie_is_read_under_its_new_name_first_and_the_old_name_second() -> None:
+    assert csrf_cookie_of({"__Secure-mo_csrf": "new", "mo_csrf": "old"}) == "new"
+    assert csrf_cookie_of({"mo_csrf": "old"}) == "old"
+    assert csrf_cookie_of({"__Secure-mo_csrf": "", "mo_csrf": "old"}) == "old"
+    assert csrf_cookie_of({}) is None

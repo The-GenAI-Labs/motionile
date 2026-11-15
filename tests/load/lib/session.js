@@ -19,7 +19,7 @@ export function headersOf(session, extra = {}) {
     "Content-Type": "application/json",
     "X-Turnstile-Token": "load-fake-pass",
     "X-Forwarded-For": session.ip,
-    "X-CSRF-Token": session.cookies.get("mo_csrf") || "",
+    "X-CSRF-Token": session.cookies.get("__Secure-mo_csrf") || "",
     Cookie: Array.from(session.cookies)
       .map(([name, value]) => `${name}=${value}`)
       .join("; "),

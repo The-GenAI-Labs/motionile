@@ -19,7 +19,7 @@ const production = {
 const JOB_PATH = "/jobs/0197c5a2-1b2c-7d3e-8f40-5a6b7c8da001";
 
 const signedIn = (path: string): NextRequest =>
-  new NextRequest(`https://motionile.test${path}`, { headers: { cookie: "mo_auth=1" } });
+  new NextRequest(`https://motionile.test${path}`, { headers: { cookie: "__Secure-mo_auth=1" } });
 
 const imageSources = (policy: string | null): string[] =>
   policy

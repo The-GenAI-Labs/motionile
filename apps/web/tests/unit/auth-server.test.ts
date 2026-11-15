@@ -86,7 +86,7 @@ describe("server guards", () => {
   });
   it("uses the refresh bridge when cookies expired but a hint remains", async () => {
     mocks.cookie.mockImplementation((name: string) =>
-      name === "mo_auth" ? { value: "1" } : undefined,
+      name === "__Secure-mo_auth" ? { value: "1" } : undefined,
     );
     await expect(requireUser("/settings/security")).rejects.toThrow(
       "redirect:/refresh?next=%2Fsettings%2Fsecurity",

@@ -68,7 +68,7 @@ describe("navigation proxy", () => {
   it("keeps the billing path for signed-in visitors", () => {
     const result = proxy(
       new NextRequest("https://motionile.test/billing/credits?pack=pack_starter", {
-        headers: { cookie: "mo_auth=1" },
+        headers: { cookie: "__Secure-mo_auth=1" },
       }),
     );
     expect(result.headers.get("x-middleware-request-x-mo-path")).toBe(
@@ -78,13 +78,13 @@ describe("navigation proxy", () => {
   it("overwrites caller-supplied navigation headers", () => {
     const result = proxy(
       new NextRequest("https://motionile.test/admin", {
-        headers: { cookie: "mo_auth=1", "x-mo-path": "https://evil.test" },
+        headers: { cookie: "__Secure-mo_auth=1", "x-mo-path": "https://evil.test" },
       }),
     );
     expect(result.headers.get("x-middleware-request-x-mo-path")).toBe("/admin");
   });
   it("redirects signed-in hints from auth pages but never redirects an expiry landing", () => {
-    const headers = { cookie: `mo_auth=${String(Math.floor(Date.now() / 1000) + 900)}` };
+    const headers = { cookie: `__Secure-mo_auth=${String(Math.floor(Date.now() / 1000) + 900)}` };
     expect(
       proxy(new NextRequest("https://motionile.test/login", { headers })).headers.get("location"),
     ).toBe("https://motionile.test/dashboard");

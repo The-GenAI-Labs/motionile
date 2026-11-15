@@ -11,7 +11,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-15T12:00:00Z"));
   vi.clearAllMocks();
-  document.cookie = "mo_auth=; Max-Age=0";
+  document.cookie = "__Secure-mo_auth=; Max-Age=0; Secure";
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
 });
 
@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 const setExpiry = (seconds: number): void => {
-  document.cookie = `mo_auth=${Math.floor(Date.now() / 1000) + seconds}`;
+  document.cookie = `__Secure-mo_auth=${Math.floor(Date.now() / 1000) + seconds}; Secure`;
 };
 
 describe("visible session keepalive", () => {

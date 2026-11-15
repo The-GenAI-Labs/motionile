@@ -32,7 +32,7 @@ const scriptSources = (policy: string): string[] =>
     .slice(1) ?? [];
 
 const signedInRequest = (path: string): NextRequest =>
-  new NextRequest(`https://motionile.test${path}`, { headers: { cookie: "mo_auth=1" } });
+  new NextRequest(`https://motionile.test${path}`, { headers: { cookie: "__Secure-mo_auth=1" } });
 
 const segmentsOf = (group: string): string[] =>
   readdirSync(join(process.cwd(), "src", "app", group), { withFileTypes: true })
@@ -154,7 +154,7 @@ describe("proxy content security policy", () => {
     const response = proxy(
       new NextRequest("https://motionile.test/settings/profile", {
         headers: {
-          cookie: "mo_auth=1",
+          cookie: "__Secure-mo_auth=1",
           "content-security-policy": "script-src 'nonce-AAAAAAAAAAAAAAAAAAAAAA=='",
         },
       }),

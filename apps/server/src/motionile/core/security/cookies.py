@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -8,14 +9,20 @@ from motionile.core.config import MediaDeliveryMode, Settings
 ACCESS_COOKIE = "__Secure-mo_at"
 REFRESH_COOKIE = "__Secure-mo_rt"
 TICKET_COOKIE = "__Secure-mo_vt"
-CSRF_COOKIE = "mo_csrf"
-HINT_COOKIE = "mo_auth"
+CSRF_COOKIE = "__Secure-mo_csrf"
+HINT_COOKIE = "__Secure-mo_auth"
+LEGACY_CSRF_COOKIE = "mo_csrf"
+LEGACY_HINT_COOKIE = "mo_auth"
 OAUTH_COOKIE = "__Secure-mo_oauth"
 MFA_COOKIE = "__Secure-mo_mfa"
 MEDIA_COOKIES = ("CloudFront-Policy", "CloudFront-Signature", "CloudFront-Key-Pair-Id")
 ACCESS_SECONDS = 900
 TICKET_SECONDS = 600
 MFA_TICKET_SECONDS = 300
+
+
+def csrf_cookie_of(cookies: Mapping[str, str]) -> str | None:
+    return cookies.get(CSRF_COOKIE) or cookies.get(LEGACY_CSRF_COOKIE)
 
 
 @dataclass(frozen=True)
@@ -61,6 +68,7 @@ class CookieManager:
             samesite="strict",
         )
         response.set_cookie(CSRF_COOKIE, tokens.csrf, domain=self.domain, secure=True, samesite="lax")
+        response.delete_cookie(LEGACY_CSRF_COOKIE, domain=self.domain, secure=True, samesite="lax")
         self.clear_ticket(response)
         self.clear_mfa_ticket(response)
 
@@ -82,6 +90,7 @@ class CookieManager:
             secure=True,
             samesite="lax",
         )
+        response.delete_cookie(LEGACY_HINT_COOKIE, domain=self.domain, secure=True, samesite="lax")
 
     def set_ticket(self, response: Response, ticket: str) -> None:
         response.set_cookie(
@@ -124,6 +133,8 @@ class CookieManager:
         response.delete_cookie(REFRESH_COOKIE, path="/v1/auth", secure=True, httponly=True, samesite="strict")
         response.delete_cookie(CSRF_COOKIE, domain=self.domain, secure=True, samesite="lax")
         response.delete_cookie(HINT_COOKIE, domain=self.domain, secure=True, samesite="lax")
+        response.delete_cookie(LEGACY_CSRF_COOKIE, domain=self.domain, secure=True, samesite="lax")
+        response.delete_cookie(LEGACY_HINT_COOKIE, domain=self.domain, secure=True, samesite="lax")
         self.clear_ticket(response)
         self.clear_mfa_ticket(response)
         self.clear_oauth(response)

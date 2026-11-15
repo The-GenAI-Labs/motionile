@@ -381,6 +381,32 @@ async def factor_exists(resources: Resources, user_id: UUID) -> bool:
         return await session.scalar(select(MfaFactor.id).where(MfaFactor.user_id == user_id)) is not None
 
 
+async def mfa_enrolled_in_detail(client: AsyncClient, user_id: UUID) -> bool:
+    response = await client.get(f"/v1/admin/users/{user_id}")
+    assert response.status_code == 200, response.text
+    enrolled = response.json()["mfaEnrolled"]
+    assert isinstance(enrolled, bool)
+    return enrolled
+
+
+async def test_the_admin_user_detail_reports_only_a_confirmed_factor_as_enrolled(
+    mfa_client: AsyncClient, resources: Resources
+) -> None:
+    pending_id = await signup(mfa_client, DESK_EMAIL)
+    assert (await mfa_client.post("/v1/auth/mfa/totp/setup", headers=csrf(mfa_client))).status_code == 200
+    await sign_out(mfa_client)
+    target_id = await signup(mfa_client)
+    await enrol(mfa_client, resources)
+    await sign_out(mfa_client)
+    admin_id = await enrolled_with_role(mfa_client, resources, ADMIN_EMAIL, "admin")
+
+    assert await mfa_enrolled_in_detail(mfa_client, target_id) is True
+    assert await mfa_enrolled_in_detail(mfa_client, pending_id) is False
+    assert await mfa_enrolled_in_detail(mfa_client, admin_id) is True
+    assert (await reset_mfa(mfa_client, target_id)).status_code == 204
+    assert await mfa_enrolled_in_detail(mfa_client, target_id) is False
+
+
 async def test_an_admin_cannot_reset_their_own_mfa(mfa_client: AsyncClient, resources: Resources) -> None:
     admin_id = await enrolled_with_role(mfa_client, resources, ADMIN_EMAIL, "admin")
 

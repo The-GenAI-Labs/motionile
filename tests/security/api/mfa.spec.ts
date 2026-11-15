@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { signupWithRole } from "../../support/admin.js";
+import { signupWithRoleWithoutMfa } from "../../support/admin.js";
 import { AuthApi } from "../../support/auth.js";
 import {
   challenged,
@@ -8,7 +8,7 @@ import {
   type Enrolment,
   MFA_COOKIE,
   signOut,
-  totp,
+  totpCode,
   wrongCode,
 } from "../../support/mfa.js";
 import { FOREIGN_ORIGIN, type Problem, PROBLEM_JSON } from "./support.js";
@@ -57,7 +57,7 @@ test("MFA verification refuses a foreign Origin before the code is checked", asy
     const response = await api.send(
       "POST",
       "/v1/auth/mfa/verify",
-      { code: totp(enrolment.secret) },
+      { code: totpCode(enrolment.secret) },
       { Origin: origin },
     );
     const problem = (await response.json()) as Problem;
@@ -77,7 +77,7 @@ test("MFA verification refuses a foreign Origin before the code is checked", asy
 test("an admin MFA reset needs a session that passed the second factor", async ({ request }) => {
   const target = new AuthApi(request);
   const user = await target.signup();
-  const admin = await signupWithRole(request, "admin");
+  const admin = await signupWithRoleWithoutMfa(request, "admin");
 
   const response = await admin.call("POST", "/v1/admin/users/" + user.id + "/mfa/reset", {
     reason: "Lost the phone; identity checked by support",
@@ -87,6 +87,13 @@ test("an admin MFA reset needs a session that passed the second factor", async (
   expect(response.status()).toBe(403);
   expect(response.headers()["content-type"]).toBe(PROBLEM_JSON);
   expect(problem.code).toBe("mfa_enrollment_required");
+
+  await enrol(admin.auth);
+  const verified = await admin.call("POST", "/v1/admin/users/" + user.id + "/mfa/reset", {
+    reason: "Lost the phone; identity checked by support",
+  });
+  expect(verified.status()).toBe(409);
+  expect(((await verified.json()) as Problem).code).toBe("mfa_not_enrolled");
 });
 
 test("ten wrong codes across tickets lock verification with rate-limit headers", async ({
@@ -110,7 +117,9 @@ test("ten wrong codes across tickets lock verification with rate-limit headers",
   );
   await challenged(api);
 
-  const limited = await api.send("POST", "/v1/auth/mfa/verify", { code: totp(enrolment.secret) });
+  const limited = await api.send("POST", "/v1/auth/mfa/verify", {
+    code: totpCode(enrolment.secret),
+  });
   const problem = (await limited.json()) as Problem;
   const headers = limited.headers();
 

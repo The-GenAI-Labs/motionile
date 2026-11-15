@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 
 import { signupWithRole } from "../../support/admin.js";
 import { BillingSession, buyPack, FakeRazorpay, type Refund } from "../../support/billing.js";
-import { configureBrowser, signIn } from "../../support/browser-auth.js";
+import { configureBrowser } from "../../support/browser-auth.js";
+import { signInAs } from "../../support/browser-session.js";
 
 const REFUND_PAISE = 9950;
 const CLAWED_BACK_CREDITS = 50;
@@ -51,9 +52,7 @@ test("a super admin refunds part of a payment and the customer's wallet and ledg
   expect(refundItem?.status).toBe("processed");
   expect(refundItem?.amountPaise).toBe(REFUND_PAISE);
 
-  await page.goto("/login");
-  await signIn(page, admin.auth.email, admin.auth.password);
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await signInAs(page, admin);
   await page.goto(`/admin/billing/payments/${paymentId}`);
   const refunds = page.getByRole("region", { name: "Refunds", exact: true });
   const row = refunds.getByRole("row").filter({ hasText: "99.50" });

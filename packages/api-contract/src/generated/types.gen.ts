@@ -2017,6 +2017,12 @@ export type AdminUserDetailResponse = {
      */
     locale: string;
     /**
+     * Mfaenrolled
+     *
+     * True when the user has a confirmed two-step verification factor
+     */
+    mfaEnrolled: boolean;
+    /**
      * Name
      */
     name: string | null;

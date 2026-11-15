@@ -11,7 +11,7 @@ import {
   registerApi,
   signIn,
 } from "../../support/browser-auth.js";
-import { codeAfter, currentStep, totpCode } from "../../support/totp.js";
+import { codeAfter, currentStep, totpCode } from "../../support/mfa.js";
 
 const RECOVERY_CODE_COUNT = 10;
 const TICKET_ATTEMPTS = 5;

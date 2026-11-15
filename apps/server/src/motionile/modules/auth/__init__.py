@@ -16,6 +16,7 @@ from motionile.modules.auth.exceptions import (
     mfa_required_response,
     verification_required_response,
 )
+from motionile.modules.auth.mfa_repository import mfa_enrolled
 from motionile.modules.auth.mfa_service import MfaService
 from motionile.modules.auth.models import Credential, MfaFactor, MfaRecoveryCode, OAuthIdentity, Session
 from motionile.modules.auth.otp import OtpService
@@ -52,6 +53,7 @@ __all__ = [
     "auth_router",
     "enforce_csrf",
     "identify_for_rate_limit",
+    "mfa_enrolled",
     "mfa_required_response",
     "require_roles",
     "revoke_user_sessions",

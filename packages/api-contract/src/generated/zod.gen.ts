@@ -5528,6 +5528,7 @@ export const zAdminUserDetailResponse = z.object({
     createdAt: z.iso.datetime(),
     id: z.uuid(),
     locale: z.string(),
+    mfaEnrolled: z.boolean(),
     name: z.string().nullable(),
     notices: z.array(zProfileNotice),
     recentAudit: z.array(zAdminUserAuditEntry),

@@ -16,6 +16,7 @@ from motionile.modules.auth import (
     MfaServiceDep,
     active_session_count,
     enforce_csrf,
+    mfa_enrolled,
     revoke_user_sessions,
     session_families,
 )
@@ -332,6 +333,7 @@ async def admin_user_detail(
             **profile.model_dump(),
             roles=await service.repository.roles(target_id),
             active_session_count=await active_session_count(session, target_id, resources.clock.now()),
+            mfa_enrolled=await mfa_enrolled(session, target_id),
             recent_audit=[
                 AdminUserAuditEntry.model_validate(entry) for entry in await recent_for_user(session, target_id)
             ],

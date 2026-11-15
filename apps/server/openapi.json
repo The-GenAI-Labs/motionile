@@ -4049,6 +4049,11 @@
             "title": "Locale",
             "type": "string"
           },
+          "mfaEnrolled": {
+            "description": "True when the user has a confirmed two-step verification factor",
+            "title": "Mfaenrolled",
+            "type": "boolean"
+          },
           "name": {
             "anyOf": [
               {
@@ -4099,6 +4104,7 @@
           "notices",
           "roles",
           "activeSessionCount",
+          "mfaEnrolled",
           "recentAudit"
         ],
         "title": "AdminUserDetailResponse",

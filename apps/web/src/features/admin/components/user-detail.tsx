@@ -88,7 +88,10 @@ export function UserDetail({ userId }: { userId: string }) {
           confirmLabel="Sign out user"
           onConfirm={() => action.mutateAsync("sign-out")}
         />
-        {can("users.manage") && currentUser.data !== undefined && currentUser.data.id !== userId ? (
+        {user.data.mfaEnrolled &&
+        can("users.manage") &&
+        currentUser.data !== undefined &&
+        currentUser.data.id !== userId ? (
           <ResetMfaDialog userId={userId} />
         ) : null}
       </div>

@@ -50,8 +50,9 @@ const me = (permissions: string[]) => ({
   status: "active",
 });
 
-const detail = (id: string) => ({
+const detail = (id: string, mfaEnrolled = true) => ({
   activeSessionCount: 2,
+  mfaEnrolled,
   avatarUrl: null,
   consentRequired: false,
   contacts: [],
@@ -120,6 +121,20 @@ describe("admin MFA reset", () => {
     const { unmount } = renderWithQuery(<UserDetail userId={TARGET_ID} />);
     expect(await screen.findByRole("button", { name: "Reset MFA" })).toBeVisible();
     unmount();
+    renderWithQuery(<UserDetail userId={ADMIN_ID} />);
+    expect(await screen.findByRole("button", { name: "Force sign-out" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Reset MFA" })).not.toBeInTheDocument();
+  });
+
+  it("hides the reset for a user without two-step verification", async () => {
+    mocks.adminUser.mockResolvedValue(detail(TARGET_ID, false));
+    renderWithQuery(<UserDetail userId={TARGET_ID} />);
+    expect(await screen.findByRole("button", { name: "Force sign-out" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Reset MFA" })).not.toBeInTheDocument();
+  });
+
+  it("hides the reset on your own enrolled user", async () => {
+    mocks.adminUser.mockResolvedValue(detail(ADMIN_ID, true));
     renderWithQuery(<UserDetail userId={ADMIN_ID} />);
     expect(await screen.findByRole("button", { name: "Force sign-out" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Reset MFA" })).not.toBeInTheDocument();

@@ -26,6 +26,14 @@ class MfaRepository:
         factor = await self.factor(user_id, lock=lock)
         return factor if factor is not None and factor.confirmed_at is not None else None
 
+    async def enrolled(self, user_id: UUID) -> bool:
+        query = select(
+            select(MfaFactor.id)
+            .where(MfaFactor.user_id == user_id, MfaFactor.kind == TOTP_KIND, MfaFactor.confirmed_at.is_not(None))
+            .exists()
+        )
+        return bool(await self.session.scalar(query))
+
     async def save_pending(self, user_id: UUID, sealed: SealedSecret, now: datetime) -> MfaFactor:
         await self.session.execute(
             delete(MfaFactor).where(
@@ -119,3 +127,7 @@ class MfaRepository:
             .where(Session.user_id == user_id, Session.mfa_verified_at.is_not(None))
             .values(mfa_verified_at=None)
         )
+
+
+async def mfa_enrolled(session: AsyncSession, user_id: UUID) -> bool:
+    return await MfaRepository(session).enrolled(user_id)

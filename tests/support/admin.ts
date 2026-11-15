@@ -2,10 +2,10 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { type APIRequestContext, expect } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
 
 import { BillingSession } from "./billing.js";
-import { totpCode } from "./totp.js";
+import { enrol } from "./mfa.js";
 
 const run = promisify(execFile);
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -35,25 +35,21 @@ export async function grantRole(identifier: string, role: string): Promise<void>
   );
 }
 
-export async function enrolMfa(session: BillingSession): Promise<string> {
-  const setup = await session.json<{ secret: string }>(
-    await session.call("POST", "/v1/auth/mfa/totp/setup"),
-    200,
-  );
-  const confirmed = await session.call("POST", "/v1/auth/mfa/totp/confirm", {
-    code: totpCode(setup.secret),
-  });
-  expect(confirmed.status(), await confirmed.text()).toBe(200);
-  return setup.secret;
-}
-
-export async function signupWithRole(
+export async function signupWithRoleWithoutMfa(
   request: APIRequestContext,
   role: string,
 ): Promise<BillingSession> {
   const session = new BillingSession(request);
   await session.signup();
   await grantRole(session.auth.email, role);
-  await enrolMfa(session);
+  return session;
+}
+
+export async function signupWithRole(
+  request: APIRequestContext,
+  role: string,
+): Promise<BillingSession> {
+  const session = await signupWithRoleWithoutMfa(request, role);
+  await enrol(session.auth);
   return session;
 }

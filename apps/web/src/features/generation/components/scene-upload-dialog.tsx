@@ -18,10 +18,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUploadSceneImage } from "@/features/generation/hooks/use-scene-media";
 import {
+  createSceneUploadFormSchema,
   SCENE_UPLOAD_TYPES,
   sceneMediaErrorMessage,
-  sceneUploadFormSchema,
   type SceneUploadFormValues,
+  uploadSizeLabel,
 } from "@/features/generation/schemas/scene-media.schema";
 import type { SceneUpload } from "@/features/generation/types/generation.types";
 
@@ -29,6 +30,7 @@ interface SceneUploadDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sceneNumber: number;
+  maxBytes: number;
   onUploaded: (upload: SceneUpload) => void;
 }
 
@@ -36,13 +38,14 @@ export function SceneUploadDialog({
   open,
   onOpenChange,
   sceneNumber,
+  maxBytes,
   onUploaded,
 }: SceneUploadDialogProps) {
   const upload = useUploadSceneImage();
   const fileId = useId();
   const attestId = useId();
   const form = useForm<SceneUploadFormValues>({
-    resolver: zodResolver(sceneUploadFormSchema),
+    resolver: zodResolver(createSceneUploadFormSchema(maxBytes)),
     defaultValues: { file: null, rightsAttested: false },
   });
   const { control, formState, register } = form;
@@ -77,8 +80,8 @@ export function SceneUploadDialog({
         <DialogHeader>
           <DialogTitle>{`Upload an image for scene ${String(sceneNumber)}`}</DialogTitle>
           <DialogDescription>
-            PNG, JPEG or WebP, up to 10 MB. Every upload is scanned for malware and checked for
-            unsafe content before it can be used.
+            {`PNG, JPEG or WebP, up to ${uploadSizeLabel(maxBytes)}.`} Every upload is scanned for
+            malware and checked for unsafe content before it can be used.
           </DialogDescription>
         </DialogHeader>
         <form

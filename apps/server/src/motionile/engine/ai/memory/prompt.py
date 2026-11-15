@@ -3,7 +3,7 @@ from typing import Final
 
 from motionile.engine.ai.guardrails.rules import InputKind
 from motionile.engine.ai.memory.models import UserText, UserTextSource
-from motionile.engine.ai.prompts.delimit import delimit
+from motionile.engine.ai.prompts.delimit import DataBoundary, delimit
 
 EXTRACT_KEY: Final = "memory.extract"
 EXTRACT_FIXTURE: Final = "memory-extract"
@@ -29,12 +29,14 @@ def bounded_texts(texts: Sequence[UserText]) -> list[UserText]:
     return [item for item in cleaned if item.text][:MAX_TEXTS]
 
 
-def context_block(*, max_candidates: int, max_characters: int) -> str:
-    return delimit("context", f"maxCandidates: {max_candidates}\nmaxCharacters: {max_characters}")
+def context_block(*, max_candidates: int, max_characters: int, boundary: DataBoundary) -> str:
+    return delimit("context", f"maxCandidates: {max_candidates}\nmaxCharacters: {max_characters}", boundary=boundary)
 
 
-def extraction_blocks(texts: Sequence[UserText], *, max_candidates: int, max_characters: int) -> list[str]:
+def extraction_blocks(
+    texts: Sequence[UserText], *, max_candidates: int, max_characters: int, boundary: DataBoundary
+) -> list[str]:
     return [
-        context_block(max_candidates=max_candidates, max_characters=max_characters),
-        *(delimit(TAG_BY_SOURCE[item.source], item.text) for item in texts),
+        context_block(max_candidates=max_candidates, max_characters=max_characters, boundary=boundary),
+        *(delimit(TAG_BY_SOURCE[item.source], item.text, boundary=boundary) for item in texts),
     ]

@@ -40,6 +40,7 @@ PERMISSIONS = (
     PermissionDefinition("safety.settings", "Change moderation thresholds, fail-closed switches and the classifier"),
     PermissionDefinition("brand.fonts.manage", "Curate the brand font library and its licence records"),
     PermissionDefinition("runtime.assets.manage", "Curate the runtime asset library and its licence records"),
+    PermissionDefinition("media.usage.read", "Read scene media usage and its provider cost"),
 )
 
 PERMISSION_KEYS = frozenset(definition.key for definition in PERMISSIONS)

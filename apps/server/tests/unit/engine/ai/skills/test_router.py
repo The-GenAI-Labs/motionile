@@ -21,6 +21,7 @@ from motionile.engine.ai.ports import (
     SelectedSkills,
     SkillLayer,
 )
+from motionile.engine.ai.prompts import redact_boundaries
 from motionile.engine.ai.skills.errors import NoStyleSkillError
 from motionile.engine.ai.skills.router import (
     FALLBACK_DOMAIN,
@@ -277,7 +278,10 @@ async def test_the_same_inputs_give_the_same_selection_and_prompt() -> None:
     assert slugs_of(first) == slugs_of(second)
     assert dict(first.reasons) == dict(second.reasons)
     assert slugs_of(fallback_one) == slugs_of(fallback_two)
-    assert first_client.calls[0].user_blocks == second_client.calls[0].user_blocks
+    assert [redact_boundaries(str(block)) for block in first_client.calls[0].user_blocks] == [
+        redact_boundaries(str(block)) for block in second_client.calls[0].user_blocks
+    ]
+    assert first_client.calls[0].user_blocks != second_client.calls[0].user_blocks
 
 
 async def test_the_prompt_lists_every_candidate_with_cost_similarity_and_description() -> None:
@@ -286,10 +290,10 @@ async def test_the_prompt_lists_every_candidate_with_cost_similarity_and_descrip
     _, client, catalog = await route(snapshot, selection("minimal-dark"))
 
     call = client.calls[0]
-    context_block, query_block = (str(block) for block in call.user_blocks)
-    assert context_block.startswith("<context>\n")
-    assert context_block.endswith("\n</context>")
-    assert query_block == f"<user_query>\n{snapshot.query}\n</user_query>"
+    context_block, query_block = (redact_boundaries(str(block)) for block in call.user_blocks)
+    assert context_block.startswith('<context boundary="-">\ndataBoundary: -\n')
+    assert context_block.endswith('\n</context boundary="-">')
+    assert query_block == f'<user_query boundary="-">\n{snapshot.query}\n</user_query boundary="-">'
     assert (
         f"Token budget: {BUDGET - FIXED} tokens in total for the skills you add; "
         "the style and the video type are already counted"
@@ -334,9 +338,9 @@ async def test_the_user_query_cannot_close_its_block_or_forge_the_context() -> N
     _, client, _ = await route(job(hostile), selection("minimal-dark"))
 
     context_block, query_block = (str(block) for block in client.calls[0].user_blocks)
-    assert query_block.count("</user_query>") == 1
-    assert query_block.count("<context>") == 0
-    assert context_block.count("<context>") == 1
+    assert query_block.count("</user_query") == 1
+    assert query_block.count("<context") == 0
+    assert context_block.count("<context") == 1
 
 
 async def test_the_query_and_the_topic_are_embedded_once_with_the_call_context() -> None:

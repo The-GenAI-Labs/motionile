@@ -7,6 +7,7 @@ from pydantic import JsonValue
 
 from motionile.engine.ai.job_options import JobOptions, JobStatus
 from motionile.engine.ai.llm.models import CallContext
+from motionile.engine.ai.memory.models import RecalledMemories
 from motionile.engine.ai.ports import (
     CompositionCheck,
     CompositionIssue,
@@ -494,13 +495,13 @@ class StaticSkillRouter:
         self.selected = selected or default_selected_skills()
         self.failure = failure
         self.calls: list[tuple[JobSnapshot, CallContext, int]] = []
-        self.reference_blocks: list[list[str]] = []
+        self.memories: list[RecalledMemories | None] = []
 
     async def select(
-        self, job: JobSnapshot, context: CallContext, *, token_budget: int, reference_blocks: Sequence[str] = ()
+        self, job: JobSnapshot, context: CallContext, *, token_budget: int, memories: RecalledMemories | None = None
     ) -> SelectedSkills:
         self.calls.append((job, context, token_budget))
-        self.reference_blocks.append(list(reference_blocks))
+        self.memories.append(memories)
         if self.failure is not None:
             raise self.failure
         return self.selected

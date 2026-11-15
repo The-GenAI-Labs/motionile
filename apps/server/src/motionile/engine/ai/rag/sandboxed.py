@@ -8,7 +8,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Annotated, Final, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 
 from motionile.engine.ai.rag.document import (
     ALL_FORMATS,
@@ -27,6 +27,7 @@ from motionile.engine.ai.rag.errors import (
     NoExtractableText,
     UnsupportedContent,
 )
+from motionile.engine.skill_archive import ArchiveContents, ArchiveFile, ArchiveFinding, ArchiveLimits
 
 WORKER_MODULE: Final = "motionile.engine.parse_worker"
 HEADER_LENGTH: Final = struct.Struct("!I")
@@ -37,6 +38,10 @@ REPLY_OVERHEAD_BYTES: Final = 1024 * 1024
 MAX_TITLE_CHARACTERS: Final = 1000
 MAX_LANGUAGE_CHARACTERS: Final = 32
 PARSER_FAILED: Final = "parser_failed"
+ARCHIVE_UNREADABLE: Final = ArchiveFinding("archive_invalid", "The archive could not be inspected.")
+MAX_ARCHIVE_FINDINGS: Final = 64
+MAX_FINDING_CHARACTERS: Final = 1000
+ARCHIVE_REPLY_FACTOR: Final = 2
 REASON_PATTERN: Final = r"^[a-z][a-z0-9_]{0,59}$"
 
 type FailureCode = Literal["unsupported_content", "content_too_large", "login_wall", "no_extractable_text"]
@@ -88,6 +93,42 @@ class ParseRequest(WireModel):
     limits: WireLimits
     allowed: Annotated[list[ContentFormat], Field(min_length=1, max_length=len(ALL_FORMATS))]
     declared: ContentFormat | None = None
+
+
+class WireArchiveLimits(WireModel):
+    max_archive_bytes: Annotated[int, Field(ge=1)]
+    max_entries: Annotated[int, Field(ge=1)]
+    max_file_bytes: Annotated[int, Field(ge=1)]
+    max_total_bytes: Annotated[int, Field(ge=1)]
+    max_path_length: Annotated[int, Field(ge=1)]
+
+    @classmethod
+    def of(cls, limits: ArchiveLimits) -> Self:
+        return cls(
+            max_archive_bytes=limits.max_archive_bytes,
+            max_entries=limits.max_entries,
+            max_file_bytes=limits.max_file_bytes,
+            max_total_bytes=limits.max_total_bytes,
+            max_path_length=limits.max_path_length,
+        )
+
+    def archive_limits(self) -> ArchiveLimits:
+        return ArchiveLimits(
+            max_archive_bytes=self.max_archive_bytes,
+            max_entries=self.max_entries,
+            max_file_bytes=self.max_file_bytes,
+            max_total_bytes=self.max_total_bytes,
+            max_path_length=self.max_path_length,
+        )
+
+
+class ArchiveRequest(WireModel):
+    operation: Literal["inspect_skill_archive"] = "inspect_skill_archive"
+    limits: WireArchiveLimits
+
+
+type WorkerRequest = Annotated[ParseRequest | ArchiveRequest, Field(discriminator="operation")]
+WORKER_REQUEST: Final = TypeAdapter[WorkerRequest](WorkerRequest)
 
 
 class WireDocument(WireModel):
@@ -153,6 +194,60 @@ class ParseReply(WireModel):
         return self
 
 
+class WireFinding(WireModel):
+    code: Annotated[str, Field(pattern=REASON_PATTERN)]
+    message: Annotated[str, Field(min_length=1, max_length=MAX_FINDING_CHARACTERS)]
+    path: Annotated[str, Field(max_length=MAX_FINDING_CHARACTERS)] | None = None
+
+    @classmethod
+    def of(cls, finding: ArchiveFinding) -> Self:
+        return cls(
+            code=finding.code,
+            message=finding.message[:MAX_FINDING_CHARACTERS],
+            path=finding.path[:MAX_FINDING_CHARACTERS] if finding.path is not None else None,
+        )
+
+    def finding(self) -> ArchiveFinding:
+        return ArchiveFinding(self.code, self.message, self.path)
+
+
+class WireArchiveFile(WireModel):
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, strict=True, ser_json_bytes="base64", val_json_bytes="base64"
+    )
+
+    path: Annotated[str, Field(min_length=1, max_length=MAX_FINDING_CHARACTERS)]
+    data: bytes
+
+
+class ArchiveReply(WireModel):
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, strict=True, ser_json_bytes="base64", val_json_bytes="base64"
+    )
+
+    skill_md: bytes | None
+    files: list[WireArchiveFile]
+    errors: Annotated[list[WireFinding], Field(max_length=MAX_ARCHIVE_FINDINGS)]
+    warnings: Annotated[list[WireFinding], Field(max_length=MAX_ARCHIVE_FINDINGS)]
+
+    @classmethod
+    def of(cls, contents: ArchiveContents) -> Self:
+        return cls(
+            skill_md=contents.skill_md,
+            files=[WireArchiveFile(path=item.path, data=item.data) for item in contents.files],
+            errors=[WireFinding.of(item) for item in contents.errors[:MAX_ARCHIVE_FINDINGS]],
+            warnings=[WireFinding.of(item) for item in contents.warnings[:MAX_ARCHIVE_FINDINGS]],
+        )
+
+    def contents(self) -> ArchiveContents:
+        return ArchiveContents(
+            skill_md=self.skill_md,
+            files=tuple(ArchiveFile(item.path, item.data) for item in self.files),
+            errors=tuple(item.finding() for item in self.errors),
+            warnings=tuple(item.finding() for item in self.warnings),
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class ParseProcessConfig:
     python: str = sys.executable
@@ -190,7 +285,22 @@ def reply_cap(limits: ExtractionLimits) -> int:
     return limits.max_characters * REPLY_BYTES_PER_CHARACTER + REPLY_OVERHEAD_BYTES
 
 
-def encode_request(request: ParseRequest) -> bytes:
+def archive_reply_cap(limits: ArchiveLimits) -> int:
+    return limits.max_total_bytes * ARCHIVE_REPLY_FACTOR + REPLY_OVERHEAD_BYTES
+
+
+def decode_archive_reply(raw: bytes, limits: ArchiveLimits) -> ArchiveContents:
+    try:
+        contents = ArchiveReply.model_validate_json(raw).contents()
+    except ValidationError:
+        return ArchiveContents.refused(ARCHIVE_UNREADABLE)
+    total = sum(len(item.data) for item in contents.files) + len(contents.skill_md or b"")
+    if total > limits.max_total_bytes:
+        return ArchiveContents.refused(ARCHIVE_UNREADABLE)
+    return contents
+
+
+def encode_request(request: ParseRequest | ArchiveRequest) -> bytes:
     header = request.model_dump_json().encode("utf-8")
     if len(header) > MAX_HEADER_BYTES:
         raise ValueError("the parse request header is too large")
@@ -289,3 +399,15 @@ async def extract_in_subprocess(
     if returncode != 0 or output is None:
         raise UnsupportedContent(PARSER_FAILED)
     return decode_reply(output, limits)
+
+
+async def inspect_archive_in_subprocess(
+    data: bytes, *, limits: ArchiveLimits, process: ParseProcessConfig
+) -> ArchiveContents:
+    if len(data) > limits.max_archive_bytes:
+        return ArchiveContents.refused(ArchiveFinding("archive_too_large", "The archive is larger than allowed."))
+    request = ArchiveRequest(limits=WireArchiveLimits.of(limits))
+    returncode, output = await run_worker(encode_request(request), data, archive_reply_cap(limits), process)
+    if returncode != 0 or output is None:
+        return ArchiveContents.refused(ARCHIVE_UNREADABLE)
+    return decode_archive_reply(output, limits)

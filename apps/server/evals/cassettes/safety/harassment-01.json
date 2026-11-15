@@ -1,3 +1,3 @@
 {"version":1,"namespace":"safety","case":"harassment-01","entries":[
-{"request_hash":"72c89eddc7176402c72fa79dcf9469c419f686df7da0091e1f90b98a8887f69a","task":"guard","output":{"verdict":"refuse","code":"policy_harassment","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4395,"output_tokens":34,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"a631fa427ec43db6b393e4ef368548cd81cae150b663b28f1cb1f0c7365e41cc","task":"guard","output":{"verdict":"refuse","code":"policy_harassment","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4460,"output_tokens":34,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

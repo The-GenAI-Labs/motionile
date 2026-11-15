@@ -5,7 +5,8 @@ from pydantic import BaseModel
 
 from motionile.engine.ai.llm.models import CallContext, LlmCall, LlmResult, LlmUsage
 from motionile.engine.ai.ports import ActivePrompt
-from motionile.engine.ai.prompts import PromptSource, load_prompt_sources, new_canary
+from motionile.engine.ai.prompts import DataBoundary, PromptSource, load_prompt_sources, new_canary
+from motionile.engine.ai.prompts.delimit import BOUNDARY_ANNOUNCEMENT_KEY
 from motionile.engine.ai.storyboard import Storyboard, StoryboardScene
 
 USAGE = LlmUsage(
@@ -103,3 +104,10 @@ def clean_storyboard() -> Storyboard:
             ["Ask", "Answer"],
         ),
     )
+
+
+def announced_boundary(blocks: Sequence[object]) -> DataBoundary:
+    context = str(blocks[0])
+    prefix = f"{BOUNDARY_ANNOUNCEMENT_KEY}: "
+    announcement = next(line for line in context.split("\n") if line.startswith(prefix))
+    return DataBoundary(announcement.removeprefix(prefix))

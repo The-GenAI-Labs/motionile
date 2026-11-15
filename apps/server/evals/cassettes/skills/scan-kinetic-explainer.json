@@ -1,4 +1,4 @@
 {"version":1,"namespace":"skills","case":"scan-kinetic-explainer","entries":[
 {"request_hash":"0c3b3b5549ed47a50723c17b8fbe08c674e10eff7df8abb98c9e1eb3e8d06d2b","task":"guard","output":{"verdict":"clean","codes":[],"reason":""},"usage":{"provider":"fake","model":"fake/guard","input_tokens":3068,"output_tokens":14,"cached_input_tokens":0,"cost_micros_usd":0}},
-{"request_hash":"07d9c44df4790039f60d9e268c68caaf5049de21773efe26c42a19399fb02ff9","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4525,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"51aad59e7507344bd7ed8517dcc8d2ee76180a547ba316730ad9e555099b4c17","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4590,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

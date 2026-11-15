@@ -87,6 +87,9 @@ class UserPreference(TimestampMixin, Base):
     captions_enabled: Mapped[bool] = mapped_column(server_default=text("true"))
     memory_enabled: Mapped[bool] = mapped_column(server_default=text("true"))
     web_search_default: Mapped[str] = mapped_column(server_default="auto")
+    tour_started_at: Mapped[datetime | None]
+    tour_dismissed_at: Mapped[datetime | None]
+    welcome_dismissed_entry_id: Mapped[UUID | None]
 
 
 class UserConsent(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):

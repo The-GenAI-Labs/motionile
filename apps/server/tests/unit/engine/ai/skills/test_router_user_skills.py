@@ -10,7 +10,9 @@ from tests.unit.engine.ai.support import ScriptedClient, StaticPrompts, call_con
 from motionile.engine.ai.llm.embeddings import FakeEmbedder
 from motionile.engine.ai.llm.models import ModelOutputInvalidError
 from motionile.engine.ai.llm.outputs import SkillSelection
+from motionile.engine.ai.memory.models import RecalledMemories, RecalledMemory
 from motionile.engine.ai.ports import JobSnapshot, SelectedSkills, SkillLayer
+from motionile.engine.ai.prompts import DataBoundary, redact_boundaries
 from motionile.engine.ai.skills import (
     LibrarySkillRouter,
     PinnedSkill,
@@ -54,13 +56,13 @@ async def route(
     users: StaticUserSkills | None = None,
     pins: StaticPins | None = None,
     budget: int = BUDGET,
-    reference_blocks: tuple[str, ...] = (),
+    memories: RecalledMemories | None = None,
 ) -> tuple[SelectedSkills, ScriptedClient]:
     client = ScriptedClient(*script)
     router = LibrarySkillRouter(
         await system_catalog(), FakeEmbedder(), client, StaticPrompts(), user_skills=users, pins=pins
     )
-    selected = await router.select(snapshot, call_context(), token_budget=budget, reference_blocks=reference_blocks)
+    selected = await router.select(snapshot, call_context(), token_budget=budget, memories=memories)
     return selected, client
 
 
@@ -90,9 +92,9 @@ async def test_a_user_skill_competes_in_its_layer_and_is_marked_as_a_user_skill(
     assert selected.pinned == frozenset()
     assert users.candidate_calls == [(snapshot.user_id, layer, 6) for layer in ROUTED_LAYERS]
     assert users.load_calls == [(snapshot.user_id, [users.skills[0][1].version_id])]
-    assert client.calls[0].user_blocks[1] == (
-        '<user_skill name="calm-pacing">\nlayer: visual\ncost: 200 tokens\nsimilarity: 0.50\n'
-        "description: The calm-pacing guide.\n</user_skill>"
+    assert redact_boundaries(str(client.calls[0].user_blocks[1])) == (
+        '<user_skill boundary="-" name="calm-pacing">\nlayer: visual\ncost: 200 tokens\nsimilarity: 0.50\n'
+        'description: The calm-pacing guide.\n</user_skill boundary="-">'
     )
     assert "The user's own skill candidates follow in separate blocks: 1" in str(client.calls[0].user_blocks[0])
     assert "calm-pacing |" not in str(client.calls[0].user_blocks[0])
@@ -100,17 +102,33 @@ async def test_a_user_skill_competes_in_its_layer_and_is_marked_as_a_user_skill(
 
 async def test_the_prompt_blocks_keep_the_query_last_and_the_reference_blocks_after_the_context() -> None:
     users = StaticUserSkills.of(user_summary("calm-pacing", SkillLayer.VISUAL))
-    memory = "<user_memory>\n- preference: short sentences\n</user_memory>"
+    memories = RecalledMemories((RecalledMemory(uuid4(), "preference", "short sentences", 4),))
 
-    _, client = await route(job(), selection("minimal-dark"), users=users, reference_blocks=(memory,))
+    _, client = await route(job(), selection("minimal-dark"), users=users, memories=memories)
+
+    blocks = [redact_boundaries(str(block)) for block in client.calls[0].user_blocks]
+    assert [block.split("\n", 1)[0] for block in blocks] == [
+        '<context boundary="-">',
+        '<user_memory boundary="-">',
+        '<user_skill boundary="-" name="calm-pacing">',
+        '<user_query boundary="-">',
+    ]
+    assert "- preference: short sentences" in blocks[1]
+
+
+async def test_every_router_block_carries_the_one_boundary_announced_in_the_context() -> None:
+    users = StaticUserSkills.of(user_summary("calm-pacing", SkillLayer.VISUAL))
+    memories = RecalledMemories((RecalledMemory(uuid4(), "fact", "Teaches nurses", 3),))
+
+    _, client = await route(job(), selection("minimal-dark"), users=users, memories=memories)
+    _, again = await route(job(), selection("minimal-dark"), users=users, memories=memories)
 
     blocks = [str(block) for block in client.calls[0].user_blocks]
-    assert [block.split("\n", 1)[0] for block in blocks] == [
-        "<context>",
-        "<user_memory>",
-        '<user_skill name="calm-pacing">',
-        "<user_query>",
-    ]
+    announced = blocks[0].split("\n")[1].removeprefix("dataBoundary: ")
+    boundary = DataBoundary(announced)
+    assert all(block.startswith("<") and boundary.attribute in block.split("\n", 1)[0] for block in blocks)
+    assert all(block.endswith(f"{boundary.attribute}>") for block in blocks)
+    assert announced not in str(again.calls[0].user_blocks[0])
 
 
 async def test_a_hostile_user_skill_description_stays_inside_its_block() -> None:
@@ -122,8 +140,8 @@ async def test_a_hostile_user_skill_description_stays_inside_its_block() -> None
     _, client = await route(job(), selection("minimal-dark"), users=users)
 
     block = str(client.calls[0].user_blocks[1])
-    assert block.count("</user_skill>") == 1
-    assert "<context>" not in block
+    assert block.count("</user_skill") == 1
+    assert "<context" not in block
 
 
 async def test_user_skills_come_before_system_skills_within_a_layer() -> None:
@@ -164,8 +182,9 @@ async def test_pinned_skills_come_first_count_against_the_limits_and_are_not_off
     context = str(client.calls[0].user_blocks[0])
     assert "at most 2 visual, at most 2 domain" in context
     assert "Pinned by the user, already chosen and counted in the limits: mine" in context
-    assert '<user_skill name="mine">' not in "".join(str(block) for block in client.calls[0].user_blocks)
-    assert '<user_skill name="also-mine">' in "".join(str(block) for block in client.calls[0].user_blocks)
+    offered = "".join(redact_boundaries(str(block)) for block in client.calls[0].user_blocks)
+    assert 'name="mine">' not in offered
+    assert '<user_skill boundary="-" name="also-mine">' in offered
 
 
 async def test_a_pinned_system_skill_is_loaded_from_the_system_catalog() -> None:

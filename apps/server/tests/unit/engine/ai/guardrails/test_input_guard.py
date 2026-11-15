@@ -1,6 +1,6 @@
 import pytest
 from structlog.testing import capture_logs
-from tests.unit.engine.ai.support import ScriptedClient, StaticPrompts, call_context
+from tests.unit.engine.ai.support import ScriptedClient, StaticPrompts, announced_boundary, call_context
 
 from motionile.engine.ai.guardrails import GuardDecision, InputGuard, InputKind, PolicyCode
 from motionile.engine.ai.guardrails.policy import INPUT_REFUSAL_CODES, POLICY_MESSAGES
@@ -38,7 +38,11 @@ async def test_an_allowed_query_reaches_the_model_inside_a_delimited_block() -> 
     call = client.calls[0]
     assert call.task is LlmTask.GUARD
     assert call.context == context
-    assert call.user_blocks == [delimit("user_query", "How do tides work?")]
+    boundary = announced_boundary(call.user_blocks)
+    assert call.user_blocks == [
+        delimit("context", "", boundary=boundary),
+        delimit("user_query", "How do tides work?", boundary=boundary),
+    ]
     assert prompts.requested == ["guard.input"]
 
 
@@ -63,7 +67,12 @@ async def test_each_kind_uses_its_own_block_tag(kind: InputKind, tag: str) -> No
 
     await InputGuard(client, StaticPrompts()).check("Make scene two shorter", call_context(), kind)
 
-    assert client.calls[0].user_blocks == [delimit(tag, "Make scene two shorter")]
+    blocks = client.calls[0].user_blocks
+    boundary = announced_boundary(blocks)
+    assert blocks == [
+        delimit("context", "", boundary=boundary),
+        delimit(tag, "Make scene two shorter", boundary=boundary),
+    ]
 
 
 @pytest.mark.parametrize("code", sorted(INPUT_REFUSAL_CODES))

@@ -27,7 +27,7 @@ from motionile.modules.skills.exceptions import (
     SkillVersionNotFoundError,
     SkillVersionNotPassedError,
 )
-from motionile.modules.skills.packager import build_archive, read_archive
+from motionile.modules.skills.packager import ArchiveContents, ArchiveInspector, build_archive
 from motionile.modules.skills.runtime import SkillSettings
 from motionile.modules.skills.sanitize import inspect_outcome
 from motionile.modules.skills.screening import SkillUploadScreen
@@ -83,6 +83,7 @@ class UserSkillDeps:
     settings: SkillSettings
     enqueue_scan: EnqueueScan
     screen: SkillUploadScreen
+    archives: ArchiveInspector
     gate: ValidationGate = VALIDATION_GATE
 
 
@@ -116,8 +117,7 @@ def outcome_of_draft(draft: SkillDraft, kept: Sequence[SkillFileData]) -> Valida
     return inspect_outcome(validate_skill(skill_md, [*files, *kept]))
 
 
-def outcome_of_archive(data: bytes) -> ValidationOutcome:
-    contents = read_archive(data)
+def outcome_of_archive(contents: ArchiveContents) -> ValidationOutcome:
     if contents.errors or contents.skill_md is None:
         return ValidationOutcome(contents.errors, contents.warnings)
     outcome = inspect_outcome(validate_skill(contents.skill_md, contents.files))
@@ -187,12 +187,16 @@ class UserSkillsService:
             files = await store.files_of(user_id, row.id)
         return version_detail(row, record.current_version_id, files)
 
+    async def _archive_outcome(self, data: bytes) -> ValidationOutcome:
+        contents = await self._deps.gate.limit(partial(self._deps.archives.inspect, data))
+        return await self._deps.gate.run(partial(outcome_of_archive, contents))
+
     async def validate_draft(self, draft: SkillDraft) -> ValidationReportView:
         return report_of(await self._deps.gate.run(partial(outcome_of_draft, draft, ())))
 
     async def validate_archive(self, user_id: UUID, data: bytes) -> ValidationReportView:
         await self._deps.screen.screen_archive(user_id, data)
-        return report_of(await self._deps.gate.run(partial(outcome_of_archive, data)))
+        return report_of(await self._archive_outcome(data))
 
     async def create(self, user_id: UUID, draft: SkillDraft, context: AuditContext) -> UserSkillDetailView:
         if draft.keep_files:
@@ -203,7 +207,7 @@ class UserSkillsService:
 
     async def import_archive(self, user_id: UUID, data: bytes, context: AuditContext) -> ImportResultView:
         await self._deps.screen.screen_archive(user_id, data)
-        outcome = await self._deps.gate.run(partial(outcome_of_archive, data))
+        outcome = await self._archive_outcome(data)
         parsed = require_valid(outcome)
         await self._deps.screen.screen_images(user_id, parsed.files)
         detail = await self._insert(user_id, parsed, SkillAction.USER_IMPORTED, context)

@@ -9,7 +9,8 @@ import type {
 } from "@/features/generation/types/generation.types";
 import { ApiError } from "@/lib/api/api-error";
 
-export const SCENE_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+export const SCENE_UPLOAD_DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
+const MEBIBYTE = 1024 * 1024;
 export const SCENE_UPLOAD_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export const STOCK_QUERY_MAX_CHARS = 100;
 export const STOCK_PREVIEW_HOSTS = ["cdn.pixabay.com", "images.pexels.com"] as const;
@@ -39,22 +40,31 @@ export const orientationOf = (aspects: readonly Aspect[]): StockOrientation => {
 export const stockQueryFrom = (description: string): string =>
   description.trim().slice(0, STOCK_QUERY_MAX_CHARS);
 
-export const sceneUploadFormSchema = z.object({
-  file: z
-    .instanceof(File, { message: "Choose an image to upload." })
-    .refine(
-      (file) => (SCENE_UPLOAD_TYPES as readonly string[]).includes(file.type),
-      "Choose a PNG, JPEG or WebP image.",
-    )
-    .refine((file) => file.size <= SCENE_UPLOAD_MAX_BYTES, "Choose an image of 10 MB or less.")
-    .nullable()
-    .refine((file) => file !== null, "Choose an image to upload."),
-  rightsAttested: z.boolean().refine((value) => value, {
-    message: "Confirm that you have the rights to use this image.",
-  }),
-});
+export const uploadSizeLabel = (maxBytes: number): string => {
+  const megabytes = Math.floor((maxBytes / MEBIBYTE) * 10) / 10;
+  return `${String(megabytes)} MB`;
+};
 
-export type SceneUploadFormValues = z.input<typeof sceneUploadFormSchema>;
+export const createSceneUploadFormSchema = (maxBytes: number) =>
+  z.object({
+    file: z
+      .instanceof(File, { message: "Choose an image to upload." })
+      .refine(
+        (file) => (SCENE_UPLOAD_TYPES as readonly string[]).includes(file.type),
+        "Choose a PNG, JPEG or WebP image.",
+      )
+      .refine(
+        (file) => file.size <= maxBytes,
+        `Choose an image of ${uploadSizeLabel(maxBytes)} or less.`,
+      )
+      .nullable()
+      .refine((file) => file !== null, "Choose an image to upload."),
+    rightsAttested: z.boolean().refine((value) => value, {
+      message: "Confirm that you have the rights to use this image.",
+    }),
+  });
+
+export type SceneUploadFormValues = z.input<ReturnType<typeof createSceneUploadFormSchema>>;
 
 export const sceneMediaErrorMessages: Readonly<Record<string, string>> = {
   rights_attestation_required: "Confirm that you have the rights to use this image.",

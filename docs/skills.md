@@ -80,7 +80,7 @@ A `flagged` version stays a draft with its reasons (codes, source and file path,
 
 `.zip` archives use Claude's layout: `SKILL.md` at the root or inside exactly one top-level folder. Export writes `<name>/SKILL.md` plus the files, with fixed timestamps and mode `0644`, so the same version always exports the same bytes. Exporting then importing preserves the skill (same checksum, body and files).
 
-Import reads the multipart upload as a counted stream (`modules/media/bounded_upload.py`, at most 5 MiB) after authentication, then checks the archive without trusting header sizes:
+Import reads the multipart upload as a counted stream (`modules/media/bounded_upload.py`, at most 5 MiB) after authentication and scans it with ClamAV. The archive is then opened only in the resource-limited `parse_worker` subprocess (`inspect_archive_in_subprocess` in `engine/ai/rag/sandboxed.py`, logic in `engine/skill_archive.py`, limits `SKILL_ARCHIVE_LIMITS` in `modules/skills/packager.py`), never in the API or worker process (Phase 16). The child returns the files and the findings as a capped JSON reply; a crash, a limit hit, a non-zero exit or an invalid reply is `archive_invalid`, and the wall clock is `skill_validation_timeout`. Inspections share the two validation slots of the skill validation gate. The child checks the archive without trusting header sizes:
 
 - at most 100 entries; encrypted entries, unsupported compression, links and special files (by Unix mode) are rejected;
 - names that are absolute, contain `..`, backslashes or odd characters, or repeat after normalization are rejected;

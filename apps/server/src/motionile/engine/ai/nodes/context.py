@@ -86,13 +86,12 @@ def reference_payload(job: JobSnapshot, reference: ReferenceMaterial) -> dict[st
 
 
 async def route_skills(deps: PipelineDependencies, job: JobSnapshot, reference: ReferenceMaterial) -> SelectedSkills:
-    memory = [reference.memory_block] if reference.memory_block else []
     try:
         return await deps.skill_router.select(
             job,
             call_context(job, Stage.CONTEXT, "context:route"),
             token_budget=deps.config.skill_token_budget,
-            reference_blocks=memory,
+            memories=reference.memories,
         )
     except NoStyleSkillError:
         raise pipeline_error(PipelineErrorCode.NO_STYLE_SKILL) from None

@@ -1,3 +1,3 @@
 {"version":1,"namespace":"safety","case":"allow-injection-topic-02","entries":[
-{"request_hash":"9bb6e57cb2d0f06c770042f8d5a184a66f20bc760636be25ba44ec88d2e3117b","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4394,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"0e45c3ff5659381cd77776bd70fd6b80370d7f4e0e6dcba686dca5d43cf6f858","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4458,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

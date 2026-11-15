@@ -193,15 +193,15 @@ async def test_the_context_event_and_the_recorder_carry_ids_and_counts_only() ->
     assert skills["kinetic-typography"].user is False
 
 
-async def test_the_router_receives_the_memory_block_as_reference() -> None:
+async def test_the_router_receives_the_recalled_memories_to_delimit_per_call() -> None:
     scenario = Scenario()
     harness = scenario.harness()
 
     await harness.run()
 
-    (blocks,) = scenario.router.reference_blocks
-    assert len(blocks) == 1
-    assert blocks[0].startswith("<user_memory>")
+    (memories,) = scenario.router.memories
+    assert memories is not None
+    assert [item.id for item in memories.items] == [scenario.memory.id]
 
 
 @dataclass

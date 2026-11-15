@@ -7,11 +7,14 @@ from motionile.core.ids import new_id
 from motionile.engine.ai.llm.models import CallContext, LlmCall, LlmResult, LlmUsage
 from motionile.engine.ai.ports import ActivePrompt
 from motionile.engine.ai.prompts.canary import new_canary
+from motionile.engine.ai.prompts.delimit import DataBoundary
 from motionile.engine.ai.skills.summary import (
+    RETRY_NOTE,
     SUMMARY_PROMPT_KEY,
     SkillSummarizer,
     SummaryRejectedError,
     SummarySource,
+    summary_blocks,
 )
 
 BODY = (
@@ -91,3 +94,17 @@ async def test_code_markup_and_canary_leaks_are_rejected_until_attempts_run_out(
         await SkillSummarizer(model, prompts).summarize(SOURCE, CONTEXT)
 
     assert len(model.calls) == 3
+
+
+@pytest.mark.parametrize("retry", [False, True])
+def test_the_retry_note_lives_inside_the_single_context_block(retry: bool) -> None:
+    boundary = DataBoundary.new()
+
+    blocks = summary_blocks(SOURCE, retry, boundary)
+
+    contexts = [block for block in blocks if block.startswith("<context")]
+    (context,) = contexts
+    assert len(blocks) == 2
+    assert boundary.announcement in context
+    assert (RETRY_NOTE in context) is retry
+    assert all(RETRY_NOTE not in block for block in blocks if block is not context)

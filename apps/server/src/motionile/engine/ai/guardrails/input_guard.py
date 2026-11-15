@@ -7,7 +7,7 @@ from motionile.engine.ai.guardrails.policy import INPUT_REFUSAL_CODES, PolicyCod
 from motionile.engine.ai.guardrails.rules import InputKind, run_input_rules
 from motionile.engine.ai.guardrails.sources import ActivePromptSource
 from motionile.engine.ai.llm.models import CallContext, LlmCall, LlmClient, LlmTask
-from motionile.engine.ai.prompts.delimit import delimit
+from motionile.engine.ai.prompts.delimit import CONTEXT_TAG, DataBoundary, delimit
 from motionile.engine.ai.prompts.render import render_active
 from motionile.engine.safety.decisions import InjectionScreen
 
@@ -37,6 +37,10 @@ def refusal_code(decision: GuardDecision) -> PolicyCode:
     return PolicyCode.UNSUPPORTED_REQUEST
 
 
+def guard_blocks(text: str, kind: InputKind, boundary: DataBoundary) -> list[str]:
+    return [delimit(CONTEXT_TAG, "", boundary=boundary), delimit(KIND_TAGS[kind], text, boundary=boundary)]
+
+
 class InputGuard:
     def __init__(self, llm: LlmClient, prompts: ActivePromptSource, *, screen: InjectionScreen | None = None) -> None:
         self._llm = llm
@@ -64,7 +68,7 @@ class InputGuard:
             task=LlmTask.GUARD,
             context=context,
             system_blocks=[render_active(prompt)],
-            user_blocks=[delimit(KIND_TAGS[kind], text)],
+            user_blocks=guard_blocks(text, kind, DataBoundary.new()),
         )
         result = await self._llm.generate(call, GuardDecision)
         return result.output

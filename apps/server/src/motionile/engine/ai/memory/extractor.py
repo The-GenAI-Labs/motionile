@@ -20,6 +20,7 @@ from motionile.engine.ai.memory.prompt import (
     extraction_blocks,
 )
 from motionile.engine.ai.prompts.canary import OutputScanner
+from motionile.engine.ai.prompts.delimit import DataBoundary
 from motionile.engine.ai.prompts.render import render_active
 
 logger = structlog.get_logger(__name__)
@@ -69,7 +70,10 @@ class MemoryExtractor:
             context=stage_context(request.context, EXTRACT_STAGE, "extract"),
             system_blocks=[render_active(prompt)],
             user_blocks=extraction_blocks(
-                allowed, max_candidates=request.limits.max_candidates, max_characters=request.limits.max_length
+                allowed,
+                max_candidates=request.limits.max_candidates,
+                max_characters=request.limits.max_length,
+                boundary=DataBoundary.new(),
             ),
             metadata={CallMetadataKey.FIXTURE.value: EXTRACT_FIXTURE},
         )

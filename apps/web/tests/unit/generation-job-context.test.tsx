@@ -33,6 +33,12 @@ vi.mock("@/features/generation/api/generation.api", () => api);
 vi.mock("@/features/library/api/library.api", () => libraryApi);
 vi.mock("@/features/platform/api/platform.api", () => platformApi);
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("@/features/onboarding/api/onboarding.api", () => ({
+  readOnboarding: () =>
+    Promise.resolve({ tourStarted: false, tourDismissed: false, welcomeDismissedFor: null }),
+  updateOnboarding: () =>
+    Promise.resolve({ tourStarted: true, tourDismissed: false, welcomeDismissedFor: null }),
+}));
 vi.mock("@/features/library/components/render-player", () => ({
   RenderPlayer: ({ renderId }: { renderId: string }) => (
     <div role="region" aria-label="Video player">{`Player ${renderId}`}</div>

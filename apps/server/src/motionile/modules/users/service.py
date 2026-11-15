@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Literal, cast
 from uuid import UUID
@@ -22,12 +22,15 @@ from motionile.modules.platform import PlatformService
 from motionile.modules.users.avatar import process_avatar, sniff_media_type
 from motionile.modules.users.consents import consent_service_for
 from motionile.modules.users.events import UserDeletionRequested, UserSuspended
+from motionile.modules.users.exceptions import WelcomeEntryInvalidError
 from motionile.modules.users.models import User, UserContact, UserPreference
 from motionile.modules.users.preference_checks import preference_guards
 from motionile.modules.users.repository import UsersRepository
 from motionile.modules.users.schemas import (
     AvatarResponse,
     ContactChallengeResponse,
+    OnboardingResponse,
+    OnboardingUpdateRequest,
     ProfileNotice,
     UserContactResponse,
     UserPreferencesResponse,
@@ -36,6 +39,7 @@ from motionile.modules.users.schemas import (
     UserProfileUpdateRequest,
 )
 from motionile.modules.users.screening import UploadToScreen, content_screening
+from motionile.modules.users.welcome import BANNER_GRANT_WINDOW, BannerGrant, banner_grant
 
 if TYPE_CHECKING:
     from motionile.modules.auth import OtpService
@@ -43,7 +47,39 @@ if TYPE_CHECKING:
 
 OPTIONAL_PREFERENCES = frozenset({"memory_enabled", "web_search_default"})
 REVOKED_FAMILY_TTL = timedelta(minutes=20)
+AVATAR_MAX_BYTES_KEY = "uploads.avatar_max_bytes"
 PREFERENCE_DEFAULTS: dict[str, bool | str] = {"memory_enabled": True, "web_search_default": "auto"}
+
+
+@dataclass(frozen=True, slots=True)
+class ScreenedAvatar:
+    user_id: UUID
+    source: bytes = field(repr=False)
+
+
+async def screen_avatar(resources: Resources, user_id: UUID, source: bytes) -> ScreenedAvatar:
+    await content_screening.screen_upload(
+        resources,
+        UploadToScreen(SubjectType.AVATAR, user_id, source, sniff_media_type(source), is_image=True),
+    )
+    return ScreenedAvatar(user_id, source)
+
+
+def require_newer_banner_grant(requested: BannerGrant | None, stored: BannerGrant | None, oldest: datetime) -> None:
+    if requested is None or requested.created_at < oldest:
+        raise WelcomeEntryInvalidError
+    if stored is not None and (requested.created_at, requested.id) <= (stored.created_at, stored.id):
+        raise WelcomeEntryInvalidError
+
+
+def onboarding_of(row: UserPreference | None) -> OnboardingResponse:
+    if row is None:
+        return OnboardingResponse(tour_started=False, tour_dismissed=False, welcome_dismissed_for=None)
+    return OnboardingResponse(
+        tour_started=row.tour_started_at is not None,
+        tour_dismissed=row.tour_dismissed_at is not None,
+        welcome_dismissed_for=row.welcome_dismissed_entry_id,
+    )
 
 
 @dataclass(frozen=True)
@@ -196,19 +232,22 @@ class UsersService:
         await self._audit("users.profile.updated", user_id)
         return await self.profile(user_id)
 
-    async def set_avatar(self, user_id: UUID, source: bytes) -> AvatarResponse:
+    async def _avatar_max_bytes(self) -> int:
         resources = self.require_resources()
-        await content_screening.screen_upload(
-            resources,
-            UploadToScreen(SubjectType.AVATAR, user_id, source, sniff_media_type(source), is_image=True),
-        )
-        user = await self.get(user_id, lock=True)
-        configured = await PlatformService(self.session, resources.redis_store).setting_value(
-            "uploads.avatar_max_bytes"
-        )
-        if not isinstance(configured, int):
+        configured = await PlatformService(self.session, resources.redis_store).setting_value(AVATAR_MAX_BYTES_KEY)
+        if isinstance(configured, bool) or not isinstance(configured, int):
             raise RuntimeError("avatar limit must be an integer")
-        encoded = await process_avatar(source, configured)
+        return configured
+
+    async def avatar_limit(self, user_id: UUID) -> int:
+        await self.get(user_id)
+        return await self._avatar_max_bytes()
+
+    async def set_avatar(self, avatar: ScreenedAvatar) -> AvatarResponse:
+        resources = self.require_resources()
+        user = await self.get(avatar.user_id, lock=True)
+        user_id = user.id
+        encoded = await process_avatar(avatar.source, await self._avatar_max_bytes())
         key = f"avatars/{user.id}/{new_id()}.webp"
 
         async def chunks() -> AsyncIterable[bytes]:
@@ -392,6 +431,43 @@ class UsersService:
         await self.session.flush()
         await self._audit("users.preferences.updated", user_id)
         return UserPreferencesResponse.model_validate(row)
+
+    async def onboarding(self, user_id: UUID) -> OnboardingResponse:
+        await self.get(user_id)
+        return onboarding_of(await self.repository.preference(user_id))
+
+    async def update_onboarding(self, user_id: UUID, body: OnboardingUpdateRequest) -> OnboardingResponse:
+        resources = self.require_resources()
+        await self.get(user_id, lock=True)
+        row = await self.repository.preference(user_id)
+        dismissed = row.welcome_dismissed_entry_id if row is not None else None
+        requested = body.welcome_dismissed_for
+        replaces_banner = requested is not None and requested != dismissed
+        if replaces_banner and requested is not None:
+            stored = await banner_grant(resources, self.session, user_id, dismissed) if dismissed is not None else None
+            require_newer_banner_grant(
+                await banner_grant(resources, self.session, user_id, requested),
+                stored,
+                resources.clock.now() - BANNER_GRANT_WINDOW,
+            )
+        if row is None:
+            row = UserPreference(
+                user_id=user_id,
+                tour_started_at=None,
+                tour_dismissed_at=None,
+                welcome_dismissed_entry_id=None,
+                **PREFERENCE_DEFAULTS,
+            )
+            self.session.add(row)
+        now = resources.clock.now()
+        if body.tour_started and row.tour_started_at is None:
+            row.tour_started_at = now
+        if body.tour_dismissed and row.tour_dismissed_at is None:
+            row.tour_dismissed_at = now
+        if replaces_banner:
+            row.welcome_dismissed_entry_id = requested
+        await self.session.flush()
+        return onboarding_of(row)
 
     async def request_deletion(self, user_id: UUID) -> ContactChallengeResponse:
         resources = self.require_resources()

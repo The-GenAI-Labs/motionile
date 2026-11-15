@@ -14,7 +14,8 @@ import { ResendTimer } from "@/features/auth/components/resend-timer";
 import { useAuthFeedback } from "@/features/auth/hooks/use-auth-feedback";
 import { useResendCode, useVerify, useVerifyOtp } from "@/features/auth/hooks/use-auth-mutations";
 import { codeSchema } from "@/features/auth/schemas/auth.schema";
-import { safeNextPath } from "@/lib/auth/routes";
+import { ApiError } from "@/lib/api/api-error";
+import { mfaChallengePath, safeNextPath } from "@/lib/auth/routes";
 export function VerifyForm() {
   const params = useSearchParams();
   const router = useRouter();
@@ -37,6 +38,10 @@ export function VerifyForm() {
       router.replace(next as Route);
       router.refresh();
     } catch (error) {
+      if (error instanceof ApiError && error.code === "mfa_required") {
+        router.replace(mfaChallengePath(next) as Route);
+        return;
+      }
       feedback.fail(error);
       form.setValue("code", "");
     }

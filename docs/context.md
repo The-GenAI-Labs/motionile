@@ -197,7 +197,7 @@ apps/web/
 │   │   │   └── legal/  terms/  privacy/  refund-policy/  data-deletion/
 │   │   ├── (auth)/
 │   │   │   ├── layout.tsx
-│   │   │   └── login/  register/  verify/  forgot-password/  reset-password/  refresh/  oauth/consent/
+│   │   │   └── login/  mfa/  register/  verify/  forgot-password/  reset-password/  refresh/  oauth/consent/
 │   │   ├── (user)/
 │   │   │   ├── layout.tsx
 │   │   │   ├── dashboard/  create/  jobs/[jobId]/  library/  brand/  new/  [profileId]/
@@ -220,6 +220,7 @@ apps/web/
 │   │                         oauth-consent/  mcp-confirmations/  onboarding/  consents/  reports/  support/  admin/  admin-*/  …
 │   │                         (Phase 13 adds brand/, admin-safety/, admin-brand-fonts/ and admin-media/)
 │   │                         (Phase 13.5 adds admin-runtime-assets/)
+│   │                         (Phase 14 adds mfa/)
 │   ├── lib/                  api/  auth/  query/  razorpay/  revalidation/  seo/  analytics/  error-tracking/  hooks/  utils/
 │   ├── hooks/
 │   ├── stores/

@@ -1,7 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-:root {
+:root,
+.theme-night {
   color-scheme: dark;
   --bg: #0e0e10;
   --surface: #16161a;
@@ -12,16 +13,54 @@
   --text: #f2f2f3;
   --accent: #fafafa;
   --ring: rgb(255 255 255 / 0.4);
-  --danger: #e5484d;
-  --success: #3dd68c;
-  --ink: #05070f;
-  --cobalt: #1d36c9;
-  --cobalt-bright: #3b63ff;
-  --cobalt-deep: #0a1456;
+  --ink: #0b0b0d;
   --brand: #ff5a1f;
   --brand-strong: #ff7a45;
   --brand-foreground: #0a0a0a;
+}
+
+:root {
+  --danger: #e5484d;
+  --success: #3dd68c;
+  --paper: #f5f4ef;
+  --mark-ink: #111110;
+  --hot: #ff5a1f;
+  --tint-lime: #d7f96b;
+  --tint-lilac: #dcd4ff;
+  --tint-sky: #c5e4ff;
+  --tint-peach: #ffd9c9;
+  --tint-sun: #ffe873;
+  --clip-violet: #7c6cff;
+  --clip-teal: #1fc7b0;
+  --clip-amber: #ffb020;
+  --clip-pink: #ff6fae;
   --radius: 0.625rem;
+}
+
+.theme-paper {
+  color-scheme: light;
+  --bg: #f5f4ef;
+  --surface: #ffffff;
+  --elevated: #ffffff;
+  --border: #dddbd2;
+  --text-muted: #66655f;
+  --text-secondary: #45443f;
+  --text: #111110;
+  --accent: #111110;
+  --ring: rgb(17 17 16 / 0.4);
+  --ink: #f5f4ef;
+  --brand: #111110;
+  --brand-strong: #33322e;
+  --brand-foreground: #f5f4ef;
+}
+
+html:has(.theme-paper),
+html:has(.theme-paper) body {
+  background-color: var(--paper);
+}
+
+.theme-paper .glow-pulse {
+  display: none;
 }
 
 @theme inline {
@@ -48,9 +87,16 @@
   --color-input: var(--border);
   --color-ring: var(--ring);
   --color-ink: var(--ink);
-  --color-cobalt: var(--cobalt);
-  --color-cobalt-bright: var(--cobalt-bright);
-  --color-cobalt-deep: var(--cobalt-deep);
+  --color-hot: var(--hot);
+  --color-tint-lime: var(--tint-lime);
+  --color-tint-lilac: var(--tint-lilac);
+  --color-tint-sky: var(--tint-sky);
+  --color-tint-peach: var(--tint-peach);
+  --color-tint-sun: var(--tint-sun);
+  --color-clip-violet: var(--clip-violet);
+  --color-clip-teal: var(--clip-teal);
+  --color-clip-amber: var(--clip-amber);
+  --color-clip-pink: var(--clip-pink);
   --color-brand: var(--brand);
   --color-brand-strong: var(--brand-strong);
   --color-brand-foreground: var(--brand-foreground);
@@ -166,6 +212,73 @@
   }
 }
 
+@keyframes mo-tilt-in {
+  from {
+    transform: perspective(1600px) rotateX(16deg) scale(0.94);
+  }
+  to {
+    transform: perspective(1600px) rotateX(0deg) scale(1);
+  }
+}
+
+@keyframes mo-step {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mo-progress {
+  0% {
+    transform: scaleX(0.08);
+  }
+  80%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes mo-trim {
+  0%,
+  20% {
+    width: 34%;
+  }
+  45%,
+  85% {
+    width: 16%;
+  }
+  100% {
+    width: 34%;
+  }
+}
+
+@keyframes mo-rebrand {
+  0%,
+  25% {
+    background-color: var(--clip-violet);
+  }
+  50%,
+  90% {
+    background-color: var(--hot);
+  }
+  100% {
+    background-color: var(--clip-violet);
+  }
+}
+
+@keyframes mo-packet {
+  from {
+    left: 0%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
 @keyframes mo-queue {
   0%,
   100% {
@@ -183,12 +296,6 @@
   }
   to {
     clip-path: inset(0);
-  }
-}
-
-@keyframes mo-sweep {
-  to {
-    transform: rotate(360deg);
   }
 }
 
@@ -270,70 +377,27 @@
   }
 }
 
-@utility panel-cobalt {
-  background-color: var(--cobalt-deep);
-  background-image:
-    radial-gradient(
-      58% 78% at var(--leak-at, 94% 108%),
-      var(--brand-strong) 0%,
-      var(--brand) 22%,
-      transparent 60%
-    ),
-    radial-gradient(
-      85% 105% at 2% -14%,
-      var(--cobalt-bright) 0%,
-      var(--cobalt) 36%,
-      transparent 74%
-    );
+@utility type-display {
+  font-family: var(--font-bricolage, var(--font-geist-sans)), var(--font-geist-sans), sans-serif;
+  font-variation-settings: "opsz" 96;
+  font-weight: 700;
+  line-height: 0.94;
+  letter-spacing: -0.045em;
 }
 
-@utility panel-ember {
-  background-color: var(--brand);
-  background-image:
-    radial-gradient(
-      70% 90% at 100% 112%,
-      color-mix(in oklab, var(--brand) 55%, var(--cobalt-deep)) 0%,
-      transparent 62%
-    ),
-    radial-gradient(
-      75% 95% at 0% -10%,
-      color-mix(in oklab, var(--brand-strong) 70%, var(--text)) 0%,
-      transparent 68%
-    );
+@utility mark {
+  display: inline-block;
+  padding: 0 0.14em 0.04em;
+  border-radius: 0.2em;
+  background-color: var(--mark, var(--tint-lime));
+  color: var(--mark-ink);
+  transform: rotate(-1.5deg);
 }
 
-@utility grain {
-  position: relative;
-  isolation: isolate;
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    background-image: url("/images/textures/grain.svg");
-    background-size: 220px 220px;
-    mix-blend-mode: overlay;
-    opacity: 0.62;
-    pointer-events: none;
-  }
-}
-
-@utility type-poster {
-  font-family:
-    var(--font-archivo, Impact), Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
-  font-stretch: 62%;
-  font-weight: 800;
-  line-height: 0.88;
-  text-transform: uppercase;
-}
-
-@utility type-wide {
-  font-family: var(--font-archivo, var(--font-geist-sans)), var(--font-geist-sans), sans-serif;
-  font-stretch: 125%;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+@utility editor-shadow {
+  box-shadow:
+    0 2.5rem 6rem -1.5rem rgb(17 17 16 / 0.45),
+    0 0.75rem 2rem -0.75rem rgb(17 17 16 / 0.35);
 }
 
 @utility recut-clip {
@@ -401,8 +465,25 @@
       animation: mo-queue 6s ease-in-out var(--queue-delay, 0s) infinite;
     }
 
-    .leader-sweep {
-      animation: mo-sweep 2.4s linear infinite;
+    .chat-step {
+      animation: mo-step 0.5s cubic-bezier(0.22, 1, 0.36, 1) var(--step-delay, 0s) both;
+    }
+
+    .render-progress {
+      transform-origin: 0% 50%;
+      animation: mo-progress 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    .clip-trim {
+      animation: mo-trim 5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    }
+
+    .clip-rebrand {
+      animation: mo-rebrand 5s ease-in-out var(--rebrand-delay, 0s) infinite;
+    }
+
+    .packet {
+      animation: mo-packet 2.4s linear var(--packet-delay, 0s) infinite;
     }
 
     .auth-caret {
@@ -428,6 +509,13 @@
         animation-range: cover 0% cover 100%;
       }
 
+      .scroll-tilt {
+        transform-origin: 50% 0%;
+        animation: mo-tilt-in linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 30rem;
+      }
+
       .scroll-grow-x {
         transform-origin: 0% 50%;
         animation: mo-grow-x linear both;
@@ -439,12 +527,6 @@
         animation: mo-wipe cubic-bezier(0.22, 1, 0.36, 1) both;
         animation-timeline: view();
         animation-range: entry 25% cover 38%;
-      }
-
-      .scrub-playhead {
-        animation: mo-playhead linear both;
-        animation-timeline: view();
-        animation-range: cover 22% cover 78%;
       }
     }
   }

@@ -41,7 +41,7 @@ Motionile turns a topic or a question into a short animated explainer video, 10 
 - Code identifiers: npm scope `@motionile/*`, Python package `motionile`, images `motionile-api` and `motionile-worker`, cookie prefix `mo_`, API key prefix `mtl_`.
 
 ### Theme
-A single dark theme. There is no light mode, no theme toggle and no theme provider. The workspace and admin pages are monochrome; public and auth pages use a near-black canvas with an orange brand accent ([ADR 0076](adr/0076-orange-brand-accent-on-public-pages.md)), and the landing page adds cobalt and ember bands with a grain texture ([ADR 0083](adr/0083-cobalt-and-orange-landing-page.md)), laid out as a video timeline ([ADR 0084](adr/0084-timeline-landing-page-and-archivo.md)).
+Two sets of values for one set of tokens, and no theme toggle or theme provider. The signed-in workspace, the admin area, the MCP Apps views, the auth pages and generated videos are dark (`:root`, `.theme-night`). The public pages are light: the public layout carries `.theme-paper`, which gives the same tokens light values and a black accent, and dark product surfaces inside a public page are `.theme-night` islands ([ADR 0085](adr/0085-paper-theme-and-editor-landing-page.md)).
 
 | Token | Value | Use |
 |---|---|---|
@@ -56,16 +56,17 @@ A single dark theme. There is no light mode, no theme toggle and no theme provid
 | `--ring` | `rgb(255 255 255 / 0.4)` | Focus outline |
 | `--danger` | `#E5484D` | Errors and failures only |
 | `--success` | `#3DD68C` | Success states only |
-| `--ink` | `#05070F` | Page background of public pages |
-| `--cobalt` | `#1D36C9` | Bands on the landing page |
-| `--cobalt-bright` | `#3B63FF` | Highlight of a cobalt band |
-| `--cobalt-deep` | `#0A1456` | Base of a cobalt band |
-| `--brand` | `#FF5A1F` | Calls to action, eyebrows and glows on public pages |
+| `--ink` | `#0B0B0D` | Page background of public and auth pages (`#F5F4EF` in the paper theme) |
+| `--paper` | `#F5F4EF` | Canvas of the paper theme |
+| `--hot` | `#FF5A1F` | Playhead, send buttons and markers on the landing page |
+| `--tint-lime`, `--tint-lilac`, `--tint-sky`, `--tint-peach`, `--tint-sun` | `#D7F96B`, `#DCD4FF`, `#C5E4FF`, `#FFD9C9`, `#FFE873` | Highlighter marks and feature cards on the landing page |
+| `--clip-violet`, `--clip-teal`, `--clip-amber`, `--clip-pink` | `#7C6CFF`, `#1FC7B0`, `#FFB020`, `#FF6FAE` | Timeline clips in the editor mock-up |
+| `--brand` | `#FF5A1F` | Calls to action and accents on auth pages (`#111110` in the paper theme) |
 | `--brand-strong` | `#FF7A45` | Hover and highlight of the brand accent |
 | `--brand-foreground` | `#0A0A0A` | Text on the brand accent |
 
-- `color-scheme: dark` on the root and a `theme-color` meta tag of `#0E0E10`.
-- Fonts: Geist Sans for UI, Geist Mono for code and numbers, both through `next/font`. The Motionile wordmark beside the logo uses Sora SemiBold, the auth page headings use Instrument Serif Italic (`font-display`), and the landing headings and the channel board use Archivo (`type-poster`, `type-wide`); all three load with `next/font/local` from `apps/web/src/lib/fonts` under the SIL Open Font License ([ADR 0076](adr/0076-orange-brand-accent-on-public-pages.md), [ADR 0084](adr/0084-timeline-landing-page-and-archivo.md)).
+- `color-scheme: dark` on the root, `light` inside `.theme-paper`, and a `theme-color` meta tag of `#0E0E10`.
+- Fonts: Geist Sans for UI, Geist Mono for code and numbers, both through `next/font`. The Motionile wordmark beside the logo uses Sora SemiBold, the auth page headings use Instrument Serif Italic (`font-display`), and the landing headings and the channel board use Bricolage Grotesque (`type-display`); all three load with `next/font/local` from `apps/web/src/lib/fonts` under the SIL Open Font License ([ADR 0076](adr/0076-orange-brand-accent-on-public-pages.md), [ADR 0085](adr/0085-paper-theme-and-editor-landing-page.md)).
 - shadcn/ui CSS variables are mapped to these tokens; components never use raw hex values.
 - The default video style skill uses the same palette, and so do the MCP Apps views, even where a host suggests following its own light theme ([ADR 0054](adr/0054-mcp-apps-ui-resources.md)).
 

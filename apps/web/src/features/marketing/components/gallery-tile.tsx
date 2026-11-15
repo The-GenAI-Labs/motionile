@@ -25,7 +25,7 @@ export function GalleryTile({
       <HoverVideo
         src={video.video}
         poster={video.poster}
-        className={`scroll-unclip group relative overflow-hidden rounded-xl bg-surface ${mediaClassName}`}
+        className={`theme-night scroll-unclip group relative overflow-hidden rounded-2xl bg-surface text-foreground ${mediaClassName}`}
         videoClassName="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
       >
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/10 to-transparent" />

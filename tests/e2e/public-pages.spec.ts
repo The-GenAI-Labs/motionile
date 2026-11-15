@@ -9,7 +9,7 @@ interface PublicPage {
 const PUBLIC_PAGES: PublicPage[] = [
   {
     path: "/",
-    heading: "Create stunning explainer videos from one question",
+    heading: "The video editor you just talk to",
     title: /^Motionile: AI Animated Explainer Video Generator$/,
   },
   { path: "/pricing", heading: "Plans and pricing", title: /^Pricing · Motionile$/ },

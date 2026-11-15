@@ -2,7 +2,7 @@ import { BrandMarkIcon } from "@/components/shared/brand-mark-icon";
 
 const chapters = [
   { title: "Intro", href: "#intro", timeline: "[--chapter-timeline:--mo-chapter-1]" },
-  { title: "Channels", href: "#channels", timeline: "[--chapter-timeline:--mo-chapter-2]" },
+  { title: "Edit by asking", href: "#edits", timeline: "[--chapter-timeline:--mo-chapter-2]" },
   { title: "Features", href: "#features", timeline: "[--chapter-timeline:--mo-chapter-3]" },
   { title: "How it works", href: "#how-it-works", timeline: "[--chapter-timeline:--mo-chapter-4]" },
   { title: "Gallery", href: "#gallery", timeline: "[--chapter-timeline:--mo-chapter-5]" },
@@ -28,7 +28,7 @@ export function PageScrubber() {
             >
               <span className="h-1 w-full overflow-hidden rounded-full bg-foreground/20 transition-[height] duration-200 group-hover:h-2 group-focus-visible:h-2">
                 <span
-                  className={`chapter-fill block h-full rounded-full bg-brand ${chapter.timeline}`}
+                  className={`chapter-fill block h-full rounded-full bg-hot ${chapter.timeline}`}
                 />
               </span>
               <span className="pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2 rounded-md border border-foreground/15 bg-ink px-2.5 py-1 text-xs whitespace-nowrap opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">

@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button-variants";
 import { galleryVideos } from "@/config/gallery";
-import { ChapterHeading, Wide } from "@/features/marketing/components/chapter-heading";
+import { ChapterHeading, Mark } from "@/features/marketing/components/chapter-heading";
 import { GalleryTile } from "@/features/marketing/components/gallery-tile";
 
 const arc = [
@@ -39,12 +39,12 @@ export function GalleryTeaser() {
           label="Gallery"
           title={
             <>
-              See ideas <Wide>come alive</Wide>
+              See ideas <Mark tone="[--mark:var(--tint-peach)]">come alive</Mark>
             </>
           }
           description="Hover a preview to play it. Each one starts as a single question."
           action={
-            <Link href="/explore" className={buttonVariants({ variant: "glass", size: "pill" })}>
+            <Link href="/explore" className={buttonVariants({ variant: "outline", size: "pill" })}>
               Explore the full gallery
               <ArrowRightIcon aria-hidden="true" />
             </Link>

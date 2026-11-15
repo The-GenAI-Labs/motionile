@@ -14,7 +14,10 @@
   --ring: rgb(255 255 255 / 0.4);
   --danger: #e5484d;
   --success: #3dd68c;
-  --ink: #000000;
+  --ink: #05070f;
+  --cobalt: #1d36c9;
+  --cobalt-bright: #3b63ff;
+  --cobalt-deep: #0a1456;
   --brand: #ff5a1f;
   --brand-strong: #ff7a45;
   --brand-foreground: #0a0a0a;
@@ -45,6 +48,9 @@
   --color-input: var(--border);
   --color-ring: var(--ring);
   --color-ink: var(--ink);
+  --color-cobalt: var(--cobalt);
+  --color-cobalt-bright: var(--cobalt-bright);
+  --color-cobalt-deep: var(--cobalt-deep);
   --color-brand: var(--brand);
   --color-brand-strong: var(--brand-strong);
   --color-brand-foreground: var(--brand-foreground);
@@ -55,6 +61,14 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+}
+
+@custom-variant pinned {
+  @media (min-width: 64rem) and (min-height: 46rem) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      @slot;
+    }
+  }
 }
 
 @layer base {
@@ -117,6 +131,12 @@
   }
   to {
     transform: scaleX(1);
+  }
+}
+
+@keyframes mo-pin-x {
+  to {
+    transform: translateX(min(0px, calc(100cqw - 100%)));
   }
 }
 
@@ -184,6 +204,51 @@
   }
   50% {
     opacity: 0.9;
+  }
+}
+
+@utility panel-cobalt {
+  background-color: var(--cobalt-deep);
+  background-image:
+    radial-gradient(58% 78% at 94% 108%, var(--brand-strong) 0%, var(--brand) 22%, transparent 60%),
+    radial-gradient(
+      85% 105% at 2% -14%,
+      var(--cobalt-bright) 0%,
+      var(--cobalt) 36%,
+      transparent 74%
+    );
+}
+
+@utility panel-ember {
+  background-color: var(--brand);
+  background-image:
+    radial-gradient(
+      70% 90% at 100% 112%,
+      color-mix(in oklab, var(--brand) 55%, var(--cobalt-deep)) 0%,
+      transparent 62%
+    ),
+    radial-gradient(
+      75% 95% at 0% -10%,
+      color-mix(in oklab, var(--brand-strong) 70%, var(--text)) 0%,
+      transparent 68%
+    );
+}
+
+@utility grain {
+  position: relative;
+  isolation: isolate;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-image: url("/images/textures/grain.svg");
+    background-size: 220px 220px;
+    mix-blend-mode: overlay;
+    opacity: 0.62;
+    pointer-events: none;
   }
 }
 
@@ -269,12 +334,42 @@
         animation-timeline: scroll(root);
         animation-range: 0 32rem;
       }
+    }
+  }
 
-      .scroll-grow-x {
+  @media (min-width: 64rem) and (min-height: 46rem) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .pin-scroll {
+        height: calc(100dvh + var(--pin-length, 170vh));
+        view-timeline-name: --mo-pin;
+        view-timeline-axis: block;
+      }
+
+      .pin-stage {
+        position: sticky;
+        top: 0;
+        display: flex;
+        height: 100dvh;
+        flex-direction: column;
+        justify-content: center;
+        overflow: clip;
+        container-type: inline-size;
+      }
+
+      .pin-track {
+        width: max-content;
+        overflow: visible;
+        scroll-snap-type: none;
+        animation: mo-pin-x linear both;
+        animation-timeline: --mo-pin;
+        animation-range: contain 0% contain 100%;
+      }
+
+      .pin-progress {
         transform-origin: 0% 50%;
         animation: mo-grow-x linear both;
-        animation-timeline: view();
-        animation-range: entry 20% cover 55%;
+        animation-timeline: --mo-pin;
+        animation-range: contain 0% contain 100%;
       }
     }
   }

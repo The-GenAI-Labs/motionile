@@ -20,11 +20,7 @@ const visualBlocks = ["w-[22%]", "w-[30%]", "w-[28%]", "w-[20%]"] as const;
 export function StudioPreview() {
   return (
     <figure className="scroll-tilt relative mx-auto w-full max-w-6xl">
-      <div
-        aria-hidden="true"
-        className="glow-pulse absolute -inset-x-10 -top-10 bottom-10 -z-10 rounded-[3rem] bg-brand/25 blur-3xl"
-      />
-      <div className="overflow-hidden rounded-2xl border border-foreground/15 bg-surface/80 shadow-2xl shadow-brand/10 backdrop-blur">
+      <div className="overflow-hidden rounded-3xl border border-foreground/15 bg-surface/90 shadow-[0_3rem_8rem_-2rem] shadow-ink backdrop-blur-xl">
         <div className="flex items-center justify-between border-b border-foreground/10 px-4 py-3">
           <div aria-hidden="true" className="flex gap-1.5">
             <span className="size-2.5 rounded-full bg-foreground/20" />

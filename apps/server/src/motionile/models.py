@@ -2,7 +2,7 @@ from motionile.core.db import Base
 from motionile.core.idempotency import IdempotencyRecord
 from motionile.modules.access import Permission, Role, RolePermission, UserRole
 from motionile.modules.audit import AuditLogEntry
-from motionile.modules.auth import Credential, OAuthIdentity, Session
+from motionile.modules.auth import Credential, MfaFactor, MfaRecoveryCode, OAuthIdentity, Session
 from motionile.modules.billing import (
     BillingCustomer,
     Order,
@@ -85,6 +85,8 @@ __all__ = [
     "McpGrant",
     "McpRefreshToken",
     "Memory",
+    "MfaFactor",
+    "MfaRecoveryCode",
     "ModerationEvent",
     "MusicTrack",
     "OAuthIdentity",

@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 
 from motionile.core.errors import ForbiddenError, ProblemDetails, problem_response, request_id_of
 from motionile.core.security.cookies import CookieManager
-from motionile.modules.auth.schemas import ChallengeResponse
+from motionile.modules.auth.schemas import ChallengeResponse, MfaChallengeResponse
 
 
 class VerificationProblem(ProblemDetails):
@@ -34,4 +34,34 @@ async def verification_required_response(request: Request, error: Exception) -> 
         )
     )
     CookieManager.for_settings(request.app.state.resources.settings).set_ticket(response, error.ticket)
+    return response
+
+
+class MfaProblem(ProblemDetails):
+    mfa: MfaChallengeResponse
+
+
+class MfaRequiredError(ForbiddenError):
+    default_code = "mfa_required"
+    title = "Multi-factor authentication required"
+
+    def __init__(self, ticket: str) -> None:
+        super().__init__()
+        self.ticket = ticket
+
+
+async def mfa_required_response(request: Request, error: Exception) -> JSONResponse:
+    if not isinstance(error, MfaRequiredError):
+        raise TypeError("Expected an MFA-required error")
+    response = problem_response(
+        MfaProblem(
+            status=403,
+            code=error.code,
+            title=error.title,
+            instance=request.url.path,
+            request_id=request_id_of(request),
+            mfa=MfaChallengeResponse(),
+        )
+    )
+    CookieManager.for_settings(request.app.state.resources.settings).set_mfa_ticket(response, error.ticket)
     return response

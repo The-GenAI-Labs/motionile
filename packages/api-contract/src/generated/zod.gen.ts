@@ -2272,6 +2272,62 @@ export const zMemoryPage = z.object({
     nextCursor: z.string().nullish()
 });
 
+/**
+ * MfaChallengeResponse
+ */
+export const zMfaChallengeResponse = z.object({
+    expiresIn: z.int().optional().default(300),
+    methods: z.array(z.enum(['totp', 'recovery'])).optional()
+});
+
+/**
+ * MfaDisableRequest
+ */
+export const zMfaDisableRequest = z.object({
+    code: z.string().min(6).max(16).regex(/^[0-9A-Za-z -]+$/),
+    method: z.enum(['totp', 'recovery']).optional().default('totp')
+});
+
+/**
+ * MfaProblem
+ */
+export const zMfaProblem = z.object({
+    code: z.string(),
+    detail: z.string().nullish(),
+    errors: z.array(zFieldError).nullish(),
+    instance: z.string().nullish(),
+    mfa: zMfaChallengeResponse,
+    requestId: z.string().nullish(),
+    status: z.int(),
+    title: z.string(),
+    type: z.string().readonly()
+});
+
+/**
+ * MfaResetRequest
+ */
+export const zMfaResetRequest = z.object({
+    reason: z.string().min(1).max(500)
+});
+
+/**
+ * MfaStatusResponse
+ */
+export const zMfaStatusResponse = z.object({
+    confirmedAt: z.iso.datetime().nullable(),
+    enrolled: z.boolean(),
+    recoveryCodesRemaining: z.int(),
+    required: z.boolean()
+});
+
+/**
+ * MfaVerifyRequest
+ */
+export const zMfaVerifyRequest = z.object({
+    code: z.string().min(6).max(16).regex(/^[0-9A-Za-z -]+$/),
+    method: z.enum(['totp', 'recovery']).optional().default('totp')
+});
+
 export const zMilli = z.int().gte(0).lte(1000);
 
 export const zModelName = z.string().min(1).max(100);
@@ -3081,6 +3137,13 @@ export const zRecentCommentView = z.object({
     jobId: z.uuid(),
     rating: z.int(),
     tags: z.array(z.string())
+});
+
+/**
+ * RecoveryCodesResponse
+ */
+export const zRecoveryCodesResponse = z.object({
+    recoveryCodes: z.array(z.string())
 });
 
 export const zRefundStatusName = z.enum([
@@ -5356,6 +5419,21 @@ export const zTopicWriteRequest = z.object({
 });
 
 /**
+ * TotpCodeRequest
+ */
+export const zTotpCodeRequest = z.object({
+    code: z.string().regex(/^[0-9]{6}$/)
+});
+
+/**
+ * TotpSetupResponse
+ */
+export const zTotpSetupResponse = z.object({
+    otpauthUri: z.string(),
+    secret: z.string()
+});
+
+/**
  * UpdateProductRequest
  */
 export const zUpdateProductRequest = z.object({
@@ -6853,6 +6931,20 @@ export const zLoginRequestWritable = z.object({
 });
 
 /**
+ * MfaProblem
+ */
+export const zMfaProblemWritable = z.object({
+    code: z.string(),
+    detail: z.string().nullish(),
+    errors: z.array(zFieldError).nullish(),
+    instance: z.string().nullish(),
+    mfa: zMfaChallengeResponse,
+    requestId: z.string().nullish(),
+    status: z.int(),
+    title: z.string()
+});
+
+/**
  * ProblemDetails
  */
 export const zProblemDetailsWritable = z.object({
@@ -8275,6 +8367,17 @@ export const zAdminUsersUnsuspendUserPath = z.object({
  */
 export const zAdminUsersUnsuspendUserResponse = z.void();
 
+export const zAdminUsersResetUserMfaBody = zMfaResetRequest;
+
+export const zAdminUsersResetUserMfaPath = z.object({
+    userId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminUsersResetUserMfaResponse = z.void();
+
 export const zAdminVoicesListBuiltinVoicesQuery = z.object({
     cursor: z.string().max(512).nullish(),
     limit: z.int().gte(1).lte(100).optional().default(20),
@@ -8338,6 +8441,44 @@ export const zAuthLogoutAllResponse = z.void();
  * Successful Response
  */
 export const zAuthMeResponse = zSessionUser;
+
+/**
+ * Successful Response
+ */
+export const zAuthMfaStatusResponse = zMfaStatusResponse;
+
+export const zAuthDisableMfaBody = zMfaDisableRequest;
+
+/**
+ * Successful Response
+ */
+export const zAuthDisableMfaResponse = z.void();
+
+export const zAuthRegenerateRecoveryCodesBody = zTotpCodeRequest;
+
+/**
+ * Successful Response
+ */
+export const zAuthRegenerateRecoveryCodesResponse = zRecoveryCodesResponse;
+
+export const zAuthConfirmTotpBody = zTotpCodeRequest;
+
+/**
+ * Successful Response
+ */
+export const zAuthConfirmTotpResponse = zRecoveryCodesResponse;
+
+/**
+ * Successful Response
+ */
+export const zAuthSetupTotpResponse = zTotpSetupResponse;
+
+export const zAuthVerifyMfaBody = zMfaVerifyRequest;
+
+/**
+ * Successful Response
+ */
+export const zAuthVerifyMfaResponse = zSessionUser;
 
 export const zAuthUnlinkOauthPath = z.object({
     provider: z.enum([

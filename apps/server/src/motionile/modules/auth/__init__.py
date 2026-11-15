@@ -1,5 +1,6 @@
 from motionile.modules.auth.dependencies import (
     CurrentPrincipalDep,
+    MfaServiceDep,
     OAuthPrincipalDep,
     OptionalPrincipalDep,
     RequireRolesDep,
@@ -7,12 +8,19 @@ from motionile.modules.auth.dependencies import (
     identify_for_rate_limit,
     require_roles,
 )
-from motionile.modules.auth.exceptions import VerificationRequiredError, verification_required_response
-from motionile.modules.auth.models import Credential, OAuthIdentity, Session
+from motionile.modules.auth.exceptions import (
+    MfaRequiredError,
+    VerificationRequiredError,
+    mfa_required_response,
+    verification_required_response,
+)
+from motionile.modules.auth.mfa_service import MfaService
+from motionile.modules.auth.models import Credential, MfaFactor, MfaRecoveryCode, OAuthIdentity, Session
 from motionile.modules.auth.otp import OtpService
 from motionile.modules.auth.purge import register_hooks
 from motionile.modules.auth.router import auth_router
 from motionile.modules.auth.runtime import AuthRuntime
+from motionile.modules.auth.schemas import MfaResetRequest
 from motionile.modules.auth.sessions import active_session_count, revoke_user_sessions, session_families
 
 __all__ = [
@@ -21,6 +29,12 @@ __all__ = [
     "CurrentPrincipalDep",
     "FakeGrant",
     "FakeOAuthProvider",
+    "MfaFactor",
+    "MfaRecoveryCode",
+    "MfaRequiredError",
+    "MfaResetRequest",
+    "MfaService",
+    "MfaServiceDep",
     "OAuthIdentity",
     "OAuthPrincipalDep",
     "OptionalPrincipalDep",
@@ -34,6 +48,7 @@ __all__ = [
     "auth_router",
     "enforce_csrf",
     "identify_for_rate_limit",
+    "mfa_required_response",
     "require_roles",
     "revoke_user_sessions",
     "session_families",

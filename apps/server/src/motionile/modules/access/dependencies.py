@@ -1,11 +1,19 @@
 from typing import Annotated
 
 from fastapi import Depends
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.dependencies import DatabaseDep, PrincipalDep, RedisStoreDep
 from motionile.core.errors import UnauthorizedError
-from motionile.core.security.rbac import PermissionDeniedError, Principal
-from motionile.modules.access.service import resolve_access
+from motionile.core.redis import RedisStore
+from motionile.core.security.rbac import MfaEnrollmentRequiredError, PermissionDeniedError, Principal, PrincipalKind
+from motionile.modules.access.service import (
+    SUPER_ADMIN,
+    EffectiveAccess,
+    admin_mfa_required,
+    admin_permission_keys,
+    resolve_access,
+)
 
 
 class RequirePermission:
@@ -17,8 +25,22 @@ class RequirePermission:
             raise UnauthorizedError(code="unauthenticated")
         async with database.transaction() as session:
             access = await resolve_access(session, redis, principal.user_id)
-        if "super_admin" not in access.roles and self.permission not in access.permissions:
+            granted = SUPER_ADMIN in access.roles or self.permission in access.permissions
+            needs_mfa = granted and await self.needs_mfa(session, redis, principal)
+        if not granted:
             raise PermissionDeniedError(f"Missing permission {self.permission}.")
+        if needs_mfa:
+            raise MfaEnrollmentRequiredError
+        return self.authorized(principal, access)
+
+    async def needs_mfa(self, session: AsyncSession, redis: RedisStore, principal: Principal) -> bool:
+        if principal.kind is not PrincipalKind.USER or principal.mfa:
+            return False
+        if self.permission not in await admin_permission_keys(session, redis):
+            return False
+        return await admin_mfa_required(session, redis)
+
+    def authorized(self, principal: Principal, access: EffectiveAccess) -> Principal:
         return Principal(
             kind=principal.kind,
             user_id=principal.user_id,
@@ -26,6 +48,7 @@ class RequirePermission:
             permissions=access.permissions,
             session_id=principal.session_id,
             api_key_id=principal.api_key_id,
+            mfa=principal.mfa,
         )
 
 

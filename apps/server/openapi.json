@@ -14519,6 +14519,216 @@
         "title": "MemoryView",
         "type": "object"
       },
+      "MfaChallengeResponse": {
+        "properties": {
+          "expiresIn": {
+            "default": 300,
+            "title": "Expiresin",
+            "type": "integer"
+          },
+          "methods": {
+            "items": {
+              "enum": [
+                "totp",
+                "recovery"
+              ],
+              "type": "string"
+            },
+            "title": "Methods",
+            "type": "array"
+          }
+        },
+        "title": "MfaChallengeResponse",
+        "type": "object"
+      },
+      "MfaDisableRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "A six-digit authenticator code, or a recovery code such as abcd-efgh-jk",
+            "maxLength": 16,
+            "minLength": 6,
+            "pattern": "^[0-9A-Za-z -]+$",
+            "title": "Code",
+            "type": "string"
+          },
+          "method": {
+            "default": "totp",
+            "enum": [
+              "totp",
+              "recovery"
+            ],
+            "title": "Method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "MfaDisableRequest",
+        "type": "object"
+      },
+      "MfaProblem": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance"
+          },
+          "mfa": {
+            "$ref": "#/components/schemas/MfaChallengeResponse"
+          },
+          "requestId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestid"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "readOnly": true,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "status",
+          "code",
+          "mfa",
+          "type"
+        ],
+        "title": "MfaProblem",
+        "type": "object"
+      },
+      "MfaResetRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "description": "Why the factor is reset; recorded in the audit log",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "MfaResetRequest",
+        "type": "object"
+      },
+      "MfaStatusResponse": {
+        "properties": {
+          "confirmedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmedat"
+          },
+          "enrolled": {
+            "title": "Enrolled",
+            "type": "boolean"
+          },
+          "recoveryCodesRemaining": {
+            "title": "Recoverycodesremaining",
+            "type": "integer"
+          },
+          "required": {
+            "description": "True when a role of the user makes multi-factor authentication mandatory",
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enrolled",
+          "required",
+          "recoveryCodesRemaining",
+          "confirmedAt"
+        ],
+        "title": "MfaStatusResponse",
+        "type": "object"
+      },
+      "MfaVerifyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "A six-digit authenticator code, or a recovery code such as abcd-efgh-jk",
+            "maxLength": 16,
+            "minLength": 6,
+            "pattern": "^[0-9A-Za-z -]+$",
+            "title": "Code",
+            "type": "string"
+          },
+          "method": {
+            "default": "totp",
+            "enum": [
+              "totp",
+              "recovery"
+            ],
+            "title": "Method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "MfaVerifyRequest",
+        "type": "object"
+      },
       "Milli": {
         "maximum": 1000.0,
         "minimum": 0.0,
@@ -17335,6 +17545,23 @@
           "createdAt"
         ],
         "title": "RecentCommentView",
+        "type": "object"
+      },
+      "RecoveryCodesResponse": {
+        "properties": {
+          "recoveryCodes": {
+            "description": "Ten single-use codes. They are shown only once.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Recoverycodes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "recoveryCodes"
+        ],
+        "title": "RecoveryCodesResponse",
         "type": "object"
       },
       "RefundResponse": {
@@ -23826,6 +24053,41 @@
         "title": "TopicWriteRequest",
         "type": "object"
       },
+      "TotpCodeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "TotpCodeRequest",
+        "type": "object"
+      },
+      "TotpSetupResponse": {
+        "properties": {
+          "otpauthUri": {
+            "description": "otpauth:// provisioning URI for authenticator apps",
+            "title": "Otpauthuri",
+            "type": "string"
+          },
+          "secret": {
+            "description": "Base32 secret without padding. It is shown only in this response.",
+            "title": "Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "otpauthUri"
+        ],
+        "title": "TotpSetupResponse",
+        "type": "object"
+      },
       "UpdateProductRequest": {
         "additionalProperties": false,
         "properties": {
@@ -25918,6 +26180,11 @@
       }
     },
     "securitySchemes": {
+      "MfaTicket": {
+        "in": "cookie",
+        "name": "__Secure-mo_mfa",
+        "type": "apiKey"
+      },
       "RefreshCookie": {
         "in": "cookie",
         "name": "__Secure-mo_rt",
@@ -42776,6 +43043,122 @@
         ]
       }
     },
+    "/v1/admin/users/{userId}/mfa/reset": {
+      "post": {
+        "operationId": "admin_users_reset_user_mfa",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Userid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Reset a user's multi-factor authentication and sign them out",
+        "tags": [
+          "admin-users"
+        ]
+      }
+    },
     "/v1/admin/voices": {
       "get": {
         "operationId": "admin_voices_list_builtin_voices",
@@ -43436,6 +43819,9 @@
                       "$ref": "#/components/schemas/VerificationProblem"
                     },
                     {
+                      "$ref": "#/components/schemas/MfaProblem"
+                    },
+                    {
                       "$ref": "#/components/schemas/ProblemDetails"
                     }
                   ],
@@ -43443,7 +43829,7 @@
                 }
               }
             },
-            "description": "verification_required (with challenge) or account_suspended"
+            "description": "verification_required (with challenge), mfa_required (with the MFA ticket cookie) or account_suspended"
           },
           "409": {
             "content": {
@@ -43511,6 +43897,7 @@
           "403": [
             "account_suspended",
             "csrf_failed",
+            "mfa_required",
             "origin_forbidden",
             "origin_not_allowed",
             "turnstile_failed",
@@ -43905,6 +44292,839 @@
         },
         "x-rate-limit-policy": "api.default",
         "x-required-cookie": "__Secure-mo_at"
+      }
+    },
+    "/v1/auth/mfa": {
+      "get": {
+        "operationId": "auth_mfa_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Read the multi-factor authentication status",
+        "tags": [
+          "auth"
+        ],
+        "x-csrf-protection": "none",
+        "x-error-codes": {
+          "401": [
+            "token_expired",
+            "unauthenticated"
+          ],
+          "422": [
+            "invalid_identifier",
+            "validation_failed"
+          ],
+          "429": [
+            "otp_cooldown",
+            "rate_limited"
+          ],
+          "503": [
+            "service_unavailable"
+          ]
+        },
+        "x-rate-limit-policy": "api.default",
+        "x-required-cookie": "__Secure-mo_at"
+      }
+    },
+    "/v1/auth/mfa/disable": {
+      "post": {
+        "operationId": "auth_disable_mfa",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaDisableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Turn multi-factor authentication off",
+        "tags": [
+          "auth"
+        ],
+        "x-csrf-protection": "session",
+        "x-error-codes": {
+          "401": [
+            "invalid_mfa_code",
+            "token_expired",
+            "unauthenticated"
+          ],
+          "403": [
+            "csrf_failed",
+            "origin_forbidden",
+            "origin_not_allowed"
+          ],
+          "409": [
+            "mfa_not_enrolled",
+            "mfa_required_by_role"
+          ],
+          "422": [
+            "invalid_identifier",
+            "validation_failed"
+          ],
+          "429": [
+            "otp_cooldown",
+            "rate_limited"
+          ],
+          "503": [
+            "service_unavailable"
+          ]
+        },
+        "x-rate-limit-policy": "auth.mfa.manage",
+        "x-required-cookie": "__Secure-mo_at"
+      }
+    },
+    "/v1/auth/mfa/recovery-codes": {
+      "post": {
+        "operationId": "auth_regenerate_recovery_codes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Replace the recovery codes after an authenticator code",
+        "tags": [
+          "auth"
+        ],
+        "x-csrf-protection": "session",
+        "x-error-codes": {
+          "401": [
+            "invalid_mfa_code",
+            "token_expired",
+            "unauthenticated"
+          ],
+          "403": [
+            "csrf_failed",
+            "origin_forbidden",
+            "origin_not_allowed"
+          ],
+          "409": [
+            "mfa_not_enrolled"
+          ],
+          "422": [
+            "invalid_identifier",
+            "validation_failed"
+          ],
+          "429": [
+            "otp_cooldown",
+            "rate_limited"
+          ],
+          "503": [
+            "service_unavailable"
+          ]
+        },
+        "x-rate-limit-policy": "auth.mfa.manage",
+        "x-required-cookie": "__Secure-mo_at"
+      }
+    },
+    "/v1/auth/mfa/totp/confirm": {
+      "post": {
+        "operationId": "auth_confirm_totp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Confirm the authenticator with a first code and receive recovery codes",
+        "tags": [
+          "auth"
+        ],
+        "x-csrf-protection": "session",
+        "x-error-codes": {
+          "401": [
+            "invalid_mfa_code",
+            "token_expired",
+            "unauthenticated"
+          ],
+          "403": [
+            "csrf_failed",
+            "origin_forbidden",
+            "origin_not_allowed"
+          ],
+          "409": [
+            "mfa_already_enrolled",
+            "mfa_setup_required"
+          ],
+          "422": [
+            "invalid_identifier",
+            "validation_failed"
+          ],
+          "429": [
+            "otp_cooldown",
+            "rate_limited"
+          ],
+          "503": [
+            "service_unavailable"
+          ]
+        },
+        "x-rate-limit-policy": "auth.mfa.manage",
+        "x-required-cookie": "__Secure-mo_at"
+      }
+    },
+    "/v1/auth/mfa/totp/setup": {
+      "post": {
+        "operationId": "auth_setup_totp",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpSetupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Start authenticator enrolment and return its secret",
+        "tags": [
+          "auth"
+        ],
+        "x-csrf-protection": "session",
+        "x-error-codes": {
+          "401": [
+            "token_expired",
+            "unauthenticated"
+          ],
+          "403": [
+            "csrf_failed",
+            "origin_forbidden",
+            "origin_not_allowed"
+          ],
+          "409": [
+            "mfa_already_enrolled"
+          ],
+          "422": [
+            "invalid_identifier",
+            "validation_failed"
+          ],
+          "429": [
+            "otp_cooldown",
+            "rate_limited"
+          ],
+          "503": [
+            "service_unavailable"
+          ]
+        },
+        "x-rate-limit-policy": "auth.mfa.manage",
+        "x-required-cookie": "__Secure-mo_at"
+      }
+    },
+    "/v1/auth/mfa/verify": {
+      "post": {
+        "operationId": "auth_verify_mfa",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionUser"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "MfaTicket": []
+          }
+        ],
+        "summary": "Complete sign-in with an authenticator or recovery code",
+        "tags": [
+          "auth"
+        ],
+        "x-csrf-protection": "origin",
+        "x-error-codes": {
+          "401": [
+            "invalid_challenge",
+            "invalid_mfa_code",
+            "unauthenticated"
+          ],
+          "403": [
+            "account_suspended",
+            "csrf_failed",
+            "origin_forbidden",
+            "origin_not_allowed"
+          ],
+          "422": [
+            "invalid_identifier",
+            "validation_failed"
+          ],
+          "429": [
+            "otp_cooldown",
+            "rate_limited"
+          ],
+          "503": [
+            "service_unavailable"
+          ]
+        },
+        "x-rate-limit-policy": "auth.mfa.verify",
+        "x-required-cookie": "__Secure-mo_mfa"
       }
     },
     "/v1/auth/oauth/{provider}": {
@@ -45017,11 +46237,19 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MfaProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    }
+                  ],
+                  "title": "Response 403 Auth Verify Otp"
                 }
               }
             },
-            "description": "Forbidden"
+            "description": "mfa_required (with the MFA ticket cookie) or another"
           },
           "409": {
             "content": {
@@ -45092,6 +46320,7 @@
           "403": [
             "account_suspended",
             "csrf_failed",
+            "mfa_required",
             "origin_forbidden",
             "origin_not_allowed"
           ],
@@ -46412,11 +47641,19 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MfaProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    }
+                  ],
+                  "title": "Response 403 Auth Verify"
                 }
               }
             },
-            "description": "Forbidden"
+            "description": "mfa_required (with the MFA ticket cookie) or another"
           },
           "409": {
             "content": {
@@ -46485,6 +47722,7 @@
           ],
           "403": [
             "csrf_failed",
+            "mfa_required",
             "origin_forbidden",
             "origin_not_allowed"
           ],

@@ -61,6 +61,8 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
     ),
     RateLimitPolicy("auth.otp.verify", (RateLimitRule(5, 5 * MINUTE, RateLimitScope.IDENTIFIER),), fail_closed=True),
     RateLimitPolicy("auth.refresh", (RateLimitRule(30, MINUTE, RateLimitScope.SESSION),), fail_closed=True),
+    RateLimitPolicy("auth.mfa.verify", (RateLimitRule(5, 5 * MINUTE, RateLimitScope.IDENTIFIER),), fail_closed=True),
+    RateLimitPolicy("auth.mfa.manage", (RateLimitRule(20, HOUR, RateLimitScope.USER),), fail_closed=True),
     RateLimitPolicy(
         "api.default",
         (

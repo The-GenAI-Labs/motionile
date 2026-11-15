@@ -7412,6 +7412,127 @@ export type MemoryView = {
     updatedAt: string;
 };
 
+/**
+ * MfaChallengeResponse
+ */
+export type MfaChallengeResponse = {
+    /**
+     * Expiresin
+     */
+    expiresIn?: number;
+    /**
+     * Methods
+     */
+    methods?: Array<'totp' | 'recovery'>;
+};
+
+/**
+ * MfaDisableRequest
+ */
+export type MfaDisableRequest = {
+    /**
+     * Code
+     *
+     * A six-digit authenticator code, or a recovery code such as abcd-efgh-jk
+     */
+    code: string;
+    /**
+     * Method
+     */
+    method?: 'totp' | 'recovery';
+};
+
+/**
+ * MfaProblem
+ */
+export type MfaProblem = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail?: string | null;
+    /**
+     * Errors
+     */
+    errors?: Array<FieldError> | null;
+    /**
+     * Instance
+     */
+    instance?: string | null;
+    mfa: MfaChallengeResponse;
+    /**
+     * Requestid
+     */
+    requestId?: string | null;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    readonly type: string;
+};
+
+/**
+ * MfaResetRequest
+ */
+export type MfaResetRequest = {
+    /**
+     * Reason
+     *
+     * Why the factor is reset; recorded in the audit log
+     */
+    reason: string;
+};
+
+/**
+ * MfaStatusResponse
+ */
+export type MfaStatusResponse = {
+    /**
+     * Confirmedat
+     */
+    confirmedAt: string | null;
+    /**
+     * Enrolled
+     */
+    enrolled: boolean;
+    /**
+     * Recoverycodesremaining
+     */
+    recoveryCodesRemaining: number;
+    /**
+     * Required
+     *
+     * True when a role of the user makes multi-factor authentication mandatory
+     */
+    required: boolean;
+};
+
+/**
+ * MfaVerifyRequest
+ */
+export type MfaVerifyRequest = {
+    /**
+     * Code
+     *
+     * A six-digit authenticator code, or a recovery code such as abcd-efgh-jk
+     */
+    code: string;
+    /**
+     * Method
+     */
+    method?: 'totp' | 'recovery';
+};
+
 export type Milli = number;
 
 export type ModelName = string;
@@ -8811,6 +8932,18 @@ export type RecentCommentView = {
      * Tags
      */
     tags: Array<string>;
+};
+
+/**
+ * RecoveryCodesResponse
+ */
+export type RecoveryCodesResponse = {
+    /**
+     * Recoverycodes
+     *
+     * Ten single-use codes. They are shown only once.
+     */
+    recoveryCodes: Array<string>;
 };
 
 /**
@@ -12061,6 +12194,34 @@ export type TopicWriteRequest = {
 };
 
 /**
+ * TotpCodeRequest
+ */
+export type TotpCodeRequest = {
+    /**
+     * Code
+     */
+    code: string;
+};
+
+/**
+ * TotpSetupResponse
+ */
+export type TotpSetupResponse = {
+    /**
+     * Otpauthuri
+     *
+     * otpauth:// provisioning URI for authenticator apps
+     */
+    otpauthUri: string;
+    /**
+     * Secret
+     *
+     * Base32 secret without padding. It is shown only in this response.
+     */
+    secret: string;
+};
+
+/**
  * UpdateProductRequest
  */
 export type UpdateProductRequest = {
@@ -13171,6 +13332,41 @@ export type LoginRequestWritable = {
      * Password
      */
     password: string;
+};
+
+/**
+ * MfaProblem
+ */
+export type MfaProblemWritable = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail?: string | null;
+    /**
+     * Errors
+     */
+    errors?: Array<FieldError> | null;
+    /**
+     * Instance
+     */
+    instance?: string | null;
+    mfa: MfaChallengeResponse;
+    /**
+     * Requestid
+     */
+    requestId?: string | null;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
 };
 
 /**
@@ -21370,6 +21566,64 @@ export type AdminUsersUnsuspendUserResponses = {
 
 export type AdminUsersUnsuspendUserResponse = AdminUsersUnsuspendUserResponses[keyof AdminUsersUnsuspendUserResponses];
 
+export type AdminUsersResetUserMfaData = {
+    body: MfaResetRequest;
+    path: {
+        /**
+         * Userid
+         */
+        userId: string;
+    };
+    query?: never;
+    url: '/v1/admin/users/{userId}/mfa/reset';
+};
+
+export type AdminUsersResetUserMfaErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminUsersResetUserMfaError = AdminUsersResetUserMfaErrors[keyof AdminUsersResetUserMfaErrors];
+
+export type AdminUsersResetUserMfaResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AdminUsersResetUserMfaResponse = AdminUsersResetUserMfaResponses[keyof AdminUsersResetUserMfaResponses];
+
 export type AdminVoicesListBuiltinVoicesData = {
     body?: never;
     path?: never;
@@ -21677,9 +21931,9 @@ export type AuthLoginErrors = {
     /**
      * Response 403 Auth Login
      *
-     * verification_required (with challenge) or account_suspended
+     * verification_required (with challenge), mfa_required (with the MFA ticket cookie) or account_suspended
      */
-    403: VerificationProblem | ProblemDetails;
+    403: VerificationProblem | MfaProblem | ProblemDetails;
     /**
      * Conflict
      */
@@ -21871,6 +22125,324 @@ export type AuthMeResponses = {
 };
 
 export type AuthMeResponse = AuthMeResponses[keyof AuthMeResponses];
+
+export type AuthMfaStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/mfa';
+};
+
+export type AuthMfaStatusErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AuthMfaStatusError = AuthMfaStatusErrors[keyof AuthMfaStatusErrors];
+
+export type AuthMfaStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: MfaStatusResponse;
+};
+
+export type AuthMfaStatusResponse = AuthMfaStatusResponses[keyof AuthMfaStatusResponses];
+
+export type AuthDisableMfaData = {
+    body: MfaDisableRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/mfa/disable';
+};
+
+export type AuthDisableMfaErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AuthDisableMfaError = AuthDisableMfaErrors[keyof AuthDisableMfaErrors];
+
+export type AuthDisableMfaResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AuthDisableMfaResponse = AuthDisableMfaResponses[keyof AuthDisableMfaResponses];
+
+export type AuthRegenerateRecoveryCodesData = {
+    body: TotpCodeRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/mfa/recovery-codes';
+};
+
+export type AuthRegenerateRecoveryCodesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AuthRegenerateRecoveryCodesError = AuthRegenerateRecoveryCodesErrors[keyof AuthRegenerateRecoveryCodesErrors];
+
+export type AuthRegenerateRecoveryCodesResponses = {
+    /**
+     * Successful Response
+     */
+    200: RecoveryCodesResponse;
+};
+
+export type AuthRegenerateRecoveryCodesResponse = AuthRegenerateRecoveryCodesResponses[keyof AuthRegenerateRecoveryCodesResponses];
+
+export type AuthConfirmTotpData = {
+    body: TotpCodeRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/mfa/totp/confirm';
+};
+
+export type AuthConfirmTotpErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AuthConfirmTotpError = AuthConfirmTotpErrors[keyof AuthConfirmTotpErrors];
+
+export type AuthConfirmTotpResponses = {
+    /**
+     * Successful Response
+     */
+    200: RecoveryCodesResponse;
+};
+
+export type AuthConfirmTotpResponse = AuthConfirmTotpResponses[keyof AuthConfirmTotpResponses];
+
+export type AuthSetupTotpData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/mfa/totp/setup';
+};
+
+export type AuthSetupTotpErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AuthSetupTotpError = AuthSetupTotpErrors[keyof AuthSetupTotpErrors];
+
+export type AuthSetupTotpResponses = {
+    /**
+     * Successful Response
+     */
+    200: TotpSetupResponse;
+};
+
+export type AuthSetupTotpResponse = AuthSetupTotpResponses[keyof AuthSetupTotpResponses];
+
+export type AuthVerifyMfaData = {
+    body: MfaVerifyRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/mfa/verify';
+};
+
+export type AuthVerifyMfaErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AuthVerifyMfaError = AuthVerifyMfaErrors[keyof AuthVerifyMfaErrors];
+
+export type AuthVerifyMfaResponses = {
+    /**
+     * Successful Response
+     */
+    200: SessionUser;
+};
+
+export type AuthVerifyMfaResponse = AuthVerifyMfaResponses[keyof AuthVerifyMfaResponses];
 
 export type AuthUnlinkOauthData = {
     body?: never;
@@ -22267,9 +22839,11 @@ export type AuthVerifyOtpErrors = {
      */
     401: ProblemDetails;
     /**
-     * Forbidden
+     * Response 403 Auth Verify Otp
+     *
+     * mfa_required (with the MFA ticket cookie) or another
      */
-    403: ProblemDetails;
+    403: MfaProblem | ProblemDetails;
     /**
      * Conflict
      */
@@ -22811,9 +23385,11 @@ export type AuthVerifyErrors = {
      */
     401: ProblemDetails;
     /**
-     * Forbidden
+     * Response 403 Auth Verify
+     *
+     * mfa_required (with the MFA ticket cookie) or another
      */
-    403: ProblemDetails;
+    403: MfaProblem | ProblemDetails;
     /**
      * Conflict
      */

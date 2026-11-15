@@ -13,7 +13,7 @@ from motionile.core.redis import RedisStore
 from motionile.core.security.rbac import Principal
 from motionile.modules.access.models import Role
 from motionile.modules.access.permissions import PERMISSION_KEYS
-from motionile.modules.access.repository import AccessRepository
+from motionile.modules.access.repository import DEFAULT_ROLE, AccessRepository
 from motionile.modules.access.schemas import RoleCreateRequest, RoleResponse, RoleUpdateRequest
 
 ACCESS_CACHE_TTL = timedelta(minutes=5)
@@ -72,6 +72,50 @@ async def resolve_access(
         ttl=ACCESS_CACHE_TTL,
     )
     return result
+
+
+def admin_permissions_cache_key(redis: RedisStore) -> str:
+    return redis.keys.key("access.admin_permissions", "all")
+
+
+def invalidate_admin_permissions_after_commit(session: AsyncSession, redis: RedisStore) -> None:
+    async def invalidate() -> None:
+        await redis.delete(admin_permissions_cache_key(redis))
+
+    after_commit(session, invalidate)
+
+
+def cached_keys(raw: bytes | None) -> frozenset[str] | None:
+    if raw is None:
+        return None
+    value = cast("object", json.loads(raw))
+    items = cast("list[object]", value) if isinstance(value, list) else None
+    if items is None or not all(isinstance(item, str) for item in items):
+        return None
+    return frozenset(cast("list[str]", items))
+
+
+async def admin_permission_keys(session: AsyncSession, redis: RedisStore) -> frozenset[str]:
+    key = admin_permissions_cache_key(redis)
+    cached = cached_keys(await redis.get(key))
+    if cached is not None:
+        return cached
+    keys = await AccessRepository(session).permissions_outside_role(DEFAULT_ROLE)
+    await redis.set(key, json.dumps(keys), ttl=ACCESS_CACHE_TTL)
+    return frozenset(keys)
+
+
+async def holds_admin_permission(session: AsyncSession, redis: RedisStore, user_id: UUID) -> bool:
+    access = await resolve_access(session, redis, user_id)
+    if SUPER_ADMIN in access.roles:
+        return True
+    return not access.permissions.isdisjoint(await admin_permission_keys(session, redis))
+
+
+async def admin_mfa_required(session: AsyncSession, redis: RedisStore) -> bool:
+    from motionile.modules.platform import MFA_REQUIRED_FOR_ADMINS_SETTING, PlatformService  # noqa: PLC0415
+
+    return await PlatformService(session, redis).setting_value(MFA_REQUIRED_FOR_ADMINS_SETTING) is True
 
 
 async def assign_default_role(session: AsyncSession, user_id: UUID) -> None:
@@ -145,6 +189,8 @@ class AccessService:
             await self.repository.replace_permissions(role.id, permissions)
             for user_id in affected:
                 invalidate_user_access_after_commit(self.session, self.redis, user_id)
+            if role.key == DEFAULT_ROLE:
+                invalidate_admin_permissions_after_commit(self.session, self.redis)
         if body.name is not None:
             role.name = body.name
         if body.description is not None:

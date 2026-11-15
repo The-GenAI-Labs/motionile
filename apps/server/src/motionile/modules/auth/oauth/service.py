@@ -1,7 +1,7 @@
 import hmac
 from datetime import timedelta
 from typing import Literal
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.errors import ConflictError, UnauthorizedError, ValidationAppError
 from motionile.core.ids import new_id
-from motionile.core.security.cookies import SessionCookies
 from motionile.core.security.identifiers import normalize_identifier
 from motionile.core.security.rbac import Principal
 from motionile.core.security.tokens import random_token, token_hash
@@ -19,11 +18,12 @@ from motionile.modules.auth.models import OAuthIdentity
 from motionile.modules.auth.oauth.fake import FakeOAuthProvider
 from motionile.modules.auth.oauth.providers import LiveOAuthProvider, OAuthProvider, ProviderIdentity, ProviderName
 from motionile.modules.auth.repository import AuthRepository
-from motionile.modules.auth.service import AuthService
+from motionile.modules.auth.service import AuthService, MfaChallenged, SignInOutcome
 from motionile.modules.users import ConsentOrigin, ConsentVersions, User, UsersService, welcome_credits_for
 
 CONTROL_CHARACTER_LIMIT = 32
 MAX_REDIRECT_LENGTH = 1024
+MFA_CHALLENGE_PATH = "/login/mfa"
 
 
 class OAuthState(BaseModel):
@@ -121,7 +121,7 @@ class OAuthService:
 
     async def callback(
         self, provider: ProviderName, state: str, code: str, browser: str | None, principal: Principal | None
-    ) -> tuple[str, SessionCookies | None]:
+    ) -> tuple[str, SignInOutcome | None]:
         payload = await self.consume_state(provider, state, browser)
         adapter = self.provider(provider)
         tokens = await adapter.exchange_code(code, payload.verifier)
@@ -165,10 +165,16 @@ class OAuthService:
             else:
                 existing.last_login_at = self.resources.clock.now()
             await self.auth.audit(session, "oauth.linked" if payload.intent == "link" else "oauth.succeeded", user.id)
-            cookies: SessionCookies | None = None
+            outcome: SignInOutcome | None = None
             if payload.intent == "login":
-                _, cookies = await self.auth.new_session(session, user)
-        return self.resources.settings.auth.web_origin + payload.next_path, cookies
+                outcome = await self.auth.new_session(session, user)
+        return self.redirect_target(payload.next_path, outcome), outcome
+
+    def redirect_target(self, next_path: str, outcome: SignInOutcome | None) -> str:
+        origin = self.resources.settings.auth.web_origin
+        if isinstance(outcome, MfaChallenged):
+            return f"{origin}{MFA_CHALLENGE_PATH}?next={quote(next_path, safe='')}"
+        return origin + next_path
 
     async def resolve_user(
         self,

@@ -16,9 +16,11 @@ from motionile.modules.access.router import access_admin_router
 from motionile.modules.admin import admin_insights_router
 from motionile.modules.auth import (
     AuthRuntime,
+    MfaRequiredError,
     VerificationRequiredError,
     auth_router,
     identify_for_rate_limit,
+    mfa_required_response,
     verification_required_response,
 )
 from motionile.modules.billing.admin_router import billing_admin_router
@@ -203,6 +205,7 @@ def create_app(
     )
 
     app.add_exception_handler(VerificationRequiredError, verification_required_response)
+    app.add_exception_handler(MfaRequiredError, mfa_required_response)
     app.state.auth_runtime = AuthRuntime(app.state.resources)
     app.state.voice_lookup = VoiceLookupImpl()
     return app

@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -14,7 +14,9 @@ from motionile.core.ids import new_id
 from motionile.core.pagination import Cursor
 from motionile.core.security.identifiers import Identifier
 from motionile.modules.audit import AuditEvent
-from motionile.modules.auth.models import Credential, OAuthIdentity, Session
+from motionile.modules.auth.mfa_repository import TOTP_KIND, MfaRepository
+from motionile.modules.auth.mfa_vault import SealedSecret
+from motionile.modules.auth.models import Credential, MfaFactor, MfaRecoveryCode, OAuthIdentity, Session
 from motionile.modules.auth.repository import AuthRepository
 from motionile.modules.notifications import Notification
 from motionile.modules.users import ConsentVersions, User, UserContact
@@ -34,6 +36,9 @@ class AuthState:
     audit: list[AuditEvent] = field(default_factory=list[AuditEvent])
     consents: ConsentWorld = field(default_factory=ConsentWorld)
     welcomed: list[UUID] = field(default_factory=list[UUID])
+    factors: dict[UUID, MfaFactor] = field(default_factory=dict[UUID, MfaFactor])
+    recovery_codes: list[MfaRecoveryCode] = field(default_factory=list[MfaRecoveryCode])
+    admin_mfa_required: bool = True
 
 
 class AuthDatabase(Database):
@@ -181,3 +186,75 @@ class FakeAuthRepository(AuthRepository):
         self.state.identities = [
             row for row in self.state.identities if row.user_id != user_id or row.provider != provider
         ]
+
+
+class FakeMfaRepository(MfaRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self.state = state_of(session)
+
+    async def factor(self, user_id: UUID, *, lock: bool = False) -> MfaFactor | None:
+        del lock
+        return self.state.factors.get(user_id)
+
+    async def save_pending(self, user_id: UUID, sealed: SealedSecret, now: datetime) -> MfaFactor:
+        existing = self.state.factors.get(user_id)
+        if existing is not None and existing.confirmed_at is not None:
+            raise ConflictError(code="uq_mfa_factors_user_id_kind")
+        factor = MfaFactor(
+            id=new_id(),
+            user_id=user_id,
+            kind=TOTP_KIND,
+            secret_ciphertext=sealed.ciphertext,
+            secret_nonce=sealed.nonce,
+            key_version=sealed.key_version,
+            created_at=now,
+            updated_at=now,
+        )
+        self.state.factors[user_id] = factor
+        return factor
+
+    async def reseal(self, factor: MfaFactor, sealed: SealedSecret) -> None:
+        factor.secret_ciphertext = sealed.ciphertext
+        factor.secret_nonce = sealed.nonce
+        factor.key_version = sealed.key_version
+
+    async def record_use(self, factor: MfaFactor, step: int, now: datetime) -> None:
+        if factor.confirmed_at is None:
+            factor.confirmed_at = now
+        factor.last_used_step = step
+
+    async def delete_factor(self, user_id: UUID) -> bool:
+        return self.state.factors.pop(user_id, None) is not None
+
+    async def unused_codes(self, user_id: UUID) -> list[MfaRecoveryCode]:
+        return [row for row in self.state.recovery_codes if row.user_id == user_id and row.used_at is None]
+
+    async def remaining_codes(self, user_id: UUID) -> int:
+        return len(await self.unused_codes(user_id))
+
+    async def replace_codes(self, user_id: UUID, hashes: Sequence[str], now: datetime) -> None:
+        await self.delete_codes(user_id)
+        self.state.recovery_codes.extend(
+            MfaRecoveryCode(id=new_id(), user_id=user_id, code_hash=value, created_at=now, updated_at=now)
+            for value in hashes
+        )
+
+    async def use_code(self, user_id: UUID, code_id: UUID, now: datetime) -> bool:
+        for row in self.state.recovery_codes:
+            if row.id == code_id and row.user_id == user_id and row.used_at is None:
+                row.used_at = now
+                return True
+        return False
+
+    async def delete_codes(self, user_id: UUID) -> None:
+        self.state.recovery_codes = [row for row in self.state.recovery_codes if row.user_id != user_id]
+
+    async def mark_family_verified(self, user_id: UUID, family_id: UUID, now: datetime) -> None:
+        for row in self.state.sessions.values():
+            if row.user_id == user_id and row.family_id == family_id:
+                row.mfa_verified_at = now
+
+    async def clear_verified_sessions(self, user_id: UUID) -> None:
+        for row in self.state.sessions.values():
+            if row.user_id == user_id:
+                row.mfa_verified_at = None

@@ -28,6 +28,10 @@ class AccessClaims(BaseModel):
     iat: int
     exp: int
     jti: str
+    mfa: bool = False
+
+
+REQUIRED_CLAIMS = tuple(name for name in AccessClaims.model_fields if name != "mfa")
 
 
 class AccessTokens:
@@ -42,7 +46,7 @@ class AccessTokens:
         if not self.keys:
             self.keys = {"local": Ed25519PrivateKey.from_private_bytes(token_hash("motionile-local-signing-key"))}
 
-    def issue(self, user_id: UUID, family_id: UUID, roles: list[str]) -> str:
+    def issue(self, user_id: UUID, family_id: UUID, roles: list[str], *, mfa: bool = False) -> str:
         now = int(self.clock.now().timestamp())
         claims = AccessClaims(
             sub=str(user_id),
@@ -53,6 +57,7 @@ class AccessTokens:
             iat=now,
             exp=now + self.settings.access_seconds,
             jti=str(new_id()),
+            mfa=mfa,
         )
         return jwt.encode(
             claims.model_dump(),
@@ -77,7 +82,7 @@ class AccessTokens:
                     "verify_exp": False,
                     "verify_iat": False,
                     "verify_nbf": False,
-                    "require": list(AccessClaims.model_fields),
+                    "require": list(REQUIRED_CLAIMS),
                 },
             )
             claims = AccessClaims.model_validate(payload)
@@ -99,7 +104,11 @@ class AccessTokens:
         if await self.store.get(self.store.keys.key("auth.revoked", family_id)) is not None:
             raise UnauthorizedError(code="unauthenticated")
         return Principal(
-            kind=PrincipalKind.USER, user_id=UUID(claims.sub), session_id=family_id, roles=frozenset(claims.roles)
+            kind=PrincipalKind.USER,
+            user_id=UUID(claims.sub),
+            session_id=family_id,
+            roles=frozenset(claims.roles),
+            mfa=claims.mfa,
         )
 
     async def revoke(self, family_id: UUID) -> None:

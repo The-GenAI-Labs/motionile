@@ -58,6 +58,14 @@ Run pnpm verify, pnpm test:integration and the root e2e/security suites. AUTH_LO
 
 OTP pepper rotation invalidates outstanding codes. CSRF secret rotation invalidates existing CSRF values until fresh sign-in. Retain AES-GCM key versions until their queued jobs drain.
 
+## Multi-factor authentication resets
+
+A user who lost both the authenticator and every recovery code asks through the contact form. Prove identity at the level of enrolment before resetting (ASVS V6.4.4): the request must come from the account's verified primary contact, and the user signs in with their password or an OTP while support watches the audit log for a fresh `auth.mfa.challenged` entry on the account, which shows they still hold the first factor. For an admin account, a second admin confirms the request out of band.
+
+Reset with `POST /v1/admin/users/{userId}/mfa/reset` and a reason of 1 to 500 characters (needs `users.manage` and an MFA-verified session). The factor and recovery codes are deleted, every session of the user is revoked, `auth.mfa.reset` is audited with the reason and the user gets the `mfa_reset` notice. Record the support ticket in the reason; never paste codes or secrets into it.
+
+Enrolment needs no admin permission, so an admin without a factor can always enrol from **Settings → Security**. An admin who lost the factor needs another MFA-verified admin with `users.manage` to reset it; keep at least two enrolled admins. `auth.mfa_required_for_admins` is changed only through the admin settings API, which itself needs an MFA-verified admin session.
+
 ## Troubleshooting and staging acceptance
 
 Use request IDs and auth audit events. Never paste codes, tokens or passwords into logs. Access logs omit queries and use route templates; uvicorn runs with `--no-access-log`, and a filter on `uvicorn.access` replaces the query of the OAuth callback paths (`/v1/auth/oauth/*/callback`, `/v1/publishing/oauth/*/callback`) with `[REDACTED]` should it ever be enabled; verbose third-party HTTP logging is suppressed. refresh_conflict indicates competing refresh calls; refresh_reused revokes the entire family and requires sign-in. Redis failures fail closed for auth protections.

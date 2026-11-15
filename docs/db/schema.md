@@ -45,8 +45,9 @@ Read [`conventions.md`](conventions.md) first; this file assumes it. Diagrams li
 | Brand                      | `brand_fonts`, `brand_profiles`                                                                                                                                                                                              | 13    |
 | Scene media                | `scene_media` (module `generation`)                                                                                                                                                                                          | 13    |
 | Runtime assets             | `runtime_assets` (module `runtime_assets`)                                                                                                                                                                                   | 13.5  |
+| Multi-factor auth          | `mfa_factors`, `mfa_recovery_codes` (module `auth`)                                                                                                                                                                          | 14    |
 
-`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills`, `job_feedback`, `job_memories` and `job_sources` are additions explained under their tables; `rag_sources` and `rag_chunks` moved from the `memory` module to the new `knowledge` module because retrieval, ingestion and the knowledge API form one aggregate that `memory` has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)); Phase 10 also extends `skills`, `skill_versions`, `user_preferences` and the `assets` kind check, in the same migration (`0008`). Phase 11 migrates the publishing tables in `0009`, adds `usage_records.publication_id`'s foreign key and the two publishing permissions, and adds columns to the blueprint that each table explains. Phase 12 migrates the integration tables, the trust, support and consent tables, the public summary columns of `skill_versions` and the moderation block of `share_links` in `0010`, widens `ck_audit_log_actor_type` with `mcp_client`, adds nine indexes measured by the performance review on `jobs`, `publications`, `publication_targets` and `usage_records` ([`performance.md`](../performance.md); created in the migration's transaction rather than `CONCURRENTLY` because no production database exists before launch), together with the permissions `moderation.manage`, `support.read` and `integrations.manage` (granted to `admin`; `super_admin` holds every permission). It refines `api_keys`, `mcp_clients` and `mcp_grants` before their first migration, splits the refresh tokens of `mcp_grants` into `mcp_refresh_tokens`, and adds `integration_usage` and `user_consents`, each explained under its table. `content_reports`, `email_suppressions` and `contact_messages` belong to the new `moderation`, `notifications` (its first table) and `support` modules; `user_consents` belongs to `users`. Phase 13 migrates `moderation_events` and `safety_reviews` (the new `safety` module), `brand_fonts` and `brand_profiles` (the new `brand` module) and `scene_media` (`generation`) in `0011`. The same migration adds provenance to `assets` and widens its kind check with `logo`, `scene_image`, `scene_sequence` and `media_original`; adds the content credential status to `renditions`; adds `ai_disclosure` and `brand_profile_id` to `jobs` and the `held` status; adds the disclosure columns to `publication_targets`; adds the `format` layer to `skills` and `skill_versions`; and seeds the permissions `safety.review` and `brand.fonts.manage` (granted to `admin`) and `safety.settings` (held only by `super_admin`). Its downgrade refuses to run while child-safety evidence, a legal hold, a held job, a format skill or an asset of a new kind exists. The two indexes it adds to existing tables (`ix_assets_moderation_event_id`, `ix_jobs_brand_profile_id`) cover new, empty columns and are built in the migration's transaction, as in `0010`, because no production database exists before launch. Phase 13.5 migrates `runtime_assets` (the new `runtime_assets` module) in `0012` and seeds the permission `runtime.assets.manage` (granted to `admin`); its downgrade removes the permission and drops the table.
+`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills`, `job_feedback`, `job_memories` and `job_sources` are additions explained under their tables; `rag_sources` and `rag_chunks` moved from the `memory` module to the new `knowledge` module because retrieval, ingestion and the knowledge API form one aggregate that `memory` has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)); Phase 10 also extends `skills`, `skill_versions`, `user_preferences` and the `assets` kind check, in the same migration (`0008`). Phase 11 migrates the publishing tables in `0009`, adds `usage_records.publication_id`'s foreign key and the two publishing permissions, and adds columns to the blueprint that each table explains. Phase 12 migrates the integration tables, the trust, support and consent tables, the public summary columns of `skill_versions` and the moderation block of `share_links` in `0010`, widens `ck_audit_log_actor_type` with `mcp_client`, adds nine indexes measured by the performance review on `jobs`, `publications`, `publication_targets` and `usage_records` ([`performance.md`](../performance.md); created in the migration's transaction rather than `CONCURRENTLY` because no production database exists before launch), together with the permissions `moderation.manage`, `support.read` and `integrations.manage` (granted to `admin`; `super_admin` holds every permission). It refines `api_keys`, `mcp_clients` and `mcp_grants` before their first migration, splits the refresh tokens of `mcp_grants` into `mcp_refresh_tokens`, and adds `integration_usage` and `user_consents`, each explained under its table. `content_reports`, `email_suppressions` and `contact_messages` belong to the new `moderation`, `notifications` (its first table) and `support` modules; `user_consents` belongs to `users`. Phase 13 migrates `moderation_events` and `safety_reviews` (the new `safety` module), `brand_fonts` and `brand_profiles` (the new `brand` module) and `scene_media` (`generation`) in `0011`. The same migration adds provenance to `assets` and widens its kind check with `logo`, `scene_image`, `scene_sequence` and `media_original`; adds the content credential status to `renditions`; adds `ai_disclosure` and `brand_profile_id` to `jobs` and the `held` status; adds the disclosure columns to `publication_targets`; adds the `format` layer to `skills` and `skill_versions`; and seeds the permissions `safety.review` and `brand.fonts.manage` (granted to `admin`) and `safety.settings` (held only by `super_admin`). Its downgrade refuses to run while child-safety evidence, a legal hold, a held job, a format skill or an asset of a new kind exists. The two indexes it adds to existing tables (`ix_assets_moderation_event_id`, `ix_jobs_brand_profile_id`) cover new, empty columns and are built in the migration's transaction, as in `0010`, because no production database exists before launch. Phase 13.5 migrates `runtime_assets` (the new `runtime_assets` module) in `0012` and seeds the permission `runtime.assets.manage` (granted to `admin`); its downgrade removes the permission and drops the table. Phase 14 migrates `mfa_factors` and `mfa_recovery_codes` (module `auth`) in `0013` and adds the nullable `sessions.mfa_verified_at`, an expand-only change; its downgrade drops both tables and the column ([ADR 0081](../adr/0081-totp-multi-factor-authentication.md)).
 
 ---
 
@@ -259,24 +260,25 @@ Module `auth` · Phase 4 · Mutable
 
 One row per refresh token. Rotation inserts a child row with the same `family_id` and marks the parent `rotated_at`.
 
-| Column                | Type          | Null | Default | Notes                                                                                   |
-| --------------------- | ------------- | ---- | ------- | --------------------------------------------------------------------------------------- |
-| `id`                  | `uuid`        | no   | -       | UUIDv7; the first row also identifies the family                                        |
-| `family_id`           | `uuid`        | no   | -       | The JWT `sid`; shared by every rotation of one login                                    |
-| `user_id`             | `uuid`        | no   | -       |                                                                                         |
-| `token_hash`          | `bytea`       | no   | -       | SHA-256 of the opaque refresh token                                                     |
-| `parent_id`           | `uuid`        | yes  | -       | Session this one rotated from                                                           |
-| `rotated_at`          | `timestamptz` | yes  | -       | When this token was exchanged for a child                                               |
-| `revoked_at`          | `timestamptz` | yes  | -       |                                                                                         |
-| `revoke_reason`       | `text`        | yes  | -       | `logout`, `logout_all`, `reuse_detected`, `password_changed`, `admin`, `user_suspended` |
-| `idle_expires_at`     | `timestamptz` | no   | -       | `min(now + 7 days, absolute_expires_at)`                                                |
-| `absolute_expires_at` | `timestamptz` | no   | -       | Login time plus 60 days, copied to every rotation                                       |
-| `ip`                  | `inet`        | yes  | -       |                                                                                         |
-| `user_agent`          | `text`        | yes  | -       | At most 512 characters                                                                  |
-| `device_label`        | `text`        | yes  | -       | Derived from the user agent, at most 120 characters                                     |
-| `last_used_at`        | `timestamptz` | no   | `now()` |                                                                                         |
-| `created_at`          | `timestamptz` | no   | `now()` |                                                                                         |
-| `updated_at`          | `timestamptz` | no   | `now()` |                                                                                         |
+| Column                | Type          | Null | Default | Notes                                                                                                    |
+| --------------------- | ------------- | ---- | ------- | -------------------------------------------------------------------------------------------------------- |
+| `id`                  | `uuid`        | no   | -       | UUIDv7; the first row also identifies the family                                                         |
+| `family_id`           | `uuid`        | no   | -       | The JWT `sid`; shared by every rotation of one login                                                     |
+| `user_id`             | `uuid`        | no   | -       |                                                                                                          |
+| `token_hash`          | `bytea`       | no   | -       | SHA-256 of the opaque refresh token                                                                      |
+| `parent_id`           | `uuid`        | yes  | -       | Session this one rotated from                                                                            |
+| `rotated_at`          | `timestamptz` | yes  | -       | When this token was exchanged for a child                                                                |
+| `revoked_at`          | `timestamptz` | yes  | -       |                                                                                                          |
+| `revoke_reason`       | `text`        | yes  | -       | `logout`, `logout_all`, `reuse_detected`, `password_changed`, `admin`, `user_suspended`                  |
+| `idle_expires_at`     | `timestamptz` | no   | -       | `min(now + 7 days, absolute_expires_at)`                                                                 |
+| `absolute_expires_at` | `timestamptz` | no   | -       | Login time plus 60 days, copied to every rotation                                                        |
+| `ip`                  | `inet`        | yes  | -       |                                                                                                          |
+| `user_agent`          | `text`        | yes  | -       | At most 512 characters                                                                                   |
+| `device_label`        | `text`        | yes  | -       | Derived from the user agent, at most 120 characters                                                      |
+| `last_used_at`        | `timestamptz` | no   | `now()` |                                                                                                          |
+| `mfa_verified_at`     | `timestamptz` | yes  | -       | Phase 14: when the family passed the second factor; copied to every rotation; drives the JWT `mfa` claim |
+| `created_at`          | `timestamptz` | no   | `now()` |                                                                                                          |
+| `updated_at`          | `timestamptz` | no   | `now()` |                                                                                                          |
 
 Keys and constraints:
 
@@ -297,6 +299,64 @@ Indexes:
 - `ix_sessions_family_id` (`family_id`): revoke a whole family on reuse.
 - `ix_sessions_parent_id` (`parent_id`): supports the foreign key.
 - `ix_sessions_absolute_expires_at` (`absolute_expires_at`): retention purge.
+
+### `mfa_factors`
+
+Module `auth` · Phase 14 · Mutable
+
+One TOTP factor per user ([ADR 0081](../adr/0081-totp-multi-factor-authentication.md)). A row without `confirmed_at` is a pending enrolment that the next setup replaces.
+
+| Column              | Type          | Null | Default | Notes                                                                                                 |
+| ------------------- | ------------- | ---- | ------- | ----------------------------------------------------------------------------------------------------- |
+| `id`                | `uuid`        | no   | -       | UUIDv7                                                                                                |
+| `user_id`           | `uuid`        | no   | -       |                                                                                                       |
+| `kind`              | `text`        | no   | -       | `totp`                                                                                                |
+| `secret_ciphertext` | `bytea`       | no   | -       | AES-256-GCM ciphertext and tag of the 160-bit seed; associated data `mfa_totp_secret` and the user ID |
+| `secret_nonce`      | `bytea`       | no   | -       | 96-bit nonce                                                                                          |
+| `key_version`       | `integer`     | no   | -       | `ENCRYPTION_KEYS` version; re-sealed under the active key on the next accepted code                   |
+| `confirmed_at`      | `timestamptz` | yes  | -       | Set by the first accepted code; only confirmed factors gate sign-in                                   |
+| `last_used_step`    | `bigint`      | yes  | -       | RFC 6238 time step of the last accepted code; codes at or before it are refused                       |
+| `created_at`        | `timestamptz` | no   | `now()` |                                                                                                       |
+| `updated_at`        | `timestamptz` | no   | `now()` |                                                                                                       |
+
+Keys and constraints:
+
+- `pk_mfa_factors` primary key (`id`).
+- `fk_mfa_factors_user_id_users` → `users.id` **ON DELETE CASCADE**.
+- `uq_mfa_factors_user_id_kind` unique (`user_id`, `kind`): one factor of each kind per user; serves the factor lookup on every sign-in.
+- `ck_mfa_factors_kind`: `kind IN ('totp')`.
+- `ck_mfa_factors_secret_nonce_length`: `octet_length(secret_nonce) = 12`.
+- `ck_mfa_factors_secret_ciphertext_length`: `octet_length(secret_ciphertext) > 16`.
+- `ck_mfa_factors_key_version_positive`: `key_version >= 1`.
+- `ck_mfa_factors_last_used_step_positive`: `last_used_step IS NULL OR last_used_step >= 0`.
+- `ck_mfa_factors_used_after_confirmation`: `last_used_step IS NULL OR confirmed_at IS NOT NULL`.
+
+Indexes: the unique constraint's leading `user_id` column supports the foreign key.
+
+### `mfa_recovery_codes`
+
+Module `auth` · Phase 14 · Mutable
+
+Ten single-use recovery codes per enrolled user, replaced as a set.
+
+| Column       | Type          | Null | Default | Notes                                          |
+| ------------ | ------------- | ---- | ------- | ---------------------------------------------- |
+| `id`         | `uuid`        | no   | -       | UUIDv7                                         |
+| `user_id`    | `uuid`        | no   | -       |                                                |
+| `code_hash`  | `text`        | no   | -       | argon2id PHC string of the normalized code     |
+| `used_at`    | `timestamptz` | yes  | -       | Set once by a conditional update when consumed |
+| `created_at` | `timestamptz` | no   | `now()` |                                                |
+| `updated_at` | `timestamptz` | no   | `now()` |                                                |
+
+Keys and constraints:
+
+- `pk_mfa_recovery_codes` primary key (`id`).
+- `fk_mfa_recovery_codes_user_id_users` → `users.id` **ON DELETE CASCADE**.
+- `ck_mfa_recovery_codes_code_hash_argon2id`: `code_hash LIKE '$argon2id$%'`.
+
+Indexes:
+
+- `ix_mfa_recovery_codes_user_id` (`user_id`): unused codes of a user at sign-in, the remaining count and replacement; supports the foreign key.
 
 ### `roles`
 

@@ -88,8 +88,8 @@ A single dark theme. There is no light mode, no theme toggle and no theme provid
 | Background jobs | `procrastinate`, a Postgres-backed queue. No separate broker. |
 | Queues | `default`, `billing`, `publishing` (run by `worker-default`); `generation` (run by `worker-generation`, [ADR 0034](adr/0034-generation-queue-for-long-running-graphs.md)); `render` (run by `worker-render`) |
 | Database | PostgreSQL 17 with pgvector. Local Docker in development; Neon or RDS in staging and production, chosen only by `DATABASE_URL` |
-| Redis | Rate limits, OTP, OAuth state, revocation denylist, verification tickets, cache, SSE pub/sub, MCP authorization codes, pending consent requests, grant liveness and deny keys, MCP confirmations, account limits. `maxmemory-policy noeviction`, every key has a TTL |
-| Auth | Custom, in FastAPI: cookie-based JWT access tokens plus rotating opaque refresh tokens |
+| Redis | Rate limits, OTP, OAuth state, revocation denylist, verification tickets, MFA tickets, cache, SSE pub/sub, MCP authorization codes, pending consent requests, grant liveness and deny keys, MCP confirmations, account limits. `maxmemory-policy noeviction`, every key has a TTL |
+| Auth | Custom, in FastAPI: cookie-based JWT access tokens plus rotating opaque refresh tokens; optional TOTP second factor with argon2id-hashed recovery codes, mandatory for admin permissions ([ADR 0081](adr/0081-totp-multi-factor-authentication.md)) |
 | MCP authorization | The API is the OAuth 2.1 authorization server for the MCP server: Client ID Metadata Documents first, dynamic registration as a fallback, PKCE `S256`, resource indicators, audience-bound access JWTs and rotating refresh tokens; `mtl_` API keys for programmatic clients ([ADR 0052](adr/0052-oauth-authorization-server-for-mcp.md)) |
 | MCP server | Official Python SDK `mcp` 2.3.0, low-level `Server`, revision 2026-07-28 plus 2025-11-25 legacy clients, Streamable HTTP, stateless ([ADR 0053](adr/0053-mcp-server-on-the-official-sdk.md)); MCP Apps views for inline UI ([ADR 0054](adr/0054-mcp-apps-ui-resources.md)); bring-your-own-model renders as a graph variant of the normal pipeline ([ADR 0051](adr/0051-bring-your-own-model-render-path.md)) |
 | Payments | Razorpay with an append-only credit ledger |
@@ -423,16 +423,17 @@ These rules are mirrored in `AGENTS.md` and enforced by tooling wherever possibl
 
 ### Ownership
 
-`users` owns users, contacts, preferences, the append-only `user_consents`, the Redis account limits (`AccountLimits`) and the `content_screening` registry that `safety` fills; `access` owns roles, user roles, permissions and role permissions; `auth` owns credentials, OAuth identities and sessions; `platform` owns runtime system settings and feature flags; `catalog` owns the exact category → subcategory → topic hierarchy and slug history; `notifications` owns transactional email and WhatsApp delivery and its one table, `email_suppressions`; `integrations` owns the OAuth authorization server for MCP (`/.well-known/oauth-authorization-server`, `/v1/oauth/*`), `mcp_clients`, `mcp_grants`, `mcp_refresh_tokens`, `api_keys` and `integration_usage`; `safety` owns `moderation_events`, `safety_reviews`, the legal-hold vault and the Hive callback; `brand` owns `brand_profiles` and `brand_fonts`. `runtime_assets` owns `runtime_assets`. Modules communicate through public interfaces and domain events.
+`users` owns users, contacts, preferences, the append-only `user_consents`, the Redis account limits (`AccountLimits`) and the `content_screening` registry that `safety` fills; `access` owns roles, user roles, permissions and role permissions; `auth` owns credentials, OAuth identities, sessions, `mfa_factors` and `mfa_recovery_codes`; `platform` owns runtime system settings and feature flags; `catalog` owns the exact category → subcategory → topic hierarchy and slug history; `notifications` owns transactional email and WhatsApp delivery and its one table, `email_suppressions`; `integrations` owns the OAuth authorization server for MCP (`/.well-known/oauth-authorization-server`, `/v1/oauth/*`), `mcp_clients`, `mcp_grants`, `mcp_refresh_tokens`, `api_keys` and `integration_usage`; `safety` owns `moderation_events`, `safety_reviews`, the legal-hold vault and the Hive callback; `brand` owns `brand_profiles` and `brand_fonts`. `runtime_assets` owns `runtime_assets`. Modules communicate through public interfaces and domain events.
 
 ### Tokens and cookies
 
 | Cookie | Content | Attributes | Lifetime |
 |---|---|---|---|
-| `__Secure-mo_at` | Access JWT (EdDSA) with `sub`, `sid`, `roles`, `iss`, `aud`, `iat`, `exp`, `jti` | `Domain=.<root>`, HttpOnly, Secure, SameSite=Lax, Path=/ | 15 minutes |
+| `__Secure-mo_at` | Access JWT (EdDSA) with `sub`, `sid`, `roles`, `iss`, `aud`, `iat`, `exp`, `jti` and `mfa` (true when the session family passed the second factor) | `Domain=.<root>`, HttpOnly, Secure, SameSite=Lax, Path=/ | 15 minutes |
 | `__Secure-mo_rt` | Opaque 256-bit refresh token; only its SHA-256 hash is stored | Host-only on the API, HttpOnly, Secure, SameSite=Strict, `Path=/v1/auth` | 7 days idle, 60 days absolute |
 | `__Secure-mo_vt` | Verification ticket for first-time OTP | Host-only on the API, HttpOnly, Secure, SameSite=Strict, `Path=/v1/auth` | 10 minutes |
 | `__Secure-mo_oauth` | Browser binding for single-use OAuth state | Host-only, HttpOnly, Secure, SameSite=Lax, Path=/v1/auth | 10 minutes |
+| `__Secure-mo_mfa` | Single-use MFA ticket between the first factor and `POST /v1/auth/mfa/verify`; only its SHA-256 is stored in Redis | Host-only on the API, HttpOnly, Secure, SameSite=Strict, `Path=/v1/auth` | 5 minutes |
 | `mo_csrf` | CSRF token, HMAC-bound to the session | `Domain=.<root>`, Secure, SameSite=Lax, readable by JS | Session |
 | `mo_auth` | Access token expiry timestamp only (a hint, not a secret) | `Domain=.<root>`, Secure, SameSite=Lax, readable by JS | Matches the access token |
 
@@ -452,6 +453,7 @@ These rules are mirrored in `AGENTS.md` and enforced by tooling wherever possibl
 - **OTP login:** for verified contacts; 6 digits, HMAC-hashed in Redis for 5 minutes, at most 5 attempts, 60-second resend cooldown.
 - **OAuth:** Google, GitHub, Microsoft with PKCE, state and nonce in Redis for 10 minutes, redirect target allowlist, account linking only on a provider-verified email. Microsoft subjects are tenant-qualified and signing-key issuers must match the token tenant.
 - **Password reset:** six-digit OTP, HMAC-hashed with a server pepper, five-minute expiry and five attempts, referenced by the ten-minute verification ticket. Reset revokes every family; authenticated password change keeps only the current family ([ADR 0015](adr/0015-otp-password-reset.md)).
+- **Multi-factor authentication:** optional TOTP (RFC 6238, SHA-1, 6 digits, 30 s, one step either side, each step accepted once) with ten single-use recovery codes hashed with argon2id; the secret is AES-GCM encrypted under `ENCRYPTION_KEYS` bound to the user. Every path that issues a session (password, OTP, contact verification, OAuth callback) stops for an enrolled user at `403 mfa_required` with the `__Secure-mo_mfa` ticket (the OAuth callback redirects to `/login/mfa`), after committing its own writes; `POST /v1/auth/mfa/verify` issues the session and marks the family `mfa_verified_at`. A password reset never removes the factor. While `auth.mfa_required_for_admins` is on (default), `RequirePermission` refuses any permission the default `user` role lacks to a session without the `mfa` claim (`403 mfa_enrollment_required`), and admin permission holders cannot turn MFA off (`409 mfa_required_by_role`). `users.manage` resets a factor with a reason ([ADR 0081](adr/0081-totp-multi-factor-authentication.md), [`auth.md`](auth.md#multi-factor-authentication)).
 - **Sessions:** list active sessions, revoke one, revoke all.
 - **Suspension:** `UsersService.suspend` revokes and denies every session family and publishes `user.suspended` after commit; `integrations` revokes the user's MCP grants and API keys on it (`user_suspended`).
 
@@ -499,6 +501,8 @@ The API is the OAuth 2.1 authorization server for the MCP server; the full refer
 | `auth.otp.send` | 1/60 s and 5/hour per destination, 15/hour per IP |
 | `auth.otp.verify` | 5 per 5 minutes per identifier |
 | `auth.refresh` | 30/min per session |
+| `auth.mfa.verify` | 5 per 5 minutes per MFA ticket; 10 failed codes per user per hour across tickets; a ticket burns after 5 wrong codes |
+| `auth.mfa.manage` | 20/hour per user (MFA setup, confirm, recovery-code replacement, disable and the admin reset) |
 | `api.default` | 120/min per user, 60/min per IP when unauthenticated |
 | `catalog.read` | 600/min per IP for cached public catalog and billing product reads and static generation |
 | `jobs.create` | 5/min per user; at most `jobs.max_active_per_user` (2) active jobs |
@@ -914,5 +918,6 @@ All thirteen phases are complete in code; the Phase 13 staging acceptance checks
 | 11 | Publishing connectors | Complete |
 | 12 | MCP server with its OAuth authorization server, trust and safety, hardening, release process and production launch | Complete |
 | 13 | Safety hardening, brand profiles, video types and scene media | Complete in code; staging acceptance pending |
+| 14 | Multi-factor authentication (TOTP, recovery codes, MFA for admin permissions) | Server complete in code; web settings page and challenge step pending |
 
 The detailed roadmap, including the "Next" follow-ups, lives in [`roadmap.md`](roadmap.md).

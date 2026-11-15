@@ -5,7 +5,15 @@ from uuid import UUID
 import pytest
 from fakeredis.aioredis import FakeRedis
 from sqlalchemy.ext.asyncio import AsyncSession
-from tests.fakes.auth import CURRENT_VERSIONS, AuthDatabase, AuthState, FakeAuthRepository, FakeUsersService, state_of
+from tests.fakes.auth import (
+    CURRENT_VERSIONS,
+    AuthDatabase,
+    AuthState,
+    FakeAuthRepository,
+    FakeMfaRepository,
+    FakeUsersService,
+    state_of,
+)
 from tests.fakes.resources import FIXED_NOW, make_resources
 from tests.fakes.settings import make_settings
 
@@ -15,6 +23,7 @@ from motionile.core.redis import RedisStore
 from motionile.core.resources import Resources
 from motionile.modules.access import EffectiveAccess
 from motionile.modules.audit import AuditContext, AuditEvent
+from motionile.modules.auth import mfa_service as mfa_service_module
 from motionile.modules.auth import service as service_module
 from motionile.modules.auth.oauth import service as oauth_service_module
 from motionile.modules.auth.runtime import AuthRuntime
@@ -36,6 +45,19 @@ async def fake_access(
 ) -> EffectiveAccess:
     del redis_store, use_cache
     return EffectiveAccess(frozenset(state_of(session).roles.get(user_id, [])), frozenset())
+
+
+ADMIN_ROLES = frozenset({"admin", "super_admin"})
+
+
+async def fake_holds_admin_permission(session: AsyncSession, redis_store: RedisStore, user_id: UUID) -> bool:
+    del redis_store
+    return not ADMIN_ROLES.isdisjoint(state_of(session).roles.get(user_id, []))
+
+
+async def fake_admin_mfa_required(session: AsyncSession, redis_store: RedisStore) -> bool:
+    del redis_store
+    return state_of(session).admin_mfa_required
 
 
 async def fake_audit(session: AsyncSession, event: AuditEvent, context: AuditContext | None = None) -> UUID:
@@ -93,6 +115,11 @@ async def auth_service(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AuthSer
     monkeypatch.setattr(service_module, "resolve_access", fake_access)
     monkeypatch.setattr(service_module, "record", fake_audit)
     monkeypatch.setattr(service_module, "enqueue_notification", fake_enqueue)
+    monkeypatch.setattr(service_module, "MfaRepository", FakeMfaRepository)
+    monkeypatch.setattr(mfa_service_module, "MfaRepository", FakeMfaRepository)
+    monkeypatch.setattr(mfa_service_module, "UsersService", FakeUsersService)
+    monkeypatch.setattr(mfa_service_module, "holds_admin_permission", fake_holds_admin_permission)
+    monkeypatch.setattr(mfa_service_module, "admin_mfa_required", fake_admin_mfa_required)
     service = AuthService(
         AuthRuntime(resources), AuditContext(ip=ip_address("203.0.113.1"), user_agent="Firefox/143 Windows")
     )

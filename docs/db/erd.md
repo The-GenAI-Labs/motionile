@@ -11,6 +11,8 @@ erDiagram
     users ||--o{ oauth_identities : "links"
     users ||--o{ sessions : "signs in with"
     sessions |o--o{ sessions : "rotates to"
+    users ||--o| mfa_factors : "enrols"
+    users ||--o{ mfa_recovery_codes : "holds"
     users ||--o{ user_roles : "is granted"
     roles ||--o{ user_roles : "is granted through"
     users |o--o{ user_roles : "grants"
@@ -44,6 +46,18 @@ erDiagram
         uuid user_id FK
         uuid parent_id FK
         bytea token_hash
+        timestamptz mfa_verified_at
+    }
+    mfa_factors {
+        uuid id PK
+        uuid user_id FK
+        text kind
+        timestamptz confirmed_at
+    }
+    mfa_recovery_codes {
+        uuid id PK
+        uuid user_id FK
+        timestamptz used_at
     }
     roles {
         uuid id PK

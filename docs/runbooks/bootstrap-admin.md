@@ -29,7 +29,7 @@ Use the account's normalized email address or E.164 phone number. Quote phone nu
 
 Expected result: the command identifies the account and reports that `super_admin` was granted, or that it was already assigned. It never prints credentials, session tokens or contact verification data.
 
-The account's existing session receives the new effective permissions on its next authorized request because the live authorization cache is invalidated after the transaction commits. Reload `/admin` to enter the console.
+The account's existing session receives the new effective permissions on its next authorized request because the live authorization cache is invalidated after the transaction commits. While `auth.mfa_required_for_admins` is on (the default), every admin route answers `403 mfa_enrollment_required` until the account enrols an authenticator app: open **Settings → Security**, scan the code, confirm it with a first code and store the ten recovery codes offline ([ADR 0081](../adr/0081-totp-multi-factor-authentication.md)). Then reload `/admin` to enter the console.
 
 ## Verify and record
 

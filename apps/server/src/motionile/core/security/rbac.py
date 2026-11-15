@@ -23,6 +23,7 @@ class Principal:
     permissions: frozenset[str] = field(default_factory=frozenset[str])
     session_id: UUID | None = None
     api_key_id: UUID | None = None
+    mfa: bool = False
 
     def has_role(self, role: str) -> bool:
         return role in self.roles
@@ -34,6 +35,11 @@ class Principal:
 class PermissionDeniedError(ForbiddenError):
     default_code = "permission_denied"
     title = "Permission denied"
+
+
+class MfaEnrollmentRequiredError(ForbiddenError):
+    default_code = "mfa_enrollment_required"
+    title = "Multi-factor authentication required"
 
 
 def require_permission(principal: Principal | None, permission: str) -> Principal:

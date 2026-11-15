@@ -24,6 +24,7 @@ from motionile.modules.auth.dependencies import (
     MfaServiceDep,
     MfaTicketDep,
     OAuthPrincipalDep,
+    ReauthenticationServiceDep,
     RefreshTokenDep,
     VerificationTicketDep,
     enforce_csrf,
@@ -45,6 +46,9 @@ from motionile.modules.auth.schemas import (
     OAuthCallbackQuery,
     OAuthStartQuery,
     OAuthStartResponse,
+    ReauthenticateRequest,
+    ReauthenticationResponse,
+    ReauthenticationStatusResponse,
     RecoveryCodesResponse,
     RegisterRequest,
     ResetPasswordRequest,
@@ -331,7 +335,7 @@ async def logout(
     openapi_extra=protection(
         "api.default",
         csrf="session",
-        errors={401: ["unauthenticated", "token_expired"]},
+        errors={401: ["unauthenticated", "token_expired"], 403: ["reauthentication_required"]},
         turnstile=None,
         cookie="__Secure-mo_at",
     ),
@@ -390,7 +394,7 @@ async def sessions(
     openapi_extra=protection(
         "api.default",
         csrf="session",
-        errors={401: ["unauthenticated", "token_expired"], 404: ["not_found"]},
+        errors={401: ["unauthenticated", "token_expired"], 403: ["reauthentication_required"], 404: ["not_found"]},
         turnstile=None,
         cookie="__Secure-mo_at",
     ),
@@ -545,7 +549,11 @@ async def jwks(response: Response, runtime: AuthRuntimeDep) -> JwksResponse:
     openapi_extra=protection(
         "api.default",
         csrf="link",
-        errors={401: ["unauthenticated", "oauth_unavailable"], 422: ["invalid_redirect"]},
+        errors={
+            401: ["unauthenticated", "oauth_unavailable"],
+            403: ["reauthentication_required"],
+            422: ["invalid_redirect"],
+        },
         turnstile=None,
         cookie=None,
     ),
@@ -577,7 +585,10 @@ async def oauth_start(
     summary="Begin an authenticated provider flow without following redirects",
     dependencies=policies("api.default"),
     openapi_extra=protection(
-        "api.default", csrf="session", errors={401: ["unauthenticated"], 422: ["invalid_redirect"]}, turnstile=None
+        "api.default",
+        csrf="session",
+        errors={401: ["unauthenticated"], 403: ["reauthentication_required"], 422: ["invalid_redirect"]},
+        turnstile=None,
     ),
 )
 async def oauth_start_authenticated(
@@ -651,7 +662,11 @@ async def oauth_callback(
     openapi_extra=protection(
         "auth.password.change",
         csrf="session",
-        errors={401: ["unauthenticated", "token_expired"], 409: ["last_sign_in_method"]},
+        errors={
+            401: ["unauthenticated", "token_expired"],
+            403: ["reauthentication_required"],
+            409: ["last_sign_in_method"],
+        },
         turnstile=None,
         cookie="__Secure-mo_at",
     ),
@@ -713,7 +728,11 @@ async def mfa_status(principal: CurrentPrincipalDep, mfa: MfaServiceDep) -> MfaS
     openapi_extra=protection(
         "auth.mfa.manage",
         csrf="session",
-        errors={401: ["unauthenticated", "token_expired"], 409: ["mfa_already_enrolled"]},
+        errors={
+            401: ["unauthenticated", "token_expired"],
+            403: ["reauthentication_required"],
+            409: ["mfa_already_enrolled"],
+        },
         turnstile=None,
         cookie="__Secure-mo_at",
     ),
@@ -733,6 +752,7 @@ async def setup_totp(principal: CurrentPrincipalDep, mfa: MfaServiceDep) -> Totp
         csrf="session",
         errors={
             401: ["invalid_mfa_code", "unauthenticated", "token_expired"],
+            403: ["reauthentication_required"],
             409: ["mfa_already_enrolled", "mfa_setup_required"],
         },
         turnstile=None,
@@ -760,7 +780,11 @@ async def confirm_totp(
     openapi_extra=protection(
         "auth.mfa.manage",
         csrf="session",
-        errors={401: ["invalid_mfa_code", "unauthenticated", "token_expired"], 409: ["mfa_not_enrolled"]},
+        errors={
+            401: ["invalid_mfa_code", "unauthenticated", "token_expired"],
+            403: ["reauthentication_required"],
+            409: ["mfa_not_enrolled"],
+        },
         turnstile=None,
         cookie="__Secure-mo_at",
     ),
@@ -782,6 +806,7 @@ async def regenerate_recovery_codes(
         csrf="session",
         errors={
             401: ["invalid_mfa_code", "unauthenticated", "token_expired"],
+            403: ["reauthentication_required"],
             409: ["mfa_not_enrolled", "mfa_required_by_role"],
         },
         turnstile=None,
@@ -790,3 +815,83 @@ async def regenerate_recovery_codes(
 )
 async def disable_mfa(body: MfaDisableRequest, principal: CurrentPrincipalDep, mfa: MfaServiceDep) -> None:
     await mfa.disable(principal, body.method, body.code)
+
+
+@auth_router.get(
+    "/reauthentication",
+    response_model=ReauthenticationStatusResponse,
+    status_code=200,
+    summary="Read how and until when this session can make sensitive changes",
+    dependencies=policies("api.default"),
+    openapi_extra=protection(
+        "api.default",
+        csrf="none",
+        errors={401: ["unauthenticated", "token_expired"]},
+        turnstile=None,
+        cookie="__Secure-mo_at",
+    ),
+)
+async def reauthentication_status(
+    principal: CurrentPrincipalDep, reauthentication: ReauthenticationServiceDep
+) -> ReauthenticationStatusResponse:
+    return await reauthentication.status(principal)
+
+
+@auth_router.post(
+    "/reauthentication/code",
+    response_model=ChallengeResponse,
+    status_code=202,
+    summary="Send a code to the primary contact to confirm it is you",
+    dependencies=policies("auth.otp.send"),
+    openapi_extra=protection(
+        "auth.otp.send",
+        csrf="session",
+        errors={
+            401: ["unauthenticated", "token_expired"],
+            403: ["reauthentication_factor_required"],
+            409: ["verified_contact_required"],
+        },
+        turnstile=None,
+        cookie="__Secure-mo_at",
+    ),
+)
+async def request_reauthentication_code(
+    principal: CurrentPrincipalDep,
+    response: Response,
+    reauthentication: ReauthenticationServiceDep,
+    cookies: CookieManagerDep,
+) -> ChallengeResponse:
+    ticket, result = await reauthentication.request_code(principal)
+    cookies.set_ticket(response, ticket)
+    return result
+
+
+@auth_router.post(
+    "/reauthentication",
+    response_model=ReauthenticationResponse,
+    status_code=200,
+    summary="Confirm it is you with the second factor, or with a password or a code when it is off",
+    dependencies=policies("auth.reauthenticate"),
+    openapi_extra=protection(
+        "auth.reauthenticate",
+        csrf="session",
+        errors={
+            401: ["invalid_credentials", "invalid_mfa_code", "invalid_challenge", "unauthenticated", "token_expired"],
+            403: ["reauthentication_factor_required"],
+            409: ["mfa_not_enrolled"],
+        },
+        turnstile=None,
+        cookie="__Secure-mo_at",
+    ),
+)
+async def reauthenticate(
+    body: ReauthenticateRequest,
+    principal: CurrentPrincipalDep,
+    ticket: VerificationTicketDep,
+    response: Response,
+    reauthentication: ReauthenticationServiceDep,
+) -> ReauthenticationResponse:
+    result = await reauthentication.confirm(principal, body, ticket)
+    if body.method == "otp":
+        CookieManager.for_settings(reauthentication.resources.settings).clear_ticket(response)
+    return result

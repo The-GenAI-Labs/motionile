@@ -200,7 +200,7 @@ Where each criterion is verified is listed in section 14 of [`context.md`](conte
 
 ## Phase 14 — Multi-factor authentication
 
-**Status:** complete in code. The server side is in this phase's pull request; the web settings page, the challenge step, the admin reset and the admin enrolment redirect are in the frontend pull request.
+**Status:** complete in code. The server side is in this phase's pull request; the web settings page, the challenge step, the admin reset and the admin enrolment redirect are in the frontend pull request. Phase 15 closes its accepted enrolment risk.
 
 **Scope:** optional TOTP for every user and mandatory TOTP for every user who holds an admin role (ASVS V6.3.3, residual risk 1). Enrolment shows a secret and an `otpauth://` URI, confirms it with a first code and issues ten single-use recovery codes hashed with argon2id. Sign-in with a password, OAuth or an OTP that belongs to an enrolled user ends in an MFA challenge before any session is issued, and a password reset never removes or bypasses the second factor. Admin roles cannot be used until the holder has enrolled. Users can regenerate recovery codes and turn MFA off (when no admin role requires it); admins with `users.manage` can reset a user's MFA with a reason, which is audited and notifies the user. The TOTP secret is encrypted with AES-GCM under `ENCRYPTION_KEYS`; codes are rate limited and a code is accepted at most once per time step.
 
@@ -216,15 +216,15 @@ The design is in [`auth.md`](auth.md#multi-factor-authentication) and [ADR 0081]
 
 ## Phase 15 — Recent re-authentication and authorization hardening
 
-**Status:** planned.
+**Status:** complete in code. Decision: [ADR 0085](adr/0085-recent-re-authentication-per-session-family.md) (a Redis proof per session family, so no migration).
 
 **Scope:** recent re-authentication (ASVS V7.5.1, V7.5.2, residual risks 6 and 25): changing a contact, adding or removing a sign-in method and "revoke all sessions" need a password, TOTP or an OTP to the current primary contact within the last 10 minutes, recorded per session family. MFA setup, confirm, disable and recovery-code regeneration require re-authentication within 10 minutes (`POST /v1/auth/mfa/totp/setup`, `/totp/confirm`, `/disable` and `/recovery-codes`), so a stolen single-factor session cannot enrol an attacker's authenticator ([ADR 0081](adr/0081-totp-multi-factor-authentication.md) accepted risk). The 10,000 most common passwords ship as a local list and are refused when Have I Been Pwned is unavailable (V6.2.4, V6.2.12). `RequirePermission` and the MCP scope checks log `authz.denied` with the user, the permission or scope and the route (V16.3.2, V16.3.3). An ESLint rule refuses `__proto__` and computed-key assignment from untrusted input (V15.3.6). The settings page explains the phone option (V6.6.1). `docs/context.md` gains a field-visibility section (V8.1.2) and `docs/infrastructure.md` a logging inventory (V16.1.1).
 
 **Done when:**
 
-- Each sensitive action, the four MFA management routes included, answers `reauthentication_required` after 10 minutes and succeeds after a fresh re-authentication, in unit, integration and web tests.
-- A common password is refused with HIBP down; `authz.denied` events are emitted and tested; the ESLint rule fails on fixtures and passes on the code.
-- The ASVS mapping marks the covered requirements as met, and `pnpm verify` passes.
+- Each sensitive action, the four MFA management routes included, answers `reauthentication_required` after 10 minutes and succeeds after a fresh re-authentication, in unit, integration and web tests. **Met in code and tests** (`tests/unit/modules/auth/test_reauthentication.py`, `test_reauthentication_http.py`, `tests/unit/core/security/test_reauthentication.py`, `tests/unit/modules/users/test_contact_reauthentication.py`, `apps/web/tests/unit/reauthentication.test.tsx`; `tests/integration/test_reauthentication.py` written, run in CI).
+- A common password is refused with HIBP down; `authz.denied` events are emitted and tested; the ESLint rule fails on fixtures and passes on the code. **Met** (`tests/unit/core/security/test_common_passwords.py`; `tests/unit/modules/test_admin_mfa_enforcement.py`, `tests/unit/mcp_server/test_http.py`, `test_listing.py`; `packages/config/eslint/rules/no-prototype-pollution.test.mjs` with the fixtures in `packages/config/eslint/tests/fixtures/prototype-pollution`, and `pnpm lint` across the workspace).
+- The ASVS mapping marks the covered requirements as met, and `pnpm verify` passes. **Met for the mapping** (V6.2.4, V6.2.12, V6.6.1, V7.5.1, V7.5.2, V8.1.2, V15.3.6, V16.1.1, V16.3.2 and V16.3.3, residual risks 6 and 25 closed); the checks run locally are listed in the pull request and the full `pnpm verify` runs in CI.
 
 ## Phase 16 — Account preferences and upload hardening
 

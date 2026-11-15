@@ -1,7 +1,9 @@
 import asyncio
 import hashlib
 import secrets
+from functools import cache
 from http import HTTPStatus
+from importlib.resources import files
 
 import httpx
 import structlog
@@ -15,7 +17,18 @@ MIN_PASSWORD_LENGTH = 10
 MAX_PASSWORD_LENGTH = 128
 HIBP_PREFIX_LENGTH = 5
 CONTEXT_WORDS = ("motionile",)
+COMMON_PASSWORDS_RESOURCE = ("data", "common-passwords.txt")
 logger = structlog.get_logger(__name__)
+
+
+@cache
+def common_passwords() -> frozenset[str]:
+    resource = files("motionile.core.security").joinpath(*COMMON_PASSWORDS_RESOURCE)
+    return frozenset(line.casefold() for line in resource.read_text(encoding="utf-8").splitlines() if line)
+
+
+def is_common(password: str) -> bool:
+    return password.casefold() in common_passwords()
 
 
 def without_context_words(password: str) -> str:
@@ -39,6 +52,8 @@ class Passwords:
             raise ValidationAppError(
                 "Choose a password that is not built around the name Motionile.", code="password_policy"
             )
+        if is_common(password):
+            raise ValidationAppError("Choose a less common password.", code="password_breached")
         if self.check_breaches and await self.is_breached(password):
             raise ValidationAppError("Choose a password not found in known breaches.", code="password_breached")
 

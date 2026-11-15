@@ -26,6 +26,17 @@ describe("ApiError extensions", () => {
     });
   });
 
+  it("keeps a __proto__ member as data without changing the prototype", () => {
+    const error = respond(
+      JSON.parse(
+        '{"type":"urn:motionile:problem:x","title":"t","status":409,"code":"x","__proto__":"polluted"}',
+      ) as unknown,
+    );
+
+    expect(Object.getPrototypeOf(error.extensions)).toBe(Object.prototype);
+    expect(Object.getOwnPropertyDescriptor(error.extensions, "__proto__")?.value).toBe("polluted");
+  });
+
   it("ignores nested values and standard members", () => {
     const error = respond({
       type: "urn:motionile:problem:x",

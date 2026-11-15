@@ -14,6 +14,7 @@ from motionile.core.errors import ConflictError, NotFoundError, UnauthorizedErro
 from motionile.core.ids import new_id
 from motionile.core.resources import Resources
 from motionile.core.security.identifiers import Identifier, normalize_identifier
+from motionile.core.security.reauthentication import RecentAuthentications
 from motionile.engine.safety import SubjectType
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent, record
 from motionile.modules.notifications import Notification, enqueue_notification, suppressed_addresses
@@ -245,10 +246,17 @@ class UsersService:
             after_commit(self.session, delete_previous)
         await self._audit("users.avatar.deleted", user_id)
 
-    async def request_contact(self, user_id: UUID, raw_identifier: str) -> ContactChallengeResponse:
+    async def require_recent_authentication(self, family_id: UUID | None) -> None:
+        resources = self.require_resources()
+        await RecentAuthentications(resources.redis_store, resources.clock).require_family(family_id)
+
+    async def request_contact(
+        self, user_id: UUID, raw_identifier: str, *, family_id: UUID | None
+    ) -> ContactChallengeResponse:
         resources = self.require_resources()
         identifier = normalize_identifier(raw_identifier)
         user = await self.get(user_id)
+        await self.require_recent_authentication(family_id)
         existing = await self.repository.find_contact(identifier, verified_only=False)
         if existing is not None and existing.user_id == user.id:
             raise ConflictError(code="contact_exists")
@@ -297,8 +305,11 @@ class UsersService:
         await self._audit("users.contact.verified", user_id, str(contact.id))
         return self._contact(contact)
 
-    async def set_primary_contact(self, user_id: UUID, contact_id: UUID) -> UserContactResponse:
+    async def set_primary_contact(
+        self, user_id: UUID, contact_id: UUID, *, family_id: UUID | None
+    ) -> UserContactResponse:
         await self.get(user_id, lock=True)
+        await self.require_recent_authentication(family_id)
         contact = await self.repository.contact(user_id, contact_id, lock=True)
         if contact is None:
             raise NotFoundError(code="contact_not_found")
@@ -309,8 +320,9 @@ class UsersService:
         await self._audit("users.contact.primary_changed", user_id, str(contact.id))
         return self._contact(contact)
 
-    async def remove_contact(self, user_id: UUID, contact_id: UUID) -> None:
+    async def remove_contact(self, user_id: UUID, contact_id: UUID, *, family_id: UUID | None) -> None:
         await self.get(user_id, lock=True)
+        await self.require_recent_authentication(family_id)
         contact = await self.repository.contact(user_id, contact_id, lock=True)
         if contact is None:
             raise NotFoundError(code="contact_not_found")

@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { OtpInput } from "@/features/auth/components/otp-input";
+import { PhoneOptionNote } from "@/features/auth/components/phone-option-note";
 import { usePublicSettings } from "@/features/platform/hooks/use-flags";
 import { AvatarUpload } from "@/features/users/components/avatar-upload";
 import {
@@ -154,10 +155,12 @@ export function ProfileSettings() {
         <CardHeader>
           <CardTitle>Contacts</CardTitle>
           <CardDescription>
-            Verified contacts can sign in and receive security notices.
+            Verified contacts can sign in and receive security notices. Adding, changing or removing
+            a contact asks you to confirm it is you first.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
+          <PhoneOptionNote />
           <ul className="space-y-3">
             {profile.data.contacts.map((contact) => (
               <li

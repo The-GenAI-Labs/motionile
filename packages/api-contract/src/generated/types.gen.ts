@@ -8988,6 +8988,78 @@ export type ReasonView = {
 };
 
 /**
+ * ReauthenticateRequest
+ */
+export type ReauthenticateRequest = {
+    /**
+     * Code
+     *
+     * A six-digit authenticator or emailed code, or a recovery code such as abcd-efgh-jk
+     */
+    code?: string | null;
+    /**
+     * Method
+     *
+     * With two-step verification on, totp with an authenticator code or recovery with a recovery code; otherwise password with the current password or otp with the code sent by POST /v1/auth/reauthentication/code
+     */
+    method: 'password' | 'totp' | 'recovery' | 'otp';
+    /**
+     * Password
+     */
+    password?: null;
+};
+
+/**
+ * ReauthenticationResponse
+ */
+export type ReauthenticationResponse = {
+    /**
+     * Authenticatedat
+     */
+    authenticatedAt: string;
+    /**
+     * Expiresat
+     */
+    expiresAt: string;
+};
+
+/**
+ * ReauthenticationStatusResponse
+ */
+export type ReauthenticationStatusResponse = {
+    /**
+     * Authenticatedat
+     *
+     * When this session last confirmed it is the user
+     */
+    authenticatedAt: string | null;
+    /**
+     * Expiresat
+     *
+     * Until when that confirmation allows sensitive changes
+     */
+    expiresAt: string | null;
+    /**
+     * Maxageseconds
+     *
+     * How long a confirmation lasts
+     */
+    maxAgeSeconds: number;
+    /**
+     * Methods
+     *
+     * The ways this user can confirm it is them
+     */
+    methods: Array<'password' | 'totp' | 'recovery' | 'otp'>;
+    /**
+     * Otpdestination
+     *
+     * Masked primary contact that receives the otp code
+     */
+    otpDestination: string | null;
+};
+
+/**
  * RecentCommentView
  */
 export type RecentCommentView = {
@@ -13480,6 +13552,28 @@ export type ProblemDetailsWritable = {
      * Title
      */
     title: string;
+};
+
+/**
+ * ReauthenticateRequest
+ */
+export type ReauthenticateRequestWritable = {
+    /**
+     * Code
+     *
+     * A six-digit authenticator or emailed code, or a recovery code such as abcd-efgh-jk
+     */
+    code?: string | null;
+    /**
+     * Method
+     *
+     * With two-step verification on, totp with an authenticator code or recovery with a recovery code; otherwise password with the current password or otp with the code sent by POST /v1/auth/reauthentication/code
+     */
+    method: 'password' | 'totp' | 'recovery' | 'otp';
+    /**
+     * Password
+     */
+    password?: string | null;
 };
 
 /**
@@ -23220,6 +23314,165 @@ export type AuthRequestPasswordResponses = {
 };
 
 export type AuthRequestPasswordResponse = AuthRequestPasswordResponses[keyof AuthRequestPasswordResponses];
+
+export type AuthReauthenticationStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/reauthentication';
+};
+
+export type AuthReauthenticationStatusErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AuthReauthenticationStatusError = AuthReauthenticationStatusErrors[keyof AuthReauthenticationStatusErrors];
+
+export type AuthReauthenticationStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReauthenticationStatusResponse;
+};
+
+export type AuthReauthenticationStatusResponse = AuthReauthenticationStatusResponses[keyof AuthReauthenticationStatusResponses];
+
+export type AuthReauthenticateData = {
+    body: ReauthenticateRequestWritable;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/reauthentication';
+};
+
+export type AuthReauthenticateErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AuthReauthenticateError = AuthReauthenticateErrors[keyof AuthReauthenticateErrors];
+
+export type AuthReauthenticateResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReauthenticationResponse;
+};
+
+export type AuthReauthenticateResponse = AuthReauthenticateResponses[keyof AuthReauthenticateResponses];
+
+export type AuthRequestReauthenticationCodeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/reauthentication/code';
+};
+
+export type AuthRequestReauthenticationCodeErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AuthRequestReauthenticationCodeError = AuthRequestReauthenticationCodeErrors[keyof AuthRequestReauthenticationCodeErrors];
+
+export type AuthRequestReauthenticationCodeResponses = {
+    /**
+     * Successful Response
+     */
+    202: ChallengeResponse;
+};
+
+export type AuthRequestReauthenticationCodeResponse = AuthRequestReauthenticationCodeResponses[keyof AuthRequestReauthenticationCodeResponses];
 
 export type AuthRefreshData = {
     body?: never;

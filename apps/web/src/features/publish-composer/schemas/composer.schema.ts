@@ -428,25 +428,25 @@ export const createComposerFormSchema = (rules: PlatformRulesMap) =>
       }
     });
 
+type PayloadValue = Exclude<SettingValue, null>;
+
 export const buildSettings = (
   platform: Platform,
   settings: TargetSettings,
   kind: ContentKind | undefined,
-): Record<string, string | number | boolean | string[]> => {
-  const result: Record<string, string | number | boolean | string[]> = {};
-  for (const [key, value] of Object.entries(settings)) {
-    if (key.startsWith(UI_KEY_PREFIX) || value === null) {
-      continue;
-    }
-    if (typeof value === "string") {
-      const trimmed = value.trim();
-      if (trimmed !== "") {
-        result[key] = trimmed;
+): Record<string, PayloadValue> => {
+  const result: Record<string, PayloadValue> = Object.fromEntries(
+    Object.entries(settings).flatMap(([key, value]): [string, PayloadValue][] => {
+      if (key.startsWith(UI_KEY_PREFIX) || value === null) {
+        return [];
       }
-      continue;
-    }
-    result[key] = value;
-  }
+      if (typeof value === "string") {
+        const trimmed = value.trim();
+        return trimmed === "" ? [] : [[key, trimmed]];
+      }
+      return [[key, value]];
+    }),
+  );
   if (platform === "instagram") {
     const seconds = Number(text(settings["ui_cover_seconds"]));
     if (

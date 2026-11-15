@@ -8,6 +8,7 @@ from motionile.modules.auth.dependencies import (
     identify_for_rate_limit,
     require_roles,
 )
+from motionile.modules.auth.events import SessionsRevokedEverywhere
 from motionile.modules.auth.exceptions import (
     MfaRequiredError,
     MfaResetForbiddenError,
@@ -48,6 +49,7 @@ __all__ = [
     "ProviderName",
     "RequireRolesDep",
     "Session",
+    "SessionsRevokedEverywhere",
     "VerificationRequiredError",
     "active_session_count",
     "auth_router",

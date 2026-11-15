@@ -1,11 +1,12 @@
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.dependencies import DatabaseDep, PrincipalDep, RedisStoreDep
-from motionile.core.errors import UnauthorizedError
+from motionile.core.errors import UnauthorizedError, request_id_of
 from motionile.core.redis import RedisStore
+from motionile.core.security.denials import AuthorizationDenial, DenialReason, log_authorization_denied, route_of
 from motionile.core.security.rbac import MfaEnrollmentRequiredError, PermissionDeniedError, Principal, PrincipalKind
 from motionile.modules.access.service import (
     SUPER_ADMIN,
@@ -20,18 +21,35 @@ class RequirePermission:
     def __init__(self, permission: str) -> None:
         self.permission = permission
 
-    async def __call__(self, principal: PrincipalDep, database: DatabaseDep, redis: RedisStoreDep) -> Principal:
+    async def __call__(
+        self, request: Request, principal: PrincipalDep, database: DatabaseDep, redis: RedisStoreDep
+    ) -> Principal:
         if principal is None or principal.user_id is None:
+            self.log_denied(request, principal, "unauthenticated")
             raise UnauthorizedError(code="unauthenticated")
         async with database.transaction() as session:
             access = await resolve_access(session, redis, principal.user_id)
             granted = SUPER_ADMIN in access.roles or self.permission in access.permissions
             needs_mfa = granted and await self.needs_mfa(session, redis, principal)
         if not granted:
+            self.log_denied(request, principal, "permission_denied")
             raise PermissionDeniedError(f"Missing permission {self.permission}.")
         if needs_mfa:
+            self.log_denied(request, principal, "mfa_enrollment_required")
             raise MfaEnrollmentRequiredError
         return self.authorized(principal, access)
+
+    def log_denied(self, request: Request, principal: Principal | None, reason: DenialReason) -> None:
+        log_authorization_denied(
+            AuthorizationDenial(
+                reason=reason,
+                route=route_of(request),
+                principal_kind=principal.kind.value if principal is not None else "anonymous",
+                user_id=principal.user_id if principal is not None else None,
+                permission=self.permission,
+                request_id=request_id_of(request),
+            )
+        )
 
     async def needs_mfa(self, session: AsyncSession, redis: RedisStore, principal: Principal) -> bool:
         if principal.kind is not PrincipalKind.USER or principal.mfa:

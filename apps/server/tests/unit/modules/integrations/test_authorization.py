@@ -6,6 +6,7 @@ import pytest
 from tests.fakes.integrations import DEFAULT_LIMITS
 from tests.unit.modules.integrations.support import (
     CONSENT,
+    FAMILY,
     ISSUER,
     OTHER_USER,
     PUBLIC_METHOD,
@@ -18,6 +19,7 @@ from tests.unit.modules.integrations.support import (
     query_of,
 )
 
+from motionile.core.security.reauthentication import ReauthenticationRequiredError
 from motionile.modules.integrations.client_metadata import FetchedDocument
 from motionile.modules.integrations.exceptions import (
     ClientBlockedError,
@@ -153,7 +155,7 @@ async def test_loopback_redirects_match_any_port(harness: Harness) -> None:
 async def test_approve_issues_a_code_with_state_and_issuer_and_stores_only_approved_scopes(harness: Harness) -> None:
     client = harness.add_client()
     request_id = await harness.request_id(client)
-    approved = await harness.server.approve(USER, request_id, approval(["videos:read"], 250))
+    approved = await harness.approve(USER, request_id, approval(["videos:read"], 250))
     query = query_of(approved.redirect_url)
     assert approved.redirect_url.startswith(f"{REDIRECT}?")
     assert query["state"] == "state-123"
@@ -166,6 +168,18 @@ async def test_approve_issues_a_code_with_state_and_issuer_and_stores_only_appro
     assert "integrations.grant.approved" in harness.world.actions()
 
 
+async def test_consent_approval_needs_a_recent_proof_and_keeps_the_request(harness: Harness) -> None:
+    client = harness.add_client()
+    request_id = await harness.request_id(client)
+    with pytest.raises(ReauthenticationRequiredError) as raised:
+        await harness.server.approve(USER, request_id, approval(["videos:read"]), family_id=FAMILY)
+    assert (raised.value.status_code, raised.value.code) == (403, "reauthentication_required")
+    assert harness.world.grants == {}
+    await harness.prove()
+    approved = await harness.server.approve(USER, request_id, approval(["videos:read"]), family_id=FAMILY)
+    assert "code" in query_of(approved.redirect_url)
+
+
 async def test_requests_are_single_use_and_bound_to_the_first_viewer(harness: Harness) -> None:
     harness.add_user(OTHER_USER)
     client = harness.add_client()
@@ -174,10 +188,10 @@ async def test_requests_are_single_use_and_bound_to_the_first_viewer(harness: Ha
     with pytest.raises(ConsentRequestNotFoundError):
         await harness.server.consent(OTHER_USER, request_id)
     with pytest.raises(ConsentRequestNotFoundError):
-        await harness.server.approve(OTHER_USER, request_id, approval(["videos:read"]))
-    await harness.server.approve(USER, request_id, approval(["videos:read"]))
+        await harness.approve(OTHER_USER, request_id, approval(["videos:read"]))
+    await harness.approve(USER, request_id, approval(["videos:read"]))
     with pytest.raises(ConsentRequestNotFoundError):
-        await harness.server.approve(USER, request_id, approval(["videos:read"]))
+        await harness.approve(USER, request_id, approval(["videos:read"]))
     with pytest.raises(ConsentRequestNotFoundError):
         await harness.server.consent(USER, "not-a-request-id")
 
@@ -186,13 +200,11 @@ async def test_approval_validates_scopes_and_the_daily_limit(harness: Harness) -
     client = harness.add_client()
     request_id = await harness.request_id(client)
     with pytest.raises(ScopeNotRequestedError):
-        await harness.server.approve(USER, request_id, approval(["publishing:write"]))
+        await harness.approve(USER, request_id, approval(["publishing:write"]))
     with pytest.raises(DailyCreditLimitTooHighError):
-        await harness.server.approve(
-            USER, request_id, approval(["videos:read"], DEFAULT_LIMITS.max_daily_credit_limit + 1)
-        )
+        await harness.approve(USER, request_id, approval(["videos:read"], DEFAULT_LIMITS.max_daily_credit_limit + 1))
     assert not harness.world.grants
-    await harness.server.approve(USER, request_id, approval(["videos:read"]))
+    await harness.approve(USER, request_id, approval(["videos:read"]))
 
 
 async def test_approval_of_a_blocked_client_fails(harness: Harness) -> None:
@@ -201,7 +213,7 @@ async def test_approval_of_a_blocked_client_fails(harness: Harness) -> None:
     client.blocked_at = harness.clock.now()
     client.block_reason = "abuse"
     with pytest.raises(ClientBlockedError):
-        await harness.server.approve(USER, request_id, approval(["videos:read"]))
+        await harness.approve(USER, request_id, approval(["videos:read"]))
 
 
 async def test_reconsent_updates_the_live_grant_and_revokes_its_refresh_tokens(harness: Harness) -> None:
@@ -212,7 +224,7 @@ async def test_reconsent_updates_the_live_grant_and_revokes_its_refresh_tokens(h
     view = await harness.server.consent(USER, request_id)
     assert view.existing_grant is not None
     assert view.existing_grant.id == grant.id
-    await harness.server.approve(USER, request_id, approval(["videos:create"], 42))
+    await harness.approve(USER, request_id, approval(["videos:create"], 42))
     assert list(harness.world.grants) == [grant.id]
     assert grant.scopes == ["videos:create"]
     assert grant.daily_credit_limit == 42
@@ -227,7 +239,7 @@ async def test_the_number_of_connected_clients_is_capped(harness: Harness) -> No
     extra = harness.add_client(client_id="one-too-many")
     request_id = await harness.request_id(extra)
     with pytest.raises(GrantLimitReachedError):
-        await harness.server.approve(USER, request_id, approval(["videos:read"]))
+        await harness.approve(USER, request_id, approval(["videos:read"]))
     await harness.server.consent(USER, request_id)
 
 

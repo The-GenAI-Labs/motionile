@@ -64,6 +64,7 @@ class MfaService:
         secret = new_secret()
         async with self.resources.database.transaction() as session:
             user = await self.auth.principal_user(session, principal)
+            await self.auth.require_recent_authentication(principal)
             repository = MfaRepository(session)
             existing = await repository.factor(user.id, lock=True)
             if existing is not None and existing.confirmed_at is not None:
@@ -79,6 +80,7 @@ class MfaService:
         cookie: AccessCookie | None = None
         async with self.resources.database.transaction() as session:
             user = await self.auth.principal_user(session, principal)
+            await self.auth.require_recent_authentication(principal)
             family_id = self.family_of(principal)
             repository = MfaRepository(session)
             factor = await repository.factor(user.id, lock=True)
@@ -107,6 +109,7 @@ class MfaService:
         regenerated = False
         async with self.resources.database.transaction() as session:
             user = await self.auth.principal_user(session, principal)
+            await self.auth.require_recent_authentication(principal)
             repository = MfaRepository(session)
             factor = await repository.confirmed_factor(user.id, lock=True)
             if factor is None:
@@ -125,6 +128,7 @@ class MfaService:
         disabled = False
         async with self.resources.database.transaction() as session:
             user = await self.auth.principal_user(session, principal)
+            await self.auth.require_recent_authentication(principal)
             repository = MfaRepository(session)
             factor = await repository.confirmed_factor(user.id, lock=True)
             if factor is None:

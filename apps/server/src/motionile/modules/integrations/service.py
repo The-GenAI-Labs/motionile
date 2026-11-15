@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.ids import new_id
 from motionile.core.pagination import Cursor
+from motionile.core.security.reauthentication import RecentAuthentications
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent
 from motionile.modules.integrations.api_keys import api_key_digest, generate_api_key, is_api_key
 from motionile.modules.integrations.cache import CachedPrincipal
@@ -298,8 +299,14 @@ class IntegrationsService:
         return Page(items=items, next_cursor=Cursor(last.created_at, last.id))
 
     async def create_api_key(
-        self, user_id: UUID, body: ApiKeyCreateRequest, context: AuditContext | None = None
+        self,
+        user_id: UUID,
+        body: ApiKeyCreateRequest,
+        context: AuditContext | None = None,
+        *,
+        family_id: UUID | None,
     ) -> ApiKeyCreatedView:
+        await RecentAuthentications(self.deps.redis, self.deps.clock).require_family(family_id)
         now = self.deps.clock.now()
         if body.expires_at is not None and not now < body.expires_at <= now + MAX_API_KEY_LIFETIME:
             raise ApiKeyExpiryInvalidError

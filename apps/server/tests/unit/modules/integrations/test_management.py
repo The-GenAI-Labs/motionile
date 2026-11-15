@@ -4,6 +4,7 @@ from uuid import UUID
 import pytest
 from tests.fakes.integrations import DEFAULT_LIMITS
 from tests.unit.modules.integrations.support import (
+    FAMILY,
     OTHER_USER,
     POST_METHOD,
     PUBLIC_METHOD,
@@ -12,6 +13,8 @@ from tests.unit.modules.integrations.support import (
     build_harness,
 )
 
+from motionile.core.errors import UnauthorizedError
+from motionile.core.security.reauthentication import ReauthenticationRequiredError
 from motionile.modules.integrations.exceptions import (
     ApiKeyExpiryInvalidError,
     ApiKeyLimitReachedError,
@@ -93,7 +96,7 @@ async def test_grant_pages_use_cursors(harness: Harness) -> None:
 
 
 async def test_api_keys_are_created_once_listed_without_secrets_and_revoked(harness: Harness) -> None:
-    created = await harness.service.create_api_key(USER, key_request(scopes=["videos:read", "catalog:read"]))
+    created = await harness.create_api_key(USER, key_request(scopes=["videos:read", "catalog:read"]))
     assert created.key.startswith(created.api_key.prefix)
     assert created.api_key.scopes == ["catalog:read", "videos:read"]
     (stored,) = harness.world.keys.values()
@@ -108,23 +111,39 @@ async def test_api_keys_are_created_once_listed_without_secrets_and_revoked(harn
     assert all(created.key not in str(event.metadata) for event in harness.world.audit)
 
 
+async def test_api_key_creation_needs_a_recent_proof_for_the_session_family(harness: Harness) -> None:
+    with pytest.raises(ReauthenticationRequiredError) as raised:
+        await harness.service.create_api_key(USER, key_request(), family_id=FAMILY)
+    assert (raised.value.status_code, raised.value.code) == (403, "reauthentication_required")
+    with pytest.raises(UnauthorizedError):
+        await harness.service.create_api_key(USER, key_request(), family_id=None)
+    await harness.prove(UUID("0199eb00-0000-7000-8000-0000000000f2"))
+    with pytest.raises(ReauthenticationRequiredError):
+        await harness.service.create_api_key(USER, key_request(), family_id=FAMILY)
+    assert harness.world.keys == {}
+    await harness.prove()
+    created = await harness.service.create_api_key(USER, key_request(), family_id=FAMILY)
+    assert created.api_key.id in harness.world.keys
+    harness.clock.advance(timedelta(minutes=11))
+    with pytest.raises(ReauthenticationRequiredError):
+        await harness.service.create_api_key(USER, key_request(), family_id=FAMILY)
+
+
 async def test_api_key_rules(harness: Harness) -> None:
     now = harness.clock.now()
     with pytest.raises(ApiKeyExpiryInvalidError):
-        await harness.service.create_api_key(USER, key_request(expiresAt=(now - timedelta(minutes=1)).isoformat()))
+        await harness.create_api_key(USER, key_request(expiresAt=(now - timedelta(minutes=1)).isoformat()))
     with pytest.raises(ApiKeyExpiryInvalidError):
-        await harness.service.create_api_key(USER, key_request(expiresAt=(now + timedelta(days=400)).isoformat()))
+        await harness.create_api_key(USER, key_request(expiresAt=(now + timedelta(days=400)).isoformat()))
     with pytest.raises(DailyCreditLimitTooHighError):
-        await harness.service.create_api_key(
-            USER, key_request(dailyCreditLimit=DEFAULT_LIMITS.max_daily_credit_limit + 1)
-        )
+        await harness.create_api_key(USER, key_request(dailyCreditLimit=DEFAULT_LIMITS.max_daily_credit_limit + 1))
     for _ in range(DEFAULT_LIMITS.max_api_keys_per_user):
-        await harness.service.create_api_key(USER, key_request())
+        await harness.create_api_key(USER, key_request())
     with pytest.raises(ApiKeyLimitReachedError):
-        await harness.service.create_api_key(USER, key_request())
+        await harness.create_api_key(USER, key_request())
     harness.world.users[OTHER_USER] = "suspended"
     with pytest.raises(InvalidTokenError):
-        await harness.service.create_api_key(OTHER_USER, key_request())
+        await harness.create_api_key(OTHER_USER, key_request())
 
 
 @pytest.mark.parametrize(

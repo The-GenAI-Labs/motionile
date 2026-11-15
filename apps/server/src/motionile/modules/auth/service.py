@@ -20,6 +20,7 @@ from motionile.modules.auth.events import (
     PasswordChanged,
     RefreshTokenReuseDetected,
     SessionFamilyRevoked,
+    SessionsRevokedEverywhere,
     UserRegistered,
     UserSignedIn,
 )
@@ -62,6 +63,7 @@ OTP_TEMPLATES: dict[OtpPurpose, TemplateName] = {
     "set_password": "set_password",
     "add_contact": "contact_verification",
     "delete_account": "account_deletion",
+    "reauthenticate": "reauthenticate",
 }
 LOCKOUT_WINDOW = timedelta(hours=1)
 LOCKOUT_DURATION = timedelta(minutes=15)
@@ -126,7 +128,9 @@ class AuthService:
         self.resources = runtime.resources
         self.context = context
 
-    async def audit(self, session: AsyncSession, action: str, user_id: UUID | None = None) -> None:
+    async def audit(
+        self, session: AsyncSession, action: str, user_id: UUID | None = None, metadata: dict[str, Any] | None = None
+    ) -> None:
         await record(
             session,
             AuditEvent(
@@ -135,6 +139,7 @@ class AuthService:
                 actor_user_id=user_id,
                 target_type="user" if user_id else None,
                 target_id=str(user_id) if user_id else None,
+                metadata=metadata or {},
             ),
             self.context,
         )
@@ -297,6 +302,7 @@ class AuthService:
             mfa_verified_at=mfa_verified_at,
         )
         await repository.insert_session(row)
+        self.runtime.recent_authentications.record_after_commit(session, family_id, "sign_in")
         await UsersService(session).mark_login(user.id, now)
         if not any(item.device_label == label for item in known):
             await self.notice(session, user.id, "new_sign_in")
@@ -340,11 +346,29 @@ class AuthService:
             outcome = await self.new_session(session, user)
         return signed_in(outcome)
 
-    async def password_login(self, identifier: Identifier, password: str) -> tuple[SessionUser, SessionCookies]:
+    def password_keys(self, value: str) -> tuple[str, str]:
         store = self.resources.redis_store
-        subject = token_hash(identifier.value).hex()
-        failures = store.keys.key("auth.failures", subject)
-        lock = store.keys.key("auth.lockout", subject)
+        subject = token_hash(value).hex()
+        return store.keys.key("auth.failures", subject), store.keys.key("auth.lockout", subject)
+
+    async def password_locked(self, value: str) -> bool:
+        _, lock = self.password_keys(value)
+        return await self.resources.redis_store.get(lock) is not None
+
+    async def count_password_failure(self, session: AsyncSession, value: str, user_id: UUID | None) -> None:
+        store = self.resources.redis_store
+        failures, lock = self.password_keys(value)
+        if await store.increment(failures, ttl=LOCKOUT_WINDOW) >= LOCKOUT_THRESHOLD:
+            await store.set(lock, "1", ttl=LOCKOUT_DURATION)
+            await store.delete(failures)
+            if user_id:
+                await self.notice(session, user_id, "password_lockout")
+
+    async def clear_password_failures(self, value: str) -> None:
+        failures, _ = self.password_keys(value)
+        await self.resources.redis_store.delete(failures)
+
+    async def password_login(self, identifier: Identifier, password: str) -> tuple[SessionUser, SessionCookies]:
         error: UnauthorizedError | ForbiddenError | None = None
         result: SignInOutcome | None = None
         async with self.resources.database.transaction() as session:
@@ -354,14 +378,10 @@ class AuthService:
             repository = AuthRepository(session)
             credential = await repository.credential(user.id) if user else None
             valid = await self.runtime.passwords.verify(password, credential.password_hash if credential else None)
-            locked = await store.get(lock) is not None
+            locked = await self.password_locked(identifier.value)
             if not valid or locked or user is None or contact is None:
-                count = 0 if locked else await store.increment(failures, ttl=LOCKOUT_WINDOW)
-                if count >= LOCKOUT_THRESHOLD and not locked:
-                    await store.set(lock, "1", ttl=LOCKOUT_DURATION)
-                    await store.delete(failures)
-                    if user:
-                        await self.notice(session, user.id, "password_lockout")
+                if not locked:
+                    await self.count_password_failure(session, identifier.value, user.id if user else None)
                 await self.audit(session, "login.failed")
                 error = UnauthorizedError(code="invalid_credentials")
             elif user.status == "suspended":
@@ -372,7 +392,7 @@ class AuthService:
                 error = VerificationRequiredError(verification_ticket, details)
                 await self.audit(session, "verification.requested", user.id)
             else:
-                await store.delete(failures)
+                await self.clear_password_failures(identifier.value)
                 if credential and self.runtime.passwords.needs_rehash(credential.password_hash):
                     await repository.set_password(
                         user.id, await self.runtime.passwords.hash(password), self.resources.clock.now()
@@ -431,6 +451,7 @@ class AuthService:
     async def revoke_family(self, session: AsyncSession, user_id: UUID, family_id: UUID, reason: str) -> None:
         await AuthRepository(session).revoke(user_id, family_id, reason, self.resources.clock.now())
         await self.runtime.tokens.revoke(family_id)
+        await self.runtime.recent_authentications.forget(family_id)
         self.resources.events.publish_after_commit(
             session, SessionFamilyRevoked(user_id=user_id, family_id=family_id, reason=reason)
         )
@@ -546,15 +567,24 @@ class AuthService:
                 next_cursor=next_cursor,
             )
 
+    async def require_recent_authentication(self, principal: Principal) -> None:
+        await self.runtime.recent_authentications.require(principal)
+
     async def logout(self, principal: Principal, *, everywhere: bool = False, family_id: UUID | None = None) -> None:
         async with self.resources.database.transaction() as session:
             user = await self.principal_user(session, principal)
             if everywhere:
+                await self.require_recent_authentication(principal)
                 await self.revoke_all(session, user.id, "logout_all")
+                self.resources.events.publish_after_commit(
+                    session, SessionsRevokedEverywhere(user_id=user.id, reason="logout_all")
+                )
             else:
                 target = family_id or principal.session_id
                 if target is None or await AuthRepository(session).family(user.id, target) is None:
                     raise NotFoundError
+                if target != principal.session_id:
+                    await self.require_recent_authentication(principal)
                 await self.revoke_family(session, user.id, target, "logout")
 
     async def password_changed(
@@ -564,6 +594,9 @@ class AuthService:
         await self.revoke_all(session, user_id, "password_changed", keep)
         await self.notice(session, user_id, "password_changed")
         self.resources.events.publish_after_commit(session, PasswordChanged(user_id=user_id))
+        self.resources.events.publish_after_commit(
+            session, SessionsRevokedEverywhere(user_id=user_id, reason="password_changed")
+        )
         await self.audit(session, "password.changed", user_id)
 
     async def reset_password(

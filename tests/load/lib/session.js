@@ -10,7 +10,7 @@ const ADDRESS_BLOCK = 250;
 
 export function newSession(index) {
   const block = Math.floor(index / ADDRESS_BLOCK) % ADDRESS_BLOCK;
-  return { cookies: {}, ip: `198.18.${block}.${(index % ADDRESS_BLOCK) + 1}` };
+  return { cookies: new Map(), ip: `198.18.${block}.${(index % ADDRESS_BLOCK) + 1}` };
 }
 
 export function headersOf(session, extra = {}) {
@@ -19,8 +19,8 @@ export function headersOf(session, extra = {}) {
     "Content-Type": "application/json",
     "X-Turnstile-Token": "load-fake-pass",
     "X-Forwarded-For": session.ip,
-    "X-CSRF-Token": session.cookies.mo_csrf || "",
-    Cookie: Object.entries(session.cookies)
+    "X-CSRF-Token": session.cookies.get("mo_csrf") || "",
+    Cookie: Array.from(session.cookies)
       .map(([name, value]) => `${name}=${value}`)
       .join("; "),
     ...extra,
@@ -30,8 +30,8 @@ export function headersOf(session, extra = {}) {
 export function remember(session, response) {
   for (const [name, values] of Object.entries(response.cookies)) {
     const value = values[0] ? values[0].value : "";
-    if (value === "") Reflect.deleteProperty(session.cookies, name);
-    else session.cookies[name] = value;
+    if (value === "") session.cookies.delete(name);
+    else session.cookies.set(name, value);
   }
 }
 

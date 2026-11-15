@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.core.config import get_settings
 from motionile.core.events import event_bus
 from motionile.core.resources import Resources, build_resources
+from motionile.modules.auth import SessionsRevokedEverywhere
 from motionile.modules.generation import job_settlement_hooks
 from motionile.modules.integrations.cache import PrincipalCache
 from motionile.modules.integrations.domain import IntegrationsConfig, RevokeReason
@@ -18,6 +19,7 @@ from motionile.modules.users import UserDeletionRequested, UserSuspended, export
 HOOK_NAME: Final = "integrations"
 DELETION_SUBSCRIPTION_NAME: Final = "integrations.revoke_for_deleted_user"
 SUSPENSION_SUBSCRIPTION_NAME: Final = "integrations.revoke_for_suspended_user"
+SESSIONS_SUBSCRIPTION_NAME: Final = "integrations.revoke_after_sessions_revoked"
 JOB_REFERENCE: Final = "job"
 PUBLICATION_REFERENCE: Final = "publication"
 
@@ -103,6 +105,19 @@ async def revoke_for_suspended_user(event: UserSuspended) -> None:
         await resources.aclose()
 
 
+async def revoke_after_sessions_revoked(event: SessionsRevokedEverywhere) -> None:
+    resources = build_resources(get_settings(), application_name="motionile-integrations-sessions")
+    try:
+        await revoke_for_sessions_revoked(resources, event)
+    finally:
+        await resources.aclose()
+
+
+async def revoke_for_sessions_revoked(resources: Resources, event: SessionsRevokedEverywhere) -> None:
+    async with resources.database.transaction() as session:
+        await revoke_for_user(resources, session, event.user_id, RevokeReason.USER.value)
+
+
 def register_hooks() -> None:
     purge_registry.register(HOOK_NAME, purge_user_integrations)
     export_registry.register(HOOK_NAME, export_user_integrations)
@@ -112,3 +127,9 @@ def register_hooks() -> None:
         UserDeletionRequested, revoke_for_deleted_user, name=DELETION_SUBSCRIPTION_NAME, run_as_task=True
     )
     event_bus.subscribe(UserSuspended, revoke_for_suspended_user, name=SUSPENSION_SUBSCRIPTION_NAME, run_as_task=True)
+    event_bus.subscribe(
+        SessionsRevokedEverywhere,
+        revoke_after_sessions_revoked,
+        name=SESSIONS_SUBSCRIPTION_NAME,
+        run_as_task=True,
+    )

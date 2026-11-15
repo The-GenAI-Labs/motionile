@@ -8,7 +8,7 @@ const origin = __ENV.WEB_BASE_URL || "http://localhost:3000";
 const accounts = JSON.parse(__ENV.AUTH_LOAD_ACCOUNTS || "[]");
 export const options = { ...loadOptions(), noCookiesReset: true };
 let signedIn = false;
-let cookies = {};
+const cookies = new Map();
 
 function send(path, body) {
   const response = http.post(api + path, body ? JSON.stringify(body) : null, {
@@ -16,8 +16,8 @@ function send(path, body) {
       Origin: origin,
       "Content-Type": "application/json",
       "X-Turnstile-Token": "load-fake-pass",
-      "X-CSRF-Token": cookies.mo_csrf || "",
-      Cookie: Object.entries(cookies)
+      "X-CSRF-Token": cookies.get("mo_csrf") || "",
+      Cookie: Array.from(cookies)
         .map(([name, value]) => name + "=" + value)
         .join("; "),
     },
@@ -25,7 +25,7 @@ function send(path, body) {
     tags: { name: path },
   });
   for (const [name, values] of Object.entries(response.cookies)) {
-    cookies[name] = values[0].value;
+    cookies.set(name, values[0].value);
   }
   return response;
 }

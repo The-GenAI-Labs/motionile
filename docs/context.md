@@ -91,8 +91,8 @@ A single dark theme. There is no light mode, no theme toggle and no theme provid
 | Background jobs | `procrastinate`, a Postgres-backed queue. No separate broker. |
 | Queues | `default`, `billing`, `publishing` (run by `worker-default`); `generation` (run by `worker-generation`, [ADR 0034](adr/0034-generation-queue-for-long-running-graphs.md)); `render` (run by `worker-render`) |
 | Database | PostgreSQL 17 with pgvector. Local Docker in development; Neon or RDS in staging and production, chosen only by `DATABASE_URL` |
-| Redis | Rate limits, OTP, OAuth state, revocation denylist, verification tickets, MFA tickets, cache, SSE pub/sub, MCP authorization codes, pending consent requests, grant liveness and deny keys, MCP confirmations, account limits. `maxmemory-policy noeviction`, every key has a TTL |
-| Auth | Custom, in FastAPI: cookie-based JWT access tokens plus rotating opaque refresh tokens; optional TOTP second factor with argon2id-hashed recovery codes, mandatory for admin permissions ([ADR 0081](adr/0081-totp-multi-factor-authentication.md)) |
+| Redis | Rate limits, OTP, OAuth state, revocation denylist, verification tickets, MFA tickets, recent re-authentication proofs per session family, cache, SSE pub/sub, MCP authorization codes, pending consent requests, grant liveness and deny keys, MCP confirmations, account limits. `maxmemory-policy noeviction`, every key has a TTL |
+| Auth | Custom, in FastAPI: cookie-based JWT access tokens plus rotating opaque refresh tokens; optional TOTP second factor with argon2id-hashed recovery codes, mandatory for admin permissions ([ADR 0081](adr/0081-totp-multi-factor-authentication.md)); a 10-minute recent re-authentication per session family before sensitive account changes ([ADR 0085](adr/0085-recent-re-authentication-per-session-family.md)) |
 | MCP authorization | The API is the OAuth 2.1 authorization server for the MCP server: Client ID Metadata Documents first, dynamic registration as a fallback, PKCE `S256`, resource indicators, audience-bound access JWTs and rotating refresh tokens; `mtl_` API keys for programmatic clients ([ADR 0052](adr/0052-oauth-authorization-server-for-mcp.md)) |
 | MCP server | Official Python SDK `mcp` 2.3.0, low-level `Server`, revision 2026-07-28 plus 2025-11-25 legacy clients, Streamable HTTP, stateless ([ADR 0053](adr/0053-mcp-server-on-the-official-sdk.md)); MCP Apps views for inline UI ([ADR 0054](adr/0054-mcp-apps-ui-resources.md)); bring-your-own-model renders as a graph variant of the normal pipeline ([ADR 0051](adr/0051-bring-your-own-model-render-path.md)) |
 | Payments | Razorpay with an append-only credit ledger |
@@ -224,6 +224,7 @@ apps/web/
 │   │                         (Phase 13 adds brand/, admin-safety/, admin-brand-fonts/ and admin-media/)
 │   │                         (Phase 13.5 adds admin-runtime-assets/)
 │   │                         (Phase 14 adds mfa/)
+│   │                         (Phase 15 adds reauthentication/)
 │   ├── lib/                  api/  auth/  query/  razorpay/  revalidation/  seo/  analytics/  error-tracking/  hooks/  utils/
 │   ├── hooks/
 │   ├── stores/
@@ -402,6 +403,7 @@ These rules are mirrored in `AGENTS.md` and enforced by tooling wherever possibl
 - Long lists are virtualized; heavy components (player, editors, checkout) load with `next/dynamic`.
 - Zustand holds UI state only; server data lives in TanStack Query.
 - Forms use react-hook-form with Zod resolvers.
+- No prototype pollution: the shared ESLint rule `motionile/no-prototype-pollution` (`packages/config/eslint/rules`, every workspace) refuses `__proto__` and any write through a computed key that can be an arbitrary string (`string`, `any`, `unknown`, template types, or `constructor`/`prototype`); keys typed as known literal unions, numbers and symbols pass. Keep untrusted keyed data in a `Map`.
 - Accessibility: semantic HTML, labels on every input, visible focus states, keyboard navigation. Every public and main signed-in page passes axe WCAG 2.2 AA; the manual keyboard and screen-reader checklists are in [`accessibility.md`](accessibility.md).
 - Every public page exports metadata following the SEO rules.
 - A new top-level segment of `(user)` or `(super-admin)` is added to `NONCE_CSP_ROUTE_PREFIXES` in `src/config/nonce-csp.ts` and to the `proxy.ts` matcher; a unit test fails until it is.
@@ -459,13 +461,14 @@ These rules are mirrored in `AGENTS.md` and enforced by tooling wherever possibl
 - **Password reset:** six-digit OTP, HMAC-hashed with a server pepper, five-minute expiry and five attempts, referenced by the ten-minute verification ticket. Reset revokes every family; authenticated password change keeps only the current family ([ADR 0015](adr/0015-otp-password-reset.md)).
 - **Multi-factor authentication:** optional TOTP (RFC 6238, SHA-1, 6 digits, 30 s, one step either side, each step accepted once) with ten single-use recovery codes hashed with argon2id; the secret is AES-GCM encrypted under `ENCRYPTION_KEYS` bound to the user. Every path that issues a session (password, OTP, contact verification, OAuth callback) stops for an enrolled user at `403 mfa_required` with the `__Secure-mo_mfa` ticket (the OAuth callback redirects to `/login/mfa`), after committing its own writes; `POST /v1/auth/mfa/verify` issues the session and marks the family `mfa_verified_at`. A password reset never removes the factor. While `auth.mfa_required_for_admins` is on (default), `RequirePermission` refuses any permission the default `user` role lacks to a session without the `mfa` claim (`403 mfa_enrollment_required`), and admin permission holders cannot turn MFA off (`409 mfa_required_by_role`). `users.manage` resets a factor with a reason, never its own (`409 mfa_self_reset_forbidden`) and never that of a super admin or a holder of an admin permission the caller lacks (`403 mfa_reset_forbidden`) ([ADR 0081](adr/0081-totp-multi-factor-authentication.md), [`auth.md`](auth.md#multi-factor-authentication)).
 - **Sessions:** list active sessions, revoke one, revoke all.
-- **Suspension:** `UsersService.suspend` revokes and denies every session family and publishes `user.suspended` after commit; `integrations` revokes the user's MCP grants and API keys on it (`user_suspended`).
+- **Recent re-authentication:** adding, promoting or removing a contact, linking or unlinking a sign-in provider, signing out every device or another device, the four MFA management routes (`POST /v1/auth/mfa/totp/setup`, `/totp/confirm`, `/disable`, `/recovery-codes`), creating an MCP API key, approving an MCP client and admin role changes need a proof from the last 10 minutes for the current session family, otherwise `403 reauthentication_required` (`maxAgeSeconds: 600`). A sign-in records the proof; so does `POST /v1/auth/reauthentication`, with the account's strongest factor: an authenticator or recovery code when a factor is confirmed (a password or a code answers `403 reauthentication_factor_required`), otherwise the password (exactly as typed, under the sign-in lockout) or a code sent by `POST /v1/auth/reauthentication/code` to the primary verified contact. Codes count toward the MFA failure budget. The proof is a Redis key per family with a 10-minute TTL, written after the checking transaction commits, that survives refresh and is deleted with the family. Signing out everywhere and changing, resetting or setting the password publish `sessions.revoked_everywhere`, on which `integrations` revokes every MCP grant and API key. The web API client opens one "Confirm it is you" dialog on the problem and retries the request once; the dialog also offers "Sign in again" for accounts with no other method ([ADR 0085](adr/0085-recent-re-authentication-per-session-family.md), [`auth.md`](auth.md#recent-re-authentication)).
+- **Suspension:** `UsersService.suspend` revokes and denies every session family and publishes `user.suspended` after commit; `integrations` revokes the user's MCP grants and API keys on it (`user_suspended`). It does the same on `sessions.revoked_everywhere` (sign out everywhere, password change, reset or first password), with the revoke reason `user`.
 
 ### Delivery and abuse controls
 
 Transactional notifications are encrypted before being queued after commit on `default`, with retries and higher OTP priority. SES v2 uses the instance role; local live email uses SMTP/Mailpit. WhatsApp uses approved authentication and security-notice templates through an allowlisted SafeHttpClient. Fake deliveries expose an expiring inbox only in local/CI ([ADR 0014](adr/0014-transactional-notifications.md)). Every email is checked against `email_suppressions` just before it is sent; a suppressed address is skipped and audited as `notifications.email_suppressed` without the address, and `GET /v1/users/me` marks the contact `deliverable: false` with the notice `email_suppressed` ([ADR 0055](adr/0055-email-suppression-through-ses-notifications.md)).
 
-Password login uses argon2id and a dummy verification for unknown accounts. Ten failures in an hour lock password login for fifteen minutes without blocking OTP. Passwords are kept exactly as typed, and a password with fewer than 10 characters left after removing the context words (`motionile`) is refused. New passwords use the HIBP k-anonymity API, failing open with a redacted warning on provider failure. Public registration, OTP requests and forgot-password use the same challenge shape for known and unknown contacts. Correct credentials may disclose verification or suspension status. All contacts in session responses are masked.
+Password login uses argon2id and a dummy verification for unknown accounts. Ten failures in an hour lock password login for fifteen minutes without blocking OTP. Passwords are kept exactly as typed, and a password with fewer than 10 characters left after removing the context words (`motionile`) is refused. New passwords are refused when they appear, ignoring case, in the shipped list of the 10,000 most common passwords (SecLists, MIT, `core/security/data/common-passwords.txt`), with no outbound request, so a common password is refused even while Have I Been Pwned is down; then they use the HIBP k-anonymity API, failing open with a redacted warning on provider failure. Phone codes go over WhatsApp only to a verified number, and the settings pages explain that a phone number is the weakest sign-in option (SIM swaps and recycled numbers). Public registration, OTP requests and forgot-password use the same challenge shape for known and unknown contacts. Correct credentials may disclose verification or suspension status. All contacts in session responses are masked.
 
 ### Frontend session handling
 - Proactive refresh 60 seconds before `mo_auth` expiry while the tab is visible, guarded by a Web Lock across tabs.
@@ -507,6 +510,7 @@ The API is the OAuth 2.1 authorization server for the MCP server; the full refer
 | `auth.refresh` | 30/min per session |
 | `auth.mfa.verify` | 5 per 5 minutes per MFA ticket and 30/hour per IP; 10 failed codes per user per hour across tickets, disable and recovery-code replacement, counted under the user row lock; a ticket burns after 5 wrong codes |
 | `auth.mfa.manage` | 20/hour per user (MFA setup, confirm, recovery-code replacement, disable and the admin reset) |
+| `auth.reauthenticate` | 5 per 15 minutes and 20/day per user (confirming it is you with an authenticator or recovery code, or without a factor with a password or a code to the primary contact; the code itself is sent under `auth.otp.send`) |
 | `api.default` | 120/min per user, 60/min per IP when unauthenticated |
 | `catalog.read` | 600/min per IP for cached public catalog and billing product reads and static generation |
 | `jobs.create` | 5/min per user; at most `jobs.max_active_per_user` (2) active jobs |
@@ -562,6 +566,28 @@ The API is the OAuth 2.1 authorization server for the MCP server; the full refer
 | `webhooks.razorpay` | 600/min globally |
 | `webhooks.ses` | 300/min per IP and 1200/min globally (SES bounce and complaint notifications through SNS) |
 | `webhooks.hive` | 600/min globally (signed Hive CSAM scan callbacks) |
+
+### Field visibility
+
+Who may read and write which fields, beyond the route permission (ASVS V8.1.2). Response models are the allowlist: a field not in a response model is never serialized, and request models forbid extra fields, so a client can only write the fields a schema names.
+
+| Data | Who reads it | Who writes it | Never |
+|---|---|---|---|
+| Contacts (email, phone) | The owner in full (`GET /v1/users/me`); session and challenge responses (`/v1/auth/*`, `SessionUser`, `ChallengeResponse`) only masked; `users.read` holders in full on the admin user list and detail, for support | The owner, after a verification code to the new contact and a recent re-authentication; never an admin | Logs, audits, events or problem details |
+| Passwords and their argon2id hashes | Nobody | The owner (current password or a code to the primary contact) and the reset flow | Any response, log, audit or error |
+| TOTP secret and recovery codes | The owner once, in the setup and recovery-code responses | The owner after a recent re-authentication; `users.manage` only deletes them (reset) | Any later response; `GET /v1/admin/users/{id}` shows only `mfaEnrolled` |
+| Session families | The owner (device label, IP, dates, current flag) | The owner (revoke; other families after a recent re-authentication); `users.manage` revokes all | Refresh tokens, hashes and CSRF secrets in any response |
+| Roles and permissions | The owner as display hints; `users.read` and `roles.read` holders | `users.roles.assign` and `roles.manage`, never granting what the caller does not hold | Client-supplied roles or user IDs are ignored |
+| Credits, prices, orders | The owner for their own wallet and orders; `billing.read` for everyone's | Only the server (`products`, `credits`); refunds and adjustments need `billing.refunds.create` or `billing.credits.adjust` with a reason | Client-supplied amounts or prices |
+| API keys and MCP grants | The owner sees the prefix, scopes, dates and limits; the full key once at creation | The owner; `integrations.manage` blocks clients | The key or any token after creation |
+| Third-party publishing credentials | Nobody | The owner when connecting | Responses, logs, traces, audits, admin views |
+| Publication target state and provider checkpoints | Nobody outside the server | The publishing engine | Responses, events, admin views, logs |
+| AI disclosure | Everyone who can see the job or post | Only the server; a client cannot remove a required label | Client-sent disclosure lines |
+| System prompts and system skills | `prompts.manage` (prompt diff); otherwise only `public_summary_md` | Seeded files; prompt versions through the eval gate | Any user or MCP response, log or error |
+| Media objects | The owner through signed cookies or presigned URLs | The owner's jobs and uploads | Object keys or long-lived URLs in a response |
+| Content reports | `moderation.manage` sees reporter and details | The reporter | The reporter, details or resolution in the owner's notice |
+| Restricted safety reviews | `safety.review` sees the metadata and legal-hold date only; `safety.settings` resolves | The safety module | Content, scores or the request ID |
+| Audit log | `audit.read` | Only the server, append-only | Secrets, codes, tokens or contact values in metadata |
 
 A principal is one MCP connection: an OAuth grant or an API key (`RateLimitScope.PRINCIPAL`), so `mcp.submit` is no longer counted per API key only. MCP writes also take the web policy of the same action (`jobs.create`, `jobs.write`, `share.manage`, `knowledge.write`, `memory.write`, `publishing.write`, `publishing.publish`), and a limit is a `rate_limited` tool error. The `auth.*`, `oauth.*`, `reports.create` and `contact.create` policies fail closed when Redis is unavailable. Every 429 includes `Retry-After` and `RateLimit-*` headers. Real client IPs are trusted only from the reverse proxy. Defaults are reviewed against expected launch traffic in [`security/rate-limits.md`](security/rate-limits.md), with the `RATE_LIMIT_OVERRIDES` recipe for raising one.
 
@@ -924,6 +950,7 @@ All thirteen phases are complete in code; the Phase 13 staging acceptance checks
 | 11 | Publishing connectors | Complete |
 | 12 | MCP server with its OAuth authorization server, trust and safety, hardening, release process and production launch | Complete |
 | 13 | Safety hardening, brand profiles, video types and scene media | Complete in code; staging acceptance pending |
-| 14 | Multi-factor authentication (TOTP, recovery codes, MFA for admin permissions) | Server complete in code; web settings page and challenge step pending |
+| 14 | Multi-factor authentication (TOTP, recovery codes, MFA for admin permissions) | Complete in code |
+| 15 | Recent re-authentication, the local common-password list, `authz.denied` logging, the prototype-pollution lint rule, field visibility and the logging inventory | Complete in code |
 
 The detailed roadmap, including the "Next" follow-ups, lives in [`roadmap.md`](roadmap.md).

@@ -1,4 +1,4 @@
-from typing import ClassVar
+from typing import ClassVar, Literal
 from uuid import UUID
 
 from motionile.core.events import DomainEvent
@@ -30,6 +30,12 @@ class SessionFamilyRevoked(DomainEvent):
     user_id: UUID
     family_id: UUID
     reason: str
+
+
+class SessionsRevokedEverywhere(DomainEvent):
+    name: ClassVar[str] = "sessions.revoked_everywhere"
+    user_id: UUID
+    reason: Literal["logout_all", "password_changed"]
 
 
 class RefreshTokenReuseDetected(DomainEvent):

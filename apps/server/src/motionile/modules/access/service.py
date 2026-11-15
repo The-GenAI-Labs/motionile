@@ -12,6 +12,7 @@ from motionile.core.db import after_commit
 from motionile.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationAppError
 from motionile.core.redis import RedisStore
 from motionile.core.security.rbac import Principal
+from motionile.core.security.reauthentication import ReauthenticationRequiredError, RecentAuthentications
 from motionile.modules.access.models import Role
 from motionile.modules.access.permissions import PERMISSION_KEYS
 from motionile.modules.access.repository import DEFAULT_ROLE, AccessRepository
@@ -152,10 +153,16 @@ async def grant_role_by_key(
 
 
 class AccessService:
-    def __init__(self, session: AsyncSession, redis: RedisStore) -> None:
+    def __init__(self, session: AsyncSession, redis: RedisStore, recent: RecentAuthentications | None = None) -> None:
         self.session = session
         self.redis = redis
+        self.recent = recent
         self.repository = AccessRepository(session)
+
+    async def require_recent_authentication(self, actor: Principal) -> None:
+        if self.recent is None:
+            raise ReauthenticationRequiredError
+        await self.recent.require(actor)
 
     async def effective(self, user_id: UUID) -> EffectiveAccess:
         return await resolve_access(self.session, self.redis, user_id)
@@ -181,6 +188,7 @@ class AccessService:
         ]
 
     async def create_role(self, actor: Principal, body: RoleCreateRequest) -> RoleResponse:
+        await self.require_recent_authentication(actor)
         permissions = self.validated_permissions(body.permissions)
         await self.ensure_actor_can_grant(actor, permissions)
         try:
@@ -191,6 +199,7 @@ class AccessService:
         return self._response(role, permissions)
 
     async def update_role(self, actor: Principal, role_id: UUID, body: RoleUpdateRequest) -> RoleResponse:
+        await self.require_recent_authentication(actor)
         role = await self.repository.role(role_id, lock=True)
         if role is None:
             raise NotFoundError(code="role_not_found")
@@ -211,7 +220,8 @@ class AccessService:
         await self.session.flush()
         return self._response(role, permissions, await self.repository.role_user_count(role.id))
 
-    async def delete_role(self, role_id: UUID) -> None:
+    async def delete_role(self, actor: Principal, role_id: UUID) -> None:
+        await self.require_recent_authentication(actor)
         role = await self.repository.role(role_id, lock=True)
         if role is None:
             raise NotFoundError(code="role_not_found")
@@ -222,6 +232,7 @@ class AccessService:
         await self.repository.delete_role(role)
 
     async def assign(self, actor: Principal, user_id: UUID, role_id: UUID) -> None:
+        await self.require_recent_authentication(actor)
         role = await self.repository.role(role_id)
         if role is None:
             raise NotFoundError(code="role_not_found")
@@ -230,6 +241,7 @@ class AccessService:
         invalidate_user_access_after_commit(self.session, self.redis, user_id)
 
     async def remove(self, actor: Principal, user_id: UUID, role_id: UUID) -> None:
+        await self.require_recent_authentication(actor)
         role = await self.repository.role(role_id, lock=True)
         if role is None:
             raise NotFoundError(code="role_not_found")

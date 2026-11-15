@@ -106,14 +106,14 @@ async def test_lowering_the_daily_limit_applies_to_the_next_reservation(harness:
 
 
 async def test_api_keys_use_their_own_or_the_default_limit(harness: Harness) -> None:
-    created = await harness.service.create_api_key(
+    created = await harness.create_api_key(
         USER, ApiKeyCreateRequest.model_validate({"name": "ci", "scopes": ["videos:create"], "dailyCreditLimit": 10})
     )
     principal = await harness.service.authenticate_bearer(created.key)
     assert await harness.service.remaining_daily_credits(principal) == 10
     with pytest.raises(DailyLimitExceededError):
         await reserve(harness, principal, JOB_A, 11)
-    default = await harness.service.create_api_key(
+    default = await harness.create_api_key(
         USER, ApiKeyCreateRequest.model_validate({"name": "default", "scopes": ["videos:create"]})
     )
     assert await harness.service.remaining_daily_credits(await harness.service.authenticate_bearer(default.key)) == 200

@@ -9,6 +9,7 @@ import { FieldError, FormFeedback } from "@/features/auth/components/form-feedba
 import { OAuthButtons } from "@/features/auth/components/oauth-buttons";
 import { OtpInput } from "@/features/auth/components/otp-input";
 import { PasswordInput } from "@/features/auth/components/password-input";
+import { PhoneOptionNote } from "@/features/auth/components/phone-option-note";
 import { ResendTimer } from "@/features/auth/components/resend-timer";
 import { authErrorMessage } from "@/features/auth/errors";
 import { useAuthFeedback } from "@/features/auth/hooks/use-auth-feedback";
@@ -174,6 +175,11 @@ export function SecuritySettings({
         <p className="mt-2 text-muted-foreground">
           Manage your sign-in methods, two-step verification and active sessions.
         </p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Changes that could lock you out, such as turning two-step verification on or off, linking
+          or unlinking an account and signing out other devices, ask you to confirm it is you if you
+          have not signed in or confirmed in the last 10 minutes.
+        </p>
       </div>
       <MfaSettings enrollmentRequired={mfaEnrollmentRequired} />
       <section
@@ -284,6 +290,7 @@ export function SecuritySettings({
         ) : null}
         {unlink.error ? <p role="alert">{authErrorMessage(unlink.error)}</p> : null}
         <OAuthButtons intent="link" linked={me.linkedProviders} />
+        <PhoneOptionNote />
       </section>
     </div>
   );

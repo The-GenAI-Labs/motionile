@@ -230,7 +230,12 @@ export const settingsFormSchema = z
 export type SettingsFormValues = z.infer<typeof settingsFormSchema>;
 export type ThresholdRow = SettingsFormValues["thresholds"][number];
 
-type ThresholdPairs = Record<string, { review: number; block: number }>;
+interface ThresholdPair {
+  review: number;
+  block: number;
+}
+
+type ThresholdPairs = Record<string, ThresholdPair>;
 
 interface ThresholdValue {
   defaults: ThresholdPairs;
@@ -268,17 +273,24 @@ export const settingsFormValues = (settings: SafetySettings): SettingsFormValues
 });
 
 export const thresholdValueOf = (rows: ThresholdRow[]): ThresholdValue => {
-  const value: ThresholdValue = { defaults: {}, subjects: {} };
+  const defaults = new Map<string, ThresholdPair>();
+  const subjects = new Map<string, Map<string, ThresholdPair>>();
   for (const row of sortedRows(rows)) {
     const pair = { review: Number(row.review), block: Number(row.block) };
     const category = row.category.trim();
     if (row.subject === DEFAULT_SUBJECT) {
-      value.defaults[category] = pair;
+      defaults.set(category, pair);
     } else {
-      value.subjects[row.subject] = { ...value.subjects[row.subject], [category]: pair };
+      const pairs = subjects.get(row.subject) ?? new Map<string, ThresholdPair>();
+      subjects.set(row.subject, pairs.set(category, pair));
     }
   }
-  return value;
+  return {
+    defaults: Object.fromEntries(defaults),
+    subjects: Object.fromEntries(
+      Array.from(subjects, ([subject, pairs]) => [subject, Object.fromEntries(pairs)]),
+    ),
+  };
 };
 
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);

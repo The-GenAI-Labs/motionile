@@ -46,7 +46,7 @@ from motionile.modules.users.schemas import (
     UserProfileUpdateRequest,
     UserRoleMutationRequest,
 )
-from motionile.modules.users.service import UsersService
+from motionile.modules.users.service import UsersService, screen_avatar
 from motionile.modules.users.tasks import defer_export
 
 users_router = APIRouter(
@@ -98,8 +98,9 @@ async def upload_avatar(request: Request, resources: ResourcesDep, principal: Cu
     async with resources.database.transaction() as session:
         limit = await UsersService(session, resources).avatar_limit(current_id)
     source = await read_avatar_upload(request, limit)
+    screened = await screen_avatar(resources, current_id, source)
     async with resources.database.transaction() as session:
-        return await UsersService(session, resources, context_from_request(request)).set_avatar(current_id, source)
+        return await UsersService(session, resources, context_from_request(request)).set_avatar(screened)
 
 
 @users_router.delete(

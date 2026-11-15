@@ -13,6 +13,7 @@ MAX_RATIO: Final = 100
 RATIO_FLOOR_BYTES: Final = 256 * 1024
 ALLOWED_COMPRESSION: Final = frozenset({zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED})
 ENCRYPTED_FLAG: Final = 0x1
+NUL: Final = "\x00"
 MAX_FINDINGS: Final = 10
 SEGMENT_PATTERN: Final = re.compile(r"^[A-Za-z0-9._-]+$")
 IGNORED_NAMES: Final = frozenset({".ds_store", "thumbs.db", "desktop.ini"})
@@ -95,7 +96,7 @@ def is_ignored_path(path: str) -> bool:
 def entry_problem(info: zipfile.ZipInfo, limits: ArchiveLimits) -> ArchiveFinding | None:
     name = info.filename
     mode = info.external_attr >> 16
-    if "\x00" in name:
+    if NUL in info.orig_filename or NUL in name:
         return ArchiveFinding("path_invalid", "An archive entry has an invalid name.")
     if stat.S_IFMT(mode) not in {0, stat.S_IFREG, stat.S_IFDIR}:
         return ArchiveFinding("symlink_not_allowed", "Links and special files are not allowed in an archive.", name)

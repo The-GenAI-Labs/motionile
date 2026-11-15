@@ -58,20 +58,20 @@ def summary_problem(summary: str, scanner: OutputScanner) -> str | None:
     return None
 
 
+def summary_context(source: SummarySource, retry: bool) -> str:
+    lines = [f"skill: {source.slug}", f"name: {source.name}", f"description: {source.description}"]
+    if retry:
+        lines.append(RETRY_NOTE)
+    return "\n".join(lines)
+
+
 def summary_blocks(source: SummarySource, retry: bool, boundary: DataBoundary) -> list[str]:
-    blocks = [
-        delimit(
-            "context",
-            f"skill: {source.slug}\nname: {source.name}\ndescription: {source.description}",
-            boundary=boundary,
-        ),
+    return [
+        delimit("context", summary_context(source, retry), boundary=boundary),
         delimit(
             "reference_document", source.body, boundary=boundary, attributes={"id": source.slug, "source": "skill"}
         ),
     ]
-    if retry:
-        blocks.append(delimit("context", RETRY_NOTE, boundary=boundary))
-    return blocks
 
 
 class SkillSummarizer:

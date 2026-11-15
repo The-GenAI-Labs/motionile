@@ -1,6 +1,7 @@
 import asyncio
 import io
 import zipfile
+from collections.abc import Awaitable, Callable
 
 import pytest
 from tests.unit.modules.skills.user_support import CONTEXT, USER, make_user_harness
@@ -80,18 +81,28 @@ async def test_a_parser_wall_clock_timeout_is_a_validation_timeout(monkeypatch: 
 
 
 async def test_the_gate_limits_concurrent_inspections_to_its_slots() -> None:
-    gate = ValidationGate(slots=1, timeout_seconds=0.05)
-    release = asyncio.Event()
+    gate = ValidationGate(slots=1, timeout_seconds=0.3)
+    first_release, second_release = asyncio.Event(), asyncio.Event()
 
-    async def held() -> str:
-        await release.wait()
-        return "done"
+    def holding(release: asyncio.Event) -> Callable[[], Awaitable[str]]:
+        async def held() -> str:
+            await release.wait()
+            return "done"
 
-    first = asyncio.create_task(gate.limit(held))
+        return held
+
+    first = asyncio.create_task(gate.limit(holding(first_release)))
     await asyncio.sleep(0)
+    second = asyncio.create_task(gate.limit(holding(second_release)))
+    await asyncio.sleep(0)
+    third = asyncio.create_task(gate.limit(holding(second_release)))
+    await asyncio.sleep(0.1)
+    first_release.set()
+
     with pytest.raises(SkillValidationBusyError):
-        await gate.limit(held)
-    release.set()
+        await third
+    second_release.set()
 
     assert await first == "done"
-    assert await gate.limit(held) == "done"
+    assert await second == "done"
+    assert await gate.limit(holding(second_release)) == "done"

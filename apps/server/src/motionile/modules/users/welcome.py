@@ -65,5 +65,12 @@ class WelcomeCredits:
         return amount
 
 
+async def welcome_entry_id(resources: Resources, session: AsyncSession, user_id: UUID) -> UUID | None:
+    from motionile.modules.credits import CreditsService  # noqa: PLC0415
+
+    service = CreditsService(resources.clock, resources.settings.billing)
+    return await service.ledger_entry_id(session, user_id, welcome_key(user_id))
+
+
 def welcome_credits_for(resources: Resources) -> WelcomeCredits:
     return WelcomeCredits(platform_amount(resources), credits_grant(resources))

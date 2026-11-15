@@ -7903,7 +7903,7 @@ export type OnboardingUpdateRequest = {
     /**
      * Welcomedismissedfor
      *
-     * Credit ledger entry of the welcome grant whose banner the user dismissed
+     * Credit ledger entry of your own welcome grant whose banner you dismissed; any other entry is refused with welcome_entry_invalid, and it is set only once
      */
     welcomeDismissedFor?: string | null;
 };

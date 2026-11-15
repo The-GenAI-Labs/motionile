@@ -39,6 +39,20 @@ def archive(entries: Sequence[tuple[str, bytes]], *, modes: dict[str, int] | Non
     return buffer.getvalue()
 
 
+NUL_ENTRY_NAMES = ["SKILL.md\x00/../../x", "references/a.md\x00.exe"]
+
+
+def archive_with_raw_names(names: Sequence[str]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as target:
+        target.writestr("SKILL.md", SKILL_MD)
+        for name in names:
+            info = zipfile.ZipInfo("placeholder", date_time=(2026, 1, 1, 0, 0, 0))
+            info.filename = name
+            target.writestr(info, b"x")
+    return buffer.getvalue()
+
+
 async def test_a_clean_archive_is_inspected_in_the_parser_process() -> None:
     data = archive([("calm/SKILL.md", SKILL_MD), ("calm/assets/a.png", PNG), ("calm/notes.md", b"# n\n")])
 
@@ -100,3 +114,14 @@ async def test_a_parser_that_cannot_start_is_an_unreadable_archive() -> None:
     )
 
     assert [item.code for item in contents.errors] == ["archive_invalid"]
+
+
+@pytest.mark.parametrize("name", NUL_ENTRY_NAMES)
+async def test_an_entry_name_with_a_nul_byte_is_refused_by_the_parser_process(name: str) -> None:
+    contents = await inspect_archive_in_subprocess(
+        archive_with_raw_names([name]), limits=SKILL_ARCHIVE_LIMITS, process=process_config()
+    )
+
+    assert [item.code for item in contents.errors] == ["path_invalid"]
+    assert contents.skill_md is None
+    assert contents.files == ()

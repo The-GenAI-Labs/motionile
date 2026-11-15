@@ -95,3 +95,33 @@ async def test_extra_parts_missing_files_and_plain_bodies_are_rejected(client: A
     assert missing.status_code == 422
     assert plain.status_code == 422
     assert text_part.status_code == 422
+
+
+async def chunked(parts: list[bytes]) -> AsyncIterator[bytes]:
+    for part in parts:
+        yield part
+
+
+def streamed_form(payload: list[bytes]) -> tuple[list[bytes], dict[str, str]]:
+    boundary = "mo-stream"
+    head = (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\n'
+        "Content-Type: image/png\r\n\r\n"
+    ).encode()
+    tail = f"\r\n--{boundary}--\r\n".encode()
+    return [head, *payload, tail], {"content-type": f"multipart/form-data; boundary={boundary}"}
+
+
+async def test_a_streamed_body_without_a_content_length_is_counted_as_it_arrives(client: AsyncClient) -> None:
+    small_parts, headers = streamed_form([PNG_HEADER, b"x" * 100])
+    large_parts, _ = streamed_form([PNG_HEADER, *([b"x" * 1024] * 8)])
+
+    small = await client.put("/avatar", content=chunked(small_parts), headers=headers)
+    large = await client.put("/avatar", content=chunked(large_parts), headers=headers)
+
+    assert "content-length" not in small.request.headers
+    assert small.request.headers.get("transfer-encoding") == "chunked"
+    assert small.status_code == 200
+    assert small.json() == {"bytes": len(PNG_HEADER) + 100}
+    assert large.status_code == 413
+    assert large.json()["code"] == "avatar_too_large"

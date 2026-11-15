@@ -102,7 +102,11 @@ class OnboardingUpdateRequest(StrictModel):
     tour_started: Literal[True] | None = Field(default=None, description="Mark the guided first video as started")
     tour_dismissed: Literal[True] | None = Field(default=None, description="Mark the guided first video as dismissed")
     welcome_dismissed_for: UUID | None = Field(
-        default=None, description="Credit ledger entry of the welcome grant whose banner the user dismissed"
+        default=None,
+        description=(
+            "Credit ledger entry of your own welcome grant whose banner you dismissed; "
+            "any other entry is refused with welcome_entry_invalid, and it is set only once"
+        ),
     )
 
     @model_validator(mode="after")

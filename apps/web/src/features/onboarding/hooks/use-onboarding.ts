@@ -1,6 +1,6 @@
 "use client";
 
-import type { OnboardingResponse } from "@motionile/api-contract";
+import type { OnboardingResponse, OnboardingUpdateRequest } from "@motionile/api-contract";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { readOnboarding, updateOnboarding } from "@/features/onboarding/api/onboarding.api";
@@ -9,6 +9,33 @@ import {
   readLegacyOnboarding,
 } from "@/features/onboarding/legacy-onboarding";
 import { onboardingKeys } from "@/features/onboarding/query-keys";
+import { ApiError } from "@/lib/api/api-error";
+
+const WELCOME_ENTRY_INVALID = "welcome_entry_invalid";
+
+const isForeignWelcomeEntry = (error: unknown): boolean =>
+  error instanceof ApiError && error.code === WELCOME_ENTRY_INVALID;
+
+const migrateLegacy = async (
+  current: OnboardingResponse,
+  update: OnboardingUpdateRequest,
+): Promise<OnboardingResponse> => {
+  try {
+    return await updateOnboarding(update);
+  } catch (error) {
+    if (!isForeignWelcomeEntry(error)) {
+      throw error;
+    }
+    const tourOnly: OnboardingUpdateRequest = {};
+    if (update.tourStarted === true) {
+      tourOnly.tourStarted = true;
+    }
+    if (update.tourDismissed === true) {
+      tourOnly.tourDismissed = true;
+    }
+    return Object.keys(tourOnly).length > 0 ? updateOnboarding(tourOnly) : current;
+  }
+};
 
 export const loadOnboarding = async (): Promise<OnboardingResponse> => {
   const current = await readOnboarding();
@@ -16,7 +43,7 @@ export const loadOnboarding = async (): Promise<OnboardingResponse> => {
   if (!legacy.present) {
     return current;
   }
-  const migrated = legacy.update === null ? current : await updateOnboarding(legacy.update);
+  const migrated = legacy.update === null ? current : await migrateLegacy(current, legacy.update);
   forgetLegacyOnboarding();
   return migrated;
 };

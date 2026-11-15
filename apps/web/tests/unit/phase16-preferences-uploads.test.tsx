@@ -8,13 +8,21 @@ import {
   SCENE_UPLOAD_DEFAULT_MAX_BYTES,
   uploadSizeLabel,
 } from "@/features/generation/schemas/scene-media.schema";
+import { readOnboarding, updateOnboarding } from "@/features/onboarding/api/onboarding.api";
+import { loadOnboarding } from "@/features/onboarding/hooks/use-onboarding";
 import { legacyUpdate } from "@/features/onboarding/legacy-onboarding";
+import { LEGACY_ONBOARDING_STORAGE_KEY } from "@/features/onboarding/schemas/onboarding.schema";
+import { ApiError } from "@/lib/api/api-error";
 
 const { requirePermissions } = vi.hoisted(() => ({
   requirePermissions: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("@/lib/auth/require-permissions", () => ({ requirePermissions }));
+vi.mock("@/features/onboarding/api/onboarding.api", () => ({
+  readOnboarding: vi.fn(),
+  updateOnboarding: vi.fn(),
+}));
 vi.mock("@/features/admin-media/components/media-usage-panel", () => ({
   MediaUsagePanel: () => <div role="region" aria-label="Media usage panel" />,
 }));
@@ -89,5 +97,68 @@ describe("scene upload cap from the runtime setting", () => {
     expect(SCENE_UPLOAD_DEFAULT_MAX_BYTES).toBe(10 * MEBIBYTE);
     expect(uploadSizeLabel(SCENE_UPLOAD_DEFAULT_MAX_BYTES)).toBe("10 MB");
     expect(uploadSizeLabel(1.5 * MEBIBYTE)).toBe("1.5 MB");
+  });
+});
+
+describe("legacy onboarding migration against the server", () => {
+  const refused = () =>
+    new ApiError({
+      kind: "http",
+      status: 422,
+      code: "welcome_entry_invalid",
+      title: "The entry is not your welcome credit grant",
+      detail: null,
+    });
+
+  const store = (state: object) => {
+    localStorage.setItem(LEGACY_ONBOARDING_STORAGE_KEY, JSON.stringify({ state }));
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(readOnboarding).mockResolvedValue(fresh);
+  });
+
+  it("keeps the tour state and drops a welcome entry that belongs to another account", async () => {
+    store({ guideStarted: true, welcomeDismissedFor: ENTRY });
+    vi.mocked(updateOnboarding)
+      .mockRejectedValueOnce(refused())
+      .mockResolvedValueOnce({ ...fresh, tourStarted: true });
+
+    const state = await loadOnboarding();
+
+    expect(vi.mocked(updateOnboarding).mock.calls.map((call) => call[0])).toEqual([
+      { tourStarted: true, welcomeDismissedFor: ENTRY },
+      { tourStarted: true },
+    ]);
+    expect(state).toEqual({ ...fresh, tourStarted: true });
+    expect(localStorage.getItem(LEGACY_ONBOARDING_STORAGE_KEY)).toBeNull();
+  });
+
+  it("clears a refused welcome entry without another request when nothing else migrates", async () => {
+    store({ welcomeDismissedFor: ENTRY });
+    vi.mocked(updateOnboarding).mockRejectedValueOnce(refused());
+
+    const state = await loadOnboarding();
+
+    expect(updateOnboarding).toHaveBeenCalledTimes(1);
+    expect(state).toEqual(fresh);
+    expect(localStorage.getItem(LEGACY_ONBOARDING_STORAGE_KEY)).toBeNull();
+  });
+
+  it("keeps the browser state for a later attempt when the server fails for another reason", async () => {
+    store({ welcomeDismissedFor: ENTRY });
+    vi.mocked(updateOnboarding).mockRejectedValueOnce(
+      new ApiError({
+        kind: "network",
+        status: null,
+        code: "network_error",
+        title: "x",
+        detail: null,
+      }),
+    );
+
+    await expect(loadOnboarding()).rejects.toBeInstanceOf(ApiError);
+    expect(localStorage.getItem(LEGACY_ONBOARDING_STORAGE_KEY)).not.toBeNull();
   });
 });

@@ -167,6 +167,10 @@ class CreditsService:
     def _store(self, session: AsyncSession) -> CreditsStore:
         return self._store_factory(session)
 
+    async def ledger_entry_id(self, session: AsyncSession, user_id: UUID, key: str) -> UUID | None:
+        entry = await self._store(session).ledger_by_key(valid_key(key))
+        return entry.id if entry is not None and entry.user_id == user_id else None
+
     async def wallet(self, session: AsyncSession, user_id: UUID) -> WalletView:
         store = self._store(session)
         wallet = await store.wallet(user_id)

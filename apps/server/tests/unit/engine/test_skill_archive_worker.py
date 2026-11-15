@@ -44,6 +44,20 @@ def archive(entries: Sequence[tuple[str, bytes]]) -> bytes:
     return buffer.getvalue()
 
 
+NUL_ENTRY_NAMES = ["SKILL.md\x00/../../x", "references/a.md\x00.exe"]
+
+
+def archive_with_raw_names(names: Sequence[str]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as target:
+        target.writestr("SKILL.md", SKILL_MD)
+        for name in names:
+            info = zipfile.ZipInfo("placeholder", date_time=(2026, 1, 1, 0, 0, 0))
+            info.filename = name
+            target.writestr(info, b"x")
+    return buffer.getvalue()
+
+
 def run(data: bytes, limits: ArchiveLimits = LIMITS) -> tuple[int, bytes]:
     request = ArchiveRequest(limits=WireArchiveLimits.of(limits))
     output = io.BytesIO()
@@ -127,3 +141,18 @@ async def test_an_oversized_upload_never_starts_the_parser_process() -> None:
 def test_archive_limits_must_be_positive() -> None:
     with pytest.raises(ValueError, match="positive"):
         ArchiveLimits(max_archive_bytes=0, max_entries=1, max_file_bytes=1, max_total_bytes=1, max_path_length=1)
+
+
+@pytest.mark.parametrize("name", NUL_ENTRY_NAMES)
+def test_an_entry_name_with_a_nul_byte_is_refused_even_though_zipfile_truncates_it(name: str) -> None:
+    data = archive_with_raw_names([name])
+
+    with zipfile.ZipFile(io.BytesIO(data)) as source:
+        stored = source.infolist()[-1]
+    contents = read_archive(data, LIMITS)
+
+    assert "\x00" not in stored.filename
+    assert "\x00" in stored.orig_filename
+    assert codes(contents) == ["path_invalid"]
+    assert contents.skill_md is None
+    assert contents.files == ()

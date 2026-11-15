@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Literal, cast
 from uuid import UUID
@@ -21,6 +21,7 @@ from motionile.modules.platform import PlatformService
 from motionile.modules.users.avatar import process_avatar, sniff_media_type
 from motionile.modules.users.consents import consent_service_for
 from motionile.modules.users.events import UserDeletionRequested, UserSuspended
+from motionile.modules.users.exceptions import WelcomeEntryInvalidError
 from motionile.modules.users.models import User, UserContact, UserPreference
 from motionile.modules.users.preference_checks import preference_guards
 from motionile.modules.users.repository import UsersRepository
@@ -37,6 +38,7 @@ from motionile.modules.users.schemas import (
     UserProfileUpdateRequest,
 )
 from motionile.modules.users.screening import UploadToScreen, content_screening
+from motionile.modules.users.welcome import welcome_entry_id
 
 if TYPE_CHECKING:
     from motionile.modules.auth import OtpService
@@ -46,6 +48,27 @@ OPTIONAL_PREFERENCES = frozenset({"memory_enabled", "web_search_default"})
 REVOKED_FAMILY_TTL = timedelta(minutes=20)
 AVATAR_MAX_BYTES_KEY = "uploads.avatar_max_bytes"
 PREFERENCE_DEFAULTS: dict[str, bool | str] = {"memory_enabled": True, "web_search_default": "auto"}
+
+
+@dataclass(frozen=True, slots=True)
+class ScreenedAvatar:
+    user_id: UUID
+    source: bytes = field(repr=False)
+
+
+async def screen_avatar(resources: Resources, user_id: UUID, source: bytes) -> ScreenedAvatar:
+    await content_screening.screen_upload(
+        resources,
+        UploadToScreen(SubjectType.AVATAR, user_id, source, sniff_media_type(source), is_image=True),
+    )
+    return ScreenedAvatar(user_id, source)
+
+
+def require_own_welcome_entry(requested: UUID, dismissed: UUID | None, own: UUID | None) -> None:
+    if dismissed is not None and dismissed != requested:
+        raise WelcomeEntryInvalidError
+    if own is None or own != requested:
+        raise WelcomeEntryInvalidError
 
 
 def onboarding_of(row: UserPreference | None) -> OnboardingResponse:
@@ -219,14 +242,11 @@ class UsersService:
         await self.get(user_id)
         return await self._avatar_max_bytes()
 
-    async def set_avatar(self, user_id: UUID, source: bytes) -> AvatarResponse:
+    async def set_avatar(self, avatar: ScreenedAvatar) -> AvatarResponse:
         resources = self.require_resources()
-        await content_screening.screen_upload(
-            resources,
-            UploadToScreen(SubjectType.AVATAR, user_id, source, sniff_media_type(source), is_image=True),
-        )
-        user = await self.get(user_id, lock=True)
-        encoded = await process_avatar(source, await self._avatar_max_bytes())
+        user = await self.get(avatar.user_id, lock=True)
+        user_id = user.id
+        encoded = await process_avatar(avatar.source, await self._avatar_max_bytes())
         key = f"avatars/{user.id}/{new_id()}.webp"
 
         async def chunks() -> AsyncIterable[bytes]:
@@ -408,6 +428,10 @@ class UsersService:
         resources = self.require_resources()
         await self.get(user_id, lock=True)
         row = await self.repository.preference(user_id)
+        dismissed = row.welcome_dismissed_entry_id if row is not None else None
+        requested = body.welcome_dismissed_for
+        if requested is not None and requested != dismissed:
+            require_own_welcome_entry(requested, dismissed, await welcome_entry_id(resources, self.session, user_id))
         if row is None:
             row = UserPreference(
                 user_id=user_id,
@@ -422,7 +446,7 @@ class UsersService:
             row.tour_started_at = now
         if body.tour_dismissed and row.tour_dismissed_at is None:
             row.tour_dismissed_at = now
-        if body.welcome_dismissed_for is not None:
+        if body.welcome_dismissed_for is not None and row.welcome_dismissed_entry_id is None:
             row.welcome_dismissed_entry_id = body.welcome_dismissed_for
         await self.session.flush()
         return onboarding_of(row)

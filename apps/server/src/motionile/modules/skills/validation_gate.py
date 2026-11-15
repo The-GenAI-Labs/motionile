@@ -41,7 +41,10 @@ class ValidationGate:
     async def limit[ResultT](self, work: Callable[[], Awaitable[ResultT]]) -> ResultT:
         semaphore = await self._acquire()
         try:
-            return await work()
+            async with asyncio.timeout(self._timeout):
+                return await work()
+        except TimeoutError as error:
+            raise SkillValidationTimeoutError from error
         finally:
             semaphore.release()
 

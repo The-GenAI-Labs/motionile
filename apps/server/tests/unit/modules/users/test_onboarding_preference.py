@@ -6,9 +6,10 @@ from fastapi.routing import APIRoute
 from pydantic import ValidationError
 
 from motionile.modules.users import UserPreference
+from motionile.modules.users.exceptions import WelcomeEntryInvalidError
 from motionile.modules.users.router import users_router
 from motionile.modules.users.schemas import OnboardingResponse, OnboardingUpdateRequest
-from motionile.modules.users.service import onboarding_of
+from motionile.modules.users.service import onboarding_of, require_own_welcome_entry
 
 NOW = datetime(2026, 11, 15, 9, 30, tzinfo=UTC)
 
@@ -75,3 +76,23 @@ def test_the_onboarding_routes_live_under_the_preferences() -> None:
         ("GET", "/users/me/preferences/onboarding", "get_onboarding"),
         ("PATCH", "/users/me/preferences/onboarding", "update_onboarding"),
     }
+
+
+def test_only_the_callers_own_welcome_entry_is_accepted() -> None:
+    own = uuid4()
+
+    require_own_welcome_entry(own, None, own)
+    with pytest.raises(WelcomeEntryInvalidError):
+        require_own_welcome_entry(uuid4(), None, own)
+    with pytest.raises(WelcomeEntryInvalidError):
+        require_own_welcome_entry(own, None, None)
+
+
+def test_a_second_different_welcome_entry_is_refused_once_one_is_stored() -> None:
+    stored, other = uuid4(), uuid4()
+
+    with pytest.raises(WelcomeEntryInvalidError) as raised:
+        require_own_welcome_entry(other, stored, other)
+
+    assert raised.value.code == "welcome_entry_invalid"
+    assert int(raised.value.status_code) == 422

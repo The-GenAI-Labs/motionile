@@ -62,12 +62,12 @@ jobs:
             [[ -n "${!name}" ]] || { echo "::error::environment variable $name is not set on the $TARGET_ENVIRONMENT GitHub environment"; exit 1; }
           done
 
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
       - name: Assume the deploy role
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           role-session-name: deploy-${{ inputs.environment }}-${{ github.run_id }}
@@ -103,6 +103,30 @@ jobs:
             aws ecr describe-images --repository-name "$TARGET_ENVIRONMENT/$image" --image-ids "imageTag=$IMAGE_TAG" >/dev/null \
               || { echo "::error::$TARGET_ENVIRONMENT/$image:$IMAGE_TAG does not exist"; exit 1; }
           done
+
+      - name: Generate CycloneDX SBOMs of the deployed images
+        if: inputs.environment == 'production'
+        run: |
+          mkdir -p sbom
+          for image in motionile-api motionile-worker; do
+            reference="$ECR_REGISTRY/$TARGET_ENVIRONMENT/$image:$IMAGE_TAG"
+            docker pull --quiet "$reference" >/dev/null
+            docker run --rm \
+              --volume /var/run/docker.sock:/var/run/docker.sock \
+              --volume "$PWD/sbom:/sbom" \
+              aquasec/trivy:0.75.0 image --format cyclonedx --output "/sbom/$image-$RELEASE_VERSION.cdx.json" "$reference"
+            jq -e '.bomFormat == "CycloneDX" and (.components | length) > 0' "sbom/$image-$RELEASE_VERSION.cdx.json" >/dev/null \
+              || { echo "::error::the SBOM for $image is empty or not CycloneDX"; exit 1; }
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: inputs.environment == 'production'
+        with:
+          name: release-sbom
+          path: sbom/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
 
       - name: Allow this runner on port 22
         run: |
@@ -188,7 +212,7 @@ jobs:
         if: always()
         run: rm -rf ~/.ssh
 
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: failure()
         with:
           name: deploy-${{ inputs.environment }}-playwright-report

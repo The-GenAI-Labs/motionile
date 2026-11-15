@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import ssl
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import lru_cache
@@ -35,6 +36,9 @@ ASYNCPG_SCHEME = "postgresql+asyncpg"
 PSYCOPG_SCHEME = "postgresql+psycopg"
 LIBPQ_ONLY_PARAMETERS = frozenset({"channel_binding", "options", "target_session_attrs", "gssencmode"})
 POSTGRES_SCHEMES = ("postgresql://", "postgres://")
+VERIFYING_SSL_MODES = frozenset({"verify-ca", "verify-full"})
+CERTIFICATE_PARAMETERS = frozenset({"sslrootcert", "sslcert", "sslkey", "sslcrl"})
+SYSTEM_ROOT_CERTIFICATES = "system"
 DEVELOPMENT_CURSOR_SIGNING_SEED = "motionile-development-pagination-secret-not-for-production"
 DEVELOPMENT_ENCRYPTION_KEY = base64.b64encode(b"motionile-dev-encryption-key-32b").decode()
 AES_256_KEY_BYTES = 32
@@ -141,14 +145,52 @@ def with_driver(url: str, scheme: str) -> str:
     return f"{scheme}://{remainder}"
 
 
+def ssl_mode_of(url: str) -> str | None:
+    for name, value in parse_qsl(urlsplit(url).query, keep_blank_values=True):
+        if name in {"sslmode", "ssl"}:
+            return value
+    return None
+
+
+def root_certificate_of(url: str) -> str | None:
+    for name, value in parse_qsl(urlsplit(url).query, keep_blank_values=True):
+        if name == "sslrootcert":
+            return value
+    return None
+
+
 def for_asyncpg(url: str) -> str:
     parts = urlsplit(with_driver(url, ASYNCPG_SCHEME))
+    verifying = ssl_mode_of(url) in VERIFYING_SSL_MODES
     query: list[tuple[str, str]] = []
     for name, value in parse_qsl(parts.query, keep_blank_values=True):
-        if name in LIBPQ_ONLY_PARAMETERS:
+        if name in LIBPQ_ONLY_PARAMETERS or name in CERTIFICATE_PARAMETERS:
+            continue
+        if verifying and name in {"sslmode", "ssl"}:
             continue
         query.append(("ssl" if name == "sslmode" else name, value))
     return urlunsplit(parts._replace(query=urlencode(query)))
+
+
+def with_root_certificate(url: str, root_certificate: str) -> str:
+    parts = urlsplit(url)
+    query = [(name, value) for name, value in parse_qsl(parts.query, keep_blank_values=True) if name != "sslrootcert"]
+    query.append(("sslrootcert", root_certificate))
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
+def verifying_ssl_context(url: str, ca_cert_path: str | None) -> ssl.SSLContext | None:
+    mode = ssl_mode_of(url)
+    if mode not in VERIFYING_SSL_MODES:
+        return None
+    root_certificate = ca_cert_path or root_certificate_of(url)
+    if root_certificate == SYSTEM_ROOT_CERTIFICATES:
+        root_certificate = None
+    context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=root_certificate)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.check_hostname = mode == "verify-full"
+    context.verify_mode = ssl.CERT_REQUIRED
+    return context
 
 
 def split_csv(value: object) -> object:
@@ -251,6 +293,7 @@ class DatabaseSettings(GroupSettings):
     connect_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
     statement_cache_size: int = Field(default=100, ge=0)
     health_timeout_seconds: float = Field(default=2.0, gt=0, le=10)
+    ca_cert_path: OptionalText = None
 
     @field_validator("url", "direct_url")
     @classmethod
@@ -273,8 +316,25 @@ class DatabaseSettings(GroupSettings):
         return for_asyncpg(self.migration_url)
 
     @property
+    def libpq_migration_url(self) -> str:
+        url = self.migration_url
+        if ssl_mode_of(url) in VERIFYING_SSL_MODES:
+            if self.ca_cert_path:
+                url = with_root_certificate(url, self.ca_cert_path)
+            elif root_certificate_of(url) is None:
+                url = with_root_certificate(url, SYSTEM_ROOT_CERTIFICATES)
+        return url
+
+    @property
     def sqlalchemy_migration_url(self) -> str:
-        return with_driver(self.migration_url, PSYCOPG_SCHEME)
+        return with_driver(self.libpq_migration_url, PSYCOPG_SCHEME)
+
+    @property
+    def verifies_server_certificates(self) -> bool:
+        return all(ssl_mode_of(url) == "verify-full" for url in (self.url, self.migration_url))
+
+    def ssl_context(self, *, direct: bool = False) -> ssl.SSLContext | None:
+        return verifying_ssl_context(self.migration_url if direct else self.url, self.ca_cert_path)
 
 
 class RedisSettings(GroupSettings):
@@ -1352,6 +1412,8 @@ class Settings(BaseModel):
             problems.append("PROVIDERS_MODE must be live")
         if "url" not in self.database.model_fields_set:
             problems.append("DATABASE_URL must be set")
+        elif not self.database.verifies_server_certificates:
+            problems.append("DATABASE_URL and DATABASE_DIRECT_URL must use sslmode=verify-full")
         if "url" not in self.redis.model_fields_set:
             problems.append("REDIS_URL must be set")
         if not self.encryption.keys:

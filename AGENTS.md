@@ -119,6 +119,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Microsoft OAuth subjects include the tenant ID; validate the signing-key issuer against that tenant.
 
 - Send all outbound HTTP through `SafeHttpClient`.
+- Connect to Postgres with `sslmode=verify-full` in deployed environments (`deployment_problems` refuses anything else); certificate checks come from the system store or `DATABASE_CA_CERT_PATH`, never from a disabled verification.
 - Read secrets only as `SecretStr` settings; add every value without a safe default to `Settings.deployment_problems()`.
 - Never put secrets in logs, errors, responses or the frontend bundle.
 - Hash refresh tokens, OTPs, MCP authorization codes and refresh tokens, API keys, client secrets and confirmation tokens. Encrypt third-party credentials with AES-GCM.
@@ -147,6 +148,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Pin `clamav/clamav` by digest in `deploy/compose.yml` and `ci.yml` together, and bump it only after the nightly `clamav-latest` job passes. Sign content credentials only through the KMS key of `modules/signing` with `ECDSA_SHA_256` on digests.
 - Never put a secret in OpenTofu: secrets are SecureString parameters listed with source `owner` in `deploy/parameters.csv` and uploaded with `infra/scripts/put-parameters.sh`. Non-secret values OpenTofu knows are written as `infra` parameters.
 - Scope every IAM policy to ARNs and conditions; `*` resources only where AWS supports nothing narrower.
+- Pin every GitHub Action `uses:` to a full commit SHA, never a tag or branch; `pnpm check:actions` (`scripts/check_action_pins.py`) enforces it and Dependabot proposes new SHAs. The production deploy attaches a CycloneDX SBOM of each image to the release.
 - Run `tofu fmt`, `tofu validate`, tflint and the Trivy configuration scan before pushing; the `infra` CI job enforces them along with shellcheck and actionlint.
 - Update the runbook in `docs/runbooks/` in the same pull request as any change to how infrastructure is applied or operated.
 

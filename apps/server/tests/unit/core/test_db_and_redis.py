@@ -1,3 +1,4 @@
+import ssl
 from datetime import timedelta
 from typing import Any, ClassVar
 from uuid import UUID
@@ -17,6 +18,7 @@ from motionile.core.db import (
     TimestampMixin,
     UUIDPrimaryKeyMixin,
     after_commit,
+    connect_arguments,
     create_engine,
     run_after_commit,
 )
@@ -78,6 +80,18 @@ def test_create_engine_uses_direct_url_when_asked() -> None:
     settings = DatabaseSettings(url="postgresql://pooled/app", direct_url="postgresql://direct/app")
 
     assert create_engine(settings, application_name="x", direct=True).url.host == "direct"
+
+
+def test_connect_arguments_carry_a_verifying_context_only_for_verify_full() -> None:
+    verified = DatabaseSettings(url="postgresql://u@db.example/app?sslmode=verify-full")
+    required = DatabaseSettings(url="postgresql://u@db.example/app?sslmode=require")
+
+    context = connect_arguments(verified, application_name="x")["ssl"]
+
+    assert isinstance(context, ssl.SSLContext)
+    assert context.check_hostname
+    assert "ssl" not in connect_arguments(required, application_name="x")
+    assert create_engine(verified, application_name="x").url.query == {}
 
 
 class FakeSession:

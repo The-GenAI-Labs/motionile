@@ -1,0 +1,6 @@
+jobs:
+  build:
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
+      - uses: docker://alpine@sha256:0000000000000000000000000000000000000000000000000000000000000000

@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 
 import { galleryVideos } from "@/config/gallery";
-import { ChapterHeading, Wide } from "@/features/marketing/components/chapter-heading";
+import { ChapterHeading, Mark } from "@/features/marketing/components/chapter-heading";
 
 interface Audience {
   title: string;
@@ -52,7 +52,7 @@ export function AudienceGrid() {
           label="Who it is for"
           title={
             <>
-              Made for creators who <Wide>rely on clarity</Wide>
+              Made for creators who <Mark tone="[--mark:var(--tint-sun)]">rely on clarity</Mark>
             </>
           }
           description="Anyone who explains things for a living, and would rather spend the time on the idea than on the edit."
@@ -61,7 +61,7 @@ export function AudienceGrid() {
           {audiences.map((audience) => (
             <li
               key={audience.title}
-              className="group relative flex aspect-[16/10] flex-col justify-end overflow-hidden rounded-xl border border-foreground/15 bg-ink sm:aspect-[16/9]"
+              className="theme-night group relative flex aspect-[16/10] flex-col justify-end overflow-hidden rounded-3xl bg-ink text-foreground sm:aspect-[16/9]"
             >
               <span
                 aria-hidden="true"
@@ -70,14 +70,14 @@ export function AudienceGrid() {
               />
               <span
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-ink via-ink/50 to-cobalt-deep/50"
+                className="absolute inset-0 bg-gradient-to-t from-ink via-ink/40 to-ink/10"
               />
               <audience.icon
                 aria-hidden="true"
                 className="absolute top-5 left-5 size-6 text-foreground sm:top-6 sm:left-6"
               />
               <div className="scroll-wipe relative flex flex-col items-start p-5 sm:p-6">
-                <h3 className="type-wide bg-brand px-3.5 py-2 text-xl text-brand-foreground sm:text-2xl">
+                <h3 className="type-display bg-tint-lime px-3.5 py-2 text-2xl tracking-[-0.03em] text-brand-foreground sm:text-3xl">
                   {audience.title}
                 </h3>
                 <p className="max-w-md bg-ink px-3.5 py-2.5 text-sm text-foreground sm:text-base">

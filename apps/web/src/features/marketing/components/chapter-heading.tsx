@@ -1,37 +1,12 @@
 import type { ReactNode } from "react";
 
-import { BrandMarkIcon } from "@/components/shared/brand-mark-icon";
-
-type Surface = "ink" | "cobalt" | "ember";
-
-const labelClassNames: Record<Surface, string> = {
-  ink: "text-brand",
-  cobalt: "text-foreground",
-  ember: "text-brand-foreground",
-};
-
-const ruleClassNames: Record<Surface, string> = {
-  ink: "bg-foreground/15",
-  cobalt: "bg-foreground/25",
-  ember: "bg-brand-foreground/30",
-};
-
-const descriptionClassNames: Record<Surface, string> = {
-  ink: "text-subtle-foreground",
-  cobalt: "text-foreground/85",
-  ember: "text-brand-foreground/85",
-};
-
-interface WideProps {
+interface MarkProps {
   children: ReactNode;
+  tone?: string;
 }
 
-export function Wide({ children }: WideProps) {
-  return (
-    <span className="type-wide text-[0.56em] leading-[0] font-medium tracking-[-0.03em] normal-case sm:whitespace-nowrap">
-      {children}
-    </span>
-  );
+export function Mark({ children, tone = "" }: MarkProps) {
+  return <span className={`mark ${tone}`}>{children}</span>;
 }
 
 interface ChapterHeadingProps {
@@ -40,35 +15,23 @@ interface ChapterHeadingProps {
   title: ReactNode;
   description: ReactNode;
   action?: ReactNode;
-  surface?: Surface;
 }
 
-export function ChapterHeading({
-  id,
-  label,
-  title,
-  description,
-  action,
-  surface = "ink",
-}: ChapterHeadingProps) {
+export function ChapterHeading({ id, label, title, description, action }: ChapterHeadingProps) {
   return (
-    <div className="flex flex-col gap-7">
-      <p
-        className={`type-wide flex items-center gap-3 text-xs sm:text-sm ${labelClassNames[surface]}`}
-      >
-        <BrandMarkIcon className="size-3.5" />
+    <div className="flex flex-col gap-6">
+      <p className="flex items-center gap-2.5 text-sm font-medium text-subtle-foreground">
+        <span aria-hidden="true" className="size-2 rounded-full bg-hot" />
         {label}
-        <span aria-hidden="true" className={`h-px flex-1 ${ruleClassNames[surface]}`} />
       </p>
-      <h2 id={id} className="type-poster max-w-6xl text-[clamp(2.5rem,6vw,5.5rem)] text-balance">
+      <h2
+        id={id}
+        className="type-display max-w-5xl text-[clamp(2.5rem,5.8vw,5.25rem)] text-balance"
+      >
         {title}
       </h2>
-      <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between">
-        <p
-          className={`max-w-xl text-base text-pretty sm:text-lg ${descriptionClassNames[surface]}`}
-        >
-          {description}
-        </p>
+      <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-end sm:justify-between">
+        <p className="max-w-xl text-lg text-pretty text-subtle-foreground">{description}</p>
         {action}
       </div>
     </div>

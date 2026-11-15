@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const HERO_HEADING = "Create stunning explainer videos from one question";
+const HERO_HEADING = "The video editor you just talk to";
 
 test("home page presents the product", async ({ page }) => {
   await page.goto("/");

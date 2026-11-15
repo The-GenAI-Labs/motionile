@@ -10,7 +10,7 @@ describe("home page", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "Create stunning explainer videos from one question",
+        name: "The video editor you just talk to",
       }),
     ).toBeInTheDocument();
   });
@@ -19,7 +19,7 @@ describe("home page", () => {
     render(<HomePage />);
 
     expect(
-      screen.getByText(/Turn any topic into a narrated, animated explainer video\./),
+      screen.getByText(/Motionile is an AI video editor that runs in your browser\./),
     ).toBeInTheDocument();
   });
 
@@ -88,7 +88,7 @@ describe("home page", () => {
     );
     expect(chapters.map((chapter) => chapter.textContent)).toEqual([
       "Intro",
-      "Channels",
+      "Edit by asking",
       "Features",
       "How it works",
       "Gallery",
@@ -102,7 +102,7 @@ describe("home page", () => {
     }
   });
 
-  it("presents the six features as tracks of one timeline", () => {
+  it("presents the six features in a grid", () => {
     render(<HomePage />);
 
     const features = within(screen.getByRole("list", { name: "Features" }))
@@ -116,6 +116,27 @@ describe("home page", () => {
       "Publish everywhere",
       "Inside Claude and ChatGPT",
     ]);
+  });
+
+  it("shows edits that start as one sentence", () => {
+    render(<HomePage />);
+
+    const edits = within(screen.getByRole("list", { name: "Example edits" })).getAllByRole(
+      "listitem",
+    );
+    expect(edits.map((edit) => edit.firstElementChild?.textContent)).toEqual([
+      "Shorten the intro to five seconds",
+      "Switch everything to my brand colours",
+      "Cut a vertical version for Shorts",
+    ]);
+  });
+
+  it("describes the editor mock-up for screen readers", () => {
+    render(<HomePage />);
+
+    expect(screen.getByRole("figure")).toHaveTextContent(
+      "The Motionile editor: an assistant that takes instructions on the left",
+    );
   });
 
   it("names the people it is made for", () => {

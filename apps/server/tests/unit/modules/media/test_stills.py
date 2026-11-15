@@ -7,7 +7,7 @@ from tests.unit.modules.media.test_composition_check import FakeBrowser, Opener,
 
 from motionile.engine.brand import BrandPalette, BrandTokens, CaptionStyle, EndCard
 from motionile.engine.render.media import RenderMedia
-from motionile.engine.render.models import Aspect, NetworkViolationError
+from motionile.engine.render.models import Aspect, NetworkViolationError, ValidationIssue
 from motionile.modules.media import FrameSample, StillCaptureError, StillCaptureService, StillRequest
 from motionile.modules.media.keys import brand_preview_prefix, brand_preview_still_key, user_brand_preview_prefix
 from motionile.modules.media.pipeline.media_staging import MediaStagingError
@@ -74,6 +74,34 @@ async def test_every_aspect_is_captured_from_the_sanitized_document() -> None:
     assert {seed for _, seed in browser.captured} == {7}
     assert (opener.opened, opener.closed) == (1, 1)
     assert staging.staged[0].render_id == PREVIEW
+    assert len(browser.validated) == 1
+    assert browser.validated[0][1] == 7
+
+
+def issue(code: str, severity: str) -> ValidationIssue:
+    return ValidationIssue.model_validate(
+        {"code": code, "severity": severity, "kind": "layout", "message": f"{code} in the end card"}
+    )
+
+
+async def test_a_composition_that_fails_the_browser_validator_is_never_captured() -> None:
+    browser = FakeBrowser(issues=[issue("text_overflow", "error"), issue("low_contrast", "error")])
+    opener = Opener(browser)
+    service = StillCaptureService(opener, Staging(), timeout_seconds=30.0)
+    with pytest.raises(StillCaptureError) as raised:
+        await service.capture(still_request())
+    assert raised.value.code == "validation_failed"
+    assert raised.value.message == "The composition failed validation: low_contrast, text_overflow"
+    assert len(browser.validated) == 1
+    assert browser.captured == []
+    assert (opener.opened, opener.closed) == (1, 1)
+
+
+async def test_validator_warnings_do_not_block_the_stills() -> None:
+    browser = FakeBrowser(issues=[issue("motion_static", "warning")])
+    service = StillCaptureService(Opener(browser), Staging(), timeout_seconds=30.0)
+    frames = await service.capture(still_request())
+    assert len(frames) == 3 * len(golden_narration().scenes)
 
 
 async def test_a_document_that_fails_the_sanitizer_never_reaches_the_browser() -> None:

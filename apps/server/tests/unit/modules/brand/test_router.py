@@ -1,18 +1,32 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import timedelta
+from typing import cast
 from uuid import UUID
 
 import pytest
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
-from tests.unit.modules.brand.support import OTHER, USER, Harness, MemoryStates, build_harness, logo_png
+from redis.asyncio import Redis
+from tests.unit.modules.brand.support import OTHER, USER, Harness, build_harness, logo_png
 
+from motionile.core.config import RateLimitRuleOverride
 from motionile.core.dependencies import get_cursor_codec
 from motionile.core.errors import register_exception_handlers
 from motionile.core.openapi import operation_id
 from motionile.core.pagination import CursorCodec
+from motionile.core.ratelimit.limiter import RateLimiter
+from motionile.core.ratelimit.policies import (
+    BRAND_RENDER_PREVIEWS_PER_HOUR,
+    DEFAULT_POLICIES,
+    HOUR,
+    RateLimitRule,
+    RateLimitScope,
+    resolve_policies,
+)
+from motionile.core.redis import RedisKeyBuilder
+from motionile.core.security.rbac import Principal, PrincipalKind
 from motionile.modules.auth import enforce_csrf
 from motionile.modules.brand import brand_admin_router, brand_fonts_router, brand_router
 from motionile.modules.brand.dependencies import get_brand_preview_service, get_brand_service, get_current_user_id
@@ -20,6 +34,8 @@ from motionile.modules.brand.preview import BrandPreviewService, PreviewDeps
 from motionile.modules.brand.runtime import BrandLimits
 
 USER_HEADER = "x-test-user"
+THIRD = UUID("0199eb00-0000-7000-8000-0000000000a3")
+GLOBAL_PREVIEW_LIMIT = 2
 EXPECTED = {
     ("GET", "/brand-profiles"): ("brand_list_brand_profiles", 200, None),
     ("POST", "/brand-profiles"): ("brand_create_brand_profile", 201, "brand_write"),
@@ -90,7 +106,31 @@ def noop() -> None:
     return None
 
 
-def build_app(harness: Harness) -> FastAPI:
+class SlidingWindowRedis:
+    def __init__(self) -> None:
+        self.hits: dict[str, int] = {}
+
+    def register_script(self, _source: str) -> "SlidingWindowRedis":
+        return self
+
+    async def __call__(self, *, keys: list[str], args: list[str | int]) -> list[int]:
+        limits = [int(args[1 + index * 2]) for index in range(len(keys))]
+        allowed = all(self.hits.get(key, 0) < limit for key, limit in zip(keys, limits, strict=True))
+        if allowed:
+            for key in keys:
+                self.hits[key] = self.hits.get(key, 0) + 1
+        results = [int(allowed)]
+        for key, limit in zip(keys, limits, strict=True):
+            results.extend([max(limit - self.hits.get(key, 0), 0), HOUR * 1000])
+        return results
+
+
+class LimiterState:
+    def __init__(self, rate_limiter: RateLimiter) -> None:
+        self.rate_limiter = rate_limiter
+
+
+def build_app(harness: Harness, *, limiter: RateLimiter | None = None) -> FastAPI:
     app = FastAPI()
     register_exception_handlers(app)
     app.include_router(brand_router, prefix="/v1")
@@ -103,11 +143,12 @@ def build_app(harness: Harness) -> FastAPI:
     previews = BrandPreviewService(
         PreviewDeps(
             brand=harness.service,
-            states=MemoryStates(),
+            states=harness.states,
             storage=harness.storage,
             clock=harness.clock,
             url_ttl=timedelta(minutes=15),
             enqueue=enqueue,
+            pending_ttl=timedelta(hours=2),
         )
     )
     app.dependency_overrides[get_brand_preview_service] = lambda: previews
@@ -117,9 +158,19 @@ def build_app(harness: Harness) -> FastAPI:
         return UUID(request.headers[USER_HEADER])
 
     app.dependency_overrides[get_current_user_id] = current_user
+    if limiter is not None:
+        app.state.resources = LimiterState(limiter)
+
+        @app.middleware("http")
+        async def attach_principal(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+            user_id = UUID(request.headers[USER_HEADER])
+            request.state.principal = Principal(kind=PrincipalKind.USER, user_id=user_id, roles=frozenset({"user"}))
+            return await call_next(request)
+
     for route in routes().values():
         for call in dependency_calls(route.dependant):
-            if getattr(call, "__name__", "").startswith("rate_limit_") or call is enforce_csrf:
+            limited = getattr(call, "__name__", "").startswith("rate_limit_")
+            if (limited and limiter is None) or call is enforce_csrf:
                 app.dependency_overrides[call] = noop  # type: ignore[index]
     return app
 
@@ -239,3 +290,58 @@ async def test_the_preview_is_accepted_owner_scoped_and_explains_refusals(client
     assert polled.json()["previewId"] == accepted.json()["previewId"]
     foreign = await client.post(f"/v1/brand-profiles/{branded['id']}/preview", headers=as_user(OTHER))
     assert foreign.status_code == 404
+
+
+async def test_a_preview_while_another_profile_is_pending_is_a_conflict(client: AsyncClient) -> None:
+    card = {"endCard": {"enabled": True, "ctaText": "Try it"}}
+    first = (await client.post("/v1/brand-profiles", json={"name": "One", **card}, headers=as_user(USER))).json()
+    second = (await client.post("/v1/brand-profiles", json={"name": "Two", **card}, headers=as_user(USER))).json()
+    accepted = await client.post(f"/v1/brand-profiles/{first['id']}/preview", headers=as_user(USER))
+    refused = await client.post(f"/v1/brand-profiles/{second['id']}/preview", headers=as_user(USER))
+    repeated = await client.post(f"/v1/brand-profiles/{first['id']}/preview", headers=as_user(USER))
+    assert accepted.status_code == 202
+    assert refused.status_code == 409
+    assert refused.headers["content-type"].startswith("application/problem+json")
+    assert refused.json()["code"] == "brand_preview_pending"
+    assert refused.json()["type"] == "urn:motionile:problem:brand_preview_pending"
+    assert repeated.status_code == 202
+    assert repeated.json()["previewId"] == accepted.json()["previewId"]
+
+
+def test_the_render_preview_policy_has_a_per_user_and_a_global_hourly_rule() -> None:
+    policy = next(policy for policy in DEFAULT_POLICIES if policy.name == "brand.render_preview")
+    assert policy.rules == (
+        RateLimitRule(10, HOUR, RateLimitScope.USER),
+        RateLimitRule(BRAND_RENDER_PREVIEWS_PER_HOUR, HOUR, RateLimitScope.GLOBAL),
+    )
+    assert policy.rules[0].limit < BRAND_RENDER_PREVIEWS_PER_HOUR
+
+
+async def test_the_global_preview_limit_refuses_a_user_who_has_requested_nothing(harness: Harness) -> None:
+    policies = resolve_policies(
+        {
+            "brand.render_preview": [
+                RateLimitRuleOverride(limit=10, window_seconds=HOUR),
+                RateLimitRuleOverride(limit=GLOBAL_PREVIEW_LIMIT, window_seconds=HOUR),
+            ]
+        }
+    )
+    redis = SlidingWindowRedis()
+    limiter = RateLimiter(cast("Redis", redis), RedisKeyBuilder("mo"), policies)
+    app = build_app(harness, limiter=limiter)
+    card = {"endCard": {"enabled": True, "ctaText": "Try it"}}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
+        profiles = {
+            user: (await http.post("/v1/brand-profiles", json={"name": "Card", **card}, headers=as_user(user))).json()
+            for user in (USER, OTHER, THIRD)
+        }
+        statuses = [
+            (await http.post(f"/v1/brand-profiles/{profiles[user]['id']}/preview", headers=as_user(user))).status_code
+            for user in (USER, OTHER)
+        ]
+        limited = await http.post(f"/v1/brand-profiles/{profiles[THIRD]['id']}/preview", headers=as_user(THIRD))
+    assert statuses == [202, 202]
+    assert limited.status_code == 429
+    assert limited.json()["code"] == "rate_limited"
+    assert int(limited.headers["retry-after"]) >= 1
+    assert THIRD not in harness.states.pending

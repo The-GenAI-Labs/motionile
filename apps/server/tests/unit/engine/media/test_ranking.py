@@ -21,8 +21,16 @@ from motionile.engine.ai.prompts.delimit import block_body
 from motionile.engine.media.images.base import ImageRouter
 from motionile.engine.media.ports import RankRequest
 from motionile.engine.media.ranking import FakeStockRanker, LlmStockRanker, RankUnavailableError, merged_order
-from motionile.engine.media.resolve import MediaDependencies, MediaJob, MediaResolver, ResolvedMedia
+from motionile.engine.media.resolve import (
+    Attempt,
+    MediaDependencies,
+    MediaJob,
+    MediaResolver,
+    ResolvedMedia,
+    StepOutcome,
+)
 from motionile.engine.media.screening import FakeImageScreener
+from motionile.engine.media.stock.base import StockHit
 from motionile.engine.media.stock.catalog import StockCatalog
 from motionile.engine.media.stock.fake import FakeStockProvider
 from motionile.engine.media.types import MediaSource, StockRanking
@@ -109,14 +117,37 @@ class SecondImageBlocked(ScriptedSafety):
 
 
 @dataclass
+class ThumbnailsBlockedThenEverything(ScriptedSafety):
+    blocked_views: frozenset[int] = frozenset({2, 3})
+    seen: int = 0
+
+    async def check_image(self, subject: ImageSubject, data: bytes, media_type: str) -> SafetyVerdict:
+        del data, media_type
+        self.images.append(subject)
+        self.seen += 1
+        allowed = self.seen <= POOL and self.seen not in self.blocked_views
+        return verdict(Decision.ALLOW) if allowed else verdict(Decision.BLOCK, "moderation_sexual")
+
+
+class RecordingResolver(MediaResolver):
+    def __init__(self, dependencies: MediaDependencies) -> None:
+        super().__init__(dependencies)
+        self.used: list[str] = []
+
+    async def _use_hit(self, attempt: Attempt, hit: StockHit, min_width: int) -> StepOutcome:
+        self.used.append(hit.candidate.stock_id)
+        return await super()._use_hit(attempt, hit, min_width)
+
+
+@dataclass
 class RankHarness:
     ranker: FakeStockRanker
     stock: FakeStockProvider = field(default_factory=FakeStockProvider)
     safety: ScriptedSafety = field(default_factory=ScriptedSafety)
     store: MemoryStore = field(default_factory=MemoryStore)
 
-    def resolver(self) -> MediaResolver:
-        dependencies = MediaDependencies(
+    def dependencies(self) -> MediaDependencies:
+        return MediaDependencies(
             safety=self.safety,
             likeness=ScriptedLikeness(),
             screener=FakeImageScreener(),
@@ -126,7 +157,12 @@ class RankHarness:
             stock=StockCatalog([self.stock]),
             ranker=self.ranker,
         )
-        return MediaResolver(dependencies)
+
+    def resolver(self) -> MediaResolver:
+        return MediaResolver(self.dependencies())
+
+    def recording_resolver(self) -> RecordingResolver:
+        return RecordingResolver(self.dependencies())
 
 
 async def test_the_resolver_tries_the_best_ranked_stock_photo_first() -> None:
@@ -161,6 +197,22 @@ async def test_a_blocked_thumbnail_is_never_shown_to_the_ranker_and_goes_last() 
     blocked = harness.stock.downloads[1]
     assert harness.stock.downloads[POOL] == harness.stock.downloads[0]
     assert harness.stock.downloads[POOL] != blocked
+
+
+async def test_a_blocked_thumbnail_never_reaches_use_hit_even_when_every_other_candidate_fails() -> None:
+    harness = RankHarness(FakeStockRanker(order=(0, 1)), safety=ThumbnailsBlockedThenEverything())
+    resolver = harness.recording_resolver()
+
+    outcome = await resolver.resolve(media_request(role="photo"), JOB)
+
+    assert not isinstance(outcome, ResolvedMedia)
+    viewed = harness.stock.downloads[:POOL]
+    blocked = {viewed[1], viewed[2]}
+    assert harness.ranker.ranked == [POOL - len(blocked)]
+    assert len(resolver.used) == 3
+    assert resolver.used[:2] == [viewed[0], viewed[3]]
+    assert blocked.isdisjoint(resolver.used)
+    assert blocked.isdisjoint(harness.stock.downloads[POOL:])
 
 
 async def test_a_single_candidate_is_used_without_a_ranking_call() -> None:

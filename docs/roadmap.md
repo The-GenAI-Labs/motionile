@@ -243,7 +243,7 @@ Where each criterion is verified is listed in section 14 of [`context.md`](conte
 
 **Done when:**
 
-- The preview endpoint is rate limited, owner-scoped, free and tested, and the editor displays the stills. Done: `POST` and `GET /v1/brand-profiles/{id}/preview` (`brand.render_preview`, 10 per hour), the `brand.render_preview` task on the `render` queue, stills under `work/brand-previews/`, unit and router tests, and the "Rendered stills" panel with its tests.
+- The preview endpoint is rate limited, owner-scoped, free and tested, and the editor displays the stills. Done: `POST` and `GET /v1/brand-profiles/{id}/preview` (`brand.render_preview`, 10 per hour per user and 60 per hour globally, one pending preview per user, queued below paid renders), the `brand.render_preview` task on the `render` queue, stills under `work/brand-previews/`, unit and router tests, and the "Rendered stills" panel with its tests.
 - Token budget and ranking changes are covered by unit tests and the `media` eval suite; the MCP cassettes are re-recorded; `pnpm verify` passes. Done: `MediaLlmLedger.tokens_used` sums the job's usage rows, `media.rank` ranks stock thumbnails in one vision call (`test_ranking.py`, eval case `stock-rank-clean-01` and the `ranked_clean_first` metric), the `media` and `mcp` cassettes are re-recorded from the scripted fake, and the checks pass locally; the integration tests and `next build` wait on CI.
 
 ## Phase 18 — MCP and integrations hardening

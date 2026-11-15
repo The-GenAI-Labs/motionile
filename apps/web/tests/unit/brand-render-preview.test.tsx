@@ -138,6 +138,38 @@ describe("BrandRenderPreviewPanel", () => {
       "Turn on the logo intro or the end card",
     );
   });
+
+  it("asks to wait while another preview of the account is rendering", async () => {
+    const user = userEvent.setup();
+    brandApi.requestBrandPreview.mockRejectedValue(
+      new ApiError({
+        kind: "http",
+        status: 409,
+        code: "brand_preview_pending",
+        title: "Pending",
+        detail: null,
+      }),
+    );
+    renderWithQuery(<BrandRenderPreviewPanel profileId={PROFILE_ID} />);
+
+    await user.click(await screen.findByRole("button", { name: "Render preview" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Another brand preview is still rendering",
+    );
+  });
+
+  it.each([
+    ["validation_failed", "did not pass the render checks"],
+    ["brand_preview_expired", "waited too long"],
+  ])("explains the %s failure", async (errorCode, message) => {
+    brandApi.getBrandPreview.mockResolvedValue(
+      preview({ status: "failed", errorCode, finishedAt: "2026-11-15T10:01:00Z" }),
+    );
+    renderWithQuery(<BrandRenderPreviewPanel profileId={PROFILE_ID} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
 });
 
 describe("previewRefetchInterval", () => {

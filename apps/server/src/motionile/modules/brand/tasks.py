@@ -12,7 +12,7 @@ from motionile.engine.audio.providers.base import ProviderError, ProviderNotFoun
 from motionile.modules.brand.factory import build_brand_service, build_preview_renderer, build_syncer
 
 RENDER_PREVIEW_TASK: Final = "brand.render_preview"
-PREVIEW_PRIORITY: Final = 5
+PREVIEW_PRIORITY: Final = -10
 
 logger = structlog.get_logger(__name__)
 

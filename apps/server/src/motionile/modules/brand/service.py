@@ -54,6 +54,7 @@ from motionile.modules.brand.logo import (
     stored_logo_of,
 )
 from motionile.modules.brand.models import BrandFont, BrandProfile
+from motionile.modules.brand.preview_state import PreviewStateEraser
 from motionile.modules.brand.pronunciation_sync import (
     DictionaryTarget,
     entries_of,
@@ -138,6 +139,7 @@ class BrandServiceDeps:
     enqueue_archive: EnqueueArchive
     logo_url_ttl: timedelta
     image_uploads_enabled: bool
+    preview_states: PreviewStateEraser
     dictionary_target: DictionaryTarget | None = None
 
 
@@ -399,6 +401,7 @@ class BrandService:
             if state is not None and state.dictionary_id is not None:
                 self._deps.enqueue_archive(session, state.dictionary_id)
         await self._deps.storage.delete_prefix(brand_preview_prefix(user_id, profile_id))
+        await self._deps.preview_states.delete(user_id, profile_id)
 
     async def set_default(self, user_id: UUID, profile_id: UUID) -> BrandProfileView:
         async with self._deps.transaction() as session:

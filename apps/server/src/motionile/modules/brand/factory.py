@@ -3,7 +3,7 @@ from typing import Final
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from motionile.core.config import AppEnv, Settings
+from motionile.core.config import AppEnv, RenderSettings, Settings
 from motionile.core.resources import Resources
 from motionile.engine.audio.providers.elevenlabs import (
     ElevenLabsApi,
@@ -16,9 +16,9 @@ from motionile.modules.brand.preview import (
     BrandResolver,
     EnqueuePreview,
     PreviewDeps,
-    RedisPreviewStates,
     RendererDeps,
 )
+from motionile.modules.brand.preview_state import RedisPreviewStates
 from motionile.modules.brand.pronunciation_sync import DictionaryTarget, PronunciationSyncer
 from motionile.modules.brand.repository import SqlBrandFontRepository, SqlBrandProfileRepository
 from motionile.modules.brand.runtime import PlatformBrandRuntime
@@ -56,6 +56,14 @@ def dictionary_target(resources: Resources) -> DictionaryTarget | None:
     return DictionaryTarget(dictionaries, eleven.tts_model)
 
 
+def preview_max_wait(render: RenderSettings) -> timedelta:
+    return timedelta(seconds=render.preview_max_wait_seconds)
+
+
+def preview_pending_ttl(render: RenderSettings) -> timedelta:
+    return preview_max_wait(render) + timedelta(seconds=render.stage_timeout_seconds)
+
+
 def safety_factory(resources: Resources) -> "SafetyBinding":
     return SafetyBinding(resources)
 
@@ -87,6 +95,7 @@ def build_brand_service(
             logo_url_ttl=timedelta(seconds=settings.media.signed_url_ttl_seconds),
             image_uploads_enabled=image_uploads_enabled(settings),
             dictionary_target=dictionary_target(resources),
+            preview_states=RedisPreviewStates(resources.redis_store),
         )
     )
 
@@ -100,6 +109,7 @@ def build_preview_service(resources: Resources, brand: BrandResolver, enqueue: E
             clock=resources.clock,
             url_ttl=timedelta(seconds=resources.settings.media.signed_url_ttl_seconds),
             enqueue=enqueue,
+            pending_ttl=preview_pending_ttl(resources.settings.render),
         )
     )
 
@@ -112,6 +122,7 @@ def build_preview_renderer(resources: Resources, brand: BrandResolver) -> BrandP
             storage=resources.storage,
             clock=resources.clock,
             capture=still_capture_for(resources),
+            max_wait=preview_max_wait(resources.settings.render),
         )
     )
 

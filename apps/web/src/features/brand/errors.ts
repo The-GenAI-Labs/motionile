@@ -30,6 +30,8 @@ export const brandErrorMessages: Readonly<Record<string, string>> = {
   brand_preview_unavailable:
     "Turn on the logo intro or the end card and save, then render the preview.",
   brand_preview_not_found: "No preview has been rendered for this profile yet.",
+  brand_preview_pending:
+    "Another brand preview is still rendering. Wait for it to finish, then render this one.",
 };
 
 export const brandPreviewFailureMessages: Readonly<Record<string, string>> = {
@@ -38,6 +40,9 @@ export const brandPreviewFailureMessages: Readonly<Record<string, string>> = {
     "The preview could not be built from this profile. Check the intro and end card.",
   unsupported_composition: "The logo or a font could not be loaded for the preview. Try again.",
   network_violation: "The preview could not be rendered safely. Try again.",
+  validation_failed:
+    "The intro or end card did not pass the render checks, for example text that overflows or does not contrast enough. Adjust them and save, then render again.",
+  brand_preview_expired: "The preview waited too long for a free render slot. Try again.",
 };
 
 export const brandPreviewFailureMessage = (code: string | null): string =>

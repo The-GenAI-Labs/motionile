@@ -1,17 +1,14 @@
 import hashlib
 import struct
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Final, Protocol
 from uuid import UUID
 
 import structlog
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from pydantic.alias_generators import to_camel
 
 from motionile.core.clock import Clock
-from motionile.core.redis import RedisStore
 from motionile.core.storage.base import Storage
 from motionile.engine.ai.scenes.composer import ComposableScene, compose
 from motionile.engine.ai.scenes.style_tokens import DEFAULT_STYLE_TOKENS
@@ -21,13 +18,14 @@ from motionile.engine.render.media import BRAND_INTRO_SCENE_ID, BRAND_OUTRO_SCEN
 from motionile.engine.render.models import Aspect
 from motionile.modules.brand.exceptions import (
     BrandPreviewNotFoundError,
+    BrandPreviewPendingError,
     BrandPreviewUnavailableError,
     BrandProfileNotFoundError,
 )
+from motionile.modules.brand.preview_state import PendingPreview, PreviewState, PreviewStates, StoredStill
 from motionile.modules.brand.schemas import (
     BrandPreviewAspect,
     BrandPreviewScene,
-    BrandPreviewStatus,
     BrandPreviewStillView,
     BrandPreviewView,
 )
@@ -37,11 +35,11 @@ from motionile.modules.media import (
     FrameSample,
     StillCaptureError,
     StillRequest,
+    brand_preview_prefix,
     brand_preview_still_key,
 )
 
 PREVIEW_VERSION: Final = "brand-preview@1"
-PREVIEW_NAMESPACE: Final = "brand.preview"
 PREVIEW_TITLE: Final = "Brand preview"
 PREVIEW_ASPECTS: Final[tuple[Aspect, ...]] = (Aspect.LANDSCAPE, Aspect.PORTRAIT, Aspect.SQUARE)
 SAMPLE_PERCENT: Final = 75
@@ -52,7 +50,7 @@ SEED_MASK: Final = 0x7FFFFFFF
 SEED_HEX_DIGITS: Final = 8
 UUID_HEX_DIGITS: Final = 32
 FAILED_CODE: Final = "brand_preview_failed"
-PENDING_TTL: Final = timedelta(minutes=15)
+EXPIRED_CODE: Final = "brand_preview_expired"
 FINISHED_TTL: Final = timedelta(hours=24)
 SCENE_NAMES: Final[Mapping[str, BrandPreviewScene]] = {
     BRAND_INTRO_SCENE_ID: "intro",
@@ -60,73 +58,6 @@ SCENE_NAMES: Final[Mapping[str, BrandPreviewScene]] = {
 }
 
 logger = structlog.get_logger(__name__)
-
-
-class PreviewModel(BaseModel):
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        validate_by_name=True,
-        validate_by_alias=True,
-        serialize_by_alias=True,
-        extra="forbid",
-        frozen=True,
-    )
-
-
-class StoredStill(PreviewModel):
-    scene_id: str
-    aspect: BrandPreviewAspect
-    key: str
-    width: int = Field(ge=1)
-    height: int = Field(ge=1)
-
-
-class PreviewState(PreviewModel):
-    preview_id: UUID
-    status: BrandPreviewStatus
-    scene_ids: tuple[str, ...]
-    stills: tuple[StoredStill, ...] = ()
-    error_code: str | None = None
-    requested_at: datetime
-    finished_at: datetime | None = None
-
-    def finished(self, at: datetime, stills: Sequence[StoredStill]) -> "PreviewState":
-        return self.model_copy(update={"status": "ready", "stills": tuple(stills), "finished_at": at})
-
-    def failed(self, at: datetime, code: str) -> "PreviewState":
-        return self.model_copy(update={"status": "failed", "error_code": code, "finished_at": at})
-
-
-class PreviewStates(Protocol):
-    async def load(self, user_id: UUID, profile_id: UUID) -> PreviewState | None: ...
-
-    async def save(self, user_id: UUID, profile_id: UUID, state: PreviewState, ttl: timedelta) -> None: ...
-
-    async def delete(self, user_id: UUID, profile_id: UUID) -> None: ...
-
-
-class RedisPreviewStates:
-    def __init__(self, redis: RedisStore) -> None:
-        self._redis = redis
-
-    def _key(self, user_id: UUID, profile_id: UUID) -> str:
-        return self._redis.keys.key(PREVIEW_NAMESPACE, str(user_id), str(profile_id))
-
-    async def load(self, user_id: UUID, profile_id: UUID) -> PreviewState | None:
-        raw = await self._redis.get(self._key(user_id, profile_id))
-        if raw is None:
-            return None
-        try:
-            return PreviewState.model_validate_json(raw)
-        except ValidationError:
-            logger.warning("brand.preview_state_unreadable", profile_id=str(profile_id))
-            return None
-
-    async def save(self, user_id: UUID, profile_id: UUID, state: PreviewState, ttl: timedelta) -> None:
-        await self._redis.set(self._key(user_id, profile_id), state.model_dump_json(by_alias=True), ttl=ttl)
-
-    async def delete(self, user_id: UUID, profile_id: UUID) -> None:
-        await self._redis.delete(self._key(user_id, profile_id))
 
 
 class BrandResolver(Protocol):
@@ -224,7 +155,7 @@ class PreviewDeps:
     clock: Clock
     url_ttl: timedelta
     enqueue: EnqueuePreview
-    pending_ttl: timedelta = PENDING_TTL
+    pending_ttl: timedelta
     finished_ttl: timedelta = FINISHED_TTL
 
 
@@ -235,24 +166,38 @@ async def resolved_tokens(brand: BrandResolver, user_id: UUID, profile_id: UUID)
     return resolved
 
 
+async def surviving_brand(brand: BrandResolver, user_id: UUID, profile_id: UUID) -> ResolvedBrand | None:
+    try:
+        return await resolved_tokens(brand, user_id, profile_id)
+    except BrandProfileNotFoundError:
+        return None
+
+
 class BrandPreviewService:
     def __init__(self, deps: PreviewDeps) -> None:
         self._deps = deps
 
     async def request(self, user_id: UUID, profile_id: UUID) -> BrandPreviewView:
-        resolved = await resolved_tokens(self._deps.brand, user_id, profile_id)
+        deps = self._deps
+        resolved = await resolved_tokens(deps.brand, user_id, profile_id)
         scene_ids = preview_scene_ids(resolved.tokens)
         if not scene_ids:
             raise BrandPreviewUnavailableError
         preview_id = preview_id_for(user_id, profile_id, resolved.tokens)
-        state = await self._deps.states.load(user_id, profile_id)
+        state = await deps.states.load(user_id, profile_id)
         if state is not None and state.preview_id == preview_id and state.status != "failed":
             return await self._view(profile_id, state, preview_id)
-        fresh = PreviewState(
-            preview_id=preview_id, status="pending", scene_ids=scene_ids, requested_at=self._deps.clock.now()
-        )
-        await self._deps.states.save(user_id, profile_id, fresh, self._deps.pending_ttl)
-        await self._deps.enqueue(user_id, profile_id, preview_id)
+        pending = PendingPreview(profile_id=profile_id, preview_id=preview_id)
+        if not await deps.states.claim(user_id, pending, deps.pending_ttl):
+            raise BrandPreviewPendingError
+        now = deps.clock.now()
+        fresh = PreviewState(preview_id=preview_id, status="pending", scene_ids=scene_ids, requested_at=now)
+        await deps.states.save(user_id, profile_id, fresh, deps.pending_ttl)
+        try:
+            await deps.enqueue(user_id, profile_id, preview_id)
+        except BaseException:
+            await deps.states.delete(user_id, profile_id)
+            raise
         logger.info("brand.preview_requested", profile_id=str(profile_id), preview_id=str(preview_id))
         return await self._view(profile_id, fresh, preview_id)
 
@@ -298,6 +243,7 @@ class RendererDeps:
     storage: Storage
     clock: Clock
     capture: StillCapture
+    max_wait: timedelta
     finished_ttl: timedelta = FINISHED_TTL
 
 
@@ -306,14 +252,24 @@ class BrandPreviewRenderer:
         self._deps = deps
 
     async def render(self, user_id: UUID, profile_id: UUID, preview_id: UUID) -> PreviewState | None:
-        deps = self._deps
-        state = await deps.states.load(user_id, profile_id)
-        if state is None or state.preview_id != preview_id or state.status != "pending":
-            logger.info("brand.preview_superseded", preview_id=str(preview_id))
-            return None
+        states = self._deps.states
         try:
-            resolved = await resolved_tokens(deps.brand, user_id, profile_id)
-        except BrandProfileNotFoundError:
+            state = await states.load(user_id, profile_id)
+            if state is None or state.preview_id != preview_id or state.status != "pending":
+                logger.info("brand.preview_superseded", preview_id=str(preview_id))
+                return None
+            return await self._run(user_id, profile_id, state)
+        finally:
+            await states.release(user_id, preview_id)
+
+    async def _run(self, user_id: UUID, profile_id: UUID, state: PreviewState) -> PreviewState | None:
+        deps = self._deps
+        preview_id = state.preview_id
+        if deps.clock.now() - state.requested_at > deps.max_wait:
+            logger.info("brand.preview_expired", preview_id=str(preview_id))
+            return await self._save(user_id, profile_id, state.failed(deps.clock.now(), EXPIRED_CODE))
+        resolved = await surviving_brand(deps.brand, user_id, profile_id)
+        if resolved is None:
             await deps.states.delete(user_id, profile_id)
             return None
         tokens = resolved.tokens
@@ -328,8 +284,16 @@ class BrandPreviewRenderer:
         except Exception:
             await self._save(user_id, profile_id, state.failed(deps.clock.now(), FAILED_CODE))
             raise
+        if await surviving_brand(deps.brand, user_id, profile_id) is None:
+            await self._discard(user_id, profile_id, preview_id)
+            return None
         logger.info("brand.preview_ready", preview_id=str(preview_id), stills=len(stills))
         return await self._save(user_id, profile_id, state.finished(deps.clock.now(), stills))
+
+    async def _discard(self, user_id: UUID, profile_id: UUID, preview_id: UUID) -> None:
+        await self._deps.storage.delete_prefix(brand_preview_prefix(user_id, profile_id))
+        await self._deps.states.delete(user_id, profile_id)
+        logger.info("brand.preview_discarded", preview_id=str(preview_id))
 
     async def _save(self, user_id: UUID, profile_id: UUID, state: PreviewState) -> PreviewState:
         await self._deps.states.save(user_id, profile_id, state, self._deps.finished_ttl)

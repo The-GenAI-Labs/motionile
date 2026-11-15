@@ -90,3 +90,8 @@ class BrandPreviewUnavailableError(ConflictError):
 class BrandPreviewNotFoundError(NotFoundError):
     default_code = "brand_preview_not_found"
     title = "No preview has been requested for this brand profile"
+
+
+class BrandPreviewPendingError(ConflictError):
+    default_code = "brand_preview_pending"
+    title = "Another brand preview is still rendering"

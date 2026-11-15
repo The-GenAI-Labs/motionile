@@ -33,6 +33,7 @@ from motionile.modules.media.render_options import RenderBrand, RenderChoices
 INVALID_COMPOSITION_CODE: Final = "invalid_composition"
 UNSUPPORTED_COMPOSITION_CODE: Final = "unsupported_composition"
 TIMEOUT_CODE: Final = "timeout"
+VALIDATION_FAILED_CODE: Final = "validation_failed"
 
 logger = structlog.get_logger(__name__)
 
@@ -109,6 +110,10 @@ class StillCaptureService:
         frames: list[CapturedFrame] = []
         samples: Sequence[FrameSample] = request.samples
         async with self._stage(request) as media, self._open_browser() as browser:
+            report = await browser.validate(html, request.narration, request.aspects, request.seed, media)
+            if report.errors:
+                codes = ", ".join(sorted({issue.code for issue in report.errors}))
+                raise StillCaptureError(VALIDATION_FAILED_CODE, f"The composition failed validation: {codes}")
             for aspect in request.aspects:
                 frames.extend(await browser.capture(html, request.narration, aspect, request.seed, samples, media))
         logger.info("media.stills_captured", stills=len(frames), aspects=len(request.aspects))

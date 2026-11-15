@@ -193,7 +193,6 @@ class Rejected:
 class Viewed:
     shown: list[tuple[StockHit, bytes]] = field(default_factory=list[tuple[StockHit, bytes]])
     unseen: list[StockHit] = field(default_factory=list[StockHit])
-    blocked: list[StockHit] = field(default_factory=list[StockHit])
 
 
 @dataclass(frozen=True, slots=True)
@@ -509,7 +508,7 @@ class MediaResolver:
         viewed = await self._view(attempt, pool)
         order = await self._rank_order(attempt, [thumbnail for _, thumbnail in viewed.shown])
         shown = [viewed.shown[index][0] for index in order]
-        return [*shown, *viewed.unseen, *viewed.blocked, *hits[len(pool) :]]
+        return [*shown, *viewed.unseen, *hits[len(pool) :]]
 
     async def _view(self, attempt: Attempt, pool: Sequence[StockHit]) -> Viewed:
         viewed = Viewed()
@@ -522,8 +521,6 @@ class MediaResolver:
             rejected = await self._moderate(attempt, data, media_type, SubjectType.IMAGE_STOCK, own_generator=False)
             if rejected is None:
                 viewed.shown.append((hit, data))
-            else:
-                viewed.blocked.append(hit)
         return viewed
 
     async def _thumbnail(self, hit: StockHit) -> tuple[bytes, str] | None:

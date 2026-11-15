@@ -10,8 +10,9 @@ usage() {
 Usage: render-env.sh
 
 Reads /motionile/<environment>/* from SSM Parameter Store with decryption and writes
-$ENV_FILE atomically with mode 600. Fails when a parameter marked required in
-$PARAMETER_CATALOG is missing. Parameter values are never printed.
+$ENV_FILE atomically with mode 600. The migration-only parameters ($MIGRATION_ONLY_PARAMETERS)
+go to $MIGRATION_ENV_FILE instead, which only the migrate service reads. Fails when a
+parameter marked required in $PARAMETER_CATALOG is missing. Parameter values are never printed.
 USAGE
 }
 
@@ -37,7 +38,9 @@ parameters_json=$(aws ssm get-parameters-by-path \
 
 umask 077
 temporary_file=$(mktemp "${ENV_FILE}.XXXXXX")
-trap 'rm -f "$temporary_file"' EXIT
+migration_file=$(mktemp "${MIGRATION_ENV_FILE}.XXXXXX")
+trap 'rm -f "$temporary_file" "$migration_file"' EXIT
+read -r -a migration_only <<<"$MIGRATION_ONLY_PARAMETERS"
 
 declare -A present=()
 while IFS= read -r -d '' name && IFS= read -r -d '' value; do
@@ -48,7 +51,11 @@ while IFS= read -r -d '' name && IFS= read -r -d '' value; do
   fi
   [[ "$value" != *"'"* ]] || die "the value of $name contains a single quote, which the env file cannot represent"
   [[ "$value" != *$'\n'* ]] || die "the value of $name contains a newline; store multi-line values base64-encoded"
-  printf "%s='%s'\n" "$name" "$value" >>"$temporary_file"
+  target_file="$temporary_file"
+  if [[ " ${migration_only[*]} " =~ \ ${name}\  ]]; then
+    target_file="$migration_file"
+  fi
+  printf "%s='%s'\n" "$name" "$value" >>"$target_file"
   present["$name"]=1
 done < <(jq -j '.Parameters[] | (.Name | split("/") | last), "\u0000", .Value, "\u0000"' <<<"$parameters_json")
 
@@ -60,7 +67,8 @@ if ((${#missing[@]} > 0)); then
   die "missing required parameters under $parameter_path: ${missing[*]}"
 fi
 
-chmod 600 "$temporary_file"
+chmod 600 "$temporary_file" "$migration_file"
+mv -f "$migration_file" "$MIGRATION_ENV_FILE"
 mv -f "$temporary_file" "$ENV_FILE"
 trap - EXIT
-log "wrote ${#present[@]} parameters to $ENV_FILE"
+log "wrote ${#present[@]} parameters to $ENV_FILE and $MIGRATION_ENV_FILE"

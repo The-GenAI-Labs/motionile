@@ -16,7 +16,7 @@ Placeholders:
 
 | Secret                                                                               | Where it lives                                                                                   | Rotate every | Downtime                                       |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ------------ | ---------------------------------------------- |
-| Neon `motionile` role password                                                       | SSM `DATABASE_URL`, `DATABASE_DIRECT_URL`                                                        | 180 days     | Minutes, between reset and redeploy            |
+| Neon `motionile_app` runtime and `motionile` owner role passwords                    | SSM `DATABASE_URL`, `DATABASE_DIRECT_URL` (runtime), `DATABASE_MIGRATION_URL` (owner)            | 180 days     | Minutes, between reset and redeploy            |
 | `REDIS_PASSWORD`                                                                     | SSM                                                                                              | 365 days     | Seconds, while containers are recreated        |
 | JWT signing key (from Phase 4)                                                       | SSM, parameter added to `deploy/parameters.csv` in Phase 4                                       | 180 days     | None with the overlap procedure                |
 | `ENCRYPTION_KEYS`                                                                    | SSM                                                                                              | 365 days     | None                                           |
@@ -84,11 +84,11 @@ Resetting the password invalidates the old one immediately, so new connections f
 1. Prepare the rotation file template with the hosts you already use (see [neon-setup.md](neon-setup.md#5-build-the-two-connection-strings)):
 
    ```text
-   DATABASE_URL=postgresql://motionile:<NEW_PASSWORD>@<ENDPOINT_ID>-pooler.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
-   DATABASE_DIRECT_URL=postgresql://motionile:<NEW_PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
+   DATABASE_URL=postgresql://motionile_app:<NEW_PASSWORD>@<ENDPOINT_ID>-pooler.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
+   DATABASE_DIRECT_URL=postgresql://motionile_app:<NEW_PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
    ```
 
-2. In the Neon Console select project `motionile-<ENV>`, branch `<ENV>`, open **Postgres database → Roles**, open the menu of `motionile`, choose **Reset password**, click **Reset**. Copy the new password.
+2. The runtime role `motionile_app` is created by SQL, not in the console ([database-roles.md](database-roles.md#2-rotate-a-password)): in the Neon SQL Editor, signed in as `motionile`, run `ALTER ROLE motionile_app WITH PASSWORD '<NEW_PASSWORD>';`. The owner `motionile` is rotated separately in the console (**Postgres database → Roles → motionile → Reset password**) and goes only into `DATABASE_MIGRATION_URL`, which needs no restart.
 
    Expected result: a modal with the new password. Running requests keep their open connections; new connections fail with `password authentication failed`.
 

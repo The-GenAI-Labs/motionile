@@ -62,6 +62,9 @@ case "$*" in
     echo "unexpected output line"
     [[ -n "${FAIL_COPY:-}" ]] && exit 1
     ;;
+  *"motionile.scripts.database_roles apply"*)
+    [[ -n "${FAIL_DATABASE_ROLES:-}" ]] && exit 1
+    ;;
   *"motionile.scripts.seed_skills"*)
     [[ -n "${FAIL_SEED_SKILLS:-}" ]] && exit 1
     ;;
@@ -142,6 +145,7 @@ def required_values() -> dict[str, str]:
     values["IMAGE_REPOSITORY_WORKER"] = f"{REGISTRY}/staging/motionile-worker"
     values["ECR_REGISTRY"] = REGISTRY
     values["DATABASE_URL"] = "postgresql://app:p=ss word@db.example/motionile?sslmode=require"
+    values["DATABASE_MIGRATION_URL"] = "postgresql://owner:owner-secret@db.example/motionile?sslmode=require"
     values["ENCRYPTION_KEYS"] = '{"1":"a2V5"}'
     return values
 
@@ -190,6 +194,34 @@ def test_render_env_writes_only_catalog_parameters_with_mode_600(server: Server)
     assert 'ENCRYPTION_KEYS=\'{"1":"a2V5"}\'' in content
     assert "UNLISTED" not in content
     assert "p=ss word" not in result.stdout + result.stderr
+
+
+def test_render_env_keeps_the_owner_database_url_out_of_the_runtime_env_file(server: Server) -> None:
+    result = server.run("render-env.sh")
+
+    runtime = (server.root / ".env").read_text(encoding="utf-8")
+    migration_file = server.root / ".env.migrate"
+    migration = migration_file.read_text(encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert "DATABASE_MIGRATION_URL" not in runtime
+    assert "owner-secret" not in runtime
+    assert (
+        migration == "DATABASE_MIGRATION_URL='postgresql://owner:owner-secret@db.example/motionile?sslmode=require'\n"
+    )
+    assert stat.S_IMODE(migration_file.stat().st_mode) == 0o600
+    assert "owner-secret" not in result.stdout + result.stderr
+
+
+def test_render_env_requires_the_owner_database_url(server: Server) -> None:
+    values = required_values()
+    del values["DATABASE_MIGRATION_URL"]
+    server.set_parameters(values)
+
+    result = server.run("render-env.sh")
+
+    assert result.returncode == 1
+    assert "DATABASE_MIGRATION_URL" in result.stderr
+    assert not (server.root / ".env.migrate").exists()
 
 
 def test_render_env_names_missing_required_parameters_and_keeps_old_file(server: Server) -> None:
@@ -246,6 +278,28 @@ def test_deploy_syncs_system_skills_between_migrations_and_startup(server: Serve
     up_index = next(index for index, call in enumerate(calls) if "up --detach --remove-orphans --wait" in call)
     assert result.returncode == 0, result.stdout + result.stderr
     assert migrate_index < skills_index < up_index
+
+
+def test_deploy_grants_the_runtime_database_role_after_migrations_and_before_any_seed(server: Server) -> None:
+    result = server.run("deploy.sh", "abc123")
+
+    calls = server.log
+    migrate_index = next(index for index, call in enumerate(calls) if call.endswith("run --rm --no-deps migrate"))
+    roles_index = next(index for index, call in enumerate(calls) if "motionile.scripts.database_roles apply" in call)
+    prompts_index = next(index for index, call in enumerate(calls) if "motionile.scripts.seed_prompts" in call)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert migrate_index < roles_index < prompts_index
+
+
+def test_failed_database_role_grants_roll_back_and_fail(server: Server) -> None:
+    assert server.run("deploy.sh", "good").returncode == 0
+
+    result = server.run("deploy.sh", "next", extra_env={"FAIL_DATABASE_ROLES": "1"})
+
+    assert result.returncode == 1
+    assert "failed while granting the runtime database role" in result.stdout
+    assert (server.root / "state" / "current-tag").read_text(encoding="utf-8").strip() == "good"
+    assert not [call for call in server.log if "seed_prompts" in call and "next" in call]
 
 
 def test_deploy_syncs_platform_specifications_after_skills_and_before_startup(server: Server) -> None:
@@ -488,10 +542,21 @@ def test_the_production_compose_file_hands_the_parameter_file_only_to_service_co
     production = yaml.safe_load((DEPLOY_DIR / "compose.prod.yml").read_text(encoding="utf-8"))
     services = production["services"]
 
-    for name in ("api", "mcp", "worker-default", "worker-generation", "migrate"):
+    for name in ("api", "mcp", "worker-default", "worker-generation"):
         assert services[name]["env_file"] == [{"path": "../.env", "required": True}], name
+        assert services[name]["environment"].get("APP_ROLE") is None, name
+    assert services["migrate"]["env_file"] == [
+        {"path": "../.env", "required": True},
+        {"path": "../.env.migrate", "required": True},
+    ]
+    assert services["migrate"]["environment"]["APP_ROLE"] == "migrator"
     for name in ("worker-render", "proxy", "redis", "clamav"):
         assert "env_file" not in services[name], name
+
+
+def test_only_the_migrate_service_can_see_the_owner_database_url() -> None:
+    for file_name in ("compose.yml", "compose.prod.yml", "compose.dev.yml"):
+        assert "DATABASE_MIGRATION_URL" not in (DEPLOY_DIR / file_name).read_text(encoding="utf-8"), file_name
 
 
 def test_every_container_stops_within_its_grace_period() -> None:

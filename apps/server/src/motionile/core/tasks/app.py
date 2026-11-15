@@ -43,7 +43,7 @@ def registered_task_app() -> App:
 
 def create_task_app(settings: Settings) -> App:
     app = registered_task_app()
-    connector = PsycopgConnector(conninfo=settings.database.libpq_migration_url)
+    connector = PsycopgConnector(conninfo=settings.database.libpq_direct_url)
     app.connector = connector
     app.job_manager.connector = connector
     return app
@@ -52,7 +52,7 @@ def create_task_app(settings: Settings) -> App:
 @asynccontextmanager
 async def open_for_deferring(app: App, settings: Settings) -> AsyncGenerator[App]:
     pool = AsyncConnectionPool(
-        settings.database.libpq_migration_url,
+        settings.database.libpq_direct_url,
         open=False,
         min_size=1,
         max_size=4,

@@ -44,7 +44,7 @@ Verify: **Project** panel on the **Overview** page shows **Region** `AWS Asia Pa
 2. Under **Postgres database → Databases** click **New database**, enter `motionile`, choose owner `motionile`, click **Create**.
 3. Optional: delete the default `neondb` database so nothing connects to it by mistake.
 
-Expected result: role `motionile` and database `motionile` exist on the root branch.
+Expected result: role `motionile` and database `motionile` exist on the root branch. `motionile` is the owner, used only by migrations (`DATABASE_MIGRATION_URL`); the application connects as the DML-only role `motionile_app`, which is created with SQL, never in the console, as described in [database-roles.md](database-roles.md#1-first-setup-before-the-first-deployment-of-phase-19).
 
 ### 3. Set the history window and compute
 

@@ -24,8 +24,9 @@ Usage: deploy.sh <image-tag> [release-version]
 Deploys motionile-api and motionile-worker images tagged <image-tag> and
 exposes <release-version> (default sha-<first 12 characters of the tag>) as
 RELEASE_VERSION:
-renders $ENV_FILE from SSM, pulls the images, runs migrations against
-DATABASE_DIRECT_URL, waits up to ${SCANNER_WAIT_TIMEOUT_SECONDS}s for the ClamAV scanner to load its
+renders $ENV_FILE from SSM, pulls the images, runs migrations as the owner role of
+DATABASE_MIGRATION_URL, grants the DML-only runtime role its privileges and checks that it owns
+nothing, waits up to ${SCANNER_WAIT_TIMEOUT_SECONDS}s for the ClamAV scanner to load its
 signatures, starts every service (worker-render scaled to 0 while RENDER_ON_ECS is
 true, because ECS runs it), waits for health checks and for /health/ready to
 confirm Postgres and Redis are reachable.
@@ -151,6 +152,13 @@ main() {
     log "migrations failed"
     roll_back "$tag" "$previous_tag" "$previous_release"
     die "deployment of $tag failed during migrations"
+  fi
+
+  log "granting the runtime database role its privileges"
+  if ! compose run --rm --no-deps migrate python -m motionile.scripts.database_roles apply; then
+    log "database role grants failed"
+    roll_back "$tag" "$previous_tag" "$previous_release"
+    die "deployment of $tag failed while granting the runtime database role"
   fi
 
   log "syncing system prompts"

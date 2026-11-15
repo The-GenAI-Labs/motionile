@@ -67,6 +67,12 @@ x-parameters: &parameters
   - path: ../.env
     required: true
 
+x-migration-parameters: &migration-parameters
+  - path: ../.env
+    required: true
+  - path: ../.env.migrate
+    required: true
+
 x-logging: &logging
   driver: awslogs
   options:
@@ -129,8 +135,10 @@ services:
 
   migrate:
     image: ${MOTIONILE_API_IMAGE:?set MOTIONILE_API_IMAGE}
-    env_file: *parameters
-    environment: *required-environment
+    env_file: *migration-parameters
+    environment:
+      <<: *required-environment
+      APP_ROLE: migrator
     logging: *logging
 
   clamav:

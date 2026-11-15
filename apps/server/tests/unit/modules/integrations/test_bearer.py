@@ -17,7 +17,7 @@ def harness() -> Harness:
 
 async def new_key(harness: Harness, **fields: object) -> str:
     body = ApiKeyCreateRequest.model_validate({"name": "scripts", "scopes": ["videos:read"], **fields})
-    return (await harness.service.create_api_key(USER, body)).key
+    return (await harness.create_api_key(USER, body)).key
 
 
 async def test_access_tokens_authenticate_with_the_grant_principal(harness: Harness) -> None:

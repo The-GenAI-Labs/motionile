@@ -3,11 +3,14 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.dependencies import CursorCodecDep, ResourcesDep
 from motionile.core.errors import ConflictError, NotFoundError, RateLimitedError, UnauthorizedError, problem_responses
 from motionile.core.pagination import Cursor, build_page
 from motionile.core.ratelimit.limiter import rate_limit
+from motionile.core.resources import Resources
+from motionile.core.security.reauthentication import RecentAuthentications
 from motionile.modules.access import AccessService, UsersManageDep, UsersReadDep, UsersRolesAssignDep
 from motionile.modules.audit import ActorType, AuditEvent, context_from_request, recent_for_user, record
 from motionile.modules.auth import (
@@ -61,6 +64,11 @@ users_admin_router = APIRouter(
     dependencies=[Depends(enforce_csrf), Depends(rate_limit("api.default"))],
     responses=problem_responses(401, 403, 404, 409, 422),
 )
+
+
+def access_service(session: AsyncSession, resources: Resources) -> AccessService:
+    recent = RecentAuthentications(resources.redis_store, resources.clock)
+    return AccessService(session, resources.redis_store, recent)
 
 
 def user_id(principal: CurrentPrincipalDep) -> UUID:
@@ -122,7 +130,7 @@ async def add_contact(
 ) -> ContactChallengeResponse:
     async with resources.database.transaction() as session:
         return await UsersService(session, resources, context_from_request(request)).request_contact(
-            user_id(principal), body.identifier
+            user_id(principal), body.identifier, family_id=principal.session_id
         )
 
 
@@ -149,7 +157,7 @@ async def set_primary_contact(
 ) -> UserContactResponse:
     async with resources.database.transaction() as session:
         return await UsersService(session, resources, context_from_request(request)).set_primary_contact(
-            user_id(principal), contact_id
+            user_id(principal), contact_id, family_id=principal.session_id
         )
 
 
@@ -161,7 +169,7 @@ async def remove_contact(
 ) -> None:
     async with resources.database.transaction() as session:
         await UsersService(session, resources, context_from_request(request)).remove_contact(
-            user_id(principal), contact_id
+            user_id(principal), contact_id, family_id=principal.session_id
         )
 
 
@@ -510,7 +518,7 @@ async def assign_user_role(
     principal: UsersRolesAssignDep,
 ) -> None:
     async with resources.database.transaction() as session:
-        await AccessService(session, resources.redis_store).assign(principal, target_id, body.role_id)
+        await access_service(session, resources).assign(principal, target_id, body.role_id)
         await record(
             session,
             AuditEvent(
@@ -535,7 +543,7 @@ async def remove_user_role(
     target_id: UUID, role_id: UUID, request: Request, resources: ResourcesDep, principal: UsersRolesAssignDep
 ) -> None:
     async with resources.database.transaction() as session:
-        await AccessService(session, resources.redis_store).remove(principal, target_id, role_id)
+        await access_service(session, resources).remove(principal, target_id, role_id)
         await record(
             session,
             AuditEvent(

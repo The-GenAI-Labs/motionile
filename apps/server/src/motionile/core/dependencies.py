@@ -11,6 +11,7 @@ from motionile.core.redis import RedisStore
 from motionile.core.resources import Resources
 from motionile.core.security.encryption import KeyRing
 from motionile.core.security.rbac import Principal, principal_of
+from motionile.core.security.reauthentication import RecentAuthentications
 from motionile.core.storage.base import Storage
 
 
@@ -57,6 +58,10 @@ def get_event_bus(resources: ResourcesDep) -> EventBus:
     return resources.events
 
 
+def get_recent_authentications(resources: ResourcesDep) -> RecentAuthentications:
+    return RecentAuthentications(resources.redis_store, resources.clock)
+
+
 def get_principal(request: Request) -> Principal | None:
     return principal_of(request)
 
@@ -70,3 +75,4 @@ CursorCodecDep = Annotated[CursorCodec, Depends(get_cursor_codec)]
 KeyRingDep = Annotated[KeyRing, Depends(get_key_ring)]
 EventBusDep = Annotated[EventBus, Depends(get_event_bus)]
 PrincipalDep = Annotated[Principal | None, Depends(get_principal)]
+RecentAuthenticationsDep = Annotated[RecentAuthentications, Depends(get_recent_authentications)]

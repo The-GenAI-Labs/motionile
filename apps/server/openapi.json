@@ -17746,6 +17746,147 @@
         "title": "ReasonView",
         "type": "object"
       },
+      "ReauthenticateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "minLength": 6,
+                "pattern": "^[0-9A-Za-z -]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A six-digit authenticator or emailed code, or a recovery code such as abcd-efgh-jk",
+            "title": "Code"
+          },
+          "method": {
+            "description": "With two-step verification on, totp with an authenticator code or recovery with a recovery code; otherwise password with the current password or otp with the code sent by POST /v1/auth/reauthentication/code",
+            "enum": [
+              "password",
+              "totp",
+              "recovery",
+              "otp"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          }
+        },
+        "required": [
+          "method"
+        ],
+        "title": "ReauthenticateRequest",
+        "type": "object"
+      },
+      "ReauthenticationResponse": {
+        "properties": {
+          "authenticatedAt": {
+            "format": "date-time",
+            "title": "Authenticatedat",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "title": "Expiresat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authenticatedAt",
+          "expiresAt"
+        ],
+        "title": "ReauthenticationResponse",
+        "type": "object"
+      },
+      "ReauthenticationStatusResponse": {
+        "properties": {
+          "authenticatedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When this session last confirmed it is the user",
+            "title": "Authenticatedat"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until when that confirmation allows sensitive changes",
+            "title": "Expiresat"
+          },
+          "maxAgeSeconds": {
+            "description": "How long a confirmation lasts",
+            "title": "Maxageseconds",
+            "type": "integer"
+          },
+          "methods": {
+            "description": "The ways this user can confirm it is them",
+            "items": {
+              "enum": [
+                "password",
+                "totp",
+                "recovery",
+                "otp"
+              ],
+              "type": "string"
+            },
+            "title": "Methods",
+            "type": "array"
+          },
+          "otpDestination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Masked primary contact that receives the otp code",
+            "title": "Otpdestination"
+          }
+        },
+        "required": [
+          "methods",
+          "otpDestination",
+          "authenticatedAt",
+          "expiresAt",
+          "maxAgeSeconds"
+        ],
+        "title": "ReauthenticationStatusResponse",
+        "type": "object"
+      },
       "RecentCommentView": {
         "properties": {
           "comment": {
@@ -44387,7 +44528,8 @@
           "403": [
             "csrf_failed",
             "origin_forbidden",
-            "origin_not_allowed"
+            "origin_not_allowed",
+            "reauthentication_required"
           ],
           "422": [
             "invalid_identifier",
@@ -44774,7 +44916,8 @@
           "403": [
             "csrf_failed",
             "origin_forbidden",
-            "origin_not_allowed"
+            "origin_not_allowed",
+            "reauthentication_required"
           ],
           "409": [
             "mfa_not_enrolled",
@@ -44920,7 +45063,8 @@
           "403": [
             "csrf_failed",
             "origin_forbidden",
-            "origin_not_allowed"
+            "origin_not_allowed",
+            "reauthentication_required"
           ],
           "409": [
             "mfa_not_enrolled"
@@ -45065,7 +45209,8 @@
           "403": [
             "csrf_failed",
             "origin_forbidden",
-            "origin_not_allowed"
+            "origin_not_allowed",
+            "reauthentication_required"
           ],
           "409": [
             "mfa_already_enrolled",
@@ -45200,7 +45345,8 @@
           "403": [
             "csrf_failed",
             "origin_forbidden",
-            "origin_not_allowed"
+            "origin_not_allowed",
+            "reauthentication_required"
           ],
           "409": [
             "mfa_already_enrolled"
@@ -45486,7 +45632,8 @@
           "403": [
             "csrf_failed",
             "origin_forbidden",
-            "origin_not_allowed"
+            "origin_not_allowed",
+            "reauthentication_required"
           ],
           "409": [
             "last_sign_in_method"
@@ -45987,7 +46134,8 @@
           "403": [
             "csrf_failed",
             "origin_forbidden",
-            "origin_not_allowed"
+            "origin_not_allowed",
+            "reauthentication_required"
           ],
           "422": [
             "invalid_identifier",
@@ -46141,7 +46289,8 @@
           "403": [
             "csrf_failed",
             "origin_forbidden",
-            "origin_not_allowed"
+            "origin_not_allowed",
+            "reauthentication_required"
           ],
           "422": [
             "invalid_identifier",
@@ -47264,6 +47413,416 @@
         "x-required-cookie": "__Secure-mo_at"
       }
     },
+    "/v1/auth/reauthentication": {
+      "get": {
+        "operationId": "auth_reauthentication_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthenticationStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Read how and until when this session can make sensitive changes",
+        "tags": [
+          "auth"
+        ],
+        "x-csrf-protection": "none",
+        "x-error-codes": {
+          "401": [
+            "token_expired",
+            "unauthenticated"
+          ],
+          "422": [
+            "invalid_identifier",
+            "validation_failed"
+          ],
+          "429": [
+            "otp_cooldown",
+            "rate_limited"
+          ],
+          "503": [
+            "service_unavailable"
+          ]
+        },
+        "x-rate-limit-policy": "api.default",
+        "x-required-cookie": "__Secure-mo_at"
+      },
+      "post": {
+        "operationId": "auth_reauthenticate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReauthenticateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthenticationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "VerificationTicket": []
+          }
+        ],
+        "summary": "Confirm it is you with the second factor, or with a password or a code when it is off",
+        "tags": [
+          "auth"
+        ],
+        "x-csrf-protection": "session",
+        "x-error-codes": {
+          "401": [
+            "invalid_challenge",
+            "invalid_credentials",
+            "invalid_mfa_code",
+            "token_expired",
+            "unauthenticated"
+          ],
+          "403": [
+            "csrf_failed",
+            "origin_forbidden",
+            "origin_not_allowed",
+            "reauthentication_factor_required"
+          ],
+          "409": [
+            "mfa_not_enrolled"
+          ],
+          "422": [
+            "invalid_identifier",
+            "validation_failed"
+          ],
+          "429": [
+            "otp_cooldown",
+            "rate_limited"
+          ],
+          "503": [
+            "service_unavailable"
+          ]
+        },
+        "x-rate-limit-policy": "auth.reauthenticate",
+        "x-required-cookie": "__Secure-mo_at"
+      }
+    },
+    "/v1/auth/reauthentication/code": {
+      "post": {
+        "operationId": "auth_request_reauthentication_code",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Send a code to the primary contact to confirm it is you",
+        "tags": [
+          "auth"
+        ],
+        "x-csrf-protection": "session",
+        "x-error-codes": {
+          "401": [
+            "token_expired",
+            "unauthenticated"
+          ],
+          "403": [
+            "csrf_failed",
+            "origin_forbidden",
+            "origin_not_allowed",
+            "reauthentication_factor_required"
+          ],
+          "409": [
+            "verified_contact_required"
+          ],
+          "422": [
+            "invalid_identifier",
+            "validation_failed"
+          ],
+          "429": [
+            "otp_cooldown",
+            "rate_limited"
+          ],
+          "503": [
+            "service_unavailable"
+          ]
+        },
+        "x-rate-limit-policy": "auth.otp.send",
+        "x-required-cookie": "__Secure-mo_at"
+      }
+    },
     "/v1/auth/refresh": {
       "post": {
         "operationId": "auth_refresh",
@@ -47809,7 +48368,8 @@
           "403": [
             "csrf_failed",
             "origin_forbidden",
-            "origin_not_allowed"
+            "origin_not_allowed",
+            "reauthentication_required"
           ],
           "404": [
             "not_found"

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
@@ -35,6 +36,16 @@ def get_current_user_id(principal: CurrentPrincipalDep) -> UUID:
     return principal.user_id
 
 
+@dataclass(frozen=True, slots=True)
+class SessionOwner:
+    user_id: UUID
+    family_id: UUID | None
+
+
+def get_session_owner(principal: CurrentPrincipalDep) -> SessionOwner:
+    return SessionOwner(user_id=get_current_user_id(principal), family_id=principal.session_id)
+
+
 def get_admin_id(principal: IntegrationsManageDep) -> UUID:
     if principal.user_id is None:
         raise UnauthorizedError(code="unauthenticated")
@@ -45,4 +56,5 @@ IntegrationsServiceDep = Annotated[IntegrationsService, Depends(get_integrations
 AuthorizationServerDep = Annotated[AuthorizationServer, Depends(get_authorization_server)]
 IntegrationsAdminServiceDep = Annotated[IntegrationsAdminService, Depends(get_admin_service)]
 IntegrationsUserIdDep = Annotated[UUID, Depends(get_current_user_id)]
+IntegrationsSessionDep = Annotated[SessionOwner, Depends(get_session_owner)]
 IntegrationsAdminIdDep = Annotated[UUID, Depends(get_admin_id)]

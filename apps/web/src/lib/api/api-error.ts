@@ -127,21 +127,16 @@ const STANDARD_PROBLEM_MEMBERS = new Set([
   "challenge",
 ]);
 
-const readExtensions = (body: unknown): Record<string, string | number | boolean> => {
-  const extensions: Record<string, string | number | boolean> = {};
-  if (typeof body !== "object" || body === null) {
-    return extensions;
-  }
-  for (const [key, value] of Object.entries(body)) {
-    if (
-      !STANDARD_PROBLEM_MEMBERS.has(key) &&
-      (typeof value === "string" || typeof value === "number" || typeof value === "boolean")
-    ) {
-      extensions[key] = value;
-    }
-  }
-  return extensions;
-};
+type ExtensionValue = string | number | boolean;
+
+const isExtension = (entry: [string, unknown]): entry is [string, ExtensionValue] =>
+  !STANDARD_PROBLEM_MEMBERS.has(entry[0]) &&
+  (typeof entry[1] === "string" || typeof entry[1] === "number" || typeof entry[1] === "boolean");
+
+const readExtensions = (body: unknown): Record<string, ExtensionValue> =>
+  typeof body === "object" && body !== null
+    ? Object.fromEntries(Object.entries(body).filter(isExtension))
+    : {};
 
 const emptyToNull = (value: string | null | undefined): string | null =>
   value === undefined || value === null || value === "" ? null : value;

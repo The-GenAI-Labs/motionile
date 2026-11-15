@@ -1,15 +1,19 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, MutableMapping, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 import pytest
 from fakeredis.aioredis import FakeRedis
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.requests import Request
+from structlog.testing import capture_logs
 
 from motionile.core.clock import FrozenClock
 from motionile.core.config import AuthSettings
 from motionile.core.db import Database
+from motionile.core.errors import UnauthorizedError
 from motionile.core.redis import RedisKeyBuilder, RedisStore
 from motionile.core.security.jwt import AccessTokens
 from motionile.core.security.rbac import MfaEnrollmentRequiredError, PermissionDeniedError, Principal, PrincipalKind
@@ -71,11 +75,76 @@ def user(*, mfa: bool, kind: PrincipalKind = PrincipalKind.USER) -> Principal:
     return Principal(kind=kind, user_id=USER_ID, session_id=UUID(int=8), mfa=mfa)
 
 
+def admin_request() -> Request:
+    return Request(
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/v1/admin/users/42/suspend",
+            "headers": [],
+            "query_string": b"",
+            "state": {"request_id": "req-1"},
+        }
+    )
+
+
+def denials(logs: Sequence[MutableMapping[str, Any]]) -> list[MutableMapping[str, Any]]:
+    return [entry for entry in logs if entry.get("event") == "authz.denied"]
+
+
+@pytest.mark.usefixtures("world")
+async def test_a_missing_permission_is_logged_as_an_authorization_denial(redis: RedisStore) -> None:
+    with capture_logs() as logs, pytest.raises(PermissionDeniedError):
+        await RequirePermission("settings.manage")(admin_request(), user(mfa=True), NullDatabase(), redis)
+
+    assert denials(logs) == [
+        {
+            "event": "authz.denied",
+            "log_level": "warning",
+            "reason": "permission_denied",
+            "route": "POST /v1/admin/users/42/suspend",
+            "principal_kind": "user",
+            "user_id": str(USER_ID),
+            "permission": "settings.manage",
+            "request_id": "req-1",
+        }
+    ]
+
+
+@pytest.mark.usefixtures("world")
+async def test_an_admin_permission_without_mfa_is_logged_with_its_reason(redis: RedisStore) -> None:
+    with capture_logs() as logs, pytest.raises(MfaEnrollmentRequiredError):
+        await RequirePermission("users.manage")(admin_request(), user(mfa=False), NullDatabase(), redis)
+
+    [entry] = denials(logs)
+    assert entry["reason"] == "mfa_enrollment_required"
+    assert entry["permission"] == "users.manage"
+
+
+@pytest.mark.usefixtures("world")
+async def test_an_anonymous_request_is_logged_without_a_user(redis: RedisStore) -> None:
+    with capture_logs() as logs, pytest.raises(UnauthorizedError):
+        await RequirePermission("users.read")(admin_request(), None, NullDatabase(), redis)
+
+    [entry] = denials(logs)
+    assert entry["reason"] == "unauthenticated"
+    assert entry["principal_kind"] == "anonymous"
+    assert "user_id" not in entry
+
+
+@pytest.mark.usefixtures("world")
+async def test_a_granted_permission_logs_no_denial(redis: RedisStore) -> None:
+    with capture_logs() as logs:
+        await RequirePermission("users.manage")(admin_request(), user(mfa=True), NullDatabase(), redis)
+
+    assert denials(logs) == []
+
+
 async def test_an_admin_permission_without_mfa_is_refused_with_enrollment_required(
     world: AccessWorld, redis: RedisStore
 ) -> None:
     with pytest.raises(MfaEnrollmentRequiredError) as error:
-        await RequirePermission("users.manage")(user(mfa=False), NullDatabase(), redis)
+        await RequirePermission("users.manage")(admin_request(), user(mfa=False), NullDatabase(), redis)
 
     assert error.value.code == "mfa_enrollment_required"
     assert error.value.status_code == 403
@@ -83,7 +152,7 @@ async def test_an_admin_permission_without_mfa_is_refused_with_enrollment_requir
 
 
 async def test_an_admin_permission_with_mfa_is_granted(world: AccessWorld, redis: RedisStore) -> None:
-    granted = await RequirePermission("users.manage")(user(mfa=True), NullDatabase(), redis)
+    granted = await RequirePermission("users.manage")(admin_request(), user(mfa=True), NullDatabase(), redis)
 
     assert granted.mfa
     assert granted.permissions == world.permissions
@@ -95,11 +164,11 @@ async def test_a_super_admin_without_mfa_is_refused(world: AccessWorld, redis: R
     world.permissions = frozenset()
 
     with pytest.raises(MfaEnrollmentRequiredError):
-        await RequirePermission("settings.manage")(user(mfa=False), NullDatabase(), redis)
+        await RequirePermission("settings.manage")(admin_request(), user(mfa=False), NullDatabase(), redis)
 
 
 async def test_a_default_role_permission_needs_no_mfa(world: AccessWorld, redis: RedisStore) -> None:
-    granted = await RequirePermission("jobs.read")(user(mfa=False), NullDatabase(), redis)
+    granted = await RequirePermission("jobs.read")(admin_request(), user(mfa=False), NullDatabase(), redis)
 
     assert not granted.mfa
     assert world.admin_lookups == 1
@@ -107,7 +176,7 @@ async def test_a_default_role_permission_needs_no_mfa(world: AccessWorld, redis:
 
 async def test_a_missing_permission_is_denied_before_mfa_is_considered(world: AccessWorld, redis: RedisStore) -> None:
     with pytest.raises(PermissionDeniedError):
-        await RequirePermission("settings.manage")(user(mfa=False), NullDatabase(), redis)
+        await RequirePermission("settings.manage")(admin_request(), user(mfa=False), NullDatabase(), redis)
 
     assert world.admin_lookups == 0
 
@@ -115,7 +184,7 @@ async def test_a_missing_permission_is_denied_before_mfa_is_considered(world: Ac
 async def test_the_runtime_setting_can_switch_enforcement_off(world: AccessWorld, redis: RedisStore) -> None:
     world.mfa_required = False
 
-    granted = await RequirePermission("users.manage")(user(mfa=False), NullDatabase(), redis)
+    granted = await RequirePermission("users.manage")(admin_request(), user(mfa=False), NullDatabase(), redis)
 
     assert granted.user_id == USER_ID
 
@@ -123,7 +192,7 @@ async def test_the_runtime_setting_can_switch_enforcement_off(world: AccessWorld
 async def test_api_keys_are_not_affected(world: AccessWorld, redis: RedisStore) -> None:
     principal = Principal(kind=PrincipalKind.API_KEY, user_id=USER_ID, api_key_id=UUID(int=9))
 
-    granted = await RequirePermission("users.manage")(principal, NullDatabase(), redis)
+    granted = await RequirePermission("users.manage")(admin_request(), principal, NullDatabase(), redis)
 
     assert granted.api_key_id == UUID(int=9)
     assert world.admin_lookups == 0

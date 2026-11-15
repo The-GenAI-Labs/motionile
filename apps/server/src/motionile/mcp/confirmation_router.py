@@ -10,6 +10,7 @@ from motionile.core.errors import ForbiddenError, NotFoundError, UnauthorizedErr
 from motionile.core.ids import new_id
 from motionile.core.ratelimit.limiter import rate_limit
 from motionile.core.schemas import ResponseModel
+from motionile.mcp.authz import log_scope_denied, mcp_route
 from motionile.mcp.backend.wiring import runtime_for
 from motionile.mcp.confirmations import PendingAction, PendingActions
 from motionile.mcp.context import ClientProfile, NeedsInput
@@ -108,6 +109,12 @@ async def confirm_mcp_action(
     if spec is None or not spec.confirmable:
         raise ConfirmationNotFoundError
     if not pending.principal.allows(spec.scopes):
+        log_scope_denied(
+            pending.principal,
+            route=mcp_route("confirmation", spec.name),
+            required=spec.scopes,
+            request_id=request_id_of(request),
+        )
         raise ConfirmationScopeError
     result = await tool_registry().call(
         spec,

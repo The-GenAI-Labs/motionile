@@ -12,9 +12,10 @@ from fastapi import APIRouter, Response
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from motionile.mcp.authz import log_scope_denied, mcp_route
 from motionile.mcp.errors import BearerRejectedError
 from motionile.mcp.ports import Authenticator
-from motionile.mcp.principal import PRINCIPAL_SCOPE_KEY
+from motionile.mcp.principal import PRINCIPAL_SCOPE_KEY, McpPrincipal
 from motionile.mcp.resource_catalog import required_scope
 from motionile.mcp.scopes import DEFAULT_SCOPES, SCOPES, missing_scopes, scopes_for_tool
 
@@ -164,10 +165,22 @@ class McpAuthMiddleware:
                 return
             required = required_for(target)
             if missing_scopes(principal.scopes, required):
+                self._log_denied(scope, principal, target, required)
                 await self._forbidden(scope, receive, send, required)
                 return
         scope[PRINCIPAL_SCOPE_KEY] = principal
         await self._app(scope, replay(body, receive), send)
+
+    @staticmethod
+    def _log_denied(scope: Scope, principal: McpPrincipal, target: RpcTarget, required: tuple[str, ...]) -> None:
+        state: object = scope.get("state")
+        request_id = cast("dict[str, object]", state).get("request_id") if isinstance(state, dict) else None
+        log_scope_denied(
+            principal,
+            route=mcp_route(target.method, target.name),
+            required=required,
+            request_id=request_id if isinstance(request_id, str) else None,
+        )
 
     @staticmethod
     def _headers_match(headers: Headers, target: RpcTarget) -> bool:

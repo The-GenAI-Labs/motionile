@@ -10,6 +10,7 @@ from motionile.core.security.cookies import ACCESS_COOKIE, CSRF_COOKIE, MFA_COOK
 from motionile.core.security.rbac import Principal
 from motionile.modules.audit import context_from_request
 from motionile.modules.auth.mfa_service import MfaService
+from motionile.modules.auth.reauthentication import ReauthenticationService
 from motionile.modules.auth.runtime import AuthRuntime
 from motionile.modules.auth.service import AuthService
 
@@ -127,6 +128,13 @@ def get_mfa_service(service: AuthServiceDep) -> MfaService:
 
 
 MfaServiceDep = Annotated[MfaService, Depends(get_mfa_service)]
+
+
+def get_reauthentication_service(service: AuthServiceDep) -> ReauthenticationService:
+    return ReauthenticationService(service)
+
+
+ReauthenticationServiceDep = Annotated[ReauthenticationService, Depends(get_reauthentication_service)]
 
 
 async def identify_for_rate_limit(request: Request, runtime: AuthRuntimeDep) -> None:

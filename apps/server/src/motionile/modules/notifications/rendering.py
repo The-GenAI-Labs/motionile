@@ -16,6 +16,11 @@ TEMPLATES: dict[TemplateName, tuple[str, str]] = {
     "login": ("Your sign-in code", "Use this code to sign in to Motionile."),
     "password_reset": ("Reset your password", "Use this code to reset your Motionile password."),
     "set_password": ("Set your password", "Use this code to add a password to your Motionile account."),
+    "reauthenticate": (
+        "Confirm it is you",
+        "Use this code to confirm a security change on your Motionile account. If you did not start one, change "
+        "your password and sign out everywhere.",
+    ),
     "account_exists": ("Your Motionile account", "You already have an account. Sign in or request a password reset."),
     "password_changed": ("Password changed", "Your Motionile password was changed."),
     "new_sign_in": ("New sign-in", "Your Motionile account was accessed from a new device."),

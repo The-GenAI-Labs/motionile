@@ -79,8 +79,10 @@ class OAuthService:
         *,
         accepted: ConsentVersions | None = None,
     ) -> tuple[str, str]:
-        if intent == "link" and principal is None:
-            raise UnauthorizedError(code="unauthenticated")
+        if intent == "link":
+            if principal is None:
+                raise UnauthorizedError(code="unauthenticated")
+            await self.auth.require_recent_authentication(principal)
         state = random_token()
         browser = random_token()
         payload = OAuthState(
@@ -207,6 +209,7 @@ class OAuthService:
     async def unlink(self, principal: Principal, provider: ProviderName) -> None:
         async with self.resources.database.transaction() as session:
             user = await self.auth.principal_user(session, principal)
+            await self.auth.require_recent_authentication(principal)
             repository = AuthRepository(session)
             remaining = set(await repository.providers(user.id)) - {provider}
             contacts = await UsersService(session).contacts(user.id)

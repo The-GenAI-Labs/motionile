@@ -2,6 +2,7 @@ import pytest
 
 from motionile.core.config import RateLimitRuleOverride
 from motionile.core.ratelimit.policies import (
+    DAY,
     DEFAULT_POLICIES,
     HOUR,
     MINUTE,
@@ -21,6 +22,7 @@ CONTEXT_POLICIES = {
     "auth.refresh": [(30, MINUTE, RateLimitScope.SESSION)],
     "auth.mfa.verify": [(5, 5 * MINUTE, RateLimitScope.IDENTIFIER), (30, HOUR, RateLimitScope.IP)],
     "auth.mfa.manage": [(20, HOUR, RateLimitScope.USER)],
+    "auth.reauthenticate": [(5, 15 * MINUTE, RateLimitScope.USER), (20, DAY, RateLimitScope.USER)],
     "api.default": [(120, MINUTE, RateLimitScope.USER), (60, MINUTE, RateLimitScope.IP)],
     "catalog.read": [(600, MINUTE, RateLimitScope.IP)],
     "jobs.create": [(5, MINUTE, RateLimitScope.USER)],

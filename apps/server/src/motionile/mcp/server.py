@@ -29,6 +29,7 @@ from starlette.requests import Request
 
 from motionile import __version__
 from motionile.core.ids import new_id
+from motionile.mcp.authz import log_scope_denied, mcp_route
 from motionile.mcp.confirmations import STATE_TTL
 from motionile.mcp.context import ClientProfile, Runtime
 from motionile.mcp.principal import PRINCIPAL_SCOPE_KEY, McpPrincipal
@@ -138,6 +139,10 @@ class McpApplication:
     ) -> CallToolResult | InputRequiredResult:
         principal = self._principal(ctx)
         spec = self.registry.get(params.name)
+        if spec is not None and not principal.allows(spec.scopes):
+            log_scope_denied(
+                principal, route=mcp_route("tools/call", spec.name), required=spec.scopes, request_id=request_id_of(ctx)
+            )
         if spec is None or not principal.allows(spec.scopes):
             raise MCPError(INVALID_PARAMS, f"Unknown tool: {params.name}")
         responses = {

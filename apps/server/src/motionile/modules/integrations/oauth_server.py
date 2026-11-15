@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.config import canonical_resource_url
 from motionile.core.ids import new_id
+from motionile.core.security.reauthentication import RecentAuthentications
 from motionile.core.security.tokens import random_token, token_hash
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent
 from motionile.modules.integrations.client_metadata import (
@@ -452,8 +453,15 @@ class AuthorizationServer:
         return "dynamic"
 
     async def approve(
-        self, user_id: UUID, request_id: str, body: ConsentApproveRequest, context: AuditContext | None = None
+        self,
+        user_id: UUID,
+        request_id: str,
+        body: ConsentApproveRequest,
+        context: AuditContext | None = None,
+        *,
+        family_id: UUID | None,
     ) -> ConsentRedirectView:
+        await RecentAuthentications(self.deps.redis, self.deps.clock).require_family(family_id)
         pending = await self.pending(user_id, request_id)
         requested = set(pending.scopes)
         if not set(body.scopes) <= requested:

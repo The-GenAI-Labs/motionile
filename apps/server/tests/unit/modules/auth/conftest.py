@@ -24,6 +24,7 @@ from motionile.core.resources import Resources
 from motionile.modules.access import EffectiveAccess
 from motionile.modules.audit import AuditContext, AuditEvent
 from motionile.modules.auth import mfa_service as mfa_service_module
+from motionile.modules.auth import reauthentication as reauthentication_module
 from motionile.modules.auth import service as service_module
 from motionile.modules.auth.oauth import service as oauth_service_module
 from motionile.modules.auth.runtime import AuthRuntime
@@ -134,6 +135,9 @@ async def auth_service(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AuthSer
     monkeypatch.setattr(mfa_service_module, "holds_admin_permission", fake_holds_admin_permission)
     monkeypatch.setattr(mfa_service_module, "admin_mfa_required", fake_admin_mfa_required)
     monkeypatch.setattr(mfa_service_module, "covers_admin_access", fake_covers_admin_access)
+    monkeypatch.setattr(reauthentication_module, "AuthRepository", FakeAuthRepository)
+    monkeypatch.setattr(reauthentication_module, "MfaRepository", FakeMfaRepository)
+    monkeypatch.setattr(reauthentication_module, "UsersService", FakeUsersService)
     service = AuthService(
         AuthRuntime(resources), AuditContext(ip=ip_address("203.0.113.1"), user_agent="Firefox/143 Windows")
     )

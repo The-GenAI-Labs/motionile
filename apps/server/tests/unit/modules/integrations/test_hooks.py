@@ -5,8 +5,9 @@ from motionile.core.ratelimit.limiter import RateLimitIdentity
 from motionile.core.ratelimit.policies import DEFAULT_POLICIES, RateLimitScope
 from motionile.core.tasks.registry import TASK_MODULES
 from motionile.modules import integrations
+from motionile.modules.auth import SessionsRevokedEverywhere
 from motionile.modules.generation import job_settlement_hooks
-from motionile.modules.integrations.hooks import HOOK_NAME
+from motionile.modules.integrations.hooks import HOOK_NAME, SESSIONS_SUBSCRIPTION_NAME
 from motionile.modules.integrations.tasks import retention_cutoffs
 from motionile.modules.users import UserDeletionRequested, purge_registry
 
@@ -19,6 +20,12 @@ def test_the_module_registers_its_hooks_once() -> None:
     assert HOOK_NAME in job_settlement_hooks.names()
     names = [subscription.name for subscription in event_bus.subscriptions_for(UserDeletionRequested)]
     assert "integrations.revoke_for_deleted_user" in names
+    (revocation,) = [
+        subscription
+        for subscription in event_bus.subscriptions_for(SessionsRevokedEverywhere)
+        if subscription.name == SESSIONS_SUBSCRIPTION_NAME
+    ]
+    assert revocation.run_as_task is True
     assert "motionile.modules.integrations.tasks" in TASK_MODULES
 
 

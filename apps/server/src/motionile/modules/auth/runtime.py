@@ -2,6 +2,7 @@ from motionile.core.resources import Resources
 from motionile.core.security.csrf import CsrfTokens
 from motionile.core.security.jwt import AccessTokens
 from motionile.core.security.passwords import Passwords
+from motionile.core.security.reauthentication import RecentAuthentications
 from motionile.modules.auth.mfa_tickets import MfaTickets
 from motionile.modules.auth.mfa_vault import MfaSecretVault
 from motionile.modules.auth.otp import OtpService
@@ -21,3 +22,4 @@ class AuthRuntime:
         self.notifications = Notifications(resources)
         self.mfa_tickets = MfaTickets(resources.redis_store)
         self.mfa_vault = MfaSecretVault(resources.key_ring)
+        self.recent_authentications = RecentAuthentications(resources.redis_store, resources.clock)

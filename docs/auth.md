@@ -81,7 +81,7 @@ sequenceDiagram
     A-->>C: 200 user and cookies
 ```
 
-Passwords are checked exactly as typed: leading and trailing spaces are kept, never trimmed. A password that is mostly the product name is refused with `password_policy`: after removing every case-insensitive occurrence of the context words in `CONTEXT_WORDS` (`core/security/passwords.py`, currently `motionile`), at least ten characters must remain. OTP login works during password lockout. Send limits apply across purposes: one/minute and five/hour per destination, fifteen/hour per IP. Suspended users cannot sign in; soft-deleted users are excluded from contact lookup. New passwords contain 10–128 characters. Live mode sends only the first five SHA-1 hex characters to the padded HIBP range API; unavailable service logs a safe warning and fails open. Fake mode performs no outbound breach lookup.
+Passwords are checked exactly as typed: leading and trailing spaces are kept, never trimmed. A password that is mostly the product name is refused with `password_policy`: after removing every case-insensitive occurrence of the context words in `CONTEXT_WORDS` (`core/security/passwords.py`, currently `motionile`), at least ten characters must remain. OTP login works during password lockout. Send limits apply across purposes: one/minute and five/hour per destination, fifteen/hour per IP. Suspended users cannot sign in; soft-deleted users are excluded from contact lookup. New passwords contain 10–128 characters. Every new password is first compared, ignoring case, with the 10,000 most common passwords of the SecLists `10k-most-common.txt` list shipped in `core/security/data/common-passwords.txt` (MIT, source and checksum in [`security/licenses.md`](security/licenses.md)); a match is `password_breached` without any outbound request, so a common password is refused even when Have I Been Pwned is unavailable or in fake mode. Live mode then sends only the first five SHA-1 hex characters to the padded HIBP range API; an unavailable service logs a safe warning and fails open for passwords outside the local list. Fake mode performs no outbound breach lookup.
 
 ## Rotation, session reads and revocation
 
@@ -241,20 +241,60 @@ Signed-in management needs the session cookie, an allowlisted Origin and the CSR
 
 `required` is true when the user holds a permission the default `user` role lacks and the runtime setting `auth.mfa_required_for_admins` (default true, not public) is on. Then every such permission needs a session with the `mfa` claim, otherwise `403 mfa_enrollment_required`; the permission is checked first. API keys and MCP tokens are unaffected. A password reset revokes every family but never removes the factor, so the next sign-in stops at the challenge. The user purge deletes factors and recovery codes, and the data export lists only `enrolled` and `confirmed_at`. Secrets, codes, recovery codes and tickets never appear in logs, audits, traces or errors; audits record `auth.mfa.*` actions with the user only. Admin resets follow the identity-proofing steps in the [auth runbook](runbooks/auth.md#multi-factor-authentication-resets).
 
+## Recent re-authentication
+
+Decision: [ADR 0085](adr/0085-recent-re-authentication-per-session-family.md). A session family can make sensitive changes for 10 minutes after it signed in or after the user confirmed it is them. The proof is one Redis key per family (`auth.reauthenticated:<familyId>`, 10-minute TTL, time and kind of proof, no secret); refresh keeps it because the family ID does not change, and revoking the family deletes it. Without a current proof the service answers:
+
+```json
+{
+  "type": "urn:motionile:problem:reauthentication_required",
+  "title": "Confirm it is you",
+  "status": 403,
+  "code": "reauthentication_required",
+  "detail": "Confirm your identity again to continue. …",
+  "instance": "/v1/auth/mfa/totp/setup",
+  "requestId": "…",
+  "maxAgeSeconds": 600
+}
+```
+
+| Needs a recent authentication            | Route                                                                                                                                                                  |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add, promote or remove a contact         | `POST /v1/users/me/contacts`, `PUT /v1/users/me/contacts/{id}/primary`, `DELETE /v1/users/me/contacts/{id}`                                                            |
+| Add or remove a sign-in method           | `GET` and `POST /v1/auth/oauth/{provider}/start` with `intent=link`, `DELETE /v1/auth/oauth/{provider}`                                                                |
+| Sign out every device, or another device | `POST /v1/auth/logout-all`, `DELETE /v1/auth/sessions/{id}` for a family other than the current one                                                                    |
+| Manage the second factor                 | `POST /v1/auth/mfa/totp/setup`, `/totp/confirm`, `/disable`, `/recovery-codes`                                                                                         |
+| Connect an MCP client or a script        | `POST /v1/integrations/api-keys`, `POST /v1/oauth/requests/{requestId}/approve` (checked before the pending request is read, so the request survives the confirmation) |
+| Change roles                             | `POST /v1/admin/roles`, `PATCH` and `DELETE /v1/admin/roles/{id}`, `POST /v1/admin/users/{id}/roles`, `DELETE /v1/admin/users/{id}/roles/{roleId}`                     |
+
+Signing out of the current session never needs it. Changing the password already needs the current password and setting the first password a code to the primary contact. Every session issued by `AuthService.issue_session` (password, OTP, contact verification, OAuth and MFA sign-in) starts with a `sign_in` proof; a refresh does not renew it. Proofs are written after the transaction that checked them commits (`record_after_commit`), so a failed commit leaves no proof and no spent TOTP step.
+
+The proof must match the account's strongest factor. A user with a confirmed factor confirms only with `totp` or `recovery`; `password` and `otp` answer `403 reauthentication_factor_required` (`methods: "totp,recovery"`) and no code is sent. A user without a factor confirms with `password` or `otp`. A password confirmation follows the sign-in lockout: it is refused with `invalid_credentials` while `auth.lockout` is set for any verified contact of the user, and each wrong password counts into `auth.failures` (10 per hour, then a 15-minute lock and the `password_lockout` notice).
+
+| Route                               | Body                                     | Answer                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET /v1/auth/reauthentication       | none                                     | `{methods, otpDestination, authenticatedAt, expiresAt, maxAgeSeconds}`; `methods` is `totp` and `recovery` for an enrolled user, otherwise `password` (a credential exists) and `otp` (a primary verified contact); `otpDestination` is set only when `otp` is listed                                                                          |
+| POST /v1/auth/reauthentication/code | none                                     | `202` challenge and the `__Secure-mo_vt` ticket; a code with purpose `reauthenticate` to the primary verified contact (email first) under the `auth.otp.send` limits; `403 reauthentication_factor_required`, `409 verified_contact_required`                                                                                                  |
+| POST /v1/auth/reauthentication      | `{method, password}` or `{method, code}` | `{authenticatedAt, expiresAt}`; `401 invalid_credentials` (password, compared exactly as typed, also while locked), `401 invalid_mfa_code` (TOTP or recovery code, counted toward the ten-per-hour MFA failure budget, `429` when it is spent), `401 invalid_challenge` (code), `403 reauthentication_factor_required`, `409 mfa_not_enrolled` |
+
+The confirmation routes need the session cookie, an allowlisted Origin and the CSRF header. `POST /v1/auth/reauthentication` uses `auth.reauthenticate` (5 per 15 minutes and 20 per day per user, fail closed). Audits record `auth.reauthenticated` and `auth.reauthentication_failed` with the method only; a wrong or expired code to the primary contact is audited as `{"method": "otp"}`. Using a recovery code sends the `mfa_recovery_used` notice. The web app's API client opens one shared "Confirm it is you" dialog on the problem and retries the request once after a confirmation. The dialog also offers "Sign in again" (sign out, then `/login?next=<page>&reason=reauthenticate`), which is the only way for an account that signs in through a provider and has no verified contact.
+
+`POST /v1/auth/logout-all`, a password change, a password reset and setting the first password publish `sessions.revoked_everywhere` after commit; `integrations` handles it as a task and revokes every MCP grant, refresh token and API key of the user, writing the Redis deny keys before its commit, as on suspension.
+
 ## Error codes
 
 Errors use application/problem+json and urn:motionile:problem:<code>. Request IDs vary; masked destinations reflect caller input. No code, password or bearer token appears in errors.
 
-| Status | Codes                                                                                                                                                                                                   |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | turnstile_required                                                                                                                                                                                      |
-| 401    | unauthenticated, token_expired, invalid_credentials, invalid_challenge, refresh_conflict, refresh_reused, session_expired, invalid_mfa_code                                                             |
-| 403    | origin_forbidden, origin_not_allowed, csrf_failed, turnstile_failed, verification_required, account_suspended, mfa_required, mfa_enrollment_required, mfa_reset_forbidden                               |
-| 404    | not_found                                                                                                                                                                                               |
-| 409    | verification_conflict, password_already_set, verified_contact_required, last_sign_in_method, mfa_already_enrolled, mfa_setup_required, mfa_not_enrolled, mfa_required_by_role, mfa_self_reset_forbidden |
-| 422    | validation_failed, invalid_identifier, password_policy, password_breached, invalid_redirect                                                                                                             |
-| 429    | rate_limited, otp_cooldown; use Retry-After and the RateLimit-* headers                                                                                                                                 |
-| 503    | service_unavailable, turnstile_unavailable                                                                                                                                                              |
+| Status | Codes                                                                                                                                                                                                                                  |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | turnstile_required                                                                                                                                                                                                                     |
+| 401    | unauthenticated, token_expired, invalid_credentials, invalid_challenge, refresh_conflict, refresh_reused, session_expired, invalid_mfa_code                                                                                            |
+| 403    | origin_forbidden, origin_not_allowed, csrf_failed, turnstile_failed, verification_required, account_suspended, mfa_required, mfa_enrollment_required, mfa_reset_forbidden, reauthentication_required, reauthentication_factor_required |
+| 404    | not_found                                                                                                                                                                                                                              |
+| 409    | verification_conflict, password_already_set, verified_contact_required, last_sign_in_method, mfa_already_enrolled, mfa_setup_required, mfa_not_enrolled, mfa_required_by_role, mfa_self_reset_forbidden                                |
+| 422    | validation_failed, invalid_identifier, password_policy, password_breached, invalid_redirect                                                                                                                                            |
+| 429    | rate_limited, otp_cooldown; use Retry-After and the RateLimit-* headers                                                                                                                                                                |
+| 503    | service_unavailable, turnstile_unavailable                                                                                                                                                                                             |
 
 ## Notifications and verification
 

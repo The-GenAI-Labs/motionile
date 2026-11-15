@@ -7,7 +7,11 @@ from motionile.core.errors import problem_responses
 from motionile.core.ratelimit.limiter import rate_limit
 from motionile.modules.audit import context_from_request
 from motionile.modules.auth import enforce_csrf
-from motionile.modules.integrations.dependencies import AuthorizationServerDep, IntegrationsUserIdDep
+from motionile.modules.integrations.dependencies import (
+    AuthorizationServerDep,
+    IntegrationsSessionDep,
+    IntegrationsUserIdDep,
+)
 from motionile.modules.integrations.http import (
     NO_STORE,
     OAuthProtocolRoute,
@@ -201,16 +205,18 @@ async def read_consent_request(
     status_code=status.HTTP_200_OK,
     summary="Approve an MCP authorization request with the chosen scopes and daily credit limit",
     dependencies=[Depends(rate_limit("integrations.write"))],
-    responses=problem_responses(409),
+    responses=problem_responses(403, 409),
 )
 async def approve_consent_request(
     request_id: RequestIdPath,
     body: ConsentApproveRequest,
     request: Request,
-    user_id: IntegrationsUserIdDep,
+    owner: IntegrationsSessionDep,
     server: AuthorizationServerDep,
 ) -> ConsentRedirectView:
-    return await server.approve(user_id, request_id, body, context_from_request(request))
+    return await server.approve(
+        owner.user_id, request_id, body, context_from_request(request), family_id=owner.family_id
+    )
 
 
 @oauth_consent_router.post(

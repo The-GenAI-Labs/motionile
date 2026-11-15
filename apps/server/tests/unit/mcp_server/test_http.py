@@ -4,7 +4,8 @@ from typing import Any
 import httpx
 from fastapi import FastAPI
 from starlette.types import Receive, Scope, Send
-from tests.fakes.mcp import FakeAuthenticator, principal
+from structlog.testing import capture_logs
+from tests.fakes.mcp import GRANT_ID, USER_ID, FakeAuthenticator, principal
 
 from motionile.mcp.http import McpAuthMiddleware, ProtectedResource, protected_resource_router
 from motionile.mcp.principal import PRINCIPAL_SCOPE_KEY
@@ -75,6 +76,37 @@ async def test_a_tool_beyond_the_grant_gets_a_403_with_every_needed_scope() -> N
     challenge = response.headers["www-authenticate"]
     assert 'error="insufficient_scope"' in challenge
     assert f'scope="{VIDEOS_MANAGE}"' in challenge
+
+
+async def test_a_tool_beyond_the_grant_is_logged_as_an_authorization_denial() -> None:
+    with capture_logs() as logs:
+        async with client_for(Downstream()) as client:
+            await client.post("/mcp", json=call("delete_video"), headers={"Authorization": "Bearer good"})
+
+    denials = [entry for entry in logs if entry["event"] == "authz.denied"]
+    assert denials == [
+        {
+            "event": "authz.denied",
+            "log_level": "warning",
+            "reason": "insufficient_scope",
+            "route": "mcp tools/call delete_video",
+            "principal_kind": "grant",
+            "user_id": str(USER_ID),
+            "scopes": [VIDEOS_MANAGE],
+            "missing_scopes": [VIDEOS_MANAGE],
+            "client_id": "https://claude.ai/oauth/mcp-oauth-client-metadata",
+            "grant_id": str(GRANT_ID),
+        }
+    ]
+    assert "good" not in json.dumps(denials)
+
+
+async def test_an_allowed_call_logs_no_denial() -> None:
+    with capture_logs() as logs:
+        async with client_for(Downstream()) as client:
+            await client.post("/mcp", json=call("list_categories"), headers={"Authorization": "Bearer good"})
+
+    assert not [entry for entry in logs if entry["event"] == "authz.denied"]
 
 
 async def test_a_resource_beyond_the_grant_gets_a_403() -> None:

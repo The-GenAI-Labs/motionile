@@ -80,7 +80,29 @@ describe("home page", () => {
     ]);
   });
 
-  it("presents the six features in one reel", () => {
+  it("links every chapter of the scrubber to a section of the page", () => {
+    const { container } = render(<HomePage />);
+
+    const chapters = within(screen.getByRole("navigation", { name: "Chapters" })).getAllByRole(
+      "link",
+    );
+    expect(chapters.map((chapter) => chapter.textContent)).toEqual([
+      "Intro",
+      "Channels",
+      "Features",
+      "How it works",
+      "Gallery",
+      "Who it is for",
+      "Topics",
+      "Start",
+    ]);
+    for (const chapter of chapters) {
+      const target = chapter.getAttribute("href") ?? "";
+      expect(container.querySelector(target)).toBeInstanceOf(HTMLElement);
+    }
+  });
+
+  it("presents the six features as tracks of one timeline", () => {
     render(<HomePage />);
 
     const features = within(screen.getByRole("list", { name: "Features" }))

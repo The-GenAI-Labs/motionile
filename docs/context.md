@@ -41,7 +41,7 @@ Motionile turns a topic or a question into a short animated explainer video, 10 
 - Code identifiers: npm scope `@motionile/*`, Python package `motionile`, images `motionile-api` and `motionile-worker`, cookie prefix `mo_`, API key prefix `mtl_`.
 
 ### Theme
-A single dark theme. There is no light mode, no theme toggle and no theme provider. The workspace and admin pages are monochrome; public and auth pages use a near-black canvas with an orange brand accent ([ADR 0076](adr/0076-orange-brand-accent-on-public-pages.md)), and the landing page adds cobalt panels with a grain texture ([ADR 0083](adr/0083-cobalt-and-orange-landing-page.md)).
+A single dark theme. There is no light mode, no theme toggle and no theme provider. The workspace and admin pages are monochrome; public and auth pages use a near-black canvas with an orange brand accent ([ADR 0076](adr/0076-orange-brand-accent-on-public-pages.md)), and the landing page adds cobalt and ember bands with a grain texture ([ADR 0083](adr/0083-cobalt-and-orange-landing-page.md)), laid out as a video timeline ([ADR 0084](adr/0084-timeline-landing-page-and-archivo.md)).
 
 | Token | Value | Use |
 |---|---|---|
@@ -57,15 +57,15 @@ A single dark theme. There is no light mode, no theme toggle and no theme provid
 | `--danger` | `#E5484D` | Errors and failures only |
 | `--success` | `#3DD68C` | Success states only |
 | `--ink` | `#05070F` | Page background of public pages |
-| `--cobalt` | `#1D36C9` | Panels on the landing page |
-| `--cobalt-bright` | `#3B63FF` | Highlight of a cobalt panel |
-| `--cobalt-deep` | `#0A1456` | Base of a cobalt panel |
+| `--cobalt` | `#1D36C9` | Bands on the landing page |
+| `--cobalt-bright` | `#3B63FF` | Highlight of a cobalt band |
+| `--cobalt-deep` | `#0A1456` | Base of a cobalt band |
 | `--brand` | `#FF5A1F` | Calls to action, eyebrows and glows on public pages |
 | `--brand-strong` | `#FF7A45` | Hover and highlight of the brand accent |
 | `--brand-foreground` | `#0A0A0A` | Text on the brand accent |
 
 - `color-scheme: dark` on the root and a `theme-color` meta tag of `#0E0E10`.
-- Fonts: Geist Sans for UI, Geist Mono for code and numbers, both through `next/font`. The Motionile wordmark beside the logo uses Sora SemiBold, and the accent phrase of the landing headings and the auth page headings use Instrument Serif Italic (`font-display`, loaded with `next/font/local` from `apps/web/src/lib/fonts`, SIL Open Font License) ([ADR 0076](adr/0076-orange-brand-accent-on-public-pages.md), [ADR 0083](adr/0083-cobalt-and-orange-landing-page.md)).
+- Fonts: Geist Sans for UI, Geist Mono for code and numbers, both through `next/font`. The Motionile wordmark beside the logo uses Sora SemiBold, the auth page headings use Instrument Serif Italic (`font-display`), and the landing headings and the channel board use Archivo (`type-poster`, `type-wide`); all three load with `next/font/local` from `apps/web/src/lib/fonts` under the SIL Open Font License ([ADR 0076](adr/0076-orange-brand-accent-on-public-pages.md), [ADR 0084](adr/0084-timeline-landing-page-and-archivo.md)).
 - shadcn/ui CSS variables are mapped to these tokens; components never use raw hex values.
 - The default video style skill uses the same palette, and so do the MCP Apps views, even where a host suggests following its own light theme ([ADR 0054](adr/0054-mcp-apps-ui-resources.md)).
 

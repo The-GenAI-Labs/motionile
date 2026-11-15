@@ -6,12 +6,14 @@ import {
   MegaphoneIcon,
 } from "lucide-react";
 
-import { LandingHeading, Serif } from "@/features/marketing/components/landing-heading";
+import { galleryVideos } from "@/config/gallery";
+import { ChapterHeading, Wide } from "@/features/marketing/components/chapter-heading";
 
 interface Audience {
   title: string;
   description: string;
   icon: LucideIcon;
+  backdrop: string;
 }
 
 const audiences: readonly Audience[] = [
@@ -19,58 +21,69 @@ const audiences: readonly Audience[] = [
     title: "Educators",
     description: "Turn a lesson into a short, narrated explainer students can replay.",
     icon: GraduationCapIcon,
+    backdrop: galleryVideos[6].poster,
   },
   {
     title: "Developers and DevRel",
     description: "Explain an API, a release or an architecture without opening an editor.",
     icon: CodeXmlIcon,
+    backdrop: galleryVideos[8].poster,
   },
   {
     title: "Marketers",
     description: "Ship feature highlights, launches and tips in every aspect ratio at once.",
     icon: MegaphoneIcon,
+    backdrop: galleryVideos[4].poster,
   },
   {
     title: "Founders and teams",
     description: "Keep customers and colleagues up to date with a video a week, not a studio.",
     icon: BriefcaseBusinessIcon,
+    backdrop: galleryVideos[1].poster,
   },
 ];
 
 export function AudienceGrid() {
   return (
-    <section aria-labelledby="audience-title" className="py-20 sm:py-28">
+    <section id="audiences" aria-labelledby="audience-title" className="chapter-6 py-20 sm:py-28">
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
-        <LandingHeading
+        <ChapterHeading
           id="audience-title"
           label="Who it is for"
           title={
             <>
-              Made for creators who <Serif>rely on clarity</Serif>
+              Made for creators who <Wide>rely on clarity</Wide>
             </>
           }
           description="Anyone who explains things for a living, and would rather spend the time on the idea than on the edit."
         />
-        <ul aria-label="Audiences" className="mt-14 border-b border-foreground/15 sm:mt-20">
+        <ul aria-label="Audiences" className="mt-14 grid gap-4 sm:mt-20 sm:gap-5 md:grid-cols-2">
           {audiences.map((audience) => (
             <li
               key={audience.title}
-              className="group relative grid items-center gap-x-10 gap-y-3 overflow-hidden border-t border-foreground/15 px-2 py-8 sm:px-6 sm:py-10 md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_auto]"
+              className="group relative flex aspect-[16/10] flex-col justify-end overflow-hidden rounded-xl border border-foreground/15 bg-ink sm:aspect-[16/9]"
             >
               <span
                 aria-hidden="true"
-                className="panel-cobalt absolute inset-0 origin-bottom scale-y-0 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-100 motion-reduce:transition-none"
+                style={{ backgroundImage: `url(${audience.backdrop})` }}
+                className="absolute inset-0 bg-cover bg-center opacity-55 transition-[opacity,transform] duration-700 ease-out group-hover:scale-105 group-hover:opacity-70 motion-reduce:transition-none"
               />
-              <h3 className="relative text-[clamp(1.75rem,4vw,3.25rem)] leading-none font-medium tracking-[-0.04em] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-3 motion-reduce:transition-none">
-                {audience.title}
-              </h3>
-              <p className="relative text-base text-subtle-foreground transition-colors duration-300 group-hover:text-foreground sm:text-lg">
-                {audience.description}
-              </p>
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-ink via-ink/50 to-cobalt-deep/50"
+              />
               <audience.icon
                 aria-hidden="true"
-                className="relative hidden size-8 text-brand transition-colors duration-300 group-hover:text-foreground md:block"
+                className="absolute top-5 left-5 size-6 text-foreground sm:top-6 sm:left-6"
               />
+              <div className="scroll-wipe relative flex flex-col items-start p-5 sm:p-6">
+                <h3 className="type-wide bg-brand px-3.5 py-2 text-xl text-brand-foreground sm:text-2xl">
+                  {audience.title}
+                </h3>
+                <p className="max-w-md bg-ink px-3.5 py-2.5 text-sm text-foreground sm:text-base">
+                  {audience.description}
+                </p>
+              </div>
             </li>
           ))}
         </ul>

@@ -12,9 +12,9 @@ Operational rules for any coding agent working in this repository. `docs/context
 
 - Write the product name exactly as **Motionile** in visible text.
 - Use `@motionile/*` for npm packages, `motionile` for the Python package, `motionile-api` and `motionile-worker` for images, `mo_` for cookies, `mtl_` for API keys.
-- Use the single dark theme, MCP Apps views included. Never add a light mode, theme toggle or theme provider. The workspace, admin and MCP Apps views are monochrome; only `(public)` and `(auth)` pages use the `ink` canvas and `brand` orange accent (ADR 0076), and the landing page adds the `cobalt` tokens through the `panel-cobalt`, `panel-ember` and `grain` utilities (ADR 0083).
+- Use the single dark theme, MCP Apps views included. Never add a light mode, theme toggle or theme provider. The workspace, admin and MCP Apps views are monochrome; only `(public)` and `(auth)` pages use the `ink` canvas and `brand` orange accent (ADR 0076), and the landing page adds the `cobalt` tokens through the `panel-cobalt`, `panel-ember` and `grain` utilities (ADR 0083). The landing page is laid out as a video timeline (ADR 0084): never bring back a pinned horizontal reel, sticky stacking cards or a marquee there.
 - Use the CSS tokens in `apps/web/src/app/globals.css` through Tailwind utilities. Never write raw hex values in components.
-- Use Geist Sans for UI and Geist Mono for code and numbers, both through `next/font`. The only other faces are Instrument Serif Italic (`font-display`, `next/font/local`), for the accent phrase of the landing headings and the headings of the auth pages (ADR 0076, ADR 0083), and Sora SemiBold (`next/font/local`), for the Motionile wordmark beside the logo (ADR 0076).
+- Use Geist Sans for UI and Geist Mono for code and numbers, both through `next/font`. The only other faces are Archivo (`type-poster` and `type-wide`, `next/font/local`), for the headings and labels of the landing page and the channel board (ADR 0084), Instrument Serif Italic (`font-display`, `next/font/local`), for the headings of the auth pages (ADR 0076), and Sora SemiBold (`next/font/local`), for the Motionile wordmark beside the logo (ADR 0076).
 - Give every public page metadata: unique description, canonical URL, Open Graph data. Titles follow `%s · Motionile`.
 
 ## Repository map

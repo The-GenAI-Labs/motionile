@@ -1,83 +1,67 @@
-import { CheckIcon, PlayIcon } from "lucide-react";
+import { ArrowRightIcon, PlayIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { galleryVideos } from "@/config/gallery";
-import { LandingHeading, Serif } from "@/features/marketing/components/landing-heading";
+import { ChapterHeading, Wide } from "@/features/marketing/components/chapter-heading";
 
 const sampleQuestion = galleryVideos[0].topic;
 
+const storyboardPanels = [
+  "bg-foreground/25",
+  "bg-foreground/10",
+  "bg-foreground/15",
+  "bg-foreground/10",
+  "bg-foreground/25",
+  "bg-foreground/15",
+] as const;
+
 const narrationBars = [
-  42, 68, 34, 80, 56, 72, 46, 88, 60, 38, 76, 52, 84, 44, 66, 58, 74, 36, 62, 50,
+  42, 68, 34, 80, 56, 72, 46, 88, 60, 38, 76, 52, 84, 44, 66, 58, 74, 36, 62, 50, 78, 40, 70, 54,
 ] as const;
 
-const storyboardScenes = [
-  { title: "Hook", seconds: "0:06" },
-  { title: "The idea", seconds: "0:14" },
-  { title: "Worked example", seconds: "0:18" },
-] as const;
-
-const renditions = ["16:9", "9:16", "1:1"] as const;
-
-function TopicVisual() {
+function TopicFrame() {
   return (
-    <p className="flex items-center gap-3 rounded-2xl border border-foreground/15 bg-ink/60 px-4 py-4 text-sm sm:text-base">
-      <span className="truncate">{sampleQuestion}</span>
-      <span className="auth-caret h-5 w-0.5 shrink-0 bg-brand" />
-    </p>
+    <div className="flex size-full items-center p-4">
+      <p className="flex w-full items-center gap-2 rounded-full border border-foreground/40 bg-ink/60 px-4 py-2.5 text-sm">
+        <span className="truncate">{sampleQuestion}</span>
+        <span className="auth-caret h-4 w-0.5 shrink-0 bg-brand" />
+      </p>
+    </div>
   );
 }
 
-function StoryboardVisual() {
+function StoryboardFrame() {
   return (
-    <div className="flex flex-col gap-2">
-      {storyboardScenes.map((scene) => (
-        <p
-          key={scene.title}
-          className="flex items-center justify-between rounded-xl border border-foreground/10 bg-ink/60 px-3.5 py-2.5 text-sm"
-        >
-          <span className="flex items-center gap-2.5">
-            <CheckIcon className="size-4 text-brand" />
-            {scene.title}
-          </span>
-          <span className="font-mono text-xs text-muted-foreground">{scene.seconds}</span>
-        </p>
+    <div className="grid size-full grid-cols-3 grid-rows-2 gap-1.5 p-4">
+      {storyboardPanels.map((panel, index) => (
+        <span key={index} className={`rounded-sm border border-foreground/25 ${panel}`} />
       ))}
     </div>
   );
 }
 
-function NarrationVisual() {
+function NarrationFrame() {
   return (
-    <div className="flex h-28 items-center justify-between gap-1 rounded-2xl border border-foreground/10 bg-ink/60 px-5">
+    <div className="flex size-full items-center gap-1 px-5 py-8">
       {narrationBars.map((height, index) => (
         <span
           key={index}
           style={{ height: `${String(height)}%` }}
-          className="w-1.5 rounded-full bg-gradient-to-t from-brand/40 to-brand"
+          className="flex-1 rounded-full bg-foreground"
         />
       ))}
     </div>
   );
 }
 
-function VideoVisual() {
+function VideoFrame() {
   return (
     <div
       style={{ backgroundImage: `url(${galleryVideos[0].poster})` }}
-      className="relative flex aspect-video items-end justify-between overflow-hidden rounded-2xl border border-foreground/20 bg-cover bg-center p-3"
+      className="grid size-full place-items-center bg-cover bg-center"
     >
-      <span className="grid size-10 place-items-center rounded-full bg-foreground text-background">
-        <PlayIcon className="size-4" />
-      </span>
-      <span className="flex gap-1.5">
-        {renditions.map((rendition) => (
-          <span
-            key={rendition}
-            className="rounded-full bg-ink/75 px-2 py-0.5 font-mono text-[0.625rem] backdrop-blur"
-          >
-            {rendition}
-          </span>
-        ))}
+      <span className="grid size-12 place-items-center rounded-full bg-foreground text-ink">
+        <PlayIcon className="size-5" />
       </span>
     </div>
   );
@@ -86,49 +70,37 @@ function VideoVisual() {
 interface LandingStep {
   title: string;
   description: string;
-  visual: ReactNode;
-  surface: string;
-  numeral: string;
-  offset: string;
+  frame: ReactNode;
+  drift: string;
 }
-
-const plainSurface = "border border-foreground/10 bg-surface";
 
 export const landingSteps: readonly LandingStep[] = [
   {
     title: "Topic",
     description: "Pick a topic from the catalog or ask any question in your own words.",
-    visual: <TopicVisual />,
-    surface: plainSurface,
-    numeral: "text-brand",
-    offset: "top-24",
+    frame: <TopicFrame />,
+    drift: "lg:[--drift-from:3rem] lg:[--drift-to:-3rem]",
   },
   {
     title: "Storyboard",
     description:
       "Motionile plans every scene. Review, edit and approve the storyboard before anything renders.",
-    visual: <StoryboardVisual />,
-    surface: plainSurface,
-    numeral: "text-brand",
-    offset: "top-28",
+    frame: <StoryboardFrame />,
+    drift: "lg:[--drift-from:-3rem] lg:[--drift-to:3rem]",
   },
   {
     title: "Narration",
     description:
       "Each scene gets natural narration first, so the visuals are timed to the real audio.",
-    visual: <NarrationVisual />,
-    surface: plainSurface,
-    numeral: "text-brand",
-    offset: "top-32",
+    frame: <NarrationFrame />,
+    drift: "lg:[--drift-from:3rem] lg:[--drift-to:-3rem]",
   },
   {
     title: "Video",
     description:
       "Scenes become smooth animations, rendered to video in 16:9, 9:16 and 1:1, ready to publish.",
-    visual: <VideoVisual />,
-    surface: "panel-cobalt grain",
-    numeral: "text-foreground",
-    offset: "top-36",
+    frame: <VideoFrame />,
+    drift: "lg:[--drift-from:-3rem] lg:[--drift-to:3rem]",
   },
 ];
 
@@ -137,40 +109,55 @@ export function HowItWorks() {
     <section
       id="how-it-works"
       aria-labelledby="how-it-works-title"
-      className="relative scroll-mt-20 py-20 sm:py-28"
+      className="chapter-4 panel-cobalt grain overflow-hidden py-20 [--leak-at:104%_-18%] sm:py-32"
     >
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
-        <LandingHeading
+        <ChapterHeading
           id="how-it-works-title"
           label="How it works"
+          surface="cobalt"
           title={
             <>
-              From a question to a <Serif>finished video</Serif>
+              From a question to a <Wide>finished video</Wide>
             </>
           }
           description="Four steps, and you stay in control of every one."
         />
-        <ol aria-label="Steps" className="mt-14 flex flex-col gap-5 sm:mt-20">
+        <div aria-hidden="true" className="mt-14 h-px bg-foreground/20 sm:mt-20">
+          <div className="scroll-grow-x h-full bg-foreground" />
+        </div>
+        <ol
+          aria-label="Steps"
+          className="mt-10 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4"
+        >
           {landingSteps.map((step, index) => (
             <li
               key={step.title}
-              className={`grid items-center [@media(min-height:40rem)]:sticky gap-8 overflow-hidden rounded-[2rem] p-7 shadow-[0_-1.5rem_3rem_-1rem] shadow-ink sm:p-10 md:grid-cols-[auto_minmax(0,1fr)_minmax(0,22rem)] md:gap-12 lg:p-14 ${step.surface} ${step.offset}`}
+              className={`scroll-drift flex flex-col gap-5 [--drift-from:0rem] [--drift-to:0rem] ${step.drift}`}
             >
-              <p
+              <div
                 aria-hidden="true"
-                className={`font-display text-7xl leading-[0.8] italic sm:text-8xl md:w-24 ${step.numeral}`}
+                className="relative aspect-video overflow-hidden rounded-lg border border-foreground/40 bg-cobalt-deep/70 shadow-2xl shadow-cobalt-deep"
               >
-                {index + 1}
-              </p>
-              <div className="flex flex-col gap-3">
-                <h3 className="text-3xl font-medium tracking-[-0.035em] sm:text-5xl">
-                  {step.title}
-                </h3>
-                <p className="max-w-md text-base text-foreground/75 sm:text-lg">
-                  {step.description}
-                </p>
+                {step.frame}
               </div>
-              <div aria-hidden="true">{step.visual}</div>
+              <div className="flex items-start gap-4">
+                <p aria-hidden="true" className="type-poster text-6xl text-foreground/50">
+                  {index + 1}
+                </p>
+                <div className="flex flex-col gap-2 pt-1">
+                  <h3 className="type-wide flex items-center gap-2 text-xl">
+                    {step.title}
+                    {index < landingSteps.length - 1 ? (
+                      <ArrowRightIcon
+                        aria-hidden="true"
+                        className="hidden size-4 text-foreground/60 lg:block"
+                      />
+                    ) : null}
+                  </h3>
+                  <p className="text-sm text-foreground/85">{step.description}</p>
+                </div>
+              </div>
             </li>
           ))}
         </ol>

@@ -41,6 +41,7 @@ zap-report/
 .import_linter_cache/
 
 .terraform/
+infra/aws/modules/**/.terraform.lock.hcl
 *.tfstate
 *.tfstate.*
 *.tfvars

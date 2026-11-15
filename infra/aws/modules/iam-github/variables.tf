@@ -45,3 +45,27 @@ variable "security_group_arn" {
   description = "Security group the role may open port 22 on during a deployment."
   type        = string
 }
+
+variable "render_deploy_enabled" {
+  description = "Let the role register render task definitions and roll out the ECS render service."
+  type        = bool
+  default     = false
+}
+
+variable "render_task_definition_arn_pattern" {
+  description = "ARN pattern of the render task definition family, for example arn:aws:ecs:<region>:<account>:task-definition/motionile-staging-render:*."
+  type        = string
+  default     = null
+}
+
+variable "render_service_arn" {
+  description = "ARN of the ECS render service."
+  type        = string
+  default     = null
+}
+
+variable "render_pass_role_arns" {
+  description = "Task and execution roles of the render task definition, which the role passes to ECS when it registers a revision."
+  type        = list(string)
+  default     = []
+}

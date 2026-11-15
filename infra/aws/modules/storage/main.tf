@@ -3,8 +3,9 @@ data "aws_caller_identity" "current" {}
 locals {
   legal_hold_prefix = "legal-hold/"
   buckets = {
-    media  = "${var.name}-media"
-    backup = "${var.name}-backup"
+    media              = "${var.name}-media"
+    backup             = "${var.name}-backup"
+    load_balancer_logs = "${var.name}-alb-logs"
   }
 }
 
@@ -171,6 +172,42 @@ resource "aws_s3_bucket_lifecycle_configuration" "backup" {
   depends_on = [aws_s3_bucket_versioning.this]
 }
 
+resource "aws_s3_bucket_lifecycle_configuration" "load_balancer_logs" {
+  bucket = aws_s3_bucket.this["load_balancer_logs"].id
+
+  rule {
+    id     = "expire-access-logs"
+    status = "Enabled"
+
+    filter {}
+
+    expiration {
+      days = var.load_balancer_log_retention_days
+    }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 1
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 1
+    }
+  }
+
+  rule {
+    id     = "remove-expired-access-log-delete-markers"
+    status = "Enabled"
+
+    filter {}
+
+    expiration {
+      expired_object_delete_marker = true
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.this]
+}
+
 resource "aws_s3_bucket_cors_configuration" "media" {
   bucket = aws_s3_bucket.this["media"].id
 
@@ -300,6 +337,39 @@ data "aws_iam_policy_document" "media" {
   }
 }
 
+data "aws_elb_service_account" "this" {}
+
+data "aws_iam_policy_document" "load_balancer_logs" {
+  source_policy_documents = [data.aws_iam_policy_document.tls_only["load_balancer_logs"].json]
+
+  statement {
+    sid       = "AllowLoadBalancerAccessLogDelivery"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.this["load_balancer_logs"].arn}/${var.load_balancer_log_prefix}/AWSLogs/${data.aws_caller_identity.current.account_id}/*"]
+
+    principals {
+      type        = "AWS"
+      identifiers = [data.aws_elb_service_account.this.arn]
+    }
+  }
+
+  statement {
+    sid    = "DenyObjectWritesOutsideTheAccessLogPrefix"
+    effect = "Deny"
+    actions = [
+      "s3:PutObject",
+      "s3:PutObjectAcl",
+      "s3:PutObjectVersionAcl",
+    ]
+    not_resources = ["${aws_s3_bucket.this["load_balancer_logs"].arn}/${var.load_balancer_log_prefix}/AWSLogs/${data.aws_caller_identity.current.account_id}/*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+  }
+}
+
 data "aws_iam_policy_document" "backup" {
   source_policy_documents = [data.aws_iam_policy_document.tls_only["backup"].json]
 
@@ -337,6 +407,13 @@ resource "aws_s3_bucket_policy" "media" {
 resource "aws_s3_bucket_policy" "backup" {
   bucket = aws_s3_bucket.this["backup"].id
   policy = data.aws_iam_policy_document.backup.json
+
+  depends_on = [aws_s3_bucket_public_access_block.this]
+}
+
+resource "aws_s3_bucket_policy" "load_balancer_logs" {
+  bucket = aws_s3_bucket.this["load_balancer_logs"].id
+  policy = data.aws_iam_policy_document.load_balancer_logs.json
 
   depends_on = [aws_s3_bucket_public_access_block.this]
 }

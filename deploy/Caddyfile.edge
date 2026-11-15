@@ -1,0 +1,45 @@
+{
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+		-Via
+	}
+}
+
+(load_balancer_client) {
+	header_up X-Forwarded-For {client_ip}
+	header_up X-Forwarded-Proto https
+}
+
+http://:8080 {
+	encode zstd gzip
+	import security_headers
+	request_body {
+		max_size 160MiB
+	}
+	reverse_proxy api:8000 {
+		import load_balancer_client
+	}
+}
+
+http://:8081 {
+	import security_headers
+	request_body {
+		max_size {$MCP_MAX_REQUEST_BYTES:2097152}
+	}
+	reverse_proxy mcp:8000 {
+		import load_balancer_client
+		flush_interval -1
+	}
+}

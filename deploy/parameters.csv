@@ -27,10 +27,16 @@ MCP_RESOURCE_URL,infra,yes,Canonical URL of the MCP endpoint https://mcp.<domain
 PROVENANCE_SIGNER,infra,yes,C2PA signer of the render worker; OpenTofu writes kms
 PROVENANCE_KMS_KEY_ARN,infra,yes,ARN of the ECC_NIST_P256 KMS key that signs the content credentials of every rendition and poster
 CLOUDFRONT_KEY_PAIR_ID,infra,no,ID of the CloudFront public key; present once the CDN is enabled; used from Phase 8 and required when MEDIA_DELIVERY_MODE=cloudfront
+REDIS_URL,infra,no,rediss:// URL of ElastiCache without credentials; present while managed_redis is true and then used by every process instead of the Compose redis service
+REDIS_REQUIRE_TLS,infra,no,true while managed_redis is true: the application refuses to start with a plain redis:// REDIS_URL
+RENDER_ON_ECS,infra,no,true while render_on_ecs is true: deploy.sh keeps the Compose worker-render at zero replicas because ECS runs it
+PROXY_CADDYFILE,infra,no,Caddyfile.edge while edge_load_balancer is true: Caddy serves plain HTTP on 8080 and 8081 to the load balancer instead of terminating TLS
 DATABASE_URL,owner,yes,"Pooled PostgreSQL URL used by the application, postgresql://...?sslmode=verify-full"
 DATABASE_DIRECT_URL,owner,yes,"Direct PostgreSQL URL used by migrations and workers, postgresql://...?sslmode=verify-full"
 DATABASE_CA_CERT_PATH,owner,no,"Path inside the containers of the CA bundle that signs the Postgres certificate; unset for Neon, the mounted RDS global bundle for RDS"
 REDIS_PASSWORD,owner,yes,Password of the Compose Redis service
+REDIS_AUTH_TOKEN,owner,no,"AUTH token of ElastiCache, 16 to 128 letters, digits and !#$%&()*+,-.:;<=>?[]^_{|}~ without quotes, @ or /; required while managed_redis is true and applied with infra/scripts/set-redis-auth-token.sh"
+REDIS_CA_CERT_PATH,owner,no,Path inside the containers of a PEM bundle that verifies the Redis server certificate; leave unset to use the system trust store that already trusts ElastiCache
 SECURITY_PAGINATION_SECRET,owner,yes,At least 32 random characters that sign pagination cursors
 CATALOG_REVALIDATION_SECRET,owner,yes,At least 32 random characters shared by catalog revalidation tasks and the web endpoint
 SHARE_INTERNAL_SECRET,owner,yes,At least 32 random characters shared by the API and the web server so server-rendered share pages skip the per-IP limit and the view counter

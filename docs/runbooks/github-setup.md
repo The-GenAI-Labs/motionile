@@ -48,7 +48,7 @@ GitHub Actions OIDC needs nothing extra. The deploy jobs already request `id-tok
 | `STAGING_WEB_URL`        | Repository variable                                         | `tofu -chdir=infra/aws/envs/staging output -json github_environment_variables \| jq -r .WEB_URL`                                                             |
 | `STAGING_API_URL`        | Repository variable                                         | `tofu -chdir=infra/aws/envs/staging output -json github_environment_variables \| jq -r .API_URL`                                                             |
 
-The `github_environment_variables` output also contains `IMAGE_REPOSITORY_API` and `IMAGE_REPOSITORY_WORKER`. No workflow reads them, so the commands below skip them. No other secret is stored in GitHub: AWS access uses OIDC, and application secrets stay in SSM. `HF_TOKEN` is a build secret only: the Dockerfile reads it through a BuildKit secret mount, so it never reaches an image layer or the build cache. Production needs no copy because it promotes the staging images.
+The `github_environment_variables` output also contains `IMAGE_REPOSITORY_API`, which no workflow reads, so the commands below skip it. `IMAGE_REPOSITORY_WORKER`, `RENDER_ECS_CLUSTER`, `RENDER_ECS_SERVICE` and `RENDER_TASK_FAMILY` are set too; the three render variables are empty, and therefore skipped, until `render_on_ecs` is applied ([scale-out.md](scale-out.md#3-render-worker-on-ecs)). While `RENDER_ECS_SERVICE` is set, `_deploy.yml` rolls out the ECS render service after `deploy.sh`; delete the three variables when rolling back. No other secret is stored in GitHub: AWS access uses OIDC, and application secrets stay in SSM. `HF_TOKEN` is a build secret only: the Dockerfile reads it through a BuildKit secret mount, so it never reaches an image layer or the build cache. Production needs no copy because it promotes the staging images.
 
 ## Steps
 
@@ -79,7 +79,7 @@ Expected result: `develop`.
 gh secret set DEPLOY_SSH_PRIVATE_KEY --env staging --repo "$repo" < ~/motionile-secrets/motionile-staging-deploy
 
 tofu -chdir=infra/aws/envs/staging output -json github_environment_variables \
-  | jq -r 'del(.IMAGE_REPOSITORY_API, .IMAGE_REPOSITORY_WORKER) | to_entries[] | "\(.key)\t\(.value)"' \
+  | jq -r 'del(.IMAGE_REPOSITORY_API) | to_entries[] | select(.value != "") | "\(.key)\t\(.value)"' \
   | while IFS=$'\t' read -r name value; do
       gh variable set "$name" --env staging --repo "$repo" --body "$value"
     done
@@ -141,7 +141,7 @@ Expected result: a `required_reviewers` rule with `prevent_self_review: true` an
 gh secret set DEPLOY_SSH_PRIVATE_KEY --env production --repo "$repo" < ~/motionile-secrets/motionile-production-deploy
 
 tofu -chdir=infra/aws/envs/production output -json github_environment_variables \
-  | jq -r 'del(.IMAGE_REPOSITORY_API, .IMAGE_REPOSITORY_WORKER) | to_entries[] | "\(.key)\t\(.value)"' \
+  | jq -r 'del(.IMAGE_REPOSITORY_API) | to_entries[] | select(.value != "") | "\(.key)\t\(.value)"' \
   | while IFS=$'\t' read -r name value; do
       gh variable set "$name" --env production --repo "$repo" --body "$value"
     done

@@ -123,3 +123,15 @@ variable "signing_key_arn" {
   description = "ARN of the KMS key the render worker signs content credentials with."
   type        = string
 }
+
+variable "content_signing_enabled" {
+  description = "Let the instance role sign content credentials; false once worker-render runs on ECS with its own task role."
+  type        = bool
+  default     = true
+}
+
+variable "public_web_ingress" {
+  description = "Open HTTP, HTTPS and HTTP/3 to the internet for Caddy; false once the load balancer fronts the API and MCP hosts."
+  type        = bool
+  default     = true
+}

@@ -1,5 +1,6 @@
 import asyncio
 import re
+import ssl
 from datetime import timedelta
 from urllib.parse import unquote, urlsplit
 from uuid import UUID
@@ -20,6 +21,14 @@ class MissingTTLError(ValueError):
         super().__init__("every Redis write needs a positive TTL")
 
 
+def redis_password(settings: RedisSettings, url_password: str | None) -> str | None:
+    if url_password:
+        return unquote(url_password)
+    if settings.auth_token is not None:
+        return settings.auth_token.get_secret_value()
+    return None
+
+
 def create_redis_client(settings: RedisSettings) -> Redis:
     parts = urlsplit(settings.url)
     database = parts.path.lstrip("/")
@@ -28,8 +37,12 @@ def create_redis_client(settings: RedisSettings) -> Redis:
         port=parts.port or DEFAULT_REDIS_PORT,
         db=int(database) if database else 0,
         username=unquote(parts.username) if parts.username else None,
-        password=unquote(parts.password) if parts.password else None,
-        ssl=parts.scheme == "rediss",
+        password=redis_password(settings, parts.password),
+        ssl=settings.uses_tls,
+        ssl_cert_reqs=ssl.CERT_REQUIRED,
+        ssl_check_hostname=True,
+        ssl_ca_certs=str(settings.ca_cert_path) if settings.ca_cert_path is not None else None,
+        ssl_min_version=ssl.TLSVersion.TLSv1_2,
         socket_timeout=settings.socket_timeout_seconds,
         socket_connect_timeout=settings.socket_timeout_seconds,
         health_check_interval=30,

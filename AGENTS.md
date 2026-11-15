@@ -149,6 +149,10 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Pin every GitHub Action `uses:` to a full commit SHA, never a tag or branch; `pnpm check:actions` (`scripts/check_action_pins.py`) enforces it and Dependabot proposes new SHAs. The production deploy attaches a CycloneDX SBOM of each image to the release.
 - Run `tofu fmt`, `tofu validate`, tflint and the Trivy configuration scan before pushing; the `infra` CI job enforces them along with shellcheck and actionlint.
 - Update the runbook in `docs/runbooks/` in the same pull request as any change to how infrastructure is applied or operated.
+- Gate every scale-out component behind its `environment` flag (`private_endpoints`, `managed_redis` with `redis_cut_over`, `render_on_ecs`, `edge_load_balancer`), default `false`, and keep its apply order, cut-over and rollback in `docs/runbooks/scale-out.md`. `render_on_ecs` requires `managed_redis`, `redis_cut_over` and `private_endpoints`.
+- Keep the ECS render task equal to the Compose `worker-render`: render queue only, concurrency 1, user `10001`, read-only root, only `SYS_CHROOT`, the tmpfs and shared memory sizes, a 600-second stop timeout over the 570-second graceful shutdown, never privileged, never the rendered env file. Its task role reaches only its media prefixes and the signing key, its execution role only its repository, log streams and the parameters it names; its security group allows only the egress of ADR 0082. Deployments change only the image and `RELEASE_VERSION` through `deploy/scripts/deploy-render-ecs.sh`.
+- Never put the ElastiCache AUTH token in OpenTofu: it is the owner parameter `REDIS_AUTH_TOKEN`, applied with `infra/scripts/set-redis-auth-token.sh`. Deployed processes on ElastiCache run with `REDIS_REQUIRE_TLS=true`.
+- Behind the load balancer Caddy serves `Caddyfile.edge` on 8080 and 8081 only to the load balancer security group, and forwards the client IP it derives with `trusted_proxies_strict`; never open those ports elsewhere or trust `X-Forwarded-For` from public addresses.
 
 ## Billing
 

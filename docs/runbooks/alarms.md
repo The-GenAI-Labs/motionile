@@ -141,6 +141,41 @@ All alarms notify `motionile-<ENV>-alerts`, which emails `alert_email`. Treat a 
 
 `motionile-<ENV>-system-status-recovery`: the host failed its system status check and EC2 recovered the instance onto new hardware. Confirm the services came back (`compose.sh ps`, `/health/ready`), then follow [reliability.md](../reliability.md#failure-scenarios) for anything in flight. Never test this alarm with `set-alarm-state`.
 
+## render-scale-out
+
+`motionile-<ENV>-render-scale-out` (only with `render_on_ecs`): `QueueDepth` with `Queue=render, Status=todo` above 0 for two consecutive minutes. It notifies nobody: its only action is the step scaling policy of the ECS render service, which adds 1 task for 1 to 3 waiting renders, 2 for 4 to 8 and 4 for more, up to `render_max_tasks`, and the capacity provider then adds hosts. `ALARM` during load is normal. If renders keep waiting while it is in `ALARM`:
+
+1. `aws ecs describe-services --cluster motionile-<ENV>-render --services motionile-<ENV>-render --query 'services[0].[desiredCount,runningCount,pendingCount,events[:5]]'`. `desiredCount` at `render_max_tasks` means the cluster is at its limit: raise `render_max_tasks` or accept the queue.
+2. Pending tasks that never start: the service events name the cause. `RESOURCE:MEMORY` means the host type is too small for `task_memory_mb`; "unable to place" with no hosts means the Auto Scaling group cannot launch (check its activity history for capacity or quota errors); a task that stops with `CannotPullContainerError` or `ResourceInitializationError` means the image tag is missing or an SSM parameter in the task definition does not exist ([scale-out.md](scale-out.md#3-render-worker-on-ecs)).
+3. Tasks that start and stop: read `containers/render/worker-render/<task-id>` in the log group; a configuration refusal (`unsafe configuration for ...`) names the missing setting.
+
+## render-scale-in
+
+`motionile-<ENV>-render-scale-in` (only with `render_on_ecs`): no render waiting or running (`todo + doing` is 0) for `render_idle_minutes` (15). Its action sets the render service to `render_min_tasks`; managed scaling then terminates idle hosts after draining them. It notifies nobody and is in `ALARM` whenever the queue is quiet. If it stays `OK` with an empty queue, `QueueDepth` for `render` is missing: follow [queue-metrics-missing](#queue-metrics-missing). If the service does not shrink, check the scalable target's activity: `aws application-autoscaling describe-scaling-activities --service-namespace ecs --resource-id service/motionile-<ENV>-render/motionile-<ENV>-render`.
+
+## edge-unhealthy-targets
+
+`motionile-<ENV>-edge-api-unhealthy` and `motionile-<ENV>-edge-mcp-unhealthy` (only with `edge_load_balancer`): the load balancer found the Caddy listener on 8080 (API, `/health/ready`) or 8081 (MCP, `/health/live`) unhealthy for 5 minutes, so it answers 502 or 503 for that host.
+
+1. `aws elbv2 describe-target-health --target-group-arn <arn>` gives the reason: `Target.Timeout` or `Target.FailedHealthChecks`.
+2. On the host: `compose.sh ps proxy api mcp` and `curl -fsS http://127.0.0.1:8080/health/ready -H 'Host: api.<domain>'`. A refused connection means Caddy is not running `Caddyfile.edge`: run `render-env.sh` and `compose.sh up --detach proxy` ([scale-out.md](scale-out.md#4-load-balancer-and-waf-in-front-of-the-api-and-mcp)). A 503 from `/health/ready` means Postgres or Redis is unreachable: follow [api-5xx-rate](#api-5xx-rate).
+3. If the instance security group lost the rule from the load balancer security group, re-apply OpenTofu; never open 8080 or 8081 to anything else.
+
+## edge-5xx
+
+`motionile-<ENV>-edge-5xx` (only with `edge_load_balancer`): the load balancer itself answered at least `edge_5xx_threshold` (10) 5xx responses in each of two 5-minute periods (`HTTPCode_ELB_5XX_Count`, which excludes 5xx from the application). 502 means Caddy closed or reset the connection, 503 means no healthy target, 504 means the target did not answer within the idle timeout (300 seconds). Check [edge-unhealthy-targets](#edge-unhealthy-targets) first; then the access logs under `alb/AWSLogs/` in the backup bucket give `elb_status_code`, `target_status_code` and `error_reason` per request. Long-lived MCP or event streams that end with 504 need heartbeats more often than the idle timeout.
+
+## cache-memory-high
+
+`motionile-<ENV>-cache-memory-high-<node>` (only with `managed_redis`): an ElastiCache node used more than 80 percent of its memory for 15 minutes; missing data counts as breaching. The cache runs `noeviction`, so a full node refuses writes and rate limits, logins and revocations start failing closed.
+
+1. Find the growth in the ElastiCache console metrics of the node: `CurrItems`, `BytesUsedForCache` and `NewConnections`. Logs Insights on the API logs shows whether request volume (rate-limit windows) or a feature's keys (job channels, MCP confirmations) grew with it.
+2. Every key has a TTL, so steady growth means more traffic or a longer TTL: raise `redis_node_type` (a modification, applied in the maintenance window unless applied immediately from the console) rather than changing the eviction policy.
+
+## cache-cpu-high
+
+`motionile-<ENV>-cache-cpu-high-<node>` (only with `managed_redis`): the engine thread of a node was busier than 80 percent (`EngineCPUUtilization`) for 15 minutes; missing data counts as breaching. Commands queue up and Redis calls approach `REDIS_SOCKET_TIMEOUT_SECONDS`. Check the ElastiCache console for `SlowLogs` and the command metrics (`EvalBasedCmds` covers the rate-limit Lua script), compare with request volume on the dashboard, and move to a larger `redis_node_type` if the load is genuine. A burst of `KEYS` or `SCAN` from an operator session is a common cause; stop it.
+
 ## budget
 
 The budget `motionile-<ENV>-monthly` emails `budget_email` and notifies the alert topic at 50, 80 and 100 percent of `monthly_budget_usd` actual spend and when the forecast passes 100 percent. It filters on the `Environment` cost allocation tag, which must be activated once in **Billing → Cost allocation tags** (see [production-launch.md](production-launch.md)). Open **Cost Explorer**, group by service and tag `Environment`, and compare with [bootstrap-aws.md](bootstrap-aws.md#approximate-monthly-cost-drivers).

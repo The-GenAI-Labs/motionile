@@ -300,8 +300,25 @@ data "aws_iam_policy_document" "media" {
   }
 }
 
+data "aws_elb_service_account" "this" {}
+
 data "aws_iam_policy_document" "backup" {
   source_policy_documents = [data.aws_iam_policy_document.tls_only["backup"].json]
+
+  dynamic "statement" {
+    for_each = var.enable_load_balancer_logs ? [var.load_balancer_log_prefix] : []
+
+    content {
+      sid       = "AllowLoadBalancerAccessLogDelivery"
+      actions   = ["s3:PutObject"]
+      resources = ["${aws_s3_bucket.this["backup"].arn}/${statement.value}/AWSLogs/${data.aws_caller_identity.current.account_id}/*"]
+
+      principals {
+        type        = "AWS"
+        identifiers = [data.aws_elb_service_account.this.arn]
+      }
+    }
+  }
 
   statement {
     sid       = "AllowCloudFrontStandardLogDelivery"

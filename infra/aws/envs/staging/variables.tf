@@ -188,3 +188,129 @@ variable "legal_hold_custodian_arns" {
   type        = list(string)
   default     = []
 }
+
+variable "private_endpoints" {
+  description = "Create the interface VPC endpoints in the private subnets."
+  type        = bool
+  default     = false
+}
+
+variable "managed_redis" {
+  description = "Move Redis to ElastiCache with TLS; see docs/runbooks/scale-out.md."
+  type        = bool
+  default     = false
+}
+
+variable "redis_cut_over" {
+  description = "Point every process at ElastiCache from the next deploy; see docs/runbooks/scale-out.md."
+  type        = bool
+  default     = false
+}
+
+variable "redis_engine" {
+  description = "ElastiCache engine: valkey or redis."
+  type        = string
+  default     = "valkey"
+}
+
+variable "redis_node_type" {
+  description = "ElastiCache node type."
+  type        = string
+  default     = "cache.t4g.small"
+}
+
+variable "redis_node_count" {
+  description = "ElastiCache nodes; 2 or more adds a Multi-AZ replica."
+  type        = number
+  default     = 2
+}
+
+variable "render_on_ecs" {
+  description = "Run worker-render on ECS; needs managed_redis, private_endpoints and render_image_tag."
+  type        = bool
+  default     = false
+}
+
+variable "render_image_tag" {
+  description = "motionile-worker image tag of the first render task definition, the deployed commit SHA."
+  type        = string
+  default     = null
+}
+
+variable "render_instance_type" {
+  description = "Instance type of the render hosts."
+  type        = string
+  default     = "c7i.xlarge"
+}
+
+variable "render_min_tasks" {
+  description = "Render tasks kept running while the render queue is idle."
+  type        = number
+  default     = 1
+}
+
+variable "render_max_tasks" {
+  description = "Most render tasks and render hosts at once."
+  type        = number
+  default     = 4
+}
+
+variable "render_optional_parameter_names" {
+  description = "Optional parameters the render task also reads; each must exist in SSM."
+  type        = list(string)
+  default     = []
+}
+
+variable "render_postgres_egress_cidrs" {
+  description = "IPv4 CIDR blocks of the managed PostgreSQL endpoints the render tasks may reach."
+  type        = list(string)
+  default     = []
+}
+
+variable "render_postgres_egress_prefix_list_ids" {
+  description = "Managed prefix lists of the PostgreSQL endpoints the render tasks may reach."
+  type        = list(string)
+  default     = []
+}
+
+variable "render_provider_egress_cidrs" {
+  description = "IPv4 CIDR blocks of the speech provider API the render tasks may reach on 443."
+  type        = list(string)
+  default     = []
+}
+
+variable "render_tsa_egress_cidrs" {
+  description = "IPv4 CIDR blocks of the PROVENANCE_TSA_URL host the render tasks may reach on 443."
+  type        = list(string)
+  default     = []
+}
+
+variable "render_https_egress_prefix_list_ids" {
+  description = "Managed prefix lists the render tasks may reach on 443."
+  type        = list(string)
+  default     = []
+}
+
+variable "edge_load_balancer" {
+  description = "Put the Application Load Balancer and its WAF in front of the API and MCP hosts."
+  type        = bool
+  default     = false
+}
+
+variable "edge_rate_limit_per_5_minutes" {
+  description = "Requests per client IP in 5 minutes before the load balancer WAF blocks it."
+  type        = number
+  default     = 3000
+}
+
+variable "edge_rate_limit_exempt_cidrs" {
+  description = "IPv4 CIDR blocks the load balancer's per-IP limit does not count."
+  type        = list(string)
+  default     = []
+}
+
+variable "edge_deletion_protection" {
+  description = "Refuse to delete the load balancer."
+  type        = bool
+  default     = false
+}

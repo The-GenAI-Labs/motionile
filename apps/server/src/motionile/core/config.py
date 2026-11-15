@@ -31,6 +31,7 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 LOCAL_DATABASE_URL = "postgresql://motionile:motionile@localhost:5432/motionile"
 LOCAL_REDIS_URL = "redis://localhost:6379/0"
+REDIS_AUTH_TOKEN_PATTERN = re.compile(r"[\x21\x23-\x2E\x30-\x3F\x41-\x7E]{16,128}")
 ASYNCPG_SCHEME = "postgresql+asyncpg"
 PSYCOPG_SCHEME = "postgresql+psycopg"
 LIBPQ_ONLY_PARAMETERS = frozenset({"channel_binding", "options", "target_session_attrs", "gssencmode"})
@@ -284,6 +285,9 @@ class RedisSettings(GroupSettings):
     key_prefix: str = Field(default="mo", pattern=r"^[a-z][a-z0-9_]{0,15}$")
     socket_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
     health_timeout_seconds: float = Field(default=1.0, gt=0, le=10)
+    auth_token: OptionalSecret = None
+    ca_cert_path: OptionalPath = None
+    require_tls: bool = False
 
     @field_validator("url")
     @classmethod
@@ -292,6 +296,28 @@ class RedisSettings(GroupSettings):
             message = "must be a redis:// or rediss:// URL"
             raise ValueError(message)
         return value
+
+    @field_validator("auth_token")
+    @classmethod
+    def require_printable_token(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not REDIS_AUTH_TOKEN_PATTERN.fullmatch(value.get_secret_value()):
+            message = "must be 16 to 128 printable characters without spaces, quotes, @ or /"
+            raise ValueError(message)
+        return value
+
+    @property
+    def uses_tls(self) -> bool:
+        return self.url.startswith("rediss://")
+
+    def tls_problems(self) -> list[str]:
+        problems: list[str] = []
+        if self.require_tls and not self.uses_tls:
+            problems.append("REDIS_REQUIRE_TLS refuses a plain redis:// REDIS_URL; use rediss://")
+        if self.ca_cert_path is not None and not self.uses_tls:
+            problems.append("REDIS_CA_CERT_PATH needs a rediss:// REDIS_URL")
+        if self.ca_cert_path is not None and not self.ca_cert_path.is_file():
+            problems.append("REDIS_CA_CERT_PATH must name a readable PEM file")
+        return problems
 
 
 class SecuritySettings(GroupSettings):
@@ -1354,6 +1380,7 @@ class Settings(BaseModel):
             problems.append("DATABASE_URL must be set")
         if "url" not in self.redis.model_fields_set:
             problems.append("REDIS_URL must be set")
+        problems.extend(self.redis.tls_problems())
         if not self.encryption.keys:
             problems.append("ENCRYPTION_KEYS must be set")
         if "bucket" not in self.storage.model_fields_set:

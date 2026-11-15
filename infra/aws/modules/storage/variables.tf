@@ -38,6 +38,18 @@ variable "work_retention_days" {
   default     = 7
 }
 
+variable "enable_load_balancer_logs" {
+  description = "Let Elastic Load Balancing write access logs of the API and MCP load balancer under load_balancer_log_prefix in the backup bucket."
+  type        = bool
+  default     = false
+}
+
+variable "load_balancer_log_prefix" {
+  description = "Key prefix of the load balancer access logs in the backup bucket."
+  type        = string
+  default     = "alb"
+}
+
 variable "legal_hold_custodian_arns" {
   description = "IAM role ARNs allowed to read or delete objects under legal-hold/ while a runbook release is in progress; empty denies everyone."
   type        = list(string)

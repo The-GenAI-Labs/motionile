@@ -9,8 +9,12 @@ data "aws_availability_zones" "available" {
 
 data "aws_region" "current" {}
 
+data "aws_caller_identity" "current" {}
+
 locals {
-  zones = slice(data.aws_availability_zones.available.names, 0, var.availability_zone_count)
+  zones               = slice(data.aws_availability_zones.available.names, 0, var.availability_zone_count)
+  interface_endpoints = var.interface_endpoints_enabled ? toset(var.interface_endpoint_services) : toset([])
+  nat_gateway_count   = var.nat_gateway_enabled ? 1 : 0
 }
 
 resource "aws_vpc" "this" {
@@ -87,6 +91,37 @@ resource "aws_route_table" "private" {
   }
 }
 
+resource "aws_eip" "nat" {
+  count = local.nat_gateway_count
+
+  domain = "vpc"
+
+  tags = {
+    Name = "${var.name}-nat"
+  }
+}
+
+resource "aws_nat_gateway" "this" {
+  count = local.nat_gateway_count
+
+  allocation_id = aws_eip.nat[0].id
+  subnet_id     = aws_subnet.public[local.zones[0]].id
+
+  tags = {
+    Name = "${var.name}-nat"
+  }
+
+  depends_on = [aws_internet_gateway.this]
+}
+
+resource "aws_route" "private_nat" {
+  count = local.nat_gateway_count
+
+  route_table_id         = aws_route_table.private.id
+  destination_cidr_block = "0.0.0.0/0"
+  nat_gateway_id         = aws_nat_gateway.this[0].id
+}
+
 resource "aws_route_table_association" "public" {
   for_each = aws_subnet.public
 
@@ -109,6 +144,64 @@ resource "aws_vpc_endpoint" "s3" {
 
   tags = {
     Name = "${var.name}-s3"
+  }
+}
+
+resource "aws_security_group" "endpoints" {
+  count = var.interface_endpoints_enabled ? 1 : 0
+
+  name        = "${var.name}-endpoints"
+  description = "HTTPS from inside ${var.name} to the interface VPC endpoints"
+  vpc_id      = aws_vpc.this.id
+
+  tags = {
+    Name = "${var.name}-endpoints"
+  }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "endpoints" {
+  count = var.interface_endpoints_enabled ? 1 : 0
+
+  security_group_id = aws_security_group.endpoints[0].id
+  description       = "HTTPS from the VPC"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+  cidr_ipv4         = aws_vpc.this.cidr_block
+}
+
+data "aws_iam_policy_document" "endpoint" {
+  statement {
+    sid       = "OnlyPrincipalsOfThisAccount"
+    actions   = ["*"]
+    resources = ["*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:PrincipalAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+  }
+}
+
+resource "aws_vpc_endpoint" "interface" {
+  for_each = local.interface_endpoints
+
+  vpc_id              = aws_vpc.this.id
+  service_name        = "com.amazonaws.${data.aws_region.current.region}.${each.key}"
+  vpc_endpoint_type   = "Interface"
+  private_dns_enabled = true
+  subnet_ids          = [for zone in local.zones : aws_subnet.private[zone].id]
+  security_group_ids  = [aws_security_group.endpoints[0].id]
+  policy              = data.aws_iam_policy_document.endpoint.json
+
+  tags = {
+    Name = "${var.name}-${each.key}"
   }
 }
 

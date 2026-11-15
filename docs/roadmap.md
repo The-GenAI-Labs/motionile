@@ -272,7 +272,7 @@ Where each criterion is verified is listed in section 14 of [`context.md`](conte
 
 ## Phase 20 — Scale-out infrastructure
 
-**Status:** planned.
+**Status:** complete in code. Applying to staging and production is an owner step ([`runbooks/scale-out.md`](runbooks/scale-out.md)); every component is behind an `environment` flag that defaults to `false`. Validated with `tofu fmt`, `tofu validate` for both environments, tflint, the Trivy configuration scan and mock-provider plans with every flag on; never applied. The ADR is [0082](adr/0082-render-egress-allowlist-and-task-role.md).
 
 **Scope:** OpenTofu for `worker-render` on ECS with an Auto Scaling capacity provider that scales on the `QueueDepth` metric and a task role that cannot sign or read other secrets; an Application Load Balancer with AWS WAF and an IP rate limit in front of the API and MCP hosts; ElastiCache for Redis with TLS in transit and the application's TLS client settings (V12.3.1, residual risk 11); VPC endpoints for S3, KMS, SSM, ECR and CloudWatch, plus the render egress allowlist (residual risks 2 and 5, V13.2.4, ADR 0074). Runbooks cover the apply order and the cut-over.
 
@@ -281,6 +281,8 @@ Where each criterion is verified is listed in section 14 of [`context.md`](conte
 - `tofu fmt`, `tofu validate`, tflint and the Trivy configuration scan pass for both environments, and the modules are wired through the shared `environment` module only.
 - The application connects to Redis over TLS in tests, the render worker runs with its own role, and the runbooks describe the apply and rollback.
 - `pnpm verify` passes. Applying to staging is an owner step after the staging stack exists.
+
+Annotations: `render_on_ecs` (module `render-cluster`), `edge_load_balancer` (modules `edge` and `waf`), `managed_redis` and `redis_cut_over` (module `cache`, `REDIS_REQUIRE_TLS`, optional `REDIS_CA_CERT_PATH`) and `private_endpoints` (module `network`) are wired through `modules/environment` only. The brief's "TSA host" is an address list (`render_tsa_egress_cidrs`) because security groups cannot filter by name; `redis_cut_over` was added so creating the cache, switching processes and deleting it are separate applies. Owner decisions: the provider and TSA address ranges, `render_min_tasks` (1, or 0 with a cold start), `edge_rate_limit_exempt_cidrs`, the Redis engine (Valkey by default) and node size, and when to apply each flag.
 
 ## Next
 

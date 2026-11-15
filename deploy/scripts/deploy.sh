@@ -26,7 +26,8 @@ exposes <release-version> (default sha-<first 12 characters of the tag>) as
 RELEASE_VERSION:
 renders $ENV_FILE from SSM, pulls the images, runs migrations against
 DATABASE_DIRECT_URL, waits up to ${SCANNER_WAIT_TIMEOUT_SECONDS}s for the ClamAV scanner to load its
-signatures, starts every service, waits for health checks and for /health/ready to
+signatures, starts every service (worker-render scaled to 0 while RENDER_ON_ECS is
+true, because ECS runs it), waits for health checks and for /health/ready to
 confirm Postgres and Redis are reachable.
 On failure it restarts the previous tag and exits non-zero.
 USAGE
@@ -67,8 +68,16 @@ start_scanner() {
   compose up --detach --wait --wait-timeout "$SCANNER_WAIT_TIMEOUT_SECONDS" clamav
 }
 
+render_scale_arguments() {
+  if [[ "$(optional_env_value RENDER_ON_ECS)" == "true" ]]; then
+    printf '%s\n' --scale worker-render=0
+  fi
+}
+
 start_services() {
-  start_scanner && compose up --detach --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS"
+  local scale_arguments
+  mapfile -t scale_arguments < <(render_scale_arguments)
+  start_scanner && compose up --detach --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS" "${scale_arguments[@]}"
 }
 
 api_is_ready() {

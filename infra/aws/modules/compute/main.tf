@@ -36,14 +36,14 @@ resource "aws_security_group" "instance" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "web" {
-  for_each = {
+  for_each = var.public_web_ingress ? {
     http-ipv4  = { port = 80, protocol = "tcp", cidr_ipv4 = "0.0.0.0/0", cidr_ipv6 = null }
     https-ipv4 = { port = 443, protocol = "tcp", cidr_ipv4 = "0.0.0.0/0", cidr_ipv6 = null }
     http3-ipv4 = { port = 443, protocol = "udp", cidr_ipv4 = "0.0.0.0/0", cidr_ipv6 = null }
     http-ipv6  = { port = 80, protocol = "tcp", cidr_ipv4 = null, cidr_ipv6 = "::/0" }
     https-ipv6 = { port = 443, protocol = "tcp", cidr_ipv4 = null, cidr_ipv6 = "::/0" }
     http3-ipv6 = { port = 443, protocol = "udp", cidr_ipv4 = null, cidr_ipv6 = "::/0" }
-  }
+  } : {}
 
   security_group_id = aws_security_group.instance.id
   description       = "Public ${each.key}"
@@ -154,28 +154,36 @@ data "aws_iam_policy_document" "instance" {
     resources = ["${var.media_bucket_arn}/*", "${var.backup_bucket_arn}/*"]
   }
 
-  statement {
-    sid       = "SignContentCredentials"
-    actions   = ["kms:Sign"]
-    resources = [var.signing_key_arn]
+  dynamic "statement" {
+    for_each = var.content_signing_enabled ? [var.signing_key_arn] : []
 
-    condition {
-      test     = "StringEquals"
-      variable = "kms:SigningAlgorithm"
-      values   = ["ECDSA_SHA_256"]
-    }
+    content {
+      sid       = "SignContentCredentials"
+      actions   = ["kms:Sign"]
+      resources = [statement.value]
 
-    condition {
-      test     = "StringEquals"
-      variable = "kms:MessageType"
-      values   = ["DIGEST"]
+      condition {
+        test     = "StringEquals"
+        variable = "kms:SigningAlgorithm"
+        values   = ["ECDSA_SHA_256"]
+      }
+
+      condition {
+        test     = "StringEquals"
+        variable = "kms:MessageType"
+        values   = ["DIGEST"]
+      }
     }
   }
 
-  statement {
-    sid       = "ReadContentCredentialsPublicKey"
-    actions   = ["kms:GetPublicKey"]
-    resources = [var.signing_key_arn]
+  dynamic "statement" {
+    for_each = var.content_signing_enabled ? [var.signing_key_arn] : []
+
+    content {
+      sid       = "ReadContentCredentialsPublicKey"
+      actions   = ["kms:GetPublicKey"]
+      resources = [statement.value]
+    }
   }
 
   statement {

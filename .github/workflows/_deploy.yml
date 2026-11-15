@@ -177,6 +177,15 @@ jobs:
       - name: Run deploy.sh
         run: printf '%s %s\n' "$IMAGE_TAG" "$RELEASE_VERSION" | ssh motionile-target 'read -r tag release && /srv/motionile/bundle/scripts/deploy.sh "$tag" "$release"'
 
+      - name: Roll out worker-render on ECS
+        if: vars.RENDER_ECS_SERVICE != ''
+        env:
+          RENDER_ECS_CLUSTER: ${{ vars.RENDER_ECS_CLUSTER }}
+          RENDER_ECS_SERVICE: ${{ vars.RENDER_ECS_SERVICE }}
+          RENDER_TASK_FAMILY: ${{ vars.RENDER_TASK_FAMILY }}
+          IMAGE_REPOSITORY_WORKER: ${{ vars.IMAGE_REPOSITORY_WORKER }}
+        run: deploy/scripts/deploy-render-ecs.sh "$RENDER_ECS_CLUSTER" "$RENDER_ECS_SERVICE" "$RENDER_TASK_FAMILY" "$IMAGE_REPOSITORY_WORKER:$IMAGE_TAG" "$RELEASE_VERSION"
+
       - name: Check API and MCP health over HTTPS
         run: |
           curl --fail --silent --show-error --retry 10 --retry-delay 6 --retry-all-errors "$API_URL/health/ready"

@@ -141,5 +141,43 @@ output "github_environment_variables" {
     WEB_URL                 = var.web_origin
     IMAGE_REPOSITORY_API    = module.registry.repository_urls["motionile-api"]
     IMAGE_REPOSITORY_WORKER = module.registry.repository_urls["motionile-worker"]
+    RENDER_ECS_CLUSTER      = var.render_on_ecs ? module.render_cluster[0].cluster_name : ""
+    RENDER_ECS_SERVICE      = var.render_on_ecs ? module.render_cluster[0].service_name : ""
+    RENDER_TASK_FAMILY      = var.render_on_ecs ? module.render_cluster[0].task_family : ""
   }
+}
+
+output "load_balancer_dns_name" {
+  description = "DNS name of the API and MCP load balancer that api and mcp point to, null while edge_load_balancer is false."
+  value       = module.edge.dns_name
+}
+
+output "cache_replication_group_id" {
+  description = "ElastiCache replication group that infra/scripts/set-redis-auth-token.sh sets the AUTH token on, null while managed_redis is false."
+  value       = var.managed_redis ? module.cache[0].replication_group_id : null
+}
+
+output "cache_primary_endpoint" {
+  description = "ElastiCache primary endpoint, null while managed_redis is false."
+  value       = var.managed_redis ? module.cache[0].primary_endpoint : null
+}
+
+output "render_cluster_name" {
+  description = "ECS cluster of worker-render, null while render_on_ecs is false."
+  value       = var.render_on_ecs ? module.render_cluster[0].cluster_name : null
+}
+
+output "render_service_name" {
+  description = "ECS service of worker-render, null while render_on_ecs is false."
+  value       = var.render_on_ecs ? module.render_cluster[0].service_name : null
+}
+
+output "render_autoscaling_group_name" {
+  description = "Auto Scaling group of the render hosts, null while render_on_ecs is false."
+  value       = var.render_on_ecs ? module.render_cluster[0].autoscaling_group_name : null
+}
+
+output "nat_public_ip" {
+  description = "Public IP the render tasks reach providers from, to allowlist at the database provider; null while render_on_ecs is false."
+  value       = module.network.nat_public_ip
 }

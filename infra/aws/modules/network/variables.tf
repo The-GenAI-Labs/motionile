@@ -19,6 +19,24 @@ variable "availability_zone_count" {
   default     = 2
 }
 
+variable "nat_gateway_enabled" {
+  description = "Create one NAT gateway in the first public subnet and route the private subnets through it."
+  type        = bool
+  default     = false
+}
+
+variable "interface_endpoints_enabled" {
+  description = "Create the interface VPC endpoints in interface_endpoint_services in every private subnet, with private DNS."
+  type        = bool
+  default     = false
+}
+
+variable "interface_endpoint_services" {
+  description = "Service suffixes of the interface VPC endpoints, for example kms for com.amazonaws.<region>.kms."
+  type        = list(string)
+  default     = ["kms", "ssm", "ecr.api", "ecr.dkr", "logs", "monitoring", "ecs", "ecs-agent", "ecs-telemetry"]
+}
+
 variable "flow_log_retention_days" {
   description = "Retention of VPC flow logs in CloudWatch."
   type        = number

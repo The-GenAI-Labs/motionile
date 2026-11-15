@@ -1,10 +1,13 @@
 import ssl
 from datetime import timedelta
+from pathlib import Path
 from typing import Any, ClassVar
 from uuid import UUID
 
 import pytest
 from fakeredis.aioredis import FakeRedis
+from pydantic import SecretStr
+from redis.asyncio.connection import SSLConnection
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase, Mapped
 
@@ -186,3 +189,48 @@ def test_create_redis_client_parses_url() -> None:
     assert options["db"] == 2
     assert options["username"] == "user"
     assert options["password"] == "p@ss"  # noqa: S105
+
+
+def test_create_redis_client_verifies_the_server_certificate_over_tls(tmp_path: Path) -> None:
+    ca_bundle = tmp_path / "ca.pem"
+    ca_bundle.write_text("placeholder", encoding="utf-8")
+    settings = RedisSettings(url="rediss://cache.internal:6379/0", ca_cert_path=ca_bundle)
+
+    pool = create_redis_client(settings).connection_pool
+    options = pool.connection_kwargs
+
+    assert issubclass(pool.connection_class, SSLConnection)
+    assert options["ssl_cert_reqs"] == ssl.CERT_REQUIRED
+    assert options["ssl_check_hostname"] is True
+    assert options["ssl_ca_certs"] == str(ca_bundle)
+    assert options["ssl_min_version"] == ssl.TLSVersion.TLSv1_2
+
+
+def test_create_redis_client_uses_the_system_trust_store_without_a_ca_path() -> None:
+    pool = create_redis_client(RedisSettings(url="rediss://cache.internal:6379/0")).connection_pool
+
+    assert issubclass(pool.connection_class, SSLConnection)
+    assert pool.connection_kwargs["ssl_ca_certs"] is None
+
+
+def test_create_redis_client_stays_plain_for_redis_urls() -> None:
+    pool = create_redis_client(RedisSettings(url="redis://redis:6379/0")).connection_pool
+
+    assert not issubclass(pool.connection_class, SSLConnection)
+    assert "ssl_cert_reqs" not in pool.connection_kwargs
+
+
+def test_create_redis_client_sends_the_auth_token_when_the_url_has_no_password() -> None:
+    token = "t" * 24
+    settings = RedisSettings(url="rediss://cache.internal:6379/0", auth_token=SecretStr(token))
+
+    options = create_redis_client(settings).connection_pool.connection_kwargs
+
+    assert options["password"] == token
+    assert options["username"] is None
+
+
+def test_create_redis_client_prefers_the_password_in_the_url() -> None:
+    settings = RedisSettings(url="rediss://:from-url@cache.internal:6379/0", auth_token=SecretStr("x" * 32))
+
+    assert create_redis_client(settings).connection_pool.connection_kwargs["password"] == "from-url"  # noqa: S105

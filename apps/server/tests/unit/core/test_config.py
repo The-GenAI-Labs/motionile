@@ -106,6 +106,89 @@ def test_rejects_non_redis_url() -> None:
         RedisSettings(url="http://localhost:6379")
 
 
+def test_redis_tls_settings_are_read_from_the_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    ca_bundle = tmp_path / "ca.pem"
+    ca_bundle.write_text("placeholder", encoding="utf-8")
+    monkeypatch.setenv("REDIS_URL", "rediss://cache.internal:6379/0")
+    monkeypatch.setenv("REDIS_AUTH_TOKEN", "a" * 32)
+    monkeypatch.setenv("REDIS_CA_CERT_PATH", str(ca_bundle))
+    monkeypatch.setenv("REDIS_REQUIRE_TLS", "true")
+
+    settings = RedisSettings()
+
+    assert settings.uses_tls
+    assert settings.require_tls
+    assert settings.ca_cert_path == ca_bundle
+    assert settings.auth_token is not None
+    assert settings.tls_problems() == []
+
+
+@pytest.mark.parametrize(
+    "token", ["short", "has space in the token value", 'quote"in-the-token-value', "at@sign-in-the-token", "x" * 129]
+)
+def test_redis_auth_token_must_be_a_valid_elasticache_token(token: str) -> None:
+    with pytest.raises(ValidationError, match="printable"):
+        RedisSettings(auth_token=SecretStr(token))
+
+
+def test_redis_auth_token_blank_counts_as_unset() -> None:
+    assert RedisSettings.model_validate({"auth_token": ""}).auth_token is None
+
+
+def test_require_tls_refuses_a_plain_redis_url_in_deployed_environments() -> None:
+    settings = render_worker_settings(redis=RedisSettings(url="redis://:secret@redis:6379/0", require_tls=True))
+
+    assert settings.deployment_problems() == ["REDIS_REQUIRE_TLS refuses a plain redis:// REDIS_URL; use rediss://"]
+
+
+def test_require_tls_accepts_rediss_with_an_auth_token_in_deployed_environments() -> None:
+    settings = render_worker_settings(
+        redis=RedisSettings(url="rediss://cache.internal:6379/0", auth_token=SecretStr("a" * 32), require_tls=True)
+    )
+
+    assert settings.deployment_problems() == []
+
+
+def test_require_tls_accepts_rediss_with_a_password_in_the_url() -> None:
+    settings = RedisSettings(url="rediss://:secret@cache.internal:6379/0", require_tls=True)
+
+    assert settings.tls_problems() == []
+
+
+def test_require_tls_refuses_rediss_without_an_auth_token_or_password() -> None:
+    settings = render_worker_settings(redis=RedisSettings(url="rediss://cache.internal:6379/0", require_tls=True))
+
+    assert settings.deployment_problems() == ["REDIS_REQUIRE_TLS needs REDIS_AUTH_TOKEN or a password in REDIS_URL"]
+
+
+def test_rediss_without_credentials_stays_allowed_while_tls_is_not_required() -> None:
+    assert RedisSettings(url="rediss://cache.internal:6379/0").tls_problems() == []
+
+
+def test_plain_redis_stays_allowed_while_tls_is_not_required() -> None:
+    settings = render_worker_settings(redis=RedisSettings(url="redis://:secret@redis:6379/0"))
+
+    assert settings.deployment_problems() == []
+
+
+def test_a_ca_path_needs_tls_and_an_existing_file(tmp_path: Path) -> None:
+    missing = tmp_path / "missing.pem"
+    settings = RedisSettings(url="redis://redis:6379/0", ca_cert_path=missing)
+
+    assert settings.tls_problems() == [
+        "REDIS_CA_CERT_PATH needs a rediss:// REDIS_URL",
+        "REDIS_CA_CERT_PATH must name a readable PEM file",
+    ]
+
+
+def test_a_service_refuses_to_start_with_plain_redis_when_tls_is_required() -> None:
+    with pytest.raises(ValidationError, match="REDIS_REQUIRE_TLS"):
+        Settings(
+            app=AppSettings(env=AppEnv.PRODUCTION, providers_mode=ProvidersMode.LIVE, role=AppRole.RENDER_WORKER),
+            redis=RedisSettings(url="redis://redis:6379/0", require_tls=True),
+        )
+
+
 def test_database_urls_use_the_right_drivers() -> None:
     database = DatabaseSettings(
         url="postgresql://pooled.example/motionile",

@@ -88,6 +88,58 @@ data "aws_iam_policy_document" "deploy" {
     actions   = ["ec2:AuthorizeSecurityGroupIngress", "ec2:RevokeSecurityGroupIngress"]
     resources = [var.security_group_arn]
   }
+
+  dynamic "statement" {
+    for_each = var.render_deploy_enabled ? [1] : []
+
+    content {
+      sid       = "ReadRenderTaskDefinitions"
+      actions   = ["ecs:DescribeTaskDefinition"]
+      resources = ["*"]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = var.render_deploy_enabled ? [var.render_task_definition_arn_pattern] : []
+
+    content {
+      sid       = "RegisterRenderTaskDefinitions"
+      actions   = ["ecs:RegisterTaskDefinition"]
+      resources = [statement.value]
+
+      condition {
+        test     = "Bool"
+        variable = "ecs:privileged"
+        values   = ["false"]
+      }
+    }
+  }
+
+  dynamic "statement" {
+    for_each = var.render_deploy_enabled ? [var.render_service_arn] : []
+
+    content {
+      sid       = "RollOutTheRenderService"
+      actions   = ["ecs:UpdateService", "ecs:DescribeServices"]
+      resources = [statement.value]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = var.render_deploy_enabled ? [var.render_pass_role_arns] : []
+
+    content {
+      sid       = "PassRenderRolesToEcs"
+      actions   = ["iam:PassRole"]
+      resources = statement.value
+
+      condition {
+        test     = "StringEquals"
+        variable = "iam:PassedToService"
+        values   = ["ecs-tasks.amazonaws.com"]
+      }
+    }
+  }
 }
 
 resource "aws_iam_role_policy" "deploy" {

@@ -40,6 +40,15 @@ env_value() {
   printf '%s' "${line%\'}"
 }
 
+optional_env_value() {
+  local name="$1"
+  local line
+  line=$(grep -E "^${name}=" "$ENV_FILE" | tail -n 1) || return 0
+  line="${line#*=}"
+  line="${line#\'}"
+  printf '%s' "${line%\'}"
+}
+
 compose() {
   local env_files=(--env-file "$ENV_FILE")
   if [[ -f "$IMAGES_ENV_FILE" ]]; then

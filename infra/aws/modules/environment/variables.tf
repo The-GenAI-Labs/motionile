@@ -243,3 +243,162 @@ variable "legal_hold_custodian_arns" {
   type        = list(string)
   default     = []
 }
+
+variable "render_seccomp_profile_path" {
+  description = "Path of deploy/seccomp/playwright.json, the seccomp profile of the render hosts."
+  type        = string
+}
+
+variable "private_endpoints" {
+  description = "Create the interface VPC endpoints for KMS, SSM, ECR, CloudWatch Logs, CloudWatch metrics and the ECS agent in the private subnets."
+  type        = bool
+  default     = false
+}
+
+variable "managed_redis" {
+  description = "Create ElastiCache with TLS in transit and at rest; redis_cut_over then points every process at it instead of the Compose redis service."
+  type        = bool
+  default     = false
+}
+
+variable "redis_cut_over" {
+  description = "Write REDIS_URL and REDIS_REQUIRE_TLS so every process uses ElastiCache from the next deploy; turn on after the AUTH token is rotated in, and off again before managed_redis when rolling back."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.redis_cut_over || var.managed_redis
+    error_message = "redis_cut_over needs managed_redis."
+  }
+}
+
+variable "redis_engine" {
+  description = "ElastiCache engine: valkey (BSD-3-Clause, see docs/security/licenses.md) or redis (Redis OSS 7.1)."
+  type        = string
+  default     = "valkey"
+
+  validation {
+    condition     = contains(["valkey", "redis"], var.redis_engine)
+    error_message = "redis_engine must be valkey or redis."
+  }
+}
+
+variable "redis_node_type" {
+  description = "ElastiCache node type when managed_redis is true."
+  type        = string
+  default     = "cache.t4g.small"
+}
+
+variable "redis_node_count" {
+  description = "ElastiCache nodes when managed_redis is true; 2 or more adds a replica with Multi-AZ failover."
+  type        = number
+  default     = 2
+}
+
+variable "render_on_ecs" {
+  description = "Run worker-render as an ECS service on its own Auto Scaling hosts, scaled on the render queue depth, instead of the Compose service on the application instance."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.render_on_ecs || (var.managed_redis && var.redis_cut_over && var.private_endpoints)
+    error_message = "render_on_ecs needs managed_redis, redis_cut_over and private_endpoints: render tasks reach Redis and AWS only inside the VPC, and every process must share the same Redis."
+  }
+
+  validation {
+    condition     = !var.render_on_ecs || var.render_image_tag != null
+    error_message = "render_on_ecs needs render_image_tag, the commit SHA currently deployed."
+  }
+}
+
+variable "render_image_tag" {
+  description = "motionile-worker image tag of the task definition OpenTofu registers, normally the deployed commit SHA; later deployments register newer revisions."
+  type        = string
+  default     = null
+}
+
+variable "render_instance_type" {
+  description = "Instance type of the render hosts; each runs one render task."
+  type        = string
+  default     = "c7i.xlarge"
+}
+
+variable "render_min_tasks" {
+  description = "Render tasks kept running while the render queue is idle."
+  type        = number
+  default     = 1
+}
+
+variable "render_max_tasks" {
+  description = "Most render tasks and render hosts at once."
+  type        = number
+  default     = 4
+}
+
+variable "render_optional_parameter_names" {
+  description = "Optional parameters of deploy/parameters.csv the render task also reads, such as PROVENANCE_TSA_URL or RENDER_FPS; each must exist in SSM, because ECS refuses to start a task with a missing parameter."
+  type        = list(string)
+  default     = []
+}
+
+variable "render_postgres_egress_cidrs" {
+  description = "IPv4 CIDR blocks of the managed PostgreSQL endpoints the render tasks may reach through the NAT gateway; unused with enable_rds."
+  type        = list(string)
+  default     = []
+}
+
+variable "render_postgres_egress_prefix_list_ids" {
+  description = "Managed prefix lists of the PostgreSQL endpoints the render tasks may reach."
+  type        = list(string)
+  default     = []
+}
+
+variable "render_provider_egress_cidrs" {
+  description = "IPv4 CIDR blocks of the speech provider API (ElevenLabs or OpenAI) the render tasks may reach on 443."
+  type        = list(string)
+  default     = []
+}
+
+variable "render_tsa_egress_cidrs" {
+  description = "IPv4 CIDR blocks of the host in PROVENANCE_TSA_URL, the only call outside SafeHttpClient (ADR 0074); empty while signing without a timestamp."
+  type        = list(string)
+  default     = []
+}
+
+variable "render_https_egress_prefix_list_ids" {
+  description = "Managed prefix lists the render tasks may reach on 443, for providers that publish their ranges."
+  type        = list(string)
+  default     = []
+}
+
+variable "edge_load_balancer" {
+  description = "Put an Application Load Balancer with a REGIONAL WAF in front of the API and MCP hosts and close the instance's public 80 and 443; requires the certificate validation records in dns_validation_records."
+  type        = bool
+  default     = false
+}
+
+variable "edge_rate_limit_per_5_minutes" {
+  description = "Requests per client IP in 5 minutes before the load balancer WAF blocks it."
+  type        = number
+  default     = 3000
+}
+
+variable "edge_rate_limit_exempt_cidrs" {
+  description = "IPv4 CIDR blocks, /16 or narrower, that the load balancer's per-IP limit does not count, such as the web app's server-side egress; only operator-controlled or provider-published egress ranges, because every address in them is unlimited at the WAF. The application limits still apply."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for cidr in var.edge_rate_limit_exempt_cidrs :
+      can(cidrnetmask(cidr)) && try(tonumber(split("/", cidr)[1]) >= 16, false)
+    ])
+    error_message = "edge_rate_limit_exempt_cidrs must hold valid IPv4 CIDR blocks of prefix /16 or narrower; 0.0.0.0/0, IPv6 ranges and wide blocks are refused."
+  }
+}
+
+variable "edge_deletion_protection" {
+  description = "Refuse to delete the load balancer; set to false before turning edge_load_balancer off."
+  type        = bool
+  default     = false
+}

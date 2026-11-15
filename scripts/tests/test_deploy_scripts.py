@@ -12,7 +12,9 @@ import yaml
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DEPLOY_DIR = REPOSITORY_ROOT / "deploy"
 PUT_PARAMETERS = REPOSITORY_ROOT / "infra" / "scripts" / "put-parameters.sh"
+SET_REDIS_AUTH_TOKEN = REPOSITORY_ROOT / "infra" / "scripts" / "set-redis-auth-token.sh"
 REGISTRY = "123456789012.dkr.ecr.ap-south-1.amazonaws.com"
+WORKER_IMAGE = f"{REGISTRY}/staging/motionile-worker:0123456789abcdef0123456789abcdef01234567"
 
 AWS_STUB = """#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$STUB_LOG"
@@ -24,13 +26,42 @@ case "$1 $2" in
     done
     ;;
   "ecr get-login-password") echo token ;;
+  "ecs describe-task-definition") cat "$STUB_TASK_DEFINITION_JSON" ;;
+  "ecs register-task-definition")
+    for argument in "$@"; do
+      case "$argument" in file://*) cp "${argument#file://}" "$STUB_DIR/registered.json" ;; esac
+    done
+    echo "arn:aws:ecs:ap-south-1:123456789012:task-definition/motionile-staging-render:8"
+    ;;
+  "ecs wait") [[ -n "${FAIL_ECS_WAIT:-}" ]] && exit 255 ;;
+  "ecs describe-services")
+    if [[ -n "${ECS_ROLLED_BACK:-}" ]]; then
+      echo "arn:aws:ecs:ap-south-1:123456789012:task-definition/motionile-staging-render:7"
+    else
+      echo "arn:aws:ecs:ap-south-1:123456789012:task-definition/motionile-staging-render:8"
+    fi
+    ;;
+  "ssm get-parameter") printf '%s\n' "${STUB_AUTH_TOKEN:-}" ;;
+  "elasticache modify-replication-group")
+    for argument in "$@"; do
+      case "$argument" in file://*) cp "${argument#file://}" "$STUB_DIR/modify-request.json" ;; esac
+    done
+    echo modifying
+    ;;
 esac
+exit 0
 """
 
 DOCKER_STUB = """#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$STUB_LOG"
 images=$(cat "$MOTIONILE_ROOT/state/images.env" 2>/dev/null || true)
 case "$*" in
+  *" run --rm --no-deps -T migrate python -m motionile.scripts.copy_redis_state "*)
+    cat > "$STUB_DIR/copy-stdin"
+    echo "auth.revoked: copied=2 present=1 expired=0 without_ttl=0 unsupported=0"
+    echo "unexpected output line"
+    [[ -n "${FAIL_COPY:-}" ]] && exit 1
+    ;;
   *"motionile.scripts.seed_skills"*)
     [[ -n "${FAIL_SEED_SKILLS:-}" ]] && exit 1
     ;;
@@ -55,6 +86,9 @@ case "$*" in
     ;;
   *" exec -T api python"*)
     if [[ -n "${FAIL_READY_TAG:-}" && "$images" == *":${FAIL_READY_TAG}'"* ]]; then exit 1; fi
+    ;;
+  "login "*)
+    cat >/dev/null
     ;;
   "pull"*)
     if [[ -n "${FAIL_PULL_TAG:-}" && "$*" == *":${FAIL_PULL_TAG}"* ]]; then exit 1; fi
@@ -85,11 +119,16 @@ class Server:
         (self.stub_dir / "ssm.json").write_text(json.dumps(payload), encoding="utf-8")
 
     def run(
-        self, script: str, *arguments: str, extra_env: dict[str, str] | None = None
+        self,
+        script: str,
+        *arguments: str,
+        extra_env: dict[str, str] | None = None,
+        stdin_text: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(  # noqa: S603
             [str(self.root / "bundle" / "scripts" / script), *arguments],
             env={**self.env, **(extra_env or {})},
+            input=stdin_text,
             capture_output=True,
             text=True,
             check=False,
@@ -128,6 +167,7 @@ def server(tmp_path: Path) -> Server:
         "INSTANCE_ENVIRONMENT_FILE": str(instance_env),
         "STUB_LOG": str(stub_dir / "calls.log"),
         "STUB_SSM_JSON": str(stub_dir / "ssm.json"),
+        "STUB_TASK_DEFINITION_JSON": str(stub_dir / "task-definition.json"),
         "STUB_DIR": str(stub_dir),
         "DEPLOY_READY_ATTEMPTS": "2",
         "DEPLOY_READY_DELAY_SECONDS": "0",
@@ -470,3 +510,287 @@ def test_every_container_stops_within_its_grace_period() -> None:
     for name, (grace, flag) in graceful.items():
         assert services[name]["stop_grace_period"] == grace
         assert flag in services[name]["command"]
+
+
+def test_deploy_runs_the_compose_render_worker_while_ecs_does_not(server: Server) -> None:
+    result = server.run("deploy.sh", "abc123")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not any("worker-render=0" in call for call in server.log)
+
+
+def test_deploy_scales_the_compose_render_worker_to_zero_while_ecs_runs_it(server: Server) -> None:
+    server.set_parameters({**required_values(), "RENDER_ON_ECS": "true"})
+
+    result = server.run("deploy.sh", "abc123")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    up_calls = [call for call in server.log if " up --detach --remove-orphans" in call]
+    assert up_calls
+    assert all(call.endswith("--scale worker-render=0") for call in up_calls)
+
+
+def render_task_definition() -> dict[str, object]:
+    return {
+        "taskDefinitionArn": "arn:aws:ecs:ap-south-1:123456789012:task-definition/motionile-staging-render:7",
+        "family": "motionile-staging-render",
+        "revision": 7,
+        "status": "ACTIVE",
+        "taskRoleArn": "arn:aws:iam::123456789012:role/motionile-staging-render-task",
+        "executionRoleArn": "arn:aws:iam::123456789012:role/motionile-staging-render-execution",
+        "networkMode": "awsvpc",
+        "requiresCompatibilities": ["EC2"],
+        "memory": "6144",
+        "placementConstraints": [],
+        "registeredAt": "2026-11-01T00:00:00Z",
+        "containerDefinitions": [
+            {
+                "name": "worker-render",
+                "image": f"{REGISTRY}/staging/motionile-worker:old",
+                "user": "10001:10001",
+                "readonlyRootFilesystem": True,
+                "stopTimeout": 600,
+                "environment": [
+                    {"name": "APP_ROLE", "value": "render_worker"},
+                    {"name": "RELEASE_VERSION", "value": "sha-old"},
+                ],
+                "secrets": [{"name": "DATABASE_URL", "valueFrom": "arn:aws:ssm:ap-south-1:123456789012:parameter/x"}],
+            }
+        ],
+    }
+
+
+def write_task_definition(server: Server, definition: dict[str, object]) -> None:
+    (server.stub_dir / "task-definition.json").write_text(json.dumps(definition), encoding="utf-8")
+
+
+def run_render_rollout(server: Server, extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    return server.run(
+        "deploy-render-ecs.sh",
+        "motionile-staging-render",
+        "motionile-staging-render",
+        "motionile-staging-render",
+        WORKER_IMAGE,
+        "sha-0123456789ab",
+        extra_env=extra_env,
+    )
+
+
+def test_render_rollout_registers_the_new_image_and_release_and_keeps_everything_else(server: Server) -> None:
+    write_task_definition(server, render_task_definition())
+
+    result = run_render_rollout(server)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    registered = json.loads((server.stub_dir / "registered.json").read_text(encoding="utf-8"))
+    container = registered["containerDefinitions"][0]
+    assert container["image"] == WORKER_IMAGE
+    assert {"name": "RELEASE_VERSION", "value": "sha-0123456789ab"} in container["environment"]
+    assert {"name": "APP_ROLE", "value": "render_worker"} in container["environment"]
+    assert container["secrets"] == render_task_definition()["containerDefinitions"][0]["secrets"]  # type: ignore[index]
+    assert container["stopTimeout"] == 600
+    assert registered["taskRoleArn"].endswith("render-task")
+    assert "taskDefinitionArn" not in registered
+    assert "revision" not in registered
+    assert "placementConstraints" not in registered
+    assert any("ecs update-service" in call and "motionile-staging-render:8" in call for call in server.log)
+    assert any(call.startswith("ecs wait services-stable") for call in server.log)
+
+
+def test_render_rollout_refuses_a_privileged_container(server: Server) -> None:
+    definition = render_task_definition()
+    definition["containerDefinitions"][0]["privileged"] = True  # type: ignore[index]
+    write_task_definition(server, definition)
+
+    result = run_render_rollout(server)
+
+    assert result.returncode != 0
+    assert "privileged" in result.stderr
+    assert not any("register-task-definition" in call for call in server.log)
+
+
+def test_render_rollout_fails_when_the_circuit_breaker_rolled_back(server: Server) -> None:
+    write_task_definition(server, render_task_definition())
+
+    result = run_render_rollout(server, {"ECS_ROLLED_BACK": "1"})
+
+    assert result.returncode != 0
+    assert "rolled back" in result.stderr
+
+
+def test_render_rollout_fails_when_the_service_never_stabilizes(server: Server) -> None:
+    write_task_definition(server, render_task_definition())
+
+    result = run_render_rollout(server, {"FAIL_ECS_WAIT": "1"})
+
+    assert result.returncode != 0
+    assert "did not become stable" in result.stderr
+
+
+@pytest.mark.parametrize("image", ["motionile-worker", f"{REGISTRY}/staging/motionile-worker:bad tag", "x;rm:tag"])
+def test_render_rollout_rejects_invalid_images(server: Server, image: str) -> None:
+    write_task_definition(server, render_task_definition())
+
+    result = server.run("deploy-render-ecs.sh", "c", "s", "f", image, "sha-1")
+
+    assert result.returncode != 0
+    assert not any(call.startswith("ecs ") for call in server.log)
+
+
+@pytest.mark.parametrize("strategy", ["rotate", "set"])
+def test_set_redis_auth_token_keeps_the_token_off_the_command_line(server: Server, strategy: str) -> None:
+    token = "Tk-" + "z" * 29
+    result = subprocess.run(  # noqa: S603
+        [str(SET_REDIS_AUTH_TOKEN), "staging", "motionile-staging-cache", strategy],
+        env={**server.env, "STUB_AUTH_TOKEN": token},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    request = json.loads((server.stub_dir / "modify-request.json").read_text(encoding="utf-8"))
+    assert request == {
+        "ReplicationGroupId": "motionile-staging-cache",
+        "AuthToken": token,
+        "AuthTokenUpdateStrategy": strategy.upper(),
+        "ApplyImmediately": True,
+    }
+    assert all(token not in call for call in server.log)
+    assert token not in result.stdout + result.stderr
+    assert any(call.startswith("elasticache wait replication-group-available") for call in server.log)
+
+
+@pytest.mark.parametrize("token", ["", "too-short"])
+def test_set_redis_auth_token_refuses_an_unusable_token(server: Server, token: str) -> None:
+    result = subprocess.run(  # noqa: S603
+        [str(SET_REDIS_AUTH_TOKEN), "staging", "motionile-staging-cache", "rotate"],
+        env={**server.env, "STUB_AUTH_TOKEN": token},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert not any("modify-replication-group" in call for call in server.log)
+
+
+def test_the_production_compose_file_switches_redis_and_the_caddyfile_through_parameters() -> None:
+    production = yaml.safe_load((DEPLOY_DIR / "compose.prod.yml").read_text(encoding="utf-8"))
+    services = production["services"]
+
+    render_environment = services["worker-render"]["environment"]
+    compose_redis_url = "redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0"
+    assert render_environment["REDIS_URL"] == f"${{REDIS_URL:-{compose_redis_url}}}"
+    for name, default in (("REDIS_AUTH_TOKEN", ""), ("REDIS_REQUIRE_TLS", "false")):
+        assert render_environment[name] == f"${{{name}:-{default}}}"
+    for name in ("api", "mcp", "worker-default", "worker-generation", "migrate"):
+        assert services[name]["environment"]["REDIS_URL"] == render_environment["REDIS_URL"], name
+    assert "./${PROXY_CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro" in services["proxy"]["volumes"]
+    assert (DEPLOY_DIR / "Caddyfile.edge").is_file()
+
+
+def test_the_edge_caddyfile_listens_only_on_the_load_balancer_ports_and_rewrites_the_client_ip() -> None:
+    caddyfile = (DEPLOY_DIR / "Caddyfile.edge").read_text(encoding="utf-8")
+
+    assert "auto_https off" in caddyfile
+    assert "trusted_proxies_strict" in caddyfile
+    assert "header_up X-Forwarded-For {client_ip}" in caddyfile
+    assert "http://:8080 {" in caddyfile
+    assert "http://:8081 {" in caddyfile
+    assert "{$API_DOMAIN}" not in caddyfile
+
+
+COPY_TARGET = "rediss://master.motionile-staging-cache.abc123.aps1.cache.amazonaws.com:6379/0"
+COPY_TOKEN = "Cp-" + "q" * 40
+
+
+def write_redis_env_file(server: Server, extra: str = "") -> None:
+    (server.root / ".env").write_text(f"REDIS_PASSWORD='compose-pass'\n{extra}", encoding="utf-8")
+
+
+def test_copy_redis_state_reads_the_token_from_ssm_and_pipes_both_secrets_on_stdin(server: Server) -> None:
+    write_redis_env_file(server)
+
+    result = server.run("copy-redis-state.sh", "--target", COPY_TARGET, extra_env={"STUB_AUTH_TOKEN": COPY_TOKEN})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (server.stub_dir / "copy-stdin").read_text(encoding="utf-8") == f"compose-pass\n{COPY_TOKEN}\n"
+    copy_call = next(call for call in server.log if "motionile.scripts.copy_redis_state" in call)
+    assert copy_call.endswith(
+        f"run --rm --no-deps -T migrate python -m motionile.scripts.copy_redis_state --target-url {COPY_TARGET}"
+    )
+    assert any(
+        call.startswith("ssm get-parameter") and "/motionile/staging/REDIS_AUTH_TOKEN" in call for call in server.log
+    )
+    assert all(COPY_TOKEN not in call and "compose-pass" not in call for call in server.log)
+    assert "auth.revoked: copied=2 present=1 expired=0 without_ttl=0 unsupported=0" in result.stdout
+    assert "unexpected output line" not in result.stdout + result.stderr
+    assert COPY_TOKEN not in result.stdout + result.stderr
+    assert "compose-pass" not in result.stdout + result.stderr
+
+
+def test_copy_redis_state_takes_the_token_from_stdin_and_passes_the_ca_bundle(server: Server) -> None:
+    write_redis_env_file(server, "REDIS_CA_CERT_PATH='/certs/ca.pem'\n")
+
+    result = server.run(
+        "copy-redis-state.sh", "--target", COPY_TARGET, "--token-file", "-", stdin_text=COPY_TOKEN + "\n"
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (server.stub_dir / "copy-stdin").read_text(encoding="utf-8") == f"compose-pass\n{COPY_TOKEN}\n"
+    assert not any(call.startswith("ssm ") for call in server.log)
+    copy_call = next(call for call in server.log if "motionile.scripts.copy_redis_state" in call)
+    assert copy_call.endswith("--ca-file /certs/ca.pem")
+
+
+def test_copy_redis_state_takes_the_token_from_a_file(server: Server, tmp_path: Path) -> None:
+    write_redis_env_file(server)
+    token_file = tmp_path / "token"
+    token_file.write_text(COPY_TOKEN, encoding="utf-8")
+
+    result = server.run("copy-redis-state.sh", "--target", COPY_TARGET, "--token-file", str(token_file))
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (server.stub_dir / "copy-stdin").read_text(encoding="utf-8") == f"compose-pass\n{COPY_TOKEN}\n"
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "redis://master.cache.amazonaws.com:6379/0",
+        f"rediss://:{COPY_TOKEN}@master.cache.amazonaws.com:6379/0",
+        "rediss://master.cache.amazonaws.com/0",
+        "rediss://master.cache.amazonaws.com:6379/0;id",
+    ],
+)
+def test_copy_redis_state_refuses_targets_without_tls_or_with_credentials(server: Server, target: str) -> None:
+    write_redis_env_file(server)
+
+    result = server.run("copy-redis-state.sh", "--target", target, extra_env={"STUB_AUTH_TOKEN": COPY_TOKEN})
+
+    assert result.returncode != 0
+    assert not any("copy_redis_state" in call for call in server.log)
+    assert COPY_TOKEN not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("token", ["", "too-short"])
+def test_copy_redis_state_refuses_an_unusable_token(server: Server, token: str) -> None:
+    write_redis_env_file(server)
+
+    result = server.run("copy-redis-state.sh", "--target", COPY_TARGET, extra_env={"STUB_AUTH_TOKEN": token})
+
+    assert result.returncode != 0
+    assert not any("copy_redis_state" in call for call in server.log)
+
+
+def test_copy_redis_state_fails_when_the_copy_fails_and_still_reports_counts(server: Server) -> None:
+    write_redis_env_file(server)
+
+    result = server.run(
+        "copy-redis-state.sh", "--target", COPY_TARGET, extra_env={"STUB_AUTH_TOKEN": COPY_TOKEN, "FAIL_COPY": "1"}
+    )
+
+    assert result.returncode != 0
+    assert "auth.revoked: copied=2" in result.stdout
+    assert "the copy failed" in result.stderr

@@ -7879,7 +7879,7 @@ export type OnboardingResponse = {
     /**
      * Welcomedismissedfor
      *
-     * Credit ledger entry of the welcome grant whose banner the user dismissed
+     * Credit ledger entry of the promotional grant whose banner the user dismissed last
      */
     welcomeDismissedFor: string | null;
 };
@@ -7903,7 +7903,7 @@ export type OnboardingUpdateRequest = {
     /**
      * Welcomedismissedfor
      *
-     * Credit ledger entry of your own welcome grant whose banner you dismissed; any other entry is refused with welcome_entry_invalid, and it is set only once
+     * Credit ledger entry of one of your own promotional grants from the last 30 days whose banner you dismissed; it only moves to a newer grant, and anything else is refused with welcome_entry_invalid
      */
     welcomeDismissedFor?: string | null;
 };

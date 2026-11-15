@@ -38,7 +38,7 @@ from motionile.modules.users.schemas import (
     UserProfileUpdateRequest,
 )
 from motionile.modules.users.screening import UploadToScreen, content_screening
-from motionile.modules.users.welcome import welcome_entry_id
+from motionile.modules.users.welcome import BANNER_GRANT_WINDOW, BannerGrant, banner_grant
 
 if TYPE_CHECKING:
     from motionile.modules.auth import OtpService
@@ -64,10 +64,10 @@ async def screen_avatar(resources: Resources, user_id: UUID, source: bytes) -> S
     return ScreenedAvatar(user_id, source)
 
 
-def require_own_welcome_entry(requested: UUID, dismissed: UUID | None, own: UUID | None) -> None:
-    if dismissed is not None and dismissed != requested:
+def require_newer_banner_grant(requested: BannerGrant | None, stored: BannerGrant | None, oldest: datetime) -> None:
+    if requested is None or requested.created_at < oldest:
         raise WelcomeEntryInvalidError
-    if own is None or own != requested:
+    if stored is not None and (requested.created_at, requested.id) <= (stored.created_at, stored.id):
         raise WelcomeEntryInvalidError
 
 
@@ -430,8 +430,14 @@ class UsersService:
         row = await self.repository.preference(user_id)
         dismissed = row.welcome_dismissed_entry_id if row is not None else None
         requested = body.welcome_dismissed_for
-        if requested is not None and requested != dismissed:
-            require_own_welcome_entry(requested, dismissed, await welcome_entry_id(resources, self.session, user_id))
+        replaces_banner = requested is not None and requested != dismissed
+        if replaces_banner and requested is not None:
+            stored = await banner_grant(resources, self.session, user_id, dismissed) if dismissed is not None else None
+            require_newer_banner_grant(
+                await banner_grant(resources, self.session, user_id, requested),
+                stored,
+                resources.clock.now() - BANNER_GRANT_WINDOW,
+            )
         if row is None:
             row = UserPreference(
                 user_id=user_id,
@@ -446,8 +452,8 @@ class UsersService:
             row.tour_started_at = now
         if body.tour_dismissed and row.tour_dismissed_at is None:
             row.tour_dismissed_at = now
-        if body.welcome_dismissed_for is not None and row.welcome_dismissed_entry_id is None:
-            row.welcome_dismissed_entry_id = body.welcome_dismissed_for
+        if replaces_banner:
+            row.welcome_dismissed_entry_id = requested
         await self.session.flush()
         return onboarding_of(row)
 

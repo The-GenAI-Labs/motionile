@@ -1,15 +1,17 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
 from fastapi.routing import APIRoute
 from pydantic import ValidationError
 
+from motionile.core.ids import new_id
 from motionile.modules.users import UserPreference
 from motionile.modules.users.exceptions import WelcomeEntryInvalidError
 from motionile.modules.users.router import users_router
 from motionile.modules.users.schemas import OnboardingResponse, OnboardingUpdateRequest
-from motionile.modules.users.service import onboarding_of, require_own_welcome_entry
+from motionile.modules.users.service import onboarding_of, require_newer_banner_grant
+from motionile.modules.users.welcome import BANNER_GRANT_WINDOW, BannerGrant
 
 NOW = datetime(2026, 11, 15, 9, 30, tzinfo=UTC)
 
@@ -78,21 +80,39 @@ def test_the_onboarding_routes_live_under_the_preferences() -> None:
     }
 
 
-def test_only_the_callers_own_welcome_entry_is_accepted() -> None:
-    own = uuid4()
-
-    require_own_welcome_entry(own, None, own)
-    with pytest.raises(WelcomeEntryInvalidError):
-        require_own_welcome_entry(uuid4(), None, own)
-    with pytest.raises(WelcomeEntryInvalidError):
-        require_own_welcome_entry(own, None, None)
+def banner(age: timedelta) -> BannerGrant:
+    return BannerGrant(new_id(), NOW - age)
 
 
-def test_a_second_different_welcome_entry_is_refused_once_one_is_stored() -> None:
-    stored, other = uuid4(), uuid4()
+OLDEST = NOW - BANNER_GRANT_WINDOW
 
+
+def test_a_recent_promotional_grant_can_be_dismissed_when_nothing_is_stored() -> None:
+    require_newer_banner_grant(banner(timedelta(days=2)), None, OLDEST)
+
+
+def test_a_newer_grant_replaces_an_older_one_and_an_older_one_is_refused() -> None:
+    older, newer = banner(timedelta(days=5)), banner(timedelta(days=1))
+
+    require_newer_banner_grant(newer, older, OLDEST)
     with pytest.raises(WelcomeEntryInvalidError) as raised:
-        require_own_welcome_entry(other, stored, other)
+        require_newer_banner_grant(older, newer, OLDEST)
 
     assert raised.value.code == "welcome_entry_invalid"
     assert int(raised.value.status_code) == 422
+
+
+def test_grants_created_in_the_same_instant_are_ordered_by_their_identifier() -> None:
+    first = BannerGrant(new_id(), NOW)
+    second = BannerGrant(new_id(), NOW)
+
+    require_newer_banner_grant(second, first, OLDEST)
+    with pytest.raises(WelcomeEntryInvalidError):
+        require_newer_banner_grant(first, second, OLDEST)
+
+
+def test_an_unknown_foreign_or_stale_entry_is_refused() -> None:
+    with pytest.raises(WelcomeEntryInvalidError):
+        require_newer_banner_grant(None, None, OLDEST)
+    with pytest.raises(WelcomeEntryInvalidError):
+        require_newer_banner_grant(banner(BANNER_GRANT_WINDOW + timedelta(minutes=1)), None, OLDEST)

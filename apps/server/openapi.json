@@ -15398,7 +15398,7 @@
                 "type": "null"
               }
             ],
-            "description": "Credit ledger entry of the welcome grant whose banner the user dismissed",
+            "description": "Credit ledger entry of the promotional grant whose banner the user dismissed last",
             "title": "Welcomedismissedfor"
           }
         },
@@ -15449,7 +15449,7 @@
                 "type": "null"
               }
             ],
-            "description": "Credit ledger entry of your own welcome grant whose banner you dismissed; any other entry is refused with welcome_entry_invalid, and it is set only once",
+            "description": "Credit ledger entry of one of your own promotional grants from the last 30 days whose banner you dismissed; it only moves to a newer grant, and anything else is refused with welcome_entry_invalid",
             "title": "Welcomedismissedfor"
           }
         },

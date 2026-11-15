@@ -8,4 +8,4 @@ class AvatarTooLargeError(PayloadTooLargeError):
 
 class WelcomeEntryInvalidError(ValidationAppError):
     default_code = "welcome_entry_invalid"
-    title = "The entry is not your welcome credit grant"
+    title = "The entry is not a newer recent credit grant of yours"

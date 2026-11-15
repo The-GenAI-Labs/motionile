@@ -210,3 +210,17 @@ async def test_wallet_never_creates_a_row_for_other_users(harness: Harness, sess
 
     assert view.balance == 0
     assert other not in harness.store.wallets
+
+
+async def test_only_an_owned_promotional_grant_answers_with_its_time(harness: Harness, session: AsyncSession) -> None:
+    welcome = await harness.grant(50, source="promo", key="welcome:x")
+    campaign = await harness.grant(80, source="promo", key="promo:campaign")
+    purchase = await harness.grant(50, source="purchase")
+    foreign = await harness.grant(50, source="promo", user_id=new_id())
+    lookup = harness.service.owned_promo_grant_time
+
+    assert await lookup(session, harness.user_id, welcome.ledger_id) == harness.clock.now()
+    assert await lookup(session, harness.user_id, campaign.ledger_id) == harness.clock.now()
+    assert await lookup(session, harness.user_id, purchase.ledger_id) is None
+    assert await lookup(session, harness.user_id, foreign.ledger_id) is None
+    assert await lookup(session, harness.user_id, new_id()) is None

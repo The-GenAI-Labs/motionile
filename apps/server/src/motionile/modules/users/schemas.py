@@ -94,7 +94,7 @@ class OnboardingResponse(ResponseModel):
     tour_started: bool = Field(description="True once the guided first video started on any device")
     tour_dismissed: bool = Field(description="True once the user skipped or finished the guided first video")
     welcome_dismissed_for: UUID | None = Field(
-        description="Credit ledger entry of the welcome grant whose banner the user dismissed"
+        description="Credit ledger entry of the promotional grant whose banner the user dismissed last"
     )
 
 
@@ -104,8 +104,8 @@ class OnboardingUpdateRequest(StrictModel):
     welcome_dismissed_for: UUID | None = Field(
         default=None,
         description=(
-            "Credit ledger entry of your own welcome grant whose banner you dismissed; "
-            "any other entry is refused with welcome_entry_invalid, and it is set only once"
+            "Credit ledger entry of one of your own promotional grants from the last 30 days whose banner you "
+            "dismissed; it only moves to a newer grant, and anything else is refused with welcome_entry_invalid"
         ),
     )
 

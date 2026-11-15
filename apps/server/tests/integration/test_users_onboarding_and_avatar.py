@@ -9,7 +9,7 @@ from sqlalchemy import text
 from tests.integration.media_support import MediaApi
 from tests.integration.test_auth import csrf
 
-from motionile.modules.credits import CreditsService, GrantCommand
+from motionile.modules.credits import CreditRef, CreditsService, GrantCommand
 
 ONBOARDING = "/v1/users/me/preferences/onboarding"
 AVATAR = "/v1/users/me/avatar"
@@ -44,13 +44,20 @@ async def patch(client: AsyncClient, body: dict[str, object]) -> dict[str, objec
     return response.json()
 
 
-async def grant_welcome(api: MediaApi, user_id: UUID) -> str:
+async def grant_promo(api: MediaApi, user_id: UUID, key: str) -> str:
     service = CreditsService(api.resources.clock, api.resources.settings.billing)
     async with api.database.transaction() as session:
-        await service.grant(session, GrantCommand(user_id, 10, "promo", f"welcome:{user_id}"))
-        entry = await service.ledger_entry_id(session, user_id, f"welcome:{user_id}")
-    assert entry is not None
-    return str(entry)
+        result = await service.grant(session, GrantCommand(user_id, 10, "promo", key))
+    return str(result.ledger_id)
+
+
+async def grant_purchase(api: MediaApi, user_id: UUID) -> str:
+    service = CreditsService(api.resources.clock, api.resources.settings.billing)
+    async with api.database.transaction() as session:
+        result = await service.grant(
+            session, GrantCommand(user_id, 10, "purchase", f"purchase:{uuid4()}", ref=CreditRef("payment", uuid4()))
+        )
+    return str(result.ledger_id)
 
 
 async def test_the_tour_state_is_stored_on_the_account_and_only_moves_forward(media_api: MediaApi) -> None:
@@ -84,23 +91,38 @@ async def test_the_tour_state_is_stored_on_the_account_and_only_moves_forward(me
     assert row.tour_dismissed_at is not None
 
 
-async def test_only_the_callers_own_welcome_grant_can_be_dismissed_and_only_once(media_api: MediaApi) -> None:
+async def refused(client: AsyncClient, entry: str) -> None:
+    response = await client.patch(ONBOARDING, json={"welcomeDismissedFor": entry}, headers=csrf(client))
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "welcome_entry_invalid"
+
+
+async def test_an_admin_promo_grant_can_be_dismissed_and_a_newer_one_replaces_it(media_api: MediaApi) -> None:
     client = media_api.primary
-    own = await grant_welcome(media_api, media_api.primary_id)
-    foreign = await grant_welcome(media_api, media_api.other_id)
+    welcome = await grant_promo(media_api, media_api.primary_id, f"welcome:{media_api.primary_id}")
+    campaign = await grant_promo(media_api, media_api.primary_id, f"promo:campaign:{uuid4()}")
 
-    random_entry = await client.patch(ONBOARDING, json={"welcomeDismissedFor": str(uuid4())}, headers=csrf(client))
-    someone_elses = await client.patch(ONBOARDING, json={"welcomeDismissedFor": foreign}, headers=csrf(client))
-    accepted = await patch(client, {"welcomeDismissedFor": own})
-    repeated = await patch(client, {"welcomeDismissedFor": own, "tourStarted": True})
-    second = await client.patch(ONBOARDING, json={"welcomeDismissedFor": foreign}, headers=csrf(client))
+    first = await patch(client, {"welcomeDismissedFor": welcome})
+    repeated = await patch(client, {"welcomeDismissedFor": welcome, "tourStarted": True})
+    newer = await patch(client, {"welcomeDismissedFor": campaign})
+    await refused(client, welcome)
 
-    for response in (random_entry, someone_elses, second):
-        assert response.status_code == 422
-        assert response.json()["code"] == "welcome_entry_invalid"
-    assert accepted["welcomeDismissedFor"] == own
-    assert repeated == {"tourStarted": True, "tourDismissed": False, "welcomeDismissedFor": own}
-    assert (await client.get(ONBOARDING)).json()["welcomeDismissedFor"] == own
+    assert first["welcomeDismissedFor"] == welcome
+    assert repeated == {"tourStarted": True, "tourDismissed": False, "welcomeDismissedFor": welcome}
+    assert newer["welcomeDismissedFor"] == campaign
+    assert (await client.get(ONBOARDING)).json()["welcomeDismissedFor"] == campaign
+
+
+async def test_a_foreign_unrelated_or_random_entry_is_refused(media_api: MediaApi) -> None:
+    client = media_api.primary
+    foreign = await grant_promo(media_api, media_api.other_id, f"promo:other:{uuid4()}")
+    purchase = await grant_purchase(media_api, media_api.primary_id)
+
+    await refused(client, str(uuid4()))
+    await refused(client, foreign)
+    await refused(client, purchase)
+
+    assert (await client.get(ONBOARDING)).json()["welcomeDismissedFor"] is None
 
 
 async def test_the_tour_state_is_private_to_each_account(media_api: MediaApi) -> None:

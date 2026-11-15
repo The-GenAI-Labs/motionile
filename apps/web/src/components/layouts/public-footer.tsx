@@ -22,12 +22,8 @@ const socialLinks = [
 
 export function PublicFooter() {
   return (
-    <footer className="relative overflow-hidden border-t border-foreground/10 bg-ink">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[48rem] -translate-x-1/2 rounded-full bg-brand/10 blur-3xl"
-      />
-      <div className="relative mx-auto grid w-full max-w-7xl gap-12 px-4 py-16 sm:px-6 md:grid-cols-[1.6fr_repeat(3,1fr)]">
+    <footer className="relative overflow-hidden bg-ink">
+      <div className="relative mx-auto grid w-full max-w-7xl gap-12 px-4 pt-20 pb-16 sm:px-6 md:grid-cols-[1.6fr_repeat(3,1fr)]">
         <div className="flex flex-col gap-4">
           <SiteLogo />
           <p className="max-w-xs text-sm text-muted-foreground">{siteConfig.tagline}</p>
@@ -49,9 +45,7 @@ export function PublicFooter() {
         </div>
         {footerNavigation.map((group) => (
           <nav key={group.title} aria-label={group.title}>
-            <h2 className="font-mono text-xs tracking-[0.2em] text-subtle-foreground uppercase">
-              {group.title}
-            </h2>
+            <h2 className="text-sm font-medium text-foreground">{group.title}</h2>
             <ul className="mt-4 flex flex-col gap-2.5">
               {group.links.map((link) => (
                 <li key={link.href}>
@@ -64,10 +58,7 @@ export function PublicFooter() {
           </nav>
         ))}
         <section aria-labelledby="footer-contact-title">
-          <h2
-            id="footer-contact-title"
-            className="font-mono text-xs tracking-[0.2em] text-subtle-foreground uppercase"
-          >
+          <h2 id="footer-contact-title" className="text-sm font-medium text-foreground">
             Contact
           </h2>
           <dl className="mt-4 flex flex-col gap-2.5">
@@ -84,12 +75,6 @@ export function PublicFooter() {
           </dl>
         </section>
       </div>
-      <p
-        aria-hidden="true"
-        className="relative mx-auto -mb-6 w-full max-w-7xl bg-gradient-to-b from-foreground/15 to-transparent bg-clip-text px-4 text-center text-[clamp(4rem,17vw,15rem)] leading-none font-semibold tracking-tighter text-transparent select-none sm:px-6"
-      >
-        {siteConfig.name}
-      </p>
       <div className="relative border-t border-foreground/10">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:justify-between sm:px-6">
           <p>
@@ -100,6 +85,12 @@ export function PublicFooter() {
           </address>
         </div>
       </div>
+      <p
+        aria-hidden="true"
+        className="scroll-drift relative -mb-[0.16em] bg-gradient-to-b from-cobalt-bright to-cobalt-deep/20 bg-clip-text text-center text-[clamp(4rem,23.5vw,26rem)] leading-[0.82] font-semibold tracking-[-0.06em] text-transparent select-none [--drift-from:6rem] [--drift-to:-6rem]"
+      >
+        {siteConfig.name}
+      </p>
     </footer>
   );
 }

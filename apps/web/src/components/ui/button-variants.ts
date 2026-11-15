@@ -15,12 +15,16 @@ export const buttonVariants = cva(
           "bg-brand text-brand-foreground shadow-lg shadow-brand/25 hover:bg-brand-strong focus-visible:ring-brand/60",
         glass:
           "border border-foreground/15 bg-foreground/5 text-foreground backdrop-blur hover:bg-foreground/10",
+        ink: "bg-brand-foreground text-foreground hover:bg-brand-foreground/85 focus-visible:ring-brand-foreground/50",
+        "ink-outline":
+          "border border-brand-foreground/40 text-brand-foreground hover:bg-brand-foreground/10 focus-visible:ring-brand-foreground/50",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
         sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
         lg: "h-11 rounded-md px-6 text-base has-[>svg]:px-4",
-        pill: "h-11 rounded-full px-6 text-sm has-[>svg]:px-5",
+        pill: "h-11 rounded-full! px-6 text-sm has-[>svg]:px-5",
+        "pill-lg": "h-12 rounded-full! px-7 text-base has-[>svg]:px-6",
         icon: "size-9",
         "icon-sm": "size-8",
       },

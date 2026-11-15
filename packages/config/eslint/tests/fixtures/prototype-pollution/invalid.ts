@@ -24,3 +24,14 @@ export const merge = (into: Record<string, unknown>, from: Record<string, unknow
     into[field] = value;
   }
 };
+
+export const nested: Record<string, Record<string, unknown>> = {};
+nested[key].value = 6;
+nested[key]["value"] = 7;
+nested[key].deeper = { inner: 8 };
+Reflect.set(target, key, 9);
+Object.defineProperty(target, key, { value: 10 });
+Reflect.defineProperty(target, anyKey as string, { value: 11 });
+Object.defineProperties(target, untrusted as PropertyDescriptorMap);
+Object.defineProperties(target, { [key]: { value: 12 } });
+export const created = Object.create(null, untrusted as PropertyDescriptorMap) as unknown;

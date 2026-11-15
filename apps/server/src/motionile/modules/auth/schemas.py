@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -181,23 +182,34 @@ class RecoveryCodesResponse(ResponseModel):
     recovery_codes: list[str] = Field(repr=False, description="Ten single-use codes. They are shown only once.")
 
 
-ReauthenticationMethod = Literal["password", "totp", "otp"]
+ReauthenticationMethod = Literal["password", "totp", "recovery", "otp"]
+SIX_DIGITS = re.compile(r"^[0-9]{6}$")
 
 
 class ReauthenticateRequest(StrictModel):
     method: ReauthenticationMethod = Field(
-        description="password with the current password, totp with an authenticator code, otp with the code sent "
-        "by POST /v1/auth/reauthentication/code"
+        description="With two-step verification on, totp with an authenticator code or recovery with a recovery "
+        "code; otherwise password with the current password or otp with the code sent by "
+        "POST /v1/auth/reauthentication/code"
     )
     password: SubmittedPassword | None = None
-    code: str | None = Field(default=None, pattern=r"^[0-9]{6}$", repr=False)
+    code: str | None = Field(
+        default=None,
+        min_length=6,
+        max_length=16,
+        pattern=r"^[0-9A-Za-z -]+$",
+        repr=False,
+        description="A six-digit authenticator or emailed code, or a recovery code such as abcd-efgh-jk",
+    )
 
     @model_validator(mode="after")
     def proof_matches_method(self) -> Self:
         if (self.method == "password") != (self.password is not None):
             raise ValueError("Send the password with the password method and only with it.")
         if (self.method != "password") != (self.code is not None):
-            raise ValueError("Send a six-digit code with the totp and otp methods and only with them.")
+            raise ValueError("Send a code with the totp, recovery and otp methods and only with them.")
+        if self.method in {"totp", "otp"} and (self.code is None or SIX_DIGITS.fullmatch(self.code) is None):
+            raise ValueError("Send a six-digit code with the totp and otp methods.")
         return self
 
 

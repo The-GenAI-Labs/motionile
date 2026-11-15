@@ -39,6 +39,8 @@ export const authErrorMessages: Readonly<Record<string, string>> = {
   mfa_enrollment_required:
     "Set up two-step verification on your account before using the admin console.",
   reauthentication_required: "Confirm it is you to make this change, then try again.",
+  reauthentication_factor_required:
+    "Two-step verification is on, so confirm with your authenticator app or a recovery code.",
 };
 
 export const authErrorMessage = (error: unknown): string => {

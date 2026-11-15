@@ -1,11 +1,16 @@
+from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from motionile.core.dependencies import DatabaseDep, RedisStoreDep
+from motionile.core.db import Database
+from motionile.core.dependencies import DatabaseDep, RecentAuthenticationsDep, RedisStoreDep
 from motionile.core.errors import problem_responses
 from motionile.core.ratelimit.limiter import rate_limit
+from motionile.core.redis import RedisStore
+from motionile.core.security.reauthentication import RecentAuthentications
 from motionile.modules.access.dependencies import RolesManageDep, RolesReadDep
 from motionile.modules.access.permissions import PERMISSIONS
 from motionile.modules.access.schemas import (
@@ -27,20 +32,29 @@ access_admin_router = APIRouter(
 )
 
 
-def access_resources(database: DatabaseDep, redis: RedisStoreDep) -> tuple[DatabaseDep, RedisStoreDep]:
-    return database, redis
+@dataclass(frozen=True, slots=True)
+class AccessResources:
+    database: Database
+    redis: RedisStore
+    recent: RecentAuthentications
+
+    def service(self, session: AsyncSession) -> AccessService:
+        return AccessService(session, self.redis, self.recent)
 
 
-AccessResourcesDep = Annotated[tuple[DatabaseDep, RedisStoreDep], Depends(access_resources)]
+def access_resources(database: DatabaseDep, redis: RedisStoreDep, recent: RecentAuthenticationsDep) -> AccessResources:
+    return AccessResources(database, redis, recent)
+
+
+AccessResourcesDep = Annotated[AccessResources, Depends(access_resources)]
 
 
 @access_admin_router.get(
     "", response_model=AccessCatalogResponse, status_code=200, summary="List roles and permissions"
 )
 async def list_roles(request: Request, resources: AccessResourcesDep, principal: RolesReadDep) -> AccessCatalogResponse:
-    database, redis = resources
-    async with database.transaction() as session:
-        service = AccessService(session, redis)
+    async with resources.database.transaction() as session:
+        service = resources.service(session)
         result = AccessCatalogResponse(
             roles=await service.roles(),
             permissions=[PermissionResponse(key=item.key, description=item.description) for item in PERMISSIONS],
@@ -65,9 +79,8 @@ async def create_role(
     resources: AccessResourcesDep,
     principal: RolesManageDep,
 ) -> RoleResponse:
-    database, redis = resources
-    async with database.transaction() as session:
-        role = await AccessService(session, redis).create_role(principal, body)
+    async with resources.database.transaction() as session:
+        role = await resources.service(session).create_role(principal, body)
         await record(
             session,
             AuditEvent(
@@ -93,9 +106,8 @@ async def update_role(
     resources: AccessResourcesDep,
     principal: RolesManageDep,
 ) -> RoleResponse:
-    database, redis = resources
-    async with database.transaction() as session:
-        role = await AccessService(session, redis).update_role(principal, role_id, body)
+    async with resources.database.transaction() as session:
+        role = await resources.service(session).update_role(principal, role_id, body)
         await record(
             session,
             AuditEvent(
@@ -120,9 +132,8 @@ async def delete_role(
     resources: AccessResourcesDep,
     principal: RolesManageDep,
 ) -> None:
-    database, redis = resources
-    async with database.transaction() as session:
-        await AccessService(session, redis).delete_role(role_id)
+    async with resources.database.transaction() as session:
+        await resources.service(session).delete_role(principal, role_id)
         await record(
             session,
             AuditEvent(

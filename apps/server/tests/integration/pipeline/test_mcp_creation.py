@@ -16,7 +16,9 @@ from tests.integration.pipeline.support import PipelineEnv
 from tests.scene_support import load_scene_fixture
 from tests.unit.modules.generation.support import storyboard_content
 
+from motionile.core.ids import new_id
 from motionile.core.resources import Resources
+from motionile.core.security.reauthentication import RecentAuthentications
 from motionile.engine.ai.search import FakeSearchProvider, SearchResult
 from motionile.engine.ai.storyboard import Storyboard
 from motionile.mcp.backend.creation import CreationAdapter
@@ -95,11 +97,14 @@ def create_arguments(key: str, *, max_credits: int = 500, **options: Any) -> Arg
 
 
 async def key_principal(resources: Resources, user_id: UUID, daily_credit_limit: int) -> McpPrincipal:
+    family_id = new_id()
+    await RecentAuthentications(resources.redis_store, resources.clock).record(family_id, "sign_in")
     created = await integrations_service_for(resources).create_api_key(
         user_id,
         ApiKeyCreateRequest.model_validate(
             {"name": f"limit {daily_credit_limit}", "scopes": list(SCOPES), "dailyCreditLimit": daily_credit_limit}
         ),
+        family_id=family_id,
     )
     return await integrations_gateway_for(resources).authenticate(created.key)
 

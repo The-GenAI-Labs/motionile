@@ -1,3 +1,4 @@
+import base64
 import secrets
 from collections.abc import AsyncIterator
 from datetime import timedelta
@@ -13,6 +14,7 @@ from motionile.core.security.reauthentication import REAUTHENTICATION_MAX_AGE
 from motionile.core.security.tokens import token_hash
 from motionile.entrypoints.api import create_app
 from motionile.modules.auth.service import AuthService
+from motionile.modules.auth.totp import code_at, time_step
 
 CONSENT = {"acceptedTermsVersion": "2026-11-04", "acceptedPrivacyVersion": "2026-11-04"}
 EMAIL = "reauth-http@example.com"
@@ -144,3 +146,37 @@ def test_the_confirmation_is_rate_limited_per_user_and_fails_closed(auth_service
         (5, 900, RateLimitScope.USER),
         (20, 86400, RateLimitScope.USER),
     }
+
+
+async def test_an_enrolled_user_is_asked_for_the_second_factor(
+    client: AsyncClient, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    await sign_up(client, auth_state)
+    setup = await client.post("/v1/auth/mfa/totp/setup", headers=csrf(client))
+    encoded = setup.json()["secret"]
+    key = base64.b32decode(encoded + "=" * (-len(encoded) % 8))
+    confirmed = await client.post(
+        "/v1/auth/mfa/totp/confirm", headers=csrf(client), json={"code": code_at(key, time_step(auth_clock.now()))}
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    auth_clock.advance(STALE)
+
+    status = await client.get("/v1/auth/reauthentication")
+    by_password = await client.post(
+        "/v1/auth/reauthentication", headers=csrf(client), json={"method": "password", "password": PASSWORD}
+    )
+    code_request = await client.post("/v1/auth/reauthentication/code", headers=csrf(client))
+    by_factor = await client.post(
+        "/v1/auth/reauthentication",
+        headers=csrf(client),
+        json={"method": "totp", "code": code_at(key, time_step(auth_clock.now()))},
+    )
+
+    assert status.json()["methods"] == ["totp", "recovery"]
+    assert status.json()["otpDestination"] is None
+    assert by_password.status_code == 403
+    assert by_password.json()["code"] == "reauthentication_factor_required"
+    assert by_password.json()["methods"] == "totp,recovery"
+    assert code_request.status_code == 403
+    assert code_request.json()["code"] == "reauthentication_factor_required"
+    assert by_factor.status_code == 200, by_factor.text

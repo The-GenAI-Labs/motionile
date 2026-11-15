@@ -8,7 +8,11 @@ from motionile.core.errors import problem_responses
 from motionile.core.ratelimit.limiter import rate_limit
 from motionile.modules.audit import context_from_request
 from motionile.modules.auth import enforce_csrf
-from motionile.modules.integrations.dependencies import IntegrationsServiceDep, IntegrationsUserIdDep
+from motionile.modules.integrations.dependencies import (
+    IntegrationsServiceDep,
+    IntegrationsSessionDep,
+    IntegrationsUserIdDep,
+)
 from motionile.modules.integrations.schemas import (
     ApiKeyCreatedView,
     ApiKeyCreateRequest,
@@ -104,16 +108,18 @@ async def list_api_keys(
     status_code=status.HTTP_201_CREATED,
     summary="Create an MCP API key; the full key is returned only once",
     dependencies=WRITE_LIMIT,
-    responses=problem_responses(409),
+    responses=problem_responses(403, 409),
 )
 async def create_api_key(
     body: ApiKeyCreateRequest,
     request: Request,
     response: Response,
-    user_id: IntegrationsUserIdDep,
+    owner: IntegrationsSessionDep,
     service: IntegrationsServiceDep,
 ) -> ApiKeyCreatedView:
-    created = await service.create_api_key(user_id, body, context_from_request(request))
+    created = await service.create_api_key(
+        owner.user_id, body, context_from_request(request), family_id=owner.family_id
+    )
     response.headers.update(NO_STORE)
     return created
 

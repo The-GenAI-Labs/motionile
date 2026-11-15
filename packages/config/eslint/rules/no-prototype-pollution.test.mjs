@@ -19,6 +19,7 @@ const ruleTester = new RuleTester({
 
 const proto = [{ messageId: "proto" }];
 const computedWrite = [{ messageId: "computedWrite" }];
+const dynamicProperties = [{ messageId: "dynamicProperties" }];
 
 ruleTester.run("no-prototype-pollution without type information", noPrototypePollution, {
   valid: [
@@ -30,6 +31,14 @@ ruleTester.run("no-prototype-pollution without type information", noPrototypePol
     { code: "const lookup = new Map(); lookup.set(key, value);" },
     { code: "const prototype = Object.getPrototypeOf(target);" },
     { code: "delete target[key];" },
+    { code: "const value = target[key].prop;" },
+    { code: "target[key].push(value);" },
+    { code: 'Reflect.set(target, "name", value);' },
+    { code: "Reflect.get(target, key);" },
+    { code: 'Object.defineProperty(target, "name", { value });' },
+    { code: "Object.defineProperties(target, { name: { value } });" },
+    { code: "const empty = Object.create(null);" },
+    { code: "const empty = Object.create(null, { size: { value: 1 } });" },
   ],
   invalid: [
     { code: "target[key] = value;", errors: computedWrite },
@@ -45,6 +54,24 @@ ruleTester.run("no-prototype-pollution without type information", noPrototypePol
     { code: "const empty = { __proto__: null };", errors: proto },
     { code: 'const empty = { "__proto__": null };', errors: proto },
     { code: "const { __proto__: parent } = target;", errors: proto },
+    { code: "target[key].prop = value;", errors: computedWrite },
+    { code: 'target[key]["prop"] = value;', errors: computedWrite },
+    { code: "target[key].deep.prop = value;", errors: computedWrite },
+    { code: "target[key].count += 1;", errors: computedWrite },
+    { code: "target[key][other] = value;", errors: [...computedWrite, ...computedWrite] },
+    { code: "Reflect.set(target, key, value);", errors: computedWrite },
+    { code: "Reflect.set(target, ...args);", errors: computedWrite },
+    { code: "Reflect.defineProperty(target, key, { value });", errors: computedWrite },
+    { code: "Object.defineProperty(target, key, { value });", errors: computedWrite },
+    { code: 'Object.defineProperty(target, "__proto__", { value });', errors: computedWrite },
+    { code: "Object.defineProperties(target, descriptors);", errors: dynamicProperties },
+    { code: "Object.defineProperties(target, { [key]: { value } });", errors: dynamicProperties },
+    { code: "Object.defineProperties(target, { ...descriptors });", errors: dynamicProperties },
+    {
+      code: "Object.defineProperties(target, { constructor: { value } });",
+      errors: dynamicProperties,
+    },
+    { code: "const made = Object.create(null, descriptors);", errors: dynamicProperties },
   ],
 });
 
@@ -91,6 +118,15 @@ describe("no-prototype-pollution with type information", () => {
       [16, "proto"],
       [19, "computedWrite"],
       [24, "computedWrite"],
+      [29, "computedWrite"],
+      [30, "computedWrite"],
+      [31, "computedWrite"],
+      [32, "computedWrite"],
+      [33, "computedWrite"],
+      [34, "computedWrite"],
+      [35, "dynamicProperties"],
+      [36, "dynamicProperties"],
+      [37, "dynamicProperties"],
     ]);
   });
 

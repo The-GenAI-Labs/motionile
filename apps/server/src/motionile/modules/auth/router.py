@@ -846,7 +846,11 @@ async def reauthentication_status(
     openapi_extra=protection(
         "auth.otp.send",
         csrf="session",
-        errors={401: ["unauthenticated", "token_expired"], 409: ["verified_contact_required"]},
+        errors={
+            401: ["unauthenticated", "token_expired"],
+            403: ["reauthentication_factor_required"],
+            409: ["verified_contact_required"],
+        },
         turnstile=None,
         cookie="__Secure-mo_at",
     ),
@@ -866,13 +870,14 @@ async def request_reauthentication_code(
     "/reauthentication",
     response_model=ReauthenticationResponse,
     status_code=200,
-    summary="Confirm it is you with a password, an authenticator code or an emailed code",
+    summary="Confirm it is you with the second factor, or with a password or a code when it is off",
     dependencies=policies("auth.reauthenticate"),
     openapi_extra=protection(
         "auth.reauthenticate",
         csrf="session",
         errors={
             401: ["invalid_credentials", "invalid_mfa_code", "invalid_challenge", "unauthenticated", "token_expired"],
+            403: ["reauthentication_factor_required"],
             409: ["mfa_not_enrolled"],
         },
         turnstile=None,

@@ -14,11 +14,12 @@ from motionile.core.security.identifiers import normalize_identifier
 from motionile.core.security.rbac import Principal
 from motionile.core.security.reauthentication import REAUTHENTICATION_MAX_AGE, ReauthenticationRequiredError
 from motionile.core.security.tokens import token_hash
+from motionile.modules.auth import SessionsRevokedEverywhere
 from motionile.modules.auth.mfa_service import USER_FAILURE_LIMIT, MfaService
 from motionile.modules.auth.oauth.service import OAuthService
-from motionile.modules.auth.reauthentication import ReauthenticationService
+from motionile.modules.auth.reauthentication import ReauthenticationService, SecondFactorRequiredError
 from motionile.modules.auth.schemas import ReauthenticateRequest, SessionUser
-from motionile.modules.auth.service import AuthService
+from motionile.modules.auth.service import LOCKOUT_THRESHOLD, AuthService
 from motionile.modules.auth.totp import PERIOD_SECONDS, code_at, time_step
 
 PASSPHRASE = secrets.token_urlsafe(24)
@@ -45,16 +46,27 @@ def by_password(password: str = PASSPHRASE) -> ReauthenticateRequest:
     return ReauthenticateRequest(method="password", password=SecretStr(password))
 
 
+def by_totp(code: str) -> ReauthenticateRequest:
+    return ReauthenticateRequest(method="totp", code=code)
+
+
 def secret_of(text: str) -> bytes:
     return base64.b32decode(text + "=" * (-len(text) % 8))
 
 
 async def enrolled(service: AuthService, clock: FrozenClock, principal: Principal) -> bytes:
+    secret, _ = await enrolled_with_codes(service, clock, principal)
+    return secret
+
+
+async def enrolled_with_codes(
+    service: AuthService, clock: FrozenClock, principal: Principal
+) -> tuple[bytes, list[str]]:
     mfa = MfaService(service)
     setup = await mfa.setup(principal)
     secret = secret_of(setup.secret)
-    await mfa.confirm(principal, code_at(secret, time_step(clock.now())))
-    return secret
+    confirmed, _ = await mfa.confirm(principal, code_at(secret, time_step(clock.now())))
+    return secret, list(confirmed.recovery_codes)
 
 
 def totp_now(secret: bytes, clock: FrozenClock) -> str:
@@ -99,8 +111,8 @@ async def test_every_mfa_management_route_needs_a_recent_authentication(
         assert error.value.status_code == 403
         assert error.value.extensions == {"maxAgeSeconds": 600}
 
-    await ReauthenticationService(auth_service).confirm(principal, by_password(), None)
-    await mfa.disable(principal, "totp", code)
+    await ReauthenticationService(auth_service).confirm(principal, by_totp(code), None)
+    await mfa.disable(principal, "totp", totp_now(secret, auth_clock))
     assert principal.user_id not in auth_state.factors
 
 
@@ -239,7 +251,9 @@ async def test_an_authenticator_code_confirms_it_is_the_user_once(
     code = totp_now(secret, auth_clock)
     service = ReauthenticationService(auth_service)
 
-    assert (await service.status(principal)).methods == ["password", "totp", "otp"]
+    status = await service.status(principal)
+    assert status.methods == ["totp", "recovery"]
+    assert status.otp_destination is None
     await service.confirm(principal, ReauthenticateRequest(method="totp", code=code), None)
     assert auth_state.audit[-1].action == "auth.reauthenticated"
     assert auth_state.audit[-1].metadata == {"method": "totp"}
@@ -351,3 +365,169 @@ async def test_a_revoked_family_loses_its_confirmation(auth_service: AuthService
     await auth_service.logout(principal)
 
     assert await recent.current(principal.session_id) is None
+
+
+async def test_an_enrolled_user_must_confirm_with_the_second_factor(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    _, _, principal = await registered(auth_service, auth_state)
+    await enrolled(auth_service, auth_clock, principal)
+    auth_clock.advance(STALE)
+    await clear_cooldown(auth_service)
+    service = ReauthenticationService(auth_service)
+    sent = len(auth_state.notifications)
+
+    with pytest.raises(SecondFactorRequiredError) as by_secret:
+        await service.confirm(principal, by_password(), None)
+    with pytest.raises(SecondFactorRequiredError):
+        await service.confirm(principal, ReauthenticateRequest(method="otp", code="123456"), "ticket")
+    with pytest.raises(SecondFactorRequiredError):
+        await service.request_code(principal)
+
+    assert by_secret.value.code == "reauthentication_factor_required"
+    assert by_secret.value.status_code == 403
+    assert by_secret.value.extensions == {"methods": "totp,recovery"}
+    assert len(auth_state.notifications) == sent
+    assert all(event.action != "auth.reauthenticated" for event in auth_state.audit)
+    with pytest.raises(ReauthenticationRequiredError):
+        await MfaService(auth_service).setup(principal)
+
+
+async def test_a_recovery_code_confirms_once_and_notifies_the_owner(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    _, _, principal = await registered(auth_service, auth_state)
+    _, codes = await enrolled_with_codes(auth_service, auth_clock, principal)
+    auth_clock.advance(STALE)
+    service = ReauthenticationService(auth_service)
+    recovery = ReauthenticateRequest(method="recovery", code=codes[0].upper())
+
+    await service.confirm(principal, recovery, None)
+
+    assert auth_state.audit[-1].metadata == {"method": "recovery"}
+    assert auth_state.notifications[-1].template == "mfa_recovery_used"
+    assert principal.session_id is not None
+    proof = await auth_service.runtime.recent_authentications.current(principal.session_id)
+    assert proof is not None
+    assert proof.proof == "recovery"
+    with pytest.raises(UnauthorizedError) as reused:
+        await service.confirm(principal, recovery, None)
+    assert reused.value.code == "invalid_mfa_code"
+
+
+async def test_a_recovery_code_needs_an_enrolled_factor(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    _, _, principal = await registered(auth_service, auth_state)
+    auth_clock.advance(STALE)
+
+    with pytest.raises(ConflictError) as error:
+        await ReauthenticationService(auth_service).confirm(
+            principal, ReauthenticateRequest(method="recovery", code="abcdefghjk"), None
+        )
+
+    assert error.value.code == "mfa_not_enrolled"
+
+
+async def test_password_confirmations_respect_the_account_lockout(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    _, _, principal = await registered(auth_service, auth_state)
+    auth_clock.advance(STALE)
+    service = ReauthenticationService(auth_service)
+    failures, lock = auth_service.password_keys(normalize_identifier(EMAIL).value)
+    store = auth_service.resources.redis_store
+
+    for _ in range(LOCKOUT_THRESHOLD - 1):
+        with pytest.raises(UnauthorizedError):
+            await service.confirm(principal, by_password("not-the-passphrase"), None)
+    assert await store.get(failures) == str(LOCKOUT_THRESHOLD - 1).encode()
+    with pytest.raises(UnauthorizedError):
+        await service.confirm(principal, by_password("not-the-passphrase"), None)
+
+    assert await store.get(lock) is not None
+    assert auth_state.notifications[-1].template == "password_lockout"
+    with pytest.raises(UnauthorizedError) as locked:
+        await service.confirm(principal, by_password(), None)
+    assert locked.value.code == "invalid_credentials"
+    assert auth_state.audit[-1].action == "auth.reauthentication_failed"
+    with pytest.raises(UnauthorizedError):
+        await auth_service.password_login(normalize_identifier(EMAIL), PASSPHRASE)
+
+
+async def test_a_right_password_clears_earlier_failures(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    _, _, principal = await registered(auth_service, auth_state)
+    auth_clock.advance(STALE)
+    service = ReauthenticationService(auth_service)
+    failures, _ = auth_service.password_keys(normalize_identifier(EMAIL).value)
+
+    with pytest.raises(UnauthorizedError):
+        await service.confirm(principal, by_password("not-the-passphrase"), None)
+    await service.confirm(principal, by_password(), None)
+
+    assert await auth_service.resources.redis_store.get(failures) is None
+
+
+async def test_a_wrong_code_from_the_primary_contact_is_audited(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    _, _, principal = await registered(auth_service, auth_state)
+    auth_clock.advance(STALE)
+    await clear_cooldown(auth_service)
+    service = ReauthenticationService(auth_service)
+    ticket, _ = await service.request_code(principal)
+    code = auth_state.notifications[-1].code
+    wrong = "000000" if code != "000000" else "111111"
+
+    with pytest.raises(UnauthorizedError) as error:
+        await service.confirm(principal, ReauthenticateRequest(method="otp", code=wrong), ticket)
+
+    assert error.value.code == "invalid_challenge"
+    assert auth_state.audit[-1].action == "auth.reauthentication_failed"
+    assert auth_state.audit[-1].metadata == {"method": "otp"}
+
+
+async def test_a_failed_commit_records_no_confirmation(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, _, principal = await registered(auth_service, auth_state)
+    secret = await enrolled(auth_service, auth_clock, principal)
+    auth_clock.advance(STALE)
+    code = totp_now(secret, auth_clock)
+    service = ReauthenticationService(auth_service)
+
+    async def failing_audit(*_: object) -> None:
+        raise RuntimeError("audit write failed")
+
+    monkeypatch.setattr(service.auth, "audit", failing_audit)
+    with pytest.raises(RuntimeError):
+        await service.confirm(principal, by_totp(code), None)
+
+    assert principal.session_id is not None
+    assert await auth_service.runtime.recent_authentications.current(principal.session_id) is None
+
+
+async def test_signing_out_everywhere_and_changing_the_password_publish_a_revocation(
+    auth_service: AuthService, auth_state: AuthState
+) -> None:
+    published: list[SessionsRevokedEverywhere] = []
+
+    async def capture(event: SessionsRevokedEverywhere) -> None:
+        published.append(event)
+
+    auth_service.resources.events.subscribe(SessionsRevokedEverywhere, capture, name="test.capture_revocations")
+    _, _, principal = await registered(auth_service, auth_state)
+    assert principal.user_id is not None
+
+    await auth_service.logout(principal, everywhere=True)
+    await clear_cooldown(auth_service)
+    _, cookies = await auth_service.password_login(normalize_identifier(EMAIL), PASSPHRASE)
+    current = await auth_service.runtime.tokens.verify(cookies.access)
+    await auth_service.change_password(current, PASSPHRASE, secrets.token_urlsafe(24))
+
+    assert published == [
+        SessionsRevokedEverywhere(user_id=principal.user_id, reason="logout_all"),
+        SessionsRevokedEverywhere(user_id=principal.user_id, reason="password_changed"),
+    ]

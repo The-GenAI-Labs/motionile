@@ -29,3 +29,14 @@ export const assign = <K extends Field>(target: Record<Field, string>, key: K, v
 };
 
 export const prototypeOf = Object.getPrototypeOf(record) as unknown;
+
+export const counts: Record<Field, { count: number }> = {
+  name: { count: 0 },
+  email: { count: 0 },
+};
+counts[field].count = 1;
+export const label = counts[field].count;
+Reflect.set(record, field, "reflected");
+Object.defineProperty(record, "name", { value: "defined" });
+Object.defineProperties(record, { email: { value: "both" }, [field]: { value: "typed" } });
+export const bare = Object.create(null, { size: { value: 1 } }) as unknown;

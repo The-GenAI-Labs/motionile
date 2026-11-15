@@ -6,6 +6,7 @@ import * as api from "@/features/auth/api/auth.api";
 import { authKeys } from "@/features/auth/query-keys";
 import type { AuthUser } from "@/features/auth/types/auth.types";
 import { broadcastAuth } from "@/lib/auth/broadcast";
+import { AUTH_ROUTES, safeNextPath } from "@/lib/auth/routes";
 
 export const useSignIn = () => {
   const client = useQueryClient();
@@ -75,6 +76,22 @@ const useSignOut = () => {
   };
 };
 export const useLogout = () => useMutation({ mutationFn: api.logout, onSuccess: useSignOut() });
+export const SIGN_IN_AGAIN_REASON = "reauthenticate";
+export const signInAgainPath = (currentPath: string): string =>
+  `${AUTH_ROUTES.login}?next=${encodeURIComponent(safeNextPath(currentPath))}&reason=${SIGN_IN_AGAIN_REASON}`;
+export const useSignInAgain = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.logout,
+    onSettled: () => {
+      client.clear();
+      broadcastAuth("signed-out");
+      window.location.replace(
+        signInAgainPath(`${window.location.pathname}${window.location.search}`),
+      );
+    },
+  });
+};
 export const useLogoutAll = () =>
   useMutation({ mutationFn: api.logoutAll, onSuccess: useSignOut() });
 export const useRevokeSession = () => {

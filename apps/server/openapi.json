@@ -17672,20 +17672,24 @@
           "code": {
             "anyOf": [
               {
-                "pattern": "^[0-9]{6}$",
+                "maxLength": 16,
+                "minLength": 6,
+                "pattern": "^[0-9A-Za-z -]+$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
+            "description": "A six-digit authenticator or emailed code, or a recovery code such as abcd-efgh-jk",
             "title": "Code"
           },
           "method": {
-            "description": "password with the current password, totp with an authenticator code, otp with the code sent by POST /v1/auth/reauthentication/code",
+            "description": "With two-step verification on, totp with an authenticator code or recovery with a recovery code; otherwise password with the current password or otp with the code sent by POST /v1/auth/reauthentication/code",
             "enum": [
               "password",
               "totp",
+              "recovery",
               "otp"
             ],
             "title": "Method",
@@ -17772,6 +17776,7 @@
               "enum": [
                 "password",
                 "totp",
+                "recovery",
                 "otp"
               ],
               "type": "string"
@@ -47565,7 +47570,7 @@
             "VerificationTicket": []
           }
         ],
-        "summary": "Confirm it is you with a password, an authenticator code or an emailed code",
+        "summary": "Confirm it is you with the second factor, or with a password or a code when it is off",
         "tags": [
           "auth"
         ],
@@ -47581,7 +47586,8 @@
           "403": [
             "csrf_failed",
             "origin_forbidden",
-            "origin_not_allowed"
+            "origin_not_allowed",
+            "reauthentication_factor_required"
           ],
           "409": [
             "mfa_not_enrolled"
@@ -47715,7 +47721,8 @@
           "403": [
             "csrf_failed",
             "origin_forbidden",
-            "origin_not_allowed"
+            "origin_not_allowed",
+            "reauthentication_factor_required"
           ],
           "409": [
             "verified_contact_required"

@@ -1,13 +1,20 @@
 import { z } from "zod";
 
+import { normalizeRecoveryCode, recoveryCodeFormSchema } from "@/features/mfa/schemas/mfa.schema";
 import type { ReauthenticationMethod } from "@/features/reauthentication/types/reauthentication.types";
 
-export const METHOD_ORDER: readonly ReauthenticationMethod[] = ["password", "otp", "totp"];
+export const METHOD_ORDER: readonly ReauthenticationMethod[] = [
+  "password",
+  "otp",
+  "totp",
+  "recovery",
+];
 
 export const METHOD_LABELS: Readonly<Record<ReauthenticationMethod, string>> = {
   password: "Password",
   otp: "Code by email or WhatsApp",
   totp: "Authenticator app",
+  recovery: "Recovery code",
 };
 
 export const passwordProofSchema = z.object({
@@ -23,10 +30,16 @@ export const codeProofSchema = z.object({
 
 export type ProofFormValues = z.input<typeof passwordProofSchema>;
 
+const recoveryProofSchema = z.object({ secret: recoveryCodeFormSchema.shape.code });
+
 export const proofSchema = (
   method: ReauthenticationMethod,
 ): z.ZodType<ProofFormValues, ProofFormValues> =>
-  method === "password" ? passwordProofSchema : codeProofSchema;
+  method === "password"
+    ? passwordProofSchema
+    : method === "recovery"
+      ? recoveryProofSchema
+      : codeProofSchema;
 
 export const preferredMethod = (
   available: readonly ReauthenticationMethod[],
@@ -34,4 +47,6 @@ export const preferredMethod = (
   METHOD_ORDER.find((method) => available.includes(method)) ?? null;
 
 export const proofRequest = (method: ReauthenticationMethod, secret: string) =>
-  method === "password" ? { method, password: secret } : { method, code: secret.trim() };
+  method === "password"
+    ? { method, password: secret }
+    : { method, code: method === "recovery" ? normalizeRecoveryCode(secret) : secret.trim() };

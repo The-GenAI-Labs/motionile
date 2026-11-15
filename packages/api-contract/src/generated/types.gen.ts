@@ -8993,14 +8993,16 @@ export type ReasonView = {
 export type ReauthenticateRequest = {
     /**
      * Code
+     *
+     * A six-digit authenticator or emailed code, or a recovery code such as abcd-efgh-jk
      */
     code?: string | null;
     /**
      * Method
      *
-     * password with the current password, totp with an authenticator code, otp with the code sent by POST /v1/auth/reauthentication/code
+     * With two-step verification on, totp with an authenticator code or recovery with a recovery code; otherwise password with the current password or otp with the code sent by POST /v1/auth/reauthentication/code
      */
-    method: 'password' | 'totp' | 'otp';
+    method: 'password' | 'totp' | 'recovery' | 'otp';
     /**
      * Password
      */
@@ -9048,7 +9050,7 @@ export type ReauthenticationStatusResponse = {
      *
      * The ways this user can confirm it is them
      */
-    methods: Array<'password' | 'totp' | 'otp'>;
+    methods: Array<'password' | 'totp' | 'recovery' | 'otp'>;
     /**
      * Otpdestination
      *
@@ -13558,14 +13560,16 @@ export type ProblemDetailsWritable = {
 export type ReauthenticateRequestWritable = {
     /**
      * Code
+     *
+     * A six-digit authenticator or emailed code, or a recovery code such as abcd-efgh-jk
      */
     code?: string | null;
     /**
      * Method
      *
-     * password with the current password, totp with an authenticator code, otp with the code sent by POST /v1/auth/reauthentication/code
+     * With two-step verification on, totp with an authenticator code or recovery with a recovery code; otherwise password with the current password or otp with the code sent by POST /v1/auth/reauthentication/code
      */
-    method: 'password' | 'totp' | 'otp';
+    method: 'password' | 'totp' | 'recovery' | 'otp';
     /**
      * Password
      */

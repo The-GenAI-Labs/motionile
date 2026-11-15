@@ -18,6 +18,7 @@ import { FieldError, FormFeedback } from "@/features/auth/components/form-feedba
 import { OtpInput } from "@/features/auth/components/otp-input";
 import { PasswordInput } from "@/features/auth/components/password-input";
 import { useAuthFeedback } from "@/features/auth/hooks/use-auth-feedback";
+import { useSignInAgain } from "@/features/auth/hooks/use-auth-mutations";
 import { MfaCodeInput } from "@/features/mfa/components/mfa-code-input";
 import {
   useReauthenticate,
@@ -43,6 +44,7 @@ export function ReauthenticationDialog() {
   const status = useReauthenticationStatus(true);
   const confirm = useReauthenticate();
   const sendCode = useRequestReauthenticationCode();
+  const signInAgain = useSignInAgain();
   const feedback = useAuthFeedback();
   const [chosen, setChosen] = useState<ReauthenticationMethod | null>(null);
   const available = METHOD_ORDER.filter((method) => status.data?.methods.includes(method));
@@ -52,7 +54,7 @@ export function ReauthenticationDialog() {
     resolver: zodResolver(proofSchema(method ?? "password")),
     defaultValues: { secret: "" },
   });
-  const pending = confirm.isPending || sendCode.isPending;
+  const pending = confirm.isPending || sendCode.isPending || signInAgain.isPending;
   const close = (confirmed: boolean) => {
     form.reset({ secret: "" });
     confirm.reset();
@@ -108,7 +110,7 @@ export function ReauthenticationDialog() {
           ) : null}
           {status.data && method === null ? (
             <p role="alert" className="text-sm text-destructive">
-              Add a password or verify a contact before making this change.
+              There is no other way to confirm here. Sign in again to make this change.
             </p>
           ) : null}
           {available.length > 1 ? (
@@ -173,15 +175,16 @@ export function ReauthenticationDialog() {
               </Button>
             </div>
           ) : null}
-          {method === "totp" ? (
+          {method === "totp" || method === "recovery" ? (
             <div className="space-y-2">
               <Controller
+                key={method}
                 control={form.control}
                 name="secret"
                 render={({ field, fieldState }) => (
                   <MfaCodeInput
-                    id="reauthentication-totp"
-                    method="totp"
+                    id={`reauthentication-${method}`}
+                    method={method}
                     name={field.name}
                     value={field.value}
                     onChange={field.onChange}
@@ -192,11 +195,33 @@ export function ReauthenticationDialog() {
                   />
                 )}
               />
-              <p className="text-sm text-muted-foreground">{TOTP_REUSE_HINT}</p>
+              {method === "totp" ? (
+                <p className="text-sm text-muted-foreground">{TOTP_REUSE_HINT}</p>
+              ) : null}
             </div>
           ) : null}
           <FormFeedback message={feedback.message} errorRef={feedback.errorRef} />
+          {status.data ? (
+            <p className="text-sm text-muted-foreground">
+              {method === null
+                ? "You will come back to this page after signing in."
+                : "Signed in with Google, Microsoft or another provider? You can sign in again instead."}
+            </p>
+          ) : null}
           <DialogFooter>
+            {status.data ? (
+              <Button
+                type="button"
+                variant={method === null ? "default" : "ghost"}
+                disabled={pending}
+                aria-busy={signInAgain.isPending}
+                onClick={() => {
+                  signInAgain.mutate();
+                }}
+              >
+                Sign in again
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="outline"

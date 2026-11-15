@@ -11,16 +11,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.clock import FrozenClock
 from motionile.core.db import after_commit
+from motionile.core.events import DomainEvent
 from motionile.core.resources import Resources
 from motionile.core.security.cookies import CSRF_COOKIE
 from motionile.core.security.reauthentication import REAUTHENTICATION_MAX_AGE
 from motionile.core.security.tokens import token_hash
 from motionile.entrypoints.api import create_app
 from motionile.modules.audit import AuditLogEntry
-from motionile.modules.auth import AuthRuntime
+from motionile.modules.auth import AuthRuntime, SessionsRevokedEverywhere
 from motionile.modules.auth import service as auth_module
 from motionile.modules.auth.mfa_service import USER_FAILURE_LIMIT
 from motionile.modules.auth.totp import PERIOD_SECONDS, code_at, time_step
+from motionile.modules.integrations import integrations_service_for
+from motionile.modules.integrations.api_keys import api_key_digest
+from motionile.modules.integrations.cache import PrincipalCache
+from motionile.modules.integrations.domain import IntegrationsConfig
+from motionile.modules.integrations.exceptions import InvalidTokenError
+from motionile.modules.integrations.hooks import SESSIONS_SUBSCRIPTION_NAME, revoke_for_sessions_revoked
 from motionile.modules.notifications import FakeDelivery, Notification
 from motionile.modules.users import service as users_module
 
@@ -141,7 +148,17 @@ async def test_the_four_mfa_management_routes_need_a_recent_authentication(
             "/v1/auth/mfa/disable", headers=csrf(reauth_client), json={"code": code, "method": "totp"}
         )
     )
-    await confirm_with_password(reauth_client)
+    refused = await reauth_client.post(
+        "/v1/auth/reauthentication", headers=csrf(reauth_client), json={"method": "password", "password": PASSPHRASE}
+    )
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["code"] == "reauthentication_factor_required"
+    factor = await reauth_client.post(
+        "/v1/auth/reauthentication", headers=csrf(reauth_client), json={"method": "totp", "code": code}
+    )
+    assert factor.status_code == 200, factor.text
+    next_step(resources)
+    code = code_at(secret, time_step(resources.clock.now()))
     replaced = await reauth_client.post("/v1/auth/mfa/recovery-codes", headers=csrf(reauth_client), json={"code": code})
     assert replaced.status_code == 200, replaced.text
     next_step(resources)
@@ -266,3 +283,52 @@ async def test_session_and_sign_in_method_changes_need_a_recent_authentication(
             )
         )
     assert actions == ["auth.reauthenticated"]
+
+
+class CapturingDeferrer:
+    def __init__(self) -> None:
+        self.deferred: list[tuple[str, DomainEvent]] = []
+
+    async def defer(self, subscription_name: str, event: DomainEvent) -> None:
+        self.deferred.append((subscription_name, event))
+
+
+async def test_signing_out_everywhere_revokes_api_keys_created_after_a_confirmation(
+    reauth_client: AsyncClient, resources: Resources, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = CapturingDeferrer()
+    monkeypatch.setattr(resources.events, "deferrer", capture)
+    user_id = await signup(reauth_client)
+    go_stale(resources)
+    body = {"name": "Script", "scopes": ["videos:read"]}
+
+    assert_reauthentication_required(
+        await reauth_client.post("/v1/integrations/api-keys", headers=csrf(reauth_client), json=body)
+    )
+    await confirm_with_password(reauth_client)
+    created = await reauth_client.post("/v1/integrations/api-keys", headers=csrf(reauth_client), json=body)
+    assert created.status_code == 201, created.text
+    key = created.json()["key"]
+    integrations = integrations_service_for(resources)
+    assert (await integrations.authenticate_bearer(key)).user_id == user_id
+    assert (await reauth_client.post("/v1/auth/logout-all", headers=csrf(reauth_client))).status_code == 204
+
+    revocations = [event for name, event in capture.deferred if name == SESSIONS_SUBSCRIPTION_NAME]
+    assert revocations == [SessionsRevokedEverywhere(user_id=user_id, reason="logout_all")]
+    event = revocations[0]
+    assert isinstance(event, SessionsRevokedEverywhere)
+    await revoke_for_sessions_revoked(resources, event)
+
+    digest = api_key_digest(key)
+    assert digest is not None
+    cache = PrincipalCache(resources.redis_store, IntegrationsConfig.from_settings(resources.settings).deny_ttl)
+    assert await cache.api_key_denied(digest)
+    async with resources.database.transaction() as session:
+        revoked = await session.scalar(
+            text("SELECT revoked_at IS NOT NULL FROM api_keys WHERE user_id = :user_id"), {"user_id": user_id}
+        )
+    assert revoked is True
+    with pytest.raises(InvalidTokenError):
+        await integrations.authenticate_bearer(key)
+    async with resources.database.transaction() as session:
+        await session.execute(text("DELETE FROM api_keys WHERE user_id = :user_id"), {"user_id": user_id})

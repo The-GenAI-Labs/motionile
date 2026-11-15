@@ -3174,10 +3174,11 @@ export const zReasonView = z.object({
  * ReauthenticateRequest
  */
 export const zReauthenticateRequest = z.object({
-    code: z.string().regex(/^[0-9]{6}$/).nullish(),
+    code: z.string().min(6).max(16).regex(/^[0-9A-Za-z -]+$/).nullish(),
     method: z.enum([
         'password',
         'totp',
+        'recovery',
         'otp'
     ]),
     password: z.null().optional()
@@ -3201,6 +3202,7 @@ export const zReauthenticationStatusResponse = z.object({
     methods: z.array(z.enum([
         'password',
         'totp',
+        'recovery',
         'otp'
     ])),
     otpDestination: z.string().nullable()
@@ -7040,10 +7042,11 @@ export const zProblemDetailsWritable = z.object({
  * ReauthenticateRequest
  */
 export const zReauthenticateRequestWritable = z.object({
-    code: z.string().regex(/^[0-9]{6}$/).nullish(),
+    code: z.string().min(6).max(16).regex(/^[0-9A-Za-z -]+$/).nullish(),
     method: z.enum([
         'password',
         'totp',
+        'recovery',
         'otp'
     ]),
     password: z.string().min(1).max(128).nullish()

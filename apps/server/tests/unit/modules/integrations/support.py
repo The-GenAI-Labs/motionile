@@ -10,7 +10,9 @@ from tests.fakes.integrations import IntegrationsWorld, ScriptedFetcher, StaticL
 from motionile.core.clock import FrozenClock
 from motionile.core.ids import new_id
 from motionile.core.redis import RedisKeyBuilder, RedisStore
+from motionile.core.security.reauthentication import RecentAuthentications
 from motionile.core.security.tokens import token_hash
+from motionile.modules.audit import AuditContext
 from motionile.modules.integrations.admin_service import IntegrationsAdminService
 from motionile.modules.integrations.cache import PrincipalCache
 from motionile.modules.integrations.deps import IntegrationsDeps
@@ -19,7 +21,12 @@ from motionile.modules.integrations.models import McpClient
 from motionile.modules.integrations.oauth_schemas import TokenResponse
 from motionile.modules.integrations.oauth_server import AuthorizationQuery, AuthorizationServer, ClientCredentials
 from motionile.modules.integrations.pkce import s256_challenge
-from motionile.modules.integrations.schemas import ConsentApproveRequest
+from motionile.modules.integrations.schemas import (
+    ApiKeyCreatedView,
+    ApiKeyCreateRequest,
+    ConsentApproveRequest,
+    ConsentRedirectView,
+)
 from motionile.modules.integrations.service import IntegrationsService
 from motionile.modules.integrations.tokens import McpAccessTokens
 
@@ -32,6 +39,7 @@ VERIFIER = "v" * 64
 SIGNING_KEY = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
 USER = UUID("0199eb00-0000-7000-8000-0000000000a1")
 OTHER_USER = UUID("0199eb00-0000-7000-8000-0000000000a2")
+FAMILY = UUID("0199eb00-0000-7000-8000-0000000000f1")
 VERIFIED_CIMD = "https://claude.ai/oauth/mcp-oauth-client-metadata"
 PUBLIC_METHOD = "none"
 BASIC_METHOD = "client_secret_basic"
@@ -72,6 +80,21 @@ class Harness:
     def add_user(self, user_id: UUID = USER, status: str = "active") -> UUID:
         self.world.users[user_id] = status
         return user_id
+
+    async def prove(self, family_id: UUID = FAMILY) -> None:
+        await RecentAuthentications(self.redis, self.clock).record(family_id, "password")
+
+    async def approve(
+        self, user_id: UUID, request_id: str, body: ConsentApproveRequest, context: AuditContext | None = None
+    ) -> ConsentRedirectView:
+        await self.prove()
+        return await self.server.approve(user_id, request_id, body, context, family_id=FAMILY)
+
+    async def create_api_key(
+        self, user_id: UUID, body: ApiKeyCreateRequest, context: AuditContext | None = None
+    ) -> ApiKeyCreatedView:
+        await self.prove()
+        return await self.service.create_api_key(user_id, body, context, family_id=FAMILY)
 
     def add_client(  # noqa: PLR0913
         self,
@@ -138,7 +161,7 @@ class Harness:
         **overrides: str | None,
     ) -> str:
         request_id = await self.request_id(client, **overrides)
-        approved = await self.server.approve(
+        approved = await self.approve(
             user_id,
             request_id,
             ConsentApproveRequest.model_validate({"scopes": list(scopes), "dailyCreditLimit": limit}),

@@ -16,6 +16,7 @@ from sqlalchemy import text
 from motionile.core.config import McpSettings, Settings
 from motionile.core.ids import new_id
 from motionile.core.resources import Resources
+from motionile.core.security.reauthentication import RecentAuthentications
 from motionile.entrypoints.mcp import create_app
 from motionile.mcp.scopes import CATALOG_READ, SCOPES
 from motionile.modules.integrations import integrations_service_for
@@ -81,8 +82,10 @@ async def make_user(resources: Resources) -> UUID:
 
 
 async def api_key(resources: Resources, user_id: UUID, scopes: list[str]) -> str:
+    family_id = new_id()
+    await RecentAuthentications(resources.redis_store, resources.clock).record(family_id, "sign_in")
     created = await integrations_service_for(resources).create_api_key(
-        user_id, ApiKeyCreateRequest.model_validate({"name": "mcp test", "scopes": scopes})
+        user_id, ApiKeyCreateRequest.model_validate({"name": "mcp test", "scopes": scopes}), family_id=family_id
     )
     return created.key
 

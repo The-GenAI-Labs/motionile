@@ -81,6 +81,25 @@ const isWriteTarget = (node) => {
   return parent.type === "AssignmentPattern" && parent.left === node;
 };
 
+const KEYED_WRITES = new Set(["Reflect.set", "Reflect.defineProperty", "Object.defineProperty"]);
+const PROPERTY_MAP_WRITES = new Set(["Object.defineProperties", "Object.create"]);
+
+const writeChainRoot = (node) => {
+  let current = node;
+  while (current.parent.type === "MemberExpression" && current.parent.object === current) {
+    current = current.parent;
+  }
+  return current;
+};
+
+const calleeName = (callee) =>
+  callee.type === "MemberExpression" &&
+  !callee.computed &&
+  callee.object.type === "Identifier" &&
+  callee.property.type === "Identifier"
+    ? `${callee.object.name}.${callee.property.name}`
+    : null;
+
 const noPrototypePollution = {
   meta: {
     type: "problem",
@@ -94,6 +113,8 @@ const noPrototypePollution = {
         "Do not use __proto__. Use Object.getPrototypeOf, Object.setPrototypeOf or Object.create(null) explicitly.",
       computedWrite:
         "Do not write to an object through a computed key that can be any string. Use a Map, an object created with Object.create(null) behind a typed helper, or a key typed as a union of known names.",
+      dynamicProperties:
+        "Pass Object.defineProperties and Object.create an object literal whose keys are known names, never a map built from input.",
     },
   },
   create(context) {
@@ -116,14 +137,48 @@ const noPrototypePollution = {
       return typeIsSafeKey(type, checker);
     };
 
+    const staticPropertyMap = (node) =>
+      node.type === "ObjectExpression" &&
+      node.properties.every(
+        (property) =>
+          property.type === "Property" &&
+          (property.computed
+            ? keyIsSafe(property.key)
+            : !DANGEROUS_KEYS.has(
+                property.key.type === "Identifier"
+                  ? property.key.name
+                  : String(staticKeyName(property.key)),
+              )),
+      );
+
     return {
       MemberExpression(node) {
         if (propertyName(node) === PROTO) {
           context.report({ node: node.property, messageId: "proto" });
           return;
         }
-        if (node.computed && isWriteTarget(node) && !keyIsSafe(node.property)) {
+        if (node.computed && isWriteTarget(writeChainRoot(node)) && !keyIsSafe(node.property)) {
           context.report({ node: node.property, messageId: "computedWrite" });
+        }
+      },
+      CallExpression(node) {
+        const name = calleeName(node.callee);
+        if (name === null) {
+          return;
+        }
+        const [, second] = node.arguments;
+        if (KEYED_WRITES.has(name)) {
+          if (second === undefined || second.type === "SpreadElement" || !keyIsSafe(second)) {
+            context.report({ node: second ?? node, messageId: "computedWrite" });
+          }
+          return;
+        }
+        if (
+          PROPERTY_MAP_WRITES.has(name) &&
+          second !== undefined &&
+          (second.type === "SpreadElement" || !staticPropertyMap(second))
+        ) {
+          context.report({ node: second, messageId: "dynamicProperties" });
         }
       },
       Property(node) {

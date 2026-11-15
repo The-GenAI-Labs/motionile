@@ -76,6 +76,9 @@ export function LoginForm() {
       {params.get("reason") === "expired" ? (
         <p role="status">Your session expired. Sign in to continue.</p>
       ) : null}
+      {params.get("reason") === "reauthenticate" ? (
+        <p role="status">Sign in again to confirm it is you, then retry your change.</p>
+      ) : null}
       {params.get("reason") === "mfa_expired" ? (
         <p role="status">Your two-step verification expired. Sign in again to continue.</p>
       ) : null}

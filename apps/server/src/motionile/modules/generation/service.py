@@ -847,6 +847,9 @@ class GenerationService:
         hold_hours = await self._deps.settings.review_hold_hours(session) if held else None
         return JobsPage([job_view(job, fallbacks.get(job.id, ()), hold_hours=hold_hours) for job in shown], next_cursor)
 
+    async def storyboard_titles(self, session: AsyncSession, user_id: UUID, job_ids: Sequence[UUID]) -> dict[UUID, str]:
+        return await self._store(session).storyboard_titles(user_id, job_ids)
+
     async def storyboard(self, session: AsyncSession, user_id: UUID, job_id: UUID) -> StoryboardView:
         store = self._store(session)
         job = await self._owned(store, user_id, job_id)

@@ -23,6 +23,7 @@ TTS_CACHE_RETENTION = timedelta(days=90)
 RENDER_RUN_TASK = "render.run"
 CHECK_COMPOSITION_TASK = "media.check_composition"
 RENDER_RETRY = RetryStrategy(max_attempts=3, wait=5)
+RENDER_PRIORITY = 0
 CHECK_PRIORITY = 10
 CHECK_RETRY = RetryStrategy(max_attempts=3, wait=5)
 
@@ -92,7 +93,7 @@ async def defer_composition_check(job_id: UUID, check_id: str) -> None:
 
 
 def dispatch_render(session: AsyncSession, render_id: UUID) -> None:
-    defer_after_commit(session, run_render, render_id=str(render_id))
+    defer_after_commit(session, run_render, priority=RENDER_PRIORITY, render_id=str(render_id))
 
 
 @periodic_task(name="media.prune_tts_cache", queue=Queue.DEFAULT, cron="30 3 * * *")

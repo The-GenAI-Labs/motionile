@@ -455,6 +455,48 @@ export const zBpm = z.int().gte(30).lte(300);
 
 export const zBrandHttpsUrl = z.string().max(2000).regex(/^https:\/\/\S+$/);
 
+export const zBrandPreviewAspect = z.enum([
+    '16:9',
+    '9:16',
+    '1:1'
+]);
+
+export const zBrandPreviewScene = z.enum(['intro', 'endCard']);
+
+export const zBrandPreviewStatus = z.enum([
+    'pending',
+    'ready',
+    'failed'
+]);
+
+/**
+ * BrandPreviewStillView
+ */
+export const zBrandPreviewStillView = z.object({
+    aspect: zBrandPreviewAspect,
+    height: z.int(),
+    scene: zBrandPreviewScene,
+    url: z.string(),
+    width: z.int()
+});
+
+/**
+ * BrandPreviewView
+ */
+export const zBrandPreviewView = z.object({
+    aspects: z.array(zBrandPreviewAspect),
+    errorCode: z.string().nullable(),
+    expiresAt: z.iso.datetime().nullable(),
+    finishedAt: z.iso.datetime().nullable(),
+    outdated: z.boolean(),
+    previewId: z.uuid(),
+    profileId: z.uuid(),
+    requestedAt: z.iso.datetime(),
+    scenes: z.array(zBrandPreviewScene),
+    status: zBrandPreviewStatus,
+    stills: z.array(zBrandPreviewStillView)
+});
+
 export const zCallToAction = z.string().min(1).max(60);
 
 export const zCaptionBackground = z.enum([
@@ -8800,6 +8842,24 @@ export const zBrandSuggestBrandPalettePath = z.object({
  * Successful Response
  */
 export const zBrandSuggestBrandPaletteResponse = zPaletteSuggestionView;
+
+export const zBrandGetBrandPreviewPath = z.object({
+    profile_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zBrandGetBrandPreviewResponse = zBrandPreviewView;
+
+export const zBrandRequestBrandPreviewPath = z.object({
+    profile_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zBrandRequestBrandPreviewResponse = zBrandPreviewView;
 
 /**
  * Successful Response

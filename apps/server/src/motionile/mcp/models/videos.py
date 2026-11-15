@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import Field
 
+from motionile.engine.ai.storyboard_v3 import Claim
 from motionile.mcp.models.common import PageInfo, PageInput, ToolInput, ToolOutput
 from motionile.modules.generation import ValidationIssueView
 
@@ -109,6 +110,7 @@ class VideoMediaItem(ToolOutput):
     role: str
     status: str
     source: str | None
+    failure_code: str | None = Field(default=None, description="Why the request fell back to a code-only element")
 
 
 class VideoMedia(ToolOutput):
@@ -151,6 +153,9 @@ class VideoDetail(ToolOutput):
     hold: VideoHold | None = Field(default=None, description="Set while a safety review holds the video")
     media: VideoMedia | None = None
     claims: int = Field(default=0, description="Facts the storyboard states with their recorded source")
+    claim_details: list[Claim] = Field(
+        default_factory=list[Claim], description="Each stated fact with its source and the scenes that show it"
+    )
     validation: VideoValidation | None = None
 
 

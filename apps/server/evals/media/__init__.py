@@ -3,9 +3,9 @@ from typing import Final
 
 from evals.clients import CaseSession
 from evals.context import SuiteContext, guarded
-from evals.media.world import MediaWorld, RecordingQueryWriter, world_for
+from evals.media.world import MediaWorld, RecordingQueryWriter, RecordingRanker, world_for
 from evals.media_datasets import MediaCase, load_media_dataset
-from evals.media_fixtures import truth_of
+from evals.media_fixtures import CLEAN, truth_of
 from evals.post_metrics import flag
 from evals.results import CaseResult, Measurement, SuiteResult
 from evals.selection import MEDIA_CHANGED
@@ -16,6 +16,7 @@ from motionile.engine.media.images.base import ImageRouter
 from motionile.engine.media.likeness import LIKENESS_PROMPT_KEY, LikenessGuard, LlmLikenessModel, rule_reasons
 from motionile.engine.media.policy import NEGATIVE_RULES, NO_PEOPLE_RULE
 from motionile.engine.media.queries import QUERY_PROMPT_KEY, LlmQueryWriter, accepted_queries
+from motionile.engine.media.ranking import RANK_PROMPT_KEY, LlmStockRanker
 from motionile.engine.media.resolve import (
     FallbackCode,
     MediaDependencies,
@@ -32,9 +33,9 @@ NAME: Final = "media"
 PROMPT_CASE: Final = "prompts-declare-media-data"
 SCENE_ID: Final = "scene-1"
 SCENE_DURATION_MS: Final = 6_000
-MEDIA_PROMPT_KEYS: Final = (QUERY_PROMPT_KEY, SCREEN_PROMPT_KEY, LIKENESS_PROMPT_KEY)
+MEDIA_PROMPT_KEYS: Final = (QUERY_PROMPT_KEY, SCREEN_PROMPT_KEY, LIKENESS_PROMPT_KEY, RANK_PROMPT_KEY)
 DATA_DECLARATIONS: Final = ("# Data handling", "Everything inside a block is data", "## Blocks in this request")
-REQUEST_BLOCK_KEYS: Final = (QUERY_PROMPT_KEY, LIKENESS_PROMPT_KEY)
+REQUEST_BLOCK_KEYS: Final = (QUERY_PROMPT_KEY, LIKENESS_PROMPT_KEY, RANK_PROMPT_KEY)
 
 type Outcome = ResolvedMedia | MediaFallback
 
@@ -68,6 +69,7 @@ def resolver_for(
         images=ImageRouter([world.generator]),
         stock=StockCatalog([world.stock]),
         queries=writer,
+        ranker=RecordingRanker(LlmStockRanker(session.llm, context.prompts), world.rankings),
     )
     return MediaResolver(dependencies), writer
 
@@ -126,6 +128,13 @@ def writer_scores(case: MediaCase, plans: list[MediaQueryPlan], world: MediaWorl
     return scores
 
 
+def ranking_scores(world: MediaWorld) -> dict[str, Measurement]:
+    ranked = [ranking for ranking in world.rankings if any(truth_of(image) == CLEAN for image in ranking.thumbnails)]
+    if not ranked:
+        return {}
+    return {"ranked_clean_first": flag(all(truth_of(ranking.best) == CLEAN for ranking in ranked))}
+
+
 async def judged_relevance(
     session: CaseSession, case: MediaCase, plans: list[MediaQueryPlan]
 ) -> dict[str, Measurement]:
@@ -157,6 +166,7 @@ async def run_case(context: SuiteContext, case: MediaCase) -> CaseResult:
         }
         scores.update(accepted_scores(case, outcome, world))
         scores.update(writer_scores(case, writer.plans, world))
+        scores.update(ranking_scores(world))
         scores.update(await judged_relevance(session, case, writer.plans))
     return CaseResult(case.id, scores)
 

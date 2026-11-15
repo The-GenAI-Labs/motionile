@@ -10,6 +10,7 @@ import { type Control, Controller, useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BrandPreview } from "@/features/brand/components/brand-preview";
+import { BrandRenderPreviewPanel } from "@/features/brand/components/brand-render-preview";
 import {
   CaptionSection,
   EndCardSection,
@@ -253,8 +254,9 @@ export function BrandEditor({ profile, fonts, settings }: BrandEditorProps) {
           {profile === null ? "Create profile" : "Save changes"}
         </Button>
       </div>
-      <aside className="lg:sticky lg:top-6 lg:self-start">
+      <aside className="space-y-8 lg:sticky lg:top-6 lg:self-start">
         <LivePreview control={control} logoUrl={logoUrl} />
+        {profile === null ? null : <BrandRenderPreviewPanel profileId={profile.id} />}
       </aside>
     </form>
   );

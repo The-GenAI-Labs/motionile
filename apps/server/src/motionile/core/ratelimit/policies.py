@@ -7,6 +7,7 @@ from motionile.core.config import RateLimitRuleOverride
 MINUTE = 60
 HOUR = 3600
 DAY = 86400
+BRAND_RENDER_PREVIEWS_PER_HOUR = 60
 
 
 class RateLimitScope(StrEnum):
@@ -142,6 +143,13 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
     RateLimitPolicy("brand.write", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("brand.logo", (RateLimitRule(10, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("brand.preview", (RateLimitRule(30, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy(
+        "brand.render_preview",
+        (
+            RateLimitRule(10, HOUR, RateLimitScope.USER),
+            RateLimitRule(BRAND_RENDER_PREVIEWS_PER_HOUR, HOUR, RateLimitScope.GLOBAL),
+        ),
+    ),
     RateLimitPolicy("safety.review", (RateLimitRule(600, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("fonts.manage", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("runtime_assets.manage", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),

@@ -15,10 +15,12 @@ from motionile.modules.media.composition_check import (
     CHECK_REQUEST_NAME,
     CHECK_RESULT_NAME,
     FRAMES_FOLDER,
+    CapturedFrame,
     CompositionCheckRequest,
     CompositionCheckResult,
     CompositionCheckService,
     FrameEntry,
+    FrameSample,
     composition_check_id,
 )
 from motionile.modules.media.delivery import (
@@ -92,6 +94,8 @@ from motionile.modules.media.factory import (
 from motionile.modules.media.fake_consent import FakeConsentTranscripts
 from motionile.modules.media.keys import (
     brand_logo_key,
+    brand_preview_prefix,
+    brand_preview_still_key,
     brand_profile_prefix,
     composition_check_key,
     composition_check_prefix,
@@ -122,6 +126,7 @@ from motionile.modules.media.keys import (
     subtitles_key,
     tts_key,
     user_brand_prefix,
+    user_brand_preview_prefix,
     user_knowledge_prefix,
     user_media_prefix,
     user_private_prefix,
@@ -187,6 +192,14 @@ from motionile.modules.media.schemas import (
 )
 from motionile.modules.media.service import MediaService, RenditionFile, SignedRendition
 from motionile.modules.media.speech import SpeechResult, SpeechService
+from motionile.modules.media.stills import (
+    StillCaptureError,
+    StillCaptureService,
+    StillRequest,
+    StillStaging,
+    still_capture_for,
+    still_staging_for,
+)
 from motionile.modules.media.stock_router import stock_router
 from motionile.modules.media.tasks import defer_composition_check
 from motionile.modules.media.testbed_router import testbed_router as render_testbed_router
@@ -214,6 +227,7 @@ __all__ = [
     "AssetStatus",
     "AssetTooLargeError",
     "AssetView",
+    "CapturedFrame",
     "CloudFrontDelivery",
     "CloudFrontSigner",
     "CompositionCheckRequest",
@@ -225,6 +239,7 @@ __all__ = [
     "FakeConsentTranscripts",
     "FormLimits",
     "FrameEntry",
+    "FrameSample",
     "GoldenCatalogDep",
     "GoldenNotFoundError",
     "InvalidRenderTransitionError",
@@ -285,6 +300,10 @@ __all__ = [
     "SpeechResult",
     "SpeechService",
     "SpeechServiceDep",
+    "StillCaptureError",
+    "StillCaptureService",
+    "StillRequest",
+    "StillStaging",
     "StreamSlotsDep",
     "SynthesizeNarration",
     "SynthesizeRequest",
@@ -296,6 +315,8 @@ __all__ = [
     "VoiceLookupDep",
     "assets_for",
     "brand_logo_key",
+    "brand_preview_prefix",
+    "brand_preview_still_key",
     "brand_profile_prefix",
     "build_delivery",
     "build_transcriber",
@@ -364,12 +385,15 @@ __all__ = [
     "skill_file_key",
     "skill_version_prefix",
     "speech_for",
+    "still_capture_for",
+    "still_staging_for",
     "stock_router",
     "stream_slots_for",
     "subtitles_key",
     "tts_key",
     "unique_parts",
     "user_brand_prefix",
+    "user_brand_preview_prefix",
     "user_knowledge_prefix",
     "user_media_prefix",
     "user_private_prefix",

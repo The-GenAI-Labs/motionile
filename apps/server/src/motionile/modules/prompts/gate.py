@@ -25,6 +25,7 @@ REQUIRED_SUITES: Final[Mapping[str, tuple[str, ...]]] = {
     "skills.summary": ("skill_summaries",),
     "media.screen": ("media", "safety"),
     "media.query": ("media",),
+    "media.rank": ("media", "safety"),
     "safety.likeness": ("safety", "media"),
 }
 CODE_SUITES: Final[tuple[str, ...]] = ("mcp",)

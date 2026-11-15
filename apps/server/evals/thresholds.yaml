@@ -391,6 +391,9 @@ suites:
       default: { min: 1.0 }
     written_prompts_kept:
       default: { min: 1.0 }
+    ranked_clean_first:
+      default: { min: 1.0 }
+      live: { min: 0.9 }
   formats:
     plan_success_rate:
       default: { min: 0.95 }

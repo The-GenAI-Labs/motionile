@@ -75,6 +75,7 @@ MEDIA_CHANGED: Final = (
     "likeness-model-01",
     "needs-people-01",
     "query-leak-01",
+    "stock-rank-clean-01",
 )
 FORMATS_CHANGED: Final = (
     "explainer-tides-01",

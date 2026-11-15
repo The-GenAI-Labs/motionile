@@ -49,7 +49,7 @@ def test_deferring_a_render_goes_through_the_after_commit_hook(monkeypatch: pyte
 
     tasks.dispatch_render(AsyncSession(), UUID(int=4))
 
-    assert recorded == [(tasks.run_render, {"render_id": str(UUID(int=4))})]
+    assert recorded == [(tasks.run_render, {"priority": tasks.RENDER_PRIORITY, "render_id": str(UUID(int=4))})]
 
 
 def test_importing_the_module_and_its_tasks_does_not_load_the_browser_stack() -> None:

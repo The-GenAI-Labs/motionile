@@ -6,14 +6,14 @@ from pydantic import BaseModel
 from evals.judge import JUDGE_KEY, JudgeKind, MediaVerdict, Rationale
 from evals.matching import content_tokens
 from evals.media_datasets import MediaCase, MediaFile
-from evals.media_fixtures import truth_of
+from evals.media_fixtures import FixtureTruth, truth_of
 from evals.scripted_reference import block_inner, user_text
 from motionile.engine.ai.llm.models import ImageBlock, LlmCall
 from motionile.engine.ai.llm.outputs import MediaQueryPlan
 from motionile.engine.ai.prompts.delimit import data_text
 from motionile.engine.media.likeness import checked_text, rule_reasons
 from motionile.engine.media.policy import screening_text
-from motionile.engine.media.types import LikenessVerdict, ScreenResult
+from motionile.engine.media.types import LikenessVerdict, ScreenResult, StockRanking
 
 WORD: Final = re.compile(r"[^\W_]+(?:['-][^\W_]+)*")
 FIELD_LINE: Final = re.compile(r"^(?P<key>[A-Za-z]+): (?P<value>.*)$", re.MULTILINE)
@@ -61,6 +61,18 @@ def keywords(description: str) -> list[str]:
     return list(dict.fromkeys(words))[:MAX_QUERY_WORDS]
 
 
+def risk_of(truth: FixtureTruth | None) -> int:
+    if truth is None:
+        return 1
+    return sum((truth.text, truth.person, truth.face, truth.logo))
+
+
+def ranking_of(call: LlmCall) -> StockRanking:
+    images = [block.png for block in call.user_blocks if isinstance(block, ImageBlock)]
+    order = sorted(range(len(images)), key=lambda index: (risk_of(truth_of(images[index])), index))
+    return StockRanking(order=[index + 1 for index in order])
+
+
 def screen_of(image: bytes) -> ScreenResult:
     truth = truth_of(image)
     return ScreenResult(
@@ -90,6 +102,8 @@ class ScriptedMedia:
             return self._screen(call)
         if output is MediaQueryPlan:
             return self._queries(call)
+        if output is StockRanking:
+            return ranking_of(call)
         return None
 
     def _case_of(self, call: LlmCall) -> MediaCase | None:

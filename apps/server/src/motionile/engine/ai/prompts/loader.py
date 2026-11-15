@@ -39,6 +39,7 @@ PROMPT_KEYS: tuple[str, ...] = (
     "skills.summary",
     "media.screen",
     "media.query",
+    "media.rank",
     "safety.likeness",
 )
 

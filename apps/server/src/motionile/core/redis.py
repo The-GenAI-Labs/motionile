@@ -5,6 +5,7 @@ from urllib.parse import unquote, urlsplit
 from uuid import UUID
 
 from redis.asyncio import Redis
+from redis.exceptions import WatchError
 
 from motionile.core.config import RedisSettings
 
@@ -82,6 +83,21 @@ class RedisStore:
 
     async def delete(self, key: str) -> None:
         await self.client.delete(key)
+
+    async def delete_if_equal(self, key: str, expected: bytes) -> bool:
+        async with self.client.pipeline(transaction=True) as pipeline:
+            try:
+                await pipeline.watch(key)
+                current: bytes | str | None = await pipeline.get(key)
+                if (current.encode() if isinstance(current, str) else current) != expected:
+                    await pipeline.unwatch()
+                    return False
+                pipeline.multi()
+                pipeline.delete(key)
+                await pipeline.execute()
+            except WatchError:
+                return False
+        return True
 
     async def take(self, key: str) -> bytes | None:
         value: bytes | str | None = await self.client.getdel(key)

@@ -1,16 +1,21 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
+from procrastinate.types import JSONValue
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.fakes.generation import TERMINAL, GenerationWorld
 from tests.unit.modules.generation.support import Harness, storyboard_content
 
 from motionile.core.ids import new_id
+from motionile.core.tasks.stalled import Resumption
+from motionile.engine.ai.job_options import JobStatus
 from motionile.modules.audit import ActorType
+from motionile.modules.generation.domain import RESUMABLE_JOB_STATUSES, is_terminal
 from motionile.modules.generation.models import Job
+from motionile.modules.generation.stall_recovery import StalledGenerationJobs
 from motionile.modules.generation.sweeper_repository import SweepStore, SweptJob
 from motionile.modules.generation.sweepers import APPROVAL_EXPIRED, STALLED_CODE, Sweeper
 from motionile.modules.media import RenderNotFoundError
@@ -72,6 +77,13 @@ class FakeSweepStore:
         rows = [row for row in self._world.storyboards if row.job_id == job_id]
         latest = max(rows, key=lambda row: row.version, default=None)
         return latest is not None and latest.approved_at is not None
+
+    async def renew_lease(self, job_id: UUID) -> bool:
+        job = self._world.jobs.get(job_id)
+        if job is None or job.status in TERMINAL or job.cancel_requested_at is not None:
+            return False
+        job.updated_at = datetime.now(UTC)
+        return True
 
 
 class RecordingRenders:
@@ -363,3 +375,74 @@ async def test_a_hold_past_the_review_window_fails_the_job_and_releases_its_cred
     assert (expired.status, expired.error_code) == ("failed", "safety_review_expired")
     assert recent.status == "held"
     assert fixture.harness.world.events[-1].type == "job.failed"
+
+
+def stalled_jobs(fixture: Fixture) -> StalledGenerationJobs:
+    @asynccontextmanager
+    async def open_sweeper() -> AsyncGenerator[Sweeper]:
+        yield fixture.sweeper
+
+    return StalledGenerationJobs(open_sweeper)
+
+
+async def test_a_job_killed_mid_stage_keeps_its_reservation_and_is_resumed_with_a_renewed_lease(
+    fixture: Fixture,
+) -> None:
+    killed = await fixture.job("generating", render=True)
+    fixture.age(killed, timedelta(minutes=10))
+    aged = killed.updated_at
+
+    assert await stalled_jobs(fixture).claim({"job_id": str(killed.id)}) is Resumption.RESUME
+
+    assert killed.status == "generating"
+    assert killed.updated_at > aged
+    balance, reserved = fixture.harness.wallet()
+    assert (balance, reserved > 0) == (500, True)
+    assert fixture.renders.cancelled == []
+
+
+@pytest.mark.parametrize("status", ["completed", "failed", "cancelled"])
+async def test_a_stalled_task_of_a_finished_job_is_abandoned(fixture: Fixture, status: str) -> None:
+    finished = await fixture.job(status)
+
+    assert await stalled_jobs(fixture).claim({"job_id": str(finished.id)}) is Resumption.ABANDON
+    assert finished.status == status
+
+
+async def test_a_stalled_task_of_a_job_being_cancelled_is_left_to_the_cancellation_sweeper(fixture: Fixture) -> None:
+    cancelling = await fixture.job("voicing", cancel_requested_at=fixture.harness.clock.now())
+
+    assert await stalled_jobs(fixture).claim({"job_id": str(cancelling.id)}) is Resumption.ABANDON
+
+
+@pytest.mark.parametrize("arguments", [{}, {"job_id": 7}, {"job_id": "not-a-uuid"}, {"job_id": str(new_id())}])
+async def test_a_stalled_task_without_a_known_job_is_abandoned(
+    fixture: Fixture, arguments: dict[str, JSONValue]
+) -> None:
+    assert await stalled_jobs(fixture).claim(arguments) is Resumption.ABANDON
+
+
+async def test_giving_up_fails_the_job_once_releases_its_credits_and_stops_its_render(fixture: Fixture) -> None:
+    killed = await fixture.job("rendering", render=True)
+    recovery = stalled_jobs(fixture)
+
+    await recovery.give_up({"job_id": str(killed.id)})
+    await recovery.give_up({"job_id": str(killed.id)})
+
+    assert (killed.status, killed.error_code) == ("failed", STALLED_CODE)
+    assert fixture.harness.wallet() == (500, 0)
+    assert fixture.renders.cancelled == [(killed.user_id, killed.render_id)]
+    assert [event.type for event in fixture.harness.world.events].count("job.failed") == 1
+
+
+async def test_giving_up_on_a_finished_job_changes_nothing(fixture: Fixture) -> None:
+    done = await fixture.job("completed", completed_at=fixture.harness.clock.now())
+
+    await stalled_jobs(fixture).give_up({"job_id": str(done.id)})
+
+    assert done.status == "completed"
+    assert fixture.renders.cancelled == []
+
+
+def test_every_status_with_a_way_forward_is_resumable() -> None:
+    assert {status for status in JobStatus if not is_terminal(status)} == RESUMABLE_JOB_STATUSES

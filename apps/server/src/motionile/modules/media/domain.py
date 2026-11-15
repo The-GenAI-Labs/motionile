@@ -139,6 +139,10 @@ RENDER_TRANSITIONS: Mapping[RenderStatus, frozenset[RenderStatus]] = {
     RenderStatus.CANCELLED: frozenset(),
 }
 
+RESUMABLE_RENDER_STATUSES: frozenset[RenderStatus] = frozenset(
+    status for status, targets in RENDER_TRANSITIONS.items() if targets
+)
+
 INITIAL_RENDER_STATUS = RenderStatus.QUEUED
 
 

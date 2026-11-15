@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.clock import Clock
 from motionile.engine.ai.job_options import JobStatus
+from motionile.modules.generation.domain import is_terminal
 from motionile.modules.generation.runtime_settings import RuntimeSettings
 from motionile.modules.generation.service import GenerationService
 from motionile.modules.generation.sweeper_repository import SqlSweepRepository, SweepStore, SweptJob
@@ -75,6 +76,18 @@ class Sweeper:
     async def finalize_cancelled_jobs(self) -> int:
         before = self._clock.now() - CANCEL_GRACE
         return await self._sweep(lambda store, after: store.cancelling(before, after, PAGE_SIZE), self._finalize)
+
+    async def renew_lease(self, job_id: UUID) -> bool:
+        async with self._transaction() as session:
+            return await self._store_factory(session).renew_lease(job_id)
+
+    async def fail_unrecoverable(self, job_id: UUID) -> bool:
+        async with self._transaction() as session:
+            current = await self._store_factory(session).locked(job_id)
+            if current is None or is_terminal(JobStatus(current.status)):
+                return False
+            await self._cancel_render(session, SweptJob(current.id, current.user_id, current.render_id))
+            return await self._service.fail_job(session, job_id, STALLED_CODE, STALLED_MESSAGE)
 
     async def _sweep(self, select: Selector, handle: Handler) -> int:
         handled = 0

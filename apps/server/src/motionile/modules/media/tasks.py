@@ -1,4 +1,6 @@
 import tempfile
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Protocol
@@ -13,9 +15,11 @@ from motionile.core.clock import Clock
 from motionile.core.config import get_settings
 from motionile.core.resources import build_resources
 from motionile.core.tasks.registry import Queue, defer_after_commit, periodic_task, task
+from motionile.core.tasks.stalled import resumable_tasks
 from motionile.modules.media.builders import assets_for, render_events_for, render_pipeline_for, speech_for
 from motionile.modules.media.composition_check import CompositionCheckService, media_staging_for
 from motionile.modules.media.pipeline import fail_stalled_renders as sweep_stalled_renders
+from motionile.modules.media.pipeline.recovery import RenderRecoveryDeps, resumable_render_task
 from motionile.modules.media.render_repository import SqlRenderJobRepository
 from motionile.modules.media.runtime_asset_source import runtime_asset_sources
 
@@ -90,6 +94,20 @@ async def defer_composition_check(job_id: UUID, check_id: str) -> None:
         )
     except AlreadyEnqueued:
         logger.info("media.composition_check_already_queued", job_id=str(job_id))
+
+
+@asynccontextmanager
+async def worker_recovery_deps() -> AsyncGenerator[RenderRecoveryDeps]:
+    resources = build_resources(get_settings(), application_name="motionile-render-recovery")
+    try:
+        yield RenderRecoveryDeps(
+            resources.database.transaction, SqlRenderJobRepository, render_events_for(resources), resources.clock
+        )
+    finally:
+        await resources.aclose()
+
+
+resumable_tasks.register(resumable_render_task(RENDER_RUN_TASK, RENDER_RETRY.max_attempts or 1, worker_recovery_deps))
 
 
 def dispatch_render(session: AsyncSession, render_id: UUID) -> None:

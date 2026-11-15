@@ -8,8 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.core.config import get_settings
 from motionile.core.resources import build_resources
 from motionile.core.tasks.registry import Queue, defer_after_commit, periodic_task, task
+from motionile.core.tasks.stalled import resumable_tasks
 from motionile.modules.generation.ports import JobDispatch, ResumeKind
 from motionile.modules.generation.runner import runner_for
+from motionile.modules.generation.stall_recovery import StalledGenerationJobs
 from motionile.modules.generation.sweepers import Sweeper
 
 RUN_JOB_TASK = "generation.run_job"
@@ -40,6 +42,11 @@ def dispatch_resume(session: AsyncSession, job_id: UUID, kind: ResumeKind, instr
 
 
 DISPATCH = JobDispatch(run=dispatch_run, resume=dispatch_resume)
+STALLED_GENERATION_JOBS = StalledGenerationJobs()
+GENERATION_MAX_ATTEMPTS = GENERATION_RETRY.max_attempts or 1
+
+resumable_tasks.register(STALLED_GENERATION_JOBS.task(RUN_JOB_TASK, GENERATION_MAX_ATTEMPTS))
+resumable_tasks.register(STALLED_GENERATION_JOBS.task(RESUME_JOB_TASK, GENERATION_MAX_ATTEMPTS))
 
 
 async def sweep(name: str, run: Callable[[Sweeper], Awaitable[int]]) -> None:

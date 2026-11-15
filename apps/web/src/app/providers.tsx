@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SessionRuntime } from "@/features/auth/components/session-runtime";
+import { ReauthenticationHost } from "@/features/reauthentication/components/reauthentication-host";
 import { QueryProvider } from "@/lib/query/query-provider";
 
 const ReactQueryDevtools =
@@ -24,6 +25,7 @@ export function Providers({ children }: Readonly<{ children: ReactNode }>) {
       <TooltipProvider>
         <NuqsAdapter>
           {children}
+          <ReauthenticationHost />
           <Toaster />
         </NuqsAdapter>
       </TooltipProvider>

@@ -4,6 +4,7 @@ import { env } from "@/config/env";
 import { ApiError } from "@/lib/api/api-error";
 import { API_ACCEPT_HEADER, API_TIMEOUT_MS } from "@/lib/api/constants";
 import { readCookie } from "@/lib/auth/cookies";
+import { REAUTHENTICATION_REQUIRED, requestReauthentication } from "@/lib/auth/reauthentication";
 import { refreshSession, waitForRefresh } from "@/lib/auth/refresh";
 import { expireSession } from "@/lib/auth/session-expiry";
 
@@ -12,6 +13,7 @@ declare module "axios" {
     authenticated?: boolean;
     skipAuthRefresh?: boolean;
     retried?: boolean;
+    reauthenticated?: boolean;
   }
 }
 
@@ -37,6 +39,11 @@ export const createApiClient = (baseURL: string = env.NEXT_PUBLIC_API_URL): Axio
     const normalized = ApiError.from(error);
     const config = isAxiosError(error) ? error.config : undefined;
     if (!config || config.skipAuthRefresh) throw normalized;
+    if (normalized.code === REAUTHENTICATION_REQUIRED && !config.reauthenticated) {
+      config.reauthenticated = true;
+      if (await requestReauthentication()) return instance.request(config);
+      throw normalized;
+    }
     if (config.authenticated && expiredCodes.has(normalized.code)) expireSession();
     if (config.retried) {
       if (config.authenticated && normalized.code === "token_expired") expireSession();

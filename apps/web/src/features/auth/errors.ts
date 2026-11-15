@@ -38,6 +38,7 @@ export const authErrorMessages: Readonly<Record<string, string>> = {
   mfa_required_by_role: "Your role requires two-step verification, so it cannot be turned off.",
   mfa_enrollment_required:
     "Set up two-step verification on your account before using the admin console.",
+  reauthentication_required: "Confirm it is you to make this change, then try again.",
 };
 
 export const authErrorMessage = (error: unknown): string => {

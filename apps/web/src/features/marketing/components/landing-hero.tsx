@@ -1,71 +1,73 @@
-import { ArrowRightIcon, PlayIcon } from "lucide-react";
+import { ArrowRightIcon, ArrowUpIcon, PlayIcon } from "lucide-react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button-variants";
 import { publicAuthLinks } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
-import { Eyebrow } from "@/features/marketing/components/section-heading";
-import { StudioPreview } from "@/features/marketing/components/studio-preview";
-import { displaySerif } from "@/lib/fonts/display";
+import { RecutFrame } from "@/features/marketing/components/recut-frame";
 
 const highlights = ["Narrated", "Animated", "16:9, 9:16 and 1:1", "Publish everywhere"] as const;
 
 export function LandingHero() {
   return (
     <section
+      id="intro"
       aria-labelledby="hero-title"
-      className={`relative -mt-16 overflow-hidden pt-16 ${displaySerif.variable}`}
+      className="chapter-1 panel-cobalt grain -mt-16 flex min-h-svh flex-col overflow-hidden pt-16"
     >
-      <div
-        aria-hidden="true"
-        className="bg-grid-lines absolute inset-0 [mask-image:radial-gradient(ellipse_at_top,black_20%,transparent_70%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="glow-pulse absolute -top-48 left-1/2 h-[36rem] w-[60rem] max-w-[140vw] -translate-x-1/2 rounded-full bg-brand/30 blur-[140px]"
-      />
-      <div className="relative mx-auto flex w-full max-w-7xl flex-col items-center px-4 pt-10 pb-24 text-center sm:px-6 sm:pt-14">
-        <Eyebrow>AI explainer video studio</Eyebrow>
-        <h1
-          id="hero-title"
-          className="mt-6 text-[clamp(2.5rem,5.4vw,5rem)] leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-pretty"
-        >
-          <span className="block sm:whitespace-nowrap">Create stunning explainer videos</span>{" "}
-          <span className="block bg-gradient-to-r from-brand via-brand-strong to-brand bg-clip-text pr-[0.08em] pb-[0.06em] font-display text-[1.12em] leading-[0.95] font-normal tracking-[-0.02em] text-transparent italic">
-            from one question
-          </span>
-        </h1>
-        <p className="mt-5 max-w-2xl text-lg text-pretty text-subtle-foreground sm:text-xl">
-          {siteConfig.tagline} {siteConfig.name} plans the storyboard, records the narration,
-          animates every scene and renders it for every channel.
-        </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link
-            href={publicAuthLinks.getStarted.href}
-            prefetch={false}
-            className={buttonVariants({ variant: "brand", size: "pill" })}
+      <div className="mx-auto grid w-full max-w-7xl flex-1 items-center gap-12 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-16 lg:py-16">
+        <div className="@container flex flex-col gap-8">
+          <h1 id="hero-title" className="type-poster text-[14.2cqw] whitespace-nowrap">
+            <span className="block">Create stunning</span>{" "}
+            <span className="block">explainer videos</span>{" "}
+            <span className="mt-[0.12em] flex items-center justify-between gap-[0.2em] rounded-full border-2 border-foreground/70 py-[0.07em] pr-[0.09em] pl-[0.28em]">
+              <span className="type-wide flex items-center text-[0.5em] leading-none font-medium tracking-[-0.03em] normal-case">
+                from one question
+                <span
+                  aria-hidden="true"
+                  className="auth-caret ml-[0.12em] inline-block h-[1.1em] w-[0.07em] bg-brand"
+                />
+              </span>
+              <span
+                aria-hidden="true"
+                className="grid size-[0.62em] shrink-0 place-items-center rounded-full bg-brand text-brand-foreground"
+              >
+                <ArrowUpIcon className="size-[0.3em]" strokeWidth={3} />
+              </span>
+            </span>
+          </h1>
+          <p className="max-w-2xl text-lg text-pretty text-foreground/85 sm:text-xl">
+            {siteConfig.tagline} {siteConfig.name} plans the storyboard, records the narration,
+            animates every scene and renders it for every channel.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href={publicAuthLinks.getStarted.href}
+              prefetch={false}
+              className={buttonVariants({ size: "pill-lg" })}
+            >
+              Start creating
+              <ArrowRightIcon aria-hidden="true" />
+            </Link>
+            <Link href="/explore" className={buttonVariants({ variant: "glass", size: "pill-lg" })}>
+              <PlayIcon aria-hidden="true" />
+              Explore the gallery
+            </Link>
+          </div>
+          <ul
+            aria-label="Every video is"
+            className="grid grid-cols-2 border-t border-foreground/20 sm:grid-cols-4"
           >
-            Start creating
-            <ArrowRightIcon aria-hidden="true" />
-          </Link>
-          <Link href="/explore" className={buttonVariants({ variant: "glass", size: "pill" })}>
-            <PlayIcon aria-hidden="true" />
-            Explore the gallery
-          </Link>
+            {highlights.map((highlight) => (
+              <li key={highlight} className="type-wide flex items-center gap-2.5 pt-4 pr-3 text-xs">
+                <span aria-hidden="true" className="size-1.5 shrink-0 bg-brand" />
+                {highlight}
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul
-          aria-label="Every video is"
-          className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground"
-        >
-          {highlights.map((highlight) => (
-            <li key={highlight} className="flex items-center gap-2">
-              <span aria-hidden="true" className="size-1 rounded-full bg-brand" />
-              {highlight}
-            </li>
-          ))}
-        </ul>
-        <div className="mt-14 w-full sm:mt-16">
-          <StudioPreview />
+        <div className="flex justify-center lg:justify-end">
+          <RecutFrame />
         </div>
       </div>
     </section>

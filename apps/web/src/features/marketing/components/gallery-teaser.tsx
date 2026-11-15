@@ -3,53 +3,66 @@ import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button-variants";
 import { galleryVideos } from "@/config/gallery";
+import { ChapterHeading, Wide } from "@/features/marketing/components/chapter-heading";
 import { GalleryTile } from "@/features/marketing/components/gallery-tile";
-import { Accent, SectionHeading } from "@/features/marketing/components/section-heading";
 
-const drift = [
-  "[--drift-from:2rem]",
-  "[--drift-from:4rem]",
-  "[--drift-from:1rem]",
-  "[--drift-from:3rem]",
+const arc = [
+  {
+    drift: "lg:[--drift-from:6rem] lg:[--drift-to:-2rem]",
+    tilt: "lg:translate-y-10 lg:-rotate-6",
+  },
+  {
+    drift: "lg:[--drift-from:3rem] lg:[--drift-to:-4rem]",
+    tilt: "lg:-rotate-2",
+  },
+  {
+    drift: "lg:[--drift-from:3rem] lg:[--drift-to:-4rem]",
+    tilt: "lg:rotate-2",
+  },
+  {
+    drift: "lg:[--drift-from:6rem] lg:[--drift-to:-2rem]",
+    tilt: "lg:translate-y-10 lg:rotate-6",
+  },
 ] as const;
 
 export function GalleryTeaser() {
   const videos = galleryVideos.slice(0, 4);
   return (
     <section
+      id="gallery"
       aria-labelledby="gallery-teaser-title"
-      className="relative overflow-hidden py-20 sm:py-28"
+      className="chapter-5 overflow-hidden py-20 sm:py-28"
     >
-      <div
-        aria-hidden="true"
-        className="absolute top-1/3 -left-40 size-[32rem] rounded-full bg-brand/10 blur-[120px]"
-      />
-      <div className="relative mx-auto w-full max-w-7xl px-4 sm:px-6">
-        <SectionHeading
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
+        <ChapterHeading
           id="gallery-teaser-title"
-          eyebrow="Gallery"
+          label="Gallery"
           title={
             <>
-              See ideas <Accent>come alive</Accent>
+              See ideas <Wide>come alive</Wide>
             </>
           }
           description="Hover a preview to play it. Each one starts as a single question."
+          action={
+            <Link href="/explore" className={buttonVariants({ variant: "glass", size: "pill" })}>
+              Explore the full gallery
+              <ArrowRightIcon aria-hidden="true" />
+            </Link>
+          }
         />
-        <div className="bg-crosshatch mt-16 grid overflow-hidden grid-cols-2 gap-3 rounded-2xl border border-foreground/10 p-3 lg:grid-cols-4">
+        <div className="mt-14 grid grid-cols-2 gap-3 sm:mt-20 sm:gap-5 lg:grid-cols-4 lg:pb-12">
           {videos.map((video, index) => (
             <div
               key={video.id}
-              className={`scroll-drift [--drift-to:-1.5rem] ${drift[index] ?? ""}`}
+              className={`scroll-drift [--drift-from:0rem] [--drift-to:0rem] ${arc[index]?.drift ?? ""}`}
             >
-              <GalleryTile video={video} index={index} mediaClassName="aspect-[3/4]" />
+              <div
+                className={`transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:translate-y-0 hover:rotate-0 motion-reduce:transition-none ${arc[index]?.tilt ?? ""}`}
+              >
+                <GalleryTile video={video} index={index} mediaClassName="aspect-[3/4]" />
+              </div>
             </div>
           ))}
-        </div>
-        <div className="mt-10 flex justify-center">
-          <Link href="/explore" className={buttonVariants({ variant: "glass", size: "pill" })}>
-            Explore the full gallery
-            <ArrowRightIcon aria-hidden="true" />
-          </Link>
         </div>
       </div>
     </section>

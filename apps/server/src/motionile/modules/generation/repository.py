@@ -116,6 +116,8 @@ class JobStore(Protocol):
 
     async def latest_storyboard(self, user_id: UUID, job_id: UUID) -> Storyboard | None: ...
 
+    async def storyboard_titles(self, user_id: UUID, job_ids: Collection[UUID]) -> dict[UUID, str]: ...
+
     async def storyboard_pipeline(self, job_id: UUID) -> Storyboard | None: ...
 
     async def insert_storyboard(self, row: NewStoryboard) -> Storyboard | None: ...
@@ -258,6 +260,20 @@ class SqlJobRepository:
             .execution_options(**FRESH_ROWS)
         )
         return await self.session.scalar(statement)
+
+    async def storyboard_titles(self, user_id: UUID, job_ids: Collection[UUID]) -> dict[UUID, str]:
+        if not job_ids:
+            return {}
+        title = Storyboard.content["title"].astext
+        statement = (
+            select(Storyboard.job_id, title)
+            .join(Job, Job.id == Storyboard.job_id)
+            .where(Storyboard.job_id.in_(list(job_ids)), Job.user_id == user_id)
+            .order_by(Storyboard.job_id, Storyboard.version.desc())
+            .distinct(Storyboard.job_id)
+        )
+        rows = await self.session.execute(statement)
+        return {job_id: value for job_id, value in rows.tuples() if value}
 
     async def storyboard_pipeline(self, job_id: UUID) -> Storyboard | None:
         statement = (

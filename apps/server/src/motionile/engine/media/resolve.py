@@ -51,9 +51,12 @@ from motionile.engine.media.ports import (
     OriginalMedia,
     QueryRequest,
     QueryWriter,
+    RankRequest,
     ScreenSubject,
+    StockRanker,
 )
 from motionile.engine.media.queries import QueryUnavailableError, WrittenQueries, accepted_queries
+from motionile.engine.media.ranking import MIN_RANKED, RankUnavailableError, merged_order
 from motionile.engine.media.screening import ScreenUnavailableError
 from motionile.engine.media.stock.base import (
     StockError,
@@ -129,6 +132,8 @@ class ResolverConfig:
     stage: str = "media"
     max_clip_ms: int = 8_000
     stock_candidates: int = 3
+    rank_candidates: int = 4
+    rank_thumbnail_width: int = 320
     max_screened_frames: int = 3
     frame_sample_every_ms: int = 1_000
     min_screen_confidence: float = DEFAULT_MIN_SCREEN_CONFIDENCE
@@ -146,6 +151,7 @@ class MediaDependencies:
     stock: StockCatalog | None = None
     clips: ClipExtractor | None = None
     queries: QueryWriter | None = None
+    ranker: StockRanker | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +187,13 @@ class Tally:
 class Rejected:
     code: FallbackCode
     findings: tuple[Finding, ...] = ()
+
+
+@dataclass(slots=True)
+class Viewed:
+    shown: list[tuple[StockHit, bytes]] = field(default_factory=list[tuple[StockHit, bytes]])
+    unseen: list[StockHit] = field(default_factory=list[StockHit])
+    blocked: list[StockHit] = field(default_factory=list[StockHit])
 
 
 @dataclass(frozen=True, slots=True)
@@ -481,12 +494,63 @@ class MediaResolver:
                 FallbackCode.STOCK_UNAVAILABLE if result.failed and not result.searched else FallbackCode.STOCK_NO_MATCH
             )
         last = FallbackCode.STOCK_NO_MATCH
-        for hit in result.hits[: self._config.stock_candidates]:
+        ranked = await self._ranked(attempt, result.hits) if kind == "photo" else list(result.hits)
+        for hit in ranked[: self._config.stock_candidates]:
             outcome = await self._use_hit(attempt, hit, query.min_width)
             if isinstance(outcome, ResolvedMedia):
                 return outcome
             last = outcome
         return last
+
+    async def _ranked(self, attempt: Attempt, hits: Sequence[StockHit]) -> list[StockHit]:
+        pool = list(hits[: self._config.rank_candidates])
+        if self._deps.ranker is None or len(pool) < MIN_RANKED:
+            return list(hits)
+        viewed = await self._view(attempt, pool)
+        order = await self._rank_order(attempt, [thumbnail for _, thumbnail in viewed.shown])
+        shown = [viewed.shown[index][0] for index in order]
+        return [*shown, *viewed.unseen, *viewed.blocked, *hits[len(pool) :]]
+
+    async def _view(self, attempt: Attempt, pool: Sequence[StockHit]) -> Viewed:
+        viewed = Viewed()
+        for hit in pool:
+            thumbnail = await self._thumbnail(hit)
+            if thumbnail is None:
+                viewed.unseen.append(hit)
+                continue
+            data, media_type = thumbnail
+            rejected = await self._moderate(attempt, data, media_type, SubjectType.IMAGE_STOCK, own_generator=False)
+            if rejected is None:
+                viewed.shown.append((hit, data))
+            else:
+                viewed.blocked.append(hit)
+        return viewed
+
+    async def _thumbnail(self, hit: StockHit) -> tuple[bytes, str] | None:
+        catalog = self._deps.stock
+        provider = catalog.provider(hit.candidate.provider) if catalog is not None else None
+        if provider is None:
+            return None
+        try:
+            download = await provider.download(hit, min_width=self._config.rank_thumbnail_width)
+            return download.data, inspect_image(download.data).media_type
+        except (StockError, UnsupportedImageError):
+            return None
+
+    async def _rank_order(self, attempt: Attempt, thumbnails: Sequence[bytes]) -> list[int]:
+        ranker = self._deps.ranker
+        if ranker is None or len(thumbnails) < MIN_RANKED:
+            return list(range(len(thumbnails)))
+        job = attempt.job
+        request = RankRequest(
+            media=attempt.request, language=job.language, video_type=job.video_type, promotional=job.promotional
+        )
+        try:
+            order = await ranker.rank(request, thumbnails, self._context(attempt, "rank"))
+        except RankUnavailableError as error:
+            logger.info("media.rank_unavailable", request_id=attempt.request.id, reason=error.reason)
+            return list(range(len(thumbnails)))
+        return merged_order([index + 1 for index in order], len(thumbnails))
 
     async def _stock_pick(self, attempt: Attempt) -> StepOutcome:
         catalog = self._deps.stock

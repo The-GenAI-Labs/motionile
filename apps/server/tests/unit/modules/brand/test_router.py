@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from uuid import UUID
 
 import pytest
@@ -6,7 +7,7 @@ from fastapi import APIRouter, FastAPI, Request
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
-from tests.unit.modules.brand.support import OTHER, USER, Harness, build_harness, logo_png
+from tests.unit.modules.brand.support import OTHER, USER, Harness, MemoryStates, build_harness, logo_png
 
 from motionile.core.dependencies import get_cursor_codec
 from motionile.core.errors import register_exception_handlers
@@ -14,7 +15,8 @@ from motionile.core.openapi import operation_id
 from motionile.core.pagination import CursorCodec
 from motionile.modules.auth import enforce_csrf
 from motionile.modules.brand import brand_admin_router, brand_fonts_router, brand_router
-from motionile.modules.brand.dependencies import get_brand_service, get_current_user_id
+from motionile.modules.brand.dependencies import get_brand_preview_service, get_brand_service, get_current_user_id
+from motionile.modules.brand.preview import BrandPreviewService, PreviewDeps
 from motionile.modules.brand.runtime import BrandLimits
 
 USER_HEADER = "x-test-user"
@@ -30,6 +32,8 @@ EXPECTED = {
     ("PUT", "/brand-profiles/{profile_id}/logo"): ("brand_upload_brand_logo", 200, "brand_logo"),
     ("DELETE", "/brand-profiles/{profile_id}/logo"): ("brand_delete_brand_logo", 200, "brand_write"),
     ("POST", "/brand-profiles/{profile_id}/palette-suggestion"): ("brand_suggest_brand_palette", 200, "brand_preview"),
+    ("POST", "/brand-profiles/{profile_id}/preview"): ("brand_request_brand_preview", 202, "brand_render_preview"),
+    ("GET", "/brand-profiles/{profile_id}/preview"): ("brand_get_brand_preview", 200, None),
     ("GET", "/brand/fonts"): ("brand_list_brand_fonts", 200, None),
     ("GET", "/admin/brand/fonts"): ("admin_brand_list_font_library", 200, None),
     ("GET", "/admin/brand/fonts/{key}"): ("admin_brand_get_font_library_entry", 200, None),
@@ -92,6 +96,21 @@ def build_app(harness: Harness) -> FastAPI:
     app.include_router(brand_router, prefix="/v1")
     app.include_router(brand_fonts_router, prefix="/v1")
     app.dependency_overrides[get_brand_service] = lambda: harness.service
+
+    async def enqueue(user_id: UUID, profile_id: UUID, preview_id: UUID) -> None:
+        del user_id, profile_id, preview_id
+
+    previews = BrandPreviewService(
+        PreviewDeps(
+            brand=harness.service,
+            states=MemoryStates(),
+            storage=harness.storage,
+            clock=harness.clock,
+            url_ttl=timedelta(minutes=15),
+            enqueue=enqueue,
+        )
+    )
+    app.dependency_overrides[get_brand_preview_service] = lambda: previews
     app.dependency_overrides[get_cursor_codec] = lambda: CursorCodec(b"test-secret")
 
     def current_user(request: Request) -> UUID:
@@ -200,3 +219,23 @@ async def test_fonts_are_listed_for_signed_in_users(client: AsyncClient) -> None
     assert response.status_code == 200
     assert {font["key"] for font in response.json()["items"]} == {"inter", "poppins", "geist"}
     assert set(response.json()["items"][0]) >= {"family", "licenseName", "sourcePackage", "isVariable"}
+
+
+async def test_the_preview_is_accepted_owner_scoped_and_explains_refusals(client: AsyncClient) -> None:
+    plain = (await client.post("/v1/brand-profiles", json={"name": "Plain"}, headers=as_user(USER))).json()
+    refused = await client.post(f"/v1/brand-profiles/{plain['id']}/preview", headers=as_user(USER))
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "brand_preview_unavailable"
+    missing = await client.get(f"/v1/brand-profiles/{plain['id']}/preview", headers=as_user(USER))
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "brand_preview_not_found"
+    card = {"endCard": {"enabled": True, "ctaText": "Try it"}}
+    branded = (await client.post("/v1/brand-profiles", json={"name": "Card", **card}, headers=as_user(USER))).json()
+    accepted = await client.post(f"/v1/brand-profiles/{branded['id']}/preview", headers=as_user(USER))
+    assert accepted.status_code == 202
+    assert accepted.json()["status"] == "pending"
+    assert accepted.json()["scenes"] == ["endCard"]
+    polled = await client.get(f"/v1/brand-profiles/{branded['id']}/preview", headers=as_user(USER))
+    assert polled.json()["previewId"] == accepted.json()["previewId"]
+    foreign = await client.post(f"/v1/brand-profiles/{branded['id']}/preview", headers=as_user(OTHER))
+    assert foreign.status_code == 404

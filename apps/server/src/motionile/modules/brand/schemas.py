@@ -266,3 +266,30 @@ class PronunciationPreviewView(ResponseModel):
     expires_at: datetime
     duration_ms: int
     method: PreviewMethod
+
+
+type BrandPreviewStatus = Literal["pending", "ready", "failed"]
+type BrandPreviewScene = Literal["intro", "endCard"]
+type BrandPreviewAspect = Literal["16:9", "9:16", "1:1"]
+
+
+class BrandPreviewStillView(ResponseModel):
+    scene: BrandPreviewScene
+    aspect: BrandPreviewAspect
+    url: str
+    width: int
+    height: int
+
+
+class BrandPreviewView(ResponseModel):
+    preview_id: UUID
+    profile_id: UUID
+    status: BrandPreviewStatus
+    scenes: list[BrandPreviewScene]
+    aspects: list[BrandPreviewAspect]
+    stills: list[BrandPreviewStillView]
+    error_code: str | None
+    outdated: bool
+    requested_at: datetime
+    finished_at: datetime | None
+    expires_at: datetime | None

@@ -11,6 +11,7 @@ from tests.fakes.storage import InMemoryStorage
 from motionile.core.clock import FrozenClock
 from motionile.core.db import after_commit
 from motionile.engine.audio.providers.fake import FakePronunciationDictionaries
+from motionile.modules.brand.preview import PreviewState
 from motionile.modules.brand.pronunciation_sync import DictionaryTarget, PronunciationSyncer
 from motionile.modules.brand.service import BrandService, BrandServiceDeps
 from motionile.modules.media import AssetService
@@ -92,3 +93,19 @@ def build_harness(*, image_uploads_enabled: bool = True, dictionaries_enabled: b
     )
     syncer = PronunciationSyncer(world.transaction, world.profile_store, target, clock)
     return Harness(world, storage, safety, runtime, clock, dictionaries, service, syncer, syncs, archives)
+
+
+@dataclass
+class MemoryStates:
+    states: dict[tuple[UUID, UUID], PreviewState] = field(default_factory=dict[tuple[UUID, UUID], PreviewState])
+    ttls: list[timedelta] = field(default_factory=list[timedelta])
+
+    async def load(self, user_id: UUID, profile_id: UUID) -> PreviewState | None:
+        return self.states.get((user_id, profile_id))
+
+    async def save(self, user_id: UUID, profile_id: UUID, state: PreviewState, ttl: timedelta) -> None:
+        self.states[(user_id, profile_id)] = state
+        self.ttls.append(ttl)
+
+    async def delete(self, user_id: UUID, profile_id: UUID) -> None:
+        self.states.pop((user_id, profile_id), None)

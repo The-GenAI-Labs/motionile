@@ -9,7 +9,7 @@ from motionile.engine.ai.llm.outputs import MediaQueryPlan
 from motionile.engine.ai.prompts import PROMPT_KEYS, SECURITY_PREAMBLE, load_prompt_sources, new_canary, render_prompt
 from motionile.engine.ai.prompts.loader import SYSTEM_DIRECTORY, shipped_partials
 from motionile.engine.ai.storyboard_v3 import MAX_CLAIMS, MAX_MEDIA_REQUESTS_PER_SCENE, MEDIA_ROLES
-from motionile.engine.media import LikenessVerdict, ScreenResult
+from motionile.engine.media import LikenessVerdict, ScreenResult, StockRanking
 
 LAYERS = (
     "# Identity and mission",
@@ -134,7 +134,12 @@ def test_the_critic_checks_claims_and_media_and_keeps_selections() -> None:
 
 @pytest.mark.parametrize(
     ("key", "model"),
-    [("media.screen", ScreenResult), ("media.query", MediaQueryPlan), ("safety.likeness", LikenessVerdict)],
+    [
+        ("media.screen", ScreenResult),
+        ("media.query", MediaQueryPlan),
+        ("media.rank", StockRanking),
+        ("safety.likeness", LikenessVerdict),
+    ],
 )
 def test_the_media_prompts_name_every_field_of_their_output(key: str, model: type[BaseModel]) -> None:
     text = rendered(key)
@@ -150,7 +155,7 @@ def test_the_likeness_prompt_lists_every_reason() -> None:
         assert f"`{reason}`" in text
 
 
-@pytest.mark.parametrize("key", ["media.screen", "media.query", "safety.likeness"])
+@pytest.mark.parametrize("key", ["media.screen", "media.query", "media.rank", "safety.likeness"])
 def test_the_media_prompts_never_allow_people_brands_or_text(key: str) -> None:
     text = rendered(key).lower()
 

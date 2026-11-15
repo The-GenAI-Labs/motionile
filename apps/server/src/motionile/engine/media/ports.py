@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 from uuid import UUID
@@ -87,6 +87,18 @@ class LikenessCheck(Protocol):
 
 class QueryWriter(Protocol):
     async def plan(self, request: QueryRequest, context: CallContext) -> MediaQueryPlan: ...
+
+
+@dataclass(frozen=True, slots=True)
+class RankRequest:
+    media: MediaRequest
+    language: str
+    video_type: str
+    promotional: bool
+
+
+class StockRanker(Protocol):
+    async def rank(self, request: RankRequest, thumbnails: Sequence[bytes], context: CallContext) -> list[int]: ...
 
 
 class ImageScreener(Protocol):

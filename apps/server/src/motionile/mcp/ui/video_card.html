@@ -98,6 +98,30 @@
       .done {
         color: var(--success);
       }
+      .hold {
+        margin-top: 12px;
+        padding: 10px 12px;
+        background: var(--elevated);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+      section h2 {
+        margin: 16px 0 6px;
+        font-size: 13px;
+        color: var(--text-secondary);
+      }
+      section ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      section li {
+        padding: 6px 0;
+        border-top: 1px solid var(--border);
+      }
+      section li:first-child {
+        border-top: 0;
+      }
       [hidden] {
         display: none !important;
       }
@@ -111,6 +135,19 @@
       <video id="player" controls playsinline preload="metadata" hidden></video>
       <div class="aspects" id="aspects" role="group" aria-label="Aspect ratio"></div>
       <p class="error" id="error" hidden></p>
+      <div class="hold" id="hold" role="note" hidden>
+        <strong>Held for a safety review</strong>
+        <div class="meta" id="hold-detail"></div>
+      </div>
+      <section id="media" aria-labelledby="media-heading" hidden>
+        <h2 id="media-heading">Scene media</h2>
+        <div class="meta" id="media-summary"></div>
+        <ul id="media-items"></ul>
+      </section>
+      <section id="claims" aria-labelledby="claims-heading" hidden>
+        <h2 id="claims-heading">Claims and sources</h2>
+        <ul id="claim-items"></ul>
+      </section>
     </main>
     <script>
       (() => {
@@ -118,6 +155,7 @@
           "queued",
           "planning",
           "awaiting_approval",
+          "held",
           "voicing",
           "generating",
           "validating",
@@ -156,6 +194,83 @@
           });
           if (window.openai && typeof window.openai.notifyIntrinsicHeight === "function") {
             window.openai.notifyIntrinsicHeight(height);
+          }
+        };
+        const MEDIA_STATUS = {
+          pending: "Pending",
+          ready: "Ready",
+          fallback: "Code-only fallback",
+          removed: "Removed",
+        };
+        const MEDIA_SOURCE = {
+          generated: "generated image",
+          stock: "stock",
+          user_upload: "your upload",
+        };
+        const CLAIM_SOURCE = {
+          user_input: "From your request",
+          knowledge_chunk: "Your document",
+          web_source: "Web source",
+        };
+        const textOf = (value) => (typeof value === "string" ? value : "");
+        const line = (strong, detail) => {
+          const item = document.createElement("li");
+          const head = document.createElement("div");
+          head.textContent = strong;
+          item.append(head);
+          if (detail) {
+            const meta = document.createElement("div");
+            meta.className = "meta";
+            meta.textContent = detail;
+            item.append(meta);
+          }
+          return item;
+        };
+        const renderHold = (video) => {
+          const hold = video.hold && typeof video.hold === "object" ? video.hold : null;
+          byId("hold").hidden = hold === null;
+          if (hold === null) {
+            return;
+          }
+          const until = textOf(hold.expiresAt);
+          const reason = textOf(hold.reason).replace(/_/g, " ");
+          byId("hold-detail").textContent = until
+            ? `${reason} · decided by ${new Date(until).toLocaleString()}, or it fails and the credits are released`
+            : reason;
+        };
+        const renderMedia = (video) => {
+          const media = video.media && typeof video.media === "object" ? video.media : null;
+          const items = media && Array.isArray(media.items) ? media.items : [];
+          byId("media").hidden = items.length === 0;
+          byId("media-summary").textContent = media
+            ? `${media.ready} of ${media.requested} ready · ${media.generated} generated · ${media.stock} stock · ${media.uploaded} uploaded · ${media.fallback} fallback`
+            : "";
+          const list = byId("media-items");
+          list.replaceChildren();
+          for (const item of items) {
+            const status = MEDIA_STATUS[item.status] || textOf(item.status);
+            const source = MEDIA_SOURCE[item.source] ? ` from ${MEDIA_SOURCE[item.source]}` : "";
+            const failure = item.failureCode
+              ? ` (${textOf(item.failureCode).replace(/_/g, " ")})`
+              : "";
+            list.append(
+              line(
+                `${textOf(item.sceneId)} · ${textOf(item.requestId)} · ${textOf(item.role)}`,
+                `${status}${source}${failure}`,
+              ),
+            );
+          }
+        };
+        const renderClaims = (video) => {
+          const claims = Array.isArray(video.claimDetails) ? video.claimDetails : [];
+          byId("claims").hidden = claims.length === 0;
+          const list = byId("claim-items");
+          list.replaceChildren();
+          for (const claim of claims) {
+            const origin = CLAIM_SOURCE[claim.source] || textOf(claim.source);
+            const reference = claim.sourceRef ? `: ${textOf(claim.sourceRef)}` : "";
+            const scenes = Array.isArray(claim.sceneIds) ? ` · ${claim.sceneIds.join(", ")}` : "";
+            list.append(line(textOf(claim.text), `${origin}${reference}${scenes}`));
           }
         };
         const choose = (rendition) => {
@@ -205,6 +320,9 @@
           if (renditions.length > 0) {
             choose(renditions[0]);
           }
+          renderHold(video);
+          renderMedia(video);
+          renderClaims(video);
           schedule();
           reportSize();
         };

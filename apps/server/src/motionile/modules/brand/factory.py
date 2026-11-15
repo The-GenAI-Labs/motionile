@@ -10,12 +10,21 @@ from motionile.engine.audio.providers.elevenlabs import (
     ElevenLabsConfig,
     ElevenLabsPronunciationDictionaries,
 )
+from motionile.modules.brand.preview import (
+    BrandPreviewRenderer,
+    BrandPreviewService,
+    BrandResolver,
+    EnqueuePreview,
+    PreviewDeps,
+    RedisPreviewStates,
+    RendererDeps,
+)
 from motionile.modules.brand.pronunciation_sync import DictionaryTarget, PronunciationSyncer
 from motionile.modules.brand.repository import SqlBrandFontRepository, SqlBrandProfileRepository
 from motionile.modules.brand.runtime import PlatformBrandRuntime
 from motionile.modules.brand.safety import BrandSafety
 from motionile.modules.brand.service import BrandService, BrandServiceDeps, EnqueueArchive, EnqueueSync
-from motionile.modules.media import assets_for
+from motionile.modules.media import assets_for, still_capture_for
 from motionile.modules.safety import safety_service_for
 
 DICTIONARIES_KEY: Final = "brand.elevenlabs_dictionaries"
@@ -78,6 +87,31 @@ def build_brand_service(
             logo_url_ttl=timedelta(seconds=settings.media.signed_url_ttl_seconds),
             image_uploads_enabled=image_uploads_enabled(settings),
             dictionary_target=dictionary_target(resources),
+        )
+    )
+
+
+def build_preview_service(resources: Resources, brand: BrandResolver, enqueue: EnqueuePreview) -> BrandPreviewService:
+    return BrandPreviewService(
+        PreviewDeps(
+            brand=brand,
+            states=RedisPreviewStates(resources.redis_store),
+            storage=resources.storage,
+            clock=resources.clock,
+            url_ttl=timedelta(seconds=resources.settings.media.signed_url_ttl_seconds),
+            enqueue=enqueue,
+        )
+    )
+
+
+def build_preview_renderer(resources: Resources, brand: BrandResolver) -> BrandPreviewRenderer:
+    return BrandPreviewRenderer(
+        RendererDeps(
+            brand=brand,
+            states=RedisPreviewStates(resources.redis_store),
+            storage=resources.storage,
+            clock=resources.clock,
+            capture=still_capture_for(resources),
         )
     )
 

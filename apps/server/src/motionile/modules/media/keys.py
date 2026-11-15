@@ -17,6 +17,8 @@ BRAND_ROOT = "brand"
 LEGAL_HOLD_ROOT = "legal-hold"
 RUNTIME_ASSET_ROOT = "runtime-assets"
 SCENE_MEDIA_SEGMENT = "scene-media"
+BRAND_PREVIEW_SEGMENT = "brand-previews"
+BRAND_PREVIEW_EXTENSION = "png"
 FRAME_SEQUENCE_NAME = "frames.webps"
 EXTENSION_PATTERN = re.compile(r"^[a-z0-9]{1,8}$")
 VARIANT_PATTERN = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
@@ -192,6 +194,21 @@ def brand_profile_prefix(user_id: UUID, profile_id: UUID) -> str:
 
 def brand_logo_key(user_id: UUID, profile_id: UUID, variant: str, ext: str) -> str:
     return validate_key(f"{brand_profile_prefix(user_id, profile_id)}logo-{logo_variant(variant)}.{extension(ext)}")
+
+
+def user_brand_preview_prefix(user_id: UUID) -> str:
+    return validate_key(f"{WORK_ROOT}/{BRAND_PREVIEW_SEGMENT}/u/{user_id}") + "/"
+
+
+def brand_preview_prefix(user_id: UUID, profile_id: UUID) -> str:
+    return validate_key(f"{user_brand_preview_prefix(user_id)}{profile_id}") + "/"
+
+
+def brand_preview_still_key(
+    user_id: UUID, profile_id: UUID, preview_id: UUID, scene_id: str, aspect: Aspect | str
+) -> str:
+    name = f"{segment(scene_id)}-{aspect_slug(aspect)}.{BRAND_PREVIEW_EXTENSION}"
+    return validate_key(f"{brand_preview_prefix(user_id, profile_id)}{preview_id}/{name}")
 
 
 def legal_hold_prefix(review_id: UUID) -> str:

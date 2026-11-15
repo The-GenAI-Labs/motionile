@@ -105,6 +105,17 @@
       .error {
         color: var(--danger);
       }
+      .requests,
+      #claims ul {
+        margin: 8px 0 0;
+        padding-left: 18px;
+        color: var(--text-secondary);
+        font-size: 12px;
+      }
+      #claims h2 {
+        margin: 16px 0 4px;
+        font-size: 13px;
+      }
       .done {
         color: var(--success);
       }
@@ -115,6 +126,10 @@
       <h1 id="title">Storyboard</h1>
       <div class="meta" id="summary">Waiting for the storyboard</div>
       <ol id="scenes"></ol>
+      <section id="claims" aria-labelledby="claims-heading" hidden>
+        <h2 id="claims-heading">Claims and sources</h2>
+        <ul id="claim-items"></ul>
+      </section>
       <div class="actions">
         <button type="button" id="save" disabled>Save narration</button>
         <button type="button" class="primary" id="approve" disabled>Approve and render</button>
@@ -159,6 +174,48 @@
           status.textContent = text;
           status.className = kind || "meta";
         };
+        const SELECTION = {
+          auto: "chosen by Motionile",
+          stock: "picked stock",
+          upload: "your upload",
+          none: "no media",
+          regenerate: "regenerate",
+        };
+        const CLAIM_SOURCE = {
+          user_input: "From your request",
+          knowledge_chunk: "Your document",
+          web_source: "Web source",
+        };
+        const textOf = (value) => (typeof value === "string" ? value : "");
+        const requestsOf = (scene) => {
+          const requests = Array.isArray(scene.mediaRequests) ? scene.mediaRequests : [];
+          if (requests.length === 0) {
+            return null;
+          }
+          const list = document.createElement("ul");
+          list.className = "requests";
+          list.setAttribute("aria-label", "Media requests");
+          for (const media of requests) {
+            const kind = media.selection && media.selection.kind ? media.selection.kind : "auto";
+            const item = document.createElement("li");
+            item.textContent = `${textOf(media.role)}: ${textOf(media.description)} · ${SELECTION[kind] || textOf(kind)}`;
+            list.append(item);
+          }
+          return list;
+        };
+        const renderClaims = (claims) => {
+          const items = Array.isArray(claims) ? claims : [];
+          byId("claims").hidden = items.length === 0;
+          const list = byId("claim-items");
+          list.replaceChildren();
+          for (const claim of items) {
+            const origin = CLAIM_SOURCE[claim.source] || textOf(claim.source);
+            const reference = claim.sourceRef ? `: ${textOf(claim.sourceRef)}` : "";
+            const item = document.createElement("li");
+            item.textContent = `${textOf(claim.text)} (${origin}${reference})`;
+            list.append(item);
+          }
+        };
         const storyboardOf = (data) => {
           const board = data.storyboard || data;
           const content = board.content || board;
@@ -197,8 +254,13 @@
             label.htmlFor = field.id;
             label.textContent = `Scene ${index + 1}: ${scene.goal || scene.id}`;
             item.append(label, field);
+            const requests = requestsOf(scene);
+            if (requests !== null) {
+              item.append(requests);
+            }
             list.append(item);
           });
+          renderClaims(data.claims || board.content.claims);
           byId("approve").disabled = board.approved === true;
           byId("save").disabled = true;
           reportSize();

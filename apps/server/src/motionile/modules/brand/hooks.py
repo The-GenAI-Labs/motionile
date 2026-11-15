@@ -9,7 +9,7 @@ from motionile.modules.brand.models import BrandProfile
 from motionile.modules.brand.pronunciation_sync import sync_state_of
 from motionile.modules.brand.repository import SqlBrandProfileRepository
 from motionile.modules.brand.tasks import defer_archive
-from motionile.modules.media import assets_for, user_brand_prefix
+from motionile.modules.media import assets_for, user_brand_prefix, user_brand_preview_prefix
 from motionile.modules.users import export_registry, purge_registry
 
 HOOK_NAME: Final = "brand_profiles"
@@ -52,6 +52,7 @@ async def purge_user_brand_profiles(resources: Resources, session: AsyncSession,
         if state is not None and state.dictionary_id is not None:
             defer_archive(session, state.dictionary_id)
     await assets_for(resources).delete_by_prefix(session, user_id, user_brand_prefix(user_id))
+    await resources.storage.delete_prefix(user_brand_preview_prefix(user_id))
 
 
 def register_hooks() -> None:

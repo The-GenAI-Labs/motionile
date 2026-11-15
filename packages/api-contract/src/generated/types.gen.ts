@@ -2991,6 +2991,79 @@ export type BrandPaletteOutput = {
     text: HexColorOutput;
 };
 
+export type BrandPreviewAspect = '16:9' | '9:16' | '1:1';
+
+export type BrandPreviewScene = 'intro' | 'endCard';
+
+export type BrandPreviewStatus = 'pending' | 'ready' | 'failed';
+
+/**
+ * BrandPreviewStillView
+ */
+export type BrandPreviewStillView = {
+    aspect: BrandPreviewAspect;
+    /**
+     * Height
+     */
+    height: number;
+    scene: BrandPreviewScene;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Width
+     */
+    width: number;
+};
+
+/**
+ * BrandPreviewView
+ */
+export type BrandPreviewView = {
+    /**
+     * Aspects
+     */
+    aspects: Array<BrandPreviewAspect>;
+    /**
+     * Errorcode
+     */
+    errorCode: string | null;
+    /**
+     * Expiresat
+     */
+    expiresAt: string | null;
+    /**
+     * Finishedat
+     */
+    finishedAt: string | null;
+    /**
+     * Outdated
+     */
+    outdated: boolean;
+    /**
+     * Previewid
+     */
+    previewId: string;
+    /**
+     * Profileid
+     */
+    profileId: string;
+    /**
+     * Requestedat
+     */
+    requestedAt: string;
+    /**
+     * Scenes
+     */
+    scenes: Array<BrandPreviewScene>;
+    status: BrandPreviewStatus;
+    /**
+     * Stills
+     */
+    stills: Array<BrandPreviewStillView>;
+};
+
 /**
  * BrandProfileCreateRequest
  */
@@ -23885,6 +23958,110 @@ export type BrandSuggestBrandPaletteResponses = {
 };
 
 export type BrandSuggestBrandPaletteResponse = BrandSuggestBrandPaletteResponses[keyof BrandSuggestBrandPaletteResponses];
+
+export type BrandGetBrandPreviewData = {
+    body?: never;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/v1/brand-profiles/{profile_id}/preview';
+};
+
+export type BrandGetBrandPreviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandGetBrandPreviewError = BrandGetBrandPreviewErrors[keyof BrandGetBrandPreviewErrors];
+
+export type BrandGetBrandPreviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandPreviewView;
+};
+
+export type BrandGetBrandPreviewResponse = BrandGetBrandPreviewResponses[keyof BrandGetBrandPreviewResponses];
+
+export type BrandRequestBrandPreviewData = {
+    body?: never;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/v1/brand-profiles/{profile_id}/preview';
+};
+
+export type BrandRequestBrandPreviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type BrandRequestBrandPreviewError = BrandRequestBrandPreviewErrors[keyof BrandRequestBrandPreviewErrors];
+
+export type BrandRequestBrandPreviewResponses = {
+    /**
+     * Successful Response
+     */
+    202: BrandPreviewView;
+};
+
+export type BrandRequestBrandPreviewResponse = BrandRequestBrandPreviewResponses[keyof BrandRequestBrandPreviewResponses];
 
 export type BrandListBrandFontsData = {
     body?: never;

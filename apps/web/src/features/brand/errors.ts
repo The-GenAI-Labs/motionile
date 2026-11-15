@@ -27,7 +27,22 @@ export const brandErrorMessages: Readonly<Record<string, string>> = {
     "The safety check is unavailable right now, so nothing was saved. Try again in a few minutes.",
   voice_not_found: "That voice no longer exists. Choose another voice for the preview.",
   voice_not_available: "That voice is not ready yet. Choose another voice for the preview.",
+  brand_preview_unavailable:
+    "Turn on the logo intro or the end card and save, then render the preview.",
+  brand_preview_not_found: "No preview has been rendered for this profile yet.",
 };
+
+export const brandPreviewFailureMessages: Readonly<Record<string, string>> = {
+  timeout: "The preview took too long to render. Try again.",
+  invalid_composition:
+    "The preview could not be built from this profile. Check the intro and end card.",
+  unsupported_composition: "The logo or a font could not be loaded for the preview. Try again.",
+  network_violation: "The preview could not be rendered safely. Try again.",
+};
+
+export const brandPreviewFailureMessage = (code: string | null): string =>
+  (code === null ? undefined : brandPreviewFailureMessages[code]) ??
+  "The preview could not be rendered. Try again.";
 
 export const brandErrorMessage = (error: unknown): string => {
   const normalized = ApiError.from(error);

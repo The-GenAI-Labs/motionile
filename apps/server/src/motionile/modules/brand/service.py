@@ -84,7 +84,14 @@ from motionile.modules.brand.schemas import (
     PronunciationSyncView,
     SwatchView,
 )
-from motionile.modules.media import AssetKind, AssetService, AssetSpec, brand_logo_key, brand_profile_prefix
+from motionile.modules.media import (
+    AssetKind,
+    AssetService,
+    AssetSpec,
+    brand_logo_key,
+    brand_preview_prefix,
+    brand_profile_prefix,
+)
 from motionile.modules.safety import ImageUploadsUnavailableError
 
 logger = structlog.get_logger(__name__)
@@ -391,6 +398,7 @@ class BrandService:
             await store.delete(user_id, profile_id)
             if state is not None and state.dictionary_id is not None:
                 self._deps.enqueue_archive(session, state.dictionary_id)
+        await self._deps.storage.delete_prefix(brand_preview_prefix(user_id, profile_id))
 
     async def set_default(self, user_id: UUID, profile_id: UUID) -> BrandProfileView:
         async with self._deps.transaction() as session:

@@ -1,15 +1,39 @@
+from typing import Final
 from uuid import UUID
 
 import structlog
+from procrastinate.exceptions import AlreadyEnqueued
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.config import get_settings
 from motionile.core.resources import build_resources
 from motionile.core.tasks.registry import Queue, defer_after_commit, task
 from motionile.engine.audio.providers.base import ProviderError, ProviderNotFoundError
-from motionile.modules.brand.factory import build_syncer
+from motionile.modules.brand.factory import build_brand_service, build_preview_renderer, build_syncer
+
+RENDER_PREVIEW_TASK: Final = "brand.render_preview"
+PREVIEW_PRIORITY: Final = 5
 
 logger = structlog.get_logger(__name__)
+
+
+@task(name=RENDER_PREVIEW_TASK, queue=Queue.RENDER)
+async def render_preview(user_id: str, profile_id: str, preview_id: str) -> None:
+    resources = build_resources(get_settings(), application_name="motionile-brand-preview")
+    try:
+        brand = build_brand_service(resources, defer_sync, defer_archive)
+        await build_preview_renderer(resources, brand).render(UUID(user_id), UUID(profile_id), UUID(preview_id))
+    finally:
+        await resources.aclose()
+
+
+async def defer_preview(user_id: UUID, profile_id: UUID, preview_id: UUID) -> None:
+    try:
+        await render_preview.configure(
+            queueing_lock=f"brand.preview:{preview_id}", priority=PREVIEW_PRIORITY
+        ).defer_async(user_id=str(user_id), profile_id=str(profile_id), preview_id=str(preview_id))
+    except AlreadyEnqueued:
+        logger.info("brand.preview_already_queued", preview_id=str(preview_id))
 
 
 @task(name="brand.sync_pronunciations", queue=Queue.DEFAULT)

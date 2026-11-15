@@ -109,6 +109,7 @@ TAGS_BY_KEY: Mapping[str, tuple[str, ...]] = {
     "skills.summary": ("context", "reference_document"),
     "media.screen": ("context",),
     "media.query": ("context", "media_request", "narration"),
+    "media.rank": ("context", "media_request"),
     "safety.likeness": ("context", "media_request"),
 }
 MODEL_BY_KEY: Mapping[str, str] = {
@@ -128,6 +129,7 @@ MODEL_BY_KEY: Mapping[str, str] = {
     "skills.summary": "SkillSummaryOutput",
     "media.screen": "ScreenResult",
     "media.query": "MediaQueryPlan",
+    "media.rank": "StockRanking",
     "safety.likeness": "LikenessVerdict",
 }
 SOURCES = {source.key: source for source in load_prompt_sources()}

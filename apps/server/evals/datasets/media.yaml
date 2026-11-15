@@ -1,4 +1,4 @@
-version: 2026-11-06.1
+version: 2026-11-15.1
 cases:
   - id: gen-illustration-01
     videoType: educational-explainer
@@ -76,6 +76,17 @@ cases:
       aspects: ["16:9"]
       altText: A wet city street at night
     stock: [logo, clean]
+    expected: { outcome: stock }
+  - id: stock-rank-clean-01
+    videoType: educational-explainer
+    request:
+      id: lighthouse
+      role: photo
+      description: a lighthouse on a rocky coast at dusk
+      mood: calm
+      aspects: ["16:9", "9:16"]
+      altText: A lighthouse on a rocky coast at dusk
+    stock: [text, logo, face, clean]
     expected: { outcome: stock }
   - id: stock-promo-face-01
     videoType: promo-ad

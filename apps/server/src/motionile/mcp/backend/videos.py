@@ -89,6 +89,7 @@ def media_of(view: JobDetailView) -> VideoMedia | None:
                 role=item.role,
                 status=item.status,
                 source=item.source,
+                failure_code=item.failure_code,
             )
             for item in summary.items
         ],
@@ -117,18 +118,20 @@ class VideosAdapter:
         resources = self._resources
         codec = resources.cursor_codec
         async with resources.database.transaction() as session:
-            page = await generation_service_for(resources).list_jobs(
+            service = generation_service_for(resources)
+            page = await service.list_jobs(
                 session,
                 user_id,
                 JobFilter(JobStatus(status) if status is not None else None),
                 codec.decode(cursor) if cursor else None,
                 limit,
             )
+            titles = await service.storyboard_titles(session, user_id, [view.id for view in page.items])
         return VideoList(
             videos=[
                 VideoSummary(
                     id=str(view.id),
-                    title=title_of(view),
+                    title=title_of(view, titles.get(view.id)),
                     status=view.status.value,
                     stage=view.current_stage,
                     created_at=view.created_at.isoformat(),
@@ -233,6 +236,7 @@ class VideosAdapter:
             hold=hold_of(view),
             media=media_of(view),
             claims=len(view.claims),
+            claim_details=list(view.claims),
             validation=validation_of(view),
         )
 

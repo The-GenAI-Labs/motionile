@@ -41,6 +41,7 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
         "skills.summary": ("skill_summaries",),
         "media.screen": ("media", "safety"),
         "media.query": ("media",),
+        "media.rank": ("media", "safety"),
         "safety.likeness": ("safety", "media"),
     }
     assert {
@@ -82,6 +83,7 @@ def test_the_planning_prompts_also_need_the_reference_suites(key: str) -> None:
     [
         ("media.screen", ("media", "safety")),
         ("media.query", ("media",)),
+        ("media.rank", ("media", "safety")),
         ("safety.likeness", ("safety", "media")),
         ("captions.generate", ("captions", "brand")),
         ("article.generate", ("articles", "brand")),

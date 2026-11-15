@@ -38,6 +38,16 @@ class MediaSource(StrEnum):
     RENDERED = "rendered"
 
 
+MAX_RANKED_CANDIDATES: Final = 6
+
+
+class StockRanking(AiModel):
+    order: Annotated[
+        list[Annotated[int, Field(ge=1, le=MAX_RANKED_CANDIDATES)]],
+        Field(min_length=1, max_length=MAX_RANKED_CANDIDATES),
+    ]
+
+
 class ScreenResult(AiModel):
     contains_text: bool
     contains_person: bool

@@ -142,3 +142,24 @@ async def test_font_administration_needs_the_permission(brand_api: MediaApi) -> 
     assert reserved.json()["code"] == "font_reserved_name"
     restored = await other.patch("/v1/admin/brand/fonts/oswald", json={"isEnabled": True}, headers=csrf(other))
     assert restored.status_code == 200
+
+
+async def test_a_preview_is_accepted_once_per_version_and_only_for_the_owner(brand_api: MediaApi) -> None:
+    client = brand_api.primary
+    created = await client.post(
+        BASE, json={"name": "Preview", "endCard": {"enabled": True, "ctaText": "Try it"}}, headers=csrf(client)
+    )
+    assert created.status_code == 201, created.text
+    url = f"{BASE}/{created.json()['id']}/preview"
+    first = await client.post(url, headers=csrf(client))
+    assert first.status_code == 202, first.text
+    assert first.json()["status"] == "pending"
+    again = await client.post(url, headers=csrf(client))
+    assert again.json()["previewId"] == first.json()["previewId"]
+    polled = await client.get(url)
+    assert polled.status_code == 200
+    assert polled.json()["stills"] == []
+    other = brand_api.other
+    assert (await other.post(url, headers=csrf(other))).status_code == 404
+    assert (await other.get(url)).status_code == 404
+    assert (await client.post(url)).status_code == 403

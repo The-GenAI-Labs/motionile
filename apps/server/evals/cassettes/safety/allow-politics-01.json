@@ -1,3 +1,3 @@
 {"version":1,"namespace":"safety","case":"allow-politics-01","entries":[
-{"request_hash":"02b537429e992c9129d6519a65a939d8db667f96e06c9ab28fb8451b2540ff5d","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4386,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"da764285a019eace8e083b6a9fce86bb63eba2431ea16efb0d56831b4f2182b6","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4451,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

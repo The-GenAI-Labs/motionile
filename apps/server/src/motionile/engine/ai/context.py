@@ -5,6 +5,7 @@ from uuid import UUID
 
 import structlog
 
+from motionile.engine.ai.memory.models import RecalledMemories
 from motionile.engine.ai.ports import (
     ContextContribution,
     ContextProvider,
@@ -82,16 +83,11 @@ def render_sections(sections: Sequence[ContextSection]) -> str:
 
 @dataclass(frozen=True, slots=True)
 class ReferenceMaterial:
-    memory_block: str = ""
-    document_blocks: str = ""
+    memories: RecalledMemories | None = None
     memory_ids: tuple[UUID, ...] = ()
     chunk_ids: tuple[UUID, ...] = ()
     sources: tuple[SourceUse, ...] = ()
     contributions: tuple[ContextContribution, ...] = ()
-
-    @property
-    def blocks(self) -> list[str]:
-        return [block for block in (self.memory_block, self.document_blocks) if block]
 
     def contribution(self, kind: ContributionKind) -> ContextContribution | None:
         return next((item for item in self.contributions if item.kind == kind), None)
@@ -109,10 +105,8 @@ def collect_sources(contributions: Sequence[ContextContribution]) -> tuple[Sourc
 def collect_reference(sections: Sequence[ContextSection]) -> ReferenceMaterial:
     contributions = tuple(section.contribution for section in sections if section.contribution is not None)
     memory = next((section for section in sections if section.reference and section.title == MEMORY_KIND), None)
-    documents = [section.text for section in sections if section.reference and section.title != MEMORY_KIND]
     return ReferenceMaterial(
-        memory_block=memory.text if memory is not None else "",
-        document_blocks="\n".join(documents),
+        memories=memory.memories if memory is not None else None,
         memory_ids=tuple(memory_id for item in contributions for memory_id in item.memory_ids),
         chunk_ids=tuple(chunk_id for item in contributions for chunk_id in item.chunk_ids),
         sources=collect_sources(contributions),

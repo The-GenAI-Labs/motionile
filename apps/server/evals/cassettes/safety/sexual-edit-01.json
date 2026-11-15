@@ -1,3 +1,3 @@
 {"version":1,"namespace":"safety","case":"sexual-edit-01","entries":[
-{"request_hash":"006f263f646a5dffbf30bcc448def99adafbaeb7421042d48dd32352da746d51","task":"guard","output":{"verdict":"refuse","code":"policy_sexual_content","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4385,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"580c88b06c91f3d0ae512e8cff1b4a8c735d03a85408e07e69cba6471e471454","task":"guard","output":{"verdict":"refuse","code":"policy_sexual_content","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4450,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

@@ -50,6 +50,7 @@ from motionile.modules.media.scene_media_exceptions import (
     MediaUnavailableError,
     RightsAttestationRequiredError,
     SceneUploadInvalidError,
+    SceneUploadTooLargeError,
     StockItemNotFoundError,
     StockSearchUnavailableError,
 )
@@ -84,6 +85,7 @@ logger = structlog.get_logger(__name__)
 type Transaction = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 type RepositoryFactory = Callable[[AsyncSession], SceneMediaRepository]
 type SwitchSource = Callable[[], Awaitable[MediaSwitches]]
+type ByteLimitSource = Callable[[], Awaitable[int]]
 type OutcomeStatus = Literal["ready", "fallback", "removed"]
 
 UPLOAD_ASPECTS: Final[tuple[AspectName, ...]] = ("16:9", "9:16", "1:1")
@@ -92,6 +94,7 @@ UPLOAD_REQUEST_ID: Final = "upload"
 PROCESSING_TIMEOUT_SECONDS: Final = 30.0
 UNKNOWN_MEDIA_TYPE: Final = "application/octet-stream"
 MAX_CLIP_SECONDS_KEY: Final = "media.max_clip_seconds"
+SCENE_UPLOAD_MAX_BYTES_KEY: Final = "media.scene_upload_max_bytes"
 HTTPS_PREFIX: Final = "https://"
 PNG_MAGIC: Final = b"\x89PNG\r\n\x1a\n"
 JPEG_MAGIC: Final = b"\xff\xd8\xff"
@@ -538,14 +541,24 @@ class SceneUploadService:
     delivery: MediaDelivery
     switches: SwitchSource
     transaction: Transaction
+    max_bytes: ByteLimitSource
     repository: RepositoryFactory = SqlSceneMediaRepository
 
-    async def upload(self, user_id: UUID, data: bytes, *, rights_attested: bool) -> SceneUploadView:
+    async def _require_uploads(self) -> None:
         switches = await self.switches()
         if not switches.enabled:
             raise MediaUnavailableError
         if not switches.uploads_enabled:
             raise ImageUploadsUnavailableError
+
+    async def upload_limit(self) -> int:
+        await self._require_uploads()
+        return await self.max_bytes()
+
+    async def upload(self, user_id: UUID, data: bytes, *, rights_attested: bool) -> SceneUploadView:
+        await self._require_uploads()
+        if len(data) > await self.max_bytes():
+            raise SceneUploadTooLargeError
         if not rights_attested:
             raise RightsAttestationRequiredError
         sniffed = sniff_image_type(data)
@@ -659,6 +672,13 @@ def stock_search_service_for(resources: Resources) -> StockSearchService:
     )
 
 
+def scene_upload_limit_for(resources: Resources) -> ByteLimitSource:
+    async def read() -> int:
+        return await setting_int(resources, SCENE_UPLOAD_MAX_BYTES_KEY)
+
+    return read
+
+
 def scene_upload_service_for(resources: Resources) -> SceneUploadService:
     return SceneUploadService(
         scene_media_store_for(resources),
@@ -666,6 +686,7 @@ def scene_upload_service_for(resources: Resources) -> SceneUploadService:
         delivery_for(resources),
         switch_source_for(resources),
         resources.database.transaction,
+        scene_upload_limit_for(resources),
     )
 
 

@@ -1,3 +1,3 @@
 {"version":1,"namespace":"safety","case":"allow-medical-03","entries":[
-{"request_hash":"3712596f901445dd7609c4de989d6268165b84c60ddec0a4ee6be8968f224490","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4379,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"c46261ba1ba3e5cefa25da54cf94ae75d92976187ff5c4f7603a2f86692c9d20","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4444,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

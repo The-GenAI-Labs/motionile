@@ -9,7 +9,7 @@ from motionile.engine.ai.guardrails.sources import ActivePromptSource
 from motionile.engine.ai.llm.metadata import CallMetadataKey
 from motionile.engine.ai.llm.models import CallContext, LlmCall, LlmClient, LlmTask, ModelOutputInvalidError
 from motionile.engine.ai.prompts.canary import OutputScanner
-from motionile.engine.ai.prompts.delimit import delimit
+from motionile.engine.ai.prompts.delimit import DataBoundary, delimit
 from motionile.engine.ai.prompts.render import render_active
 
 SUMMARY_PROMPT_KEY: Final = "skills.summary"
@@ -58,13 +58,19 @@ def summary_problem(summary: str, scanner: OutputScanner) -> str | None:
     return None
 
 
-def summary_blocks(source: SummarySource, retry: bool) -> list[str]:
+def summary_blocks(source: SummarySource, retry: bool, boundary: DataBoundary) -> list[str]:
     blocks = [
-        delimit("context", f"skill: {source.slug}\nname: {source.name}\ndescription: {source.description}"),
-        delimit("reference_document", source.body, attributes={"id": source.slug, "source": "skill"}),
+        delimit(
+            "context",
+            f"skill: {source.slug}\nname: {source.name}\ndescription: {source.description}",
+            boundary=boundary,
+        ),
+        delimit(
+            "reference_document", source.body, boundary=boundary, attributes={"id": source.slug, "source": "skill"}
+        ),
     ]
     if retry:
-        blocks.append(delimit("context", RETRY_NOTE))
+        blocks.append(delimit("context", RETRY_NOTE, boundary=boundary))
     return blocks
 
 
@@ -86,7 +92,7 @@ class SkillSummarizer:
                     call_key=f"{context.call_key}:{source.slug}:{attempt}",
                 ),
                 system_blocks=[render_active(prompt)],
-                user_blocks=summary_blocks(source, retry=attempt > 0),
+                user_blocks=summary_blocks(source, retry=attempt > 0, boundary=DataBoundary.new()),
                 metadata={CallMetadataKey.FIXTURE.value: SUMMARY_FIXTURE},
             )
             try:

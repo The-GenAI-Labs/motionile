@@ -140,6 +140,7 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
     RateLimitPolicy("moderation.write", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("support.write", (RateLimitRule(120, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("consents.write", (RateLimitRule(10, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("users.avatar", (RateLimitRule(10, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("brand.write", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("brand.logo", (RateLimitRule(10, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("brand.preview", (RateLimitRule(30, HOUR, RateLimitScope.USER),)),

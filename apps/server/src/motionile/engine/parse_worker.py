@@ -14,11 +14,15 @@ from motionile.engine.ai.rag.extract import extract_document
 from motionile.engine.ai.rag.sandboxed import (
     HEADER_LENGTH,
     MAX_HEADER_BYTES,
+    WORKER_REQUEST,
+    ArchiveReply,
+    ArchiveRequest,
     ParseReply,
     ParseRequest,
     WireDocument,
     WireFailure,
 )
+from motionile.engine.skill_archive import read_archive
 
 EXIT_OK: Final = 0
 EXIT_BAD_REQUEST: Final = 2
@@ -103,13 +107,29 @@ def read_exactly(stream: BinaryIO, size: int) -> bytes:
     return data
 
 
-def read_request(stream: BinaryIO) -> tuple[ParseRequest, bytes]:
+def input_limit(request: ParseRequest | ArchiveRequest) -> int:
+    if isinstance(request, ArchiveRequest):
+        return request.limits.max_archive_bytes
+    return request.limits.max_bytes
+
+
+def read_request(stream: BinaryIO) -> tuple[ParseRequest | ArchiveRequest, bytes]:
     (header_length,) = HEADER_LENGTH.unpack(read_exactly(stream, HEADER_LENGTH.size))
     if not 1 <= header_length <= MAX_HEADER_BYTES:
         raise ValueError("invalid parse request header")
-    request = ParseRequest.model_validate_json(read_exactly(stream, header_length))
-    data = stream.read(request.limits.max_bytes + 1)
+    request = WORKER_REQUEST.validate_json(read_exactly(stream, header_length))
+    data = stream.read(input_limit(request) + 1)
     return request, data
+
+
+def inspect_archive(request: ArchiveRequest, data: bytes) -> ArchiveReply:
+    return ArchiveReply.of(read_archive(data, request.limits.archive_limits()))
+
+
+def handle(request: ParseRequest | ArchiveRequest, data: bytes) -> ParseReply | ArchiveReply:
+    if isinstance(request, ArchiveRequest):
+        return inspect_archive(request, data)
+    return extract(request, data)
 
 
 def extract(request: ParseRequest, data: bytes) -> ParseReply:
@@ -147,7 +167,7 @@ def serve(
     except (ValueError, ValidationError):
         return EXIT_BAD_REQUEST
     try:
-        reply = extract(request, data)
+        reply = handle(request, data)
     except MemoryError:
         return EXIT_OUT_OF_MEMORY
     except Exception:

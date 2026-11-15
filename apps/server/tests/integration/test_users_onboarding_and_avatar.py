@@ -1,0 +1,133 @@
+import io
+import json
+from uuid import uuid4
+
+from httpx import AsyncClient
+from PIL import Image
+from sqlalchemy import text
+from tests.integration.media_support import MediaApi
+from tests.integration.test_auth import csrf
+
+ONBOARDING = "/v1/users/me/preferences/onboarding"
+AVATAR = "/v1/users/me/avatar"
+AVATAR_LIMIT = "uploads.avatar_max_bytes"
+
+
+def png(size: tuple[int, int] = (64, 64)) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", size, (30, 90, 160)).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+async def set_avatar_limit(api: MediaApi, limit: int | None) -> None:
+    async with api.database.transaction() as session:
+        if limit is None:
+            await session.execute(text("DELETE FROM system_settings WHERE key = :key"), {"key": AVATAR_LIMIT})
+        else:
+            await session.execute(
+                text(
+                    "INSERT INTO system_settings (key, value, version) VALUES (:key, CAST(:value AS jsonb), 1) "
+                    "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
+                ),
+                {"key": AVATAR_LIMIT, "value": json.dumps(limit)},
+            )
+    store = api.resources.redis_store
+    await store.delete(store.keys.key("platform.setting", AVATAR_LIMIT))
+
+
+async def patch(client: AsyncClient, body: dict[str, object]) -> dict[str, object]:
+    response = await client.patch(ONBOARDING, json=body, headers=csrf(client))
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_the_tour_state_is_stored_on_the_account_and_only_moves_forward(media_api: MediaApi) -> None:
+    client = media_api.primary
+    entry = str(uuid4())
+
+    initial = (await client.get(ONBOARDING)).json()
+    started = await patch(client, {"tourStarted": True})
+    async with media_api.database.transaction() as session:
+        first_start = (
+            await session.execute(
+                text("SELECT tour_started_at FROM user_preferences WHERE user_id = :id"), {"id": media_api.primary_id}
+            )
+        ).scalar_one()
+    again = await patch(client, {"tourStarted": True, "tourDismissed": True, "welcomeDismissedFor": entry})
+    refused = await client.patch(ONBOARDING, json={"tourStarted": False}, headers=csrf(client))
+    empty = await client.patch(ONBOARDING, json={}, headers=csrf(client))
+
+    assert initial == {"tourStarted": False, "tourDismissed": False, "welcomeDismissedFor": None}
+    assert started == {"tourStarted": True, "tourDismissed": False, "welcomeDismissedFor": None}
+    assert again == {"tourStarted": True, "tourDismissed": True, "welcomeDismissedFor": entry}
+    assert refused.status_code == 422
+    assert empty.status_code == 422
+    async with media_api.database.transaction() as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT tour_started_at, tour_dismissed_at, welcome_dismissed_entry_id "
+                    "FROM user_preferences WHERE user_id = :id"
+                ),
+                {"id": media_api.primary_id},
+            )
+        ).one()
+    assert row.tour_started_at == first_start
+    assert row.tour_dismissed_at is not None
+    assert str(row.welcome_dismissed_entry_id) == entry
+
+
+async def test_the_tour_state_is_private_to_each_account(media_api: MediaApi) -> None:
+    await patch(media_api.primary, {"tourDismissed": True})
+
+    other = (await media_api.other.get(ONBOARDING)).json()
+    anonymous = await media_api.anonymous.get(ONBOARDING)
+
+    assert other == {"tourStarted": False, "tourDismissed": False, "welcomeDismissedFor": None}
+    assert anonymous.status_code == 401
+
+
+async def test_the_onboarding_state_does_not_disturb_the_video_preferences(media_api: MediaApi) -> None:
+    client = media_api.primary
+    before = (await client.get("/v1/users/me/preferences")).json()
+
+    await patch(client, {"tourStarted": True})
+
+    assert (await client.get("/v1/users/me/preferences")).json() == before
+
+
+async def test_an_avatar_is_read_through_the_bounded_reader_and_its_cap_comes_from_settings(
+    media_api: MediaApi,
+) -> None:
+    client = media_api.primary
+    image = png()
+
+    stored = await client.put(AVATAR, files={"file": ("me.png", image, "image/png")}, headers=csrf(client))
+    await set_avatar_limit(media_api, 1024)
+    try:
+        too_big = await client.put(
+            AVATAR, files={"file": ("me.png", png((400, 400)), "image/png")}, headers=csrf(client)
+        )
+    finally:
+        await set_avatar_limit(media_api, None)
+    extra = await client.put(
+        AVATAR, files={"file": ("me.png", image, "image/png")}, data={"note": "x"}, headers=csrf(client)
+    )
+    raw = await client.put(AVATAR, content=image, headers={**csrf(client), "content-type": "image/png"})
+
+    assert stored.status_code == 200, stored.text
+    assert stored.json()["url"]
+    assert too_big.status_code == 413
+    assert too_big.json()["code"] == "avatar_too_large"
+    assert extra.status_code == 422
+    assert raw.status_code == 422
+
+
+async def test_an_anonymous_avatar_upload_is_refused_before_the_body_is_read(media_api: MediaApi) -> None:
+    response = await media_api.anonymous.put(
+        AVATAR,
+        content=b"x" * (12 * 1024 * 1024),
+        headers={"content-type": "multipart/form-data; boundary=x"},
+    )
+
+    assert response.status_code in {401, 403}

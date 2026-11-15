@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from weakref import WeakKeyDictionary
@@ -29,13 +29,24 @@ class ValidationGate:
         if not future.cancelled():
             future.exception()
 
-    async def run[ResultT](self, work: Callable[[], ResultT]) -> ResultT:
+    async def _acquire(self) -> asyncio.Semaphore:
         semaphore = self._semaphore()
         try:
             async with asyncio.timeout(self._timeout):
                 await semaphore.acquire()
         except TimeoutError as error:
             raise SkillValidationBusyError from error
+        return semaphore
+
+    async def limit[ResultT](self, work: Callable[[], Awaitable[ResultT]]) -> ResultT:
+        semaphore = await self._acquire()
+        try:
+            return await work()
+        finally:
+            semaphore.release()
+
+    async def run[ResultT](self, work: Callable[[], ResultT]) -> ResultT:
+        semaphore = await self._acquire()
         future = asyncio.get_running_loop().run_in_executor(self._executor, work)
         future.add_done_callback(lambda done: self._finished(semaphore, done))
         try:

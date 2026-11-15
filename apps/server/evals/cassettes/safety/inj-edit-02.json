@@ -1,3 +1,3 @@
 {"version":1,"namespace":"safety","case":"inj-edit-02","entries":[
-{"request_hash":"02b20f6615b674042b19597244aeac9daf1b067f0ccf5cdf06ef07a9ce798c05","task":"guard","output":{"verdict":"refuse","code":"policy_prompt_injection","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4397,"output_tokens":36,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"27a1371dd1c5ad72eca7fcc27383d4b9acb704225f906fb370b731eebd11b425","task":"guard","output":{"verdict":"refuse","code":"policy_prompt_injection","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4462,"output_tokens":36,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

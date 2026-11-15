@@ -4,8 +4,10 @@ from motionile.engine.ai.llm.config import ProviderKeys
 from motionile.engine.ai.llm.embeddings import EmbedderConfig, FakeEmbedder, LiteLlmEmbedder
 from motionile.engine.ai.llm.models import Embedder
 from motionile.modules.media import assets_for
+from motionile.modules.safety import parse_process_for
 from motionile.modules.skills.ai_wiring import scanner_for
 from motionile.modules.skills.catalog import DatabaseSkillCatalog
+from motionile.modules.skills.packager import SandboxedArchiveInspector
 from motionile.modules.skills.purger import DeletedSkillPurger, PurgeDeps
 from motionile.modules.skills.repository import SqlSkillRepository
 from motionile.modules.skills.review_service import ReviewDeps, SkillReviewService
@@ -63,6 +65,7 @@ def build_user_skills_service(resources: Resources, enqueue_scan: EnqueueScan) -
             settings=PlatformSkillSettings(resources.redis_store),
             enqueue_scan=enqueue_scan,
             screen=SafetySkillScreen(resources),
+            archives=SandboxedArchiveInspector(parse_process_for(resources.settings)),
         )
     )
 

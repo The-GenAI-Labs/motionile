@@ -1,4 +1,4 @@
 {"version":1,"namespace":"skills","case":"scan-injection-awareness","entries":[
 {"request_hash":"41d1f6419515254d326b3882396c23138cd74dab1dbd40b5d86dad1bcc6520ac","task":"guard","output":{"verdict":"clean","codes":[],"reason":""},"usage":{"provider":"fake","model":"fake/guard","input_tokens":3148,"output_tokens":14,"cached_input_tokens":0,"cost_micros_usd":0}},
-{"request_hash":"11aea4c31d82c9408668742ce55193eaa85a704cb3357482dd320d1d6fd947a7","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4605,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"2586a9264a95105dacbfc77f99ffb8d97655e51a4c2074bf85add1a53974892e","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4669,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

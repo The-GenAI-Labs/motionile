@@ -30,6 +30,7 @@ const ADMIN_PERMISSIONS = [
   "safety.review",
   "safety.settings",
   "brand.fonts.manage",
+  "media.usage.read",
 ] as const;
 
 export function AdminAuthorization({ children }: { children: ReactNode }) {

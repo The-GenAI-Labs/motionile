@@ -3,7 +3,7 @@ from typing import Final
 
 from motionile.engine.ai.memory.models import RecalledMemories, RecalledMemory
 from motionile.engine.ai.ports import ContextContribution, ContextSection, JobSnapshot
-from motionile.engine.ai.references.blocks import memory_block, reference_query, topic_title
+from motionile.engine.ai.references.blocks import reference_query, topic_title
 from motionile.engine.ai.references.ports import MemoryRecall
 
 MEMORY_SECTION_TITLE: Final = "memory"
@@ -50,5 +50,5 @@ class MemoryContextProvider:
             kind="memory", count=len(memories.items), tokens=memories.total_tokens, memory_ids=memories.ids
         )
         return ContextSection(
-            title=MEMORY_SECTION_TITLE, text=memory_block(memories), reference=True, contribution=contribution
+            title=MEMORY_SECTION_TITLE, text="", reference=True, contribution=contribution, memories=memories
         )

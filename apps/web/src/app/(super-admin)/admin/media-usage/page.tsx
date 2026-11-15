@@ -13,7 +13,7 @@ export const metadata = buildMetadata({
 });
 
 export default async function AdminMediaUsagePage() {
-  await requirePermissions(["jobs.read_all"]);
+  await requirePermissions(["media.usage.read"]);
   return (
     <div className="space-y-8">
       <PageHeader

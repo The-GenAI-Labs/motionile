@@ -338,6 +338,13 @@ def media_definitions() -> tuple[SettingDefinition, ...]:
             True,
         ),
         SettingDefinition(
+            "media.scene_upload_max_bytes",
+            {"type": "integer", "minimum": 1048576, "maximum": 20971520},
+            10485760,
+            "Largest scene image in bytes a user may upload",
+            True,
+        ),
+        SettingDefinition(
             "media.max_requests_per_job",
             {"type": "integer", "minimum": 0, "maximum": 24},
             8,

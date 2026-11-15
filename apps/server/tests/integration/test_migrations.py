@@ -145,7 +145,7 @@ APPLICATION_TABLES = (
     | RUNTIME_ASSET_TABLES
     | MFA_TABLES
 )
-HEAD_REVISION = "0013"
+HEAD_REVISION = "0015"
 
 
 @pytest.fixture
@@ -1069,3 +1069,62 @@ def test_recovery_codes_must_be_argon2id_hashes_and_cascade_with_the_user(migrat
         transaction.rollback()
 
     assert remaining == 0
+
+
+ONBOARDING_COLUMNS = {"tour_started_at", "tour_dismissed_at", "welcome_dismissed_entry_id"}
+MEDIA_USAGE_GRANTS = text(
+    "SELECT roles.key FROM role_permissions JOIN roles ON roles.id = role_permissions.role_id "
+    "JOIN permissions ON permissions.id = role_permissions.permission_id "
+    "WHERE permissions.key = 'media.usage.read' ORDER BY roles.key"
+)
+MEDIA_USAGE_PERMISSION_COUNT = text("SELECT count(*) FROM permissions WHERE key = 'media.usage.read'")
+
+
+def media_usage_roles(engine: Engine) -> list[str]:
+    with engine.connect() as connection:
+        return list(connection.execute(MEDIA_USAGE_GRANTS).scalars())
+
+
+def test_the_preferences_and_uploads_revision_downgrades_cleanly_and_reapplies(
+    scratch_database_url: str, engine: Engine
+) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+    assert table_columns(engine, "user_preferences") >= ONBOARDING_COLUMNS
+    assert media_usage_roles(engine) == ["admin"]
+
+    command.downgrade(config, "0013")
+
+    assert current_revision(engine) == "0013"
+    assert not table_columns(engine, "user_preferences") & ONBOARDING_COLUMNS
+    assert media_usage_roles(engine) == []
+    with engine.connect() as connection:
+        assert connection.execute(MEDIA_USAGE_PERMISSION_COUNT).scalar_one() == 0
+
+    command.upgrade(config, "head")
+
+    assert current_revision(engine) == HEAD_REVISION
+    assert table_columns(engine, "user_preferences") >= ONBOARDING_COLUMNS
+    assert schema_drift(engine) == []
+
+
+def test_every_role_that_could_read_jobs_receives_the_media_usage_permission(
+    scratch_database_url: str, engine: Engine
+) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "0013")
+    with engine.begin() as connection:
+        role_id = connection.execute(
+            text("INSERT INTO roles (id, key, name) VALUES (gen_random_uuid(), 'analyst', 'Analyst') RETURNING id")
+        ).scalar_one()
+        connection.execute(
+            text(
+                "INSERT INTO role_permissions (role_id, permission_id) "
+                "SELECT :role_id, id FROM permissions WHERE key = 'jobs.read_all'"
+            ),
+            {"role_id": role_id},
+        )
+
+    command.upgrade(config, "head")
+
+    assert media_usage_roles(engine) == ["admin", "analyst"]

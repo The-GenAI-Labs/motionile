@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from uuid import uuid4
 
 import pytest
@@ -13,9 +14,16 @@ from motionile.engine.ai.guardrails.policy import PolicyCode
 from motionile.engine.ai.llm.metadata import CallMetadataKey
 from motionile.engine.ai.llm.models import CallContext, LlmCall, LlmTask
 from motionile.engine.ai.llm.outputs import SkillSelection
-from motionile.engine.ai.prompts.delimit import delimit
+from motionile.engine.ai.prompts.delimit import DataBoundary, delimit
 from motionile.engine.ai.scenes.models import SceneModule
 from motionile.engine.ai.storyboard import Storyboard, StoryboardExpectation, StoryboardLimits, validate_storyboard
+
+BOUNDARY = DataBoundary("Ev5_q2-Ja9WsX4nBt7yKu3")
+
+
+def bounded(tag: str, text: str, attributes: Mapping[str, str] | None = None) -> str:
+    return delimit(tag, text, boundary=BOUNDARY, attributes=attributes)
+
 
 DATASETS = load_datasets()
 LIMITS = StoryboardLimits()
@@ -108,7 +116,7 @@ async def test_the_scripted_router_picks_the_listed_candidates_and_the_requested
             "- devops | DevOps | cost 10 tokens | similarity 0.40 | x",
         ]
     )
-    call = LlmCall(LlmTask.ROUTE, context("context"), ["rules"], [delimit("context", listing)])
+    call = LlmCall(LlmTask.ROUTE, context("context"), ["rules"], [bounded("context", listing)])
 
     selection = (await llm.generate(call, SkillSelection)).output
 
@@ -118,7 +126,7 @@ async def test_the_scripted_router_picks_the_listed_candidates_and_the_requested
 
 
 def scene_call(task: LlmTask, position: int) -> LlmCall:
-    block = delimit("context", f"sceneId: scene-{position + 1}\nposition: {position}\nsceneCount: 6")
+    block = bounded("context", f"sceneId: scene-{position + 1}\nposition: {position}\nsceneCount: 6")
     metadata = {CallMetadataKey.SCENE_ID.value: f"scene-{position + 1}"}
     return LlmCall(task, context("scenes"), ["rules"], [block], metadata)
 

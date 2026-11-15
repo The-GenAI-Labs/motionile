@@ -2,7 +2,7 @@ from datetime import timedelta
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Path, Request, UploadFile, status
+from fastapi import APIRouter, Depends, Path, Request, status
 
 from motionile.core.dependencies import CursorCodecDep, ResourcesDep
 from motionile.core.errors import ConflictError, NotFoundError, RateLimitedError, UnauthorizedError, problem_responses
@@ -21,6 +21,7 @@ from motionile.modules.auth import (
     session_families,
 )
 from motionile.modules.notifications import Notification, enqueue_notification
+from motionile.modules.users.avatar_upload import AVATAR_UPLOAD_OPENAPI, read_avatar_upload
 from motionile.modules.users.consents import ConsentOrigin, consent_service_for
 from motionile.modules.users.schemas import (
     AccountDeletionConfirmRequest,
@@ -36,6 +37,8 @@ from motionile.modules.users.schemas import (
     ContactChallengeResponse,
     ContactVerifyRequest,
     ExportResponse,
+    OnboardingResponse,
+    OnboardingUpdateRequest,
     UserContactResponse,
     UserPreferencesResponse,
     UserPreferencesUpdateRequest,
@@ -82,15 +85,21 @@ async def update_profile(
         )
 
 
-@users_router.put("/avatar", response_model=AvatarResponse, status_code=200, summary="Upload the current user's avatar")
-async def upload_avatar(
-    request: Request, resources: ResourcesDep, principal: CurrentPrincipalDep, file: Annotated[UploadFile, File()]
-) -> AvatarResponse:
-    source = await file.read(10 * 1024 * 1024 + 1)
+@users_router.put(
+    "/avatar",
+    response_model=AvatarResponse,
+    status_code=200,
+    summary="Upload the current user's avatar",
+    dependencies=[Depends(rate_limit("users.avatar"))],
+    openapi_extra=AVATAR_UPLOAD_OPENAPI,
+)
+async def upload_avatar(request: Request, resources: ResourcesDep, principal: CurrentPrincipalDep) -> AvatarResponse:
+    current_id = user_id(principal)
     async with resources.database.transaction() as session:
-        return await UsersService(session, resources, context_from_request(request)).set_avatar(
-            user_id(principal), source
-        )
+        limit = await UsersService(session, resources).avatar_limit(current_id)
+    source = await read_avatar_upload(request, limit)
+    async with resources.database.transaction() as session:
+        return await UsersService(session, resources, context_from_request(request)).set_avatar(current_id, source)
 
 
 @users_router.delete(
@@ -173,6 +182,30 @@ async def update_preferences(
         return await UsersService(session, resources, context_from_request(request)).update_preferences(
             user_id(principal), body
         )
+
+
+@users_router.get(
+    "/preferences/onboarding",
+    response_model=OnboardingResponse,
+    status_code=200,
+    summary="Get the guided first video and welcome banner state",
+)
+async def get_onboarding(resources: ResourcesDep, principal: CurrentPrincipalDep) -> OnboardingResponse:
+    async with resources.database.transaction() as session:
+        return await UsersService(session, resources).onboarding(user_id(principal))
+
+
+@users_router.patch(
+    "/preferences/onboarding",
+    response_model=OnboardingResponse,
+    status_code=200,
+    summary="Record that the guided first video started or was dismissed, or that the welcome banner was dismissed",
+)
+async def update_onboarding(
+    body: OnboardingUpdateRequest, resources: ResourcesDep, principal: CurrentPrincipalDep
+) -> OnboardingResponse:
+    async with resources.database.transaction() as session:
+        return await UsersService(session, resources).update_onboarding(user_id(principal), body)
 
 
 @users_router.get(

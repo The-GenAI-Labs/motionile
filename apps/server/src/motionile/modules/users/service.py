@@ -27,6 +27,8 @@ from motionile.modules.users.repository import UsersRepository
 from motionile.modules.users.schemas import (
     AvatarResponse,
     ContactChallengeResponse,
+    OnboardingResponse,
+    OnboardingUpdateRequest,
     ProfileNotice,
     UserContactResponse,
     UserPreferencesResponse,
@@ -42,7 +44,18 @@ if TYPE_CHECKING:
 
 OPTIONAL_PREFERENCES = frozenset({"memory_enabled", "web_search_default"})
 REVOKED_FAMILY_TTL = timedelta(minutes=20)
+AVATAR_MAX_BYTES_KEY = "uploads.avatar_max_bytes"
 PREFERENCE_DEFAULTS: dict[str, bool | str] = {"memory_enabled": True, "web_search_default": "auto"}
+
+
+def onboarding_of(row: UserPreference | None) -> OnboardingResponse:
+    if row is None:
+        return OnboardingResponse(tour_started=False, tour_dismissed=False, welcome_dismissed_for=None)
+    return OnboardingResponse(
+        tour_started=row.tour_started_at is not None,
+        tour_dismissed=row.tour_dismissed_at is not None,
+        welcome_dismissed_for=row.welcome_dismissed_entry_id,
+    )
 
 
 @dataclass(frozen=True)
@@ -195,6 +208,17 @@ class UsersService:
         await self._audit("users.profile.updated", user_id)
         return await self.profile(user_id)
 
+    async def _avatar_max_bytes(self) -> int:
+        resources = self.require_resources()
+        configured = await PlatformService(self.session, resources.redis_store).setting_value(AVATAR_MAX_BYTES_KEY)
+        if isinstance(configured, bool) or not isinstance(configured, int):
+            raise RuntimeError("avatar limit must be an integer")
+        return configured
+
+    async def avatar_limit(self, user_id: UUID) -> int:
+        await self.get(user_id)
+        return await self._avatar_max_bytes()
+
     async def set_avatar(self, user_id: UUID, source: bytes) -> AvatarResponse:
         resources = self.require_resources()
         await content_screening.screen_upload(
@@ -202,12 +226,7 @@ class UsersService:
             UploadToScreen(SubjectType.AVATAR, user_id, source, sniff_media_type(source), is_image=True),
         )
         user = await self.get(user_id, lock=True)
-        configured = await PlatformService(self.session, resources.redis_store).setting_value(
-            "uploads.avatar_max_bytes"
-        )
-        if not isinstance(configured, int):
-            raise RuntimeError("avatar limit must be an integer")
-        encoded = await process_avatar(source, configured)
+        encoded = await process_avatar(source, await self._avatar_max_bytes())
         key = f"avatars/{user.id}/{new_id()}.webp"
 
         async def chunks() -> AsyncIterable[bytes]:
@@ -380,6 +399,33 @@ class UsersService:
         await self.session.flush()
         await self._audit("users.preferences.updated", user_id)
         return UserPreferencesResponse.model_validate(row)
+
+    async def onboarding(self, user_id: UUID) -> OnboardingResponse:
+        await self.get(user_id)
+        return onboarding_of(await self.repository.preference(user_id))
+
+    async def update_onboarding(self, user_id: UUID, body: OnboardingUpdateRequest) -> OnboardingResponse:
+        resources = self.require_resources()
+        await self.get(user_id, lock=True)
+        row = await self.repository.preference(user_id)
+        if row is None:
+            row = UserPreference(
+                user_id=user_id,
+                tour_started_at=None,
+                tour_dismissed_at=None,
+                welcome_dismissed_entry_id=None,
+                **PREFERENCE_DEFAULTS,
+            )
+            self.session.add(row)
+        now = resources.clock.now()
+        if body.tour_started and row.tour_started_at is None:
+            row.tour_started_at = now
+        if body.tour_dismissed and row.tour_dismissed_at is None:
+            row.tour_dismissed_at = now
+        if body.welcome_dismissed_for is not None:
+            row.welcome_dismissed_entry_id = body.welcome_dismissed_for
+        await self.session.flush()
+        return onboarding_of(row)
 
     async def request_deletion(self, user_id: UUID) -> ContactChallengeResponse:
         resources = self.require_resources()

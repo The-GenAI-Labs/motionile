@@ -3,7 +3,8 @@ import io
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from motionile.core.errors import PayloadTooLargeError, ValidationAppError
+from motionile.core.errors import ValidationAppError
+from motionile.modules.users.exceptions import AvatarTooLargeError
 
 AVATAR_SIZE = (256, 256)
 ALLOWED_FORMATS = frozenset({"JPEG", "PNG", "WEBP"})
@@ -50,7 +51,7 @@ def require_complete_container(source: bytes, image_format: str) -> None:
 
 def process_avatar_sync(source: bytes, max_bytes: int) -> bytes:
     if len(source) > max_bytes:
-        raise PayloadTooLargeError(code="avatar_too_large")
+        raise AvatarTooLargeError
     try:
         with Image.open(io.BytesIO(source)) as image:
             if image.format not in ALLOWED_FORMATS:

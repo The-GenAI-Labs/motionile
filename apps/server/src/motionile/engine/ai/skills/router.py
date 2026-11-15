@@ -15,6 +15,7 @@ from motionile.engine.ai.llm.models import (
     ModelOutputInvalidError,
 )
 from motionile.engine.ai.llm.outputs import SkillSelection
+from motionile.engine.ai.memory.models import RecalledMemories
 from motionile.engine.ai.ports import (
     JobSnapshot,
     LoadedSkill,
@@ -24,7 +25,8 @@ from motionile.engine.ai.ports import (
     SkillLayer,
     SkillSummary,
 )
-from motionile.engine.ai.prompts import delimit, render_active
+from motionile.engine.ai.prompts import DataBoundary, delimit, render_active
+from motionile.engine.ai.references.blocks import memory_block
 from motionile.engine.ai.skills.errors import FormatUnavailableError, NoStyleSkillError, PinnedSkillUnavailableError
 from motionile.engine.ai.skills.ports import PinnedSkill, PinnedSkills, UserSkillCatalog
 from motionile.engine.ai.skills.selection import (
@@ -89,12 +91,17 @@ class RouteRun:
     plan: PinPlan
     style: SkillSummary
     token_budget: int
-    reference_blocks: Sequence[str]
+    memories: RecalledMemories | None
     format_summary: SkillSummary | None = None
 
     @property
     def fixed_tokens(self) -> int:
         return self.style.token_count + (self.format_summary.token_count if self.format_summary is not None else 0)
+
+    def memory_blocks(self, boundary: DataBoundary) -> list[str]:
+        if self.memories is None or not self.memories.items:
+            return []
+        return [memory_block(self.memories, boundary)]
 
 
 def embedding_text(job: JobSnapshot) -> str:
@@ -113,7 +120,7 @@ def system_line(summary: SkillSummary, hinted: frozenset[str]) -> str:
     )
 
 
-def user_candidate_block(summary: SkillSummary) -> str:
+def user_candidate_block(summary: SkillSummary, boundary: DataBoundary) -> str:
     similarity = f"{summary.similarity:.2f}" if summary.similarity is not None else "n/a"
     text = "\n".join(
         [
@@ -123,7 +130,7 @@ def user_candidate_block(summary: SkillSummary) -> str:
             f"description: {truncated(summary.description, MAX_DESCRIPTION_LENGTH)}",
         ]
     )
-    return delimit("user_skill", text, attributes={"name": summary.slug})
+    return delimit("user_skill", text, boundary=boundary, attributes={"name": summary.slug})
 
 
 def system_candidates(pool: CandidatePool, layer: SkillLayer) -> list[SkillSummary]:
@@ -216,7 +223,7 @@ class LibrarySkillRouter:
         context: CallContext,
         *,
         token_budget: int,
-        reference_blocks: Sequence[str] = (),
+        memories: RecalledMemories | None = None,
     ) -> SelectedSkills:
         requested_style = job.options.style
         pinned = await self._resolve_pins(job)
@@ -224,7 +231,7 @@ class LibrarySkillRouter:
         routing = await self._routing_pool(job, context, plan)
         style = plan.style.summary if plan.style is not None else self._requested_style(routing, requested_style)
         chosen_format = self._requested_format(job, routing, plan)
-        run = RouteRun(job, context, routing, plan, style, token_budget, reference_blocks, chosen_format)
+        run = RouteRun(job, context, routing, plan, style, token_budget, memories, chosen_format)
         ensure_pins_fit(plan, run.fixed_tokens, token_budget)
         picks = with_format(await self._picks(run), chosen_format, pinned=plan.format_pin is not None)
         return await self._assemble(run, picks)
@@ -316,16 +323,19 @@ class LibrarySkillRouter:
         pool = run.routing.pool.without(run.plan.slugs)
         prompt = await self._prompts.active(ROUTER_PROMPT_KEY)
         offered = replace(run.routing, pool=pool)
+        boundary = DataBoundary.new()
         user_blocks = [
-            delimit("context", context_text(job, offered, run.token_budget, run.plan, run.fixed_tokens)),
-            *run.reference_blocks,
+            delimit(
+                "context", context_text(job, offered, run.token_budget, run.plan, run.fixed_tokens), boundary=boundary
+            ),
+            *run.memory_blocks(boundary),
             *(
-                user_candidate_block(summary)
+                user_candidate_block(summary, boundary)
                 for layer in (SkillLayer.VISUAL, SkillLayer.DOMAIN)
                 for summary in pool.by_layer[layer]
                 if summary.is_user
             ),
-            delimit("user_query", job.query),
+            delimit("user_query", job.query, boundary=boundary),
         ]
         call = LlmCall(
             task=LlmTask.ROUTE, context=run.context, system_blocks=[render_active(prompt)], user_blocks=user_blocks

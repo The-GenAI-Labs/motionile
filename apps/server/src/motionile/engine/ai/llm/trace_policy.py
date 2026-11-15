@@ -39,7 +39,9 @@ def block_summary(block: UserBlock) -> str:
         for item in ATTRIBUTE.finditer(head["attributes"])
         if item["name"] in SAFE_ATTRIBUTES
     )
-    length = max(len(block) - len(head.group()) - len(f"\n</{tag}>"), 0)
+    tail = re.search(rf'\n</{re.escape(tag)}(?: [a-z_]+="[^"]*")?>\Z', block)
+    closing = len(tail.group()) if tail is not None else 0
+    length = max(len(block) - len(head.group()) - closing, 0)
     return f"<{tag}{attributes}>[{length} characters withheld]</{tag}>"
 
 

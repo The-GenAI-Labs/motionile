@@ -8,7 +8,9 @@ x-render-worker-required-environment: &render-worker-required-environment
   DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:?set DATABASE_DIRECT_URL}
   DATABASE_STATEMENT_CACHE_SIZE: ${DATABASE_STATEMENT_CACHE_SIZE:?set DATABASE_STATEMENT_CACHE_SIZE}
   DATABASE_CA_CERT_PATH: ${DATABASE_CA_CERT_PATH:-}
-  REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
+  REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0}
+  REDIS_AUTH_TOKEN: ${REDIS_AUTH_TOKEN:-}
+  REDIS_REQUIRE_TLS: ${REDIS_REQUIRE_TLS:-false}
   ENCRYPTION_KEYS: ${ENCRYPTION_KEYS:?set ENCRYPTION_KEYS}
   STORAGE_BUCKET: ${STORAGE_BUCKET:?set STORAGE_BUCKET}
   STORAGE_REGION: ${STORAGE_REGION:?set STORAGE_REGION}
@@ -81,8 +83,11 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
       API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN}
       MCP_DOMAIN: ${MCP_DOMAIN:?set MCP_DOMAIN}
+    ports:
+      - "8080:8080"
+      - "8081:8081"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./${PROXY_CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro
       - /srv/motionile/data/caddy/data:/data
       - /srv/motionile/data/caddy/config:/config
     logging: *logging

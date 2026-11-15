@@ -274,7 +274,7 @@ The design is in [`auth.md`](auth.md#multi-factor-authentication) and [ADR 0081]
 
 ## Phase 20 — Scale-out infrastructure
 
-**Status:** planned.
+**Status:** complete in code. Applying to staging and production is an owner step ([`runbooks/scale-out.md`](runbooks/scale-out.md)); every component is behind an `environment` flag that defaults to `false`. Validated with `tofu fmt`, `tofu validate` for both environments, tflint, the Trivy configuration scan, mock-provider plans with every flag on and the `tofu test` suite of `modules/network`; never applied. The security review fixes (2026-11-15) added the S3 gateway endpoint policy, Resolver query logging with `render_on_ecs`, `deploy/scripts/copy-redis-state.sh` and the signing key replacement at the Redis cut-over, the AUTH token requirement with `REDIS_REQUIRE_TLS`, the dedicated load balancer log bucket, `ELBSecurityPolicy-TLS13-1-2-Res-2021-06` and the validation of `edge_rate_limit_exempt_cidrs`. The ADR is [0082](adr/0082-render-egress-allowlist-and-task-role.md).
 
 **Scope:** OpenTofu for `worker-render` on ECS with an Auto Scaling capacity provider that scales on the `QueueDepth` metric and a task role that cannot sign or read other secrets; an Application Load Balancer with AWS WAF and an IP rate limit in front of the API and MCP hosts; ElastiCache for Redis with TLS in transit and the application's TLS client settings (V12.3.1, residual risk 11); VPC endpoints for S3, KMS, SSM, ECR and CloudWatch, plus the render egress allowlist (residual risks 2 and 5, V13.2.4, ADR 0074). Runbooks cover the apply order and the cut-over.
 
@@ -283,6 +283,8 @@ The design is in [`auth.md`](auth.md#multi-factor-authentication) and [ADR 0081]
 - `tofu fmt`, `tofu validate`, tflint and the Trivy configuration scan pass for both environments, and the modules are wired through the shared `environment` module only.
 - The application connects to Redis over TLS in tests, the render worker runs with its own role, and the runbooks describe the apply and rollback.
 - `pnpm verify` passes. Applying to staging is an owner step after the staging stack exists.
+
+Annotations: `render_on_ecs` (module `render-cluster`), `edge_load_balancer` (modules `edge` and `waf`), `managed_redis` and `redis_cut_over` (module `cache`, `REDIS_REQUIRE_TLS`, optional `REDIS_CA_CERT_PATH`) and `private_endpoints` (module `network`) are wired through `modules/environment` only. The brief's "TSA host" is an address list (`render_tsa_egress_cidrs`) because security groups cannot filter by name; `redis_cut_over` was added so creating the cache, switching processes and deleting it are separate applies. Owner decisions: the provider and TSA address ranges, `render_min_tasks` (1, or 0 with a cold start), `edge_rate_limit_exempt_cidrs`, the Redis engine (Valkey by default) and node size, and when to apply each flag.
 
 ## Next
 
@@ -297,6 +299,9 @@ Documented follow-ups that are not scheduled in a phase, because each waits on a
 
 - **Retention jobs not yet due:** the `audit_log` and `usage_records` archive with partitioning (first rows due in 2028), the billing archive after 8 years (2035) and `voice_consents` 3 years after the voice is deleted (2029) ([`db/retention.md`](db/retention.md)).
 - **Licences:** the owner decides on Redis 8 licensing (Valkey is the alternative) and publishes a third-party notices page ([`security/licenses.md`](security/licenses.md)).
+- **Security state in Postgres** (residual risk 28): move account limits (`users.limit`) to a Postgres table and add a database check of session-family revocation to `principal_user`, so Redis becomes a cache that can be lost without lifting a limit or reviving a revoked session. It needs a migration, so it waits for a phase after the ones that hold the next migration numbers (Phases 14 and 16). Until then the cut-over copy and the signing key replacement of [`runbooks/scale-out.md`](runbooks/scale-out.md#2-managed-redis) cover the planned move to ElastiCache.
+- **Domain-based render egress** (residual risks 26 and 27): Route 53 Resolver DNS Firewall on the VPC with an allowlist of the names the render path resolves (provider, TSA, AWS endpoints, database), built from the Resolver query logs of a staging week, and AWS Network Firewall with TLS SNI rules for the render subnets so a shared CDN address reaches only the provider's host names. Both have a fixed hourly cost per environment and go behind their own `environment` flag ([ADR 0082](adr/0082-render-egress-allowlist-and-task-role.md)).
+- **Least-privilege render worker** (residual risk 30): give the render worker its own Postgres role with access to the render, job, voice, music, brand and runtime asset tables it reads and the render tables it writes, and drop `ENCRYPTION_KEYS` from its task definition and Compose environment. No render-queue task encrypts or decrypts today; the key ring is required only because `Settings.deployment_problems()` asks every role for `ENCRYPTION_KEYS`, so the change makes the key ring optional for `APP_ROLE=render_worker`.
 
 ### Safety, brand and scene media
 
@@ -326,4 +331,4 @@ From [`security/asvs.md`](security/asvs.md) and the residual risks of [`security
 - **Media signing** (V11.2.3): presigned S3 URLs or CloudFront's newer signing options if AWS adds them.
 - **SNS signatures** (V11.4.1; residual risk 14): refuse SNS signature version 1 once staging shows version 2 on confirmations. The certificate is trusted through the HTTPS fetch from the regional SNS host without chain validation, as recorded in [ADR 0055](adr/0055-email-suppression-through-ses-notifications.md).
 
-Accepted residual risks that need no work unless circumstances change: prompt injection steering an assistant to spend or publish (bounded by `maxCredits`, daily limits and confirmations), consent phishing with look-alike clients (warnings, the verified list and admin blocks), a Chromium zero-day in the render sandbox (current images, no secrets in the render worker), up to 60 seconds of MCP access after a suspension, and the global LLM spend cap being off until the owner sets it at launch.
+Accepted residual risks that need no work unless circumstances change: prompt injection steering an assistant to spend or publish (bounded by `maxCredits`, daily limits and confirmations), consent phishing with look-alike clients (warnings, the verified list and admin blocks), a Chromium zero-day in the render sandbox (current images and no secrets in Chromium's environment; the render worker's own secrets are the least-privilege item above), up to 60 seconds of MCP access after a suspension, and the global LLM spend cap being off until the owner sets it at launch.

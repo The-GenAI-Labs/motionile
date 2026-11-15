@@ -2,14 +2,15 @@ import type { Metadata } from "next";
 
 import { siteConfig } from "@/config/site";
 import { AudienceGrid } from "@/features/marketing/components/audience-grid";
-import { ChannelMarquee } from "@/features/marketing/components/channel-marquee";
-import { FeatureReel } from "@/features/marketing/components/feature-reel";
+import { ChannelBoard } from "@/features/marketing/components/channel-board";
+import { FeatureTracks } from "@/features/marketing/components/feature-tracks";
 import { FinalCta } from "@/features/marketing/components/final-cta";
 import { GalleryTeaser } from "@/features/marketing/components/gallery-teaser";
 import { HowItWorks } from "@/features/marketing/components/how-it-works";
 import { LandingHero } from "@/features/marketing/components/landing-hero";
+import { PageScrubber } from "@/features/marketing/components/page-scrubber";
 import { TopicShowcase } from "@/features/marketing/components/topic-showcase";
-import { displaySerif } from "@/lib/fonts/display";
+import { posterDisplay } from "@/lib/fonts/poster";
 import {
   buildOrganizationJsonLd,
   buildSoftwareApplicationJsonLd,
@@ -25,18 +26,19 @@ export const metadata: Metadata = buildMetadata({
 
 export default function HomePage() {
   return (
-    <div className={displaySerif.variable}>
+    <div className={`chapter-scope ${posterDisplay.variable}`}>
       <JsonLd
         data={[buildOrganizationJsonLd(), buildWebSiteJsonLd(), buildSoftwareApplicationJsonLd()]}
       />
       <LandingHero />
-      <ChannelMarquee title="Publish to every channel your audience uses" serifAccent />
-      <FeatureReel />
+      <ChannelBoard title="Publish to every channel your audience uses" className="chapter-2" />
+      <FeatureTracks />
       <HowItWorks />
       <GalleryTeaser />
       <AudienceGrid />
       <TopicShowcase />
       <FinalCta />
+      <PageScrubber />
     </div>
   );
 }

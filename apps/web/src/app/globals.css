@@ -63,12 +63,18 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-@custom-variant pinned {
-  @media (min-width: 64rem) and (min-height: 46rem) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
+@custom-variant scrubbing {
+  @media (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) and (timeline-scope: none) {
       @slot;
     }
   }
+}
+
+@property --mo-timecode {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
 }
 
 @layer base {
@@ -116,15 +122,6 @@
   }
 }
 
-@keyframes mo-tilt-in {
-  from {
-    transform: perspective(1400px) rotateX(22deg) scale(0.9);
-  }
-  to {
-    transform: perspective(1400px) rotateX(0deg) scale(1);
-  }
-}
-
 @keyframes mo-grow-x {
   from {
     transform: scaleX(0);
@@ -134,15 +131,81 @@
   }
 }
 
-@keyframes mo-pin-x {
+@keyframes mo-timecode {
   to {
-    transform: translateX(min(0px, calc(100cqw - 100%)));
+    --mo-timecode: 46;
   }
 }
 
-@keyframes mo-marquee {
+@keyframes mo-recut {
+  0%,
+  28% {
+    clip-path: inset(21.875% 0 round 0.75rem);
+  }
+  33.3%,
+  61% {
+    clip-path: inset(0 21.875% round 0.75rem);
+  }
+  66.6%,
+  94% {
+    clip-path: inset(0 round 0.75rem);
+  }
+  100% {
+    clip-path: inset(21.875% 0 round 0.75rem);
+  }
+}
+
+@keyframes mo-recut-label {
+  0%,
+  28% {
+    opacity: 1;
+  }
+  33.3%,
+  100% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes mo-queue {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  10%,
+  55% {
+    opacity: 1;
+  }
+}
+
+@keyframes mo-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
   to {
-    transform: translateX(-50%);
+    clip-path: inset(0);
+  }
+}
+
+@keyframes mo-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mo-scrubber {
+  0% {
+    opacity: 0;
+    visibility: hidden;
+  }
+  2.5%,
+  96% {
+    opacity: 1;
+    visibility: visible;
+  }
+  98.5%,
+  100% {
+    opacity: 0;
+    visibility: hidden;
   }
 }
 
@@ -210,7 +273,12 @@
 @utility panel-cobalt {
   background-color: var(--cobalt-deep);
   background-image:
-    radial-gradient(58% 78% at 94% 108%, var(--brand-strong) 0%, var(--brand) 22%, transparent 60%),
+    radial-gradient(
+      58% 78% at var(--leak-at, 94% 108%),
+      var(--brand-strong) 0%,
+      var(--brand) 22%,
+      transparent 60%
+    ),
     radial-gradient(
       85% 105% at 2% -14%,
       var(--cobalt-bright) 0%,
@@ -252,6 +320,26 @@
   }
 }
 
+@utility type-poster {
+  font-family:
+    var(--font-archivo, Impact), Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  font-stretch: 62%;
+  font-weight: 800;
+  line-height: 0.88;
+  text-transform: uppercase;
+}
+
+@utility type-wide {
+  font-family: var(--font-archivo, var(--font-geist-sans)), var(--font-geist-sans), sans-serif;
+  font-stretch: 125%;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+@utility recut-clip {
+  clip-path: inset(21.875% 0 round 0.75rem);
+}
+
 @utility bg-crosshatch {
   background-color: var(--ink);
   background-image:
@@ -281,10 +369,6 @@
 
 @layer components {
   @media (prefers-reduced-motion: no-preference) {
-    .marquee-track {
-      animation: mo-marquee 40s linear infinite;
-    }
-
     .playhead {
       animation: mo-playhead 8s linear infinite;
     }
@@ -303,6 +387,22 @@
 
     .auth-typing {
       animation: mo-typing 9s steps(46, end) 1.2s infinite both;
+    }
+
+    .recut-clip {
+      animation: mo-recut 9s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    }
+
+    .recut-label {
+      animation: mo-recut-label 9s linear var(--recut-delay, 0s) infinite;
+    }
+
+    .queue-tick {
+      animation: mo-queue 6s ease-in-out var(--queue-delay, 0s) infinite;
+    }
+
+    .leader-sweep {
+      animation: mo-sweep 2.4s linear infinite;
     }
 
     .auth-caret {
@@ -328,48 +428,108 @@
         animation-range: cover 0% cover 100%;
       }
 
-      .scroll-tilt {
-        transform-origin: 50% 0%;
-        animation: mo-tilt-in linear both;
-        animation-timeline: scroll(root);
-        animation-range: 0 32rem;
+      .scroll-grow-x {
+        transform-origin: 0% 50%;
+        animation: mo-grow-x linear both;
+        animation-timeline: view();
+        animation-range: entry 30% cover 60%;
+      }
+
+      .scroll-wipe {
+        animation: mo-wipe cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation-timeline: view();
+        animation-range: entry 25% cover 38%;
+      }
+
+      .scrub-playhead {
+        animation: mo-playhead linear both;
+        animation-timeline: view();
+        animation-range: cover 22% cover 78%;
       }
     }
   }
 
-  @media (min-width: 64rem) and (min-height: 46rem) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      .pin-scroll {
-        height: calc(100dvh + var(--pin-length, 170vh));
-        view-timeline-name: --mo-pin;
+  @media (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) and (timeline-scope: none) {
+      html:has(.page-scrubber) {
+        scroll-padding-bottom: 5rem;
+      }
+
+      .chapter-scope {
+        timeline-scope:
+          --mo-chapter-1, --mo-chapter-2, --mo-chapter-3, --mo-chapter-4, --mo-chapter-5,
+          --mo-chapter-6, --mo-chapter-7, --mo-chapter-8;
+      }
+
+      .chapter-1,
+      .chapter-2,
+      .chapter-3,
+      .chapter-4,
+      .chapter-5,
+      .chapter-6,
+      .chapter-7 {
         view-timeline-axis: block;
+        view-timeline-inset: 0% 99%;
       }
 
-      .pin-stage {
-        position: sticky;
-        top: 0;
-        display: flex;
-        height: 100dvh;
-        flex-direction: column;
-        justify-content: center;
-        overflow: clip;
-        container-type: inline-size;
+      .chapter-8 {
+        view-timeline-axis: block;
+        view-timeline-inset: 99% 0%;
       }
 
-      .pin-track {
-        width: max-content;
-        overflow: visible;
-        scroll-snap-type: none;
-        animation: mo-pin-x linear both;
-        animation-timeline: --mo-pin;
-        animation-range: contain 0% contain 100%;
+      .chapter-1 {
+        view-timeline-name: --mo-chapter-1;
       }
 
-      .pin-progress {
+      .chapter-2 {
+        view-timeline-name: --mo-chapter-2;
+      }
+
+      .chapter-3 {
+        view-timeline-name: --mo-chapter-3;
+      }
+
+      .chapter-4 {
+        view-timeline-name: --mo-chapter-4;
+      }
+
+      .chapter-5 {
+        view-timeline-name: --mo-chapter-5;
+      }
+
+      .chapter-6 {
+        view-timeline-name: --mo-chapter-6;
+      }
+
+      .chapter-7 {
+        view-timeline-name: --mo-chapter-7;
+      }
+
+      .chapter-8 {
+        view-timeline-name: --mo-chapter-8;
+      }
+
+      .chapter-fill {
+        transform: scaleX(0);
         transform-origin: 0% 50%;
         animation: mo-grow-x linear both;
-        animation-timeline: --mo-pin;
-        animation-range: contain 0% contain 100%;
+        animation-timeline: var(--chapter-timeline);
+        animation-range: cover 0% cover 100%;
+      }
+
+      .page-scrubber {
+        animation: mo-scrubber linear both;
+        animation-timeline: scroll(root);
+      }
+
+      .page-timecode {
+        counter-reset: seconds var(--mo-timecode);
+        animation: mo-timecode linear both;
+        animation-timeline: scroll(root);
+      }
+
+      .page-timecode::after {
+        content: "0:" counter(seconds, decimal-leading-zero);
       }
     }
   }

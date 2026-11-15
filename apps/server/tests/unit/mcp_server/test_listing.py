@@ -2,6 +2,7 @@ import re
 
 import pytest
 from mcp.shared.exceptions import MCPError
+from structlog.testing import capture_logs
 from tests.fakes.mcp import principal
 from tests.unit.mcp_server.support import LEGACY, MODERN, connected, new_world
 
@@ -34,9 +35,15 @@ async def test_the_listing_only_contains_tools_the_grant_allows(mode: str) -> No
 
 
 async def test_a_hidden_tool_cannot_be_called() -> None:
-    async with connected(new_world(), principal(CATALOG_READ)) as client:
-        with pytest.raises(MCPError, match="Unknown tool"):
-            await client.call_tool("delete_video", {"videoId": "0199eb00-0000-7000-8000-0000000000c1"})
+    with capture_logs() as logs:
+        async with connected(new_world(), principal(CATALOG_READ)) as client:
+            with pytest.raises(MCPError, match="Unknown tool"):
+                await client.call_tool("delete_video", {"videoId": "0199eb00-0000-7000-8000-0000000000c1"})
+
+    [denial] = [entry for entry in logs if entry["event"] == "authz.denied"]
+    assert denial["reason"] == "insufficient_scope"
+    assert denial["route"] == "mcp tools/call delete_video"
+    assert denial["missing_scopes"] == ["videos:manage"]
 
 
 async def test_the_modern_listing_is_cached_privately() -> None:

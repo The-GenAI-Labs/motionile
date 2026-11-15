@@ -62,6 +62,7 @@ OTP_TEMPLATES: dict[OtpPurpose, TemplateName] = {
     "set_password": "set_password",
     "add_contact": "contact_verification",
     "delete_account": "account_deletion",
+    "reauthenticate": "reauthenticate",
 }
 LOCKOUT_WINDOW = timedelta(hours=1)
 LOCKOUT_DURATION = timedelta(minutes=15)
@@ -126,7 +127,9 @@ class AuthService:
         self.resources = runtime.resources
         self.context = context
 
-    async def audit(self, session: AsyncSession, action: str, user_id: UUID | None = None) -> None:
+    async def audit(
+        self, session: AsyncSession, action: str, user_id: UUID | None = None, metadata: dict[str, Any] | None = None
+    ) -> None:
         await record(
             session,
             AuditEvent(
@@ -135,6 +138,7 @@ class AuthService:
                 actor_user_id=user_id,
                 target_type="user" if user_id else None,
                 target_id=str(user_id) if user_id else None,
+                metadata=metadata or {},
             ),
             self.context,
         )
@@ -297,6 +301,7 @@ class AuthService:
             mfa_verified_at=mfa_verified_at,
         )
         await repository.insert_session(row)
+        await self.runtime.recent_authentications.record(family_id, "sign_in")
         await UsersService(session).mark_login(user.id, now)
         if not any(item.device_label == label for item in known):
             await self.notice(session, user.id, "new_sign_in")
@@ -431,6 +436,7 @@ class AuthService:
     async def revoke_family(self, session: AsyncSession, user_id: UUID, family_id: UUID, reason: str) -> None:
         await AuthRepository(session).revoke(user_id, family_id, reason, self.resources.clock.now())
         await self.runtime.tokens.revoke(family_id)
+        await self.runtime.recent_authentications.forget(family_id)
         self.resources.events.publish_after_commit(
             session, SessionFamilyRevoked(user_id=user_id, family_id=family_id, reason=reason)
         )
@@ -546,15 +552,21 @@ class AuthService:
                 next_cursor=next_cursor,
             )
 
+    async def require_recent_authentication(self, principal: Principal) -> None:
+        await self.runtime.recent_authentications.require(principal)
+
     async def logout(self, principal: Principal, *, everywhere: bool = False, family_id: UUID | None = None) -> None:
         async with self.resources.database.transaction() as session:
             user = await self.principal_user(session, principal)
             if everywhere:
+                await self.require_recent_authentication(principal)
                 await self.revoke_all(session, user.id, "logout_all")
             else:
                 target = family_id or principal.session_id
                 if target is None or await AuthRepository(session).family(user.id, target) is None:
                     raise NotFoundError
+                if target != principal.session_id:
+                    await self.require_recent_authentication(principal)
                 await self.revoke_family(session, user.id, target, "logout")
 
     async def password_changed(

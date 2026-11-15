@@ -69,6 +69,11 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
     ),
     RateLimitPolicy("auth.mfa.manage", (RateLimitRule(20, HOUR, RateLimitScope.USER),), fail_closed=True),
     RateLimitPolicy(
+        "auth.reauthenticate",
+        (RateLimitRule(5, 15 * MINUTE, RateLimitScope.USER), RateLimitRule(20, DAY, RateLimitScope.USER)),
+        fail_closed=True,
+    ),
+    RateLimitPolicy(
         "api.default",
         (
             RateLimitRule(120, MINUTE, RateLimitScope.USER),

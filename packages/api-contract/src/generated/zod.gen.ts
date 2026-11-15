@@ -3171,6 +3171,42 @@ export const zReasonView = z.object({
 });
 
 /**
+ * ReauthenticateRequest
+ */
+export const zReauthenticateRequest = z.object({
+    code: z.string().regex(/^[0-9]{6}$/).nullish(),
+    method: z.enum([
+        'password',
+        'totp',
+        'otp'
+    ]),
+    password: z.null().optional()
+});
+
+/**
+ * ReauthenticationResponse
+ */
+export const zReauthenticationResponse = z.object({
+    authenticatedAt: z.iso.datetime(),
+    expiresAt: z.iso.datetime()
+});
+
+/**
+ * ReauthenticationStatusResponse
+ */
+export const zReauthenticationStatusResponse = z.object({
+    authenticatedAt: z.iso.datetime().nullable(),
+    expiresAt: z.iso.datetime().nullable(),
+    maxAgeSeconds: z.int(),
+    methods: z.array(z.enum([
+        'password',
+        'totp',
+        'otp'
+    ])),
+    otpDestination: z.string().nullable()
+});
+
+/**
  * RecentCommentView
  */
 export const zRecentCommentView = z.object({
@@ -7001,6 +7037,19 @@ export const zProblemDetailsWritable = z.object({
 });
 
 /**
+ * ReauthenticateRequest
+ */
+export const zReauthenticateRequestWritable = z.object({
+    code: z.string().regex(/^[0-9]{6}$/).nullish(),
+    method: z.enum([
+        'password',
+        'totp',
+        'otp'
+    ]),
+    password: z.string().min(1).max(128).nullish()
+});
+
+/**
  * RegisterRequest
  */
 export const zRegisterRequestWritable = z.object({
@@ -8637,6 +8686,23 @@ export const zAuthSetPasswordResponse = z.void();
  * Successful Response
  */
 export const zAuthRequestPasswordResponse = zChallengeResponse;
+
+/**
+ * Successful Response
+ */
+export const zAuthReauthenticationStatusResponse = zReauthenticationStatusResponse;
+
+export const zAuthReauthenticateBody = zReauthenticateRequestWritable;
+
+/**
+ * Successful Response
+ */
+export const zAuthReauthenticateResponse = zReauthenticationResponse;
+
+/**
+ * Successful Response
+ */
+export const zAuthRequestReauthenticationCodeResponse = zChallengeResponse;
 
 /**
  * Successful Response

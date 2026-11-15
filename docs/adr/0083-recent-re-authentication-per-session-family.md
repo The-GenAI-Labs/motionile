@@ -1,0 +1,30 @@
+# 83. Recent re-authentication per session family
+
+- Status: Accepted
+- Date: 2026-11-15
+- Refines: [ADR 0081](0081-totp-multi-factor-authentication.md), [ADR 0015](0015-otp-password-reset.md)
+
+## Context
+
+A session cookie proves that someone signed in once, up to 60 days ago. Until now that was enough to add, promote or remove a contact, link or unlink a sign-in provider, sign every device out and manage the second factor. Whoever holds a stolen single-factor session could therefore enrol their own authenticator, receive the recovery codes and lock the owner out (ADR 0081 accepted risk, threat model residual risk 25), or replace the contact that receives reset codes (residual risk 6). ASVS 5.0 V7.5.1 and V7.5.2 ask for a fresh authentication before such changes and before terminating sessions.
+
+The proof has to be per session family, survive refresh-token rotation (the family keeps its ID), expire after 10 minutes, disappear when the family is revoked, and be checked in the service layer of both `auth` and `users`, which cannot import `auth` at module load. Two places can hold it:
+
+- **A column on the session row.** A family is a chain of rows; every rotation inserts a successor, so the value would be copied on each refresh like `mfa_verified_at`, and every check would read the current leaf. It needs migration `0014`, a write to the leaf on each confirmation, and an expiry comparison on read. It survives a Redis restart.
+- **A Redis key per family** (`auth.reauthenticated:<familyId>`), written with a 10-minute TTL. No migration, no copy on rotation (the key is the family ID), the TTL removes it, and revocation deletes it. Redis already holds the revocation deny keys, MFA tickets and OTP challenges that decide the same requests, so the check adds no new dependency; a Redis outage already fails every `auth.*` policy closed, and a lost key only asks the user to confirm again.
+
+## Decision
+
+- **Store.** `core/security/reauthentication.py` (`RecentAuthentications`) keeps one Redis key per session family with the time and the kind of proof (`sign_in`, `password`, `totp` or `otp`), set with a TTL of `REAUTHENTICATION_MAX_AGE` (10 minutes). A read also compares the stored time with the clock, so frozen-clock tests and a stale key never extend the window. No database column and no migration. The key holds no secret. Revoking a family (`AuthService.revoke_family`) deletes it.
+- **What counts.** Issuing a session (`AuthService.issue_session`, so every password, OTP, contact-verification, OAuth and MFA sign-in) records `sign_in`, because the user has just authenticated with every factor the account has. Refreshing does not. `POST /v1/auth/reauthentication` records `password` (argon2id check of the exact typed value), `totp` (the authenticator code, accepted once per step, counted toward the ten-per-hour MFA failure budget under the user row lock, so re-authentication cannot be used to guess codes) or `otp` (a six-digit code with purpose `reauthenticate`, sent by `POST /v1/auth/reauthentication/code` to the primary verified contact, email first, through the existing OTP challenge, verification ticket cookie and send limits). The proof is accepted only for the signed-in user's own family; a ticket issued to another user is `invalid_challenge`.
+- **What needs it.** `RecentAuthentications.require` raises `403 reauthentication_required` (`maxAgeSeconds: 600`) in the service layer of: contact changes (`POST /v1/users/me/contacts`, `PUT /v1/users/me/contacts/{id}/primary`, `DELETE /v1/users/me/contacts/{id}`); adding and removing a sign-in method (OAuth link start, both `GET` and `POST /v1/auth/oauth/{provider}/start` with `intent=link`, and `DELETE /v1/auth/oauth/{provider}`); `POST /v1/auth/logout-all` and `DELETE /v1/auth/sessions/{id}` for a family other than the current one; and the four MFA management routes (`POST /v1/auth/mfa/totp/setup`, `/totp/confirm`, `/disable`, `/recovery-codes`). The check runs right after the signed-in user is loaded and before the action's own checks (revoking one session first confirms that the family is the caller's, `404` otherwise). Signing out of the current session, the admin MFA reset and the admin sign-out stay as they are. Changing a password already needs the current password, and setting the first password already needs a code to the primary contact, so neither adds a check.
+- **Rate limits.** `POST /v1/auth/reauthentication` uses the new `auth.reauthenticate` policy (5 per 15 minutes and 20 per day per user, fail closed). The code request uses `auth.otp.send`. `GET /v1/auth/reauthentication` (`api.default`) lists the methods the user has (`password` with a credential, `totp` with a confirmed factor, `otp` with a primary verified contact), the masked destination and the current proof's expiry.
+- **Web.** The API client answers a `reauthentication_required` problem by opening one shared dialog (`ReauthenticationHost`, mounted once in the providers, the dialog itself loaded with `next/dynamic`), and retries the original request once after a successful confirmation; cancelling rejects the request with the original problem.
+- **Audit.** `auth.reauthenticated` and `auth.reauthentication_failed` record the method only; passwords and codes never reach audits, logs or errors.
+
+## Consequences
+
+- A stolen session older than 10 minutes can no longer enrol or remove a factor, change a contact, add or remove a sign-in method or sign the owner out elsewhere without the password, an authenticator code or access to the primary contact. Residual risks 6 and 25 are closed; a session stolen within 10 minutes of its sign-in keeps the window, as with GitHub's sudo mode.
+- A user who confirms with an authenticator code and then turns MFA off or creates new recovery codes needs the next code, because each step is accepted once; the dialog says so and offers the password or a code first.
+- A Redis restart forgets every confirmation; users confirm again. No schema change, so the phase ships no migration.
+- Admin permissions still need the MFA claim (ADR 0081); re-authentication is independent of it and applies to admins too.

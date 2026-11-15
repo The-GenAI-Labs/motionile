@@ -31,6 +31,7 @@ TemplateName = (
         "login",
         "password_reset",
         "set_password",
+        "reauthenticate",
         "account_exists",
         "password_changed",
         "new_sign_in",

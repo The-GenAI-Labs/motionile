@@ -1,6 +1,6 @@
 # 81. TOTP multi-factor authentication
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR 0083](0083-recent-re-authentication-per-session-family.md)
 - Date: 2026-11-14
 - Refines: [ADR 0015](0015-otp-password-reset.md), [ADR 0016](0016-oauth-browser-binding.md)
 
@@ -29,4 +29,4 @@ Passkeys were considered. They are phishing-resistant but need WebAuthn ceremony
 - A stolen password or mailbox alone no longer yields a session for an enrolled user. TOTP remains phishable in real time; passkeys are the follow-up for that.
 - Each recovery attempt runs up to ten argon2id verifications; the `auth.mfa.verify` policy (5 per 5 minutes per ticket, 30 an hour per IP), the ticket attempt limit and the per-user failure budget bound the cost.
 - Recent re-authentication before turning MFA off is Phase 15; until then turning it off requires a current TOTP or recovery code, which is a stronger proof than a fresh password.
-- **Accepted risk until Phase 15:** enrolment trusts a single-factor session. Whoever holds a stolen session of a user without a factor can call setup and confirm, enrol their own authenticator, receive the recovery codes and revoke the user's other sessions, locking the owner out until a support reset. No new re-authentication mechanism is added here; Phase 15 makes MFA setup, confirm, disable and recovery-code regeneration require re-authentication within 10 minutes (`docs/roadmap.md`, threat model residual risk 25). Until then the `mfa_enabled` notice tells the owner, who recovers through the support reset of `docs/runbooks/auth.md`.
+- **Accepted risk until Phase 15 (closed by ADR 0083):** enrolment trusts a single-factor session. Whoever holds a stolen session of a user without a factor can call setup and confirm, enrol their own authenticator, receive the recovery codes and revoke the user's other sessions, locking the owner out until a support reset. No new re-authentication mechanism is added here; Phase 15 makes MFA setup, confirm, disable and recovery-code regeneration require re-authentication within 10 minutes (`docs/roadmap.md`, threat model residual risk 25). Until then the `mfa_enabled` notice tells the owner, who recovers through the support reset of `docs/runbooks/auth.md`.

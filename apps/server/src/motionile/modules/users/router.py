@@ -112,7 +112,7 @@ async def add_contact(
 ) -> ContactChallengeResponse:
     async with resources.database.transaction() as session:
         return await UsersService(session, resources, context_from_request(request)).request_contact(
-            user_id(principal), body.identifier
+            user_id(principal), body.identifier, family_id=principal.session_id
         )
 
 
@@ -139,7 +139,7 @@ async def set_primary_contact(
 ) -> UserContactResponse:
     async with resources.database.transaction() as session:
         return await UsersService(session, resources, context_from_request(request)).set_primary_contact(
-            user_id(principal), contact_id
+            user_id(principal), contact_id, family_id=principal.session_id
         )
 
 
@@ -151,7 +151,7 @@ async def remove_contact(
 ) -> None:
     async with resources.database.transaction() as session:
         await UsersService(session, resources, context_from_request(request)).remove_contact(
-            user_id(principal), contact_id
+            user_id(principal), contact_id, family_id=principal.session_id
         )
 
 

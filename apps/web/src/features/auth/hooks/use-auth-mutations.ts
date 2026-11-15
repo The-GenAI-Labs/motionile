@@ -7,7 +7,7 @@ import { authKeys } from "@/features/auth/query-keys";
 import type { AuthUser } from "@/features/auth/types/auth.types";
 import { broadcastAuth } from "@/lib/auth/broadcast";
 
-const useSignIn = () => {
+export const useSignIn = () => {
   const client = useQueryClient();
   return (user: AuthUser) => {
     client.clear();

@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ResetMfaDialog } from "@/features/admin/components/reset-mfa-dialog";
 import {
   useAdminUser,
   useAdminUserAction,
@@ -14,6 +15,7 @@ import {
 } from "@/features/admin/hooks/use-admin-users";
 import { useRoles } from "@/features/admin/hooks/use-roles";
 import { UserCredits } from "@/features/admin-billing/components/user-credits";
+import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 
 export function UserDetail({ userId }: { userId: string }) {
@@ -23,6 +25,7 @@ export function UserDetail({ userId }: { userId: string }) {
   const assign = useAssignRole(userId);
   const remove = useRemoveRole(userId);
   const { can } = usePermissions();
+  const currentUser = useCurrentUser();
   if (user.isPending || roles.isPending) return <p role="status">Loading user…</p>;
   if (user.isError || roles.isError)
     return (
@@ -85,6 +88,9 @@ export function UserDetail({ userId }: { userId: string }) {
           confirmLabel="Sign out user"
           onConfirm={() => action.mutateAsync("sign-out")}
         />
+        {can("users.manage") && currentUser.data !== undefined && currentUser.data.id !== userId ? (
+          <ResetMfaDialog userId={userId} />
+        ) : null}
       </div>
       <Tabs defaultValue="profile">
         <TabsList>

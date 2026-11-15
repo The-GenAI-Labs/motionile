@@ -42,6 +42,7 @@ export const config = {
     "/admin/:path*",
     "/confirm/:path*",
     "/login",
+    "/login/mfa",
     "/register",
     "/verify",
     "/forgot-password",

@@ -45,6 +45,7 @@ export const createBaseConfig = ({ tsconfigRootDir }) =>
       },
       rules: {
         "motionile/no-comments": "error",
+        "motionile/no-prototype-pollution": "error",
         "eslint-comments/no-use": ["error", { allow: ["eslint-disable-next-line"] }],
         "eslint-comments/no-unlimited-disable": "error",
         "simple-import-sort/imports": "error",

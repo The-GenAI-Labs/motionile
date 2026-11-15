@@ -31,12 +31,12 @@ let injectedDone: Job;
 let controlDone: Job;
 
 function eventCounts(detail: AdminJobDetail): Record<string, number> {
-  const counts: Record<string, number> = {};
+  const counts = new Map<string, number>();
   for (const event of detail.events) {
     if (NOISY_EVENTS.includes(event.type)) continue;
-    counts[event.type] = (counts[event.type] ?? 0) + 1;
+    counts.set(event.type, (counts.get(event.type) ?? 0) + 1);
   }
-  return counts;
+  return Object.fromEntries(counts);
 }
 
 async function detailOf(job: Job): Promise<AdminJobDetail> {

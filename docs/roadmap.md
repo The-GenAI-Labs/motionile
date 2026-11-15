@@ -200,27 +200,29 @@ Where each criterion is verified is listed in section 14 of [`context.md`](conte
 
 ## Phase 14 — Multi-factor authentication
 
-**Status:** planned.
+**Status:** complete in code. The server side is in this phase's pull request; the web settings page, the challenge step, the admin reset and the admin enrolment redirect are in the frontend pull request.
 
 **Scope:** optional TOTP for every user and mandatory TOTP for every user who holds an admin role (ASVS V6.3.3, residual risk 1). Enrolment shows a secret and an `otpauth://` URI, confirms it with a first code and issues ten single-use recovery codes hashed with argon2id. Sign-in with a password, OAuth or an OTP that belongs to an enrolled user ends in an MFA challenge before any session is issued, and a password reset never removes or bypasses the second factor. Admin roles cannot be used until the holder has enrolled. Users can regenerate recovery codes and turn MFA off (when no admin role requires it); admins with `users.manage` can reset a user's MFA with a reason, which is audited and notifies the user. The TOTP secret is encrypted with AES-GCM under `ENCRYPTION_KEYS`; codes are rate limited and a code is accepted at most once per time step.
 
 **Done when:**
 
-- A user enrols, signs out, and cannot get a session again without a TOTP or recovery code; a used recovery code and a replayed TOTP are refused.
-- A password reset, an OAuth sign-in and an OTP sign-in all stop at the MFA challenge for an enrolled user.
-- A user with an admin role and no MFA is refused on every admin route with `mfa_enrollment_required` and is sent to enrolment by the web app.
-- Secrets are encrypted at rest, recovery codes are stored only as argon2id hashes, and nothing about them reaches logs, errors or audits.
-- One reversible migration, the regenerated API contract, unit and integration tests, the web settings page and challenge step, and `pnpm verify` pass.
+- A user enrols, signs out, and cannot get a session again without a TOTP or recovery code; a used recovery code and a replayed TOTP are refused. **Met in code and tests** (`tests/unit/modules/auth/test_mfa.py`, `test_mfa_http.py`, `test_totp.py`; `tests/integration/test_mfa.py` written, run in CI).
+- A password reset, an OAuth sign-in and an OTP sign-in all stop at the MFA challenge for an enrolled user. **Met in code and tests;** contact verification stops there too, after committing its writes, and the OAuth callback redirects to `/login/mfa`.
+- A user with an admin role and no MFA is refused on every admin route with `mfa_enrollment_required` and is sent to enrolment by the web app. **Met on the server** (`RequirePermission`, `tests/unit/modules/test_admin_mfa_enforcement.py`; integration test written, run in CI); the web app sends the admin to `/settings/security?mfa=enrollment_required` (`MfaEnrollmentWatcher`, `apps/web/tests/unit/mfa-admin.test.tsx`).
+- Secrets are encrypted at rest, recovery codes are stored only as argon2id hashes, and nothing about them reaches logs, errors or audits. **Met in code and tests.**
+- One reversible migration, the regenerated API contract, unit and integration tests, the web settings page and challenge step, and `pnpm verify` pass. **Met for the server:** migration `0013`, the regenerated contract, unit tests passing and integration tests written (run in CI); ruff, the comment and boundary checks, pyright, the unit suite, the web typecheck and `contract:check` pass locally, and the full `pnpm verify` runs in CI; the web settings page and challenge step are in the frontend pull request with unit tests (`mfa-core`, `mfa-challenge`, `mfa-settings`, `mfa-admin`) and the `auth-browser` journey `tests/e2e/auth/mfa.spec.ts`; e2e admin sessions enrol through `enrolMfa` in `tests/support/admin.ts`.
+
+The design is in [`auth.md`](auth.md#multi-factor-authentication) and [ADR 0081](adr/0081-totp-multi-factor-authentication.md).
 
 ## Phase 15 — Recent re-authentication and authorization hardening
 
 **Status:** planned.
 
-**Scope:** recent re-authentication (ASVS V7.5.1, V7.5.2, residual risk 6): changing a contact, adding or removing a sign-in method, turning MFA off and "revoke all sessions" need a password, TOTP or an OTP to the current primary contact within the last 10 minutes, recorded per session family. The 10,000 most common passwords ship as a local list and are refused when Have I Been Pwned is unavailable (V6.2.4, V6.2.12). `RequirePermission` and the MCP scope checks log `authz.denied` with the user, the permission or scope and the route (V16.3.2, V16.3.3). An ESLint rule refuses `__proto__` and computed-key assignment from untrusted input (V15.3.6). The settings page explains the phone option (V6.6.1). `docs/context.md` gains a field-visibility section (V8.1.2) and `docs/infrastructure.md` a logging inventory (V16.1.1).
+**Scope:** recent re-authentication (ASVS V7.5.1, V7.5.2, residual risks 6 and 25): changing a contact, adding or removing a sign-in method and "revoke all sessions" need a password, TOTP or an OTP to the current primary contact within the last 10 minutes, recorded per session family. MFA setup, confirm, disable and recovery-code regeneration require re-authentication within 10 minutes (`POST /v1/auth/mfa/totp/setup`, `/totp/confirm`, `/disable` and `/recovery-codes`), so a stolen single-factor session cannot enrol an attacker's authenticator ([ADR 0081](adr/0081-totp-multi-factor-authentication.md) accepted risk). The 10,000 most common passwords ship as a local list and are refused when Have I Been Pwned is unavailable (V6.2.4, V6.2.12). `RequirePermission` and the MCP scope checks log `authz.denied` with the user, the permission or scope and the route (V16.3.2, V16.3.3). An ESLint rule refuses `__proto__` and computed-key assignment from untrusted input (V15.3.6). The settings page explains the phone option (V6.6.1). `docs/context.md` gains a field-visibility section (V8.1.2) and `docs/infrastructure.md` a logging inventory (V16.1.1).
 
 **Done when:**
 
-- Each sensitive action answers `reauthentication_required` after 10 minutes and succeeds after a fresh re-authentication, in unit, integration and web tests.
+- Each sensitive action, the four MFA management routes included, answers `reauthentication_required` after 10 minutes and succeeds after a fresh re-authentication, in unit, integration and web tests.
 - A common password is refused with HIBP down; `authz.denied` events are emitted and tested; the ESLint rule fails on fixtures and passes on the code.
 - The ASVS mapping marks the covered requirements as met, and `pnpm verify` passes.
 

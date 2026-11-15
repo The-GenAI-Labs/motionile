@@ -132,6 +132,7 @@ class AdminUserAuditEntry(ResponseModel):
 class AdminUserDetailResponse(UserProfileResponse):
     roles: list[str]
     active_session_count: int
+    mfa_enrolled: bool = Field(description="True when the user has a confirmed two-step verification factor")
     recent_audit: list[AdminUserAuditEntry]
 
 

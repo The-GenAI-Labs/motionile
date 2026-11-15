@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, func, text
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, Integer, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import CITEXT, INET
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -71,3 +71,40 @@ class Session(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     user_agent: Mapped[str | None]
     device_label: Mapped[str | None]
     last_used_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    mfa_verified_at: Mapped[datetime | None]
+
+
+MFA_FACTOR_KINDS = ("totp",)
+
+
+class MfaFactor(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "mfa_factors"
+    __table_args__ = (
+        UniqueConstraint("user_id", "kind"),
+        CheckConstraint("kind IN ('totp')", name="kind"),
+        CheckConstraint("octet_length(secret_nonce) = 12", name="secret_nonce_length"),
+        CheckConstraint("octet_length(secret_ciphertext) > 16", name="secret_ciphertext_length"),
+        CheckConstraint("key_version >= 1", name="key_version_positive"),
+        CheckConstraint("last_used_step IS NULL OR last_used_step >= 0", name="last_used_step_positive"),
+        CheckConstraint("last_used_step IS NULL OR confirmed_at IS NOT NULL", name="used_after_confirmation"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str]
+    secret_ciphertext: Mapped[bytes]
+    secret_nonce: Mapped[bytes]
+    key_version: Mapped[int] = mapped_column(Integer)
+    confirmed_at: Mapped[datetime | None]
+    last_used_step: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class MfaRecoveryCode(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "mfa_recovery_codes"
+    __table_args__ = (
+        CheckConstraint("code_hash LIKE '$argon2id$%'", name="code_hash_argon2id"),
+        Index("ix_mfa_recovery_codes_user_id", "user_id"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    code_hash: Mapped[str]
+    used_at: Mapped[datetime | None]

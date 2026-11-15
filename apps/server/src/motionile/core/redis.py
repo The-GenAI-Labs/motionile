@@ -113,6 +113,10 @@ class RedisStore:
             count, _ = await pipeline.execute()
         return int(count)
 
+    async def remaining_ttl(self, key: str) -> timedelta | None:
+        milliseconds = int(await self.client.pttl(key))
+        return timedelta(milliseconds=milliseconds) if milliseconds > 0 else None
+
     async def ping(self, timeout_seconds: float) -> None:
         async with asyncio.timeout(timeout_seconds):
             await self.client.get(self.keys.key("health", "probe"))

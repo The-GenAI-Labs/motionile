@@ -11,9 +11,18 @@ TICKET_COOKIE = "__Secure-mo_vt"
 CSRF_COOKIE = "mo_csrf"
 HINT_COOKIE = "mo_auth"
 OAUTH_COOKIE = "__Secure-mo_oauth"
+MFA_COOKIE = "__Secure-mo_mfa"
 MEDIA_COOKIES = ("CloudFront-Policy", "CloudFront-Signature", "CloudFront-Key-Pair-Id")
 ACCESS_SECONDS = 900
 TICKET_SECONDS = 600
+MFA_TICKET_SECONDS = 300
+
+
+@dataclass(frozen=True)
+class AccessCookie:
+    access: str
+    expires_at: datetime
+    max_age: int = ACCESS_SECONDS
 
 
 @dataclass(frozen=True)
@@ -41,15 +50,7 @@ class CookieManager:
         )
 
     def set_session(self, response: Response, tokens: SessionCookies) -> None:
-        response.set_cookie(
-            ACCESS_COOKIE,
-            tokens.access,
-            max_age=tokens.access_max_age,
-            domain=self.domain,
-            secure=True,
-            httponly=True,
-            samesite="lax",
-        )
+        self.set_access(response, AccessCookie(tokens.access, tokens.expires_at, tokens.access_max_age))
         response.set_cookie(
             REFRESH_COOKIE,
             tokens.refresh,
@@ -60,15 +61,27 @@ class CookieManager:
             samesite="strict",
         )
         response.set_cookie(CSRF_COOKIE, tokens.csrf, domain=self.domain, secure=True, samesite="lax")
+        self.clear_ticket(response)
+        self.clear_mfa_ticket(response)
+
+    def set_access(self, response: Response, cookie: AccessCookie) -> None:
+        response.set_cookie(
+            ACCESS_COOKIE,
+            cookie.access,
+            max_age=cookie.max_age,
+            domain=self.domain,
+            secure=True,
+            httponly=True,
+            samesite="lax",
+        )
         response.set_cookie(
             HINT_COOKIE,
-            str(int(tokens.expires_at.timestamp())),
-            max_age=tokens.access_max_age,
+            str(int(cookie.expires_at.timestamp())),
+            max_age=cookie.max_age,
             domain=self.domain,
             secure=True,
             samesite="lax",
         )
-        self.clear_ticket(response)
 
     def set_ticket(self, response: Response, ticket: str) -> None:
         response.set_cookie(
@@ -80,6 +93,20 @@ class CookieManager:
             httponly=True,
             samesite="strict",
         )
+
+    def set_mfa_ticket(self, response: Response, ticket: str) -> None:
+        response.set_cookie(
+            MFA_COOKIE,
+            ticket,
+            max_age=MFA_TICKET_SECONDS,
+            path="/v1/auth",
+            secure=True,
+            httponly=True,
+            samesite="strict",
+        )
+
+    def clear_mfa_ticket(self, response: Response) -> None:
+        response.delete_cookie(MFA_COOKIE, path="/v1/auth", secure=True, httponly=True, samesite="strict")
 
     def set_oauth(self, response: Response, value: str) -> None:
         response.set_cookie(
@@ -98,6 +125,7 @@ class CookieManager:
         response.delete_cookie(CSRF_COOKIE, domain=self.domain, secure=True, samesite="lax")
         response.delete_cookie(HINT_COOKIE, domain=self.domain, secure=True, samesite="lax")
         self.clear_ticket(response)
+        self.clear_mfa_ticket(response)
         self.clear_oauth(response)
         self.clear_media(response)
 

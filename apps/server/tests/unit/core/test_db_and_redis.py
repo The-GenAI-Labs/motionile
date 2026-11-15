@@ -4,6 +4,7 @@ from typing import Any, ClassVar
 from uuid import UUID
 
 import pytest
+from fakeredis.aioredis import FakeRedis
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase, Mapped
 
@@ -163,6 +164,17 @@ async def test_redis_store_passes_ttl_in_milliseconds() -> None:
 
     assert redis.calls[0][2] == {"px": 2000}
     assert redis.calls[1][2] == {"px": 1500, "nx": True}
+
+
+async def test_redis_store_reports_the_remaining_ttl_of_a_counter() -> None:
+    store = RedisStore(FakeRedis(), RedisKeyBuilder("mo"))
+
+    await store.increment("mo:x:counter", ttl=timedelta(hours=1))
+
+    remaining = await store.remaining_ttl("mo:x:counter")
+    assert remaining is not None
+    assert timedelta(minutes=59) < remaining <= timedelta(hours=1)
+    assert await store.remaining_ttl("mo:x:missing") is None
 
 
 def test_create_redis_client_parses_url() -> None:

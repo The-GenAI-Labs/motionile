@@ -1,11 +1,14 @@
 import asyncio
+import base64
 import secrets
 import sys
 import time
+from datetime import UTC, datetime
 from http.cookies import SimpleCookie
 
 import httpx
 
+from motionile.modules.auth.totp import code_at, time_step
 from motionile.scripts.grant_role import grant
 
 API = "http://localhost:8000"
@@ -80,7 +83,16 @@ def signed_in_admin(client: httpx.Client) -> Session:
     )
     expect(session.send("POST", "/v1/auth/verify", {"code": verification_code(session, email)}), 200, "Verification")
     asyncio.run(grant(email, ADMIN_ROLE))
+    enrol_mfa(session)
     return session
+
+
+def enrol_mfa(session: Session) -> None:
+    setup = expect(session.send("POST", "/v1/auth/mfa/totp/setup"), 200, "MFA setup").json()
+    encoded = str(setup["secret"])
+    secret = base64.b32decode(encoded + "=" * (-len(encoded) % 8))
+    code = code_at(secret, time_step(datetime.now(UTC)))
+    expect(session.send("POST", "/v1/auth/mfa/totp/confirm", {"code": code}), 200, "MFA confirmation")
 
 
 def ready_builtin_voice(session: Session) -> str:

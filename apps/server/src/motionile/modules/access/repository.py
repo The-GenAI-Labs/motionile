@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.core.ids import new_id
 from motionile.modules.access.models import Permission, Role, RolePermission, UserRole
 
+DEFAULT_ROLE = "user"
+
 
 class AccessRepository:
     def __init__(self, session: AsyncSession) -> None:
@@ -127,6 +129,15 @@ class AccessRepository:
         query = select(func.count()).select_from(UserRole).join(Role).where(Role.key == key)
         return int(await self.session.scalar(query) or 0)
 
+    async def permissions_outside_role(self, role_key: str) -> list[str]:
+        granted = (
+            select(RolePermission.permission_id)
+            .join(Role, Role.id == RolePermission.role_id)
+            .where(Role.key == role_key)
+        )
+        query = select(Permission.key).where(Permission.id.not_in(granted)).order_by(Permission.key)
+        return list(await self.session.scalars(query))
+
     async def assign_default(self, user_id: UUID) -> None:
-        role_id = (await self.session.execute(select(Role.id).where(Role.key == "user"))).scalar_one()
+        role_id = (await self.session.execute(select(Role.id).where(Role.key == DEFAULT_ROLE))).scalar_one()
         await self.session.execute(insert(UserRole).values(user_id=user_id, role_id=role_id).on_conflict_do_nothing())

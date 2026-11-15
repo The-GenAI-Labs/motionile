@@ -15,7 +15,7 @@ def test_every_auth_operation_declares_protections(auth_service: AuthService) ->
         if path.startswith("/v1/auth/")
         for operation in methods.values()
     ]
-    assert len(operations) == 22
+    assert len(operations) == 28
     for operation in operations:
         assert operation["x-rate-limit-policy"]
         assert operation["x-csrf-protection"] in {"origin", "session", "refresh", "link", "none"}
@@ -24,3 +24,4 @@ def test_every_auth_operation_declares_protections(auth_service: AuthService) ->
     assert security["SessionCookie"]["name"] == "__Secure-mo_at"
     assert security["RefreshCookie"]["name"] == "__Secure-mo_rt"
     assert security["VerificationTicket"]["name"] == "__Secure-mo_vt"
+    assert security["MfaTicket"]["name"] == "__Secure-mo_mfa"

@@ -1,4 +1,6 @@
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,7 +9,7 @@ from motionile.core.errors import ConflictError, ForbiddenError, NotFoundError, 
 from motionile.core.ids import new_id
 from motionile.core.pagination import Cursor, build_page
 from motionile.core.ratelimit.limiter import RateLimitIdentity
-from motionile.core.security.cookies import SessionCookies
+from motionile.core.security.cookies import AccessCookie, SessionCookies
 from motionile.core.security.identifiers import Identifier, normalize_identifier
 from motionile.core.security.rbac import Principal, PrincipalKind
 from motionile.core.security.tokens import random_token, token_hash
@@ -21,7 +23,8 @@ from motionile.modules.auth.events import (
     UserRegistered,
     UserSignedIn,
 )
-from motionile.modules.auth.exceptions import VerificationRequiredError
+from motionile.modules.auth.exceptions import MfaRequiredError, VerificationRequiredError
+from motionile.modules.auth.mfa_repository import MfaRepository
 from motionile.modules.auth.models import Session
 from motionile.modules.auth.otp import OtpPurpose
 from motionile.modules.auth.repository import AuthRepository
@@ -62,6 +65,27 @@ OTP_TEMPLATES: dict[OtpPurpose, TemplateName] = {
 }
 LOCKOUT_WINDOW = timedelta(hours=1)
 LOCKOUT_DURATION = timedelta(minutes=15)
+
+
+@dataclass(frozen=True)
+class SignedIn:
+    user: SessionUser
+    cookies: SessionCookies
+
+
+@dataclass(frozen=True)
+class MfaChallenged:
+    user_id: UUID
+    ticket: str
+
+
+type SignInOutcome = SignedIn | MfaChallenged
+
+
+def signed_in(outcome: SignInOutcome) -> tuple[SessionUser, SessionCookies]:
+    if isinstance(outcome, MfaChallenged):
+        raise MfaRequiredError(outcome.ticket)
+    return outcome.user, outcome.cookies
 
 
 def device_label(user_agent: str | None) -> str:
@@ -114,6 +138,25 @@ class AuthService:
             ),
             self.context,
         )
+
+    async def admin_audit(
+        self, session: AsyncSession, action: str, actor_id: UUID | None, target_id: UUID, metadata: dict[str, Any]
+    ) -> None:
+        await record(
+            session,
+            AuditEvent(
+                action=f"auth.{action}",
+                actor_type=ActorType.ADMIN,
+                actor_user_id=actor_id,
+                target_type="user",
+                target_id=str(target_id),
+                metadata=metadata,
+            ),
+            self.context,
+        )
+
+    async def roles(self, session: AsyncSession, user_id: UUID) -> list[str]:
+        return await roles_for_user(session, user_id)
 
     async def notice(self, session: AsyncSession, user_id: UUID, template: TemplateName) -> None:
         for contact in await UsersService(session).contacts(user_id):
@@ -219,7 +262,18 @@ class AuthService:
         if user.status != "active":
             raise UnauthorizedError(code="invalid_credentials")
 
-    async def new_session(self, session: AsyncSession, user: User) -> tuple[SessionUser, SessionCookies]:
+    async def new_session(self, session: AsyncSession, user: User) -> SignInOutcome:
+        self.ensure_active(user)
+        if await MfaRepository(session).confirmed_factor(user.id) is not None:
+            ticket = await self.runtime.mfa_tickets.issue(user.id)
+            await self.audit(session, "mfa.challenged", user.id)
+            return MfaChallenged(user.id, ticket)
+        view, cookies = await self.issue_session(session, user, mfa_verified_at=None)
+        return SignedIn(view, cookies)
+
+    async def issue_session(
+        self, session: AsyncSession, user: User, *, mfa_verified_at: datetime | None
+    ) -> tuple[SessionUser, SessionCookies]:
         self.ensure_active(user)
         now = self.resources.clock.now()
         family_id = new_id()
@@ -240,6 +294,7 @@ class AuthService:
             last_used_at=now,
             created_at=now,
             updated_at=now,
+            mfa_verified_at=mfa_verified_at,
         )
         await repository.insert_session(row)
         await UsersService(session).mark_login(user.id, now)
@@ -253,12 +308,20 @@ class AuthService:
     def cookies(self, row: Session, refresh: str, roles: list[str]) -> SessionCookies:
         now = self.resources.clock.now()
         return SessionCookies(
-            access=self.runtime.tokens.issue(row.user_id, row.family_id, roles),
+            access=self.runtime.tokens.issue(row.user_id, row.family_id, roles, mfa=row.mfa_verified_at is not None),
             refresh=refresh,
             csrf=self.runtime.csrf.issue(row.family_id),
             expires_at=now + timedelta(seconds=self.resources.settings.auth.access_seconds),
             access_max_age=self.resources.settings.auth.access_seconds,
             refresh_max_age=max(0, int((row.idle_expires_at - now).total_seconds())),
+        )
+
+    def access_cookie(self, user_id: UUID, family_id: UUID, roles: list[str], *, mfa: bool) -> AccessCookie:
+        seconds = self.resources.settings.auth.access_seconds
+        return AccessCookie(
+            access=self.runtime.tokens.issue(user_id, family_id, roles, mfa=mfa),
+            expires_at=self.resources.clock.now() + timedelta(seconds=seconds),
+            max_age=seconds,
         )
 
     async def verify_contact(self, ticket: str | None, code: str) -> tuple[SessionUser, SessionCookies]:
@@ -274,7 +337,8 @@ class AuthService:
                 await welcome_credits_for(self.resources).grant_once(session, user.id)
             self.resources.events.publish_after_commit(session, ContactVerified(user_id=user.id))
             await self.audit(session, "contact.verified", user.id)
-            return await self.new_session(session, user)
+            outcome = await self.new_session(session, user)
+        return signed_in(outcome)
 
     async def password_login(self, identifier: Identifier, password: str) -> tuple[SessionUser, SessionCookies]:
         store = self.resources.redis_store
@@ -282,7 +346,7 @@ class AuthService:
         failures = store.keys.key("auth.failures", subject)
         lock = store.keys.key("auth.lockout", subject)
         error: UnauthorizedError | ForbiddenError | None = None
-        result: tuple[SessionUser, SessionCookies] | None = None
+        result: SignInOutcome | None = None
         async with self.resources.database.transaction() as session:
             users = UsersService(session)
             contact = await users.find_contact(identifier, verified_only=False)
@@ -318,7 +382,7 @@ class AuthService:
             raise error
         if result is None:
             raise UnauthorizedError(code="invalid_credentials")
-        return result
+        return signed_in(result)
 
     async def request_otp(self, identifier: Identifier, purpose: OtpPurpose) -> tuple[str, ChallengeResponse]:
         async with self.resources.database.transaction() as session:
@@ -361,7 +425,8 @@ class AuthService:
         async with self.resources.database.transaction() as session:
             user = await UsersService(session).get(challenge.user_id, lock=True)
             self.ensure_active(user)
-            return await self.new_session(session, user)
+            outcome = await self.new_session(session, user)
+        return signed_in(outcome)
 
     async def revoke_family(self, session: AsyncSession, user_id: UUID, family_id: UUID, reason: str) -> None:
         await AuthRepository(session).revoke(user_id, family_id, reason, self.resources.clock.now())
@@ -425,6 +490,7 @@ class AuthService:
                     last_used_at=now,
                     created_at=now,
                     updated_at=now,
+                    mfa_verified_at=row.mfa_verified_at,
                 )
                 row.rotated_at = now
                 row.last_used_at = now

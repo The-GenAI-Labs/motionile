@@ -2,7 +2,7 @@ from datetime import timedelta
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Path, Request, UploadFile, status
 
 from motionile.core.dependencies import CursorCodecDep, ResourcesDep
 from motionile.core.errors import ConflictError, NotFoundError, RateLimitedError, UnauthorizedError, problem_responses
@@ -12,8 +12,11 @@ from motionile.modules.access import AccessService, UsersManageDep, UsersReadDep
 from motionile.modules.audit import ActorType, AuditEvent, context_from_request, recent_for_user, record
 from motionile.modules.auth import (
     CurrentPrincipalDep,
+    MfaResetRequest,
+    MfaServiceDep,
     active_session_count,
     enforce_csrf,
+    mfa_enrolled,
     revoke_user_sessions,
     session_families,
 )
@@ -330,6 +333,7 @@ async def admin_user_detail(
             **profile.model_dump(),
             roles=await service.repository.roles(target_id),
             active_session_count=await active_session_count(session, target_id, resources.clock.now()),
+            mfa_enrolled=await mfa_enrolled(session, target_id),
             recent_audit=[
                 AdminUserAuditEntry.model_validate(entry) for entry in await recent_for_user(session, target_id)
             ],
@@ -443,6 +447,22 @@ async def force_sign_out(target_id: UUID, request: Request, resources: Resources
             ),
             context_from_request(request),
         )
+
+
+@users_admin_router.post(
+    "/{userId}/mfa/reset",
+    response_model=None,
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Reset a user's multi-factor authentication and sign them out",
+    dependencies=[Depends(rate_limit("auth.mfa.manage"))],
+)
+async def reset_user_mfa(
+    target_id: Annotated[UUID, Path(alias="userId")],
+    body: MfaResetRequest,
+    principal: UsersManageDep,
+    mfa: MfaServiceDep,
+) -> None:
+    await mfa.admin_reset(principal, target_id, body.reason)
 
 
 @users_admin_router.post(

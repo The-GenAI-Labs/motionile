@@ -44,6 +44,10 @@ TemplateName = (
         "data_export_ready",
         "publication_summary",
         "account_reconnect",
+        "mfa_enabled",
+        "mfa_disabled",
+        "mfa_reset",
+        "mfa_recovery_used",
     ]
     | BillingTemplateName
     | TrustTemplateName

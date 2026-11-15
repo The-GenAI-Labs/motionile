@@ -20,7 +20,7 @@ import { useAuthFeedback } from "@/features/auth/hooks/use-auth-feedback";
 import { useLogin, useRequestOtp } from "@/features/auth/hooks/use-auth-mutations";
 import { loginSchema, requestCodeSchema } from "@/features/auth/schemas/auth.schema";
 import { ApiError } from "@/lib/api/api-error";
-import { safeNextPath } from "@/lib/auth/routes";
+import { mfaChallengePath, safeNextPath } from "@/lib/auth/routes";
 export function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -57,6 +57,8 @@ export function LoginForm() {
       if (error instanceof ApiError && error.code === "verification_required") {
         if (error.challenge) setChallenge(error.challenge, "verify");
         router.push(`/verify?next=${encodeURIComponent(next)}`);
+      } else if (error instanceof ApiError && error.code === "mfa_required") {
+        router.push(mfaChallengePath(next) as Route);
       } else feedback.fail(error);
     } finally {
       setToken("");
@@ -73,6 +75,9 @@ export function LoginForm() {
       </div>
       {params.get("reason") === "expired" ? (
         <p role="status">Your session expired. Sign in to continue.</p>
+      ) : null}
+      {params.get("reason") === "mfa_expired" ? (
+        <p role="status">Your two-step verification expired. Sign in again to continue.</p>
       ) : null}
       {params.get("reset") === "success" ? (
         <p role="status">Password reset. Sign in with your new password.</p>

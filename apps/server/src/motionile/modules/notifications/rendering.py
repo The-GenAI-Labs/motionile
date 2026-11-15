@@ -38,6 +38,25 @@ TEMPLATES: dict[TemplateName, tuple[str, str]] = {
         "Reconnect your account",
         "A connected publishing account needs to be reconnected before Motionile can post to it again.",
     ),
+    "mfa_enabled": (
+        "Two-step verification turned on",
+        "Two-step verification was turned on for your Motionile account and your other sessions were signed out.",
+    ),
+    "mfa_disabled": (
+        "Two-step verification turned off",
+        "Two-step verification was turned off for your Motionile account. Turn it on again in your security "
+        "settings if you did not do this.",
+    ),
+    "mfa_reset": (
+        "Two-step verification reset",
+        "A Motionile administrator reset two-step verification on your account and signed you out everywhere. "
+        "Contact support through the contact form if you did not ask for this.",
+    ),
+    "mfa_recovery_used": (
+        "Recovery code used",
+        "A recovery code was used to sign in to your Motionile account. Each code works once; create new codes in "
+        "your security settings when few are left.",
+    ),
     "payment_receipt": ("Payment received", "Thank you. We received your payment and added your credits."),
     "subscription_activated": (
         "Subscription active",

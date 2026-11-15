@@ -1,24 +1,26 @@
+import asyncio
 import base64
 import secrets
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 import pytest
 from tests.fakes.auth import CURRENT_VERSIONS, AuthState
 
 from motionile.core.clock import FrozenClock
-from motionile.core.errors import ConflictError, RateLimitedError, UnauthorizedError
+from motionile.core.errors import ConflictError, ForbiddenError, RateLimitedError, UnauthorizedError
 from motionile.core.security.cookies import SessionCookies
 from motionile.core.security.identifiers import normalize_identifier
 from motionile.core.security.rbac import Principal, PrincipalKind
 from motionile.core.security.tokens import token_hash
-from motionile.modules.auth.exceptions import MfaRequiredError
+from motionile.modules.auth import mfa_service as mfa_service_module
+from motionile.modules.auth.exceptions import MfaRequiredError, MfaResetForbiddenError, MfaSelfResetForbiddenError
 from motionile.modules.auth.mfa_service import USER_FAILURE_LIMIT, MfaService
 from motionile.modules.auth.mfa_tickets import MAX_TICKET_ATTEMPTS
 from motionile.modules.auth.schemas import SessionUser
 from motionile.modules.auth.service import AuthService
-from motionile.modules.auth.totp import PERIOD_SECONDS, code_at, time_step
+from motionile.modules.auth.totp import PERIOD_SECONDS, code_at, matching_step, time_step
 
 PASSPHRASE = secrets.token_urlsafe(24)
 REPLACEMENT = "Motionile-replacement-passphrase-2026"
@@ -73,6 +75,36 @@ async def challenged(service: AuthService) -> str:
     with pytest.raises(MfaRequiredError) as error:
         await service.password_login(normalize_identifier(EMAIL), PASSPHRASE)
     return error.value.ticket
+
+
+def wrong_code(valid: str) -> str:
+    return "000000" if valid != "000000" else "111111"
+
+
+def count_code_checks(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    checked: list[str] = []
+
+    def counting(secret: bytes, code: str, moment: datetime, *, last_used_step: int | None) -> int | None:
+        checked.append(code)
+        return matching_step(secret, code, moment, last_used_step=last_used_step)
+
+    monkeypatch.setattr(mfa_service_module, "matching_step", counting)
+    return checked
+
+
+def failures_key(service: AuthService, user_id: UUID) -> str:
+    return MfaService(service).failures_key(user_id)
+
+
+async def failure_count(service: AuthService, user_id: UUID) -> int:
+    raw = await service.resources.redis_store.get(failures_key(service, user_id))
+    return int(raw) if raw is not None else 0
+
+
+def admin_actor(state: AuthState, roles: list[str]) -> Principal:
+    actor_id = UUID(int=99)
+    state.roles[actor_id] = roles
+    return Principal(kind=PrincipalKind.USER, user_id=actor_id, session_id=UUID(int=98), mfa=True)
 
 
 async def test_an_enrolled_user_cannot_sign_in_again_without_a_second_factor(
@@ -421,6 +453,162 @@ async def test_an_admin_reset_removes_the_factor_signs_out_and_is_audited(
     with pytest.raises(ConflictError) as again:
         await MfaService(auth_service).admin_reset(actor, enrolment.user.id, "Twice")
     assert again.value.code == "mfa_not_enrolled"
+
+
+async def test_concurrent_wrong_codes_across_tickets_check_at_most_the_user_budget(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    enrolment = await enrol(auth_service, auth_state, auth_clock)
+    next_step(auth_clock)
+    wrong = wrong_code(current_code(enrolment.secret, auth_clock))
+    tickets = [await challenged(auth_service) for _ in range(USER_FAILURE_LIMIT + 6)]
+    checked = count_code_checks(monkeypatch)
+    mfa = MfaService(auth_service)
+
+    outcomes = await asyncio.gather(
+        *(mfa.verify_challenge(ticket, "totp", wrong) for ticket in tickets), return_exceptions=True
+    )
+
+    assert len(checked) == USER_FAILURE_LIMIT
+    assert sum(isinstance(item, UnauthorizedError) for item in outcomes) == USER_FAILURE_LIMIT
+    assert sum(isinstance(item, RateLimitedError) for item in outcomes) == len(tickets) - USER_FAILURE_LIMIT
+    assert await failure_count(auth_service, enrolment.user.id) == USER_FAILURE_LIMIT
+
+
+async def test_concurrent_disable_and_regenerate_attempts_share_the_user_budget(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    enrolment = await enrol(auth_service, auth_state, auth_clock)
+    next_step(auth_clock)
+    valid = current_code(enrolment.secret, auth_clock)
+    wrong = wrong_code(valid)
+    identity = await principal_of(auth_service, enrolment.cookies)
+    tickets = [await challenged(auth_service) for _ in range(4)]
+    checked = count_code_checks(monkeypatch)
+    mfa = MfaService(auth_service)
+
+    outcomes = await asyncio.gather(
+        *(mfa.disable(identity, "totp", wrong) for _ in range(6)),
+        *(mfa.regenerate_recovery_codes(identity, wrong) for _ in range(6)),
+        *(mfa.verify_challenge(ticket, "totp", wrong) for ticket in tickets),
+        return_exceptions=True,
+    )
+
+    assert len(checked) == USER_FAILURE_LIMIT
+    assert sum(isinstance(item, RateLimitedError) for item in outcomes) == len(outcomes) - USER_FAILURE_LIMIT
+    with pytest.raises(RateLimitedError):
+        await mfa.disable(identity, "totp", valid)
+    with pytest.raises(RateLimitedError):
+        await mfa.regenerate_recovery_codes(identity, valid)
+    assert len(checked) == USER_FAILURE_LIMIT
+    assert enrolment.user.id in auth_state.factors
+
+
+async def test_a_successful_code_neither_counts_nor_resets_the_failure_budget(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    enrolment = await enrol(auth_service, auth_state, auth_clock)
+    next_step(auth_clock)
+    valid = current_code(enrolment.secret, auth_clock)
+    mfa = MfaService(auth_service)
+    for _ in range(USER_FAILURE_LIMIT - 1):
+        with pytest.raises(UnauthorizedError):
+            await mfa.verify_challenge(await challenged(auth_service), "totp", wrong_code(valid))
+
+    await mfa.verify_challenge(await challenged(auth_service), "totp", valid)
+
+    assert await failure_count(auth_service, enrolment.user.id) == USER_FAILURE_LIMIT - 1
+    with pytest.raises(UnauthorizedError):
+        await mfa.verify_challenge(await challenged(auth_service), "totp", wrong_code(valid))
+    with pytest.raises(RateLimitedError):
+        await mfa.verify_challenge(await challenged(auth_service), "recovery", enrolment.recovery_codes[0])
+
+
+async def test_the_lockout_answers_with_the_remaining_window_and_rate_limit_headers(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    enrolment = await enrol(auth_service, auth_state, auth_clock)
+    store = auth_service.resources.redis_store
+    await store.set(failures_key(auth_service, enrolment.user.id), str(USER_FAILURE_LIMIT), ttl=timedelta(seconds=754))
+
+    with pytest.raises(RateLimitedError) as error:
+        await MfaService(auth_service).verify_challenge(await challenged(auth_service), "totp", "123456")
+
+    headers = error.value.headers
+    assert headers["RateLimit-Limit"] == str(USER_FAILURE_LIMIT)
+    assert headers["RateLimit-Remaining"] == "0"
+    assert 750 <= int(headers["RateLimit-Reset"]) <= 754
+    assert headers["Retry-After"] == headers["RateLimit-Reset"]
+
+
+async def test_an_admin_cannot_reset_their_own_mfa(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    enrolment = await enrol(auth_service, auth_state, auth_clock)
+    auth_state.roles[enrolment.user.id] = ["user", "admin"]
+    actor = await principal_of(auth_service, enrolment.cookies)
+
+    with pytest.raises(MfaSelfResetForbiddenError) as error:
+        await MfaService(auth_service).admin_reset(actor, enrolment.user.id, "Resetting myself")
+
+    assert error.value.code == "mfa_self_reset_forbidden"
+    assert error.value.status_code == 409
+    assert enrolment.user.id in auth_state.factors
+    assert not any(event.action == "auth.mfa.reset" for event in auth_state.audit)
+
+
+async def test_an_admin_cannot_reset_a_super_admin(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    enrolment = await enrol(auth_service, auth_state, auth_clock)
+    auth_state.roles[enrolment.user.id] = ["user", "super_admin"]
+    actor = admin_actor(auth_state, ["user", "admin"])
+
+    with pytest.raises(MfaResetForbiddenError) as error:
+        await MfaService(auth_service).admin_reset(actor, enrolment.user.id, "Lost their phone")
+
+    assert error.value.code == "mfa_reset_forbidden"
+    assert error.value.status_code == 403
+    assert enrolment.user.id in auth_state.factors
+    await principal_of(auth_service, enrolment.cookies)
+
+
+async def test_a_reset_needs_every_admin_permission_the_target_holds(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    enrolment = await enrol(auth_service, auth_state, auth_clock)
+    auth_state.roles[enrolment.user.id] = ["user", "admin"]
+    actor = admin_actor(auth_state, ["user"])
+
+    with pytest.raises(MfaResetForbiddenError):
+        await MfaService(auth_service).admin_reset(actor, enrolment.user.id, "Lost their phone")
+
+    assert enrolment.user.id in auth_state.factors
+
+
+async def test_a_super_admin_can_reset_another_super_admin(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    enrolment = await enrol(auth_service, auth_state, auth_clock)
+    auth_state.roles[enrolment.user.id] = ["user", "super_admin"]
+    actor = admin_actor(auth_state, ["user", "super_admin"])
+
+    await MfaService(auth_service).admin_reset(actor, enrolment.user.id, "Lost their phone; identity checked")
+
+    assert enrolment.user.id not in auth_state.factors
+
+
+async def test_a_reset_without_a_user_actor_is_refused(
+    auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    enrolment = await enrol(auth_service, auth_state, auth_clock)
+    actor = Principal(kind=PrincipalKind.API_KEY, api_key_id=UUID(int=5))
+
+    with pytest.raises(ForbiddenError) as error:
+        await MfaService(auth_service).admin_reset(actor, enrolment.user.id, "No user")
+
+    assert error.value.code == "permission_denied"
+    assert enrolment.user.id in auth_state.factors
 
 
 async def test_secrets_and_codes_never_reach_audits_or_notifications(

@@ -1,15 +1,19 @@
 import asyncio
+import math
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from typing import Final
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from motionile.core.errors import ConflictError, RateLimitedError, UnauthorizedError
+from motionile.core.errors import ConflictError, ForbiddenError, RateLimitedError, UnauthorizedError
+from motionile.core.ratelimit.limiter import RateLimitDecision
 from motionile.core.security.cookies import AccessCookie, SessionCookies
 from motionile.core.security.identifiers import normalize_identifier
 from motionile.core.security.rbac import Principal
-from motionile.modules.access import admin_mfa_required, holds_admin_permission
+from motionile.modules.access import admin_mfa_required, covers_admin_access, holds_admin_permission
+from motionile.modules.auth.exceptions import MfaResetForbiddenError, MfaSelfResetForbiddenError
 from motionile.modules.auth.mfa_repository import MfaRepository
 from motionile.modules.auth.mfa_vault import SealedSecret
 from motionile.modules.auth.models import MfaFactor
@@ -107,7 +111,7 @@ class MfaService:
             factor = await repository.confirmed_factor(user.id, lock=True)
             if factor is None:
                 raise ConflictError(code="mfa_not_enrolled")
-            regenerated = await self.totp_matches(repository, factor, code)
+            regenerated = await self.counted_check(user.id, lambda: self.totp_matches(repository, factor, code))
             if regenerated:
                 await repository.replace_codes(user.id, hashes, self.now())
                 await self.auth.audit(session, "mfa.recovery_codes_regenerated", user.id)
@@ -127,7 +131,9 @@ class MfaService:
                 raise ConflictError(code="mfa_not_enrolled")
             if await self.required(session, user.id):
                 raise ConflictError(code="mfa_required_by_role")
-            disabled = await self.second_factor_matches(repository, factor, method, code)
+            disabled = await self.counted_check(
+                user.id, lambda: self.second_factor_matches(repository, factor, method, code)
+            )
             if disabled:
                 await self.remove_factor(repository, user.id)
                 await self.auth.notice(session, user.id, "mfa_disabled")
@@ -143,6 +149,7 @@ class MfaService:
         challenge = await self.runtime.mfa_tickets.read(ticket)
         await self.ensure_failure_budget(challenge.user_id)
         result: tuple[SessionUser, SessionCookies] | None = None
+        burned = False
         async with self.resources.database.transaction() as session:
             user = await UsersService(session).get(challenge.user_id, lock=True)
             self.auth.ensure_active(user)
@@ -150,7 +157,7 @@ class MfaService:
             factor = await repository.confirmed_factor(user.id, lock=True)
             if factor is None or ticket is None:
                 raise UnauthorizedError(code="invalid_challenge")
-            if await self.second_factor_matches(repository, factor, method, code):
+            if await self.counted_check(user.id, lambda: self.second_factor_matches(repository, factor, method, code)):
                 if not await self.runtime.mfa_tickets.consume(ticket, user.id):
                     raise UnauthorizedError(code="invalid_challenge")
                 if method == "recovery":
@@ -161,14 +168,19 @@ class MfaService:
                 result = await self.auth.issue_session(session, user, mfa_verified_at=self.now())
             else:
                 await self.auth.audit(session, "mfa.failed", user.id)
+                burned = await self.runtime.mfa_tickets.fail(ticket)
         if result is None:
-            await self.record_failure(challenge.user_id)
-            burned = await self.runtime.mfa_tickets.fail(ticket or "")
             raise UnauthorizedError(code="invalid_challenge" if burned else "invalid_mfa_code")
         return result
 
     async def admin_reset(self, actor: Principal, target_id: UUID, reason: str) -> None:
+        if actor.user_id is None:
+            raise ForbiddenError(code="permission_denied")
+        if actor.user_id == target_id:
+            raise MfaSelfResetForbiddenError
         async with self.resources.database.transaction() as session:
+            if not await covers_admin_access(session, self.resources.redis_store, actor.user_id, target_id):
+                raise MfaResetForbiddenError
             repository = MfaRepository(session)
             if await repository.factor(target_id, lock=True) is None:
                 raise ConflictError(code="mfa_not_enrolled")
@@ -221,10 +233,27 @@ class MfaService:
     def failures_key(self, user_id: UUID) -> str:
         return self.resources.redis_store.keys.key("auth.mfa_failures", user_id)
 
+    async def counted_check(self, user_id: UUID, check: Callable[[], Awaitable[bool]]) -> bool:
+        await self.ensure_failure_budget(user_id)
+        matched = await check()
+        if not matched:
+            await self.record_failure(user_id)
+        return matched
+
     async def ensure_failure_budget(self, user_id: UUID) -> None:
-        raw = await self.resources.redis_store.get(self.failures_key(user_id))
-        if raw is not None and int(raw) >= USER_FAILURE_LIMIT:
-            raise RateLimitedError(headers={"Retry-After": str(int(USER_FAILURE_WINDOW.total_seconds()))})
+        store = self.resources.redis_store
+        key = self.failures_key(user_id)
+        raw = await store.get(key)
+        if raw is None or int(raw) < USER_FAILURE_LIMIT:
+            return
+        remaining = await store.remaining_ttl(key) or USER_FAILURE_WINDOW
+        decision = RateLimitDecision(
+            allowed=False,
+            limit=USER_FAILURE_LIMIT,
+            remaining=0,
+            reset_seconds=math.ceil(remaining.total_seconds()),
+        )
+        raise RateLimitedError("Too many wrong multi-factor codes. Try again later.", headers=decision.headers())
 
     async def record_failure(self, user_id: UUID) -> None:
         await self.resources.redis_store.increment(self.failures_key(user_id), ttl=USER_FAILURE_WINDOW)

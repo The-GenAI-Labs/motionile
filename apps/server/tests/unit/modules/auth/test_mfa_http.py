@@ -13,6 +13,7 @@ from motionile.core.security.identifiers import normalize_identifier
 from motionile.core.security.tokens import token_hash
 from motionile.entrypoints.api import create_app
 from motionile.modules.auth.events import ContactVerified
+from motionile.modules.auth.mfa_service import USER_FAILURE_LIMIT
 from motionile.modules.auth.service import AuthService
 from motionile.modules.auth.totp import PERIOD_SECONDS, code_at, time_step
 
@@ -132,6 +133,28 @@ async def test_verify_refuses_extra_fields_and_malformed_codes(client: AsyncClie
     method = await client.post("/v1/auth/mfa/verify", json={"code": "123456", "method": "sms"})
 
     assert [extra.status_code, malformed.status_code, method.status_code] == [422, 422, 422]
+
+
+async def test_the_per_user_lockout_answers_a_problem_with_rate_limit_headers(
+    client: AsyncClient, auth_service: AuthService, auth_state: AuthState, auth_clock: FrozenClock
+) -> None:
+    await sign_up(client, auth_state)
+    await enrol(client, auth_clock)
+    user_id = next(iter(auth_state.users))
+    await sign_out(client)
+    store = auth_service.resources.redis_store
+    await store.set(store.keys.key("auth.mfa_failures", user_id), str(USER_FAILURE_LIMIT), ttl=timedelta(seconds=900))
+    assert_mfa_challenge(await client.post("/v1/auth/login", json={"identifier": EMAIL, "password": PASSWORD}))
+
+    response = await client.post("/v1/auth/mfa/verify", json={"code": "123456"})
+
+    assert response.status_code == 429, response.text
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["code"] == "rate_limited"
+    assert response.headers["ratelimit-limit"] == str(USER_FAILURE_LIMIT)
+    assert response.headers["ratelimit-remaining"] == "0"
+    assert 890 <= int(response.headers["ratelimit-reset"]) <= 900
+    assert response.headers["retry-after"] == response.headers["ratelimit-reset"]
 
 
 async def test_management_routes_require_the_csrf_token(client: AsyncClient, auth_state: AuthState) -> None:

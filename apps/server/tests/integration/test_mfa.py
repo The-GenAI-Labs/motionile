@@ -1,12 +1,13 @@
+import asyncio
 import base64
 import secrets
 from collections.abc import AsyncIterator
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import cast
 from uuid import UUID
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,11 +17,13 @@ from motionile.core.resources import Resources
 from motionile.core.security.cookies import CSRF_COOKIE, MFA_COOKIE
 from motionile.core.security.tokens import token_hash
 from motionile.entrypoints.api import create_app
-from motionile.modules.access import grant_role_by_key
+from motionile.modules.access import Permission, Role, RolePermission, grant_role_by_key
 from motionile.modules.auth import AuthRuntime, MfaFactor, MfaRecoveryCode, Session
+from motionile.modules.auth import mfa_service as mfa_service_module
 from motionile.modules.auth import service as auth_module
+from motionile.modules.auth.mfa_service import USER_FAILURE_LIMIT
 from motionile.modules.auth.purge import export_user_mfa, purge_user_auth
-from motionile.modules.auth.totp import PERIOD_SECONDS, code_at, time_step
+from motionile.modules.auth.totp import PERIOD_SECONDS, code_at, matching_step, time_step
 from motionile.modules.notifications import FakeDelivery, Notification
 
 PASSPHRASE = secrets.token_urlsafe(24)
@@ -28,6 +31,9 @@ REPLACEMENT = secrets.token_urlsafe(24)
 CONSENT = {"acceptedTermsVersion": "2026-11-04", "acceptedPrivacyVersion": "2026-11-04"}
 EMAIL = "mfa-integration@example.com"
 ADMIN_EMAIL = "mfa-admin@example.com"
+OWNER_EMAIL = "mfa-owner@example.com"
+DESK_EMAIL = "mfa-desk@example.com"
+DESK_ROLE = "support_desk"
 
 
 @pytest.fixture
@@ -260,6 +266,178 @@ async def test_an_admin_reset_removes_the_factor_signs_the_user_out_and_is_audit
     assert "mfa_reset" in await templates(mfa_client, EMAIL)
     await sign_out(mfa_client)
     assert await password_login(mfa_client) == 200
+
+
+def count_code_checks(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    checked: list[str] = []
+
+    def counting(secret: bytes, code: str, moment: datetime, *, last_used_step: int | None) -> int | None:
+        checked.append(code)
+        return matching_step(secret, code, moment, last_used_step=last_used_step)
+
+    monkeypatch.setattr(mfa_service_module, "matching_step", counting)
+    return checked
+
+
+def wrong_code(valid: str) -> str:
+    return "000000" if valid != "000000" else "111111"
+
+
+async def challenge_ticket(client: AsyncClient) -> str:
+    response = await client.post("/v1/auth/login", json={"identifier": EMAIL, "password": PASSPHRASE})
+    assert response.status_code == 403, response.text
+    ticket = response.cookies.get(MFA_COOKIE)
+    assert ticket
+    return ticket
+
+
+async def test_concurrent_wrong_codes_across_tickets_are_checked_at_most_ten_times(
+    mfa_client: AsyncClient, resources: Resources, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await signup(mfa_client)
+    secret, _ = await enrol(mfa_client, resources)
+    await sign_out(mfa_client)
+    next_step(resources)
+    wrong = wrong_code(current_code(secret, resources))
+    tickets = [await challenge_ticket(mfa_client) for _ in range(USER_FAILURE_LIMIT + 5)]
+    mfa_client.cookies.clear()
+    checked = count_code_checks(monkeypatch)
+
+    responses = await asyncio.gather(
+        *(
+            mfa_client.post("/v1/auth/mfa/verify", json={"code": wrong}, headers={"Cookie": f"{MFA_COOKIE}={ticket}"})
+            for ticket in tickets
+        )
+    )
+
+    statuses = sorted(response.status_code for response in responses)
+    assert statuses == [401] * USER_FAILURE_LIMIT + [429] * (len(tickets) - USER_FAILURE_LIMIT)
+    assert len(checked) == USER_FAILURE_LIMIT
+    limited = next(response for response in responses if response.status_code == 429)
+    assert limited.json()["code"] == "rate_limited"
+    assert limited.headers["ratelimit-limit"] == str(USER_FAILURE_LIMIT)
+    assert limited.headers["ratelimit-remaining"] == "0"
+    assert 0 < int(limited.headers["retry-after"]) <= 3600
+    assert limited.headers["retry-after"] == limited.headers["ratelimit-reset"]
+    fresh = await challenge_ticket(mfa_client)
+    mfa_client.cookies.clear()
+    valid = await mfa_client.post(
+        "/v1/auth/mfa/verify",
+        json={"code": current_code(secret, resources)},
+        headers={"Cookie": f"{MFA_COOKIE}={fresh}"},
+    )
+    assert valid.status_code == 429
+    assert len(checked) == USER_FAILURE_LIMIT
+
+
+async def test_disable_and_recovery_code_regeneration_share_the_failure_budget(
+    mfa_client: AsyncClient, resources: Resources, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user_id = await signup(mfa_client)
+    secret, _ = await enrol(mfa_client, resources)
+    next_step(resources)
+    valid = current_code(secret, resources)
+    checked = count_code_checks(monkeypatch)
+
+    responses = await asyncio.gather(
+        *(
+            mfa_client.post("/v1/auth/mfa/disable", headers=csrf(mfa_client), json={"code": wrong_code(valid)})
+            for _ in range(6)
+        ),
+        *(
+            mfa_client.post("/v1/auth/mfa/recovery-codes", headers=csrf(mfa_client), json={"code": wrong_code(valid)})
+            for _ in range(6)
+        ),
+    )
+
+    statuses = sorted(response.status_code for response in responses)
+    assert statuses == [401] * USER_FAILURE_LIMIT + [429] * (len(responses) - USER_FAILURE_LIMIT)
+    assert len(checked) == USER_FAILURE_LIMIT
+    refused = await mfa_client.post("/v1/auth/mfa/disable", headers=csrf(mfa_client), json={"code": valid})
+    assert refused.status_code == 429
+    assert len(checked) == USER_FAILURE_LIMIT
+    async with resources.database.transaction() as session:
+        assert await session.scalar(select(MfaFactor.id).where(MfaFactor.user_id == user_id)) is not None
+
+
+async def enrolled_with_role(client: AsyncClient, resources: Resources, email: str, role_key: str) -> UUID:
+    user_id = await signup(client, email)
+    async with resources.database.transaction() as session:
+        await grant_role_by_key(session, resources.redis_store, user_id, role_key)
+    await enrol(client, resources)
+    return user_id
+
+
+async def reset_mfa(client: AsyncClient, target_id: UUID) -> Response:
+    return await client.post(
+        f"/v1/admin/users/{target_id}/mfa/reset",
+        headers=csrf(client),
+        json={"reason": "Lost the phone; identity checked by support"},
+    )
+
+
+async def factor_exists(resources: Resources, user_id: UUID) -> bool:
+    async with resources.database.transaction() as session:
+        return await session.scalar(select(MfaFactor.id).where(MfaFactor.user_id == user_id)) is not None
+
+
+async def test_an_admin_cannot_reset_their_own_mfa(mfa_client: AsyncClient, resources: Resources) -> None:
+    admin_id = await enrolled_with_role(mfa_client, resources, ADMIN_EMAIL, "admin")
+
+    response = await reset_mfa(mfa_client, admin_id)
+
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "mfa_self_reset_forbidden"
+    assert response.json()["type"] == "urn:motionile:problem:mfa_self_reset_forbidden"
+    assert await factor_exists(resources, admin_id)
+    assert (await mfa_client.get("/v1/admin/users")).status_code == 200
+
+
+async def test_an_admin_cannot_reset_a_super_admin(mfa_client: AsyncClient, resources: Resources) -> None:
+    owner_id = await enrolled_with_role(mfa_client, resources, OWNER_EMAIL, "super_admin")
+    await sign_out(mfa_client)
+    await enrolled_with_role(mfa_client, resources, ADMIN_EMAIL, "admin")
+
+    response = await reset_mfa(mfa_client, owner_id)
+
+    assert response.status_code == 403, response.text
+    assert response.json()["code"] == "mfa_reset_forbidden"
+    assert await factor_exists(resources, owner_id)
+    async with resources.database.transaction() as session:
+        audited = await session.scalar(
+            text("SELECT count(*) FROM audit_log WHERE action = 'auth.mfa.reset' AND target_id = :id"),
+            {"id": str(owner_id)},
+        )
+    assert audited == 0
+
+
+async def test_a_reset_needs_every_admin_permission_of_the_target(
+    mfa_client: AsyncClient, resources: Resources
+) -> None:
+    async with resources.database.transaction() as session:
+        role = Role(key=DESK_ROLE, name="Support desk", is_system=False)
+        session.add(role)
+        await session.flush()
+        permission_id = await session.scalar(select(Permission.id).where(Permission.key == "users.manage"))
+        assert permission_id is not None
+        session.add(RolePermission(role_id=role.id, permission_id=permission_id))
+    try:
+        admin_id = await enrolled_with_role(mfa_client, resources, ADMIN_EMAIL, "admin")
+        await sign_out(mfa_client)
+        desk_id = await enrolled_with_role(mfa_client, resources, DESK_EMAIL, DESK_ROLE)
+
+        refused = await reset_mfa(mfa_client, admin_id)
+
+        assert refused.status_code == 403, refused.text
+        assert refused.json()["code"] == "mfa_reset_forbidden"
+        assert await factor_exists(resources, admin_id)
+        assert await factor_exists(resources, desk_id)
+    finally:
+        async with resources.database.transaction() as session:
+            await session.execute(text("SET LOCAL motionile.allow_purge = 'on'"))
+            await session.execute(text("DELETE FROM audit_log WHERE action LIKE 'auth.%'"))
+            await session.execute(text("DELETE FROM users"))
+            await session.execute(text("DELETE FROM roles WHERE key = :key"), {"key": DESK_ROLE})
 
 
 async def test_the_purge_removes_factors_and_the_export_shows_only_the_enrolment(

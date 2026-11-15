@@ -224,18 +224,18 @@ The `mfa_required` problem carries the ticket only in the cookie:
 }
 ```
 
-`POST /v1/auth/mfa/verify` takes `{code, method}` with `method` `totp` (default) or `recovery`, needs the ticket cookie and an allowlisted Origin, and returns the same body and cookies as login. A wrong code answers `401 invalid_mfa_code`; the fifth wrong code burns the ticket (`401 invalid_challenge`); ten failures for one user in an hour answer `429` across tickets. A recovery code sign-in notifies the user. The access JWT carries `mfa: true` for the family, also after refresh.
+`POST /v1/auth/mfa/verify` takes `{code, method}` with `method` `totp` (default) or `recovery`, needs the ticket cookie and an allowlisted Origin, and returns the same body and cookies as login. A wrong code answers `401 invalid_mfa_code`; the fifth wrong code burns the ticket (`401 invalid_challenge`); ten wrong codes for one user in a one-hour window answer `429 rate_limited` across tickets and also stop `disable` and `recovery-codes` for that window. The budget is checked, the code compared and a failure counted under the user row lock, so concurrent requests on many tickets never compare more than ten wrong codes; a correct code neither counts nor resets it. The `429` carries `Retry-After` and `RateLimit-Reset` with the seconds left in the window, `RateLimit-Limit: 10` and `RateLimit-Remaining: 0`. The `auth.mfa.verify` policy allows five requests per ticket in five minutes and 30 per IP an hour. A recovery code sign-in notifies the user. The access JWT carries `mfa: true` for the family, also after refresh.
 
 Signed-in management needs the session cookie, an allowlisted Origin and the CSRF header, under the `auth.mfa.manage` policy:
 
-| Route                                   | Body               | Answer                                                                          |
-| --------------------------------------- | ------------------ | ------------------------------------------------------------------------------- |
-| GET /v1/auth/mfa                        | none               | `{enrolled, required, recoveryCodesRemaining, confirmedAt}`                     |
-| POST /v1/auth/mfa/totp/setup            | none               | `{secret, otpauthUri}`; `409 mfa_already_enrolled`                              |
-| POST /v1/auth/mfa/totp/confirm          | `{code}`           | `{recoveryCodes}`; marks this family verified, revokes the others, notifies     |
-| POST /v1/auth/mfa/recovery-codes        | `{code}` (TOTP)    | `{recoveryCodes}`, replacing the old ones; `409 mfa_not_enrolled`               |
-| POST /v1/auth/mfa/disable               | `{code, method}`   | 204, notifies; `409 mfa_required_by_role` while an admin permission requires it |
-| POST /v1/admin/users/{userId}/mfa/reset | `{reason}` (1–500) | 204 with `users.manage`; revokes every session, audits the reason, notifies     |
+| Route                                   | Body               | Answer                                                                                                                                                                                                                                                               |
+| --------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET /v1/auth/mfa                        | none               | `{enrolled, required, recoveryCodesRemaining, confirmedAt}`                                                                                                                                                                                                          |
+| POST /v1/auth/mfa/totp/setup            | none               | `{secret, otpauthUri}`; `409 mfa_already_enrolled`                                                                                                                                                                                                                   |
+| POST /v1/auth/mfa/totp/confirm          | `{code}`           | `{recoveryCodes}`; marks this family verified, revokes the others, notifies                                                                                                                                                                                          |
+| POST /v1/auth/mfa/recovery-codes        | `{code}` (TOTP)    | `{recoveryCodes}`, replacing the old ones; `409 mfa_not_enrolled`                                                                                                                                                                                                    |
+| POST /v1/auth/mfa/disable               | `{code, method}`   | 204, notifies; `409 mfa_required_by_role` while an admin permission requires it                                                                                                                                                                                      |
+| POST /v1/admin/users/{userId}/mfa/reset | `{reason}` (1–500) | 204 with `users.manage`; revokes every session, audits the reason, notifies; `409 mfa_self_reset_forbidden` for the caller's own account, `403 mfa_reset_forbidden` for a super admin (unless the caller is one) or a user with an admin permission the caller lacks |
 
 `required` is true when the user holds a permission the default `user` role lacks and the runtime setting `auth.mfa_required_for_admins` (default true, not public) is on. Then every such permission needs a session with the `mfa` claim, otherwise `403 mfa_enrollment_required`; the permission is checked first. API keys and MCP tokens are unaffected. A password reset revokes every family but never removes the factor, so the next sign-in stops at the challenge. The user purge deletes factors and recovery codes, and the data export lists only `enrolled` and `confirmed_at`. Secrets, codes, recovery codes and tickets never appear in logs, audits, traces or errors; audits record `auth.mfa.*` actions with the user only. Admin resets follow the identity-proofing steps in the [auth runbook](runbooks/auth.md#multi-factor-authentication-resets).
 
@@ -243,16 +243,16 @@ Signed-in management needs the session cookie, an allowlisted Origin and the CSR
 
 Errors use application/problem+json and urn:motionile:problem:<code>. Request IDs vary; masked destinations reflect caller input. No code, password or bearer token appears in errors.
 
-| Status | Codes                                                                                                                                                                         |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | turnstile_required                                                                                                                                                            |
-| 401    | unauthenticated, token_expired, invalid_credentials, invalid_challenge, refresh_conflict, refresh_reused, session_expired, invalid_mfa_code                                   |
-| 403    | origin_forbidden, origin_not_allowed, csrf_failed, turnstile_failed, verification_required, account_suspended, mfa_required, mfa_enrollment_required                          |
-| 404    | not_found                                                                                                                                                                     |
-| 409    | verification_conflict, password_already_set, verified_contact_required, last_sign_in_method, mfa_already_enrolled, mfa_setup_required, mfa_not_enrolled, mfa_required_by_role |
-| 422    | validation_failed, invalid_identifier, password_policy, password_breached, invalid_redirect                                                                                   |
-| 429    | rate_limited, otp_cooldown; use Retry-After                                                                                                                                   |
-| 503    | service_unavailable, turnstile_unavailable                                                                                                                                    |
+| Status | Codes                                                                                                                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | turnstile_required                                                                                                                                                                                      |
+| 401    | unauthenticated, token_expired, invalid_credentials, invalid_challenge, refresh_conflict, refresh_reused, session_expired, invalid_mfa_code                                                             |
+| 403    | origin_forbidden, origin_not_allowed, csrf_failed, turnstile_failed, verification_required, account_suspended, mfa_required, mfa_enrollment_required, mfa_reset_forbidden                               |
+| 404    | not_found                                                                                                                                                                                               |
+| 409    | verification_conflict, password_already_set, verified_contact_required, last_sign_in_method, mfa_already_enrolled, mfa_setup_required, mfa_not_enrolled, mfa_required_by_role, mfa_self_reset_forbidden |
+| 422    | validation_failed, invalid_identifier, password_policy, password_breached, invalid_redirect                                                                                                             |
+| 429    | rate_limited, otp_cooldown; use Retry-After and the RateLimit-* headers                                                                                                                                 |
+| 503    | service_unavailable, turnstile_unavailable                                                                                                                                                              |
 
 ## Notifications and verification
 

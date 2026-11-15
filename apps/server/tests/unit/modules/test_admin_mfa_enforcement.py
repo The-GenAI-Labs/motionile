@@ -13,7 +13,7 @@ from motionile.core.db import Database
 from motionile.core.redis import RedisKeyBuilder, RedisStore
 from motionile.core.security.jwt import AccessTokens
 from motionile.core.security.rbac import MfaEnrollmentRequiredError, PermissionDeniedError, Principal, PrincipalKind
-from motionile.modules.access import EffectiveAccess, RequirePermission, admin_permission_keys
+from motionile.modules.access import EffectiveAccess, RequirePermission, admin_permission_keys, covers_admin_access
 from motionile.modules.access import dependencies as dependencies_module
 from motionile.modules.access import service as service_module
 from motionile.modules.platform import MFA_REQUIRED_FOR_ADMINS_SETTING, SETTINGS
@@ -166,6 +166,66 @@ async def test_a_malformed_cache_entry_is_rebuilt(monkeypatch: pytest.MonkeyPatc
         keys = await admin_permission_keys(session, redis)
 
     assert keys == frozenset({"users.manage"})
+
+
+ACTOR_ID = UUID(int=11)
+TARGET_ID = UUID(int=12)
+
+
+@pytest.mark.parametrize(
+    ("actor", "target", "covered"),
+    [
+        (
+            EffectiveAccess(frozenset({"super_admin"}), frozenset()),
+            EffectiveAccess(frozenset({"super_admin"}), frozenset()),
+            True,
+        ),
+        (
+            EffectiveAccess(frozenset({"admin"}), ADMIN_PERMISSIONS),
+            EffectiveAccess(frozenset({"super_admin"}), frozenset()),
+            False,
+        ),
+        (
+            EffectiveAccess(frozenset({"support"}), frozenset({"users.manage"})),
+            EffectiveAccess(frozenset({"admin"}), ADMIN_PERMISSIONS),
+            False,
+        ),
+        (
+            EffectiveAccess(frozenset({"admin"}), ADMIN_PERMISSIONS),
+            EffectiveAccess(frozenset({"support"}), frozenset({"users.manage", "jobs.read"})),
+            True,
+        ),
+        (
+            EffectiveAccess(frozenset({"support"}), frozenset({"users.manage"})),
+            EffectiveAccess(frozenset({"user"}), frozenset({"jobs.read"})),
+            True,
+        ),
+    ],
+)
+async def test_a_reset_needs_every_admin_permission_of_the_target(
+    monkeypatch: pytest.MonkeyPatch, redis: RedisStore, actor: EffectiveAccess, target: EffectiveAccess, covered: bool
+) -> None:
+    access = {ACTOR_ID: actor, TARGET_ID: target}
+    fresh: list[bool] = []
+
+    async def resolve(
+        session: AsyncSession, store: RedisStore, user_id: UUID, *, use_cache: bool = True
+    ) -> EffectiveAccess:
+        del session, store
+        fresh.append(not use_cache)
+        return access[user_id]
+
+    async def admin_keys(session: AsyncSession, store: RedisStore) -> frozenset[str]:
+        del session, store
+        return ADMIN_PERMISSIONS
+
+    monkeypatch.setattr(service_module, "resolve_access", resolve)
+    monkeypatch.setattr(service_module, "admin_permission_keys", admin_keys)
+    async with NullDatabase().transaction() as session:
+        result = await covers_admin_access(session, redis, ACTOR_ID, TARGET_ID)
+
+    assert result is covered
+    assert fresh == [True, True]
 
 
 def test_the_admin_mfa_setting_defaults_on_and_is_not_public() -> None:

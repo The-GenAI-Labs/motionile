@@ -1,4 +1,5 @@
 import json
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import cast
@@ -103,6 +104,18 @@ async def admin_permission_keys(session: AsyncSession, redis: RedisStore) -> fro
     keys = await AccessRepository(session).permissions_outside_role(DEFAULT_ROLE)
     await redis.set(key, json.dumps(keys), ttl=ACCESS_CACHE_TTL)
     return frozenset(keys)
+
+
+def can_grant(access: EffectiveAccess, permissions: AbstractSet[str]) -> bool:
+    return SUPER_ADMIN in access.roles or permissions <= access.permissions
+
+
+async def covers_admin_access(session: AsyncSession, redis: RedisStore, actor_id: UUID, target_id: UUID) -> bool:
+    actor = await resolve_access(session, redis, actor_id, use_cache=False)
+    target = await resolve_access(session, redis, target_id, use_cache=False)
+    if SUPER_ADMIN in target.roles and SUPER_ADMIN not in actor.roles:
+        return False
+    return can_grant(actor, target.permissions & await admin_permission_keys(session, redis))
 
 
 async def holds_admin_permission(session: AsyncSession, redis: RedisStore, user_id: UUID) -> bool:
@@ -237,8 +250,7 @@ class AccessService:
     async def ensure_actor_can_grant(self, actor: Principal, permissions: set[str]) -> None:
         if actor.user_id is None:
             raise ForbiddenError(code="permission_denied")
-        access = await self.effective(actor.user_id)
-        if SUPER_ADMIN not in access.roles and not permissions.issubset(access.permissions):
+        if not can_grant(await self.effective(actor.user_id), permissions):
             raise ForbiddenError(code="permission_escalation")
 
     def _response(self, role: Role, permissions: set[str], user_count: int = 0) -> RoleResponse:

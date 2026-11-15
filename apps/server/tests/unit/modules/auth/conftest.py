@@ -47,12 +47,25 @@ async def fake_access(
     return EffectiveAccess(frozenset(state_of(session).roles.get(user_id, [])), frozenset())
 
 
-ADMIN_ROLES = frozenset({"admin", "super_admin"})
+SUPER_ADMIN = "super_admin"
+ADMIN_ROLES = frozenset({"admin", SUPER_ADMIN})
 
 
 async def fake_holds_admin_permission(session: AsyncSession, redis_store: RedisStore, user_id: UUID) -> bool:
     del redis_store
     return not ADMIN_ROLES.isdisjoint(state_of(session).roles.get(user_id, []))
+
+
+async def fake_covers_admin_access(
+    session: AsyncSession, redis_store: RedisStore, actor_id: UUID, target_id: UUID
+) -> bool:
+    del redis_store
+    roles = state_of(session).roles
+    actor = frozenset(roles.get(actor_id, []))
+    target = frozenset(roles.get(target_id, []))
+    if SUPER_ADMIN in actor:
+        return True
+    return SUPER_ADMIN not in target and target & ADMIN_ROLES <= actor
 
 
 async def fake_admin_mfa_required(session: AsyncSession, redis_store: RedisStore) -> bool:
@@ -120,6 +133,7 @@ async def auth_service(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AuthSer
     monkeypatch.setattr(mfa_service_module, "UsersService", FakeUsersService)
     monkeypatch.setattr(mfa_service_module, "holds_admin_permission", fake_holds_admin_permission)
     monkeypatch.setattr(mfa_service_module, "admin_mfa_required", fake_admin_mfa_required)
+    monkeypatch.setattr(mfa_service_module, "covers_admin_access", fake_covers_admin_access)
     service = AuthService(
         AuthRuntime(resources), AuditContext(ip=ip_address("203.0.113.1"), user_agent="Firefox/143 Windows")
     )

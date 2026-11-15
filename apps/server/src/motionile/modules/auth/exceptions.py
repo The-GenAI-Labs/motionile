@@ -1,7 +1,7 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from motionile.core.errors import ForbiddenError, ProblemDetails, problem_response, request_id_of
+from motionile.core.errors import ConflictError, ForbiddenError, ProblemDetails, problem_response, request_id_of
 from motionile.core.security.cookies import CookieManager
 from motionile.modules.auth.schemas import ChallengeResponse, MfaChallengeResponse
 
@@ -35,6 +35,16 @@ async def verification_required_response(request: Request, error: Exception) -> 
     )
     CookieManager.for_settings(request.app.state.resources.settings).set_ticket(response, error.ticket)
     return response
+
+
+class MfaSelfResetForbiddenError(ConflictError):
+    default_code = "mfa_self_reset_forbidden"
+    title = "You cannot reset your own multi-factor authentication"
+
+
+class MfaResetForbiddenError(ForbiddenError):
+    default_code = "mfa_reset_forbidden"
+    title = "You cannot reset the multi-factor authentication of a user with more access than you"
 
 
 class MfaProblem(ProblemDetails):

@@ -64,7 +64,11 @@ A user who lost both the authenticator and every recovery code asks through the 
 
 Reset with `POST /v1/admin/users/{userId}/mfa/reset` and a reason of 1 to 500 characters (needs `users.manage` and an MFA-verified session). The factor and recovery codes are deleted, every session of the user is revoked, `auth.mfa.reset` is audited with the reason and the user gets the `mfa_reset` notice. Record the support ticket in the reason; never paste codes or secrets into it.
 
-Enrolment needs no admin permission, so an admin without a factor can always enrol from **Settings → Security**. An admin who lost the factor needs another MFA-verified admin with `users.manage` to reset it; keep at least two enrolled admins. `auth.mfa_required_for_admins` is changed only through the admin settings API, which itself needs an MFA-verified admin session.
+The reset refuses two cases before it looks at the factor. `409 mfa_self_reset_forbidden`: nobody resets their own factor; an admin who lost theirs asks another admin. `403 mfa_reset_forbidden`: the target holds the `super_admin` role and the caller does not, or the target holds an admin permission the caller lacks; ask an admin whose permissions cover the target's (a super admin covers everyone). Neither refusal changes the account or writes `auth.mfa.reset`.
+
+A user who reports `429` on the MFA step has had ten wrong codes in the last hour, from any ticket or from disable and recovery-code replacement. `Retry-After` shows the seconds left; the budget is not reset by support. Repeated lockouts with `auth.mfa.failed` audits the user does not recognise mean the password is known to someone else: ask the user to reset it, and force a sign-out from the admin panel.
+
+Enrolment needs no admin permission, so an admin without a factor can always enrol from **Settings → Security**. An admin who lost the factor needs another MFA-verified admin with `users.manage` whose permissions cover theirs to reset it; a super admin needs another super admin, so keep at least two enrolled super admins. `auth.mfa_required_for_admins` is changed only through the admin settings API, which itself needs an MFA-verified admin session.
 
 ## Troubleshooting and staging acceptance
 

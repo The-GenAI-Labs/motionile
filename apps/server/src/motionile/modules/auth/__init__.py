@@ -10,6 +10,8 @@ from motionile.modules.auth.dependencies import (
 )
 from motionile.modules.auth.exceptions import (
     MfaRequiredError,
+    MfaResetForbiddenError,
+    MfaSelfResetForbiddenError,
     VerificationRequiredError,
     mfa_required_response,
     verification_required_response,
@@ -32,7 +34,9 @@ __all__ = [
     "MfaFactor",
     "MfaRecoveryCode",
     "MfaRequiredError",
+    "MfaResetForbiddenError",
     "MfaResetRequest",
+    "MfaSelfResetForbiddenError",
     "MfaService",
     "MfaServiceDep",
     "OAuthIdentity",

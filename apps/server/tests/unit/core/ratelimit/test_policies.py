@@ -19,7 +19,7 @@ CONTEXT_POLICIES = {
     ],
     "auth.otp.verify": [(5, 5 * MINUTE, RateLimitScope.IDENTIFIER)],
     "auth.refresh": [(30, MINUTE, RateLimitScope.SESSION)],
-    "auth.mfa.verify": [(5, 5 * MINUTE, RateLimitScope.IDENTIFIER)],
+    "auth.mfa.verify": [(5, 5 * MINUTE, RateLimitScope.IDENTIFIER), (30, HOUR, RateLimitScope.IP)],
     "auth.mfa.manage": [(20, HOUR, RateLimitScope.USER)],
     "api.default": [(120, MINUTE, RateLimitScope.USER), (60, MINUTE, RateLimitScope.IP)],
     "catalog.read": [(600, MINUTE, RateLimitScope.IP)],

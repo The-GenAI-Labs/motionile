@@ -16,7 +16,7 @@ Placeholders:
 
 | Secret                                                                               | Where it lives                                                                                   | Rotate every | Downtime                                       |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ------------ | ---------------------------------------------- |
-| Neon `motionile` role password                                                       | SSM `DATABASE_URL`, `DATABASE_DIRECT_URL`                                                        | 180 days     | Minutes, between reset and redeploy            |
+| Neon `motionile_app` runtime and `motionile` owner role passwords                    | SSM `DATABASE_URL`, `DATABASE_DIRECT_URL` (runtime), `DATABASE_MIGRATION_URL` (owner)            | 180 days     | Minutes, between reset and redeploy            |
 | `REDIS_PASSWORD`                                                                     | SSM                                                                                              | 365 days     | Seconds, while containers are recreated        |
 | JWT signing key (from Phase 4)                                                       | SSM, parameter added to `deploy/parameters.csv` in Phase 4                                       | 180 days     | None with the overlap procedure                |
 | `ENCRYPTION_KEYS`                                                                    | SSM                                                                                              | 365 days     | None                                           |
@@ -68,14 +68,15 @@ gh run watch --repo <GITHUB_OWNER>/<REPO> "$(gh run list --repo <GITHUB_OWNER>/<
 
 Production waits for a reviewer to approve the `production` environment. This deploys the current head of the branch, which equals the running tag unless a merge is pending.
 
-Option B, on the instance as `deploy` (fastest, no SSH window needed):
+Option B, on the instance as `deploy` (fastest, no SSH window needed). `deploy.sh` reads the owner `DATABASE_MIGRATION_URL` on its standard input, and the instance cannot read that parameter itself: only the GitHub deploy role can decrypt it. Paste it from the password manager (`motionile-<ENV> ... motionile owner`); neither the instance nor your own AWS credentials can decrypt `/motionile-deploy/<ENV>/DATABASE_MIGRATION_URL`, whose KMS key lets only the GitHub deploy role decrypt. `read -rs` keeps it off the screen, the command line and the shell history:
 
 ```bash
-/srv/motionile/bundle/scripts/deploy.sh "$(cat /srv/motionile/state/current-tag)"
+IFS= read -rs owner_url
+printf '%s\n' "$owner_url" | /srv/motionile/bundle/scripts/deploy.sh "$(cat /srv/motionile/state/current-tag)"; unset owner_url
 curl -fsS https://<API_DOMAIN>/health/ready
 ```
 
-Expected result: the log ends with `deployed <tag>`, and readiness returns `{"status":"ok","checks":{"postgres":"ok","redis":"ok"}}`. `deploy.sh` also waits for `/health/ready` before it records the tag, so a wrong credential fails the deployment. When the tag is redeployed onto itself there is no older tag to roll back to: if it fails, fix the parameter and run it again.
+Expected result: the log ends with `deployed <tag>`, and readiness returns `{"status":"ok","checks":{"postgres":"ok","redis":"ok"}}`. `deploy.sh` also waits for `/health/ready` before it records the tag, so a wrong credential fails the deployment. When the tag is redeployed onto itself there is no older tag to roll back to: a failure before the restart leaves the running containers untouched, and a failure after it restarts the same tag with the previous environment; fix the parameter and run it again. Without the owner URL at hand, use Option A.
 
 ## 1. Database password (Neon)
 
@@ -84,11 +85,11 @@ Resetting the password invalidates the old one immediately, so new connections f
 1. Prepare the rotation file template with the hosts you already use (see [neon-setup.md](neon-setup.md#5-build-the-two-connection-strings)):
 
    ```text
-   DATABASE_URL=postgresql://motionile:<NEW_PASSWORD>@<ENDPOINT_ID>-pooler.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
-   DATABASE_DIRECT_URL=postgresql://motionile:<NEW_PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
+   DATABASE_URL=postgresql://motionile_app:<NEW_PASSWORD>@<ENDPOINT_ID>-pooler.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
+   DATABASE_DIRECT_URL=postgresql://motionile_app:<NEW_PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
    ```
 
-2. In the Neon Console select project `motionile-<ENV>`, branch `<ENV>`, open **Postgres database → Roles**, open the menu of `motionile`, choose **Reset password**, click **Reset**. Copy the new password.
+2. The runtime role `motionile_app` is created by SQL, not in the console ([database-roles.md](database-roles.md#3-rotate-a-password)): in the Neon SQL Editor, signed in as `motionile`, run `ALTER ROLE motionile_app WITH PASSWORD '<NEW_PASSWORD>';`. The owner `motionile` is rotated separately in the console (**Postgres database → Roles → motionile → Reset password**) and goes only into `DATABASE_MIGRATION_URL` (stored under `/motionile-deploy/<ENV>/`), which needs no restart.
 
    Expected result: a modal with the new password. Running requests keep their open connections; new connections fail with `password authentication failed`.
 

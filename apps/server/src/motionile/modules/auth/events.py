@@ -35,7 +35,7 @@ class SessionFamilyRevoked(DomainEvent):
 class SessionsRevokedEverywhere(DomainEvent):
     name: ClassVar[str] = "sessions.revoked_everywhere"
     user_id: UUID
-    reason: Literal["logout_all", "password_changed"]
+    reason: Literal["logout_all", "password_changed", "signed_out_everyone"]
 
 
 class RefreshTokenReuseDetected(DomainEvent):

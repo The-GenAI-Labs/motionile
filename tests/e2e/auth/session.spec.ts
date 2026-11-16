@@ -11,7 +11,7 @@ test("visible idle sessions refresh silently past the original access expiry", a
   context,
 }) => {
   await registerApi(page);
-  const original = (await context.cookies()).find((cookie) => cookie.name === "mo_auth");
+  const original = (await context.cookies()).find((cookie) => cookie.name === "__Secure-mo_auth");
   expect(original).toBeDefined();
   const expiry = Number(original?.value) * 1000;
   expect(expiry - Date.now()).toBeLessThanOrEqual(75000);
@@ -19,7 +19,7 @@ test("visible idle sessions refresh silently past the original access expiry", a
   await expect
     .poll(
       async () => {
-        const hint = (await context.cookies()).find((cookie) => cookie.name === "mo_auth");
+        const hint = (await context.cookies()).find((cookie) => cookie.name === "__Secure-mo_auth");
         return Number(hint?.value);
       },
       { timeout: 30000 },
@@ -68,7 +68,8 @@ test("revocation from another context redirects once and preserves the destinati
     const body = (await sessions.json()) as { items: { id: string; current: boolean }[] };
     const target = body.items.find((session) => !session.current);
     expect(target).toBeDefined();
-    const csrf = (await other.cookies()).find((cookie) => cookie.name === "mo_csrf")?.value ?? "";
+    const csrf =
+      (await other.cookies()).find((cookie) => cookie.name === "__Secure-mo_csrf")?.value ?? "";
     const revoked = await other.request.delete(`${authOrigin}/v1/auth/sessions/${target?.id}`, {
       headers: { Origin: authOrigin, "X-CSRF-Token": csrf },
     });
@@ -94,7 +95,9 @@ test("failed refresh makes one request and reaches login without a loop", async 
   await registerApi(page);
   await context.clearCookies({ name: "__Secure-mo_rt" });
   await context.clearCookies({ name: "__Secure-mo_at" });
-  await context.addCookies([{ name: "mo_auth", value: "1", url: authOrigin, secure: true }]);
+  await context.addCookies([
+    { name: "__Secure-mo_auth", value: "1", url: authOrigin, secure: true },
+  ]);
   let calls = 0;
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/v1/auth/refresh") calls += 1;

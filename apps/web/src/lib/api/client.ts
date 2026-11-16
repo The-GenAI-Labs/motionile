@@ -3,7 +3,7 @@ import axios, { type AxiosInstance, isAxiosError } from "axios";
 import { env } from "@/config/env";
 import { ApiError } from "@/lib/api/api-error";
 import { API_ACCEPT_HEADER, API_TIMEOUT_MS } from "@/lib/api/constants";
-import { readCookie } from "@/lib/auth/cookies";
+import { readCsrfToken } from "@/lib/auth/cookies";
 import { REAUTHENTICATION_REQUIRED, requestReauthentication } from "@/lib/auth/reauthentication";
 import { refreshSession, waitForRefresh } from "@/lib/auth/refresh";
 import { expireSession } from "@/lib/auth/session-expiry";
@@ -30,7 +30,7 @@ export const createApiClient = (baseURL: string = env.NEXT_PUBLIC_API_URL): Axio
   });
   instance.interceptors.request.use((config) => {
     if (unsafeMethods.has(config.method ?? "get")) {
-      const csrf = readCookie("mo_csrf");
+      const csrf = readCsrfToken();
       if (csrf) config.headers.set("X-CSRF-Token", csrf);
     }
     return config;

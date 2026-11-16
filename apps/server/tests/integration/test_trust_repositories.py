@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
-from sqlalchemy import select, text, update
+from sqlalchemy import select, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -102,7 +102,9 @@ async def test_contact_messages_are_marked_once_and_purged_with_their_sender(rol
     assert await store.delete_for_user(sender) == 1
 
 
-async def test_consents_are_append_only_and_purged_only_with_the_flag(rolled_back_session: AsyncSession) -> None:
+async def test_consents_are_append_only_and_purged_only_for_a_user_past_the_purge_window(
+    rolled_back_session: AsyncSession,
+) -> None:
     user = await make_user(rolled_back_session, f"consent-{new_id()}@example.com")
     repository = ConsentRepository(rolled_back_session)
 
@@ -119,6 +121,10 @@ async def test_consents_are_append_only_and_purged_only_with_the_flag(rolled_bac
             await rolled_back_session.execute(
                 update(UserConsent).where(UserConsent.user_id == user).values(version="x")
             )
+    assert await repository.purge(user) == 0
+    await rolled_back_session.execute(
+        update(User).where(User.id == user).values(status="deleted", deleted_at=NOW - timedelta(days=31))
+    )
     assert await repository.purge(user) == 2
 
 
@@ -162,8 +168,6 @@ async def test_a_purged_user_with_credits_is_anonymized_and_one_without_is_delet
     await CreditsService(resources.clock, resources.settings.billing).grant(
         rolled_back_session, GrantCommand(funded, 10, "promo", f"welcome:{funded}")
     )
-    await rolled_back_session.execute(text("SET LOCAL motionile.allow_purge = 'on'"))
-
     for user_id in (funded, plain):
         row = await rolled_back_session.get(User, user_id)
         assert row is not None

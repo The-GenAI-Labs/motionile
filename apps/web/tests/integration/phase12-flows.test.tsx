@@ -55,7 +55,7 @@ afterAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   recorder.requests = [];
-  document.cookie = "mo_csrf=csrf-token; path=/";
+  document.cookie = "__Secure-mo_csrf=csrf-token; path=/; Secure";
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(560);
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(1200);
   client = new QueryClient({

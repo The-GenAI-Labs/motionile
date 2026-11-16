@@ -23,8 +23,8 @@ const failure = (config: InternalAxiosRequestConfig, code: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  document.cookie = "mo_auth=; Max-Age=0";
-  document.cookie = "mo_csrf=; Max-Age=0";
+  document.cookie = "__Secure-mo_auth=; Max-Age=0; Secure";
+  document.cookie = "__Secure-mo_csrf=; Max-Age=0; Secure";
 });
 
 afterEach(() => {
@@ -64,16 +64,16 @@ describe("safe return paths", () => {
 
   it("reads only valid numeric expiry hints", () => {
     expect(readAccessExpiry()).toBeNull();
-    document.cookie = "mo_auth=invalid";
+    document.cookie = "__Secure-mo_auth=invalid; Secure";
     expect(readAccessExpiry()).toBeNull();
-    document.cookie = "mo_auth=2000000000";
+    document.cookie = "__Secure-mo_auth=2000000000; Secure";
     expect(readAccessExpiry()).toBe(2000000000000);
   });
 });
 
 describe("session HTTP coordination", () => {
   it("copies the CSRF cookie on writes only", async () => {
-    document.cookie = "mo_csrf=bound-token";
+    document.cookie = "__Secure-mo_csrf=bound-token; Secure";
     const client = createApiClient();
     const headers: unknown[] = [];
     client.defaults.adapter = (config) => {
@@ -180,7 +180,7 @@ describe("session HTTP coordination", () => {
       await callback();
     });
     vi.stubGlobal("navigator", { locks: { request: requestLock } });
-    document.cookie = "mo_auth=2000000000";
+    document.cookie = "__Secure-mo_auth=2000000000; Secure";
     await refreshSession();
     expect(requestLock).toHaveBeenCalledWith("mo-auth-refresh", expect.any(Function));
     expect(refresh).not.toHaveBeenCalled();

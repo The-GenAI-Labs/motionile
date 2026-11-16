@@ -31,6 +31,7 @@ class World:
     renditions: dict[UUID, Rendition] = field(default_factory=dict[UUID, Rendition])
     tracks: dict[UUID, MusicTrack] = field(default_factory=dict[UUID, MusicTrack])
     referenced: set[UUID] = field(default_factory=set[UUID])
+    busy_renders: set[UUID] = field(default_factory=set[UUID])
     transactions: int = 0
     rollbacks: int = 0
 

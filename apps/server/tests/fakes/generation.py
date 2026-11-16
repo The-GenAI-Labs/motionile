@@ -53,6 +53,7 @@ class GenerationWorld:
     scenes: list[Scene] = field(default_factory=list[Scene])
     events: list[JobEvent] = field(default_factory=list[JobEvent])
     locked_creations: list[UUID] = field(default_factory=list[UUID])
+    busy_jobs: set[UUID] = field(default_factory=set[UUID])
     media: dict[UUID, list[SceneMediaRow]] = field(default_factory=dict[UUID, list[SceneMediaRow]])
     tick: int = 0
 

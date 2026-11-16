@@ -10,7 +10,7 @@ from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal, Self
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
 from cryptography import x509
 from cryptography.exceptions import UnsupportedAlgorithm
@@ -118,6 +118,10 @@ class AppEnv(StrEnum):
 class AppRole(StrEnum):
     SERVICE = "service"
     RENDER_WORKER = "render_worker"
+    MIGRATOR = "migrator"
+
+
+SERVICE_CHECKED_ROLES: frozenset[AppRole] = frozenset({AppRole.SERVICE, AppRole.MIGRATOR})
 
 
 class ProvidersMode(StrEnum):
@@ -178,6 +182,10 @@ def with_root_certificate(url: str, root_certificate: str) -> str:
     query = [(name, value) for name, value in parse_qsl(parts.query, keep_blank_values=True) if name != "sslrootcert"]
     query.append(("sslrootcert", root_certificate))
     return urlunsplit(parts._replace(query=urlencode(query)))
+
+
+def user_name_of(url: str) -> str:
+    return unquote(urlsplit(url).username or "")
 
 
 def verifying_ssl_context(url: str, ca_cert_path: str | None) -> ssl.SSLContext | None:
@@ -287,6 +295,7 @@ class DatabaseSettings(GroupSettings):
 
     url: str = Field(default=LOCAL_DATABASE_URL, min_length=1)
     direct_url: OptionalText = None
+    migration_url: OptionalSecret = None
     pool_size: int = Field(default=10, ge=1, le=100)
     max_overflow: int = Field(default=10, ge=0, le=100)
     pool_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
@@ -304,9 +313,21 @@ class DatabaseSettings(GroupSettings):
             raise ValueError(message)
         return value
 
+    @field_validator("migration_url")
+    @classmethod
+    def require_postgres_owner_scheme(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not value.get_secret_value().startswith(POSTGRES_SCHEMES):
+            message = "must be a postgresql:// connection URL"
+            raise ValueError(message)
+        return value
+
     @property
-    def migration_url(self) -> str:
+    def unpooled_url(self) -> str:
         return self.direct_url or self.url
+
+    @property
+    def owner_url(self) -> str:
+        return self.migration_url.get_secret_value() if self.migration_url is not None else self.unpooled_url
 
     @property
     def async_url(self) -> str:
@@ -314,28 +335,53 @@ class DatabaseSettings(GroupSettings):
 
     @property
     def direct_async_url(self) -> str:
-        return for_asyncpg(self.migration_url)
+        return for_asyncpg(self.unpooled_url)
 
     @property
-    def libpq_migration_url(self) -> str:
-        url = self.migration_url
-        if ssl_mode_of(url) in VERIFYING_SSL_MODES:
-            if self.ca_cert_path:
-                url = with_root_certificate(url, self.ca_cert_path)
-            elif root_certificate_of(url) is None:
-                url = with_root_certificate(url, SYSTEM_ROOT_CERTIFICATES)
-        return url
+    def libpq_direct_url(self) -> str:
+        return self.with_root_certificate(self.unpooled_url)
+
+    @property
+    def libpq_owner_url(self) -> str:
+        return self.with_root_certificate(self.owner_url)
 
     @property
     def sqlalchemy_migration_url(self) -> str:
-        return with_driver(self.libpq_migration_url, PSYCOPG_SCHEME)
+        return with_driver(self.libpq_owner_url, PSYCOPG_SCHEME)
+
+    @property
+    def runtime_user_names(self) -> frozenset[str]:
+        return frozenset(user_name_of(url) for url in (self.url, self.unpooled_url))
+
+    @property
+    def owner_user_name(self) -> str:
+        return user_name_of(self.owner_url)
 
     @property
     def verifies_server_certificates(self) -> bool:
-        return all(ssl_mode_of(url) == "verify-full" for url in (self.url, self.migration_url))
+        return all(ssl_mode_of(url) == "verify-full" for url in (self.url, self.unpooled_url, self.owner_url))
+
+    def with_root_certificate(self, url: str) -> str:
+        if ssl_mode_of(url) in VERIFYING_SSL_MODES:
+            if self.ca_cert_path:
+                return with_root_certificate(url, self.ca_cert_path)
+            if root_certificate_of(url) is None:
+                return with_root_certificate(url, SYSTEM_ROOT_CERTIFICATES)
+        return url
 
     def ssl_context(self, *, direct: bool = False) -> ssl.SSLContext | None:
-        return verifying_ssl_context(self.migration_url if direct else self.url, self.ca_cert_path)
+        return verifying_ssl_context(self.unpooled_url if direct else self.url, self.ca_cert_path)
+
+    def role_problems(self, *, migrator: bool) -> list[str]:
+        if not migrator:
+            if self.migration_url is not None:
+                return ["DATABASE_MIGRATION_URL is only for APP_ROLE=migrator; runtime processes use the DML-only role"]
+            return []
+        if self.migration_url is None:
+            return ["DATABASE_MIGRATION_URL must be set for APP_ROLE=migrator"]
+        if self.owner_user_name in self.runtime_user_names:
+            return ["DATABASE_URL and DATABASE_DIRECT_URL must connect as the DML-only runtime role, not the owner"]
+        return []
 
 
 class RedisSettings(GroupSettings):
@@ -1354,6 +1400,13 @@ class ObservabilitySettings(GroupSettings):
         return self.sentry_dsn is not None
 
 
+class TaskQueueSettings(GroupSettings):
+    model_config = SettingsConfigDict(env_prefix="TASKS_")
+
+    stalled_generation_seconds: int = Field(default=300, ge=300, le=7_200)
+    stalled_render_seconds: int = Field(default=600, ge=600, le=7_200)
+
+
 class ProcessEnvironment(GroupSettings):
     model_config = SettingsConfigDict(env_ignore_empty=True, hide_input_in_errors=True)
 
@@ -1401,6 +1454,7 @@ class Settings(BaseModel):
     mcp: McpSettings = Field(default_factory=McpSettings)
     oauth_server: OAuthServerSettings = Field(default_factory=OAuthServerSettings)
     observability: ObservabilitySettings = Field(default_factory=ObservabilitySettings)
+    tasks: TaskQueueSettings = Field(default_factory=TaskQueueSettings)
     process_environment: ProcessEnvironment = Field(default_factory=ProcessEnvironment)
 
     @model_validator(mode="after")
@@ -1427,6 +1481,8 @@ class Settings(BaseModel):
             and self.app.providers_mode is not ProvidersMode.FAKE
         ):
             raise ValueError("SEARCH_PROVIDER=fake requires PROVIDERS_MODE=fake")
+        if self.tasks.stalled_render_seconds >= self.render.stall_seconds:
+            raise ValueError("TASKS_STALLED_RENDER_SECONDS must stay below RENDER_STALL_SECONDS")
         if self.app.providers_mode is not ProvidersMode.FAKE:
             if self.safety.moderation_provider == "fake":
                 raise ValueError("SAFETY_MODERATION_PROVIDER=fake requires PROVIDERS_MODE=fake")
@@ -1447,7 +1503,8 @@ class Settings(BaseModel):
         if "url" not in self.database.model_fields_set:
             problems.append("DATABASE_URL must be set")
         elif not self.database.verifies_server_certificates:
-            problems.append("DATABASE_URL and DATABASE_DIRECT_URL must use sslmode=verify-full")
+            problems.append("DATABASE_URL, DATABASE_DIRECT_URL and DATABASE_MIGRATION_URL must use sslmode=verify-full")
+        problems.extend(self.database.role_problems(migrator=self.app.role is AppRole.MIGRATOR))
         if "url" not in self.redis.model_fields_set:
             problems.append("REDIS_URL must be set")
         problems.extend(self.redis.tls_problems())
@@ -1455,11 +1512,11 @@ class Settings(BaseModel):
             problems.append("ENCRYPTION_KEYS must be set")
         if "bucket" not in self.storage.model_fields_set:
             problems.append("STORAGE_BUCKET must be set")
-        if self.app.role is AppRole.SERVICE:
+        if self.app.role in SERVICE_CHECKED_ROLES:
             problems.extend(self.service_deployment_problems())
         problems.extend(self.audio_deployment_problems())
         problems.extend(self.media_deployment_problems())
-        if self.app.role is AppRole.SERVICE:
+        if self.app.role in SERVICE_CHECKED_ROLES:
             problems.extend(self.ai_deployment_problems())
             problems.extend(self.search_deployment_problems())
             problems.extend(self.publishing_deployment_problems())
@@ -1580,7 +1637,7 @@ class Settings(BaseModel):
                 "CLOUDFRONT_KEY_PAIR_ID": self.media.cloudfront_key_pair_id,
                 "MEDIA_COOKIE_DOMAIN or AUTH_COOKIE_DOMAIN": self.media_cookie_domain,
             }
-            if self.app.role is AppRole.SERVICE:
+            if self.app.role in SERVICE_CHECKED_ROLES:
                 required["CLOUDFRONT_PRIVATE_KEY"] = self.media.cloudfront_private_key
             problems.extend(f"{name} must be set" for name, value in required.items() if not value)
         return problems

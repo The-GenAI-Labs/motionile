@@ -95,7 +95,7 @@ main() {
     printf '%s\n' "$source_password"
     tr -d '\r\n' <"$work_dir/token"
     printf '\n'
-  } | compose run --rm --no-deps -T migrate python -m motionile.scripts.copy_redis_state "${arguments[@]}" >"$work_dir/report" || status=$?
+  } | compose run --rm --no-deps -T worker-default python -m motionile.scripts.copy_redis_state "${arguments[@]}" >"$work_dir/report" || status=$?
 
   local line
   while IFS= read -r line; do

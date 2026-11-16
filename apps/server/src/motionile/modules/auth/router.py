@@ -14,7 +14,7 @@ from motionile.core.bot.turnstile import require_turnstile
 from motionile.core.errors import AppError, ProblemDetails, problem_responses
 from motionile.core.http.safe_client import OutboundRequestBlockedError, ResponseTooLargeError
 from motionile.core.ratelimit.limiter import rate_limit
-from motionile.core.security.cookies import CSRF_COOKIE, MFA_COOKIE, OAUTH_COOKIE, TICKET_COOKIE, CookieManager
+from motionile.core.security.cookies import MFA_COOKIE, OAUTH_COOKIE, TICKET_COOKIE, CookieManager, csrf_cookie_of
 from motionile.core.security.identifiers import normalize_identifier
 from motionile.modules.auth.contracts import protection
 from motionile.modules.auth.dependencies import (
@@ -301,7 +301,7 @@ async def refresh(
     service: AuthServiceDep,
     cookies: CookieManagerDep,
 ) -> None:
-    tokens = await service.refresh(refresh_token, request.cookies.get(CSRF_COOKIE), request.headers.get("X-CSRF-Token"))
+    tokens = await service.refresh(refresh_token, csrf_cookie_of(request.cookies), request.headers.get("X-CSRF-Token"))
     cookies.set_session(response, tokens)
 
 
@@ -568,7 +568,7 @@ async def oauth_start(
     cookies = CookieManager.for_settings(service.resources.settings)
     if query.intent == "link" and principal and principal.session_id:
         service.runtime.csrf.verify(
-            principal.session_id, request.cookies.get(CSRF_COOKIE), request.headers.get("X-CSRF-Token")
+            principal.session_id, csrf_cookie_of(request.cookies), request.headers.get("X-CSRF-Token")
         )
     location, browser = await OAuthService(service).start(
         provider, query.next, query.intent, principal, accepted=accepted_versions(query)

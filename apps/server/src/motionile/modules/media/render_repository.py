@@ -9,7 +9,9 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.ids import new_id
+from motionile.core.tasks.aggregate_lock import Aggregate, aggregate_is_idle
 from motionile.modules.media.domain import (
+    RESUMABLE_RENDER_STATUSES,
     TERMINAL_RENDER_STATUSES,
     RenderStage,
     RenderStatus,
@@ -21,6 +23,7 @@ FRESH_ROWS = {"populate_existing": True}
 TERMINAL_VALUES = tuple(status.value for status in TERMINAL_RENDER_STATUSES)
 ACTIVE_STAGE_VALUES = tuple(stage.status.value for stage in RenderStage)
 ACTIVE_VALUES = (RenderStatus.QUEUED.value, *ACTIVE_STAGE_VALUES)
+RESUMABLE_VALUES = tuple(sorted(status.value for status in RESUMABLE_RENDER_STATUSES))
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +95,10 @@ class RenderJobStore(Protocol):
     async def set_validation_report(self, render_id: UUID, report: Mapping[str, Any]) -> None: ...
 
     async def stalled(self, before: datetime, limit: int) -> list[UUID]: ...
+
+    async def renew_lease(self, render_id: UUID, quiet_before: datetime) -> bool: ...
+
+    async def idle(self, render_id: UUID) -> bool: ...
 
     async def add_rendition(self, row: NewRendition) -> Rendition: ...
 
@@ -226,6 +233,23 @@ class SqlRenderJobRepository:
             .limit(limit)
         )
         return list(await self.session.scalars(statement))
+
+    async def renew_lease(self, render_id: UUID, quiet_before: datetime) -> bool:
+        statement = (
+            update(Render)
+            .where(
+                Render.id == render_id,
+                Render.status.in_(RESUMABLE_VALUES),
+                Render.cancel_requested_at.is_(None),
+                Render.updated_at < quiet_before,
+            )
+            .values(updated_at=func.now())
+            .returning(Render.id)
+        )
+        return await self.session.scalar(statement) is not None
+
+    async def idle(self, render_id: UUID) -> bool:
+        return await aggregate_is_idle(self.session, Aggregate.RENDER, render_id)
 
     async def add_rendition(self, row: NewRendition) -> Rendition:
         rendition = Rendition(

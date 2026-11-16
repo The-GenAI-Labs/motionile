@@ -56,7 +56,7 @@ function headersFor(auth: AuthApi, contentType: string): Record<string, string> 
   return {
     Origin: ALLOWED_ORIGIN,
     "X-Forwarded-For": auth.ip,
-    "X-CSRF-Token": auth.cookies.get("mo_csrf") ?? "",
+    "X-CSRF-Token": auth.cookies.get("__Secure-mo_csrf") ?? "",
     Cookie: [...auth.cookies].map(([name, value]) => `${name}=${value}`).join("; "),
     "Content-Type": contentType,
   };

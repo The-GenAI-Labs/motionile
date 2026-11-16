@@ -1,7 +1,8 @@
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete, select, tuple_, update
+from sqlalchemy import delete, distinct, func, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -51,6 +52,37 @@ class AuthRepository:
             .order_by(Session.created_at.desc(), Session.id.desc())
         )
         return list(await self.session.scalars(query))
+
+    async def live_family_totals(self, started_before: datetime) -> tuple[int, int]:
+        root = aliased(Session)
+        query = (
+            select(func.count(distinct(Session.user_id)), func.count(distinct(Session.family_id)))
+            .join(root, root.id == Session.family_id)
+            .where(Session.revoked_at.is_(None), root.created_at <= started_before)
+        )
+        users, families = (await self.session.execute(query)).one()
+        return int(users), int(families)
+
+    async def live_family_page(self, started_before: datetime, limit: int) -> list[tuple[UUID, UUID]]:
+        root = aliased(Session)
+        query = (
+            select(Session.user_id, Session.family_id)
+            .join(root, root.id == Session.family_id)
+            .where(Session.revoked_at.is_(None), root.created_at <= started_before)
+            .distinct()
+            .order_by(Session.family_id)
+            .limit(limit)
+        )
+        return [(user_id, family_id) for user_id, family_id in (await self.session.execute(query)).all()]
+
+    async def revoke_families(self, family_ids: Sequence[UUID], reason: str, now: datetime) -> int:
+        result = await self.session.execute(
+            update(Session)
+            .where(Session.family_id.in_(family_ids), Session.revoked_at.is_(None))
+            .values(revoked_at=now, revoke_reason=reason)
+            .returning(Session.id)
+        )
+        return len(result.all())
 
     async def revocable_families(self, user_id: UUID) -> list[UUID]:
         query = select(Session.family_id).where(Session.user_id == user_id, Session.revoked_at.is_(None)).distinct()

@@ -28,7 +28,9 @@ Exact prices change; estimate them with the [AWS Pricing Calculator](https://cal
 - **CloudWatch:** log ingestion and storage (container logs, host logs, VPC flow logs, WAF logs), custom agent metrics and alarms.
 - **Smaller items:** S3 storage and requests, ECR storage, SES messages, data transfer out of the instance.
 
-RDS is off by default (`enable_rds = false`); Postgres runs on Neon and is billed by Neon.
+- **RDS:** one PostgreSQL 17 instance per environment (`enable_rds = true`, the default), its storage, automated backups and the Secrets Manager secret of the master password, which RDS rotates.
+
+With `enable_rds = false` Postgres runs on Neon instead and is billed by Neon ([neon-setup.md](neon-setup.md)).
 
 ## Conventions
 
@@ -234,7 +236,7 @@ ci_ssh_public_key       = "$(cat ~/motionile-secrets/motionile-staging-deploy.pu
 enable_cdn              = false
 manage_dns              = false
 route53_zone_id         = null
-enable_rds              = false
+enable_rds              = true
 create_oidc_provider    = true
 
 cloudfront_active_key = "initial"
@@ -406,10 +408,10 @@ Expected result: `review` is `PENDING` until AWS answers by email, then `product
 
 OpenTofu already wrote the non-secret parameters. You upload the secret ones (`source` is `owner` in `deploy/parameters.csv`) as SecureString parameters with `infra/scripts/put-parameters.sh`. Each value must be one line and must not contain a single quote.
 
-Gather the external values first. [neon-setup.md](neon-setup.md) explains how to create the Neon project, databases and both connection strings.
+Gather the external values first. The database values come from [database-roles.md](database-roles.md#1-first-setup-before-the-first-deployment-of-phase-19): section 1.1 for RDS (the default), section 1.2 and [neon-setup.md](neon-setup.md) for Neon. Put them in their own file, `infra/parameters/staging-database.env`, as that runbook shows; `DATABASE_MIGRATION_URL` goes to `/motionile-deploy/staging/`, which only the deploy role reads.
 
-- **`DATABASE_URL`**: the Neon **pooled** connection string of the staging database (the host contains `-pooler`), as Neon shows it with `sslmode=require` changed to `sslmode=verify-full` and any `channel_binding=require` kept (see [neon-setup.md](neon-setup.md)). The server translates these for asyncpg.
-- **`DATABASE_DIRECT_URL`**: the Neon **direct** connection string (no `-pooler`), also pasted as shown. Migrations and the job queue use it through psycopg.
+- **`DATABASE_URL`** and **`DATABASE_DIRECT_URL`**: the `motionile_app` runtime login with `sslmode=verify-full`. On RDS both are the instance endpoint; on Neon `DATABASE_URL` is the **pooled** string (the host contains `-pooler`) and `DATABASE_DIRECT_URL` the direct one, with any `channel_binding=require` kept. The server translates these for asyncpg; migrations and the job queue use the direct one through psycopg.
+- **`DATABASE_MIGRATION_URL`**: the `motionile` owner, direct endpoint. It is a `deploy` parameter: `put-parameters.sh` stores it under `/motionile-deploy/staging/`, and only the deploy workflow reads it.
 - **`TURNSTILE_SECRET_KEY`**: in the Cloudflare dashboard, open Turnstile, add a widget for the host name `<STAGING_DOMAIN>`, and copy its secret key.
 - **`ELEVENLABS_API_KEY`**: in the ElevenLabs dashboard, create an API key named `motionile-staging` for narration, alignment and voice cloning. Add `OPENAI_API_KEY` the same way only if you select OpenAI with `AUDIO_TTS_PROVIDER` or `AUDIO_TRANSCRIBER`.
 
@@ -575,7 +577,7 @@ ci_ssh_public_key       = "$(cat ~/motionile-secrets/motionile-production-deploy
 enable_cdn              = false
 manage_dns              = false
 route53_zone_id         = null
-enable_rds              = false
+enable_rds              = true
 create_oidc_provider    = false
 oidc_provider_arn       = "$(tofu -chdir=infra/aws/envs/staging output -raw oidc_provider_arn)"
 promotion_source_repository_arns = $(tofu -chdir=infra/aws/envs/staging output -json ecr_repository_arns | jq -c '[.["motionile-api"], .["motionile-worker"]]')
@@ -612,7 +614,7 @@ Repeat these staging steps with production values. Replace `envs/staging` with `
 4. Step 16: set `enable_cdn = true` in `infra/aws/envs/production/terraform.tfvars` and apply again.
 5. Step 17: add the `cdn` CNAME and check the two `403` responses.
 6. Step 18: check the SES identity for `<PRODUCTION_DOMAIN>`, and request SES production access if you have not yet.
-7. Step 19: build `infra/parameters/production.env` with **new** values (production Neon database, a production Turnstile widget for `<PRODUCTION_DOMAIN>`, new random values, `cloudfront-production-private.pem`), then run `AWS_REGION=ap-south-1 infra/scripts/put-parameters.sh production infra/parameters/production.env` and verify `/motionile/production`.
+7. Step 19: build `infra/parameters/production.env` with **new** values (the production RDS or Neon database with its roles from [database-roles.md](database-roles.md), a production Turnstile widget for `<PRODUCTION_DOMAIN>`, new random values, `cloudfront-production-private.pem`), then run `AWS_REGION=ap-south-1 infra/scripts/put-parameters.sh production infra/parameters/production.env` and verify `/motionile/production`.
 8. Steps 20 and 21: confirm cloud-init on the production instance and record its `DEPLOY_SSH_KNOWN_HOSTS` line.
 
 Expected result: every check passes for production as it did for staging.

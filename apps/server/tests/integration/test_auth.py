@@ -14,7 +14,7 @@ from motionile.core.resources import Resources
 from motionile.core.security.cookies import CSRF_COOKIE
 from motionile.core.security.tokens import token_hash
 from motionile.entrypoints.api import create_app
-from motionile.modules.auth import AuthRuntime
+from motionile.modules.auth import AuthRuntime, EveryoneSignOut, LiveSessions
 from motionile.modules.auth import service as auth_module
 from motionile.modules.notifications import FakeDelivery, Notification
 
@@ -205,3 +205,30 @@ async def test_unverified_login_and_resend(auth_client: AsyncClient, resources: 
     )
     assert verified.status_code == 200
     assert (await auth_client.post("/v1/auth/logout-all", headers=csrf(auth_client))).status_code == 204
+
+
+async def test_signing_out_everyone_ends_every_live_session_and_audits_it_once(
+    auth_client: AsyncClient, resources: Resources
+) -> None:
+    await signup(auth_client)
+    assert (await auth_client.get("/v1/auth/me")).status_code == 200
+    sign_out = EveryoneSignOut(resources)
+    assert await sign_out.live_sessions() == LiveSessions(users=1, families=1)
+
+    report = await sign_out.sign_out(revoke_integrations=False, reason="integration drill", operator="itest")
+
+    assert (report.users, report.families) == (1, 1)
+    assert (await auth_client.get("/v1/auth/me")).status_code == 401
+    assert (await auth_client.post("/v1/auth/refresh", headers=csrf(auth_client))).status_code == 401
+    assert await sign_out.live_sessions() == LiveSessions(users=0, families=0)
+    async with resources.database.transaction() as session:
+        reasons = (await session.execute(text("SELECT DISTINCT revoke_reason FROM sessions"))).scalars().all()
+        audited = (
+            await session.execute(
+                text("SELECT actor_type, metadata FROM audit_log WHERE action = 'auth.sessions.signed_out_everyone'")
+            )
+        ).all()
+    assert list(reasons) == ["admin"]
+    [(actor_type, metadata)] = audited
+    assert actor_type == "system"
+    assert metadata == {"users": 1, "families": 1, "integrationsRevoked": False, "reason": "integration drill"}

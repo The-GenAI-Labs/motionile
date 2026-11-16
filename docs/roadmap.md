@@ -272,7 +272,7 @@ Where each criterion is met:
 
 ## Phase 19 — Reliability and supply chain
 
-**Status:** in progress. Actions pinned by SHA with the `check:actions` lint, the release SBOMs and Postgres `sslmode=verify-full` are merged.
+**Status:** complete in code. Actions pinned by SHA with the `check:actions` lint, Dependabot for actions, the release SBOMs and Postgres `sslmode=verify-full` merged first; the stalled-task recovery ([ADR 0089](adr/0089-stalled-task-recovery-by-worker-heartbeat.md)), the migration owner and DML-only runtime role ([ADR 0090](adr/0090-migration-owner-and-dml-only-runtime-role.md), [`runbooks/database-roles.md`](runbooks/database-roles.md)), the `__Secure-` cookie names ([ADR 0091](adr/0091-secure-prefixed-cookie-names.md)) and the audited `sign_out_everyone` script ([`runbooks/auth.md`](runbooks/auth.md#sign-out-everyone)) complete it, with migration `0016` (owner-only purges of the append-only tables). Owner steps: create the `motionile` owner and `motionile_app` login roles on RDS (or Neon) and the `/motionile-deploy/<env>/DATABASE_MIGRATION_URL` parameter, and apply OpenTofu for the deploy role, before deploying (step 1 of the database roles runbook), run the kill drills of [`reliability.md`](reliability.md) on staging, and remove the old cookie names one release later.
 
 **Scope:** a stalled-job retry task that resumes a job killed mid-stage from its checkpoint instead of failing it; GitHub Actions pinned by commit SHA with Dependabot updates (residual risk 8); a CycloneDX SBOM per image from Trivy attached to each release (V15.1.2); `sslmode=verify-full` for Postgres with the provider CA bundle (V12.3.2); a migration owner role separate from a DML-only runtime role (V13.2.2); `__Secure-` cookie names accepted alongside the old ones for one access-token lifetime (V3.3.1); an audited "sign out everyone" script with its runbook step (V7.4.5).
 
@@ -336,6 +336,7 @@ From [`security/asvs.md`](security/asvs.md) and the residual risks of [`security
 
 - **Public-page CSP** (V3.4.3; residual risk 9): move public pages to hashes when Next.js can hash its inline flight scripts for static output ([ADR 0058](adr/0058-content-security-policy-revisited.md)).
 - **HTTP on the API and MCP hosts** (V4.1.2): answer plain HTTP with an error instead of a redirect once ACME HTTP-01 is confirmed unnecessary.
+- **Old cookie names** (V3.3.1): remove the fallback to `mo_csrf` and `mo_auth` (`LEGACY_CSRF_COOKIE`, `LEGACY_HINT_COOKIE` in `core/security/cookies.py` and `apps/web/src/lib/auth/cookie-names.ts`) in the first release after production has run Phase 19 for at least one access-token lifetime ([ADR 0091](adr/0091-secure-prefixed-cookie-names.md)).
 - **Session lifetime** (V7.1.1): the owner decides between the current 60-day absolute lifetime and 30 days.
 - **Key management policy** (V11.1.1): the owner adopts rotation periods for `ENCRYPTION_KEYS` and `AUTH_JWT_KEYS`.
 - **Media signing** (V11.2.3): presigned S3 URLs or CloudFront's newer signing options if AWS adds them.

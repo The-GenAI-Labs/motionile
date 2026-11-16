@@ -130,15 +130,15 @@ variable "log_level" {
 }
 
 variable "database_statement_cache_size" {
-  description = "asyncpg statement cache size; 0 behind Neon's pooler, 100 with RDS."
+  description = "asyncpg statement cache size; null picks 100 with RDS and 0 behind Neon's pooler."
   type        = number
-  default     = 0
+  default     = null
 }
 
 variable "enable_rds" {
-  description = "Create RDS PostgreSQL instead of using Neon."
+  description = "Create RDS PostgreSQL 17 (the default); false uses Neon."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "rds_instance_class" {

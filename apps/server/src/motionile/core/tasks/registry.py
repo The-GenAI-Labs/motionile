@@ -15,6 +15,7 @@ from motionile.core.error_tracking import report_exception
 TASK_MODULES: tuple[str, ...] = (
     "motionile.core.events",
     "motionile.core.queue_metrics",
+    "motionile.core.tasks.stalled",
     "motionile.modules.billing.tasks",
     "motionile.modules.brand.tasks",
     "motionile.modules.catalog.tasks",

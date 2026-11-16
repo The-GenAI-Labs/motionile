@@ -32,6 +32,11 @@ JOB_TRANSITIONS: Mapping[JobStatus, frozenset[JobStatus]] = {
 
 INITIAL_JOB_STATUS = JobStatus.QUEUED
 
+PAUSED_JOB_STATUSES: frozenset[JobStatus] = frozenset({JobStatus.HELD, JobStatus.AWAITING_APPROVAL})
+RESUMABLE_JOB_STATUSES: frozenset[JobStatus] = frozenset(
+    status for status, targets in JOB_TRANSITIONS.items() if targets and status not in PAUSED_JOB_STATUSES
+)
+
 
 class InvalidJobTransitionError(Exception):
     def __init__(self, current: JobStatus, target: JobStatus) -> None:
@@ -51,3 +56,7 @@ def require_transition(current: JobStatus, target: JobStatus) -> None:
 
 def is_terminal(status: JobStatus) -> bool:
     return status in TERMINAL_JOB_STATUSES
+
+
+def can_resume(status: JobStatus) -> bool:
+    return status in RESUMABLE_JOB_STATUSES

@@ -145,6 +145,9 @@ async def test_a_transient_event_is_only_published(fixture: Fixture) -> None:
         ("planning", JobStatus.RENDERING, False),
         ("completed", JobStatus.PLANNING, False),
         ("failed", JobStatus.FAILED, False),
+        ("held", JobStatus.PLANNING, False),
+        ("held", JobStatus.VOICING, False),
+        ("held", JobStatus.HELD, False),
     ],
 )
 async def test_transitions_follow_the_state_machine_and_allow_staying_put(

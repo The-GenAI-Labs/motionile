@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.core.clock import Clock
 from motionile.core.errors import AppError
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent
-from motionile.modules.retention.rules import BATCH_SIZE, DELETE_RULES, SCRUB_RULES, DeleteRule, ScrubRule
+from motionile.modules.retention.rules import BATCH_SIZE, DELETE_RULES, SCRUB_RULES, RetentionRule, ScrubRule
 
 RELEASED_JOB_RETENTION: Final = timedelta(days=180)
 PENDING_ASSET_RETENTION: Final = timedelta(hours=24)
@@ -24,7 +24,7 @@ logger = structlog.get_logger(__name__)
 
 
 class RetentionStore(Protocol):
-    async def delete_batch(self, rule: DeleteRule, now: datetime) -> int: ...
+    async def delete_batch(self, rule: RetentionRule, now: datetime) -> int: ...
 
     async def scrub_batch(self, rule: ScrubRule, now: datetime) -> int: ...
 
@@ -51,7 +51,7 @@ class RetentionDeps:
     delete_asset: AssetDeleter
     delete_render: OwnedDeleter
     audit: AuditRecorder
-    delete_rules: Sequence[DeleteRule] = DELETE_RULES
+    delete_rules: Sequence[RetentionRule] = DELETE_RULES
     scrub_rules: Sequence[ScrubRule] = SCRUB_RULES
 
 

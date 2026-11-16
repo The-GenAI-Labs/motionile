@@ -11,6 +11,7 @@ from tests.unit.engine.ai.graphs.support import SCENE_COUNT_FOR_THIRTY_SECONDS, 
 
 from motionile.core.config import Settings
 from motionile.core.resources import Resources
+from motionile.core.tasks.aggregate_lock import Aggregate, AggregateBusyError, AggregateLease
 from motionile.engine.ai.graphs.deps import PipelineDependencies
 from motionile.engine.ai.job_options import JobStatus
 from motionile.engine.ai.llm.models import LlmTask
@@ -26,6 +27,8 @@ class Wiring:
         self.checkpointers = 0
         self.builds: list[UUID] = []
         self.failure: Exception | None = None
+        self.leases: list[tuple[Aggregate, UUID]] = []
+        self.busy: set[UUID] = set()
 
     @asynccontextmanager
     async def resources(self) -> AsyncGenerator[Resources]:
@@ -50,8 +53,17 @@ class Wiring:
             raise self.failure
         return self.harness.deps
 
+    @asynccontextmanager
+    async def hold(self, aggregate: Aggregate, aggregate_id: UUID) -> AsyncGenerator[bool]:
+        self.leases.append((aggregate, aggregate_id))
+        yield aggregate_id not in self.busy
+
+    def lease_for(self, settings: Settings) -> AggregateLease:
+        del settings
+        return self.hold
+
     def runner(self) -> GraphPipelineRunner:
-        return GraphPipelineRunner(self.resources, self.checkpointer, self.build)
+        return GraphPipelineRunner(self.resources, self.checkpointer, self.build, self.lease_for)
 
 
 def reviewed() -> Harness:
@@ -67,6 +79,21 @@ async def test_a_run_builds_the_dependencies_for_the_job_and_completes_it() -> N
     assert harness.store.job.status is JobStatus.COMPLETED
     assert wiring.builds == [harness.job_id]
     assert (wiring.opened, wiring.closed, wiring.checkpointers) == (1, 1, 1)
+    assert wiring.leases == [(Aggregate.JOB, harness.job_id)]
+
+
+async def test_a_run_whose_job_is_held_by_another_task_raises_so_the_queue_retries_it_later() -> None:
+    harness = build_harness()
+    wiring = Wiring(harness)
+    wiring.busy.add(harness.job_id)
+    before = harness.store.job.status
+
+    with pytest.raises(AggregateBusyError):
+        await wiring.runner().run(harness.job_id)
+
+    assert harness.store.job.status is before
+    assert (wiring.builds, wiring.checkpointers) == ([], 0)
+    assert (wiring.opened, wiring.closed) == (1, 1)
 
 
 async def test_the_resources_are_closed_when_the_run_fails() -> None:

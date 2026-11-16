@@ -145,7 +145,7 @@ APPLICATION_TABLES = (
     | RUNTIME_ASSET_TABLES
     | MFA_TABLES
 )
-HEAD_REVISION = "0015"
+HEAD_REVISION = "0016"
 
 
 @pytest.fixture
@@ -1202,3 +1202,82 @@ def test_mcp_client_hardening_checks_reject_bad_rows(migrated_engine: Engine, ov
             connection.execute(text(MCP_CLIENT_INSERT), other)
         nested.rollback()
         transaction.rollback()
+
+
+PURGE_FUNCTIONS = {"motionile_purge_job_events", "motionile_purge_moderation_events", "motionile_purge_user_consents"}
+PURGE_FUNCTION_FACTS = text(
+    "SELECT proname, prosecdef, has_function_privilege('public', oid, 'EXECUTE'), "
+    "coalesce(array_to_string(proconfig, ','), '') "
+    "FROM pg_proc WHERE proname LIKE 'motionile_purge_%'"
+)
+PROBE_ROLE = "motionile_purge_probe"
+JOB_EVENT_PURGE = "motionile_purge_job_events(timestamptz, integer)"
+
+
+def purge_function_facts(engine: Engine) -> dict[str, tuple[bool, bool, str]]:
+    with engine.connect() as connection:
+        rows = connection.execute(PURGE_FUNCTION_FACTS).all()
+    return {str(row[0]): (bool(row[1]), bool(row[2]), str(row[3])) for row in rows}
+
+
+def test_the_owner_purge_revision_creates_definer_purges_and_downgrades_cleanly(
+    scratch_database_url: str, engine: Engine
+) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+
+    facts = purge_function_facts(engine)
+    assert set(facts) == PURGE_FUNCTIONS
+    for definer, public_execute, config_line in facts.values():
+        assert definer
+        assert not public_execute
+        assert "search_path=pg_catalog, pg_temp" in config_line
+
+    command.downgrade(config, "-1")
+    assert purge_function_facts(engine) == {}
+    command.upgrade(config, "head")
+    assert set(purge_function_facts(engine)) == PURGE_FUNCTIONS
+
+
+def test_a_role_that_is_not_the_owner_cannot_purge_with_the_flag_but_can_through_the_function(
+    migrated_engine: Engine,
+) -> None:
+    with migrated_engine.connect() as connection:
+        transaction = connection.begin()
+        connection.execute(text(f"CREATE ROLE {PROBE_ROLE} NOLOGIN"))
+        connection.execute(text(f"GRANT SELECT, INSERT, DELETE ON job_events, jobs, users TO {PROBE_ROLE}"))
+        connection.execute(text(f"GRANT EXECUTE ON FUNCTION {JOB_EVENT_PURGE} TO {PROBE_ROLE}"))
+        user_id = connection.execute(
+            text("INSERT INTO users (id) VALUES (gen_random_uuid()) RETURNING id")
+        ).scalar_one()
+        job_id = connection.execute(
+            text(
+                "INSERT INTO jobs (id, user_id, source, query, status) "
+                "VALUES (gen_random_uuid(), :user_id, 'query', 'q', 'queued') RETURNING id"
+            ),
+            {"user_id": user_id},
+        ).scalar_one()
+        connection.execute(
+            text(
+                "INSERT INTO job_events (id, job_id, type, created_at) "
+                "VALUES (gen_random_uuid(), :job_id, 'job.created', now() - interval '91 days'), "
+                "(gen_random_uuid(), :job_id, 'job.created', now() - interval '1 day')"
+            ),
+            {"job_id": job_id},
+        )
+        connection.execute(text(f"SET LOCAL ROLE {PROBE_ROLE}"))
+        connection.execute(text("SET LOCAL motionile.allow_purge = 'on'"))
+        nested = connection.begin_nested()
+        with pytest.raises(DBAPIError, match="append-only"):
+            connection.execute(text("DELETE FROM job_events WHERE job_id = :job_id"), {"job_id": job_id})
+        nested.rollback()
+        removed = connection.execute(
+            text("SELECT motionile_purge_job_events(now() + interval '10 years', 100000)")
+        ).scalar_one()
+        remaining = connection.execute(
+            text("SELECT count(*) FROM job_events WHERE job_id = :job_id"), {"job_id": job_id}
+        ).scalar_one()
+        transaction.rollback()
+
+    assert removed >= 1
+    assert remaining == 1

@@ -63,7 +63,7 @@ export class AuthApi {
       Origin: ALLOWED_ORIGIN,
       "X-Forwarded-For": this.ip,
       "X-Turnstile-Token": "fake-pass",
-      "X-CSRF-Token": this.cookies.get("mo_csrf") ?? "",
+      "X-CSRF-Token": this.cookies.get("__Secure-mo_csrf") ?? "",
       Cookie: [...this.cookies].map(([name, value]) => name + "=" + value).join("; "),
       ...extra,
     };

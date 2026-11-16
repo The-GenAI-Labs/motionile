@@ -154,9 +154,9 @@ variable "backup_retention_days" {
 }
 
 variable "database_statement_cache_size" {
-  description = "asyncpg statement cache size; 0 behind a transaction-mode pooler such as Neon."
+  description = "asyncpg statement cache size; null picks 100 for direct RDS connections and 0 behind a transaction-mode pooler such as Neon's."
   type        = number
-  default     = 0
+  default     = null
 }
 
 variable "enable_rds" {

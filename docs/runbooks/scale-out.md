@@ -48,7 +48,7 @@ Redis holds security state that must survive the cut-over: session-family revoca
    5. Run the copy again with the same command as in step 1 of this list. It picks up what containers still on the Compose `redis` wrote during the rollout and keeps every key the cache already has.
 7. **Gate: make the token mandatory before anything else.** Run `infra/scripts/set-redis-auth-token.sh $env <replication-group-id> set`, then confirm all three:
    - `aws elasticache describe-replication-groups --replication-group-id <id> --query 'ReplicationGroups[0].[AuthTokenEnabled,TransitEncryptionMode]'` prints `True` and `required`;
-   - an unauthenticated connection is refused: `sudo /srv/motionile/bundle/scripts/compose.sh run --rm --no-deps -T migrate python -c "import redis, sys; client = redis.Redis(host=sys.argv[1], port=6379, ssl=True); client.ping()" <primary endpoint>` fails with `AuthenticationError` (`NOAUTH`), not `True`;
+   - an unauthenticated connection is refused: `sudo /srv/motionile/bundle/scripts/compose.sh run --rm --no-deps -T worker-default python -c "import redis, sys; client = redis.Redis(host=sys.argv[1], port=6379, ssl=True); client.ping()" <primary endpoint>` fails with `AuthenticationError` (`NOAUTH`), not `True`;
    - `tofu plan` shows no `auth_token_enabled_after_cut_over` warning.
 
    Do not start [section 3](#3-render-worker-on-ecs) until all three hold: render tasks live in the private subnets with the cache, and an optional token would let any process that reaches the cache's security group read and write the revocations and limits above.

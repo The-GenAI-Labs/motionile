@@ -5,11 +5,11 @@ import Link from "next/link";
 import { type ReactNode, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
-import { readCookie } from "@/lib/auth/cookies";
+import { readSessionHint } from "@/lib/auth/cookies";
 
 const subscribeToNothing = () => () => undefined;
 
-const hasSessionHint = (): boolean => readCookie("mo_auth") !== null;
+const hasSessionHint = (): boolean => readSessionHint() !== null;
 
 const serverHasSessionHint = (): boolean => false;
 

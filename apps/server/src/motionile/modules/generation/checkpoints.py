@@ -24,7 +24,7 @@ async def postgres_checkpointer(settings: Settings) -> AsyncGenerator[BaseCheckp
         "options": f"-c search_path={CHECKPOINT_SCHEMA}",
     }
     connection = cast(
-        "AsyncConnection[DictRow]", await AsyncConnection.connect(settings.database.libpq_migration_url, **options)
+        "AsyncConnection[DictRow]", await AsyncConnection.connect(settings.database.libpq_direct_url, **options)
     )
     async with connection:
         yield AsyncPostgresSaver(connection)

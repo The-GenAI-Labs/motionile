@@ -89,7 +89,7 @@ class SafetyReview(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
 
     event_id: Mapped[UUID] = mapped_column(ForeignKey("moderation_events.id", ondelete="CASCADE"))
-    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     job_id: Mapped[UUID | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
     subject_type: Mapped[str]
     subject_id: Mapped[UUID | None]

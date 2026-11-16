@@ -16,7 +16,7 @@ function send(path, body) {
       Origin: origin,
       "Content-Type": "application/json",
       "X-Turnstile-Token": "load-fake-pass",
-      "X-CSRF-Token": cookies.get("mo_csrf") || "",
+      "X-CSRF-Token": cookies.get("__Secure-mo_csrf") || "",
       Cookie: Array.from(cookies)
         .map(([name, value]) => name + "=" + value)
         .join("; "),

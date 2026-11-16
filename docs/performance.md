@@ -223,18 +223,18 @@ Throughput check: with the Phase 8 benchmark of 114 to 153 render seconds per vi
 
 Each process has its own SQLAlchemy pool: `DATABASE_POOL_SIZE` (default 10) plus `DATABASE_MAX_OVERFLOW` (default 10), so at most 20 connections, through `DATABASE_URL`. Processes that defer tasks also open a psycopg pool of at most 4 to `DATABASE_DIRECT_URL`, and each procrastinate worker holds its own psycopg connections to `DATABASE_DIRECT_URL` (one listener plus the job connections, roughly its concurrency plus two). Every connection carries `application_name` (`motionile-api`, `motionile-mcp`, `motionile-worker` and the task-specific names), so the live mix is visible.
 
-| Process             | Pooled (`DATABASE_URL`) | Direct (`DATABASE_DIRECT_URL`)           |
-| ------------------- | ----------------------- | ---------------------------------------- |
-| `api`               | up to 20                | up to 4                                  |
-| `mcp`               | up to 20                | up to 4                                  |
-| `worker-default`    | up to 20                | about 6                                  |
-| `worker-generation` | up to 20                | about 6, plus the LangGraph checkpointer |
-| `worker-render`     | up to 20                | about 3                                  |
-| `migrate` (deploys) | 0                       | 1 while it runs                          |
-| **Total**           | **up to 100**           | **about 25**                             |
+| Process             | Pooled (`DATABASE_URL`) | Direct (`DATABASE_DIRECT_URL`)                                                              |
+| ------------------- | ----------------------- | ------------------------------------------------------------------------------------------- |
+| `api`               | up to 20                | up to 4                                                                                     |
+| `mcp`               | up to 20                | up to 4                                                                                     |
+| `worker-default`    | up to 20                | about 6                                                                                     |
+| `worker-generation` | up to 20                | about 6, plus the LangGraph checkpointer and one lease connection per running job (up to 4) |
+| `worker-render`     | up to 20                | about 3, plus one lease connection for the running render                                   |
+| `migrate` (deploys) | 0                       | 1 while it runs                                                                             |
+| **Total**           | **up to 100**           | **about 30**                                                                                |
 
-- **Neon:** the pooled endpoint is PgBouncer in transaction mode (hence `DATABASE_STATEMENT_CACHE_SIZE=0`) and accepts far more client connections than this; the direct total of about 25 must stay below the compute's `max_connections`. Pick a compute size whose `max_connections` (shown in the Neon Console, it grows with compute size) is at least four times the direct total, so deployments (old and new containers briefly overlap) and an admin `psql` session fit. Autoscaling to zero is off in production ([neon-setup.md](runbooks/neon-setup.md#3-set-the-history-window-and-compute)).
-- **RDS (`db.m7g.large`, 8 GiB):** the default parameter value derives `max_connections` from instance memory, several hundred for 8 GiB; confirm with `SHOW max_connections;` after creation. 125 application connections plus overlap during a deployment fit with room. Set `DATABASE_STATEMENT_CACHE_SIZE=100` with RDS.
+- **Neon:** the pooled endpoint is PgBouncer in transaction mode (hence `DATABASE_STATEMENT_CACHE_SIZE=0`) and accepts far more client connections than this; the direct total of about 30 must stay below the compute's `max_connections`. Pick a compute size whose `max_connections` (shown in the Neon Console, it grows with compute size) is at least four times the direct total, so deployments (old and new containers briefly overlap) and an admin `psql` session fit. Autoscaling to zero is off in production ([neon-setup.md](runbooks/neon-setup.md#3-set-the-history-window-and-compute)).
+- **RDS (`db.m7g.large`, 8 GiB):** the default parameter value derives `max_connections` from instance memory, several hundred for 8 GiB; confirm with `SHOW max_connections;` after creation. About 130 application connections, including the advisory-lock lease connection that every running generation job and render holds on the direct URL for its whole run ([ADR 0089](adr/0089-stalled-task-recovery-by-worker-heartbeat.md)), plus overlap during a deployment fit with room; each additional generation or render worker slot adds one direct connection. Set `DATABASE_STATEMENT_CACHE_SIZE=100` with RDS.
 - Keep the defaults; lower `DATABASE_POOL_SIZE` to 5 only if `SELECT application_name, count(*) FROM pg_stat_activity GROUP BY 1 ORDER BY 2 DESC;` on staging shows the workers holding idle connections that the database needs elsewhere.
 
 ### Redis memory

@@ -9,6 +9,8 @@ locals {
   oidc_provider_arn = var.create_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : var.oidc_provider_arn
 }
 
+data "aws_region" "current" {}
+
 data "aws_iam_policy_document" "assume" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -80,6 +82,38 @@ data "aws_iam_policy_document" "deploy" {
         "ecr:GetDownloadUrlForLayer",
       ]
       resources = statement.value
+    }
+  }
+
+  dynamic "statement" {
+    for_each = length(var.deploy_parameter_arns) > 0 ? [var.deploy_parameter_arns] : []
+
+    content {
+      sid       = "ReadDeployOnlyParameters"
+      actions   = ["ssm:GetParameter"]
+      resources = statement.value
+    }
+  }
+
+  dynamic "statement" {
+    for_each = length(var.deploy_parameter_arns) > 0 && var.deploy_parameter_key != null ? [var.deploy_parameter_arns] : []
+
+    content {
+      sid       = "DecryptDeployOnlyParameters"
+      actions   = ["kms:Decrypt"]
+      resources = [var.deploy_parameter_key]
+
+      condition {
+        test     = "StringEquals"
+        variable = "kms:ViaService"
+        values   = ["ssm.${data.aws_region.current.region}.amazonaws.com"]
+      }
+
+      condition {
+        test     = "StringEquals"
+        variable = "kms:EncryptionContext:PARAMETER_ARN"
+        values   = statement.value
+      }
     }
   }
 

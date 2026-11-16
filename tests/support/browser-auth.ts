@@ -73,7 +73,9 @@ export async function registerApi(page: Page, identifier = email()): Promise<str
 }
 
 export async function logoutApi(page: Page): Promise<void> {
-  const csrf = (await page.context().cookies()).find((cookie) => cookie.name === "mo_csrf")?.value;
+  const csrf = (await page.context().cookies()).find(
+    (cookie) => cookie.name === "__Secure-mo_csrf",
+  )?.value;
   const response = await page.request.post(`${authOrigin}/v1/auth/logout`, {
     headers: { Origin: authOrigin, "X-CSRF-Token": csrf ?? "" },
   });

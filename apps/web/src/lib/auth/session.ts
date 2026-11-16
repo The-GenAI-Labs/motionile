@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { authServerEnv } from "@/config/auth-server-env";
 import { env } from "@/config/env";
+import { ACCESS_COOKIE } from "@/lib/auth/cookie-names";
 
 const principalSchema = z.object({
   sub: z.uuid(),
@@ -28,7 +29,7 @@ const keys = createRemoteJWKSet(
 );
 
 export async function readSession(): Promise<Session> {
-  const token = (await cookies()).get("__Secure-mo_at")?.value;
+  const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!token) return { status: "none" };
   try {
     const { payload } = await jwtVerify(token, keys, {

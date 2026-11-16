@@ -6,9 +6,11 @@ These conventions apply to every table, migration and query. The full design of 
 
 - PostgreSQL 17 with the `vector`, `citext` and `pgcrypto` extensions, enabled by the first migration.
 - Local development runs Postgres with pgvector in Docker. Staging and production use Neon or RDS, selected only by `DATABASE_URL`.
-- `DATABASE_URL` is the application connection and may go through a pooler. `DATABASE_DIRECT_URL`, when set, is a direct connection used by migrations and procrastinate workers.
+- `DATABASE_URL` is the application connection and may go through a pooler. `DATABASE_DIRECT_URL`, when set, is a direct connection used by procrastinate, the LangGraph checkpointer and `create_engine(direct=True)`. Both connect as the DML-only runtime login role (`motionile_app`).
+- `DATABASE_MIGRATION_URL` is the owner role, used only by Alembic and `motionile.scripts.database_roles` in the `migrate` service; runtime processes refuse to start with it in deployed environments, and the runtime role holds only `SELECT, INSERT` on append-only tables. Without it, migrations use the direct runtime URL, which is how local development and CI run with one role ([ADR 0090](../adr/0090-migration-owner-and-dml-only-runtime-role.md)).
+- The runtime role gets its privileges only through the `NOLOGIN` group `motionile_runtime`: `USAGE` on `public` and `langgraph`, `SELECT, INSERT, UPDATE, DELETE` on their tables, `USAGE, SELECT` on sequences and `EXECUTE` on functions, plus default privileges `FOR ROLE <owner>` so a table a migration creates is granted at once. It never gets `CREATE`, `TRUNCATE`, `REFERENCES`, `TRIGGER` or ownership, so migrations never `GRANT` anything themselves and the application never runs DDL. `deploy.sh` runs `database_roles apply` after every migration and fails the deployment when the check finds a problem ([`runbooks/database-roles.md`](../runbooks/database-roles.md)).
 - The application uses SQLAlchemy 2 async with asyncpg through `motionile.core.db`. When `DATABASE_URL` goes through a transaction pooler, set `DATABASE_STATEMENT_CACHE_SIZE=0` to disable asyncpg's prepared statement cache.
-- Migrations run through Alembic with psycopg on the direct connection.
+- Migrations run through Alembic with psycopg on the owner connection.
 
 ## Schemas
 
@@ -22,7 +24,7 @@ These conventions apply to every table, migration and query. The full design of 
 - Configuration tables keyed by a stable string that code refers to (`system_settings.key`, `feature_flags.key`, `platform_specs.platform`) use that string as the primary key.
 - One-to-one tables (`credentials`, `credit_wallets`, `user_preferences`, `billing_customers`, `account_credentials`, `skill_embeddings`) use the owner's ID as their primary key.
 - Every mutable table has `created_at` and `updated_at`, both `timestamptz NOT NULL DEFAULT now()`. `updated_at` is maintained by the ORM through `TimestampMixin`.
-- Append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`, `user_consents`, `moderation_events`) have `created_at` only. Application code never updates or deletes their rows; the `forbid_append_only_mutation()` trigger enforces it, allowing only referential actions and the retention job.
+- Append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`, `user_consents`, `moderation_events`) have `created_at` only. Application code never updates or deletes their rows; the `forbid_append_only_mutation()` trigger enforces it, allowing only referential actions and deletes by the table owner with `motionile.allow_purge = 'on'`, which only the owner's `SECURITY DEFINER` purge functions set (migration `0016`).
 - Association tables (`user_roles`, `role_permissions`, `job_skills`, `job_memories`) are insert and delete only and have only a creation timestamp.
 
 ## Soft delete

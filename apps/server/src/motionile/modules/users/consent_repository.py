@@ -1,14 +1,14 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.modules.users.models import UserConsent
 
 HISTORY_LIMIT = 100
-ALLOW_PURGE = text("SET LOCAL motionile.allow_purge = 'on'")
+PURGE_CONSENTS = text("SELECT motionile_purge_user_consents(CAST(:user_id AS uuid))")
 
 
 class ConsentRepository:
@@ -39,8 +39,4 @@ class ConsentRepository:
         await self.session.flush()
 
     async def purge(self, user_id: UUID) -> int:
-        await self.session.execute(ALLOW_PURGE)
-        result = await self.session.execute(
-            delete(UserConsent).where(UserConsent.user_id == user_id).returning(UserConsent.id)
-        )
-        return len(result.all())
+        return int(await self.session.scalar(PURGE_CONSENTS, {"user_id": user_id}) or 0)

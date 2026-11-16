@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -13,7 +14,12 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DEPLOY_DIR = REPOSITORY_ROOT / "deploy"
 PUT_PARAMETERS = REPOSITORY_ROOT / "infra" / "scripts" / "put-parameters.sh"
 SET_REDIS_AUTH_TOKEN = REPOSITORY_ROOT / "infra" / "scripts" / "set-redis-auth-token.sh"
+SERVER_DOCKERFILE = REPOSITORY_ROOT / "apps" / "server" / "Dockerfile"
+ENVIRONMENT_MODULE = REPOSITORY_ROOT / "infra" / "aws" / "modules" / "environment" / "main.tf"
+RDS_CA_BUNDLE_URL = "https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem"
+RDS_CA_BUNDLE_PATH = "/etc/motionile/certs/rds-global-bundle.pem"
 REGISTRY = "123456789012.dkr.ecr.ap-south-1.amazonaws.com"
+MIGRATION_URL = "postgresql://owner:owner-secret@db.example/motionile?sslmode=verify-full"
 WORKER_IMAGE = f"{REGISTRY}/staging/motionile-worker:0123456789abcdef0123456789abcdef01234567"
 
 AWS_STUB = """#!/usr/bin/env bash
@@ -55,12 +61,23 @@ exit 0
 DOCKER_STUB = """#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$STUB_LOG"
 images=$(cat "$MOTIONILE_ROOT/state/images.env" 2>/dev/null || true)
+if [[ "$*" == *" run --rm --no-deps migrate"* && -f "$MOTIONILE_ROOT/.env.migrate" ]]; then
+  cp "$MOTIONILE_ROOT/.env.migrate" "$STUB_DIR/migrate-env"
+  stat -c %a "$MOTIONILE_ROOT/.env.migrate" > "$STUB_DIR/migrate-env-mode"
+fi
+if [[ "$*" == *" up --detach --remove-orphans"* ]]; then
+  cp "$MOTIONILE_ROOT/.env" "$STUB_DIR/up-env-$(date +%s%N)"
+  [[ -f "$MOTIONILE_ROOT/.env.migrate" ]] && touch "$STUB_DIR/migrate-env-during-up"
+fi
 case "$*" in
-  *" run --rm --no-deps -T migrate python -m motionile.scripts.copy_redis_state "*)
+  *" run --rm --no-deps -T worker-default python -m motionile.scripts.copy_redis_state "*)
     cat > "$STUB_DIR/copy-stdin"
     echo "auth.revoked: copied=2 present=1 expired=0 without_ttl=0 unsupported=0"
     echo "unexpected output line"
     [[ -n "${FAIL_COPY:-}" ]] && exit 1
+    ;;
+  *"motionile.scripts.database_roles apply"*)
+    [[ -n "${FAIL_DATABASE_ROLES:-}" ]] && exit 1
     ;;
   *"motionile.scripts.seed_skills"*)
     [[ -n "${FAIL_SEED_SKILLS:-}" ]] && exit 1
@@ -89,6 +106,7 @@ case "$*" in
     ;;
   "login "*)
     cat >/dev/null
+    [[ -n "${FAIL_LOGIN:-}" ]] && exit 1
     ;;
   "pull"*)
     if [[ -n "${FAIL_PULL_TAG:-}" && "$*" == *":${FAIL_PULL_TAG}"* ]]; then exit 1; fi
@@ -125,6 +143,8 @@ class Server:
         extra_env: dict[str, str] | None = None,
         stdin_text: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
+        if stdin_text is None and script == "deploy.sh":
+            stdin_text = f"{MIGRATION_URL}\n"
         return subprocess.run(  # noqa: S603
             [str(self.root / "bundle" / "scripts" / script), *arguments],
             env={**self.env, **(extra_env or {})},
@@ -137,7 +157,8 @@ class Server:
 
 def required_values() -> dict[str, str]:
     lines = (DEPLOY_DIR / "parameters.csv").read_text(encoding="utf-8").splitlines()[1:]
-    values = {line.split(",")[0]: "value" for line in lines if line.split(",")[2] == "yes"}
+    rows = [line.split(",") for line in lines]
+    values = {row[0]: "value" for row in rows if row[2] == "yes" and row[1] != "deploy"}
     values["IMAGE_REPOSITORY_API"] = f"{REGISTRY}/staging/motionile-api"
     values["IMAGE_REPOSITORY_WORKER"] = f"{REGISTRY}/staging/motionile-worker"
     values["ECR_REGISTRY"] = REGISTRY
@@ -190,6 +211,60 @@ def test_render_env_writes_only_catalog_parameters_with_mode_600(server: Server)
     assert 'ENCRYPTION_KEYS=\'{"1":"a2V5"}\'' in content
     assert "UNLISTED" not in content
     assert "p=ss word" not in result.stdout + result.stderr
+
+
+def test_render_env_never_needs_nor_writes_the_owner_database_url(server: Server) -> None:
+    result = server.run("render-env.sh")
+
+    runtime = (server.root / ".env").read_text(encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert "DATABASE_MIGRATION_URL" not in runtime
+    assert not (server.root / ".env.migrate").exists()
+
+
+def test_render_env_refuses_an_owner_database_url_the_instance_role_can_read(server: Server) -> None:
+    server.set_parameters({**required_values(), "DATABASE_MIGRATION_URL": MIGRATION_URL})
+
+    result = server.run("render-env.sh")
+
+    assert result.returncode == 1
+    assert "DATABASE_MIGRATION_URL is deploy-only and must live under /motionile-deploy/staging" in result.stderr
+    assert "owner-secret" not in result.stdout + result.stderr
+    assert not (server.root / ".env").exists()
+
+
+def test_deploy_hands_the_owner_url_only_to_the_migrate_runs_and_deletes_it_afterwards(server: Server) -> None:
+    result = server.run("deploy.sh", "abc123")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (server.stub_dir / "migrate-env").read_text(
+        encoding="utf-8"
+    ) == f"DATABASE_MIGRATION_URL='{MIGRATION_URL}'\n"
+    assert (server.stub_dir / "migrate-env-mode").read_text(encoding="utf-8").strip() == "600"
+    assert not (server.stub_dir / "migrate-env-during-up").exists()
+    assert not (server.root / ".env.migrate").exists()
+    assert "owner-secret" not in result.stdout + result.stderr
+    assert "owner-secret" not in (server.root / ".env").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "stdin_text", ["", "\n", "mysql://owner:pw@db/motionile\n", "postgresql://owner:it's@db/motionile\n"]
+)
+def test_deploy_without_a_usable_owner_url_on_stdin_changes_nothing(server: Server, stdin_text: str) -> None:
+    result = server.run("deploy.sh", "abc123", stdin_text=stdin_text)
+
+    assert result.returncode == 1
+    assert "DATABASE_MIGRATION_URL" in result.stdout
+    assert server.log == []
+    assert not (server.root / ".env.migrate").exists()
+    assert not (server.root / "state" / "current-tag").exists()
+
+
+def test_a_failed_deployment_deletes_the_owner_url_too(server: Server) -> None:
+    result = server.run("deploy.sh", "abc123", extra_env={"FAIL_MIGRATE": "1"})
+
+    assert result.returncode == 1
+    assert not (server.root / ".env.migrate").exists()
 
 
 def test_render_env_names_missing_required_parameters_and_keeps_old_file(server: Server) -> None:
@@ -248,6 +323,54 @@ def test_deploy_syncs_system_skills_between_migrations_and_startup(server: Serve
     assert migrate_index < skills_index < up_index
 
 
+def test_deploy_grants_the_runtime_database_role_after_migrations_and_before_any_seed(server: Server) -> None:
+    result = server.run("deploy.sh", "abc123")
+
+    calls = server.log
+    migrate_index = next(index for index, call in enumerate(calls) if call.endswith("run --rm --no-deps migrate"))
+    roles_index = next(index for index, call in enumerate(calls) if "motionile.scripts.database_roles apply" in call)
+    prompts_index = next(index for index, call in enumerate(calls) if "motionile.scripts.seed_prompts" in call)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert migrate_index < roles_index < prompts_index
+
+
+def test_failed_database_role_grants_keep_the_running_services_and_their_environment(server: Server) -> None:
+    assert server.run("deploy.sh", "good").returncode == 0
+    previous = (server.root / ".env").read_text(encoding="utf-8")
+    server.set_parameters({**required_values(), "DATABASE_URL": "postgresql://new_app@db.example/motionile"})
+    earlier = len(server.log)
+    restarts = sum("--remove-orphans" in call for call in server.log)
+
+    result = server.run("deploy.sh", "next", extra_env={"FAIL_DATABASE_ROLES": "1"})
+
+    assert result.returncode == 1
+    assert "failed while granting the runtime database role" in result.stdout
+    assert "no service was restarted; they keep running good with the previous environment" in result.stdout
+    assert "rolling back" not in result.stdout
+    assert sum("--remove-orphans" in call for call in server.log) == restarts
+    assert (server.root / ".env").read_text(encoding="utf-8") == previous
+    assert ":good'" in (server.root / "state" / "images.env").read_text(encoding="utf-8")
+    assert (server.root / "state" / "current-tag").read_text(encoding="utf-8").strip() == "good"
+    assert not [call for call in server.log[earlier:] if "seed_prompts" in call]
+    assert not (server.root / "state" / "previous.env").exists()
+
+
+def test_a_health_check_failure_restarts_the_previous_tag_with_the_previous_environment(server: Server) -> None:
+    assert server.run("deploy.sh", "good").returncode == 0
+    previous = (server.root / ".env").read_text(encoding="utf-8")
+    server.set_parameters({**required_values(), "DATABASE_URL": "postgresql://new_app@db.example/motionile"})
+
+    result = server.run("deploy.sh", "broken", extra_env={"FAIL_READY_TAG": "broken"})
+
+    environments = sorted(server.stub_dir.glob("up-env-*"))
+    assert result.returncode == 1
+    assert "rollback to good succeeded" in result.stdout
+    assert len(environments) == 3
+    assert "new_app" in environments[-2].read_text(encoding="utf-8")
+    assert environments[-1].read_text(encoding="utf-8") == previous
+    assert (server.root / ".env").read_text(encoding="utf-8") == previous
+
+
 def test_deploy_syncs_platform_specifications_after_skills_and_before_startup(server: Server) -> None:
     result = server.run("deploy.sh", "abc123")
 
@@ -302,7 +425,7 @@ def test_failed_brand_font_sync_rolls_back_and_fails(server: Server) -> None:
 
     assert result.returncode == 1
     assert "failed while syncing brand fonts" in result.stdout
-    assert "rolling back from next to good" in result.stdout
+    assert "no service was restarted; they keep running good" in result.stdout
     assert (server.root / "state" / "current-tag").read_text(encoding="utf-8").strip() == "good"
 
 
@@ -324,7 +447,7 @@ def test_failed_runtime_asset_sync_rolls_back_and_fails(server: Server) -> None:
 
     assert result.returncode == 1
     assert "failed while syncing runtime assets" in result.stdout
-    assert "rolling back from next to good" in result.stdout
+    assert "no service was restarted; they keep running good" in result.stdout
     assert (server.root / "state" / "current-tag").read_text(encoding="utf-8").strip() == "good"
 
 
@@ -335,7 +458,7 @@ def test_failed_platform_specification_sync_rolls_back_and_fails(server: Server)
 
     assert result.returncode == 1
     assert "failed while syncing platform specifications" in result.stdout
-    assert "rolling back from next to good" in result.stdout
+    assert "no service was restarted; they keep running good" in result.stdout
     assert (server.root / "state" / "current-tag").read_text(encoding="utf-8").strip() == "good"
 
 
@@ -346,7 +469,7 @@ def test_failed_skill_sync_rolls_back_and_fails(server: Server) -> None:
 
     assert result.returncode == 1
     assert "failed while syncing system skills" in result.stdout
-    assert "rolling back from next to good" in result.stdout
+    assert "no service was restarted; they keep running good" in result.stdout
     assert (server.root / "state" / "current-tag").read_text(encoding="utf-8").strip() == "good"
 
 
@@ -381,6 +504,8 @@ def test_failed_migration_rolls_back_and_fails(server: Server) -> None:
 
     assert result.returncode == 1
     assert "failed during migrations" in result.stdout
+    assert "no service was restarted" in result.stdout
+    assert sum("--remove-orphans" in call for call in server.log) == 1
     assert (server.root / "state" / "current-tag").read_text(encoding="utf-8").strip() == "good"
 
 
@@ -436,7 +561,30 @@ def test_put_parameters_accepts_only_owner_parameters_and_hides_values(server: S
     assert "--type SecureString" in calls
     assert "sup3r=secret" not in calls + result.stdout + result.stderr
     assert uploaded == ["sup3r=secret", "turnstile-value"]
+    assert "--key-id" not in calls
     assert "DATABASE_URL" in result.stdout
+
+
+def test_put_parameters_stores_the_owner_database_url_where_only_the_deploy_role_reads_it(
+    server: Server, tmp_path: Path
+) -> None:
+    values_file = tmp_path / "staging.env"
+    values_file.write_text(f"DATABASE_MIGRATION_URL={MIGRATION_URL}\n", encoding="utf-8")
+
+    result = subprocess.run(  # noqa: S603
+        [str(PUT_PARAMETERS), "staging", str(values_file)],
+        env=server.env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    calls = "\n".join(server.log)
+    assert result.returncode == 0, result.stderr
+    assert "--name /motionile-deploy/staging/DATABASE_MIGRATION_URL" in calls
+    assert "--name /motionile/staging/DATABASE_MIGRATION_URL" not in calls
+    assert "--key-id alias/motionile-staging-deploy-parameters" in calls
+    assert "owner-secret" not in calls + result.stdout + result.stderr
 
 
 def test_put_parameters_rejects_infrastructure_parameters(server: Server, tmp_path: Path) -> None:
@@ -488,10 +636,21 @@ def test_the_production_compose_file_hands_the_parameter_file_only_to_service_co
     production = yaml.safe_load((DEPLOY_DIR / "compose.prod.yml").read_text(encoding="utf-8"))
     services = production["services"]
 
-    for name in ("api", "mcp", "worker-default", "worker-generation", "migrate"):
+    for name in ("api", "mcp", "worker-default", "worker-generation"):
         assert services[name]["env_file"] == [{"path": "../.env", "required": True}], name
+        assert services[name]["environment"].get("APP_ROLE") is None, name
+    assert services["migrate"]["env_file"] == [
+        {"path": "../.env", "required": True},
+        {"path": "../.env.migrate", "required": False},
+    ]
+    assert services["migrate"]["environment"]["APP_ROLE"] == "migrator"
     for name in ("worker-render", "proxy", "redis", "clamav"):
         assert "env_file" not in services[name], name
+
+
+def test_only_the_migrate_service_can_see_the_owner_database_url() -> None:
+    for file_name in ("compose.yml", "compose.prod.yml", "compose.dev.yml"):
+        assert "DATABASE_MIGRATION_URL" not in (DEPLOY_DIR / file_name).read_text(encoding="utf-8"), file_name
 
 
 def test_every_container_stops_within_its_grace_period() -> None:
@@ -718,7 +877,7 @@ def test_copy_redis_state_reads_the_token_from_ssm_and_pipes_both_secrets_on_std
     assert (server.stub_dir / "copy-stdin").read_text(encoding="utf-8") == f"compose-pass\n{COPY_TOKEN}\n"
     copy_call = next(call for call in server.log if "motionile.scripts.copy_redis_state" in call)
     assert copy_call.endswith(
-        f"run --rm --no-deps -T migrate python -m motionile.scripts.copy_redis_state --target-url {COPY_TARGET}"
+        f"run --rm --no-deps -T worker-default python -m motionile.scripts.copy_redis_state --target-url {COPY_TARGET}"
     )
     assert any(
         call.startswith("ssm get-parameter") and "/motionile/staging/REDIS_AUTH_TOKEN" in call for call in server.log
@@ -794,3 +953,78 @@ def test_copy_redis_state_fails_when_the_copy_fails_and_still_reports_counts(ser
     assert result.returncode != 0
     assert "auth.revoked: copied=2" in result.stdout
     assert "the copy failed" in result.stderr
+
+
+def dockerfile_stages() -> dict[str, str]:
+    stages = re.split(r"^FROM ", SERVER_DOCKERFILE.read_text(encoding="utf-8"), flags=re.MULTILINE)
+    return {stage.split()[2]: stage for stage in stages if " AS " in stage.splitlines()[0]}
+
+
+def test_both_images_take_the_rds_bundle_from_one_build_stage_pinned_to_aws_by_sha256() -> None:
+    stages = dockerfile_stages()
+    fetch = stages["rds-ca"]
+    pins = re.findall(r"^ARG RDS_CA_BUNDLE_SHA256=([0-9a-f]+)$", SERVER_DOCKERFILE.read_text(encoding="utf-8"), re.M)
+
+    assert len(pins) == 1
+    assert re.fullmatch(r"[0-9a-f]{64}", pins[0])
+    assert f"ARG RDS_CA_BUNDLE_URL={RDS_CA_BUNDLE_URL}\n" in fetch
+    assert "hashlib.sha256(data).hexdigest()" in fetch
+    assert "digest == expected or sys.exit(" in fetch
+    assert f"chmod 0444 {RDS_CA_BUNDLE_PATH}" in fetch
+    for name in ("api", "worker"):
+        assert f"COPY --from=rds-ca {RDS_CA_BUNDLE_PATH} {RDS_CA_BUNDLE_PATH}\n" in stages[name], name
+    assert not (REPOSITORY_ROOT / "apps" / "server" / "certs").exists()
+
+
+def test_opentofu_points_database_ca_cert_path_at_the_bundle_in_the_images() -> None:
+    environment = ENVIRONMENT_MODULE.read_text(encoding="utf-8")
+
+    assert f'rds_ca_bundle_path                = "{RDS_CA_BUNDLE_PATH}"' in environment
+    assert "var.enable_rds ? { DATABASE_CA_CERT_PATH = local.rds_ca_bundle_path } : {}" in environment
+
+
+def test_a_failure_between_rendering_and_the_first_migration_restores_the_environment(server: Server) -> None:
+    assert server.run("deploy.sh", "good").returncode == 0
+    previous = (server.root / ".env").read_text(encoding="utf-8")
+    server.set_parameters({**required_values(), "DATABASE_URL": "postgresql://new_app@db.example/motionile"})
+
+    result = server.run("deploy.sh", "next", extra_env={"FAIL_LOGIN": "1"})
+
+    assert result.returncode != 0
+    assert (server.root / ".env").read_text(encoding="utf-8") == previous
+    assert not (server.root / "state" / "previous.env").exists()
+    assert not (server.root / ".env.migrate").exists()
+
+
+def test_a_failed_redeploy_of_the_same_tag_restarts_it_with_the_previous_environment(server: Server) -> None:
+    assert server.run("deploy.sh", "same").returncode == 0
+    previous = (server.root / ".env").read_text(encoding="utf-8")
+    server.set_parameters({**required_values(), "DATABASE_URL": "postgresql://new_app@db.example/motionile"})
+
+    result = server.run("deploy.sh", "same", extra_env={"FAIL_READY_TAG": "same"})
+
+    environments = sorted(server.stub_dir.glob("up-env-*"))
+    assert result.returncode == 1
+    assert "restarting same with the previous environment" in result.stdout
+    assert "new_app" in environments[-2].read_text(encoding="utf-8")
+    assert environments[-1].read_text(encoding="utf-8") == previous
+    assert (server.root / ".env").read_text(encoding="utf-8") == previous
+
+
+def test_the_instance_role_explicitly_denies_the_deploy_and_other_environment_parameters() -> None:
+    modules = REPOSITORY_ROOT / "infra" / "aws" / "modules"
+    compute = (modules / "compute" / "main.tf").read_text(encoding="utf-8")
+    environment = ENVIRONMENT_MODULE.read_text(encoding="utf-8")
+    github = (modules / "iam-github" / "main.tf").read_text(encoding="utf-8")
+    key = (modules / "deploy-parameter-key" / "main.tf").read_text(encoding="utf-8")
+
+    assert 'sid    = "DenyOtherParameterNamespaces"' in compute
+    assert 'effect = "Deny"' in compute
+    assert '"ssm:GetParametersByPath"' in compute
+    assert 'actions   = ["ssm:DescribeParameters"]' in compute
+    assert '["/${var.project}-deploy", "/${var.project}"]' in environment
+    assert "setsubtract(local.known_environments, [var.environment])" in environment
+    assert "denied_parameter_paths          = local.denied_parameter_paths" in environment
+    assert "resources = [var.deploy_parameter_key]" in github
+    assert '"kms:*"' not in key
+    assert "identifiers = [var.deploy_role_arn]" in key

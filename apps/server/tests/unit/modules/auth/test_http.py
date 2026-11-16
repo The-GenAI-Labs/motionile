@@ -34,14 +34,40 @@ async def test_full_http_session_flow(client: AsyncClient, auth_state: AuthState
     verified = await client.post("/v1/auth/verify", json={"code": code})
     assert verified.status_code == 200, verified.text
     assert (await client.get("/v1/auth/me")).status_code == 200
-    headers = {"X-CSRF-Token": client.cookies["mo_csrf"]}
+    headers = {"X-CSRF-Token": client.cookies["__Secure-mo_csrf"]}
     refreshed = await client.post("/v1/auth/refresh", headers=headers)
     assert refreshed.status_code == 204, refreshed.text
     assert refreshed.content == b""
     assert (await client.post("/v1/auth/logout")).status_code == 403
-    logout = await client.post("/v1/auth/logout", headers={"X-CSRF-Token": client.cookies["mo_csrf"]})
+    logout = await client.post("/v1/auth/logout", headers={"X-CSRF-Token": client.cookies["__Secure-mo_csrf"]})
     assert logout.status_code == 204
     assert (await client.get("/v1/auth/me")).status_code == 401
+
+
+async def test_a_browser_that_still_holds_the_old_csrf_cookie_name_is_accepted_and_moved_to_the_new_one(
+    client: AsyncClient, auth_state: AuthState
+) -> None:
+    await client.post(
+        "/v1/auth/register",
+        json={"name": "Legacy", "email": "legacy@example.com", "password": "api-test-passphrase", **CONSENT},
+    )
+    code = auth_state.notifications[-1].code
+    assert (await client.post("/v1/auth/verify", json={"code": code})).status_code == 200
+    token = client.cookies["__Secure-mo_csrf"]
+    client.cookies.delete("__Secure-mo_csrf")
+    client.cookies.delete("__Secure-mo_auth")
+    client.cookies.set("mo_csrf", token)
+
+    refreshed = await client.post("/v1/auth/refresh", headers={"X-CSRF-Token": token})
+
+    assert refreshed.status_code == 204, refreshed.text
+    written = "\n".join(refreshed.headers.get_list("set-cookie"))
+    assert "__Secure-mo_csrf=" in written
+    assert "__Secure-mo_auth=" in written
+    assert 'mo_csrf=""' in written
+    assert 'mo_auth=""' in written
+    logout = await client.post("/v1/auth/logout", headers={"X-CSRF-Token": client.cookies["__Secure-mo_csrf"]})
+    assert logout.status_code == 204
 
 
 @pytest.mark.parametrize("path", ["/register", "/login", "/otp/request", "/password/forgot"])
@@ -102,7 +128,7 @@ async def test_authenticated_oauth_start_requires_csrf_and_returns_navigation_ur
     assert blocked.status_code == 403
     assert blocked.json()["code"] == "csrf_failed"
     response = await client.post(
-        "/v1/auth/oauth/github/start", json=body, headers={"X-CSRF-Token": client.cookies["mo_csrf"]}
+        "/v1/auth/oauth/github/start", json=body, headers={"X-CSRF-Token": client.cookies["__Secure-mo_csrf"]}
     )
     assert response.status_code == 200
     provider = await client.get(response.json()["url"])
@@ -121,7 +147,7 @@ async def test_authenticated_oauth_start_rejects_anonymous_and_external_next(cli
     response = await client.post(
         "/v1/auth/oauth/github/start",
         json={"next": "//evil.example", "intent": "link"},
-        headers={"X-CSRF-Token": client.cookies["mo_csrf"]},
+        headers={"X-CSRF-Token": client.cookies["__Secure-mo_csrf"]},
     )
     assert response.status_code == 422
     assert response.json()["code"] == "invalid_redirect"
@@ -147,11 +173,11 @@ async def test_auth_logs_and_audits_exclude_secrets(
     verified = await client.post("/v1/auth/verify", json={"code": code})
     confidential_values.extend(client.cookies.values())
     assert verified.status_code == 200
-    await client.post("/v1/auth/refresh", headers={"X-CSRF-Token": client.cookies["mo_csrf"]})
+    await client.post("/v1/auth/refresh", headers={"X-CSRF-Token": client.cookies["__Secure-mo_csrf"]})
     confidential_values.extend(client.cookies.values())
     failure = await client.post(
         "/v1/auth/password/change",
-        headers={"X-CSRF-Token": client.cookies["mo_csrf"]},
+        headers={"X-CSRF-Token": client.cookies["__Secure-mo_csrf"]},
         json={"currentPassword": "incorrect", "newPassword": password},
     )
     assert failure.status_code == 401

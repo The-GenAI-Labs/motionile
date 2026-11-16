@@ -4,7 +4,7 @@ import type { BillingSession } from "./billing.js";
 import { authOrigin, signIn } from "./browser-auth.js";
 import { enrolmentOf, freshCode } from "./mfa.js";
 
-const CSRF_COOKIE = "mo_csrf";
+const CSRF_COOKIE = "__Secure-mo_csrf";
 
 export async function signInAs(page: Page, session: BillingSession): Promise<void> {
   await page.goto("/login");

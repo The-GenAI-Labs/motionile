@@ -46,7 +46,7 @@ ALLOWED_TRANSITIONS: Final[Mapping[JobStatus, frozenset[JobStatus]]] = {
     JobStatus.QUEUED: frozenset({JobStatus.PLANNING}),
     JobStatus.PLANNING: frozenset({JobStatus.AWAITING_APPROVAL, JobStatus.VOICING, JobStatus.HELD}),
     JobStatus.AWAITING_APPROVAL: frozenset({JobStatus.PLANNING, JobStatus.VOICING}),
-    JobStatus.HELD: frozenset({JobStatus.PLANNING, JobStatus.VOICING}),
+    JobStatus.HELD: frozenset(),
     JobStatus.VOICING: frozenset({JobStatus.GENERATING}),
     JobStatus.GENERATING: frozenset({JobStatus.VALIDATING}),
     JobStatus.VALIDATING: frozenset({JobStatus.GENERATING, JobStatus.RENDERING}),
@@ -146,6 +146,8 @@ class InMemoryPipelineStore:
         if stage in self.cancel_before:
             self.job = replace(self.job, cancel_requested=True)
         if self.job.cancel_requested:
+            return False
+        if self.job.status is JobStatus.HELD:
             return False
         if to is not self.job.status and to not in ALLOWED_TRANSITIONS[self.job.status]:
             return False

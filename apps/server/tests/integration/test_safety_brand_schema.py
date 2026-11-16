@@ -166,7 +166,7 @@ EXPECTED_DELETE_ACTIONS = {
     "fk_moderation_events_user_id_users": "CASCADE",
     "fk_moderation_events_job_id_jobs": "SET NULL",
     "fk_safety_reviews_event_id_moderation_events": "CASCADE",
-    "fk_safety_reviews_user_id_users": "CASCADE",
+    "fk_safety_reviews_user_id_users": "RESTRICT",
     "fk_safety_reviews_job_id_jobs": "SET NULL",
     "fk_safety_reviews_reviewer_id_users": "SET NULL",
     "fk_brand_profiles_user_id_users": "CASCADE",

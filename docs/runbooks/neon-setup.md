@@ -44,7 +44,7 @@ Verify: **Project** panel on the **Overview** page shows **Region** `AWS Asia Pa
 2. Under **Postgres database → Databases** click **New database**, enter `motionile`, choose owner `motionile`, click **Create**.
 3. Optional: delete the default `neondb` database so nothing connects to it by mistake.
 
-Expected result: role `motionile` and database `motionile` exist on the root branch.
+Expected result: role `motionile` and database `motionile` exist on the root branch. `motionile` is the owner, used only by migrations (`DATABASE_MIGRATION_URL`); the application connects as the DML-only role `motionile_app`, which is created with SQL, never in the console, as described in [database-roles.md](database-roles.md#1-first-setup-before-the-first-deployment-of-phase-19).
 
 ### 3. Set the history window and compute
 
@@ -93,7 +93,7 @@ What each one is for:
 
 - `DATABASE_URL` is the pooled (PgBouncer, transaction mode) endpoint the API and the MCP server use through SQLAlchemy and asyncpg. asyncpg does not understand libpq parameters, so the server rewrites `sslmode` to asyncpg's `ssl` and drops `channel_binding` before connecting (`for_asyncpg` in `apps/server/src/motionile/core/config.py`).
 - `DATABASE_DIRECT_URL` is the direct endpoint used by Alembic migrations and the procrastinate workers through psycopg (libpq), which uses the parameters as they are. Workers need a direct connection because procrastinate uses `LISTEN/NOTIFY`, which a transaction-mode pooler does not support.
-- `DATABASE_STATEMENT_CACHE_SIZE=0` disables asyncpg's prepared statement cache behind the pooler. OpenTofu writes it as an infrastructure parameter from the `database_statement_cache_size` variable, whose default is `0`; leave it.
+- `DATABASE_STATEMENT_CACHE_SIZE=0` disables asyncpg's prepared statement cache behind the pooler. OpenTofu writes it as an infrastructure parameter from the `database_statement_cache_size` variable, whose default `null` picks `0` with `enable_rds = false` (Neon) and `100` with RDS; leave it. Neon is the alternative to the default RDS: set `enable_rds = false` in the environment's `terraform.tfvars`.
 
 Verify both endpoints from your machine (psql always takes `sslmode`):
 

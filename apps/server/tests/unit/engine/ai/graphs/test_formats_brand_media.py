@@ -192,6 +192,21 @@ async def test_a_review_verdict_holds_the_job_after_saving_and_a_release_resumes
     assert len(harness.store.storyboards) == 1
 
 
+async def test_running_a_held_job_again_keeps_it_held_without_calling_a_model() -> None:
+    harness = format_harness()
+    harness.deps = replace(harness.deps, safety=ScriptedSafety(narration=[Decision.REVIEW]))
+    assert await harness.run() is RunOutcome.HELD
+    calls = dict(harness.tasks)
+    stages = list(harness.store.stages)
+
+    assert await harness.run() is RunOutcome.HELD
+
+    assert harness.store.job.status is JobStatus.HELD
+    assert dict(harness.tasks) == calls
+    assert harness.store.stages == stages
+    assert len(harness.store.storyboards) == 1
+
+
 async def test_a_blocked_storyboard_is_planned_again_with_a_content_issue() -> None:
     harness = format_harness()
     harness.deps = replace(harness.deps, safety=ScriptedSafety(narration=[Decision.BLOCK]))

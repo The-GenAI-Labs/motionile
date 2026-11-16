@@ -149,6 +149,21 @@ class InMemoryRenderJobStore:
         found = [r for r in self._world.renders.values() if r.status in ACTIVE and r.updated_at < before]
         return [render.id for render in sorted(found, key=lambda item: item.updated_at)[:limit]]
 
+    async def renew_lease(self, render_id: UUID, quiet_before: datetime) -> bool:
+        render = self._world.renders.get(render_id)
+        if (
+            render is None
+            or render.status not in ACTIVE
+            or render.cancel_requested_at is not None
+            or render.updated_at >= quiet_before
+        ):
+            return False
+        render.updated_at = datetime.now(UTC)
+        return True
+
+    async def idle(self, render_id: UUID) -> bool:
+        return render_id not in self._world.busy_renders
+
     async def add_rendition(self, row: NewRendition) -> Rendition:
         rendition = Rendition(
             id=new_id(),

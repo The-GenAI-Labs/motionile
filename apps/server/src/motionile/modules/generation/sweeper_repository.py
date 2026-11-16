@@ -3,15 +3,17 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, exists, select
+from sqlalchemy import ColumnElement, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from motionile.core.tasks.aggregate_lock import Aggregate, aggregate_is_idle
 from motionile.engine.ai.job_options import JobStatus
-from motionile.modules.generation.domain import TERMINAL_JOB_STATUSES
+from motionile.modules.generation.domain import RESUMABLE_JOB_STATUSES, TERMINAL_JOB_STATUSES
 from motionile.modules.generation.models import Job, Storyboard
 from motionile.modules.generation.repository import FRESH_ROWS
 
 TERMINAL_VALUES = tuple(status.value for status in TERMINAL_JOB_STATUSES)
+RESUMABLE_VALUES = tuple(sorted(status.value for status in RESUMABLE_JOB_STATUSES))
 STALL_EXEMPT_VALUES = (*TERMINAL_VALUES, JobStatus.AWAITING_APPROVAL.value, JobStatus.HELD.value)
 
 
@@ -36,6 +38,10 @@ class SweepStore(Protocol):
     async def locked(self, job_id: UUID) -> Job | None: ...
 
     async def is_approved(self, job_id: UUID) -> bool: ...
+
+    async def renew_lease(self, job_id: UUID) -> bool: ...
+
+    async def idle(self, job_id: UUID) -> bool: ...
 
 
 class SqlSweepRepository:
@@ -98,3 +104,15 @@ class SqlSweepRepository:
             .limit(1)
         )
         return await self.session.scalar(statement) is not None
+
+    async def renew_lease(self, job_id: UUID) -> bool:
+        statement = (
+            update(Job)
+            .where(Job.id == job_id, Job.status.in_(RESUMABLE_VALUES), Job.cancel_requested_at.is_(None))
+            .values(updated_at=func.now())
+            .returning(Job.id)
+        )
+        return await self.session.scalar(statement) is not None
+
+    async def idle(self, job_id: UUID) -> bool:
+        return await aggregate_is_idle(self.session, Aggregate.JOB, job_id)

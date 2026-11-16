@@ -1,11 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 import { continueWithRequestHeaders } from "@/config/nonce-csp";
+import { hasSessionCookies, sessionHintFrom } from "@/lib/auth/cookie-names";
 import { isAuthPath, safeNextPath } from "@/lib/auth/routes";
 
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  const hint = Number(request.cookies.get("mo_auth")?.value ?? 0);
+  const hint = Number(sessionHintFrom(request.cookies) ?? 0);
   if (isAuthPath(path)) {
     if (
       path !== "/refresh" &&
@@ -16,7 +17,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   const next = safeNextPath(`${path}${request.nextUrl.search}`);
-  if (!request.cookies.has("__Secure-mo_at") && !request.cookies.has("mo_auth")) {
+  if (!hasSessionCookies(request.cookies)) {
     const url = new URL("/login", request.url);
     url.searchParams.set("next", next);
     return NextResponse.redirect(url);

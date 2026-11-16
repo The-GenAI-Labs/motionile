@@ -204,7 +204,8 @@ def test_blank_direct_url_is_treated_as_unset(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setenv("DATABASE_DIRECT_URL", "")
 
     assert DatabaseSettings().direct_url is None
-    assert DatabaseSettings().migration_url == LOCAL_DATABASE_URL
+    assert DatabaseSettings().unpooled_url == LOCAL_DATABASE_URL
+    assert DatabaseSettings().owner_url == LOCAL_DATABASE_URL
 
 
 def test_with_driver_replaces_scheme() -> None:
@@ -584,7 +585,8 @@ def test_ca_bundle_path_reaches_both_drivers(tmp_path: Path) -> None:
     )
 
     assert database.ssl_context() is not None
-    assert database.libpq_migration_url.endswith(f"sslrootcert={quote(str(bundle), safe='')}")
+    assert database.libpq_direct_url.endswith(f"sslrootcert={quote(str(bundle), safe='')}")
+    assert database.libpq_owner_url.endswith(f"sslrootcert={quote(str(bundle), safe='')}")
 
 
 def test_require_mode_builds_no_verifying_context() -> None:
@@ -600,7 +602,10 @@ def test_deployed_settings_require_verify_full() -> None:
         update={"database": DatabaseSettings(url="postgresql://app@db.internal/motionile?sslmode=require")}
     )
 
-    assert "DATABASE_URL and DATABASE_DIRECT_URL must use sslmode=verify-full" in settings.deployment_problems()
+    assert (
+        "DATABASE_URL, DATABASE_DIRECT_URL and DATABASE_MIGRATION_URL must use sslmode=verify-full"
+        in settings.deployment_problems()
+    )
 
 
 def self_signed_certificate_pem() -> bytes:

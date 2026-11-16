@@ -26,6 +26,14 @@ test("auth cookies have their required security attributes", async ({ request })
   const access = cookies.find((header) => header.value.startsWith("__Secure-mo_at="))?.value ?? "";
   expect(access).toMatch(/HttpOnly/i);
   expect(access).toContain("Max-Age=900");
-  const csrf = cookies.find((header) => header.value.startsWith("mo_csrf="))?.value ?? "";
+  const csrf = cookies.find((header) => header.value.startsWith("__Secure-mo_csrf="))?.value ?? "";
   expect(csrf).not.toMatch(/HttpOnly/i);
+  expect(csrf).toMatch(/Secure/i);
+  const hint = cookies.find((header) => header.value.startsWith("__Secure-mo_auth="))?.value ?? "";
+  expect(hint).not.toMatch(/HttpOnly/i);
+  expect(hint).toMatch(/Secure/i);
+  for (const legacy of ["mo_csrf=", "mo_auth="]) {
+    const cleared = cookies.find((header) => header.value.startsWith(legacy))?.value ?? "";
+    expect(cleared).toMatch(/Max-Age=0/i);
+  }
 });

@@ -332,10 +332,12 @@ export const zAuthorizationServerMetadata = z.object({
     response_types_supported: z.array(z.string()),
     revocation_endpoint: z.string(),
     revocation_endpoint_auth_methods_supported: z.array(z.string()),
+    revocation_endpoint_auth_signing_alg_values_supported: z.array(z.string()),
     scopes_supported: z.array(z.string()),
     service_documentation: z.string(),
     token_endpoint: z.string(),
-    token_endpoint_auth_methods_supported: z.array(z.string())
+    token_endpoint_auth_methods_supported: z.array(z.string()),
+    token_endpoint_auth_signing_alg_values_supported: z.array(z.string())
 });
 
 /**
@@ -773,6 +775,13 @@ export const zClawbackPreviewResponse = z.object({
     amountPaise: z.int(),
     creditsToClawBack: z.int()
 });
+
+export const zClientAuthMethodName = z.enum([
+    'none',
+    'client_secret_post',
+    'client_secret_basic',
+    'private_key_jwt'
+]);
 
 /**
  * ClientBlockRequest
@@ -2076,18 +2085,6 @@ export const zExpiringLotResponse = z.object({
     source: zLotSourceName
 });
 
-/**
- * ManualClientCreateRequest
- */
-export const zManualClientCreateRequest = z.object({
-    clientUri: z.string().min(1).max(2048).nullish(),
-    logoUri: z.string().min(1).max(2048).nullish(),
-    name: z.string().min(1).max(200),
-    redirectUris: z.array(z.string().min(1).max(2048)).min(1).max(20),
-    tokenEndpointAuthMethod: zAuthMethodName.optional().default('client_secret_basic'),
-    verified: z.boolean().optional().default(true)
-});
-
 export const zMarkdownBody = z.string().min(1).max(20000);
 
 /**
@@ -3312,18 +3309,20 @@ export const zRegistrationTypeName = z.enum([
  * AdminClientView
  */
 export const zAdminClientView = z.object({
+    allowedScopes: z.array(z.string()).nullable(),
     blockReason: z.string().nullable(),
     blockedAt: z.iso.datetime().nullable(),
     clientId: z.string(),
     clientUri: z.string().nullable(),
     createdAt: z.iso.datetime(),
     id: z.uuid(),
+    jwksUri: z.string().nullable(),
     lastUsedAt: z.iso.datetime().nullable(),
     liveGrants: z.int(),
     name: z.string(),
     redirectUris: z.array(z.string()),
     registrationType: zRegistrationTypeName,
-    tokenEndpointAuthMethod: zAuthMethodName,
+    tokenEndpointAuthMethod: zClientAuthMethodName,
     verified: z.boolean()
 });
 
@@ -3333,6 +3332,15 @@ export const zAdminClientView = z.object({
 export const zAdminClientPage = z.object({
     items: z.array(zAdminClientView),
     nextCursor: z.string().nullish()
+});
+
+/**
+ * ClientScopesView
+ */
+export const zClientScopesView = z.object({
+    client: zAdminClientView,
+    narrowedGrants: z.int(),
+    revokedGrants: z.int()
 });
 
 /**
@@ -4024,11 +4032,32 @@ export const zApiKeyCreateRequest = z.object({
 });
 
 /**
+ * ClientScopesRequest
+ */
+export const zClientScopesRequest = z.object({
+    allowedScopes: zScopeList.nullable(),
+    reason: z.string().min(1).max(500)
+});
+
+/**
  * ConsentApproveRequest
  */
 export const zConsentApproveRequest = z.object({
     dailyCreditLimit: zDailyCreditLimit,
     scopes: zScopeList
+});
+
+/**
+ * ManualClientCreateRequest
+ */
+export const zManualClientCreateRequest = z.object({
+    allowedScopes: zScopeList.nullish(),
+    clientUri: z.string().min(1).max(2048).nullish(),
+    logoUri: z.string().min(1).max(2048).nullish(),
+    name: z.string().min(1).max(200),
+    redirectUris: z.array(z.string().min(1).max(2048)).min(1).max(20),
+    tokenEndpointAuthMethod: zAuthMethodName.optional().default('client_secret_basic'),
+    verified: z.boolean().optional().default(true)
 });
 
 /**
@@ -7651,6 +7680,15 @@ export const zAdminIntegrationsCreateClientBody = zManualClientCreateRequest;
  */
 export const zAdminIntegrationsCreateClientResponse = zManualClientCreatedView;
 
+export const zAdminIntegrationsReadClientPath = z.object({
+    client_pk: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminIntegrationsReadClientResponse = zAdminClientView;
+
 export const zAdminIntegrationsBlockClientBody = zClientBlockRequest;
 
 export const zAdminIntegrationsBlockClientPath = z.object({
@@ -7661,6 +7699,17 @@ export const zAdminIntegrationsBlockClientPath = z.object({
  * Successful Response
  */
 export const zAdminIntegrationsBlockClientResponse = zAdminClientView;
+
+export const zAdminIntegrationsSetClientScopesBody = zClientScopesRequest;
+
+export const zAdminIntegrationsSetClientScopesPath = z.object({
+    client_pk: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAdminIntegrationsSetClientScopesResponse = zClientScopesView;
 
 export const zAdminIntegrationsUnblockClientPath = z.object({
     client_pk: z.uuid()
@@ -9563,6 +9612,8 @@ export const zOauthDenyConsentRequestPath = z.object({
 export const zOauthDenyConsentRequestResponse = zConsentRedirectView;
 
 export const zOauthRevokeTokenBody = z.object({
+    client_assertion: z.string().optional(),
+    client_assertion_type: z.string().optional(),
     client_id: z.string().optional(),
     client_secret: z.string().optional(),
     token: z.string(),
@@ -9575,6 +9626,8 @@ export const zOauthRevokeTokenBody = z.object({
 export const zOauthRevokeTokenResponse = zRevocationResponse;
 
 export const zOauthExchangeTokenBody = z.object({
+    client_assertion: z.string().optional(),
+    client_assertion_type: z.string().optional(),
     client_id: z.string().optional(),
     client_secret: z.string().optional(),
     code: z.string().optional(),

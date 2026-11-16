@@ -109,6 +109,7 @@ export interface RpcMessage {
   jsonrpc: "2.0";
   id?: number | string | null;
   method?: string;
+  params?: Record<string, unknown>;
   result?: Record<string, unknown>;
   error?: RpcError;
 }
@@ -349,6 +350,105 @@ export class McpClient {
 
   async getPrompt(name: string, args: Record<string, string>): Promise<Record<string, unknown>> {
     return this.rpc("prompts/get", { name, arguments: args });
+  }
+}
+
+export const LISTEN_ACKNOWLEDGED = "notifications/subscriptions/acknowledged";
+export const RESOURCE_UPDATED = "notifications/resources/updated";
+
+export class ListenStream {
+  readonly messages: RpcMessage[] = [];
+  private buffer = "";
+
+  private constructor(
+    readonly status: number,
+    private readonly controller: AbortController,
+  ) {}
+
+  static async open(
+    token: string,
+    uris: readonly string[],
+    url: string = MCP_URL,
+  ): Promise<ListenStream> {
+    const controller = new AbortController();
+    const response = await fetch(url, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
+        "Mcp-Method": "subscriptions/listen",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "subscriptions/listen",
+        params: { notifications: { resourceSubscriptions: [...uris] }, _meta: requestMeta() },
+      }),
+    });
+    const stream = new ListenStream(response.status, controller);
+    void stream.pump(response);
+    return stream;
+  }
+
+  private async pump(response: Response): Promise<void> {
+    const sse = (response.headers.get("content-type") ?? "").includes("text/event-stream");
+    if (response.body === null) return;
+    const decoder = new TextDecoder();
+    try {
+      for await (const chunk of response.body) {
+        this.buffer += decoder.decode(chunk, { stream: true });
+        if (sse) this.drain();
+      }
+    } catch {
+      return;
+    }
+    if (!sse) {
+      const message = parseJson(this.buffer);
+      if (message !== null) this.messages.push(message);
+    }
+  }
+
+  private drain(): void {
+    const lines = this.buffer.split(/\r?\n/);
+    this.buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+      const message = parseJson(line.slice("data:".length).trim());
+      if (message !== null) this.messages.push(message);
+    }
+  }
+
+  async first(predicate: (message: RpcMessage) => boolean, timeout = 30000): Promise<RpcMessage> {
+    let found: RpcMessage | undefined;
+    await expect
+      .poll(
+        () => {
+          found = this.messages.find(predicate);
+          return found !== undefined;
+        },
+        { timeout, intervals: [100, 250, 500] },
+      )
+      .toBe(true);
+    if (found === undefined) throw new Error("The listen stream never sent the expected message");
+    return found;
+  }
+
+  async opened(timeout = 30000): Promise<RpcMessage> {
+    return this.first(
+      (message) => message.method === LISTEN_ACKNOWLEDGED || message.error !== undefined,
+      timeout,
+    );
+  }
+
+  updates(): RpcMessage[] {
+    return this.messages.filter((message) => message.method === RESOURCE_UPDATED);
+  }
+
+  close(): void {
+    this.controller.abort();
   }
 }
 

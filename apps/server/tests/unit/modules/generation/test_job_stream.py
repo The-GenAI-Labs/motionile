@@ -99,8 +99,9 @@ class FakeLease:
         self.renewed = 0
         self.released = 0
 
-    async def renew(self) -> None:
+    async def renew(self) -> bool:
         self.renewed += 1
+        return True
 
     async def release(self) -> None:
         self.released += 1

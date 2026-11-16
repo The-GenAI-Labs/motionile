@@ -82,6 +82,13 @@ class TargetDisclosure(ToolOutput):
     locked: bool
 
 
+class DraftArticle(ToolOutput):
+    title: str
+    summary: str
+    markdown: str = Field(description="The article body; the video is embedded where the placeholder stands")
+    word_count: int
+
+
 class DraftTarget(ToolOutput):
     target_id: str
     account_id: str
@@ -90,6 +97,9 @@ class DraftTarget(ToolOutput):
     title: str | None
     caption: str | None
     hashtags: list[str]
+    article: DraftArticle | None = Field(
+        default=None, description="The generated article of a blog target; part of the publish estimate"
+    )
     disclosure: TargetDisclosure
     valid: bool
     issues: list[TargetIssue]

@@ -104,6 +104,7 @@ def custom_quote(args: RenderCustomVideoInput) -> CustomQuoteRequest:
             aspects=list(storyboard.aspects),
             voice_id=args.options.voice_id,
             auto_repair=args.options.auto_repair,
+            web_search=args.options.web_search,
         ),
         scenes=list(args.scenes),
     )
@@ -436,17 +437,17 @@ def custom_model_tools() -> list[AnyTool]:
             title="Render your own storyboard and scenes",
             description=(
                 "Bring your own model: renders a video from a storyboard@2 and one scene-module@1 or "
-                "scene-module@2 per scene that "
-                "you wrote. Motionile narrates, composes, validates in its sandbox and renders them. Cheaper than "
-                "create_video and gives full creative control, but quality depends on your work; prefer "
-                "create_video unless the user wants that control. Scene modules only, never a complete HTML "
-                "composition. Duration, aspects, language and style come from the storyboard; options sets voiceId, "
-                "musicTrackId, subtitles, burnInSubtitles, sourceIds and autoRepair. An invalid submission is "
-                "rejected with a report and nothing is charged; problems found while rendering stop the video and "
-                "release the credits, unless autoRepair lets Motionile repair the scenes for a higher estimate. "
-                "Spends credits: call estimate with kind custom and the same scenes, tell the user the cost, then "
-                "pass maxCredits and a "
-                "unique idempotencyKey. Returns at once; poll get_video. "
+                "scene-module@2 per scene that you wrote. Motionile narrates, composes and renders them. Cheaper "
+                "than create_video and gives full creative control, but quality depends on your work; prefer "
+                "create_video unless the user wants that control. Scene modules only, never a "
+                "complete HTML composition. The storyboard sets duration, aspects, language and style; options "
+                "sets voiceId, musicTrackId, subtitles, sourceIds, autoRepair, styleSkillId (your own style "
+                "skill), webSearch and showSourcesCard. Every submission passes the guards, the sandbox and the "
+                "validator; an invalid one is rejected with a report and nothing is charged. Problems found while "
+                "rendering stop the video and release the credits, unless autoRepair lets Motionile repair the "
+                "scenes for a higher estimate. Spends credits: call estimate with kind custom and the same scenes, "
+                "tell the user the cost, then pass maxCredits and a unique idempotencyKey. Returns at once; poll "
+                "get_video. "
                 'Example: {"storyboard": {...}, "scenes": [{"sceneId": "intro", "builder": "..."}], '
                 '"options": {"autoRepair": false}, "maxCredits": 40, "idempotencyKey": "custom-https-001"}.'
             ),

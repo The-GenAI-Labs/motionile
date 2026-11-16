@@ -52,7 +52,8 @@ async def test_metadata_lists_the_required_fields(harness: Harness) -> None:
     assert metadata.client_id_metadata_document_supported is True
     assert metadata.authorization_response_iss_parameter_supported is True
     assert "none" in metadata.token_endpoint_auth_methods_supported
-    assert "private_key_jwt" not in metadata.token_endpoint_auth_methods_supported
+    assert "private_key_jwt" in metadata.token_endpoint_auth_methods_supported
+    assert metadata.token_endpoint_auth_signing_alg_values_supported == ["ES256", "RS256", "EdDSA"]
     assert "offline_access" in metadata.scopes_supported
     assert metadata.response_types_supported == ["code"]
 

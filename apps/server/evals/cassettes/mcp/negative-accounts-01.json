@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"negative-accounts-01","entries":[
-{"request_hash":"de7df29b31314f21e43d15d788cd801ffe791145437ce14912d943a6ca194f28","task":"route","output":{"calls":[{"tool":"list_connected_accounts","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":27247,"output_tokens":58,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"855b0931632a1a3b094451e4ccf3559dff5ec8cbcdb22dd811afc0e4b94ac24b","task":"route","output":{"calls":[{"tool":"list_connected_accounts","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":27735,"output_tokens":58,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

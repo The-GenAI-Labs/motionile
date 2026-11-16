@@ -250,7 +250,7 @@ The design is in [`auth.md`](auth.md#multi-factor-authentication) and [ADR 0081]
 
 ## Phase 18 — MCP and integrations hardening
 
-**Status:** planned.
+**Status:** complete in code. Decision: [ADR 0088](adr/0088-mcp-client-scope-ceiling-key-clients-and-progress-subscriptions.md). Migration `0015` (down revision `0014`) adds `mcp_clients.jwks_uri` and `allowed_scopes`, the `scope_ceiling` revoke reason and the `publication_target` usage reference.
 
 **Scope:** an admin-set allowed-scope list on `mcp_clients` (ASVS V10.4.11) that caps every grant; `private_key_jwt` client authentication for Client ID Metadata Document clients; render progress events published to `motionile://videos/{id}` subscriptions; generated articles for blog targets in `draft_publication`; a retried target counted against the daily limit again after its first settlement; bring-your-own-model renders gain user style skills, web search, the sources card and recorded `job_sources`; a root Playwright security suite for MCP (`tests/security/mcp`).
 
@@ -259,6 +259,16 @@ The design is in [`auth.md`](auth.md#multi-factor-authentication) and [ADR 0081]
 - A grant can never exceed the client's ceiling; a `private_key_jwt` client authenticates and a forged assertion is refused.
 - Subscribers receive progress updates; articles and the retry rule are covered by tests; custom renders record their sources.
 - The MCP security suite covers token audiences, per-tool scopes, redirect mismatch, PKCE, code replay, refresh reuse, registration flooding, consent CSRF and canary confidentiality; cassettes are re-recorded; `pnpm verify` passes.
+
+Where each criterion is met:
+
+- **Ceiling:** `tests/unit/modules/integrations/test_scope_ceiling.py` (consent, approval, exchange, refresh, bearer, narrowing and revocation on lowering, re-authentication and audit) and `tests/security/mcp/client-hardening.spec.ts`.
+- **`private_key_jwt`:** `tests/unit/modules/integrations/test_client_assertions.py` (ES256, RS256 and EdDSA clients authenticate; forged, symmetric, unsigned, expired, wrong-audience, wrong-issuer and replayed assertions, weak and private keys and unreachable key sets are refused) and the route test in `test_routes.py`.
+- **Subscriptions:** `tests/unit/mcp_server/test_subscriptions.py` (render channel to video URI, coalescing, per-user stream slots that keep counting past the key lifetime, lost slots, the access-token lifetime cap) and `tests/security/mcp/subscriptions.spec.ts`.
+- **Articles and the retry rule:** `tests/unit/mcp_server/test_draft_articles.py`, `tests/unit/modules/publishing/test_publication_settlement.py`, `tests/unit/modules/integrations/test_spend.py`.
+- **Custom render sources:** `tests/unit/engine/ai/graphs/test_custom_render.py` (web search, sources card, own style skill) and `tests/unit/modules/generation/test_custom_render_service.py` (pricing, card, style checks).
+- **Security suite:** `tests/security/mcp` (the four Phase 12 specs moved from `tests/security/api` plus `client-hardening.spec.ts` and `subscriptions.spec.ts`, which covers the listen-stream cap and subscribing to another user's video and its render), run by `pnpm --filter @motionile/tests run security`.
+- **Migration:** `tests/unit/migrations/test_mcp_hardening_migration.py`; `tests/integration/test_migrations.py` (written, runs in CI).
 
 ## Phase 19 — Reliability and supply chain
 

@@ -47,6 +47,7 @@ from motionile.modules.memory import memory_service_for
 from motionile.modules.platform import SettingValue
 from motionile.modules.runtime_assets import runtime_asset_catalog_for
 from motionile.modules.safety import safety_service_for
+from motionile.modules.skills import build_user_skill_catalog
 from motionile.modules.users import AccountLimits
 from motionile.modules.voices import VoiceLookupImpl
 
@@ -212,6 +213,7 @@ def generation_service_for(resources: Resources) -> GenerationService:
                 safety=safety_service_for(None, resources),
                 render_caps=RenderCaps.from_settings(resources.settings.render),
                 runtime_assets=CuratedAssetCatalog(runtime_asset_catalog_for(resources)),
+                user_styles=build_user_skill_catalog(resources),
             )
         )
 

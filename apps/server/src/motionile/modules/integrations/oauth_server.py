@@ -17,10 +17,12 @@ from motionile.core.ids import new_id
 from motionile.core.security.reauthentication import RecentAuthentications
 from motionile.core.security.tokens import random_token, token_hash
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent
+from motionile.modules.integrations.client_assertions import ASSERTION_ALGORITHMS
 from motionile.modules.integrations.client_metadata import (
     AUTH_METHODS as SUPPORTED_AUTH_METHODS,
 )
 from motionile.modules.integrations.client_metadata import (
+    PRIVATE_KEY_JWT,
     PUBLIC_CLIENT,
     ClientDescription,
     RegistrationMetadataError,
@@ -47,6 +49,7 @@ from motionile.modules.integrations.exceptions import (
     InvalidClientError,
     InvalidTokenError,
     OAuthProtocolError,
+    ScopeNotAllowedError,
     ScopeNotRequestedError,
 )
 from motionile.modules.integrations.models import McpClient, McpGrant, McpRefreshToken
@@ -75,6 +78,7 @@ from motionile.modules.integrations.scopes import (
     SUPPORTED_SCOPES,
     UnknownScopeError,
     canonical_scopes,
+    client_ceiling,
     parse_scope_parameter,
     scope_string,
 )
@@ -96,7 +100,7 @@ CLIENT_AUTH_HEADER_METHODS: Final = frozenset({"client_secret_basic", "client_se
 
 logger = structlog.get_logger(__name__)
 
-type CredentialMethod = Literal["none", "basic", "post"]
+type CredentialMethod = Literal["none", "basic", "post", "jwt"]
 
 
 class StoredModel(BaseModel):
@@ -144,6 +148,7 @@ class ClientCredentials:
     client_id: str | None
     client_secret: str | None
     method: CredentialMethod
+    assertion: str | None = None
 
 
 def with_query(uri: str, parameters: Mapping[str, str | None]) -> str:
@@ -187,6 +192,8 @@ class AuthorizationServer:
             code_challenge_methods_supported=[S256],
             token_endpoint_auth_methods_supported=list(AUTH_METHODS),
             revocation_endpoint_auth_methods_supported=list(AUTH_METHODS),
+            token_endpoint_auth_signing_alg_values_supported=list(ASSERTION_ALGORITHMS),
+            revocation_endpoint_auth_signing_alg_values_supported=list(ASSERTION_ALGORITHMS),
             client_id_metadata_document_supported=True,
             authorization_response_iss_parameter_supported=True,
             service_documentation=self.config.documentation_url,
@@ -290,6 +297,12 @@ class AuthorizationServer:
             scopes = parse_scope_parameter(query.scope)
         except UnknownScopeError as error:
             raise AuthorizationRequestError("invalid_scope", "unknown scope requested", redirectable=True) from error
+        ceiling = client_ceiling(client)
+        scopes = tuple(scope for scope in scopes if scope in ceiling)
+        if not scopes:
+            raise AuthorizationRequestError(
+                "invalid_scope", "none of the requested scopes is allowed for this client", redirectable=True
+            )
         return PendingAuthorization(
             request_id=random_token(),
             client_pk=client.id,
@@ -339,7 +352,7 @@ class AuthorizationServer:
                     client_id=client_id,
                     registration_type="metadata_document",
                     is_verified=client_id in self.config.verified_client_ids,
-                    token_endpoint_auth_method=PUBLIC_CLIENT,
+                    token_endpoint_auth_method=description.token_endpoint_auth_method,
                     client_secret_hash=None,
                     created_at=now,
                     updated_at=now,
@@ -351,6 +364,7 @@ class AuthorizationServer:
                 return client
             for name, value in self.description_fields(description).items():
                 setattr(client, name, value)
+            client.token_endpoint_auth_method = description.token_endpoint_auth_method
             client.metadata_fetched_at = now
             client.metadata_expires_at = expires_at
             client.updated_at = now
@@ -366,6 +380,7 @@ class AuthorizationServer:
             "logo_uri": description.logo_uri,
             "software_id": description.software_id,
             "software_version": description.software_version,
+            "jwks_uri": description.jwks_uri,
             "metadata_": dict(description.metadata),
         }
 
@@ -405,6 +420,7 @@ class AuthorizationServer:
             existing = await store.live_grant(user_id, client.id)
             limits = await self.deps.limits.limits(session)
         live = existing is not None and existing.expires_at > self.deps.clock.now()
+        ceiling = client_ceiling(client)
         return ConsentRequestView(
             request_id=pending.request_id,
             client=ConsentClientView(
@@ -428,6 +444,7 @@ class AuthorizationServer:
                     preselected=scope in DEFAULT_SCOPES,
                 )
                 for scope in pending.scopes
+                if scope in ceiling
             ],
             daily_credit_limit=DailyLimitBounds(
                 default=existing.daily_credit_limit if existing is not None and live else limits.clamped_default(),
@@ -478,6 +495,8 @@ class AuthorizationServer:
                 raise ConsentRequestNotFoundError
             if client.blocked_at is not None:
                 raise ClientBlockedError
+            if not set(scopes) <= client_ceiling(client):
+                raise ScopeNotAllowedError
             if await store.user_status(user_id) != ACTIVE_USER:
                 raise InvalidTokenError
             grant = await store.live_grant(user_id, client.id, lock=True)
@@ -547,12 +566,20 @@ class AuthorizationServer:
             redirect_url=self.redirect_url(pending.redirect_uri, {"error": "access_denied", "state": pending.state})
         )
 
-    async def authenticate_client(self, session: AsyncSession, credentials: ClientCredentials) -> McpClient:
+    async def authenticate_client(self, credentials: ClientCredentials) -> McpClient:
         client_id = credentials.client_id
         if not client_id or len(client_id) > MAX_CLIENT_ID_LENGTH:
             raise InvalidClientError
-        client = await self.store(session).client_by_client_id(client_id)
+        async with self.deps.transaction() as session:
+            client = await self.store(session).client_by_client_id(client_id)
         if client is None or client.blocked_at is not None:
+            raise InvalidClientError
+        if client.token_endpoint_auth_method == PRIVATE_KEY_JWT:
+            if credentials.method != "jwt" or credentials.assertion is None:
+                raise InvalidClientError
+            await self.deps.assertions.verify(client, credentials.assertion)
+            return client
+        if credentials.method == "jwt":
             raise InvalidClientError
         if client.token_endpoint_auth_method == PUBLIC_CLIENT:
             if credentials.method != "none" or credentials.client_secret is not None:
@@ -575,8 +602,7 @@ class AuthorizationServer:
             raise protocol_error("invalid_request", "grant_type is required")
         if grant_type not in GRANT_TYPES:
             raise protocol_error("unsupported_grant_type", "only authorization_code and refresh_token are supported")
-        async with self.deps.transaction() as session:
-            client = await self.authenticate_client(session, credentials)
+        client = await self.authenticate_client(credentials)
         if grant_type not in client.grant_types:
             raise protocol_error("unauthorized_client", "the client may not use this grant type")
         if grant_type == "authorization_code":
@@ -614,7 +640,8 @@ class AuthorizationServer:
                 or await store.user_status(grant.user_id) != ACTIVE_USER
             ):
                 raise protocol_error("invalid_grant", "the authorization is no longer valid")
-            scopes = [scope for scope in issued.scopes if scope in grant.scopes]
+            ceiling = client_ceiling(client)
+            scopes = [scope for scope in issued.scopes if scope in grant.scopes and scope in ceiling]
             if not scopes:
                 raise protocol_error("invalid_grant", "the authorization is no longer valid")
             refresh = await self.new_refresh_token(store, grant, None, now)
@@ -655,15 +682,16 @@ class AuthorizationServer:
         )
         return token
 
-    def refresh_scopes(self, form: Mapping[str, str], grant: McpGrant) -> list[str] | None:
+    @staticmethod
+    def refresh_scopes(form: Mapping[str, str], grant: McpGrant, ceiling: frozenset[str]) -> list[str] | None:
         requested = form.get("scope")
         if requested is None or not requested.strip():
-            return list(grant.scopes)
+            return [scope for scope in grant.scopes if scope in ceiling]
         try:
             wanted = parse_scope_parameter(requested)
         except UnknownScopeError:
             return None
-        if not set(wanted) <= set(grant.scopes):
+        if not set(wanted) <= set(grant.scopes) & ceiling:
             return None
         return list(wanted)
 
@@ -722,9 +750,11 @@ class AuthorizationServer:
         form: Mapping[str, str],
         now: datetime,
     ) -> TokenResponse | OAuthProtocolError:
-        scopes = self.refresh_scopes(form, grant)
+        scopes = self.refresh_scopes(form, grant, client_ceiling(client))
         if scopes is None:
             return protocol_error("invalid_scope", "scope exceeds the authorization")
+        if not scopes:
+            return protocol_error("invalid_grant", "the authorization no longer covers any scope")
         row.rotated_at = now
         row.updated_at = now
         refresh = await self.new_refresh_token(store, grant, row, now)
@@ -736,8 +766,7 @@ class AuthorizationServer:
         )
 
     async def revoke(self, form: Mapping[str, str], credentials: ClientCredentials) -> None:
-        async with self.deps.transaction() as session:
-            client = await self.authenticate_client(session, credentials)
+        client = await self.authenticate_client(credentials)
         token = form.get("token")
         if not token:
             raise protocol_error("invalid_request", "token is required")

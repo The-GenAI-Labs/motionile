@@ -94,6 +94,7 @@ GRANT_ID = UUID("0199eb00-0000-7000-8000-0000000000b1")
 VIDEO_ID = UUID("0199eb00-0000-7000-8000-0000000000c1")
 NEW_VIDEO_ID = UUID("0199eb00-0000-7000-8000-0000000000c2")
 PUBLICATION_ID = UUID("0199eb00-0000-7000-8000-0000000000d1")
+RENDER_ID = UUID("0199eb00-0000-7000-8000-0000000000b9")
 SOURCE_ID = UUID("0199eb00-0000-7000-8000-0000000000e1")
 ACCOUNT_ID = UUID("0199eb00-0000-7000-8000-0000000000f1")
 WEB_ORIGIN = "https://app.motionile.test"
@@ -453,6 +454,9 @@ class FakeVideos:
 
     async def owns(self, user_id: UUID, video_id: UUID) -> bool:
         return user_id == self.owner and video_id == VIDEO_ID
+
+    async def video_of_render(self, render_id: UUID) -> UUID | None:
+        return VIDEO_ID if render_id == RENDER_ID else None
 
 
 def sample_storyboard() -> Storyboard:

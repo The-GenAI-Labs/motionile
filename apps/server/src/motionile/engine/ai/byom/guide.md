@@ -19,9 +19,9 @@ This guide is for a model that writes a Motionile video itself instead of asking
 - The scene durations should add up to `targetDurationMs`, give or take 10 percent.
 - Every scene is spoken at a natural pace: the number of narration words divided by the scene seconds must stay inside the speaking range the validation report states (by default 2.0 to 2.8 words per second). A 10 second scene therefore carries 20 to 28 words.
 - `aspects` lists one to three of `16:9`, `9:16` and `1:1`, without repeats, and every scene has a layout note for each of them.
-- `language` is a supported language code such as `en` or `hi`, and `styleSkill` is the slug of a built-in style such as `minimal-dark`.
+- `language` is a supported language code such as `en` or `hi`, and `styleSkill` is the slug of a built-in style such as `minimal-dark`, or the slug of one of the user's own style skills when you also pass its ID as `styleSkillId`.
 - On-screen text per scene stays short: at most six lines, and all lines of a scene together stay within 160 characters in landscape (16:9), 120 in square (1:1) and 90 in portrait (9:16).
-- `citations` may only list passage IDs that belong to the knowledge sources you pass with the request. Leave it empty when you do not cite.
+- `citations` may only list passage IDs that belong to the knowledge sources you pass with the request. Leave it empty when you do not cite. With `showSourcesCard`, a cited storyboard closes with a sources card that Motionile builds and narrates itself; never write that scene.
 - Narration is spoken text: write numbers, symbols and abbreviations the way they should sound, and keep personal data out.
 
 ## Scene module rules

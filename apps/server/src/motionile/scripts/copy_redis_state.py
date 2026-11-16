@@ -25,6 +25,7 @@ SECURITY_NAMESPACES: Final = (
     "integrations.grant_denied",
     "integrations.jti_denied",
     "integrations.api_key_denied",
+    "integrations.assertion_jti",
     "users.limit",
     "ratelimit",
 )

@@ -13,6 +13,7 @@ from motionile.modules.auth import MfaService
 from motionile.modules.auth.mfa_tickets import MfaTickets
 from motionile.modules.auth.service import AuthService
 from motionile.modules.integrations.cache import API_KEY_DENIED_NAMESPACE, GRANT_DENIED_NAMESPACE, JTI_DENIED_NAMESPACE
+from motionile.modules.integrations.client_assertions import JTI_NAMESPACE as ASSERTION_JTI_NAMESPACE
 from motionile.modules.users.limits import LIMIT_NAMESPACE
 from motionile.scripts import copy_redis_state
 from motionile.scripts.copy_redis_state import (
@@ -66,7 +67,13 @@ def string_key(key: str, ttl: int, value: bytes = b"1") -> StoredKey:
 
 
 def test_the_copied_namespaces_match_the_code_that_writes_them() -> None:
-    for namespace in (GRANT_DENIED_NAMESPACE, JTI_DENIED_NAMESPACE, API_KEY_DENIED_NAMESPACE, LIMIT_NAMESPACE):
+    for namespace in (
+        GRANT_DENIED_NAMESPACE,
+        JTI_DENIED_NAMESPACE,
+        API_KEY_DENIED_NAMESPACE,
+        LIMIT_NAMESPACE,
+        ASSERTION_JTI_NAMESPACE,
+    ):
         assert namespace in SECURITY_NAMESPACES
     assert {"auth.revoked", "auth.lockout", "auth.failures", "ratelimit"} <= set(SECURITY_NAMESPACES)
     assert "integrations.grant" not in SECURITY_NAMESPACES

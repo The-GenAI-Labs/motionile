@@ -16,6 +16,7 @@ from motionile.modules.integrations import INTEGRATION_SCOPES
 VERSIONS = Path(__file__).resolve().parents[3] / "migrations" / "versions"
 MIGRATION = VERSIONS / "20261104_0010_mcp_trust_launch.py"
 PREVIOUS = VERSIONS / "20261102_0009_publishing_foundation.py"
+LATER_CHANGES = (VERSIONS / "20261116_0015_mcp_hardening.py",)
 NEW_TABLES = (
     "api_keys",
     "mcp_clients",
@@ -161,6 +162,36 @@ def upgraded(migration: ModuleType, monkeypatch: pytest.MonkeyPatch) -> Recordin
     return recorder
 
 
+class SchemaReplay:
+    def __init__(self, schema: sa.MetaData) -> None:
+        self.schema = schema
+
+    @staticmethod
+    def f(name: str) -> str:
+        return name
+
+    def add_column(self, table: str, column: sa.Column[Any]) -> None:
+        self.schema.tables[table].append_column(column)
+
+    def create_check_constraint(self, name: str, table: str, condition: str) -> None:
+        self.schema.tables[table].append_constraint(sa.CheckConstraint(condition, name=name))
+
+    def drop_constraint(self, name: str, table: str, *, type_: str) -> None:
+        kind = {"check": sa.CheckConstraint}[type_]
+        target = self.schema.tables[table]
+        target.constraints = {item for item in target.constraints if not (isinstance(item, kind) and item.name == name)}
+
+
+@pytest.fixture
+def current(upgraded: RecordingOp, monkeypatch: pytest.MonkeyPatch) -> sa.MetaData:
+    replay = SchemaReplay(upgraded.metadata)
+    for position, path in enumerate(LATER_CHANGES):
+        later = load(path, f"later_migration_{position}")
+        monkeypatch.setattr(later, "op", replay)
+        later.upgrade()
+    return replay.schema
+
+
 @pytest.fixture
 def downgraded(migration: ModuleType, monkeypatch: pytest.MonkeyPatch) -> RecordingOp:
     recorder = RecordingOp()
@@ -191,13 +222,13 @@ def test_the_new_tables_are_created_in_dependency_order(upgraded: RecordingOp) -
 
 
 @pytest.mark.parametrize("table", NEW_TABLES)
-def test_the_migrated_constraints_match_the_models(upgraded: RecordingOp, table: str) -> None:
-    assert constraint_names(upgraded.metadata.tables[table]) == constraint_names(metadata.tables[table])
+def test_the_migrated_constraints_match_the_models(current: sa.MetaData, table: str) -> None:
+    assert constraint_names(current.tables[table]) == constraint_names(metadata.tables[table])
 
 
 @pytest.mark.parametrize("table", NEW_TABLES)
-def test_the_migrated_columns_match_the_models(upgraded: RecordingOp, table: str) -> None:
-    migrated = upgraded.metadata.tables[table]
+def test_the_migrated_columns_match_the_models(current: sa.MetaData, table: str) -> None:
+    migrated = current.tables[table]
     modeled = metadata.tables[table]
 
     assert {column.name for column in migrated.columns} == {column.name for column in modeled.columns}
@@ -370,13 +401,13 @@ def test_the_scope_checks_list_exactly_the_twelve_scopes(
 
 
 @pytest.mark.parametrize("table", NEW_TABLES)
-def test_the_migrated_check_conditions_match_the_models(upgraded: RecordingOp, table: str) -> None:
+def test_the_migrated_check_conditions_match_the_models(current: sa.MetaData, table: str) -> None:
     def conditions(source: sa.Table) -> dict[str, str]:
         return {
             str(item.name): str(item.sqltext) for item in source.constraints if isinstance(item, sa.CheckConstraint)
         }
 
-    assert conditions(upgraded.metadata.tables[table]) == conditions(metadata.tables[table])
+    assert conditions(current.tables[table]) == conditions(metadata.tables[table])
 
 
 def test_the_public_summary_columns_are_added_to_skill_versions_as_modelled(upgraded: RecordingOp) -> None:

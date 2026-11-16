@@ -181,11 +181,23 @@ def test_a_custom_render_is_an_explicit_option_that_defaults_to_none() -> None:
     [
         {"reviewStoryboard": True},
         {"webSearch": "auto"},
-        {"pinnedSkillIds": [str(uuid4())]},
-        {"showSourcesCard": True},
+        {"pinnedSkillIds": [str(uuid4()), str(uuid4())]},
         {"revision": {"instructions": "Shorter"}},
     ],
 )
 def test_a_custom_render_refuses_options_that_need_the_planner(conflict: dict[str, object]) -> None:
     with pytest.raises(ValidationError, match="custom render"):
         options(customRender={"autoRepair": False}, **conflict)
+
+
+def test_a_custom_render_may_search_the_web_show_a_sources_card_and_pin_its_style() -> None:
+    custom = options(
+        customRender={"autoRepair": False},
+        webSearch="on",
+        showSourcesCard=True,
+        pinnedSkillIds=[str(uuid4())],
+    )
+
+    assert custom.web_search == "on"
+    assert custom.show_sources_card
+    assert len(custom.pinned_skill_ids) == 1

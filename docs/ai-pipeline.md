@@ -495,7 +495,7 @@ Phase 12 lets an MCP client create videos two ways ([ADR 0051](adr/0051-bring-yo
 `create_custom_job(transaction, user_id, CustomRenderRequest, *, idempotency_key, max_credits, on_reserved=None, context=None)`:
 
 1. Replays the job stored under `custom:<key>` for the same user.
-2. Resolves the options from the storyboard (duration `ceil(targetDurationMs / 1000)`, aspects, language, style) and the request (voice, music, subtitles, burn-in, `sourceIds`), with web search `off`, no pins, no review and `customRender: { autoRepair }`. `JobOptions` refuses a custom render combined with a preview, a revision, a review, pins, web search or the sources card.
+2. Resolves the options from the storyboard (duration `ceil(targetDurationMs / 1000)`, aspects, language, style) and the request (voice, music, subtitles, burn-in, `sourceIds`), with web search `off` unless the request asks for `on`, at most one pin (the user's own style skill named by `styleSkillId`, which must be the storyboard's `styleSkill`, otherwise `custom_style_required`), the requested `showSourcesCard`, no review and `customRender: { autoRepair }`. `JobOptions` refuses a custom render combined with a preview, a revision, a review, more than one pin or web search `auto`. A storyboard that cites at least one passage is stored with the sources card scene appended when `showSourcesCard` is set (Phase 18); its seconds are not reserved.
 3. Runs the deterministic checks of 17.1 plus module coverage, and the static module checks unless `autoRepair` is on. Any problem raises `422 submission_invalid` with one `FieldError` per problem and the problems on the exception; nothing is reserved and the guard is not called.
 4. Runs the input guard on the storyboard texts and the string literals, CSS strings and SVG text of every module; a refusal raises `422 input_refused` and creates nothing.
 5. Admits the job like `POST /v1/jobs`: per-user creation lock, active-job limit, the custom price (section 17.3), `422 max_credits_exceeded` above `max_credits`, the reservation, then `on_reserved(session, job_id, credits)` in the same transaction. It stores the storyboard as version 1 with origin `user`, approved by the user, and one `scenes` row per scene holding the submitted module (`status` `generated`, attempt log `submitted`), emits `job.created` and `storyboard.ready`, audits `job.created` with `customRender` and `autoRepair`, and defers `generation.run_job`. The job's `source` is `mcp` and its `query` is the storyboard title.
@@ -506,7 +506,7 @@ Phase 12 lets an MCP client create videos two ways ([ADR 0051](adr/0051-bring-yo
 
 ```mermaid
 flowchart TD
-    queued([queued]) --> intake --> voice --> scenes
+    queued([queued]) --> intake --> context --> voice --> scenes
     scenes -->|no issues| compose --> validate
     scenes -->|static issues, autoRepair| repair
     scenes -->|static issues, no autoRepair| reject
@@ -522,7 +522,8 @@ flowchart TD
 ```
 
 - `intake` (status `planning`) runs the output guard on the stored storyboard and the output scanner (canaries and prompt overlap) on every submitted module, checks that the modules cover exactly the storyboard scenes, emits `guard.passed` and puts the style slug and `auto_repair` in the state.
-- `scenes` (`run_custom_scenes`) never calls a model: it reads the stored modules and reports their static issues; without `autoRepair` it stores them as the validation report.
+- `context` (`run_custom_context`, Phase 18) loads the pinned user style skill and puts its tokens and version in the state, runs only the web-search context provider when `webSearch` is `on`, records the cited library sources, the web pages and the style skill on the job and emits `context.ready`, which the charge reads for `charging.web_search_credits` exactly as for Motionile AI jobs.
+- `scenes` (`run_custom_scenes`) never calls a model: it builds the sources card module by code from the cited passages and the web pages (a fallback when none is left), then it reads the stored modules and reports their static issues; without `autoRepair` it stores them as the validation report.
 - `voice`, `compose`, `validate`, `visual_review`, `repair`, `render` and `finalize` are the nodes of section 2. The repair loop, `ai.max_repairs` and the fallback scene ([ADR 0030](adr/0030-graceful-degradation-with-fallback-scenes.md)) apply only with `autoRepair`; repair prompts get the job's system style skill.
 - `reject` fails the job with `validation_failed`; the reservation is released in full and the validation report stays in `jobs.reports.validation`, returned by `GET /v1/jobs/{id}` as `validationReport` (`valid`, `errors`, `warnings`, `issues`) for custom jobs only. The job view shows `options.customRender`.
 
@@ -606,7 +607,7 @@ Phase 13.5: any `scene-module@2` makes the composition `runtime@1.2`, and the re
 
 ### 19.6 Finalize
 
-`finalize` computes `ai_disclosure` with `compute_disclosure(DisclosureInputs(photographic generated images, generated clips, options.voiceIsCloned))` from the media inventory and passes it with the generated image count to `PipelineStore.complete`; the store adds `brandMs` from the render's voicing checkpoint and calls `GenerationService.complete_job(..., outcome=CompletionFacts(...))`, which writes `jobs.ai_disclosure` in the completing update. The same facts drive the C2PA manifest disclosure (S8), so both agree.
+`finalize` computes `ai_disclosure` with `compute_disclosure(DisclosureInputs(photographic generated images, generated clips, options.voiceIsCloned))` from the media inventory and passes it with the generated image count to `PipelineStore.complete`; the store adds `brandMs` and `sourcesCardMs` from the render's voicing checkpoint and calls `GenerationService.complete_job(..., outcome=CompletionFacts(...))`, which writes `jobs.ai_disclosure` in the completing update. The same facts drive the C2PA manifest disclosure (S8), so both agree.
 
 ### 19.7 Brand state
 

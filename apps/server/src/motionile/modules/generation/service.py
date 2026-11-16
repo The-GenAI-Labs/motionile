@@ -28,10 +28,11 @@ from motionile.engine.ai.job_options import (
     RevisionRequest,
 )
 from motionile.engine.ai.llm.models import LlmErrorCode
-from motionile.engine.ai.ports import JobSource, RuntimeAssetCatalog
+from motionile.engine.ai.nodes.styles import tokens_of_skill
+from motionile.engine.ai.ports import JobSource, LoadedSkill, RuntimeAssetCatalog
 from motionile.engine.ai.scenes.composer import ComposeError, compose
 from motionile.engine.ai.scenes.models import ComposableModule
-from motionile.engine.ai.scenes.style_tokens import style_tokens_for
+from motionile.engine.ai.scenes.style_tokens import StyleTokens, style_tokens_for
 from motionile.engine.ai.scenes.versions import JobWeight, job_weight, parse_scene_module
 from motionile.engine.ai.skills.loader import shipped_format_specs
 from motionile.engine.ai.storyboard import MediaLimits, Storyboard
@@ -90,6 +91,7 @@ from motionile.modules.generation.exceptions import (
     JobNotRevisableError,
     JobOptionsInvalidError,
     MaxCreditsExceededError,
+    PinnedSkillsUnfitError,
     StoryboardInvalidError,
     StoryboardNotEditableError,
     StoryboardNotFoundError,
@@ -162,6 +164,7 @@ from motionile.modules.generation.submissions import (
     custom_key,
     guide_view,
     module_static_problems,
+    own_style_problem,
     preflight_scope,
     problem_for_compose,
     refusal_problems,
@@ -172,6 +175,7 @@ from motionile.modules.generation.submissions import (
     style_problems,
     submission_problems,
     submission_texts,
+    with_custom_card,
 )
 from motionile.modules.generation.views import (
     FormatExpectation,
@@ -257,6 +261,10 @@ class JobsPage:
     next_cursor: Cursor | None
 
 
+class UserStyleLoader(Protocol):
+    async def load(self, user_id: UUID, version_ids: Sequence[UUID]) -> list[LoadedSkill]: ...
+
+
 @dataclass(frozen=True, slots=True)
 class GenerationDeps:
     credits: CreditsService
@@ -283,6 +291,7 @@ class GenerationDeps:
     uploads: UploadChecks = field(default_factory=SqlUploadChecks)
     render_caps: RenderCaps = field(default_factory=RenderCaps)
     runtime_assets: RuntimeAssetCatalog | None = None
+    user_styles: UserStyleLoader | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -523,7 +532,7 @@ class GenerationService:
                 aspects=list(quoted.aspects),
                 voice_id=quoted.voice_id,
                 review_storyboard=False,
-                web_search="off",
+                web_search=quoted.web_search,
                 pinned_skill_ids=[],
                 show_sources_card=False,
                 custom=True,
@@ -668,7 +677,9 @@ class GenerationService:
         self, transaction: Transaction, user_id: UUID, request: StoryboardValidationRequest
     ) -> StoryboardValidationReport:
         storyboard = request.storyboard
-        inputs = custom_inputs(storyboard, CustomRenderOptions(source_ids=request.source_ids))
+        inputs = custom_inputs(
+            storyboard, CustomRenderOptions(source_ids=request.source_ids, style_skill_id=request.style_skill_id)
+        )
         async with transaction() as session:
             limits = await self._deps.settings.storyboard_limits(session)
             errors = await self._option_problems(session, user_id, inputs)
@@ -688,13 +699,13 @@ class GenerationService:
         async with transaction() as session:
             limits = await self._deps.settings.storyboard_limits(session)
             policy = await self._static_policy(session)
+        tokens, style = await self._submitted_style(transaction, user_id, storyboard, request.style_skill_id)
         problems = [
             *coverage_problems(storyboard, modules),
             *aspect_problems(storyboard, aspect),
-            *style_problems(storyboard),
+            *style,
             *runtime_problems(modules, policy),
         ]
-        tokens = style_tokens_for(storyboard.style_skill)
         if problems or tokens is None or module_static_problems(modules, policy):
             return scene_report(storyboard, modules, aspect, problems, SandboxResult("not_run"), policy=policy)
         try:
@@ -704,6 +715,22 @@ class GenerationService:
             return scene_report(storyboard, modules, aspect, problems, SandboxResult("not_run"), policy=policy)
         sandbox = await self._sandbox(user_id, html, aspect, estimated_narration(storyboard, limits))
         return scene_report(storyboard, modules, aspect, problems, sandbox, policy=policy)
+
+    async def _submitted_style(
+        self, transaction: Transaction, user_id: UUID, storyboard: Storyboard, skill_id: UUID | None
+    ) -> tuple[StyleTokens | None, list[SubmissionProblem]]:
+        if skill_id is None:
+            return style_tokens_for(storyboard.style_skill), style_problems(storyboard)
+        try:
+            async with transaction() as session:
+                pin = await self._deps.options.custom_style(session, user_id, skill_id, storyboard.style_skill)
+        except PinnedSkillsUnfitError as error:
+            return None, [own_style_problem(error.reason)]
+        loader = self._deps.user_styles
+        loaded = await loader.load(user_id, [pin.version_id]) if loader is not None else []
+        skill = next((item for item in loaded if item.summary.slug == pin.slug), None)
+        tokens = tokens_of_skill(skill) if skill is not None else None
+        return tokens, [] if tokens is not None else [own_style_problem("style_tokens_invalid")]
 
     async def _static_policy(self, session: AsyncSession) -> StaticPolicy:
         libraries = await self._deps.settings.library_policy(session, self._deps.render_caps)
@@ -740,6 +767,7 @@ class GenerationService:
             )
             policy = await self._static_policy(session)
         problems = submission_problems(storyboard, modules, limits, allowed, auto_repair=auto_repair, policy=policy)
+        storyboard = with_custom_card(storyboard, options, limits)
         if problems:
             raise SubmissionInvalidError(problems)
         guard = self._submission_guard()
@@ -846,6 +874,10 @@ class GenerationService:
         held = any(job.status == JobStatus.HELD.value for job in shown)
         hold_hours = await self._deps.settings.review_hold_hours(session) if held else None
         return JobsPage([job_view(job, fallbacks.get(job.id, ()), hold_hours=hold_hours) for job in shown], next_cursor)
+
+    async def video_of_render(self, session: AsyncSession, render_id: UUID) -> tuple[UUID, UUID] | None:
+        job = await self._store(session).job_of_render(render_id)
+        return (job.id, job.user_id) if job is not None else None
 
     async def storyboard_titles(self, session: AsyncSession, user_id: UUID, job_ids: Sequence[UUID]) -> dict[UUID, str]:
         return await self._store(session).storyboard_titles(user_id, job_ids)
@@ -1384,7 +1416,7 @@ class GenerationService:
                     narration=scene.narration,
                     visual_brief=scene.visual_brief,
                     target_duration_ms=scene.target_duration_ms,
-                    module=modules[scene.id].model_dump(mode="json", by_alias=True),
+                    module=modules[scene.id].model_dump(mode="json", by_alias=True) if scene.id in modules else None,
                 )
                 for scene in storyboard.scenes
             ],
@@ -1435,19 +1467,20 @@ class GenerationService:
         parameters = await self._deps.settings.charging(session)
         options = JobOptions.model_validate(job.options)
         final_duration_ms = charged_duration_ms(final_duration_ms, facts.brand_ms)
+        priced = web_search_priced(options)
+        searched = priced and await self._deps.context_factory(session).web_searched(job.id)
         if options.custom_render is not None:
             return custom_charge_for(
                 parameters,
                 await self._deps.settings.custom_charging(session),
-                final_duration_ms,
+                charged_duration_ms(final_duration_ms, facts.card_ms),
                 len(options.aspects),
                 options.voice_is_cloned,
-                reserved=reserved,
+                reserved=charge_cap(parameters, reserved, web_search_priced=priced, searched=searched),
                 auto_repair=options.custom_render.auto_repair,
                 weight=await self._stored_weight(session, job),
+                web_search=searched,
             )
-        priced = web_search_priced(options)
-        searched = priced and await self._deps.context_factory(session).web_searched(job.id)
         return charge_for(
             parameters,
             final_duration_ms,

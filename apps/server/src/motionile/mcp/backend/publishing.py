@@ -1,13 +1,19 @@
-from typing import Final
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Final, Protocol
 from uuid import UUID
 
 from pydantic import JsonValue
 
 from motionile.core.resources import Resources
+from motionile.engine.ai.articles import ArticleDraft
+from motionile.engine.ai.captions import CaptionDraft
 from motionile.mcp.links import WebLinks, publication_uri
 from motionile.mcp.models.publishing import (
     AccountItem,
     AccountList,
+    DraftArticle,
     DraftPublicationInput,
     DraftTarget,
     PublicationDraft,
@@ -24,12 +30,15 @@ from motionile.mcp.ports import ReservationHook
 from motionile.mcp.principal import McpPrincipal
 from motionile.modules.publishing import (
     AccountNotFoundError,
+    ContentKind,
     JobRef,
+    Platform,
     PublicationCreateRequest,
     PublicationNotFoundError,
     PublicationStatus,
     TargetInput,
     accounts_service_for,
+    article_service_for,
     caption_service_for,
     publications_service_for,
     publish_flow_for,
@@ -39,6 +48,11 @@ ACCOUNT_SCAN_LIMIT: Final = 100
 POLL_SECONDS: Final = 15
 ACTIVE_ACCOUNT: Final = "active"
 DISCLOSURE_SETTING: Final = "aiDisclosure"
+ARTICLE_TITLE: Final = "title"
+ARTICLE_SUMMARY: Final = "summary"
+ARTICLE_MARKDOWN: Final = "markdown"
+ARTICLE_HTML: Final = "html"
+WORDS_PATTERN: Final = re.compile(r"\S+")
 TERMINAL: Final = frozenset(
     {
         PublicationStatus.COMPLETED,
@@ -47,6 +61,79 @@ TERMINAL: Final = frozenset(
         PublicationStatus.CANCELLED,
     }
 )
+
+
+def text_of(article: Mapping[str, JsonValue], name: str) -> str:
+    value = article.get(name)
+    return value if isinstance(value, str) else ""
+
+
+def article_of(article: Mapping[str, JsonValue] | None) -> DraftArticle | None:
+    if article is None:
+        return None
+    return DraftArticle(
+        title=text_of(article, ARTICLE_TITLE),
+        summary=text_of(article, ARTICLE_SUMMARY),
+        markdown=text_of(article, ARTICLE_MARKDOWN),
+        word_count=len(WORDS_PATTERN.findall(text_of(article, ARTICLE_MARKDOWN))),
+    )
+
+
+class CaptionWriter(Protocol):
+    async def generate(
+        self,
+        job: JobRef,
+        platform: Platform,
+        target_settings: Mapping[str, JsonValue] | None = None,
+        instructions: str | None = None,
+    ) -> CaptionDraft: ...
+
+
+class ArticleWriter(Protocol):
+    async def generate(
+        self, job: JobRef, platform: Platform, instructions: str | None = None, *, tone: str | None = None
+    ) -> ArticleDraft: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PostWriters:
+    captions: CaptionWriter
+    articles: ArticleWriter
+
+
+async def draft_target(  # noqa: PLR0913, PLR0917
+    writers: PostWriters,
+    user_id: UUID,
+    request: DraftPublicationInput,
+    account_id: UUID,
+    platform: Platform,
+    disclosure: Mapping[str, JsonValue],
+) -> TargetInput:
+    job = JobRef(user_id, request.video_id)
+    if platform.content_kind is ContentKind.ARTICLE:
+        article = await writers.articles.generate(job, platform, request.instructions, tone=request.tone)
+        return TargetInput(
+            account_id=account_id,
+            title=article.title,
+            caption=article.summary,
+            hashtags=article.tags,
+            settings=dict(disclosure),
+            article={
+                ARTICLE_TITLE: article.title,
+                ARTICLE_SUMMARY: article.summary,
+                ARTICLE_MARKDOWN: article.markdown,
+                ARTICLE_HTML: article.html,
+            },
+        )
+    settings = {"tone": request.tone} if request.tone else None
+    draft = await writers.captions.generate(job, platform, settings, request.instructions)
+    return TargetInput(
+        account_id=account_id,
+        title=draft.title,
+        caption=draft.caption,
+        hashtags=draft.hashtags,
+        settings=dict(disclosure),
+    )
 
 
 class PublishingAdapter:
@@ -84,25 +171,14 @@ class PublishingAdapter:
         missing = [account for account in request.account_ids if account not in platforms]
         if missing:
             raise AccountNotFoundError
-        captions = caption_service_for(self._resources)
-        settings = {"tone": request.tone} if request.tone else None
         disclosure: dict[str, JsonValue] = (
             {DISCLOSURE_SETTING: request.ai_disclosure} if request.ai_disclosure is not None else {}
         )
-        targets: list[TargetInput] = []
-        for account_id in request.account_ids:
-            draft = await captions.generate(
-                JobRef(user_id, request.video_id), platforms[account_id], settings, request.instructions
-            )
-            targets.append(
-                TargetInput(
-                    account_id=account_id,
-                    title=draft.title,
-                    caption=draft.caption,
-                    hashtags=draft.hashtags,
-                    settings=dict(disclosure),
-                )
-            )
+        writers = PostWriters(caption_service_for(self._resources), article_service_for(self._resources))
+        targets = [
+            await draft_target(writers, user_id, request, account_id, platforms[account_id], disclosure)
+            for account_id in request.account_ids
+        ]
         service = publications_service_for(self._resources)
         created = await service.create(
             user_id,
@@ -131,6 +207,7 @@ class PublishingAdapter:
                     title=target.title,
                     caption=target.caption,
                     hashtags=list(target.hashtags),
+                    article=article_of(target.article),
                     disclosure=TargetDisclosure(
                         required=target.disclosure.required,
                         applied=target.disclosure.applied,

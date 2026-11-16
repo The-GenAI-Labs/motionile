@@ -2,9 +2,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Final
 
-from motionile.modules.integrations.models import INTEGRATION_SCOPES
+from motionile.modules.integrations.models import INTEGRATION_SCOPES, McpClient
 
 OFFLINE_ACCESS: Final = "offline_access"
+ALL_SCOPES: Final = frozenset(INTEGRATION_SCOPES)
 SUPPORTED_SCOPES: Final = (*INTEGRATION_SCOPES, OFFLINE_ACCESS)
 DEFAULT_SCOPES: Final = ("catalog:read", "skills:read", "videos:read", "credits:read")
 MAX_SCOPE_PARAMETER_LENGTH: Final = 1024
@@ -105,3 +106,11 @@ def parse_scope_parameter(value: str | None) -> tuple[str, ...]:
 
 def scope_string(scopes: Iterable[str]) -> str:
     return " ".join(canonical_scopes(scopes))
+
+
+def ceiling_of(allowed_scopes: Iterable[str] | None) -> frozenset[str]:
+    return ALL_SCOPES if allowed_scopes is None else frozenset(allowed_scopes) & ALL_SCOPES
+
+
+def client_ceiling(client: McpClient) -> frozenset[str]:
+    return ceiling_of(client.allowed_scopes)

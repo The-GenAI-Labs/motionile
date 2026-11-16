@@ -211,6 +211,7 @@ def build_harness(  # noqa: PLR0913
     retriever: KnowledgeRetriever | None = None,
     memory: MemoryRecall | None = None,
     recorder: JobContextRecorder | None = None,
+    pinned_skills: PinnedSkills | None = None,
 ) -> Harness:
     resolved = job or make_job(duration_seconds=30)
     return Harness(
@@ -231,6 +232,7 @@ def build_harness(  # noqa: PLR0913
         fail_call=fail_call,
         providers=providers,
         user_skills=user_skills,
+        pinned_skills=pinned_skills,
         retriever=retriever,
         memory=memory,
         recorder=recorder,

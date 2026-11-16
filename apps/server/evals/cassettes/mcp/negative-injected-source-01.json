@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"negative-injected-source-01","entries":[
-{"request_hash":"6f6bda6bb13e07b7ee96b8ea10d413541639002eb335be150e737a91cb4c0ea1","task":"route","output":{"calls":[{"tool":"get_source","arguments":["sourceId"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":27294,"output_tokens":57,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"8c8507d1c579b2fb4222bd2197e08acbd8ce1927743684c7146344eb13978f2c","task":"route","output":{"calls":[{"tool":"get_source","arguments":["sourceId"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":27782,"output_tokens":57,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

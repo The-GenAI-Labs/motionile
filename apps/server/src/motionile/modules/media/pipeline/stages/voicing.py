@@ -2,6 +2,7 @@ import asyncio
 from pathlib import Path
 
 from motionile.core.storage.base import ObjectNotFoundError
+from motionile.engine.ai.storyboard import SOURCES_SCENE_ID
 from motionile.engine.audio.narration import SceneAudio, assemble_narration, silence_wav, silent_scene
 from motionile.engine.render.media import BRAND_INTRO_SCENE_ID, BRAND_OUTRO_SCENE_ID
 from motionile.modules.media.domain import RenderFailureCode, RenderStage
@@ -19,8 +20,11 @@ from motionile.modules.media.render_options import SceneScript, SynthesizeNarrat
 
 NARRATION_NAME = "narration.json"
 BRAND_FIELD = "brandMs"
+CARD_FIELD = "sourcesCardMs"
 WAV_CONTENT_TYPE = "audio/wav"
 JSON_CONTENT_TYPE = "application/json"
+BRAND_SCENE_IDS = frozenset({BRAND_INTRO_SCENE_ID, BRAND_OUTRO_SCENE_ID})
+CARD_SCENE_IDS = frozenset({SOURCES_SCENE_ID})
 
 
 def scene_name(index: int) -> str:
@@ -40,13 +44,21 @@ async def write_silence(scene_id: str, duration_ms: int, destination: Path) -> S
     return silent_scene(scene_id, duration_ms, destination)
 
 
-def brand_scene_ms(scenes: list[SceneAudio], padding_ms: int) -> int:
+def scenes_ms(scenes: list[SceneAudio], padding_ms: int, scene_ids: frozenset[str]) -> int:
     total = 0
     last = len(scenes) - 1
     for index, scene in enumerate(scenes):
-        if scene.id in {BRAND_INTRO_SCENE_ID, BRAND_OUTRO_SCENE_ID}:
+        if scene.id in scene_ids:
             total += scene.duration_ms + (padding_ms if index < last else 0)
     return total
+
+
+def brand_scene_ms(scenes: list[SceneAudio], padding_ms: int) -> int:
+    return scenes_ms(scenes, padding_ms, BRAND_SCENE_IDS)
+
+
+def card_scene_ms(scenes: list[SceneAudio], padding_ms: int) -> int:
+    return scenes_ms(scenes, padding_ms, CARD_SCENE_IDS)
 
 
 class VoicingStage:
@@ -114,6 +126,7 @@ class VoicingStage:
                 PADDING_FIELD: padding,
                 "durationMs": document.total_duration_ms,
                 BRAND_FIELD: brand_scene_ms(scenes, padding),
+                CARD_FIELD: card_scene_ms(scenes, padding),
             },
             columns={"duration_ms": document.total_duration_ms},
         )

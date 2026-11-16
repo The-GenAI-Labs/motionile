@@ -174,6 +174,9 @@ class InMemoryJobStore:
         job = self._world.jobs.get(job_id)
         return job if job is not None and job.user_id == user_id else None
 
+    async def job_of_render(self, render_id: UUID) -> Job | None:
+        return next((job for job in self._world.jobs.values() if job.render_id == render_id), None)
+
     async def get_for_pipeline(self, job_id: UUID, *, lock: bool = False) -> Job | None:
         del lock
         return self._world.jobs.get(job_id)
@@ -282,8 +285,8 @@ class InMemoryJobStore:
                     narration=row.narration,
                     visual_brief=row.visual_brief,
                     target_duration_ms=row.target_duration_ms,
-                    module=dict(row.module),
-                    status="generated",
+                    module=dict(row.module) if row.module is not None else None,
+                    status="generated" if row.module is not None else "pending",
                     repair_attempts=0,
                     is_fallback=False,
                     attempt_log=[],

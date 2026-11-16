@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"tool-validate-scenes","entries":[
-{"request_hash":"8b5151930fb641690ac82e281c891dd825f5f6b1dbf67ca4224a4102b88ed0a5","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":2938,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"fd4d42f855d7e87a11a8197b8fccfbb9d2f5e6c2430c9e744346261d498ec8d2","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":3010,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

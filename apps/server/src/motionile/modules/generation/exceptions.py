@@ -179,6 +179,7 @@ PIN_MESSAGES = {
     "pin_token_budget": "The pinned skills are too long to fit together.",
     "pin_style_conflict": "The chosen style differs from the pinned style skill.",
     "preview_needs_own_skill": "A preview needs one of your own skills.",
+    "custom_style_required": "styleSkillId must be one of your own style skills, named by the storyboard's styleSkill.",
 }
 PIN_FALLBACK_MESSAGE = "The pinned skills cannot be used for this video."
 

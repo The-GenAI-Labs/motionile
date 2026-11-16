@@ -32,6 +32,7 @@ from motionile.core.ids import new_id
 from motionile.mcp.authz import log_scope_denied, mcp_route
 from motionile.mcp.confirmations import STATE_TTL
 from motionile.mcp.context import ClientProfile, Runtime
+from motionile.mcp.ports import ListenSlots
 from motionile.mcp.principal import PRINCIPAL_SCOPE_KEY, McpPrincipal
 from motionile.mcp.prompts import PROMPTS, prompt_result
 from motionile.mcp.registry import ToolRegistry
@@ -90,6 +91,7 @@ class McpApplication:
     bus: RedisSubscriptionBus
     principal_of: PrincipalOf = principal_from_request
     request_state_keys: Sequence[str] = ()
+    listen_slots: ListenSlots | None = None
 
     def build(self) -> Server[Any]:
         server: Server[Any] = Server(
@@ -112,7 +114,7 @@ class McpApplication:
             on_list_prompts=self.list_prompts,
             on_get_prompt=self.get_prompt,
             on_subscriptions_listen=OwnedListenHandler(
-                ListenHandler(self.bus), self.principal_of, ownership(self.runtime.backends)
+                ListenHandler(self.bus), self.principal_of, ownership(self.runtime.backends), self.listen_slots
             ),
         )
         server.middleware.append(

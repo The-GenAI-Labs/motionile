@@ -1243,6 +1243,7 @@ class McpSettings(GroupSettings):
     allowed_hosts: Annotated[tuple[str, ...], NoDecode] = ()
     max_request_bytes: int = Field(default=DEFAULT_MCP_MAX_REQUEST_BYTES, ge=64 * 1024, le=16 * 1024 * 1024)
     request_state_keys: Annotated[tuple[SecretStr, ...], NoDecode] = ()
+    max_listen_streams_per_user: int = Field(default=3, ge=1, le=20)
 
     @field_validator("resource_url")
     @classmethod

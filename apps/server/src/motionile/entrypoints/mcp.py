@@ -20,6 +20,7 @@ from motionile.core.resources import Resources, build_resources
 from motionile.core.tasks.app import create_task_app, open_for_deferring
 from motionile.entrypoints.http_app import resources_lifespan
 from motionile.mcp import McpApplication, McpAuthMiddleware, ProtectedResource, protected_resource_router
+from motionile.mcp.backend.listen_slots import listen_slots_for
 from motionile.mcp.backend.wiring import integrations_gateway_for, media_origin, runtime_for
 from motionile.mcp.resource_catalog import ResourceCatalog
 from motionile.mcp.subscriptions import PubSub, PubSubClient, RedisSubscriptionBus
@@ -59,13 +60,14 @@ def create_app(settings: Settings | None = None, *, resources: Resources | None 
     configure_observability(resolved)
     built = resources or build_resources(resolved, application_name=APPLICATION_NAME)
     runtime = runtime_for(built)
-    bus = RedisSubscriptionBus(redis_pubsub(built), resolved.redis.key_prefix)
+    bus = RedisSubscriptionBus(redis_pubsub(built), resolved.redis.key_prefix, runtime.backends.videos)
     server = McpApplication(
         registry=tool_registry(),
         runtime=runtime,
         resources=ResourceCatalog(runtime, media_origin(resolved)),
         bus=bus,
         request_state_keys=[key.get_secret_value() for key in resolved.mcp.request_state_keys],
+        listen_slots=listen_slots_for(built),
     ).build()
     resource = protected_resource(resolved)
     sdk_app = server.streamable_http_app(

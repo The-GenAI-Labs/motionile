@@ -250,7 +250,7 @@ The design is in [`auth.md`](auth.md#multi-factor-authentication) and [ADR 0081]
 
 ## Phase 18 — MCP and integrations hardening
 
-**Status:** complete in code. Decision: [ADR 0087](adr/0087-mcp-client-scope-ceiling-key-clients-and-progress-subscriptions.md). Migration `0015` (down revision `0014`) adds `mcp_clients.jwks_uri` and `allowed_scopes`, the `scope_ceiling` revoke reason and the `publication_target` usage reference.
+**Status:** complete in code. Decision: [ADR 0088](adr/0088-mcp-client-scope-ceiling-key-clients-and-progress-subscriptions.md). Migration `0015` (down revision `0014`) adds `mcp_clients.jwks_uri` and `allowed_scopes`, the `scope_ceiling` revoke reason and the `publication_target` usage reference.
 
 **Scope:** an admin-set allowed-scope list on `mcp_clients` (ASVS V10.4.11) that caps every grant; `private_key_jwt` client authentication for Client ID Metadata Document clients; render progress events published to `motionile://videos/{id}` subscriptions; generated articles for blog targets in `draft_publication`; a retried target counted against the daily limit again after its first settlement; bring-your-own-model renders gain user style skills, web search, the sources card and recorded `job_sources`; a root Playwright security suite for MCP (`tests/security/mcp`).
 

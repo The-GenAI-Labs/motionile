@@ -36,7 +36,7 @@ Statuses: **Met** (the code, configuration or documentation does what the requir
 
 ### Phase 18 changes
 
-- **V10.4.11** Every MCP client has an admin-set scope ceiling (`mcp_clients.allowed_scopes`) that caps consent, the code exchange, every refresh and bearer authentication; lowering it narrows or revokes live grants ([ADR 0087](../adr/0087-mcp-client-scope-ceiling-key-clients-and-progress-subscriptions.md)).
+- **V10.4.11** Every MCP client has an admin-set scope ceiling (`mcp_clients.allowed_scopes`) that caps consent, the code exchange, every refresh and bearer authentication; lowering it narrows or revokes live grants ([ADR 0088](../adr/0088-mcp-client-scope-ceiling-key-clients-and-progress-subscriptions.md)).
 - **V10.4.10** Metadata document clients can authenticate with `private_key_jwt` (RFC 7523): asymmetric algorithms only, keys from `jwks_uri` through `SafeHttpClient`, audience, issuer, subject, lifetime and single-use `jti` checks.
 
 ### Phase 15 changes

@@ -1,6 +1,6 @@
 # Integrations: the OAuth authorization server for MCP
 
-Motionile's API is the OAuth 2.1 authorization server for the Motionile MCP server. The MCP server (`https://mcp.<domain>/mcp`, see [`mcp.md`](mcp.md)) is the protected resource and accepts only the access tokens described here and `mtl_` API keys. The module is `apps/server/src/motionile/modules/integrations`; the decision records are [ADR 0052](adr/0052-oauth-authorization-server-for-mcp.md) and, for the scope ceiling, `private_key_jwt` and the retry rule, [ADR 0087](adr/0087-mcp-client-scope-ceiling-key-clients-and-progress-subscriptions.md). Tables are documented in [`db/schema.md`](db/schema.md#integrations) and their lifecycles in [`db/state-machines.md`](db/state-machines.md).
+Motionile's API is the OAuth 2.1 authorization server for the Motionile MCP server. The MCP server (`https://mcp.<domain>/mcp`, see [`mcp.md`](mcp.md)) is the protected resource and accepts only the access tokens described here and `mtl_` API keys. The module is `apps/server/src/motionile/modules/integrations`; the decision records are [ADR 0052](adr/0052-oauth-authorization-server-for-mcp.md) and, for the scope ceiling, `private_key_jwt` and the retry rule, [ADR 0088](adr/0088-mcp-client-scope-ceiling-key-clients-and-progress-subscriptions.md). Tables are documented in [`db/schema.md`](db/schema.md#integrations) and their lifecycles in [`db/state-machines.md`](db/state-machines.md).
 
 ## Endpoints
 

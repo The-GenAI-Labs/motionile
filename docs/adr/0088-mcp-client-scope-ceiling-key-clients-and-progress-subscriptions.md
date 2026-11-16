@@ -1,4 +1,4 @@
-# 87. MCP client scope ceiling, key-authenticated clients and render progress subscriptions
+# 88. MCP client scope ceiling, key-authenticated clients and render progress subscriptions
 
 - Status: Accepted
 - Date: 2026-11-16

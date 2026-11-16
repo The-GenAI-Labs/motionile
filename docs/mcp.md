@@ -1,6 +1,6 @@
 # MCP server
 
-Motionile exposes its product to AI assistants (Claude, ChatGPT, Claude Code and scripts) as a Model Context Protocol server. The OAuth authorization server that issues its tokens is described in [integrations.md](integrations.md). Decisions: [ADR 0053](adr/0053-mcp-server-on-the-official-sdk.md), [ADR 0054](adr/0054-mcp-apps-ui-resources.md), [ADR 0051](adr/0051-bring-your-own-model-render-path.md), [ADR 0052](adr/0052-oauth-authorization-server-for-mcp.md), [ADR 0087](adr/0087-mcp-client-scope-ceiling-key-clients-and-progress-subscriptions.md).
+Motionile exposes its product to AI assistants (Claude, ChatGPT, Claude Code and scripts) as a Model Context Protocol server. The OAuth authorization server that issues its tokens is described in [integrations.md](integrations.md). Decisions: [ADR 0053](adr/0053-mcp-server-on-the-official-sdk.md), [ADR 0054](adr/0054-mcp-apps-ui-resources.md), [ADR 0051](adr/0051-bring-your-own-model-render-path.md), [ADR 0052](adr/0052-oauth-authorization-server-for-mcp.md), [ADR 0088](adr/0088-mcp-client-scope-ceiling-key-clients-and-progress-subscriptions.md).
 
 ## Revision and transport
 

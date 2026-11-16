@@ -264,10 +264,10 @@ Where each criterion is met:
 
 - **Ceiling:** `tests/unit/modules/integrations/test_scope_ceiling.py` (consent, approval, exchange, refresh, bearer, narrowing and revocation on lowering, re-authentication and audit) and `tests/security/mcp/client-hardening.spec.ts`.
 - **`private_key_jwt`:** `tests/unit/modules/integrations/test_client_assertions.py` (ES256, RS256 and EdDSA clients authenticate; forged, symmetric, unsigned, expired, wrong-audience, wrong-issuer and replayed assertions, weak and private keys and unreachable key sets are refused) and the route test in `test_routes.py`.
-- **Subscriptions:** `tests/unit/mcp_server/test_subscriptions.py` (render channel to video URI, coalescing, per-user stream slots).
+- **Subscriptions:** `tests/unit/mcp_server/test_subscriptions.py` (render channel to video URI, coalescing, per-user stream slots that keep counting past the key lifetime, lost slots, the access-token lifetime cap) and `tests/security/mcp/subscriptions.spec.ts`.
 - **Articles and the retry rule:** `tests/unit/mcp_server/test_draft_articles.py`, `tests/unit/modules/publishing/test_publication_settlement.py`, `tests/unit/modules/integrations/test_spend.py`.
 - **Custom render sources:** `tests/unit/engine/ai/graphs/test_custom_render.py` (web search, sources card, own style skill) and `tests/unit/modules/generation/test_custom_render_service.py` (pricing, card, style checks).
-- **Security suite:** `tests/security/mcp` (the four Phase 12 specs moved from `tests/security/api` plus `client-hardening.spec.ts`), run by `pnpm --filter @motionile/tests run security`.
+- **Security suite:** `tests/security/mcp` (the four Phase 12 specs moved from `tests/security/api` plus `client-hardening.spec.ts` and `subscriptions.spec.ts`, which covers the listen-stream cap and subscribing to another user's video and its render), run by `pnpm --filter @motionile/tests run security`.
 - **Migration:** `tests/unit/migrations/test_mcp_hardening_migration.py`; `tests/integration/test_migrations.py` (written, runs in CI).
 
 ## Phase 19 — Reliability and supply chain

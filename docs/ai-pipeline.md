@@ -607,7 +607,7 @@ Phase 13.5: any `scene-module@2` makes the composition `runtime@1.2`, and the re
 
 ### 19.6 Finalize
 
-`finalize` computes `ai_disclosure` with `compute_disclosure(DisclosureInputs(photographic generated images, generated clips, options.voiceIsCloned))` from the media inventory and passes it with the generated image count to `PipelineStore.complete`; the store adds `brandMs` from the render's voicing checkpoint and calls `GenerationService.complete_job(..., outcome=CompletionFacts(...))`, which writes `jobs.ai_disclosure` in the completing update. The same facts drive the C2PA manifest disclosure (S8), so both agree.
+`finalize` computes `ai_disclosure` with `compute_disclosure(DisclosureInputs(photographic generated images, generated clips, options.voiceIsCloned))` from the media inventory and passes it with the generated image count to `PipelineStore.complete`; the store adds `brandMs` and `sourcesCardMs` from the render's voicing checkpoint and calls `GenerationService.complete_job(..., outcome=CompletionFacts(...))`, which writes `jobs.ai_disclosure` in the completing update. The same facts drive the C2PA manifest disclosure (S8), so both agree.
 
 ### 19.7 Brand state
 

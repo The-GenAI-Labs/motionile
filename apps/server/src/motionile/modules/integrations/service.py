@@ -40,7 +40,7 @@ from motionile.modules.integrations.schemas import (
     GrantUpdateRequest,
     GrantView,
 )
-from motionile.modules.integrations.scopes import canonical_scopes
+from motionile.modules.integrations.scopes import canonical_scopes, client_ceiling
 from motionile.modules.integrations.tokens import MAX_TOKEN_LENGTH
 from motionile.modules.integrations.views import api_key_view, grant_view
 
@@ -107,9 +107,12 @@ class IntegrationsService:
             or record.user_status != ACTIVE_USER
         ):
             raise InvalidTokenError
+        scopes = frozenset(record.grant.scopes) & client_ceiling(record.client)
+        if not scopes:
+            raise InvalidTokenError
         principal = IntegrationPrincipal(
             user_id=record.grant.user_id,
-            scopes=frozenset(record.grant.scopes),
+            scopes=scopes,
             grant_id=record.grant.id,
             api_key_id=None,
             client_id=record.client.client_id,

@@ -9,10 +9,12 @@ from tests.fakes.storage import StoredObject
 from tests.unit.modules.media.render_support import Rig, build_rig, render_options, request_options
 from tests.unit.modules.media.support import USER_A, USER_B
 
+from motionile.engine.audio.narration import silent_scene
 from motionile.engine.audio.subtitles import AssCaptionStyle
 from motionile.engine.brand.pronunciation import PronunciationPlan
 from motionile.engine.render.runtime import RuntimeVersion
 from motionile.modules.media.pipeline.captions import caption_style
+from motionile.modules.media.pipeline.stages.voicing import card_scene_ms
 from motionile.modules.media.render_options import RenderOptions
 
 V1_1_COMPOSITION = (
@@ -163,6 +165,7 @@ async def test_a_branded_render_stages_media_and_voices_silent_brand_scenes(rig:
     assert render.status == "completed", render.error_message
     voicing = render.checkpoints["voicing"]
     assert voicing["brandMs"] == 1500 + 400 + 2500
+    assert voicing["sourcesCardMs"] == 0
     assert rig.speech.calls == ["Every video begins with a question.", "Then it answers it."]
     assert all(plan == options.pronunciation for plan in rig.speech.pronunciations)
     staged = [media for media in rig.toolchain.media_seen if media is not None]
@@ -199,3 +202,12 @@ async def test_a_v1_composition_cannot_take_brand_options(rig: Rig) -> None:
     assert render.status == "failed"
     assert render.error_code == "unsupported_composition"
     assert rig.speech.calls == []
+
+
+def test_the_sources_card_milliseconds_include_its_padding_unless_it_closes_the_video() -> None:
+    closing = [silent_scene("intro", 900), silent_scene("sources", 3300)]
+    before_outro = [silent_scene("intro", 900), silent_scene("sources", 3300), silent_scene("brand-outro", 2500)]
+
+    assert card_scene_ms(closing, 400) == 3300
+    assert card_scene_ms(before_outro, 400) == 3300 + 400
+    assert card_scene_ms([silent_scene("intro", 900)], 400) == 0

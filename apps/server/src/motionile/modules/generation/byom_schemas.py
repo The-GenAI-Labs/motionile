@@ -24,11 +24,16 @@ from motionile.modules.generation.schemas import (
 type SceneModules = Annotated[list[SubmittedSceneModule], Field(min_length=1, max_length=MAX_SCENES)]
 type SandboxOutcome = Literal["passed", "failed", "not_run", "timed_out", "unavailable"]
 type QuoteKind = Literal["create", "custom", "revise"]
+type CustomWebSearch = Literal["off", "on"]
+STYLE_SKILL_ID_DESCRIPTION = (
+    "One of your own enabled style skills (from list_skills); the storyboard's styleSkill must be its slug"
+)
 
 
 class StoryboardValidationRequest(StrictModel):
     storyboard: Storyboard
     source_ids: SourceIdList = Field(default_factory=list[UUID])
+    style_skill_id: UUID | None = Field(default=None, description=STYLE_SKILL_ID_DESCRIPTION)
 
     @model_validator(mode="after")
     def sources_are_unique(self) -> Self:
@@ -40,6 +45,7 @@ class SceneValidationRequest(StrictModel):
     storyboard: Storyboard
     scenes: SceneModules
     aspect: AspectName | None = None
+    style_skill_id: UUID | None = Field(default=None, description=STYLE_SKILL_ID_DESCRIPTION)
 
 
 class CustomRenderOptions(StrictModel):
@@ -49,6 +55,16 @@ class CustomRenderOptions(StrictModel):
     burn_in_subtitles: bool = False
     source_ids: SourceIdList = Field(default_factory=list[UUID])
     auto_repair: bool = False
+    style_skill_id: UUID | None = Field(default=None, description=STYLE_SKILL_ID_DESCRIPTION)
+    web_search: CustomWebSearch = Field(
+        default="off",
+        description=(
+            "on searches the web for the storyboard title, records the pages and lists them on the sources card"
+        ),
+    )
+    show_sources_card: bool = Field(
+        default=False, description="Close with a sources card built by code when the storyboard cites a source"
+    )
 
     @model_validator(mode="after")
     def check_choices(self) -> Self:
@@ -73,6 +89,7 @@ class CustomQuoteOptions(StrictModel):
     aspects: AspectChoice
     voice_id: UUID | None = None
     auto_repair: bool = False
+    web_search: CustomWebSearch = "off"
 
     @model_validator(mode="after")
     def aspects_are_unique(self) -> Self:

@@ -1,32 +1,82 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Final
+from uuid import UUID
 
 from pydantic import JsonValue
 
 from motionile.engine.ai.graphs.deps import PipelineDependencies
 from motionile.engine.ai.graphs.errors import PipelineError, PipelineErrorCode, pipeline_error
-from motionile.engine.ai.graphs.events import EventType, emit
+from motionile.engine.ai.graphs.events import EventType, FallbackReason, emit
 from motionile.engine.ai.graphs.issues import static_records
 from motionile.engine.ai.graphs.stages import Stage
 from motionile.engine.ai.graphs.state import IssueRecord, PipelineState
 from motionile.engine.ai.nodes.blocks import module_text
 from motionile.engine.ai.nodes.common import call_context, job_id_of, stage_scope
+from motionile.engine.ai.nodes.custom_context import cited_passages
 from motionile.engine.ai.nodes.scene_work import enabled_runtime_asset_slugs
-from motionile.engine.ai.ports import SceneRecord
+from motionile.engine.ai.ports import SceneAttemptKind, SceneRecord
+from motionile.engine.ai.references.ports import RetrievedPassages
+from motionile.engine.ai.scenes.fallback import fallback_module
 from motionile.engine.ai.scenes.literals import scene_literals
+from motionile.engine.ai.scenes.sources_card import CardSource, sources_card_module
 from motionile.engine.ai.storyboards import AnyStoryboard
 
 SCANNED_SOURCE: Final = "custom_scene_module"
 STATIC_REPORT_KIND: Final = "static"
 
 
+def card_scene_ids(storyboard: AnyStoryboard) -> frozenset[str]:
+    return frozenset(scene.id for scene in storyboard.scenes if scene.is_sources_card)
+
+
 def submitted_modules(records: Sequence[SceneRecord], storyboard: AnyStoryboard) -> list[SceneRecord]:
-    expected = [scene.id for scene in storyboard.scenes]
-    if sorted(record.scene_id for record in records) != sorted(expected):
+    cards = card_scene_ids(storyboard)
+    submitted = [record for record in records if record.scene_id not in cards]
+    expected = [scene.id for scene in storyboard.scenes if scene.id not in cards]
+    if sorted(record.scene_id for record in submitted) != sorted(expected):
         raise pipeline_error(PipelineErrorCode.COMPOSITION_INVALID)
-    if any(record.module is None for record in records):
+    if any(record.module is None for record in submitted):
         raise pipeline_error(PipelineErrorCode.COMPOSITION_INVALID)
-    return list(records)
+    return submitted
+
+
+def card_sources(passages: RetrievedPassages, pages: Sequence[Mapping[str, str | None]]) -> list[CardSource]:
+    seen: set[tuple[str, str | None]] = set()
+    sources: list[CardSource] = []
+    for title, uri in [
+        *((passage.source_title, passage.source_uri) for passage in passages.items),
+        *((page.get("title") or "", page.get("uri")) for page in pages),
+    ]:
+        if title and (title, uri) not in seen:
+            seen.add((title, uri))
+            sources.append(CardSource(title, uri))
+    return sources
+
+
+async def build_custom_card(
+    deps: PipelineDependencies, state: PipelineState, job_id: UUID, storyboard: AnyStoryboard
+) -> None:
+    cards = card_scene_ids(storyboard)
+    stored = {record.scene_id for record in await deps.store.scenes(job_id) if record.module is not None}
+    if not cards or cards <= stored:
+        return
+    job = await deps.store.snapshot(job_id)
+    passages = await cited_passages(deps, job, storyboard)
+    sources = card_sources(passages, state.get("web_pages", []))
+    for scene_id in cards - stored:
+        if sources:
+            module = sources_card_module(storyboard.language, sources)
+            await deps.store.save_scene_module(job_id, module, SceneAttemptKind.INITIAL, [])
+            await emit(deps, job_id, EventType.SCENE_GENERATED, Stage.SCENES, {"sceneId": scene_id})
+        else:
+            await deps.store.save_scene_module(job_id, fallback_module(scene_id), SceneAttemptKind.FALLBACK, [])
+            await emit(
+                deps,
+                job_id,
+                EventType.SCENE_FALLBACK,
+                Stage.SCENES,
+                {"sceneId": scene_id, "reason": FallbackReason.SOURCES_UNAVAILABLE.value},
+            )
 
 
 async def scan_modules(deps: PipelineDependencies, records: Sequence[SceneRecord]) -> None:
@@ -82,6 +132,7 @@ async def run_custom_scenes(deps: PipelineDependencies, state: PipelineState) ->
         approved = await deps.store.approved_storyboard(job_id)
         if approved is None:
             raise pipeline_error(PipelineErrorCode.STORYBOARD_INVALID)
+        await build_custom_card(deps, state, job_id, approved.content)
         records = submitted_modules(await deps.store.scenes(job_id), approved.content)
         issues = static_records(
             records, budgets=deps.config.budgets, runtime_assets=await enabled_runtime_asset_slugs(deps)

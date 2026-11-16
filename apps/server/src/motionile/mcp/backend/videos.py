@@ -21,6 +21,7 @@ from motionile.mcp.models.videos import (
     VideoList,
     VideoMedia,
     VideoMediaItem,
+    VideoRender,
     VideoState,
     VideoSummary,
     VideoValidation,
@@ -36,7 +37,7 @@ from motionile.modules.generation import (
     generation_service_for,
     share_service_for,
 )
-from motionile.modules.media import RenditionStatus, media_service_for, subtitles_key
+from motionile.modules.media import RenderNotFoundError, RenditionStatus, media_service_for, subtitles_key
 
 TITLE_CHARS: Final = 120
 POLL_SECONDS: Final = 10
@@ -153,7 +154,22 @@ class VideosAdapter:
             title = await self._storyboard_title(session, user_id, video_id)
             renditions, subtitles = await self._media(session, user_id, view)
             share = await share_service_for(resources).current(session, user_id, video_id)
-        return self._detail(view, title, renditions, subtitles, share.url if share is not None else None)
+            render = await self._render(session, user_id, view)
+        detail = self._detail(view, title, renditions, subtitles, share.url if share is not None else None)
+        return detail.model_copy(update={"render": render})
+
+    async def _render(self, session: AsyncSession, user_id: UUID, view: JobDetailView) -> VideoRender | None:
+        if view.render_id is None or view.status.is_terminal:
+            return None
+        try:
+            render = await media_service_for(self._resources).get_render(session, user_id, view.render_id)
+        except RenderNotFoundError:
+            return None
+        return VideoRender(
+            status=render.status.value,
+            stage=render.stage.value if render.stage is not None else None,
+            progress=render.progress,
+        )
 
     async def _storyboard_title(self, session: AsyncSession, user_id: UUID, video_id: UUID) -> str | None:
         try:
@@ -286,6 +302,12 @@ class VideosAdapter:
         resources = self._resources
         async with resources.database.transaction() as session:
             return await share_service_for(resources).revoke(session, user_id, video_id)
+
+    async def video_of_render(self, render_id: UUID) -> UUID | None:
+        resources = self._resources
+        async with resources.database.transaction() as session:
+            found = await generation_service_for(resources).video_of_render(session, render_id)
+        return found[0] if found is not None else None
 
     async def owns(self, user_id: UUID, video_id: UUID) -> bool:
         try:

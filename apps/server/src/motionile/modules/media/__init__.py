@@ -79,12 +79,14 @@ from motionile.modules.media.exceptions import (
     RenderNotFoundError,
     RenderOptionsInvalidError,
     RenderUploadTooLargeError,
+    TooManyStreamsError,
 )
 from motionile.modules.media.factory import (
     assets_for,
     delivery_for,
     media_service_for,
     music_service_for,
+    named_stream_slots_for,
     render_commands_for,
     render_events_for,
     render_pipeline_for,
@@ -201,6 +203,7 @@ from motionile.modules.media.stills import (
     still_staging_for,
 )
 from motionile.modules.media.stock_router import stock_router
+from motionile.modules.media.stream_slots import StreamLease, StreamSlots
 from motionile.modules.media.tasks import defer_composition_check
 from motionile.modules.media.testbed_router import testbed_router as render_testbed_router
 from motionile.modules.media.voice_lookup import VoiceLookup, resolve_render_options
@@ -304,9 +307,12 @@ __all__ = [
     "StillCaptureService",
     "StillRequest",
     "StillStaging",
+    "StreamLease",
+    "StreamSlots",
     "StreamSlotsDep",
     "SynthesizeNarration",
     "SynthesizeRequest",
+    "TooManyStreamsError",
     "TtsCacheEntry",
     "TtsProvider",
     "UploadNarration",
@@ -354,6 +360,7 @@ __all__ = [
     "music_key",
     "music_router",
     "music_service_for",
+    "named_stream_slots_for",
     "parse_bounded_form",
     "poster_key",
     "private_scene_media_prefix",

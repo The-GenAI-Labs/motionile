@@ -24,6 +24,7 @@ type ScopeName = Literal[
 ]
 type RegistrationTypeName = Literal["dynamic", "metadata_document", "manual"]
 type AuthMethodName = Literal["none", "client_secret_post", "client_secret_basic"]
+type ClientAuthMethodName = Literal["none", "client_secret_post", "client_secret_basic", "private_key_jwt"]
 DEFAULT_MANUAL_AUTH_METHOD: AuthMethodName = "client_secret_basic"
 type DailyCreditLimit = Annotated[int, Field(ge=0, le=MAX_DAILY_CREDIT_LIMIT_VALUE)]
 type ScopeList = Annotated[list[ScopeName], Field(min_length=1, max_length=12)]
@@ -161,7 +162,11 @@ class AdminClientView(ResponseModel):
     client_id: str
     name: str
     registration_type: RegistrationTypeName
-    token_endpoint_auth_method: AuthMethodName
+    token_endpoint_auth_method: ClientAuthMethodName
+    jwks_uri: str | None = Field(description="Where a private_key_jwt client publishes its signing keys")
+    allowed_scopes: list[str] | None = Field(
+        description="The scope ceiling every grant of this client is capped by; null allows every scope"
+    )
     redirect_uris: list[str]
     client_uri: str | None
     verified: bool
@@ -180,6 +185,24 @@ class ClientBlockRequest(StrictModel):
     reason: str = Field(min_length=1, max_length=500)
 
 
+class ClientScopesRequest(StrictModel):
+    allowed_scopes: ScopeList | None = Field(
+        description="The scopes this client may ever be granted; null removes the ceiling"
+    )
+    reason: str = Field(min_length=1, max_length=500)
+
+    @field_validator("allowed_scopes")
+    @classmethod
+    def validate_unique(cls, value: list[ScopeName] | None) -> list[ScopeName] | None:
+        return unique_scopes(value) if value is not None else None
+
+
+class ClientScopesView(ResponseModel):
+    client: AdminClientView
+    narrowed_grants: int = Field(description="Live grants that lost the scopes above the new ceiling")
+    revoked_grants: int = Field(description="Live grants revoked because no scope of theirs is left")
+
+
 class ManualClientCreateRequest(StrictModel):
     name: str = Field(min_length=1, max_length=200)
     redirect_uris: Annotated[
@@ -189,6 +212,14 @@ class ManualClientCreateRequest(StrictModel):
     client_uri: str | None = Field(default=None, min_length=1, max_length=2048)
     logo_uri: str | None = Field(default=None, min_length=1, max_length=2048)
     verified: bool = True
+    allowed_scopes: ScopeList | None = Field(
+        default=None, description="The scope ceiling of the client; every scope when omitted"
+    )
+
+    @field_validator("allowed_scopes")
+    @classmethod
+    def validate_unique(cls, value: list[ScopeName] | None) -> list[ScopeName] | None:
+        return unique_scopes(value) if value is not None else None
 
 
 class ManualClientCreatedView(ResponseModel):

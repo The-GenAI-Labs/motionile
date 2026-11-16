@@ -8,12 +8,18 @@ from motionile.core.errors import problem_responses
 from motionile.core.ratelimit.limiter import rate_limit
 from motionile.modules.audit import context_from_request
 from motionile.modules.auth import enforce_csrf
-from motionile.modules.integrations.dependencies import IntegrationsAdminIdDep, IntegrationsAdminServiceDep
+from motionile.modules.integrations.dependencies import (
+    IntegrationsAdminIdDep,
+    IntegrationsAdminServiceDep,
+    IntegrationsAdminSessionDep,
+)
 from motionile.modules.integrations.schemas import (
     AdminClientPage,
     AdminClientQuery,
     AdminClientView,
     ClientBlockRequest,
+    ClientScopesRequest,
+    ClientScopesView,
     ManualClientCreatedView,
     ManualClientCreateRequest,
 )
@@ -64,6 +70,38 @@ async def create_client(
     created = await service.create_manual(admin_id, body, context_from_request(request))
     response.headers.update(NO_STORE)
     return created
+
+
+@integrations_admin_router.get(
+    "/clients/{client_pk}",
+    response_model=AdminClientView,
+    status_code=status.HTTP_200_OK,
+    summary="Read one MCP client with its authentication method, scope ceiling and grant count",
+)
+async def read_client(
+    client_pk: UUID, _: IntegrationsAdminIdDep, service: IntegrationsAdminServiceDep
+) -> AdminClientView:
+    return await service.client(client_pk)
+
+
+@integrations_admin_router.put(
+    "/clients/{client_pk}/scopes",
+    response_model=ClientScopesView,
+    status_code=status.HTTP_200_OK,
+    summary="Set the scope ceiling of an MCP client; live grants above it are narrowed or revoked",
+    dependencies=WRITE_LIMIT,
+    responses=problem_responses(409),
+)
+async def set_client_scopes(
+    client_pk: UUID,
+    body: ClientScopesRequest,
+    request: Request,
+    admin: IntegrationsAdminSessionDep,
+    service: IntegrationsAdminServiceDep,
+) -> ClientScopesView:
+    return await service.set_allowed_scopes(
+        admin.user_id, client_pk, body, context_from_request(request), family_id=admin.family_id
+    )
 
 
 @integrations_admin_router.post(

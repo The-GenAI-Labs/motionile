@@ -22,6 +22,8 @@ class AuthorizationServerMetadata(OAuthModel):
     code_challenge_methods_supported: list[str]
     token_endpoint_auth_methods_supported: list[str]
     revocation_endpoint_auth_methods_supported: list[str]
+    token_endpoint_auth_signing_alg_values_supported: list[str]
+    revocation_endpoint_auth_signing_alg_values_supported: list[str]
     client_id_metadata_document_supported: bool
     authorization_response_iss_parameter_supported: bool
     service_documentation: str

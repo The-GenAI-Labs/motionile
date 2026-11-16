@@ -196,6 +196,11 @@ export default defineConfig({
       use: { baseURL: apiBaseUrl },
     },
     {
+      name: "security-mcp",
+      testDir: "./security/mcp",
+      use: { baseURL: apiBaseUrl },
+    },
+    {
       name: "security-cdn",
       testDir: "./security/api",
       testMatch: "media-cdn-scope.spec.ts",

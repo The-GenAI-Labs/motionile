@@ -50,7 +50,7 @@ from motionile.modules.generation.ports import (
 )
 from motionile.modules.generation.runtime_settings import MediaLimitsSettings, RuntimeSettings
 from motionile.modules.generation.schemas import JobOptionsOverrides, JobOptionsRequest
-from motionile.modules.skills import PinValidation
+from motionile.modules.skills import PinValidation, ResolvedPin
 
 DEFAULT_STYLE = "minimal-dark"
 DEFAULT_LANGUAGE = "en"
@@ -58,6 +58,7 @@ DEFAULT_ASPECT: AspectName = "16:9"
 ASPECT_NAMES: tuple[AspectName, ...] = ("16:9", "9:16", "1:1")
 NO_MEDIA: MediaOption = "none"
 FORMAT_CONFLICT = "pin_format_conflict"
+CUSTOM_STYLE_REQUIRED = "custom_style_required"
 
 
 class FormatChecks(Protocol):
@@ -188,6 +189,7 @@ def custom_estimate_for(
         options.voice_is_cloned,
         auto_repair=auto_repair,
         weight=weight,
+        web_search=web_search_priced(options),
     )
 
 
@@ -355,10 +357,22 @@ class OptionResolver:
             raise PinnedSkillsUnfitError(validation.failure.code.value, validation.failure.skill_id)
         if inputs.preview and not all(pin.is_user for pin in validation.pins):
             raise PinnedSkillsUnfitError("preview_needs_own_skill", pinned_ids[0])
+        if inputs.custom and not all(pin.is_user and pin.layer is SkillLayer.STYLE for pin in validation.pins):
+            raise PinnedSkillsUnfitError(CUSTOM_STYLE_REQUIRED, pinned_ids[0])
         style = next((pin.slug for pin in validation.pins if pin.layer is SkillLayer.STYLE), None)
         if style is not None and inputs.style is not None and inputs.style != style:
             raise PinnedSkillsUnfitError("pin_style_conflict")
         return PinOutcome(style=style, format_base=await self._format_base(session, user_id, validation))
+
+    async def custom_style(self, session: AsyncSession, user_id: UUID, skill_id: UUID, slug: str) -> ResolvedPin:
+        budget = await self._settings.skill_token_budget(session)
+        validation = await self._pins.validate(session, user_id, [skill_id], budget)
+        if validation.failure is not None:
+            raise PinnedSkillsUnfitError(validation.failure.code.value, validation.failure.skill_id)
+        pin = next(iter(validation.pins), None)
+        if pin is None or not pin.is_user or pin.layer is not SkillLayer.STYLE or pin.slug != slug:
+            raise PinnedSkillsUnfitError(CUSTOM_STYLE_REQUIRED, skill_id)
+        return pin
 
     async def _format_base(self, session: AsyncSession, user_id: UUID, validation: PinValidation) -> str | None:
         format_pins = [pin.skill_id for pin in validation.pins if pin.layer is SkillLayer.FORMAT and pin.is_user]

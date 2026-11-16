@@ -48,10 +48,11 @@ class CustomChargingParameters:
 class CompletionFacts:
     generated_images: int = 0
     brand_ms: int = 0
+    card_ms: int = 0
     ai_disclosure: AiDisclosure | None = None
 
     def __post_init__(self) -> None:
-        if self.generated_images < 0 or self.brand_ms < 0:
+        if min(self.generated_images, self.brand_ms, self.card_ms) < 0:
             raise ValueError("completion facts must not be negative")
 
 
@@ -91,6 +92,7 @@ def custom_estimate_credits(  # noqa: PLR0913
     *,
     auto_repair: bool,
     weight: JobWeight | None = None,
+    web_search: bool = False,
 ) -> int:
     if seconds < 0:
         raise ValueError("seconds must not be negative")
@@ -102,6 +104,8 @@ def custom_estimate_credits(  # noqa: PLR0913
         total += ceil_div(total * custom.repair_percent, PERCENT)
     if cloned_voice:
         total += parameters.cloned_voice_premium
+    if web_search:
+        total += parameters.web_search_credits
     return total
 
 
@@ -115,12 +119,20 @@ def custom_charge_for(  # noqa: PLR0913
     reserved: int,
     auto_repair: bool,
     weight: JobWeight | None = None,
+    web_search: bool = False,
 ) -> int:
     if final_duration_ms < 0:
         raise ValueError("the final duration must not be negative")
     seconds = ceil_div(final_duration_ms, MILLISECONDS_PER_SECOND)
     formula = custom_estimate_credits(
-        parameters, custom, seconds, aspect_count, cloned_voice, auto_repair=auto_repair, weight=weight
+        parameters,
+        custom,
+        seconds,
+        aspect_count,
+        cloned_voice,
+        auto_repair=auto_repair,
+        weight=weight,
+        web_search=web_search,
     )
     return min(formula, reserved)
 

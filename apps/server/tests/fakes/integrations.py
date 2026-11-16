@@ -155,6 +155,11 @@ class InMemoryIntegrationsStore:
             if grant.user_id == user_id and grant.revoked_at is None and grant.expires_at > now
         )
 
+    async def live_client_grants(self, client_pk: UUID, *, lock: bool = False) -> list[McpGrant]:
+        del lock
+        grants = [g for g in self.world.grants.values() if g.client_id == client_pk and g.revoked_at is None]
+        return sorted(grants, key=lambda grant: (grant.created_at, grant.id))
+
     async def add_grant(self, grant: McpGrant) -> None:
         self.world.grants[grant.id] = grant
 
@@ -291,6 +296,9 @@ class InMemoryIntegrationsStore:
             updated_at=reservation.now,
         )
 
+    async def usage(self, reference_type: str, reference_id: UUID) -> IntegrationUsage | None:
+        return self.world.usage.get((reference_type, reference_id))
+
     async def settle_usage(
         self, reference_type: str, reference_id: UUID, *, charged: int | None, released: bool
     ) -> bool:
@@ -303,6 +311,11 @@ class InMemoryIntegrationsStore:
             row.status = UsageStatus.COMMITTED.value
             row.charged = min(max(charged or 0, 0), row.credits)
         return True
+
+    async def reduce_usage(self, reference_type: str, reference_id: UUID, *, by: int) -> None:
+        row = self.world.usage.get((reference_type, reference_id))
+        if row is not None and row.status == UsageStatus.COMMITTED.value:
+            row.charged = max((row.charged or 0) - max(by, 0), 0)
 
     async def user_grants(self, user_id: UUID) -> list[tuple[McpGrant, McpClient]]:
         return [(g, self.world.clients[g.client_id]) for g in self.world.grants.values() if g.user_id == user_id]

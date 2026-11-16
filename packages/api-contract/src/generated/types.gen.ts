@@ -359,6 +359,12 @@ export type AdminClientPage = {
  */
 export type AdminClientView = {
     /**
+     * Allowedscopes
+     *
+     * The scope ceiling every grant of this client is capped by; null allows every scope
+     */
+    allowedScopes: Array<string> | null;
+    /**
      * Blockreason
      */
     blockReason: string | null;
@@ -383,6 +389,12 @@ export type AdminClientView = {
      */
     id: string;
     /**
+     * Jwksuri
+     *
+     * Where a private_key_jwt client publishes its signing keys
+     */
+    jwksUri: string | null;
+    /**
      * Lastusedat
      */
     lastUsedAt: string | null;
@@ -399,7 +411,7 @@ export type AdminClientView = {
      */
     redirectUris: Array<string>;
     registrationType: RegistrationTypeName;
-    tokenEndpointAuthMethod: AuthMethodName;
+    tokenEndpointAuthMethod: ClientAuthMethodName;
     /**
      * Verified
      */
@@ -2655,6 +2667,10 @@ export type AuthorizationServerMetadata = {
      */
     revocation_endpoint_auth_methods_supported: Array<string>;
     /**
+     * Revocation Endpoint Auth Signing Alg Values Supported
+     */
+    revocation_endpoint_auth_signing_alg_values_supported: Array<string>;
+    /**
      * Scopes Supported
      */
     scopes_supported: Array<string>;
@@ -2670,6 +2686,10 @@ export type AuthorizationServerMetadata = {
      * Token Endpoint Auth Methods Supported
      */
     token_endpoint_auth_methods_supported: Array<string>;
+    /**
+     * Token Endpoint Auth Signing Alg Values Supported
+     */
+    token_endpoint_auth_signing_alg_values_supported: Array<string>;
 };
 
 /**
@@ -3945,6 +3965,8 @@ export type ClawbackPreviewResponse = {
     creditsToClawBack: number;
 };
 
+export type ClientAuthMethodName = 'none' | 'client_secret_post' | 'client_secret_basic' | 'private_key_jwt';
+
 /**
  * ClientBlockRequest
  */
@@ -4015,6 +4037,39 @@ export type ClientRegistrationResponse = {
      * Token Endpoint Auth Method
      */
     token_endpoint_auth_method: string;
+};
+
+/**
+ * ClientScopesRequest
+ */
+export type ClientScopesRequest = {
+    /**
+     * The scopes this client may ever be granted; null removes the ceiling
+     */
+    allowedScopes: ScopeList | null;
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
+ * ClientScopesView
+ */
+export type ClientScopesView = {
+    client: AdminClientView;
+    /**
+     * Narrowedgrants
+     *
+     * Live grants that lost the scopes above the new ceiling
+     */
+    narrowedGrants: number;
+    /**
+     * Revokedgrants
+     *
+     * Live grants revoked because no scope of theirs is left
+     */
+    revokedGrants: number;
 };
 
 /**
@@ -7141,6 +7196,10 @@ export type LotSourceName = 'purchase' | 'subscription' | 'admin' | 'promo';
  * ManualClientCreateRequest
  */
 export type ManualClientCreateRequest = {
+    /**
+     * The scope ceiling of the client; every scope when omitted
+     */
+    allowedScopes?: ScopeList | null;
     /**
      * Clienturi
      */
@@ -16973,6 +17032,60 @@ export type AdminIntegrationsCreateClientResponses = {
 
 export type AdminIntegrationsCreateClientResponse = AdminIntegrationsCreateClientResponses[keyof AdminIntegrationsCreateClientResponses];
 
+export type AdminIntegrationsReadClientData = {
+    body?: never;
+    path: {
+        /**
+         * Client Pk
+         */
+        client_pk: string;
+    };
+    query?: never;
+    url: '/v1/admin/integrations/clients/{client_pk}';
+};
+
+export type AdminIntegrationsReadClientErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminIntegrationsReadClientError = AdminIntegrationsReadClientErrors[keyof AdminIntegrationsReadClientErrors];
+
+export type AdminIntegrationsReadClientResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminClientView;
+};
+
+export type AdminIntegrationsReadClientResponse = AdminIntegrationsReadClientResponses[keyof AdminIntegrationsReadClientResponses];
+
 export type AdminIntegrationsBlockClientData = {
     body: ClientBlockRequest;
     path: {
@@ -17030,6 +17143,64 @@ export type AdminIntegrationsBlockClientResponses = {
 };
 
 export type AdminIntegrationsBlockClientResponse = AdminIntegrationsBlockClientResponses[keyof AdminIntegrationsBlockClientResponses];
+
+export type AdminIntegrationsSetClientScopesData = {
+    body: ClientScopesRequest;
+    path: {
+        /**
+         * Client Pk
+         */
+        client_pk: string;
+    };
+    query?: never;
+    url: '/v1/admin/integrations/clients/{client_pk}/scopes';
+};
+
+export type AdminIntegrationsSetClientScopesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AdminIntegrationsSetClientScopesError = AdminIntegrationsSetClientScopesErrors[keyof AdminIntegrationsSetClientScopesErrors];
+
+export type AdminIntegrationsSetClientScopesResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClientScopesView;
+};
+
+export type AdminIntegrationsSetClientScopesResponse = AdminIntegrationsSetClientScopesResponses[keyof AdminIntegrationsSetClientScopesResponses];
 
 export type AdminIntegrationsUnblockClientData = {
     body?: never;
@@ -28324,6 +28495,14 @@ export type OauthDenyConsentRequestResponse = OauthDenyConsentRequestResponses[k
 export type OauthRevokeTokenData = {
     body: {
         /**
+         * The signed client assertion (RFC 7523) for private_key_jwt
+         */
+        client_assertion?: string;
+        /**
+         * urn:ietf:params:oauth:client-assertion-type:jwt-bearer for private_key_jwt
+         */
+        client_assertion_type?: string;
+        /**
          * The client ID for public clients and client_secret_post
          */
         client_id?: string;
@@ -28381,6 +28560,14 @@ export type OauthRevokeTokenResponse = OauthRevokeTokenResponses[keyof OauthRevo
 
 export type OauthExchangeTokenData = {
     body: {
+        /**
+         * The signed client assertion (RFC 7523) for private_key_jwt
+         */
+        client_assertion?: string;
+        /**
+         * urn:ietf:params:oauth:client-assertion-type:jwt-bearer for private_key_jwt
+         */
+        client_assertion_type?: string;
         /**
          * The client ID for public clients and client_secret_post
          */

@@ -52,9 +52,14 @@ def get_admin_id(principal: IntegrationsManageDep) -> UUID:
     return principal.user_id
 
 
+def get_admin_session(principal: IntegrationsManageDep) -> SessionOwner:
+    return SessionOwner(user_id=get_admin_id(principal), family_id=principal.session_id)
+
+
 IntegrationsServiceDep = Annotated[IntegrationsService, Depends(get_integrations_service)]
 AuthorizationServerDep = Annotated[AuthorizationServer, Depends(get_authorization_server)]
 IntegrationsAdminServiceDep = Annotated[IntegrationsAdminService, Depends(get_admin_service)]
 IntegrationsUserIdDep = Annotated[UUID, Depends(get_current_user_id)]
 IntegrationsSessionDep = Annotated[SessionOwner, Depends(get_session_owner)]
 IntegrationsAdminIdDep = Annotated[UUID, Depends(get_admin_id)]
+IntegrationsAdminSessionDep = Annotated[SessionOwner, Depends(get_admin_session)]

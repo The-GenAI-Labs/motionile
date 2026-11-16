@@ -1130,6 +1130,80 @@ def test_every_role_that_could_read_jobs_receives_the_media_usage_permission(
     assert media_usage_roles(engine) == ["admin", "analyst"]
 
 
+def test_the_mcp_hardening_revision_downgrades_cleanly_and_reapplies(scratch_database_url: str, engine: Engine) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+    assert {"jwks_uri", "allowed_scopes"} <= table_columns(engine, "mcp_clients")
+    assert "ck_mcp_clients_allowed_scopes_valid" in constraint_names(engine, "mcp_clients")
+
+    command.downgrade(config, "0014")
+
+    assert current_revision(engine) == "0014"
+    assert not {"jwks_uri", "allowed_scopes"} & table_columns(engine, "mcp_clients")
+
+    command.upgrade(config, "head")
+
+    assert current_revision(engine) == HEAD_REVISION
+    assert schema_drift(engine) == []
+
+
+def test_the_mcp_hardening_downgrade_refuses_while_a_client_has_a_scope_ceiling(
+    scratch_database_url: str, engine: Engine
+) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO mcp_clients (id, client_id, registration_type, name, redirect_uris, "
+                "token_endpoint_auth_method, allowed_scopes) VALUES (gen_random_uuid(), 'capped-client', 'dynamic', "
+                "'Capped', ARRAY['https://capped.example/callback'], 'none', ARRAY['videos:read'])"
+            )
+        )
+
+    with pytest.raises(DBAPIError, match="scope ceilings"):
+        command.downgrade(config, "0014")
+
+    assert current_revision(engine) == HEAD_REVISION
+
+
+MCP_CLIENT_INSERT = (
+    "INSERT INTO mcp_clients (id, client_id, registration_type, name, redirect_uris, token_endpoint_auth_method, "
+    "jwks_uri, allowed_scopes) VALUES (gen_random_uuid(), :client_id, :registration_type, 'Agent', "
+    "ARRAY['https://agent.example/callback'], :method, :jwks_uri, CAST(:allowed_scopes AS text[]))"
+)
+VALID_KEY_CLIENT: dict[str, object] = {
+    "client_id": "https://agent.example/client.json",
+    "registration_type": "metadata_document",
+    "method": "private_key_jwt",
+    "jwks_uri": "https://agent.example/jwks.json",
+    "allowed_scopes": "{videos:read}",
+}
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"jwks_uri": None},
+        {"registration_type": "dynamic", "client_id": "dynamic-key-client"},
+        {"jwks_uri": "http://agent.example/jwks.json"},
+        {"allowed_scopes": "{}"},
+        {"allowed_scopes": "{offline_access}"},
+        {"method": "none"},
+    ],
+)
+def test_mcp_client_hardening_checks_reject_bad_rows(migrated_engine: Engine, overrides: dict[str, object]) -> None:
+    other = {**VALID_KEY_CLIENT, "client_id": "https://other.example/client.json", **overrides}
+    with migrated_engine.connect() as connection:
+        transaction = connection.begin()
+        connection.execute(text(MCP_CLIENT_INSERT), VALID_KEY_CLIENT)
+        nested = connection.begin_nested()
+        with pytest.raises(DBAPIError, match="ck_mcp_clients"):
+            connection.execute(text(MCP_CLIENT_INSERT), other)
+        nested.rollback()
+        transaction.rollback()
+
+
 PURGE_FUNCTIONS = {"motionile_purge_job_events", "motionile_purge_moderation_events", "motionile_purge_user_consents"}
 PURGE_FUNCTION_FACTS = text(
     "SELECT proname, prosecdef, has_function_privilege('public', oid, 'EXECUTE'), "

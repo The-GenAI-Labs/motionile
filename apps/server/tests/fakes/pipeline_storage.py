@@ -22,6 +22,7 @@ class InMemoryPipelineStorage:
         self.preferences = PreferenceContext()
         self.timings: Mapping[str, Any] = {}
         self.brand_ms = 0
+        self.card_ms = 0
         self.seeded: list[tuple[UUID, str]] = []
         self.media_rows: list[SceneMediaRow] = []
         self._jobs = InMemoryJobStore(world)
@@ -131,6 +132,10 @@ class InMemoryPipelineStorage:
     async def render_timings(self, render_id: UUID) -> Mapping[str, Any]:
         del render_id
         return self.timings
+
+    async def render_card_ms(self, render_id: UUID) -> int:
+        del render_id
+        return self.card_ms
 
     async def render_brand_ms(self, render_id: UUID) -> int:
         del render_id

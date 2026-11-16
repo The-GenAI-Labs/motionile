@@ -98,6 +98,7 @@ from motionile.modules.publishing.service import AccountsService
 from motionile.modules.publishing.settlement import (
     PublicationSettlementHook,
     PublicationSettlementHooks,
+    TargetSpendChange,
     publication_settlement_hooks,
 )
 from motionile.modules.publishing.spec_model import (
@@ -188,6 +189,7 @@ __all__ = [
     "TargetNotResolvableError",
     "TargetNotRetryableError",
     "TargetResolution",
+    "TargetSpendChange",
     "TargetStatus",
     "accounts_service_for",
     "article_service_for",

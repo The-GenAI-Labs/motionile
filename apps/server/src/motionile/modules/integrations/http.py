@@ -4,11 +4,13 @@ from collections.abc import Callable, Coroutine
 from typing import Any, Final
 from urllib.parse import parse_qsl, unquote_plus
 
+import jwt
 import orjson
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
+from motionile.modules.integrations.client_assertions import JWT_BEARER_ASSERTION, MAX_ASSERTION_LENGTH
 from motionile.modules.integrations.exceptions import InvalidClientError, OAuthProtocolError
 from motionile.modules.integrations.oauth_schemas import OAuthErrorResponse
 from motionile.modules.integrations.oauth_server import ClientCredentials
@@ -19,6 +21,7 @@ MAX_FORM_BYTES: Final = 16 * 1024
 MAX_REGISTRATION_BYTES: Final = 16 * 1024
 MAX_FORM_FIELDS: Final = 32
 NO_STORE: Final = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+ASSERTION_FIELDS: Final = frozenset({"client_assertion", "client_assertion_type"})
 
 
 def oauth_error_response(error: OAuthProtocolError) -> JSONResponse:
@@ -97,8 +100,31 @@ def basic_credentials(header: str) -> tuple[str, str]:
     return unquote_plus(client_id), unquote_plus(secret)
 
 
+def assertion_issuer(assertion: str) -> str | None:
+    try:
+        claims = jwt.decode(assertion, options={"verify_signature": False})
+    except jwt.InvalidTokenError:
+        return None
+    issuer = claims.get("iss")
+    return issuer if isinstance(issuer, str) else None
+
+
+def assertion_credentials(form: dict[str, str]) -> ClientCredentials:
+    if form.get("client_assertion_type") != JWT_BEARER_ASSERTION:
+        raise OAuthProtocolError("invalid_request", "client_assertion_type must be the JWT bearer type")
+    assertion = form.get("client_assertion", "")
+    if not assertion or len(assertion) > MAX_ASSERTION_LENGTH:
+        raise InvalidClientError("The client assertion is missing or too long.")
+    client_id = form.get("client_id") or assertion_issuer(assertion)
+    return ClientCredentials(client_id=client_id, client_secret=None, method="jwt", assertion=assertion)
+
+
 def client_credentials(request: Request, form: dict[str, str]) -> ClientCredentials:
     header = request.headers.get("authorization")
+    if ASSERTION_FIELDS & set(form):
+        if header is not None or "client_secret" in form:
+            raise OAuthProtocolError("invalid_request", "use only one client authentication method")
+        return assertion_credentials(form)
     if header is not None:
         if "client_secret" in form:
             raise OAuthProtocolError("invalid_request", "use only one client authentication method")

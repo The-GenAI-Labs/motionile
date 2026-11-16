@@ -129,6 +129,14 @@ class SqlIntegrationsRepository:
         )
         return int(count or 0)
 
+    async def live_client_grants(self, client_pk: UUID, *, lock: bool = False) -> list[McpGrant]:
+        statement = (
+            select(McpGrant)
+            .where(McpGrant.client_id == client_pk, McpGrant.revoked_at.is_(None))
+            .order_by(McpGrant.created_at, McpGrant.id)
+        )
+        return list(await self.session.scalars(locked(statement, lock)))
+
     async def add_grant(self, grant: McpGrant) -> None:
         self.session.add(grant)
         await self.session.flush()
@@ -326,6 +334,13 @@ class SqlIntegrationsRepository:
             )
         )
 
+    async def usage(self, reference_type: str, reference_id: UUID) -> IntegrationUsage | None:
+        return await self.session.scalar(
+            select(IntegrationUsage).where(
+                IntegrationUsage.reference_type == reference_type, IntegrationUsage.reference_id == reference_id
+            )
+        )
+
     async def settle_usage(
         self, reference_type: str, reference_id: UUID, *, charged: int | None, released: bool
     ) -> bool:
@@ -348,6 +363,17 @@ class SqlIntegrationsRepository:
             .returning(IntegrationUsage.id)
         )
         return settled is not None
+
+    async def reduce_usage(self, reference_type: str, reference_id: UUID, *, by: int) -> None:
+        await self.session.execute(
+            update(IntegrationUsage)
+            .where(
+                IntegrationUsage.reference_type == reference_type,
+                IntegrationUsage.reference_id == reference_id,
+                IntegrationUsage.status == UsageStatus.COMMITTED.value,
+            )
+            .values(charged=func.greatest(func.coalesce(IntegrationUsage.charged, 0) - max(by, 0), 0))
+        )
 
     async def user_grants(self, user_id: UUID) -> list[tuple[McpGrant, McpClient]]:
         rows = await self.session.execute(

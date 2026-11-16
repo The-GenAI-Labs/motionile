@@ -314,6 +314,7 @@ class SqlPipelineStore:
             facts = CompletionFacts(
                 generated_images=generated_images,
                 brand_ms=await self._brand_ms(session, job_id),
+                card_ms=await self._card_ms(session, job_id),
                 ai_disclosure=disclosure,
             )
             await self._service.complete_job(session, job_id, final_duration_ms, outcome=facts)
@@ -324,6 +325,13 @@ class SqlPipelineStore:
         if job is None or job.render_id is None:
             return 0
         return await repo.render_brand_ms(job.render_id)
+
+    async def _card_ms(self, session: AsyncSession, job_id: UUID) -> int:
+        repo = self._repo(session)
+        job = await repo.get_for_pipeline(job_id)
+        if job is None or job.render_id is None:
+            return 0
+        return await repo.render_card_ms(job.render_id)
 
     async def finish_cancellation(self, job_id: UUID) -> None:
         async with self._transaction() as session:

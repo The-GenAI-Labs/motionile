@@ -103,6 +103,12 @@ Reviewed on 2026-11-05 (the `brand.render_preview` row on 2026-11-15) against `a
 | `safety.review`    | 600/hour per user               | Phase 13. Safety queue, statistics and settings; admins only.            |
 | `webhooks.hive`    | 600/min globally                | Phase 13. Signed single-use Hive callbacks; a scan accepts one delivery. |
 
+### Phase 18 additions
+
+- **Listen streams** are not a sliding-window policy: each open `subscriptions/listen` stream holds one of the user's `MCP_MAX_LISTEN_STREAMS_PER_USER` (default 3) slots, a Redis lease (`mcp.listen_streams`) renewed while the stream is open, shared by every replica. A fourth stream is refused before the acknowledgement and before any ownership lookup; a stream whose lease Redis lost ends, and a stream lives at most one access-token lifetime. Render progress is coalesced to one notification per video every two seconds, so a stream costs at most one resource read every two seconds per subscribed video.
+- **`private_key_jwt`** adds no policy: assertions arrive on `oauth.token` and `oauth.revoke`, every key set fetch (the first one and a refresh for an unknown `kid`) holds a per-`jwks_uri` one-minute lock, failures are cached for a minute, assertions with wrong claims are refused before any fetch, and replayed `jti`s are refused from Redis without a fetch, so unauthenticated token requests cause at most one outbound fetch per key set URI a minute.
+- **The scope ceiling** uses `integrations.write` like the other admin client actions.
+
 ## What the review did not change, and why
 
 - **Per-principal MCP limits** stay per grant or API key. A user with several keys gets several budgets, but the per-user `jobs.create`, the two-active-jobs cap and the daily job and credit caps (`limits.user_daily_jobs`, `limits.user_daily_credits`) bound the total.

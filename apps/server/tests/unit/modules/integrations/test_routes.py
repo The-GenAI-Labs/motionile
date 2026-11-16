@@ -2,6 +2,7 @@ import base64
 from collections.abc import AsyncIterator
 
 import httpx
+import jwt
 import pytest
 from fastapi import APIRouter
 from tests.fakes.resources import make_resources
@@ -108,6 +109,34 @@ async def test_token_endpoint_speaks_oauth_errors(http: httpx.AsyncClient, harne
     harness.add_client()
     too_big = await http.post("/v1/oauth/token", content="a=" + "b" * 20000, headers=FORM)
     assert too_big.status_code == 400
+
+
+async def test_a_forged_client_assertion_gets_an_oauth_invalid_client(
+    http: httpx.AsyncClient, harness: Harness
+) -> None:
+    client = harness.add_client(
+        client_id="https://agent.example/client.json", registration_type="metadata_document", method="private_key_jwt"
+    )
+    client.jwks_uri = "https://agent.example/jwks.json"
+    forged = jwt.encode({"iss": client.client_id, "sub": client.client_id}, "forged-shared-secret-of-enough-length")
+    response = await http.post(
+        "/v1/oauth/token",
+        data={
+            "grant_type": "refresh_token",
+            "refresh_token": "anything",
+            "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+            "client_assertion": forged,
+        },
+    )
+    assert response.status_code == 401
+    assert response.json()["error"] == "invalid_client"
+    assert response.headers["cache-control"] == "no-store"
+    mixed = await http.post(
+        "/v1/oauth/token",
+        data={"grant_type": "refresh_token", "client_assertion": forged, "client_secret": "x"},
+    )
+    assert mixed.status_code == 400
+    assert mixed.json()["error"] == "invalid_request"
 
 
 async def test_confidential_client_exchanges_a_code_with_basic_authentication(

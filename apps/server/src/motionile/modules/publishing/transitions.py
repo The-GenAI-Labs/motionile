@@ -16,7 +16,7 @@ from motionile.modules.publishing.domain import (
 )
 from motionile.modules.publishing.models import Publication, PublicationTarget
 from motionile.modules.publishing.publication_repository import PublicationStore
-from motionile.modules.publishing.settlement import PublicationSettlementHooks, spent_credits
+from motionile.modules.publishing.settlement import PublicationSettlementHooks, spent_credits, target_charges
 
 FINAL_PUBLICATION_VALUES = frozenset(
     {PublicationStatus.COMPLETED, PublicationStatus.PARTIALLY_FAILED, PublicationStatus.FAILED}
@@ -58,8 +58,9 @@ async def move_publication(  # noqa: PLR0913, PLR0917
         user_id, publication.id, {current}, publication_values(publication, new, now, extra)
     )
     if moved is not None and new in SETTLED_PUBLICATION_VALUES:
-        spent = spent_credits(await store.targets_of(user_id, moved.id))
-        await hooks.settle(session, moved.id, charged=spent, released=spent == 0)
+        targets = await store.targets_of(user_id, moved.id)
+        spent = spent_credits(targets)
+        await hooks.settle(session, moved.id, charged=spent, released=spent == 0, charges=target_charges(targets))
     return moved
 
 

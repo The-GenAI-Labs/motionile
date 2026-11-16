@@ -7,7 +7,7 @@ from motionile.modules.integrations.redirects import host_of
 from motionile.modules.integrations.schemas import (
     AdminClientView,
     ApiKeyView,
-    AuthMethodName,
+    ClientAuthMethodName,
     GrantView,
     RegistrationTypeName,
 )
@@ -52,7 +52,9 @@ def admin_client_view(client: McpClient, live_grants: int) -> AdminClientView:
         client_id=client.client_id,
         name=client.name,
         registration_type=cast("RegistrationTypeName", client.registration_type),
-        token_endpoint_auth_method=cast("AuthMethodName", client.token_endpoint_auth_method),
+        token_endpoint_auth_method=cast("ClientAuthMethodName", client.token_endpoint_auth_method),
+        jwks_uri=client.jwks_uri,
+        allowed_scopes=list(client.allowed_scopes) if client.allowed_scopes is not None else None,
         redirect_uris=list(client.redirect_uris),
         client_uri=client.client_uri,
         verified=client.is_verified,

@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"credits-balance-01","entries":[
-{"request_hash":"1ac4c4b02046c121c4fcc8561b2f95d35d075648ab1c917890208b55b891dca3","task":"route","output":{"calls":[{"tool":"get_credits","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":27243,"output_tokens":54,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"69d6dbd532705aa27f2cd59a0080921f254e21690bc7b53d9f47bab3dfc55a30","task":"route","output":{"calls":[{"tool":"get_credits","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":27731,"output_tokens":54,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

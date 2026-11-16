@@ -25,6 +25,7 @@ MAX_QUERY_CHARS = 2_000
 MAX_INSTRUCTION_CHARS = 2_000
 MAX_REVISED_SCENES = 12
 MAX_STORYBOARD_VERSION = 1_000_000
+STYLE_SKILL_ID_HELP = "Your own style skill from list_skills when the storyboard's styleSkill is its slug"
 
 type Query = Annotated[str, StringConstraints(min_length=MIN_QUERY_CHARS, max_length=MAX_QUERY_CHARS), UNTRUSTED]
 type Instructions = Annotated[str, StringConstraints(min_length=1, max_length=MAX_INSTRUCTION_CHARS), UNTRUSTED]
@@ -95,7 +96,10 @@ class RenderCustomVideoInput(ToolInput):
     scenes: SceneModules
     options: CustomRenderOptions = Field(
         default_factory=CustomRenderOptions,
-        description="voiceId, musicTrackId, subtitles, burnInSubtitles, sourceIds and autoRepair",
+        description=(
+            "voiceId, musicTrackId, subtitles, burnInSubtitles, sourceIds, autoRepair, styleSkillId (your own "
+            "style skill), webSearch (on adds the web search credits) and showSourcesCard"
+        ),
     )
     max_credits: MaxCredits
     idempotency_key: IdempotencyKey
@@ -104,6 +108,7 @@ class RenderCustomVideoInput(ToolInput):
 class ValidateStoryboardInput(ToolInput):
     storyboard: Storyboard = Field(description="The storyboard@2 document to check")
     source_ids: SourceIds = Field(default_factory=list[UUID])
+    style_skill_id: UUID | None = Field(default=None, description=STYLE_SKILL_ID_HELP)
 
     @model_validator(mode="after")
     def sources_are_unique(self) -> Self:
@@ -117,6 +122,7 @@ class ValidateScenesInput(ToolInput):
     aspect: AspectName | None = Field(
         default=None, description="The aspect to check; the storyboard's first if omitted"
     )
+    style_skill_id: UUID | None = Field(default=None, description=STYLE_SKILL_ID_HELP)
 
 
 class GetStoryboardInput(VideoIdInput):

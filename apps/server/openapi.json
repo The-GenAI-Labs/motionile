@@ -683,6 +683,21 @@
       },
       "AdminClientView": {
         "properties": {
+          "allowedScopes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scope ceiling every grant of this client is capped by; null allows every scope",
+            "title": "Allowedscopes"
+          },
           "blockReason": {
             "anyOf": [
               {
@@ -731,6 +746,18 @@
             "title": "Id",
             "type": "string"
           },
+          "jwksUri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a private_key_jwt client publishes its signing keys",
+            "title": "Jwksuri"
+          },
           "lastUsedAt": {
             "anyOf": [
               {
@@ -762,7 +789,7 @@
             "$ref": "#/components/schemas/RegistrationTypeName"
           },
           "tokenEndpointAuthMethod": {
-            "$ref": "#/components/schemas/AuthMethodName"
+            "$ref": "#/components/schemas/ClientAuthMethodName"
           },
           "verified": {
             "title": "Verified",
@@ -775,6 +802,8 @@
           "name",
           "registrationType",
           "tokenEndpointAuthMethod",
+          "jwksUri",
+          "allowedScopes",
           "redirectUris",
           "clientUri",
           "verified",
@@ -5241,6 +5270,13 @@
             "title": "Revocation Endpoint Auth Methods Supported",
             "type": "array"
           },
+          "revocation_endpoint_auth_signing_alg_values_supported": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Revocation Endpoint Auth Signing Alg Values Supported",
+            "type": "array"
+          },
           "scopes_supported": {
             "items": {
               "type": "string"
@@ -5262,6 +5298,13 @@
             },
             "title": "Token Endpoint Auth Methods Supported",
             "type": "array"
+          },
+          "token_endpoint_auth_signing_alg_values_supported": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Token Endpoint Auth Signing Alg Values Supported",
+            "type": "array"
           }
         },
         "required": [
@@ -5277,6 +5320,8 @@
           "code_challenge_methods_supported",
           "token_endpoint_auth_methods_supported",
           "revocation_endpoint_auth_methods_supported",
+          "token_endpoint_auth_signing_alg_values_supported",
+          "revocation_endpoint_auth_signing_alg_values_supported",
           "client_id_metadata_document_supported",
           "authorization_response_iss_parameter_supported",
           "service_documentation"
@@ -7906,6 +7951,15 @@
         "title": "ClawbackPreviewResponse",
         "type": "object"
       },
+      "ClientAuthMethodName": {
+        "enum": [
+          "none",
+          "client_secret_post",
+          "client_secret_basic",
+          "private_key_jwt"
+        ],
+        "type": "string"
+      },
       "ClientBlockRequest": {
         "additionalProperties": false,
         "properties": {
@@ -8049,6 +8103,58 @@
           "token_endpoint_auth_method"
         ],
         "title": "ClientRegistrationResponse",
+        "type": "object"
+      },
+      "ClientScopesRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "allowedScopes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScopeList"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scopes this client may ever be granted; null removes the ceiling"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "allowedScopes",
+          "reason"
+        ],
+        "title": "ClientScopesRequest",
+        "type": "object"
+      },
+      "ClientScopesView": {
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/AdminClientView"
+          },
+          "narrowedGrants": {
+            "description": "Live grants that lost the scopes above the new ceiling",
+            "title": "Narrowedgrants",
+            "type": "integer"
+          },
+          "revokedGrants": {
+            "description": "Live grants revoked because no scope of theirs is left",
+            "title": "Revokedgrants",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "client",
+          "narrowedGrants",
+          "revokedGrants"
+        ],
+        "title": "ClientScopesView",
         "type": "object"
       },
       "CloneAttemptView": {
@@ -13938,6 +14044,17 @@
       "ManualClientCreateRequest": {
         "additionalProperties": false,
         "properties": {
+          "allowedScopes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScopeList"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scope ceiling of the client; every scope when omitted"
+          },
           "clientUri": {
             "anyOf": [
               {
@@ -33472,6 +33589,109 @@
         ]
       }
     },
+    "/v1/admin/integrations/clients/{client_pk}": {
+      "get": {
+        "operationId": "admin_integrations_read_client",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Pk",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminClientView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read one MCP client with its authentication method, scope ceiling and grant count",
+        "tags": [
+          "admin-integrations"
+        ]
+      }
+    },
     "/v1/admin/integrations/clients/{client_pk}/block": {
       "post": {
         "operationId": "admin_integrations_block_client",
@@ -33590,6 +33810,129 @@
           }
         },
         "summary": "Block an MCP client and revoke every grant it holds",
+        "tags": [
+          "admin-integrations"
+        ]
+      }
+    },
+    "/v1/admin/integrations/clients/{client_pk}/scopes": {
+      "put": {
+        "operationId": "admin_integrations_set_client_scopes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Pk",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientScopesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientScopesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Set the scope ceiling of an MCP client; live grants above it are narrowed or revoked",
         "tags": [
           "admin-integrations"
         ]
@@ -57821,6 +58164,14 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "properties": {
+                  "client_assertion": {
+                    "description": "The signed client assertion (RFC 7523) for private_key_jwt",
+                    "type": "string"
+                  },
+                  "client_assertion_type": {
+                    "description": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer for private_key_jwt",
+                    "type": "string"
+                  },
                   "client_id": {
                     "description": "The client ID for public clients and client_secret_post",
                     "type": "string"
@@ -57923,6 +58274,14 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "properties": {
+                  "client_assertion": {
+                    "description": "The signed client assertion (RFC 7523) for private_key_jwt",
+                    "type": "string"
+                  },
+                  "client_assertion_type": {
+                    "description": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer for private_key_jwt",
+                    "type": "string"
+                  },
                   "client_id": {
                     "description": "The client ID for public clients and client_secret_post",
                     "type": "string"

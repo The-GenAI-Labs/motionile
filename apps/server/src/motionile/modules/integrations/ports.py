@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.core.pagination import Cursor
 from motionile.modules.audit import AuditContext, AuditEvent
 from motionile.modules.integrations.domain import IntegrationLimits
-from motionile.modules.integrations.models import ApiKey, McpClient, McpGrant, McpRefreshToken
+from motionile.modules.integrations.models import ApiKey, IntegrationUsage, McpClient, McpGrant, McpRefreshToken
 
 type Transaction = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 type AuditRecorder = Callable[[AsyncSession, AuditEvent, AuditContext | None], Awaitable[UUID]]
@@ -98,6 +98,8 @@ class IntegrationsStore(Protocol):
 
     async def live_grant_count(self, user_id: UUID, now: datetime) -> int: ...
 
+    async def live_client_grants(self, client_pk: UUID, *, lock: bool = False) -> list[McpGrant]: ...
+
     async def add_grant(self, grant: McpGrant) -> None: ...
 
     async def revoke_grant(self, grant_id: UUID, reason: str, now: datetime) -> bool: ...
@@ -146,6 +148,8 @@ class IntegrationsStore(Protocol):
     ) -> int: ...
 
     async def reserve_usage(self, reservation: UsageReservation) -> None: ...
+
+    async def usage(self, reference_type: str, reference_id: UUID) -> IntegrationUsage | None: ...
 
     async def settle_usage(
         self, reference_type: str, reference_id: UUID, *, charged: int | None, released: bool

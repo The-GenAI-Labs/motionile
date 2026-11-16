@@ -3,7 +3,8 @@ from motionile.core.security.jwt import AccessTokens
 from motionile.modules.audit import record
 from motionile.modules.integrations.admin_service import IntegrationsAdminService
 from motionile.modules.integrations.cache import PrincipalCache
-from motionile.modules.integrations.client_metadata import SafeDocumentFetcher
+from motionile.modules.integrations.client_assertions import ClientAssertions, ClientKeys
+from motionile.modules.integrations.client_metadata import JWKS_ACCEPT, SafeDocumentFetcher
 from motionile.modules.integrations.deps import IntegrationsDeps
 from motionile.modules.integrations.domain import IntegrationsConfig
 from motionile.modules.integrations.oauth_server import AuthorizationServer
@@ -41,6 +42,12 @@ def build_deps(resources: Resources) -> IntegrationsDeps:
         fetcher=SafeDocumentFetcher(resources.http_client),
         audit=record,
         cache=PrincipalCache(resources.redis_store, config.deny_ttl),
+        assertions=ClientAssertions(
+            ClientKeys(SafeDocumentFetcher(resources.http_client, accept=JWKS_ACCEPT), resources.redis_store),
+            resources.redis_store,
+            resources.clock,
+            config.token_endpoint,
+        ),
     )
 
 

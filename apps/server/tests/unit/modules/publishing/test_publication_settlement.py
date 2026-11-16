@@ -1,4 +1,5 @@
-from datetime import timedelta
+from collections.abc import Mapping
+from datetime import datetime, timedelta
 from uuid import UUID
 
 import pytest
@@ -135,3 +136,42 @@ async def test_hooks_run_in_registration_order_and_names_are_unique() -> None:
 
 def test_integrations_settles_publication_usage_through_the_shared_registry() -> None:
     assert HOOK_NAME in publication_settlement_hooks.names()
+
+
+class TargetSpendRecorder:
+    def __init__(self, rig: PublicationRig) -> None:
+        self.requeued_calls: list[tuple[UUID, UUID, int]] = []
+        self.settled_calls: list[dict[UUID, int]] = []
+        rig.settlement.register_targets("recorder", self)
+
+    async def requeued(
+        self, session: AsyncSession, publication_id: UUID, target_id: UUID, *, amount: int, at: datetime
+    ) -> None:
+        del session, at
+        self.requeued_calls.append((publication_id, target_id, amount))
+
+    async def settled(self, session: AsyncSession, publication_id: UUID, charges: Mapping[UUID, int]) -> None:
+        del session, publication_id
+        self.settled_calls.append(dict(charges))
+
+
+async def test_a_retried_target_is_announced_with_its_new_reservation_and_settled_per_target() -> None:
+    rig, view = await started((Platform.YOUTUBE, Platform.DEVTO), prices={Platform.YOUTUBE: 3, Platform.DEVTO: 2})
+    recorder = TargetSpendRecorder(rig)
+    rig.script.fail_next(Stage.PUBLISH, ProviderCallError("bad", status_code=400))
+    await rig.pump()
+    failed = next(target.id for target in view.targets if rig.target(target.id).status == "failed")
+    published = next(target.id for target in view.targets if target.id != failed)
+    price = 3 if rig.target(failed).platform == Platform.YOUTUBE.value else 2
+
+    await rig.flow.retry_target(USER, view.id, failed)
+    await rig.pump()
+
+    assert recorder.requeued_calls == [(view.id, failed, price)]
+    assert recorder.settled_calls[0] == {failed: 0, published: 5 - price}
+    assert recorder.settled_calls[-1] == {failed: price, published: 5 - price}
+    assert rig.publication(view.id).status == "completed"
+
+
+def test_integrations_counts_retried_targets_through_the_shared_registry() -> None:
+    assert HOOK_NAME in publication_settlement_hooks.target_names()

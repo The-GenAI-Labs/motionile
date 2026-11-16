@@ -14,7 +14,7 @@ LAST_USED_THROTTLE: Final = timedelta(minutes=1)
 REFRESH_GRACE: Final = timedelta(seconds=10)
 SPEND_WINDOW: Final = timedelta(hours=24)
 MAX_API_KEY_LIFETIME: Final = timedelta(days=366)
-REFERENCE_TYPES: Final = frozenset({"job", "publication"})
+REFERENCE_TYPES: Final = frozenset({"job", "publication", "publication_target"})
 
 
 class UsageStatus(StrEnum):
@@ -31,6 +31,7 @@ class RevokeReason(StrEnum):
     CLIENT_BLOCKED = "client_blocked"
     USER_SUSPENDED = "user_suspended"
     USER_DELETED = "user_deleted"
+    SCOPE_CEILING = "scope_ceiling"
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,10 @@ class IntegrationsConfig:
             verified_client_ids=frozenset(settings.mcp.verified_client_ids),
             require_resource_on_refresh=settings.oauth_server.require_resource_on_refresh,
         )
+
+    @property
+    def token_endpoint(self) -> str:
+        return f"{self.issuer}/v1/oauth/token"
 
     @property
     def deny_ttl(self) -> timedelta:

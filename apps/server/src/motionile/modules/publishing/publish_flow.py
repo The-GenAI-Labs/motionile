@@ -346,6 +346,7 @@ class PublishFlow:
         )
         if updated is None:
             raise TargetNotRetryableError
+        await self._deps.settlement.requeued(session, publication.id, updated.id, amount=split.total, at=now)
         moved = publication
         if PublicationStatus(publication.status) is not PublicationStatus.PUBLISHING:
             moved = (

@@ -106,6 +106,11 @@ class ScopeNotRequestedError(ValidationAppError):
     title = "Scope was not requested by the client"
 
 
+class ScopeNotAllowedError(ValidationAppError):
+    default_code = "scope_not_allowed"
+    title = "Scope is not allowed for this client"
+
+
 class DailyCreditLimitTooHighError(ValidationAppError):
     default_code = "daily_credit_limit_too_high"
     title = "Daily credit limit is above the allowed maximum"

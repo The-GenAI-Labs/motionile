@@ -30,7 +30,11 @@ GRANT_REVOKE_REASONS = (
     "client_blocked",
     "user_suspended",
     "user_deleted",
+    "scope_ceiling",
 )
+TOKEN_ENDPOINT_AUTH_METHODS = ("none", "client_secret_post", "client_secret_basic", "private_key_jwt")
+SECRET_AUTH_METHODS = ("client_secret_post", "client_secret_basic")
+USAGE_REFERENCE_TYPES = ("job", "publication", "publication_target")
 
 
 def sql_list(values: tuple[str, ...]) -> str:
@@ -91,14 +95,30 @@ class McpClient(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             name="grant_types_valid",
         ),
         CheckConstraint(
-            "token_endpoint_auth_method IN ('none', 'client_secret_post', 'client_secret_basic')",
+            f"token_endpoint_auth_method IN ({sql_list(TOKEN_ENDPOINT_AUTH_METHODS)})",
             name="token_endpoint_auth_method",
         ),
         CheckConstraint(
             "client_secret_hash IS NULL OR octet_length(client_secret_hash) = 32", name="client_secret_hash_length"
         ),
         CheckConstraint(
-            "(token_endpoint_auth_method = 'none') = (client_secret_hash IS NULL)", name="secret_matches_type"
+            f"(token_endpoint_auth_method IN ({sql_list(SECRET_AUTH_METHODS)})) = (client_secret_hash IS NOT NULL)",
+            name="secret_matches_type",
+        ),
+        CheckConstraint(
+            "(token_endpoint_auth_method = 'private_key_jwt') = (jwks_uri IS NOT NULL)", name="jwks_matches_type"
+        ),
+        CheckConstraint(
+            "token_endpoint_auth_method <> 'private_key_jwt' OR registration_type = 'metadata_document'",
+            name="private_key_jwt_document_only",
+        ),
+        CheckConstraint(
+            r"jwks_uri IS NULL OR (char_length(jwks_uri) BETWEEN 1 AND 2048 AND jwks_uri ~ '^https://[^#\s]+$')",
+            name="jwks_uri_format",
+        ),
+        CheckConstraint(
+            f"allowed_scopes IS NULL OR (cardinality(allowed_scopes) >= 1 AND allowed_scopes <@ {SCOPES_ARRAY})",
+            name="allowed_scopes_valid",
         ),
         CheckConstraint(
             "(software_id IS NULL OR char_length(software_id) BETWEEN 1 AND 255) "
@@ -135,6 +155,8 @@ class McpClient(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     token_endpoint_auth_method: Mapped[str] = mapped_column(server_default="none")
     client_secret_hash: Mapped[bytes | None]
+    jwks_uri: Mapped[str | None]
+    allowed_scopes: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     software_id: Mapped[str | None]
     software_version: Mapped[str | None]
     metadata_: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB, server_default=text("'{}'::jsonb"))
@@ -214,7 +236,7 @@ class IntegrationUsage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UniqueConstraint("reference_type", "reference_id", name="uq_integration_usage_reference_type_reference_id"),
         CheckConstraint("num_nonnulls(mcp_grant_id, api_key_id) = 1", name="principal"),
         CheckConstraint("tool ~ '^[a-z][a-z0-9_]{0,63}$'", name="tool_format"),
-        CheckConstraint("reference_type IN ('job', 'publication')", name="reference_type"),
+        CheckConstraint(f"reference_type IN ({sql_list(USAGE_REFERENCE_TYPES)})", name="reference_type"),
         CheckConstraint("status IN ('reserved', 'committed', 'released')", name="status"),
         CheckConstraint("credits >= 0 AND (charged IS NULL OR charged BETWEEN 0 AND credits)", name="credits_range"),
         CheckConstraint("(status = 'committed') = (charged IS NOT NULL)", name="charged_consistent"),

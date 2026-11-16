@@ -14,12 +14,14 @@ from motionile.core.http.safe_client import OutboundRequestBlockedError, Respons
 from motionile.modules.integrations.exceptions import ClientDocumentError
 from motionile.modules.integrations.redirects import InvalidRedirectUriError, validate_redirect_uris
 
-type AuthMethod = Literal["none", "client_secret_post", "client_secret_basic"]
+type AuthMethod = Literal["none", "client_secret_post", "client_secret_basic", "private_key_jwt"]
 type RegistrationType = Literal["dynamic", "metadata_document", "manual"]
 
 PUBLIC_CLIENT: Final[AuthMethod] = "none"
 BASIC_CLIENT: Final[AuthMethod] = "client_secret_basic"
-AUTH_METHODS: Final[tuple[AuthMethod, ...]] = (PUBLIC_CLIENT, "client_secret_post", BASIC_CLIENT)
+PRIVATE_KEY_JWT: Final[AuthMethod] = "private_key_jwt"
+REGISTRATION_AUTH_METHODS: Final[tuple[AuthMethod, ...]] = (PUBLIC_CLIENT, "client_secret_post", BASIC_CLIENT)
+AUTH_METHODS: Final[tuple[AuthMethod, ...]] = (*REGISTRATION_AUTH_METHODS, PRIVATE_KEY_JWT)
 SUPPORTED_GRANT_TYPES: Final = ("authorization_code", "refresh_token")
 MAX_CLIENT_ID_LENGTH: Final = 2048
 MAX_NAME_LENGTH: Final = 200
@@ -33,6 +35,8 @@ MAX_CACHE: Final = timedelta(hours=24)
 MAX_AGE_PATTERN: Final = re.compile(r"(?:^|,)\s*max-age\s*=\s*\"?(\d{1,10})\"?\s*(?:,|$)", re.IGNORECASE)
 DOCUMENT_URL_PATTERN: Final = re.compile(r"^https://[^/\s]+/[^#\s]+$")
 APPLICATION_TYPES: Final = frozenset({"web", "native"})
+JSON_ACCEPT: Final = "application/json"
+JWKS_ACCEPT: Final = "application/jwk-set+json, application/json"
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +49,7 @@ class ClientDescription:
     logo_uri: str | None = None
     software_id: str | None = None
     software_version: str | None = None
+    jwks_uri: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict[str, Any])
 
 
@@ -149,7 +154,7 @@ def application_type_of(payload: Mapping[str, object]) -> str | None:
 
 def registration_auth_method(payload: Mapping[str, object]) -> AuthMethod:
     value = payload.get("token_endpoint_auth_method", BASIC_CLIENT)
-    if value not in AUTH_METHODS:
+    if value not in REGISTRATION_AUTH_METHODS:
         raise RegistrationMetadataError(
             "invalid_client_metadata",
             "token_endpoint_auth_method must be none, client_secret_post or client_secret_basic",
@@ -180,11 +185,29 @@ def describe_registration(payload: object) -> ClientDescription:
 def document_auth_method(body: Mapping[str, object]) -> AuthMethod:
     method = body.get("token_endpoint_auth_method")
     supported = string_list(body, "token_endpoint_auth_methods_supported") or []
+    if method == PRIVATE_KEY_JWT and body.get("jwks_uri") is not None:
+        return PRIVATE_KEY_JWT
     if method in (None, PUBLIC_CLIENT) or PUBLIC_CLIENT in supported:
         return PUBLIC_CLIENT
+    if method == PRIVATE_KEY_JWT:
+        raise RegistrationMetadataError(
+            "invalid_client_metadata", "private_key_jwt clients must publish their keys at an https jwks_uri"
+        )
     raise RegistrationMetadataError(
-        "invalid_client_metadata", "metadata document clients must allow token_endpoint_auth_method none"
+        "invalid_client_metadata",
+        "metadata document clients must use token_endpoint_auth_method none or private_key_jwt",
     )
+
+
+def document_jwks_uri(body: Mapping[str, object], method: AuthMethod) -> str | None:
+    if method != PRIVATE_KEY_JWT:
+        return None
+    uri = optional_https_uri(body, "jwks_uri")
+    if uri is None:
+        raise RegistrationMetadataError(
+            "invalid_client_metadata", "private_key_jwt clients must publish their keys at an https jwks_uri"
+        )
+    return uri
 
 
 def describe_document(client_id: str, body: bytes) -> ClientDescription:
@@ -201,10 +224,12 @@ def describe_document(client_id: str, body: bytes) -> ClientDescription:
         name = optional_text(document, "client_name", MAX_NAME_LENGTH)
         if name is None:
             raise RegistrationMetadataError("invalid_client_metadata", "client_name is required")
+        method = document_auth_method(document)
         return ClientDescription(
             name=name,
             redirect_uris=redirect_uris_of(document),
-            token_endpoint_auth_method=document_auth_method(document),
+            token_endpoint_auth_method=method,
+            jwks_uri=document_jwks_uri(document, method),
             grant_types=grant_types_of(document),
             client_uri=lenient_uri(document, "client_uri"),
             logo_uri=lenient_uri(document, "logo_uri"),
@@ -239,6 +264,8 @@ def document_summary(document: Mapping[str, object]) -> dict[str, object]:
         "response_types",
         "token_endpoint_auth_method",
         "token_endpoint_auth_methods_supported",
+        "token_endpoint_auth_signing_alg",
+        "jwks_uri",
         "application_type",
         "software_id",
         "software_version",
@@ -247,16 +274,21 @@ def document_summary(document: Mapping[str, object]) -> dict[str, object]:
 
 
 class SafeDocumentFetcher:
-    def __init__(self, client: SafeHttpClient, *, timeout_seconds: float = FETCH_TIMEOUT_SECONDS) -> None:
+    def __init__(
+        self,
+        client: SafeHttpClient,
+        *,
+        timeout_seconds: float = FETCH_TIMEOUT_SECONDS,
+        accept: str = JSON_ACCEPT,
+    ) -> None:
         self._client = client
         self._timeout_seconds = timeout_seconds
+        self._accept = accept
 
     async def fetch(self, url: str) -> FetchedDocument:
         try:
             async with asyncio.timeout(self._timeout_seconds):
-                response = await self._client.get(
-                    url, headers={"Accept": "application/json"}, max_bytes=MAX_DOCUMENT_BYTES
-                )
+                response = await self._client.get(url, headers={"Accept": self._accept}, max_bytes=MAX_DOCUMENT_BYTES)
         except (OutboundRequestBlockedError, ResponseTooLargeError, TimeoutError, OSError, httpx.HTTPError) as error:
             raise ClientDocumentError("the client metadata document could not be fetched") from error
         if response.status_code != HTTPStatus.OK:

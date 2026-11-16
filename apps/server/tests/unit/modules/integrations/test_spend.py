@@ -7,6 +7,7 @@ from tests.unit.modules.integrations.support import USER, Harness, build_harness
 
 from motionile.modules.integrations.domain import IntegrationPrincipal
 from motionile.modules.integrations.exceptions import DailyLimitExceededError, InvalidTokenError
+from motionile.modules.integrations.hooks import PublicationTargetUsage
 from motionile.modules.integrations.schemas import ApiKeyCreateRequest
 
 JOB_A = UUID(int=101)
@@ -138,3 +139,81 @@ async def test_reservations_are_validated(harness: Harness, tool: str, reference
             await harness.service.reserve_spend(
                 session, principal, tool=tool, reference_type=reference_type, reference_id=JOB_A, credits=amount
             )
+
+
+PUBLICATION = UUID(int=201)
+TARGET = UUID(int=202)
+
+
+async def publish_reservation(harness: Harness, principal: IntegrationPrincipal, amount: int) -> None:
+    async with AsyncSession() as session:
+        await harness.service.reserve_spend(
+            session, principal, tool="publish", reference_type="publication", reference_id=PUBLICATION, credits=amount
+        )
+
+
+def target_usage(harness: Harness) -> PublicationTargetUsage:
+    return PublicationTargetUsage(harness.world.store)
+
+
+async def retry(harness: Harness, amount: int) -> None:
+    async with AsyncSession() as session:
+        await target_usage(harness).requeued(session, PUBLICATION, TARGET, amount=amount, at=harness.clock.now())
+
+
+async def settle_targets(harness: Harness, charges: dict[UUID, int]) -> None:
+    async with AsyncSession() as session:
+        await target_usage(harness).settled(session, PUBLICATION, charges)
+
+
+async def test_a_retry_after_the_first_settlement_counts_against_the_limit_again(harness: Harness) -> None:
+    principal = await grant_principal(harness)
+    await publish_reservation(harness, principal, 50)
+    async with AsyncSession() as session:
+        await harness.service.settle_spend(
+            session, reference_type="publication", reference_id=PUBLICATION, charged=20, released=False
+        )
+    assert await harness.service.remaining_daily_credits(principal) == 280
+
+    await retry(harness, 30)
+
+    assert await harness.service.remaining_daily_credits(principal) == 250
+    row = harness.world.usage[("publication_target", TARGET)]
+    assert (row.status, row.credits, row.mcp_grant_id, row.tool) == ("reserved", 30, principal.grant_id, "publish")
+    await settle_targets(harness, {TARGET: 30})
+    assert harness.world.usage[("publication_target", TARGET)].status == "committed"
+    assert await harness.service.remaining_daily_credits(principal) == 250
+
+
+async def test_a_retry_that_fails_again_releases_its_count(harness: Harness) -> None:
+    principal = await grant_principal(harness)
+    await publish_reservation(harness, principal, 50)
+    async with AsyncSession() as session:
+        await harness.service.settle_spend(
+            session, reference_type="publication", reference_id=PUBLICATION, charged=0, released=True
+        )
+    await retry(harness, 30)
+    await settle_targets(harness, {TARGET: 0})
+
+    assert harness.world.usage[("publication_target", TARGET)].status == "released"
+    assert await harness.service.remaining_daily_credits(principal) == 300
+    await retry(harness, 30)
+    assert await harness.service.remaining_daily_credits(principal) == 270
+
+
+async def test_a_retry_before_the_first_settlement_is_covered_by_the_publication_reservation(
+    harness: Harness,
+) -> None:
+    principal = await grant_principal(harness)
+    await publish_reservation(harness, principal, 50)
+
+    await retry(harness, 30)
+
+    assert ("publication_target", TARGET) not in harness.world.usage
+    assert await harness.service.remaining_daily_credits(principal) == 250
+
+
+async def test_a_retry_of_a_publication_made_in_the_web_app_counts_nowhere(harness: Harness) -> None:
+    await retry(harness, 30)
+
+    assert harness.world.usage == {}

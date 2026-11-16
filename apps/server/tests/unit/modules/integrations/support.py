@@ -15,6 +15,7 @@ from motionile.core.security.tokens import token_hash
 from motionile.modules.audit import AuditContext
 from motionile.modules.integrations.admin_service import IntegrationsAdminService
 from motionile.modules.integrations.cache import PrincipalCache
+from motionile.modules.integrations.client_assertions import ClientAssertions, ClientKeys
 from motionile.modules.integrations.deps import IntegrationsDeps
 from motionile.modules.integrations.domain import IntegrationsConfig
 from motionile.modules.integrations.models import McpClient
@@ -71,6 +72,7 @@ class Harness:
     clock: FrozenClock
     redis: RedisStore
     fetcher: ScriptedFetcher
+    jwks: ScriptedFetcher
     limits: StaticLimits
     deps: IntegrationsDeps
     server: AuthorizationServer
@@ -198,6 +200,7 @@ def build_harness() -> Harness:
     clock = FrozenClock(NOW)
     redis = RedisStore(FakeRedis(), RedisKeyBuilder("test"))
     fetcher = ScriptedFetcher()
+    jwks = ScriptedFetcher()
     limits = StaticLimits()
     settings = config()
     tokens = McpAccessTokens(
@@ -219,12 +222,14 @@ def build_harness() -> Harness:
         fetcher=fetcher,
         audit=world.record,
         cache=PrincipalCache(redis, settings.deny_ttl),
+        assertions=ClientAssertions(ClientKeys(jwks, redis), redis, clock, settings.token_endpoint),
     )
     return Harness(
         world=world,
         clock=clock,
         redis=redis,
         fetcher=fetcher,
+        jwks=jwks,
         limits=limits,
         deps=deps,
         server=AuthorizationServer(deps),

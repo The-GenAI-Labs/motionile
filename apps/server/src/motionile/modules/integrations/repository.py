@@ -129,6 +129,14 @@ class SqlIntegrationsRepository:
         )
         return int(count or 0)
 
+    async def live_client_grants(self, client_pk: UUID, *, lock: bool = False) -> list[McpGrant]:
+        statement = (
+            select(McpGrant)
+            .where(McpGrant.client_id == client_pk, McpGrant.revoked_at.is_(None))
+            .order_by(McpGrant.created_at, McpGrant.id)
+        )
+        return list(await self.session.scalars(locked(statement, lock)))
+
     async def add_grant(self, grant: McpGrant) -> None:
         self.session.add(grant)
         await self.session.flush()
@@ -323,6 +331,13 @@ class SqlIntegrationsRepository:
                     "updated_at": statement.excluded.updated_at,
                 },
                 where=IntegrationUsage.status != UsageStatus.COMMITTED.value,
+            )
+        )
+
+    async def usage(self, reference_type: str, reference_id: UUID) -> IntegrationUsage | None:
+        return await self.session.scalar(
+            select(IntegrationUsage).where(
+                IntegrationUsage.reference_type == reference_type, IntegrationUsage.reference_id == reference_id
             )
         )
 

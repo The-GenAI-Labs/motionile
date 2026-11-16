@@ -1,9 +1,12 @@
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from motionile.core.db import after_commit
 from motionile.core.ids import new_id
 from motionile.core.pagination import Cursor
+from motionile.core.security.reauthentication import RecentAuthentications
 from motionile.core.security.tokens import random_token, token_hash
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent
 from motionile.modules.integrations.client_metadata import (
@@ -18,16 +21,19 @@ from motionile.modules.integrations.exceptions import (
     ClientStateConflictError,
     RedirectUriInvalidError,
 )
-from motionile.modules.integrations.models import McpClient
+from motionile.modules.integrations.models import McpClient, McpGrant
 from motionile.modules.integrations.ports import ClientFilter, IntegrationsStore
-from motionile.modules.integrations.revocation import revoke_client
+from motionile.modules.integrations.revocation import revoke_client, revoke_grant
 from motionile.modules.integrations.schemas import (
     AdminClientQuery,
     AdminClientView,
     ClientBlockRequest,
+    ClientScopesRequest,
+    ClientScopesView,
     ManualClientCreatedView,
     ManualClientCreateRequest,
 )
+from motionile.modules.integrations.scopes import canonical_scopes, ceiling_of
 from motionile.modules.integrations.service import Page
 from motionile.modules.integrations.views import admin_client_view
 
@@ -86,6 +92,82 @@ class IntegrationsAdminService:
     async def view(self, store: IntegrationsStore, client: McpClient) -> AdminClientView:
         counts = await store.live_grant_counts([client.id])
         return admin_client_view(client, counts.get(client.id, 0))
+
+    async def client(self, client_pk: UUID) -> AdminClientView:
+        async with self.deps.transaction() as session:
+            store = self.store(session)
+            client = await store.client(client_pk)
+            if client is None:
+                raise ClientNotFoundError
+            return await self.view(store, client)
+
+    async def set_allowed_scopes(
+        self,
+        actor_id: UUID,
+        client_pk: UUID,
+        body: ClientScopesRequest,
+        context: AuditContext | None = None,
+        *,
+        family_id: UUID | None,
+    ) -> ClientScopesView:
+        await RecentAuthentications(self.deps.redis, self.deps.clock).require_family(family_id)
+        wanted = list(canonical_scopes(body.allowed_scopes)) if body.allowed_scopes is not None else None
+        now = self.deps.clock.now()
+        async with self.deps.transaction() as session:
+            store = self.store(session)
+            client = await self.locked_client(store, client_pk)
+            previous = list(client.allowed_scopes) if client.allowed_scopes is not None else None
+            if previous == wanted:
+                raise ClientStateConflictError
+            client.allowed_scopes = wanted
+            client.updated_at = now
+            narrowed, revoked = await self.cap_grants(session, store, client, now)
+            await self.audit(
+                session,
+                "integrations.client.scopes_changed",
+                actor_id=actor_id,
+                client_pk=client.id,
+                context=context,
+                metadata={
+                    "previousScopes": previous,
+                    "allowedScopes": wanted,
+                    "reason": body.reason,
+                    "narrowedGrants": len(narrowed),
+                    "revokedGrants": len(revoked),
+                },
+            )
+            view = await self.view(store, client)
+        return ClientScopesView(client=view, narrowed_grants=len(narrowed), revoked_grants=len(revoked))
+
+    async def cap_grants(
+        self, session: AsyncSession, store: IntegrationsStore, client: McpClient, now: datetime
+    ) -> tuple[list[UUID], list[UUID]]:
+        ceiling = ceiling_of(client.allowed_scopes)
+        narrowed: list[UUID] = []
+        revoked: list[UUID] = []
+        for grant in await store.live_client_grants(client.id, lock=True):
+            kept = [scope for scope in grant.scopes if scope in ceiling]
+            if kept == list(grant.scopes):
+                continue
+            if kept:
+                await self.narrow(grant, kept, now)
+                narrowed.append(grant.id)
+            else:
+                await revoke_grant(self.deps.cache, store, grant.id, RevokeReason.SCOPE_CEILING.value, now)
+                revoked.append(grant.id)
+        cache = self.deps.cache
+
+        async def forget_after_commit() -> None:
+            for grant_id in narrowed:
+                await cache.forget_grant(grant_id)
+
+        after_commit(session, forget_after_commit)
+        return narrowed, revoked
+
+    async def narrow(self, grant: McpGrant, kept: list[str], now: datetime) -> None:
+        grant.scopes = kept
+        grant.updated_at = now
+        await self.deps.cache.forget_grant(grant.id)
 
     async def block(
         self, actor_id: UUID, client_pk: UUID, body: ClientBlockRequest, context: AuditContext | None = None
@@ -169,6 +251,7 @@ class IntegrationsAdminService:
             client_uri=description.client_uri,
             logo_uri=description.logo_uri,
             metadata_={},
+            allowed_scopes=list(canonical_scopes(body.allowed_scopes)) if body.allowed_scopes is not None else None,
             is_verified=body.verified,
             created_by=actor_id,
             created_at=now,

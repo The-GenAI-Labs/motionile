@@ -129,6 +129,8 @@ async def authorize(  # noqa: PLR0913
             "scope": "Optional narrower scope on refresh",
             "client_id": "The client ID for public clients and client_secret_post",
             "client_secret": "The client secret for client_secret_post",
+            "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer for private_key_jwt",
+            "client_assertion": "The signed client assertion (RFC 7523) for private_key_jwt",
         },
     ),
 )
@@ -152,6 +154,8 @@ async def exchange_token(request: Request, response: Response, server: Authoriza
             "token_type_hint": "access_token or refresh_token",
             "client_id": "The client ID for public clients and client_secret_post",
             "client_secret": "The client secret for client_secret_post",
+            "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer for private_key_jwt",
+            "client_assertion": "The signed client assertion (RFC 7523) for private_key_jwt",
         },
     ),
 )

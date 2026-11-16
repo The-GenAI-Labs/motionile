@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
@@ -9,8 +11,9 @@ from motionile.core.resources import Resources, build_resources
 from motionile.modules.auth import SessionsRevokedEverywhere
 from motionile.modules.generation import job_settlement_hooks
 from motionile.modules.integrations.cache import PrincipalCache
-from motionile.modules.integrations.domain import IntegrationsConfig, RevokeReason
+from motionile.modules.integrations.domain import IntegrationsConfig, RevokeReason, UsageStatus
 from motionile.modules.integrations.models import ApiKey, McpClient, McpGrant
+from motionile.modules.integrations.ports import StoreFactory, UsageReservation
 from motionile.modules.integrations.repository import SqlIntegrationsRepository
 from motionile.modules.integrations.revocation import revoke_user
 from motionile.modules.publishing import publication_settlement_hooks
@@ -22,6 +25,7 @@ SUSPENSION_SUBSCRIPTION_NAME: Final = "integrations.revoke_for_suspended_user"
 SESSIONS_SUBSCRIPTION_NAME: Final = "integrations.revoke_after_sessions_revoked"
 JOB_REFERENCE: Final = "job"
 PUBLICATION_REFERENCE: Final = "publication"
+TARGET_REFERENCE: Final = "publication_target"
 
 
 def stamp(value: Any) -> str | None:
@@ -87,6 +91,37 @@ async def settle_publication_usage(
     )
 
 
+class PublicationTargetUsage:
+    def __init__(self, store_factory: StoreFactory = SqlIntegrationsRepository) -> None:
+        self.store_factory = store_factory
+
+    async def requeued(
+        self, session: AsyncSession, publication_id: UUID, target_id: UUID, *, amount: int, at: datetime
+    ) -> None:
+        store = self.store_factory(session)
+        parent = await store.usage(PUBLICATION_REFERENCE, publication_id)
+        if parent is None or parent.status == UsageStatus.RESERVED.value or amount <= 0:
+            return
+        await store.reserve_usage(
+            UsageReservation(
+                user_id=parent.user_id,
+                grant_id=parent.mcp_grant_id,
+                api_key_id=parent.api_key_id,
+                tool=parent.tool,
+                reference_type=TARGET_REFERENCE,
+                reference_id=target_id,
+                credits=amount,
+                now=at,
+            )
+        )
+
+    async def settled(self, session: AsyncSession, publication_id: UUID, charges: Mapping[UUID, int]) -> None:
+        del publication_id
+        store = self.store_factory(session)
+        for target_id, charged in charges.items():
+            await store.settle_usage(TARGET_REFERENCE, target_id, charged=charged, released=charged == 0)
+
+
 async def revoke_for_deleted_user(event: UserDeletionRequested) -> None:
     resources = build_resources(get_settings(), application_name="motionile-integrations-deletion")
     try:
@@ -123,6 +158,7 @@ def register_hooks() -> None:
     export_registry.register(HOOK_NAME, export_user_integrations)
     job_settlement_hooks.register(HOOK_NAME, settle_job_usage)
     publication_settlement_hooks.register(HOOK_NAME, settle_publication_usage)
+    publication_settlement_hooks.register_targets(HOOK_NAME, PublicationTargetUsage())
     event_bus.subscribe(
         UserDeletionRequested, revoke_for_deleted_user, name=DELETION_SUBSCRIPTION_NAME, run_as_task=True
     )

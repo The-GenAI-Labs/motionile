@@ -261,21 +261,22 @@ class OwnedListenHandler:
         except ListenLimitReachedError:
             raise MCPError(INVALID_REQUEST, LISTEN_LIMIT_MESSAGE) from None
         try:
-            return await self._held(ctx, filtered, lease)
+            async with self._renewing(lease):
+                return await self._inner(ctx, filtered)
         finally:
             await lease.release()
 
-    async def _held(
-        self, ctx: ServerRequestContext[Any, Any], params: SubscriptionsListenRequestParams, lease: ListenLease
-    ) -> SubscriptionsListenResult:
+    @asynccontextmanager
+    async def _renewing(self, lease: ListenLease) -> AsyncGenerator[None]:
         try:
             async with anyio.create_task_group() as group:
                 group.start_soon(self._keep, lease)
-                result = await self._inner(ctx, params)
-                group.cancel_scope.cancel()
+                try:
+                    yield
+                finally:
+                    group.cancel_scope.cancel()
         except BaseExceptionGroup as failure:
             raise single_error(failure) from None
-        return result
 
     @staticmethod
     async def _keep(lease: ListenLease) -> None:

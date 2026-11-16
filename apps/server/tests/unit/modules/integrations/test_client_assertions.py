@@ -93,6 +93,10 @@ def assertion(
     return jwt.encode(claims(harness, **overrides), key or PRIVATE[algorithm], algorithm=algorithm, headers=headers)
 
 
+def signed(values: dict[str, object]) -> str:
+    return jwt.encode(values, PRIVATE["ES256"], algorithm="ES256", headers={"kid": "ec"})
+
+
 def credentials(token: str, client_id: str | None = CLIENT_ID) -> ClientCredentials:
     return ClientCredentials(client_id=client_id, client_secret=None, method="jwt", assertion=token)
 
@@ -166,7 +170,7 @@ async def test_assertions_with_bad_claims_are_refused(harness: Harness, override
     }
 
     with pytest.raises(InvalidClientError):
-        await harness.server.authenticate_client(credentials(assertion(harness, **shifted)))
+        await harness.server.authenticate_client(credentials(signed(claims(harness, **shifted))))
 
 
 async def test_a_forged_assertion_signed_by_another_key_is_refused(harness: Harness) -> None:

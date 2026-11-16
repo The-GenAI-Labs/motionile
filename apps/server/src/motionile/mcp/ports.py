@@ -79,6 +79,23 @@ class MetricsSink(Protocol):
     def tool_call(self, tool: str, outcome: str) -> None: ...
 
 
+class ListenLimitReachedError(Exception):
+    pass
+
+
+class ListenLease(Protocol):
+    @property
+    def renew_every_seconds(self) -> float: ...
+
+    async def renew(self) -> None: ...
+
+    async def release(self) -> None: ...
+
+
+class ListenSlots(Protocol):
+    async def acquire(self, user_id: UUID) -> ListenLease: ...
+
+
 class KeyValue(Protocol):
     async def put(self, key: str, value: bytes, ttl: timedelta) -> None: ...
 
@@ -159,6 +176,8 @@ class VideosPort(Protocol):
     async def revoke_share(self, user_id: UUID, video_id: UUID) -> int: ...
 
     async def owns(self, user_id: UUID, video_id: UUID) -> bool: ...
+
+    async def video_of_render(self, render_id: UUID) -> UUID | None: ...
 
 
 class CreationPort(Protocol):

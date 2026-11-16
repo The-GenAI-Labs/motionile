@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
@@ -9,6 +11,7 @@ from tests.unit.modules.generation.support import Harness, storyboard_content, v
 from motionile.core.ids import new_id
 from motionile.engine.ai.guardrails import PolicyCode
 from motionile.engine.ai.job_options import JobOptions, JobStatus
+from motionile.engine.ai.ports import LoadedSkill, SkillLayer, SkillSummary
 from motionile.engine.ai.scenes.models import SceneModule
 from motionile.engine.ai.scenes.versions import SubmittedSceneModule
 from motionile.engine.ai.storyboard import Storyboard
@@ -22,12 +25,14 @@ from motionile.modules.generation import (
     InputRefusedError,
     JobNotRevisableError,
     MaxCreditsExceededError,
+    PinnedSkillsUnfitError,
     ReviseQuoteRequest,
     SceneValidationRequest,
     StoryboardValidationRequest,
     SubmissionInvalidError,
 )
 from motionile.modules.generation.schemas import JobOptionsRequest, ReviseRequest
+from motionile.modules.generation.service import GenerationService
 from motionile.modules.generation.submissions import preflight_scope
 
 FUNDS = 500
@@ -473,3 +478,138 @@ async def test_the_authoring_guide_is_available_from_the_service(harness: Harnes
 
     assert guide.runtime_version == "runtime@1"
     assert guide.storyboard_schema["$id"] == "motionile://schemas/storyboard@2"
+
+
+WEB_SEARCH_CREDITS = 5
+
+
+async def test_web_search_reserves_its_credits_and_charges_them_only_when_a_search_ran(harness: Harness) -> None:
+    await harness.fund(FUNDS)
+    unsearched = await submit(harness, render_request(web_search="on"))
+    searched = await submit(harness, render_request(web_search="on"))
+    harness.context.searched.add(searched)
+
+    for job_id in (unsearched, searched):
+        assert harness.world.jobs[job_id].credits_reserved == CUSTOM_ESTIMATE + WEB_SEARCH_CREDITS
+        assert JobOptions.model_validate(harness.world.jobs[job_id].options).web_search == "on"
+        harness.world.jobs[job_id].status = JobStatus.RENDERING.value
+
+    assert await harness.service.complete_job(harness.session, unsearched, 60_000) == CUSTOM_ESTIMATE
+    assert await harness.service.complete_job(harness.session, searched, 60_000) == (
+        CUSTOM_ESTIMATE + WEB_SEARCH_CREDITS
+    )
+
+
+async def test_a_custom_quote_prices_web_search(harness: Harness) -> None:
+    await harness.fund(FUNDS)
+
+    quoted = await harness.service.quote(
+        harness.session,
+        harness.user_id,
+        CustomQuoteRequest(
+            kind="custom", options=CustomQuoteOptions(duration_seconds=60, aspects=["16:9"], web_search="on")
+        ),
+    )
+
+    assert (quoted.credits, quoted.web_search, quoted.web_search_credits) == (
+        CUSTOM_ESTIMATE + WEB_SEARCH_CREDITS,
+        "on",
+        WEB_SEARCH_CREDITS,
+    )
+
+
+async def test_a_cited_submission_with_the_sources_card_stores_the_card_without_charging_it(harness: Harness) -> None:
+    await harness.fund(FUNDS)
+    source_id, chunk = harness.sources.add(harness.user_id), new_id()
+    harness.context.source_chunks[(harness.user_id, source_id)] = {chunk}
+    content = storyboard_content()
+    content["scenes"][0]["citations"] = [str(chunk)]
+    storyboard = Storyboard.model_validate(content)
+
+    job_id = await submit(harness, render_request(storyboard, source_ids=[source_id], show_sources_card=True))
+
+    (row,) = [row for row in harness.world.storyboards if row.job_id == job_id]
+    stored = Storyboard.model_validate(row.content)
+    assert stored.scenes[-1].id == "sources"
+    card = next(
+        scene for scene in harness.world.scenes if scene.storyboard_id == row.id and scene.scene_key == "sources"
+    )
+    assert (card.module, card.status) == (None, "pending")
+    assert harness.world.jobs[job_id].credits_reserved == CUSTOM_ESTIMATE
+    assert JobOptions.model_validate(harness.world.jobs[job_id].options).show_sources_card
+
+
+async def test_an_uncited_submission_never_gets_a_sources_card(harness: Harness) -> None:
+    await harness.fund(FUNDS)
+
+    job_id = await submit(harness, render_request(show_sources_card=True))
+
+    (row,) = [row for row in harness.world.storyboards if row.job_id == job_id]
+    assert all(scene["id"] != "sources" for scene in row.content["scenes"])
+
+
+async def test_a_users_own_style_skill_is_pinned_for_the_render(harness: Harness) -> None:
+    await harness.fund(FUNDS)
+    skill_id = harness.pins.add(harness.user_id, "my-ink", SkillLayer.STYLE)
+    storyboard = Storyboard.model_validate(storyboard_content(styleSkill="my-ink"))
+
+    job_id = await submit(harness, render_request(storyboard, style_skill_id=skill_id))
+
+    options = JobOptions.model_validate(harness.world.jobs[job_id].options)
+    assert (options.style, options.pinned_skill_ids) == ("my-ink", [skill_id])
+
+
+@pytest.mark.parametrize(("slug", "layer"), [("my-ink", SkillLayer.VISUAL), ("other-ink", SkillLayer.STYLE)])
+async def test_a_style_skill_id_must_name_the_storyboard_style(harness: Harness, slug: str, layer: SkillLayer) -> None:
+    await harness.fund(FUNDS)
+    skill_id = harness.pins.add(harness.user_id, slug, layer)
+    storyboard = Storyboard.model_validate(storyboard_content(styleSkill="my-ink"))
+
+    with pytest.raises(PinnedSkillsUnfitError):
+        await submit(harness, render_request(storyboard, style_skill_id=skill_id))
+
+    assert harness.world.jobs == {}
+
+
+class StyleLoader:
+    def __init__(self, *skills: LoadedSkill) -> None:
+        self.skills = skills
+
+    async def load(self, user_id: UUID, version_ids: Sequence[UUID]) -> list[LoadedSkill]:
+        del user_id
+        return [skill for skill in self.skills if skill.summary.version_id in version_ids]
+
+
+async def test_scenes_are_composed_with_the_users_own_style_tokens(harness: Harness) -> None:
+    skill_id = harness.pins.add(harness.user_id, "my-ink", SkillLayer.STYLE)
+    pin = harness.pins.skills[skill_id][1]
+    summary = SkillSummary(
+        slug="my-ink", name="My ink", description="Ink", layer=SkillLayer.STYLE, version_id=pin.version_id, is_user=True
+    )
+    loader = StyleLoader(LoadedSkill(summary=summary, body="ink", tokens={"--mo-accent": "#ff5a1f"}, token_count=10))
+    service = GenerationService(replace(harness.deps, user_styles=loader))
+    storyboard = Storyboard.model_validate(storyboard_content(styleSkill="my-ink"))
+
+    report = await service.validate_scenes(
+        harness.transaction,
+        harness.user_id,
+        SceneValidationRequest(storyboard=storyboard, scenes=modules_for(storyboard), style_skill_id=skill_id),
+    )
+
+    assert report.valid
+    assert "#ff5a1f" in harness.preflight.calls[0][1].html
+
+
+async def test_a_style_skill_of_another_user_is_reported_on_scene_validation(harness: Harness) -> None:
+    skill_id = harness.pins.add(harness.other_id, "my-ink", SkillLayer.STYLE)
+    storyboard = Storyboard.model_validate(storyboard_content(styleSkill="my-ink"))
+
+    report = await harness.service.validate_scenes(
+        harness.transaction,
+        harness.user_id,
+        SceneValidationRequest(storyboard=storyboard, scenes=modules_for(storyboard), style_skill_id=skill_id),
+    )
+
+    assert not report.valid
+    assert [error.path for error in report.errors] == ["styleSkillId"]
+    assert harness.preflight.calls == []

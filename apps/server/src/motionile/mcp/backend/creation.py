@@ -245,7 +245,11 @@ class CreationAdapter:
         report = await self._service.validate_storyboard(
             self._resources.database.transaction,
             user_id,
-            StoryboardValidationRequest(storyboard=request.storyboard, source_ids=list(request.source_ids)),
+            StoryboardValidationRequest(
+                storyboard=request.storyboard,
+                source_ids=list(request.source_ids),
+                style_skill_id=request.style_skill_id,
+            ),
         )
         return StoryboardReport(
             valid=report.valid,
@@ -261,7 +265,12 @@ class CreationAdapter:
         report = await self._service.validate_scenes(
             self._resources.database.transaction,
             user_id,
-            SceneValidationRequest(storyboard=request.storyboard, scenes=list(request.scenes), aspect=request.aspect),
+            SceneValidationRequest(
+                storyboard=request.storyboard,
+                scenes=list(request.scenes),
+                aspect=request.aspect,
+                style_skill_id=request.style_skill_id,
+            ),
         )
         return ScenesReport(
             valid=report.valid,

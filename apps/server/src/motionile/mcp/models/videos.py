@@ -125,6 +125,12 @@ class VideoMedia(ToolOutput):
     items: list[VideoMediaItem]
 
 
+class VideoRender(ToolOutput):
+    status: str = Field(description="queued, preparing, voicing, mixing, capturing, encoding, finalizing or final")
+    stage: str | None
+    progress: int = Field(description="0 to 100; subscribe to motionile://videos/{id} for updates while rendering")
+
+
 class VideoDetail(ToolOutput):
     id: str
     title: str
@@ -157,6 +163,7 @@ class VideoDetail(ToolOutput):
         default_factory=list[Claim], description="Each stated fact with its source and the scenes that show it"
     )
     validation: VideoValidation | None = None
+    render: VideoRender | None = Field(default=None, description="Render progress while the video is being rendered")
 
 
 class CancelVideoInput(VideoIdInput):

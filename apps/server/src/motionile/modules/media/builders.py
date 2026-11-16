@@ -73,6 +73,13 @@ def stream_slots_for(resources: Resources) -> StreamSlots:
     return resources.shared_instance(SLOTS_KEY, lambda: StreamSlots(resources.redis_store, resources.clock))
 
 
+def named_stream_slots_for(resources: Resources, namespace: str, limit: int) -> StreamSlots:
+    return resources.shared_instance(
+        f"{SLOTS_KEY}.{namespace}",
+        lambda: StreamSlots(resources.redis_store, resources.clock, limit=limit, namespace=namespace),
+    )
+
+
 def audio_check_for(resources: Resources) -> Callable[[bytes], Awaitable[ValidatedAudio]]:
     tools = ffmpeg_tools(resources.settings)
     limits = AudioUploadLimits(

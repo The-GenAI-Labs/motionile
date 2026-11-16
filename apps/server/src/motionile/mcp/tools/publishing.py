@@ -131,8 +131,10 @@ def publishing_tools() -> list[AnyTool]:
             name="draft_publication",
             title="Draft a publication",
             description=(
-                "Creates a draft post of a completed video for the chosen accounts, writes platform captions, "
-                "checks every target against its platform's limits and returns the credit estimate and a link to "
+                "Creates a draft post of a completed video for the chosen accounts, writes platform captions and, "
+                "for blog accounts (DEV, Hashnode, WordPress, Ghost, Blogger), a full article with the video "
+                "embedded, checks every target against its platform's limits and returns the credit estimate and a "
+                "link to "
                 "review it. Each target shows its AI label (disclosure): Motionile applies the label a platform "
                 "requires for the video and refuses aiDisclosure false there; elsewhere aiDisclosure turns the "
                 "optional label on or off. Never posts anything; use publish after the user reviews the draft. "

@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"tool-estimate","entries":[
-{"request_hash":"b109e4158cf7f68173635bdcbc6051d2b14d515702c209d4fe59c20211847c28","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":5011,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"0ff927c63ff695856889a394acfaa60928c33b2e092abd50bd071dd768e6b38c","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":5050,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"publish-two-platforms-01","entries":[
-{"request_hash":"6b3d90814b2bec05e0e01987d3c08f1f06368ab77f044e905794d60f6fb0ba39","task":"route","output":{"calls":[{"tool":"list_connected_accounts","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"confirm","message":"This will cost credits. Shall I go ahead?"},"usage":{"provider":"fake","model":"fake/route","input_tokens":27266,"output_tokens":65,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"6bfc674842a4e56bb90695497cfb0e9db71baad2fe31a9123dcbb067d87947ef","task":"route","output":{"calls":[{"tool":"list_connected_accounts","arguments":[],"reason":"The tool description says to use it for this step."}],"next":"confirm","message":"This will cost credits. Shall I go ahead?"},"usage":{"provider":"fake","model":"fake/route","input_tokens":27754,"output_tokens":65,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

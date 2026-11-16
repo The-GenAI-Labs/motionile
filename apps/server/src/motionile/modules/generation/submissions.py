@@ -12,9 +12,10 @@ from motionile.engine.ai.byom import (
     scene_estimates,
     storyboard_problems,
 )
+from motionile.engine.ai.citations import append_sources_card, sources_card_applies
 from motionile.engine.ai.graphs.issues import job_budget_issues, module_issues
 from motionile.engine.ai.guardrails import GuardResult, policy_message
-from motionile.engine.ai.job_options import MAX_DURATION_SECONDS, MIN_DURATION_SECONDS, AspectName
+from motionile.engine.ai.job_options import MAX_DURATION_SECONDS, MIN_DURATION_SECONDS, AspectName, JobOptions
 from motionile.engine.ai.ports import CompositionIssue
 from motionile.engine.ai.scenes.literals import scene_literals
 from motionile.engine.ai.scenes.models import ComposableModule, SceneBudgets, SceneModuleV2
@@ -49,6 +50,7 @@ OPTIONS_PATH: Final = "options"
 STORYBOARD_PATH: Final = "storyboard"
 SCENES_PATH: Final = "scenes"
 STYLE_NOT_FOUND: Final = "style_not_found"
+STYLE_SKILL_ID_PATH: Final = "styleSkillId"
 ASPECT_NOT_IN_STORYBOARD: Final = "aspect_not_in_storyboard"
 COMPOSE_FAILED: Final = "compose_failed"
 RUNTIME_UNAVAILABLE: Final = "runtime_unavailable"
@@ -99,10 +101,26 @@ def custom_inputs(storyboard: Storyboard, options: CustomRenderOptions) -> Optio
         subtitles=options.subtitles,
         burn_in_subtitles=options.burn_in_subtitles,
         source_ids=list(options.source_ids),
-        web_search="off",
-        pinned_skill_ids=[],
-        show_sources_card=False,
+        web_search=options.web_search,
+        pinned_skill_ids=[options.style_skill_id] if options.style_skill_id is not None else [],
+        show_sources_card=options.show_sources_card,
         custom=True,
+    )
+
+
+def with_custom_card(storyboard: Storyboard, options: JobOptions, limits: StoryboardLimits) -> Storyboard:
+    if not options.show_sources_card or not storyboard.cited_chunk_ids:
+        return storyboard
+    if not sources_card_applies(storyboard.target_duration_ms, MAX_DURATION_SECONDS * MS_PER_SECOND):
+        return storyboard
+    return append_sources_card(storyboard, limits)
+
+
+def own_style_problem(reason: str) -> SubmissionProblem:
+    return SubmissionProblem(
+        path=STYLE_SKILL_ID_PATH,
+        code=reason,
+        message="styleSkillId must be one of your own enabled style skills whose slug is the storyboard's styleSkill.",
     )
 
 

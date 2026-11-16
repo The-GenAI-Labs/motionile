@@ -8,6 +8,7 @@ from motionile.engine.ai.graphs.generate_video import CompiledGraph, NodeFunctio
 from motionile.engine.ai.graphs.stages import Stage
 from motionile.engine.ai.graphs.state import PipelineState
 from motionile.engine.ai.nodes.composition import run_compose
+from motionile.engine.ai.nodes.custom_context import run_custom_context
 from motionile.engine.ai.nodes.finalize import run_finalize
 from motionile.engine.ai.nodes.intake import run_custom_scenes, run_intake, run_reject
 from motionile.engine.ai.nodes.render import run_render
@@ -18,6 +19,7 @@ from motionile.engine.ai.nodes.voice import run_voice
 
 CUSTOM_NODES: Final[dict[Stage, NodeFunction]] = {
     Stage.INTAKE: run_intake,
+    Stage.CONTEXT: run_custom_context,
     Stage.VOICE: run_voice,
     Stage.SCENES: run_custom_scenes,
     Stage.COMPOSE: run_compose,
@@ -29,7 +31,8 @@ CUSTOM_NODES: Final[dict[Stage, NodeFunction]] = {
     Stage.FINALIZE: run_finalize,
 }
 CUSTOM_EDGES: Final[tuple[tuple[Stage, Stage], ...]] = (
-    (Stage.INTAKE, Stage.VOICE),
+    (Stage.INTAKE, Stage.CONTEXT),
+    (Stage.CONTEXT, Stage.VOICE),
     (Stage.VOICE, Stage.SCENES),
     (Stage.COMPOSE, Stage.VALIDATE),
     (Stage.RENDER, Stage.FINALIZE),

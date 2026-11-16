@@ -20,6 +20,7 @@ TERMINAL_VALUES = tuple(status.value for status in TERMINAL_JOB_STATUSES)
 CREATE_LOCK_NAMESPACE = "jobs.create"
 STORYBOARD_VERSION_CONSTRAINT = "uq_storyboards_job_id_version"
 SUBMITTED_SCENE_STATUS = "generated"
+PENDING_SCENE_STATUS = "pending"
 SUBMITTED_ATTEMPT_KIND = "submitted"
 
 
@@ -71,7 +72,7 @@ class NewScene:
     narration: str
     visual_brief: str
     target_duration_ms: int
-    module: Mapping[str, Any]
+    module: Mapping[str, Any] | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,6 +100,8 @@ class JobStore(Protocol):
     async def get_owned(self, user_id: UUID, job_id: UUID, *, lock: bool = False) -> Job | None: ...
 
     async def get_for_pipeline(self, job_id: UUID, *, lock: bool = False) -> Job | None: ...
+
+    async def job_of_render(self, render_id: UUID) -> Job | None: ...
 
     async def get_by_key(self, user_id: UUID, idempotency_key: str) -> Job | None: ...
 
@@ -173,6 +176,9 @@ class SqlJobRepository:
         await self.session.flush()
         await self.session.refresh(job)
         return job
+
+    async def job_of_render(self, render_id: UUID) -> Job | None:
+        return await self.session.scalar(select(Job).where(Job.render_id == render_id).limit(1))
 
     async def get_owned(self, user_id: UUID, job_id: UUID, *, lock: bool = False) -> Job | None:
         statement = select(Job).where(Job.id == job_id, Job.user_id == user_id).execution_options(**FRESH_ROWS)
@@ -320,11 +326,13 @@ class SqlJobRepository:
                     narration=row.narration,
                     visual_brief=row.visual_brief,
                     target_duration_ms=row.target_duration_ms,
-                    module=dict(row.module),
-                    status=SUBMITTED_SCENE_STATUS,
+                    module=dict(row.module) if row.module is not None else None,
+                    status=SUBMITTED_SCENE_STATUS if row.module is not None else PENDING_SCENE_STATUS,
                     repair_attempts=0,
                     is_fallback=False,
-                    attempt_log=[{"attempt": 1, "kind": SUBMITTED_ATTEMPT_KIND, "issueCodes": []}],
+                    attempt_log=[{"attempt": 1, "kind": SUBMITTED_ATTEMPT_KIND, "issueCodes": []}]
+                    if row.module is not None
+                    else [],
                 )
                 for row in rows
             ]

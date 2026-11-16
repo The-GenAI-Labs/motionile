@@ -50,14 +50,20 @@ class StreamSlots:
         *,
         limit: int = MAX_STREAMS_PER_USER,
         lease_seconds: float = LEASE_SECONDS,
+        namespace: str = STREAMS_NAMESPACE,
     ) -> None:
         self._store = store
         self._clock = clock
         self._limit = limit
         self._lease_seconds = lease_seconds
+        self._namespace = namespace
+
+    @property
+    def lease_seconds(self) -> float:
+        return self._lease_seconds
 
     async def acquire(self, user_id: UUID) -> StreamLease:
-        key = self._store.keys.key(STREAMS_NAMESPACE, user_id)
+        key = self._store.keys.key(self._namespace, user_id)
         token = uuid4().hex
         now = self._clock.now().timestamp()
         lease = StreamLease(self._store, key, token, self._clock, self._lease_seconds)

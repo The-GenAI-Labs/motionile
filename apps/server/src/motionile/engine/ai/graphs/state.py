@@ -34,3 +34,4 @@ class PipelineState(TypedDict, total=False):
     reviewed: list[str]
     auto_repair: bool
     brand: dict[str, JsonValue] | None
+    web_pages: list[dict[str, str | None]]

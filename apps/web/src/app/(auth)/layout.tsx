@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Providers } from "@/app/providers";
 import { SiteLogo } from "@/components/layouts/site-logo";
 import { AuthShowcase } from "@/features/marketing/components/auth-showcase";
-import { displaySerif } from "@/lib/fonts/display";
+import { headlineDisplay } from "@/lib/fonts/headline";
 
 export const metadata = { robots: { index: false, follow: false } };
 
@@ -14,13 +14,17 @@ const legalLinkClassName =
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <Providers>
-      <div className={`min-h-dvh bg-ink text-foreground ${displaySerif.variable}`}>
-        <div className="mx-auto grid min-h-dvh w-full max-w-[120rem] gap-4 p-3 lg:grid-cols-2">
+      <div
+        className={`theme-paper relative min-h-dvh overflow-hidden bg-ink text-foreground ${headlineDisplay.variable}`}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[26rem] opacity-[0.14]"
+        >
+          <div className="halftone-fade size-full" />
+        </div>
+        <div className="relative mx-auto grid min-h-dvh w-full max-w-[120rem] gap-4 p-3 lg:grid-cols-2">
           <main className="relative flex flex-col px-4 py-8 sm:px-10 lg:px-16">
-            <div
-              aria-hidden="true"
-              className="absolute -top-24 -left-24 size-80 rounded-full bg-brand/10 blur-[110px] lg:hidden"
-            />
             <SiteLogo className="relative" />
             <div className="relative mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">
               {children}

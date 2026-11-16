@@ -176,7 +176,7 @@ x-api-image: &api-image ${MOTIONILE_API_IMAGE:-motionile-api:local}
 
 services:
   proxy:
-    image: caddy:2.11.7-alpine
+    image: caddy:2.11.9-alpine
     restart: unless-stopped
     ports:
       - "80:80"
@@ -349,7 +349,7 @@ services:
       - backend
 
   redis:
-    image: redis:8.10.2-alpine
+    image: redis:8.10.3-alpine
     restart: unless-stopped
     command:
       - redis-server

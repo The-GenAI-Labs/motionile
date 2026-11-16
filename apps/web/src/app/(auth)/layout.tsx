@@ -15,7 +15,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <Providers>
       <div
-        className={`theme-paper relative min-h-dvh overflow-hidden bg-ink text-foreground ${headlineDisplay.variable}`}
+        className={`theme-paper relative min-h-dvh overflow-clip bg-ink text-foreground ${headlineDisplay.variable}`}
       >
         <div
           aria-hidden="true"

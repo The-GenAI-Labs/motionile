@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -13,6 +14,10 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DEPLOY_DIR = REPOSITORY_ROOT / "deploy"
 PUT_PARAMETERS = REPOSITORY_ROOT / "infra" / "scripts" / "put-parameters.sh"
 SET_REDIS_AUTH_TOKEN = REPOSITORY_ROOT / "infra" / "scripts" / "set-redis-auth-token.sh"
+SERVER_DOCKERFILE = REPOSITORY_ROOT / "apps" / "server" / "Dockerfile"
+ENVIRONMENT_MODULE = REPOSITORY_ROOT / "infra" / "aws" / "modules" / "environment" / "main.tf"
+RDS_CA_BUNDLE_URL = "https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem"
+RDS_CA_BUNDLE_PATH = "/etc/motionile/certs/rds-global-bundle.pem"
 REGISTRY = "123456789012.dkr.ecr.ap-south-1.amazonaws.com"
 MIGRATION_URL = "postgresql://owner:owner-secret@db.example/motionile?sslmode=verify-full"
 WORKER_IMAGE = f"{REGISTRY}/staging/motionile-worker:0123456789abcdef0123456789abcdef01234567"
@@ -945,3 +950,31 @@ def test_copy_redis_state_fails_when_the_copy_fails_and_still_reports_counts(ser
     assert result.returncode != 0
     assert "auth.revoked: copied=2" in result.stdout
     assert "the copy failed" in result.stderr
+
+
+def dockerfile_stages() -> dict[str, str]:
+    stages = re.split(r"^FROM ", SERVER_DOCKERFILE.read_text(encoding="utf-8"), flags=re.MULTILINE)
+    return {stage.split()[2]: stage for stage in stages if " AS " in stage.splitlines()[0]}
+
+
+def test_both_images_take_the_rds_bundle_from_one_build_stage_pinned_to_aws_by_sha256() -> None:
+    stages = dockerfile_stages()
+    fetch = stages["rds-ca"]
+    pins = re.findall(r"^ARG RDS_CA_BUNDLE_SHA256=([0-9a-f]+)$", SERVER_DOCKERFILE.read_text(encoding="utf-8"), re.M)
+
+    assert len(pins) == 1
+    assert re.fullmatch(r"[0-9a-f]{64}", pins[0])
+    assert f"ARG RDS_CA_BUNDLE_URL={RDS_CA_BUNDLE_URL}\n" in fetch
+    assert "hashlib.sha256(data).hexdigest()" in fetch
+    assert "digest == expected or sys.exit(" in fetch
+    assert f"chmod 0444 {RDS_CA_BUNDLE_PATH}" in fetch
+    for name in ("api", "worker"):
+        assert f"COPY --from=rds-ca {RDS_CA_BUNDLE_PATH} {RDS_CA_BUNDLE_PATH}\n" in stages[name], name
+    assert not (REPOSITORY_ROOT / "apps" / "server" / "certs").exists()
+
+
+def test_opentofu_points_database_ca_cert_path_at_the_bundle_in_the_images() -> None:
+    environment = ENVIRONMENT_MODULE.read_text(encoding="utf-8")
+
+    assert f'rds_ca_bundle_path                = "{RDS_CA_BUNDLE_PATH}"' in environment
+    assert "var.enable_rds ? { DATABASE_CA_CERT_PATH = local.rds_ca_bundle_path } : {}" in environment

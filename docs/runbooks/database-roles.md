@@ -69,7 +69,7 @@ The owner URL is a deploy-only parameter: only the GitHub OIDC deploy role can r
    DATABASE_DIRECT_URL=postgresql://motionile_app:<RUNTIME_PASSWORD>@<RDS_ENDPOINT>:5432/motionile?sslmode=verify-full
    ```
 
-   OpenTofu writes `DATABASE_CA_CERT_PATH=/etc/motionile/certs/rds-global-bundle.pem` (the bundle is inside both images) and `DATABASE_STATEMENT_CACHE_SIZE=100` itself; upload neither.
+   OpenTofu writes `DATABASE_CA_CERT_PATH=/etc/motionile/certs/rds-global-bundle.pem` and `DATABASE_STATEMENT_CACHE_SIZE=100` itself; upload neither. The image build downloads that bundle from AWS and checks it against the sha256 pinned in `apps/server/Dockerfile` (see section 1.4).
 
 ### 1.2 Neon
 
@@ -102,6 +102,17 @@ The owner URL is a deploy-only parameter: only the GitHub OIDC deploy role can r
    ```
 
    Expected result: a count of `0` and `absent`. `curl -fsS https://<API_DOMAIN>/health/ready` reports `ok`.
+
+### 1.4 Confirm the pinned RDS CA bundle (once, and after every AWS rotation)
+
+Both images get the RDS CA bundle from the `rds-ca` stage of `apps/server/Dockerfile`, which downloads it from AWS at build time and fails the build when its sha256 differs from the `RDS_CA_BUNDLE_SHA256` build argument. No copy is committed. Before the first RDS deployment, confirm the pinned value with a direct download from a machine with normal internet access:
+
+```bash
+curl -sS https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem | sha256sum
+grep RDS_CA_BUNDLE_SHA256= apps/server/Dockerfile
+```
+
+Expected result: the same 64-character hash twice. When AWS rotates the bundle, image builds fail with `RDS CA bundle sha256 ... does not match the pinned ...`; run the same `curl` command, check AWS's announcement of the rotation, and change only the default of `RDS_CA_BUNDLE_SHA256` in a pull request.
 
 ## 2. Run a check or a revoke by hand
 

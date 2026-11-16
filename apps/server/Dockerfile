@@ -85,13 +85,20 @@ RUN mkdir -p /opt/models/prompt-guard-2
 
 FROM promptguard-${PROMPTGUARD_SOURCE} AS promptguard
 
+FROM base AS rds-ca
+ARG RDS_CA_BUNDLE_URL=https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+ARG RDS_CA_BUNDLE_SHA256=90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34ea2f21b
+RUN python -c "import hashlib, os, sys, urllib.request; data = urllib.request.urlopen(os.environ['RDS_CA_BUNDLE_URL'], timeout=60).read(); digest = hashlib.sha256(data).hexdigest(); expected = os.environ['RDS_CA_BUNDLE_SHA256']; digest == expected or sys.exit(f'RDS CA bundle sha256 {digest} does not match the pinned {expected}'); os.makedirs('/etc/motionile/certs', exist_ok=True); open('/etc/motionile/certs/rds-global-bundle.pem', 'wb').write(data)" \
+    && chmod 0755 /etc/motionile /etc/motionile/certs \
+    && chmod 0444 /etc/motionile/certs/rds-global-bundle.pem
+
 FROM base AS api
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=api-build --chown=app:app /app /app
 COPY --from=promptguard /opt/models/prompt-guard-2 /opt/models/prompt-guard-2
-COPY --chmod=0444 certs/rds-global-bundle.pem /etc/motionile/certs/rds-global-bundle.pem
+COPY --from=rds-ca /etc/motionile/certs/rds-global-bundle.pem /etc/motionile/certs/rds-global-bundle.pem
 COPY --chown=app:app tests/fixtures/compositions /app/golden
 COPY --chown=app:app tests/fixtures/llm /app/fixtures/llm
 COPY --chown=app:app evals /app/evals
@@ -106,7 +113,7 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends ffmpeg fonts-noto-core fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=worker-build --chown=app:app /app /app
-COPY --chmod=0444 certs/rds-global-bundle.pem /etc/motionile/certs/rds-global-bundle.pem
+COPY --from=rds-ca /etc/motionile/certs/rds-global-bundle.pem /etc/motionile/certs/rds-global-bundle.pem
 COPY --chown=app:app tests/fixtures/compositions /app/golden
 COPY --chown=app:app evals /app/evals
 ENV PYTHONPATH=/app

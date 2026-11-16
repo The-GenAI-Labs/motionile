@@ -60,7 +60,7 @@ export function MfaChallengeForm({ supportEmail }: { supportEmail: string }) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-5xl leading-[1.05] font-normal tracking-[-0.01em] italic">
+        <h1 className="type-display text-[clamp(2.75rem,6vw,3.5rem)] text-balance">
           Two-step verification
         </h1>
         <p className="mt-3 text-muted-foreground">

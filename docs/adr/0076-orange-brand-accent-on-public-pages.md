@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-12
 - Amends: [ADR 0008](0008-single-dark-monochrome-theme.md)
+- Amended by: [ADR 0087](0087-paper-theme-on-auth-pages.md)
 
 ## Context
 

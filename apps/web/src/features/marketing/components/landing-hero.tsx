@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Mark } from "@/features/marketing/components/chapter-heading";
 import { EditorMock } from "@/features/marketing/components/editor-mock";
+import { HeroOrbit } from "@/features/marketing/components/hero-orbit";
 
 const highlights = ["Narrated", "Animated", "16:9, 9:16 and 1:1", "Publish everywhere"] as const;
 
@@ -13,43 +14,50 @@ export function LandingHero() {
       aria-labelledby="hero-title"
       className="chapter-1 relative -mt-16 overflow-hidden pt-16"
     >
-      <div className="mx-auto flex w-full max-w-7xl flex-col items-center px-4 pt-14 text-center sm:px-6 sm:pt-20">
-        <Link
-          href="/integrations/mcp"
-          className="flex items-center gap-2 rounded-full border border-foreground/15 bg-surface py-1.5 pr-4 pl-2 text-sm transition-colors hover:border-foreground/40 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <span className="flex items-center gap-1.5 rounded-full bg-tint-lime px-2.5 py-0.5 text-xs font-medium">
-            <SparklesIcon aria-hidden="true" className="size-3" />
-            New
-          </span>
-          Works inside Claude and ChatGPT
-          <ArrowRightIcon aria-hidden="true" className="size-3.5" />
-        </Link>
-        <h1
-          id="hero-title"
-          className="type-display mt-8 text-[clamp(3.25rem,10.5vw,9.5rem)] text-balance"
-        >
-          The video editor you just <Mark>talk to</Mark>
-        </h1>
-        <ul
-          aria-label="Every video is"
-          className="mt-9 flex flex-wrap justify-center gap-x-7 gap-y-2 text-sm text-subtle-foreground"
-        >
-          {highlights.map((highlight) => (
-            <li key={highlight} className="flex items-center gap-2">
-              <CheckIcon aria-hidden="true" className="size-4 text-foreground" />
-              {highlight}
-            </li>
-          ))}
-        </ul>
-      </div>
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[34rem] opacity-[0.28] sm:h-[44rem]"
+        className="pointer-events-none absolute inset-x-0 top-[16rem] bottom-0 opacity-[0.3] sm:top-[17rem] lg:top-[19rem]"
       >
-        <div className="halftone-fade size-full" />
+        <div className="halftone-drift absolute -inset-10">
+          <div className="halftone-field size-full [--halftone-cell:0.85rem]" />
+        </div>
       </div>
-      <div className="relative mx-auto mt-12 w-full max-w-[84rem] px-3 pb-20 sm:mt-16 sm:px-6 sm:pb-28">
+      <div className="relative mx-auto w-full max-w-[90rem] px-4 pt-6 sm:px-6 sm:pt-10">
+        <div className="relative grid min-h-[32rem] place-items-center sm:min-h-[36rem] lg:min-h-[42rem]">
+          <HeroOrbit />
+          <div className="relative z-10 flex flex-col items-center text-center">
+            <h1
+              id="hero-title"
+              className="type-display max-w-[11ch] text-[clamp(2.75rem,6.6vw,6.5rem)] text-balance sm:max-w-[13ch]"
+            >
+              The video editor you just <Mark>talk to</Mark>
+            </h1>
+            <Link
+              href="/integrations/mcp"
+              className="mt-8 flex items-center gap-2 rounded-full border border-foreground/15 bg-surface py-1.5 pr-4 pl-2 text-sm transition-colors hover:border-foreground/40 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <span className="flex items-center gap-1.5 rounded-full bg-tint-lime px-2.5 py-0.5 text-xs font-medium">
+                <SparklesIcon aria-hidden="true" className="size-3" />
+                New
+              </span>
+              Works inside Claude and ChatGPT
+              <ArrowRightIcon aria-hidden="true" className="size-3.5" />
+            </Link>
+            <ul
+              aria-label="Every video is"
+              className="mt-7 flex flex-wrap justify-center gap-x-7 gap-y-2 text-sm text-subtle-foreground"
+            >
+              {highlights.map((highlight) => (
+                <li key={highlight} className="flex items-center gap-2">
+                  <CheckIcon aria-hidden="true" className="size-4 text-foreground" />
+                  {highlight}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div className="relative mx-auto -mt-6 w-full max-w-[84rem] px-3 pb-20 lg:-mt-20 sm:px-6 sm:pb-28">
         <div className="scroll-tilt">
           <EditorMock />
         </div>

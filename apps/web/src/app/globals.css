@@ -88,6 +88,7 @@ html:has(.theme-paper) body {
   --color-ring: var(--ring);
   --color-ink: var(--ink);
   --color-hot: var(--hot);
+  --color-paper: var(--paper);
   --color-tint-lime: var(--tint-lime);
   --color-tint-lilac: var(--tint-lilac);
   --color-tint-sky: var(--tint-sky);
@@ -102,7 +103,6 @@ html:has(.theme-paper) body {
   --color-brand-foreground: var(--brand-foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-display: var(--font-instrument-serif);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -456,10 +456,39 @@ html:has(.theme-paper) body {
     inset: 0;
     background:
       radial-gradient(closest-side, color-mix(in srgb, var(--mark-ink) 50%, white), white) 0 0 /
-        0.5rem 0.5rem,
+        var(--halftone-cell, 0.5rem) var(--halftone-cell, 0.5rem),
       radial-gradient(55% 60% at 12% 100%, color-mix(in srgb, var(--mark-ink) 62%, white), white),
       radial-gradient(50% 55% at 90% 96%, color-mix(in srgb, var(--mark-ink) 58%, white), white),
-      linear-gradient(to bottom, white 30%, color-mix(in srgb, var(--mark-ink) 22%, white));
+      linear-gradient(
+        to bottom,
+        white 30%,
+        color-mix(in srgb, var(--mark-ink) var(--halftone-depth, 22%), white)
+      );
+    background-blend-mode: multiply;
+    filter: contrast(24);
+  }
+}
+
+@utility halftone-field {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  mix-blend-mode: multiply;
+  mask-image: linear-gradient(to bottom, transparent, black 18rem);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(closest-side, color-mix(in srgb, var(--mark-ink) 50%, white), white) 0 0 /
+        var(--halftone-cell, 0.8rem) var(--halftone-cell, 0.8rem),
+      linear-gradient(
+        to bottom,
+        white,
+        color-mix(in srgb, var(--mark-ink) 40%, white) 70%,
+        color-mix(in srgb, var(--mark-ink) 42%, white)
+      );
     background-blend-mode: multiply;
     filter: contrast(24);
   }
@@ -528,6 +557,10 @@ html:has(.theme-paper) body {
 
     .queue-tick {
       animation: mo-queue 6s ease-in-out var(--queue-delay, 0s) infinite;
+    }
+
+    .halftone-drift {
+      translate: calc(var(--hero-px, 0) * -2rem) calc(var(--hero-py, 0) * -1.25rem);
     }
 
     .preview-drift {

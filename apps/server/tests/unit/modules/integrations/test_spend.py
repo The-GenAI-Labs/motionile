@@ -9,6 +9,7 @@ from motionile.modules.integrations.domain import IntegrationPrincipal
 from motionile.modules.integrations.exceptions import DailyLimitExceededError, InvalidTokenError
 from motionile.modules.integrations.hooks import PublicationTargetUsage
 from motionile.modules.integrations.schemas import ApiKeyCreateRequest
+from motionile.modules.publishing import TargetSpendChange
 
 JOB_A = UUID(int=101)
 JOB_B = UUID(int=102)
@@ -156,9 +157,21 @@ def target_usage(harness: Harness) -> PublicationTargetUsage:
     return PublicationTargetUsage(harness.world.store)
 
 
-async def retry(harness: Harness, amount: int) -> None:
+async def changed(harness: Harness, *, before: int, after: int, held: bool) -> None:
+    change = TargetSpendChange(target_id=TARGET, before=before, after=after, held=held, at=harness.clock.now())
     async with AsyncSession() as session:
-        await target_usage(harness).requeued(session, PUBLICATION, TARGET, amount=amount, at=harness.clock.now())
+        await target_usage(harness).changed(session, PUBLICATION, change)
+
+
+async def retry(harness: Harness, amount: int, *, before: int = 0) -> None:
+    await changed(harness, before=before, after=amount, held=True)
+
+
+async def settle_publication(harness: Harness, charged: int) -> None:
+    async with AsyncSession() as session:
+        await harness.service.settle_spend(
+            session, reference_type="publication", reference_id=PUBLICATION, charged=charged, released=charged == 0
+        )
 
 
 async def settle_targets(harness: Harness, charges: dict[UUID, int]) -> None:
@@ -217,3 +230,58 @@ async def test_a_retry_of_a_publication_made_in_the_web_app_counts_nowhere(harne
     await retry(harness, 30)
 
     assert harness.world.usage == {}
+
+
+UNKNOWN_HELD = 30
+PUBLISHED_CHARGE = 20
+
+
+async def settled_with_an_unknown_target(harness: Harness) -> IntegrationPrincipal:
+    principal = await grant_principal(harness)
+    await publish_reservation(harness, principal, PUBLISHED_CHARGE + UNKNOWN_HELD)
+    await settle_publication(harness, PUBLISHED_CHARGE + UNKNOWN_HELD)
+    assert await harness.service.remaining_daily_credits(principal) == 300 - PUBLISHED_CHARGE - UNKNOWN_HELD
+    return principal
+
+
+async def test_retrying_an_unknown_target_moves_its_hold_out_of_the_publication_instead_of_counting_it_twice(
+    harness: Harness,
+) -> None:
+    principal = await settled_with_an_unknown_target(harness)
+
+    await retry(harness, UNKNOWN_HELD, before=UNKNOWN_HELD)
+
+    assert harness.world.usage[("publication", PUBLICATION)].charged == PUBLISHED_CHARGE
+    assert await harness.service.remaining_daily_credits(principal) == 300 - PUBLISHED_CHARGE - UNKNOWN_HELD
+    await settle_targets(harness, {TARGET: UNKNOWN_HELD})
+    assert harness.world.usage[("publication_target", TARGET)].status == "committed"
+    assert await harness.service.remaining_daily_credits(principal) == 300 - PUBLISHED_CHARGE - UNKNOWN_HELD
+
+
+async def test_a_final_release_after_settlement_removes_the_hold_from_the_daily_total(harness: Harness) -> None:
+    principal = await settled_with_an_unknown_target(harness)
+
+    await changed(harness, before=UNKNOWN_HELD, after=0, held=False)
+
+    assert harness.world.usage[("publication", PUBLICATION)].charged == PUBLISHED_CHARGE
+    assert ("publication_target", TARGET) not in harness.world.usage
+    assert await harness.service.remaining_daily_credits(principal) == 300 - PUBLISHED_CHARGE
+
+
+async def test_an_unknown_target_found_published_after_settlement_counts_its_charge_once(harness: Harness) -> None:
+    principal = await settled_with_an_unknown_target(harness)
+
+    await changed(harness, before=UNKNOWN_HELD, after=UNKNOWN_HELD, held=False)
+
+    assert harness.world.usage[("publication_target", TARGET)].status == "committed"
+    assert await harness.service.remaining_daily_credits(principal) == 300 - PUBLISHED_CHARGE - UNKNOWN_HELD
+
+
+async def test_a_retried_target_left_unknown_and_released_finally_counts_nothing(harness: Harness) -> None:
+    principal = await settled_with_an_unknown_target(harness)
+    await retry(harness, UNKNOWN_HELD, before=UNKNOWN_HELD)
+
+    await changed(harness, before=UNKNOWN_HELD, after=0, held=False)
+
+    assert harness.world.usage[("publication_target", TARGET)].status == "released"
+    assert await harness.service.remaining_daily_credits(principal) == 300 - PUBLISHED_CHARGE

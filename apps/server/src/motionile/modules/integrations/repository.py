@@ -364,6 +364,17 @@ class SqlIntegrationsRepository:
         )
         return settled is not None
 
+    async def reduce_usage(self, reference_type: str, reference_id: UUID, *, by: int) -> None:
+        await self.session.execute(
+            update(IntegrationUsage)
+            .where(
+                IntegrationUsage.reference_type == reference_type,
+                IntegrationUsage.reference_id == reference_id,
+                IntegrationUsage.status == UsageStatus.COMMITTED.value,
+            )
+            .values(charged=func.greatest(func.coalesce(IntegrationUsage.charged, 0) - max(by, 0), 0))
+        )
+
     async def user_grants(self, user_id: UUID) -> list[tuple[McpGrant, McpClient]]:
         rows = await self.session.execute(
             select(McpGrant, McpClient)

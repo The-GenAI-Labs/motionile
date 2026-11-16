@@ -29,6 +29,7 @@ from motionile.modules.publishing.providers import (
 )
 from motionile.modules.publishing.publication_repository import PublicationStore
 from motionile.modules.publishing.publication_support import announce
+from motionile.modules.publishing.settlement import spend_change, target_spend
 from motionile.modules.publishing.target_credits import RELEASED_VALUES
 from motionile.modules.publishing.target_runner import MAX_ERROR_CHARS, STATUS_WINDOW, RunnerDeps, safe_code
 from motionile.modules.publishing.transitions import move_target, patch_target
@@ -105,6 +106,7 @@ class Reconciler:
             ):
                 return
             attempts = target.reconcile_attempts + 1
+            counted = target_spend(target)
             result = probe.result
             if result is not None and result.state is PostState.PUBLISHED:
                 moved = await self._found(session, store, user_id, target, result, attempts)
@@ -114,7 +116,14 @@ class Reconciler:
                 await self._inconclusive(session, store, user_id, publication, target, attempts)
                 return
             if moved is not None:
+                await self._spent(session, publication.id, counted, moved)
                 await self._concluder.conclude(session, user_id, publication, moved, from_reconcile=True)
+
+    async def _spent(
+        self, session: AsyncSession, publication_id: UUID, counted: int, target: PublicationTarget
+    ) -> None:
+        base = self._deps.base
+        await base.settlement.changed(session, publication_id, spend_change(counted, target, base.clock.now()))
 
     async def _found(  # noqa: PLR0913, PLR0917
         self,
@@ -184,6 +193,8 @@ class Reconciler:
             base.dispatch.reconcile(session, user_id, publication.id, updated.id, delay=limits.reconcile_delay)
             announce(base, session, publication, "target.unknown", updated)
             return
+        counted = target_spend(updated)
         await base.credits.release(session, user_id, updated)
         released = await patch_target(store, user_id, updated, {TargetStatus.UNKNOWN}, **RELEASED_VALUES)
+        await self._spent(session, publication.id, counted, released or updated)
         await self._concluder.conclude(session, user_id, publication, released or updated, from_reconcile=True)

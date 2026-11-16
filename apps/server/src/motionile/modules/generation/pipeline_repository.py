@@ -22,6 +22,7 @@ from motionile.modules.users import UserPreference
 
 VOICING_CHECKPOINT = "voicing"
 BRAND_MS_FIELD = "brandMs"
+CARD_MS_FIELD = "sourcesCardMs"
 PENDING_SCENE = "pending"
 VOICED_SCENE = "voiced"
 
@@ -91,6 +92,8 @@ class PipelineStorage(Protocol):
     async def render_timings(self, render_id: UUID) -> Mapping[str, Any]: ...
 
     async def render_brand_ms(self, render_id: UUID) -> int: ...
+
+    async def render_card_ms(self, render_id: UUID) -> int: ...
 
     async def seed_scenes(self, storyboard_id: UUID, rows: Sequence[SceneSeed]) -> None: ...
 
@@ -300,7 +303,13 @@ class SqlPipelineRepository(PublishingJobRepository):
         return timings or {}
 
     async def render_brand_ms(self, render_id: UUID) -> int:
+        return await self._voicing_ms(render_id, BRAND_MS_FIELD)
+
+    async def render_card_ms(self, render_id: UUID) -> int:
+        return await self._voicing_ms(render_id, CARD_MS_FIELD)
+
+    async def _voicing_ms(self, render_id: UUID, field: str) -> int:
         checkpoints = await self.session.scalar(select(Render.checkpoints).where(Render.id == render_id))
         voicing: object = (checkpoints or {}).get(VOICING_CHECKPOINT)
-        value = cast("Mapping[str, object]", voicing).get(BRAND_MS_FIELD) if isinstance(voicing, Mapping) else None
+        value = cast("Mapping[str, object]", voicing).get(field) if isinstance(voicing, Mapping) else None
         return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0

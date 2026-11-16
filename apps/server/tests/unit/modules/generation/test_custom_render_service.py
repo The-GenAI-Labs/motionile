@@ -31,6 +31,7 @@ from motionile.modules.generation import (
     StoryboardValidationRequest,
     SubmissionInvalidError,
 )
+from motionile.modules.generation.charging import CompletionFacts
 from motionile.modules.generation.schemas import JobOptionsRequest, ReviseRequest
 from motionile.modules.generation.service import GenerationService
 from motionile.modules.generation.submissions import preflight_scope
@@ -537,6 +538,13 @@ async def test_a_cited_submission_with_the_sources_card_stores_the_card_without_
     assert (card.module, card.status) == (None, "pending")
     assert harness.world.jobs[job_id].credits_reserved == CUSTOM_ESTIMATE
     assert JobOptions.model_validate(harness.world.jobs[job_id].options).show_sources_card
+    harness.world.jobs[job_id].status = JobStatus.RENDERING.value
+    card_ms = 3_700
+    charged = await harness.service.complete_job(
+        harness.session, job_id, 55_000 + card_ms, outcome=CompletionFacts(card_ms=card_ms)
+    )
+    assert charged == 10 + 55
+    assert harness.wallet() == (FUNDS - charged, 0)
 
 
 async def test_an_uncited_submission_never_gets_a_sources_card(harness: Harness) -> None:

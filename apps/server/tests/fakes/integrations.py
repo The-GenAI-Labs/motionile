@@ -312,6 +312,11 @@ class InMemoryIntegrationsStore:
             row.charged = min(max(charged or 0, 0), row.credits)
         return True
 
+    async def reduce_usage(self, reference_type: str, reference_id: UUID, *, by: int) -> None:
+        row = self.world.usage.get((reference_type, reference_id))
+        if row is not None and row.status == UsageStatus.COMMITTED.value:
+            row.charged = max((row.charged or 0) - max(by, 0), 0)
+
     async def user_grants(self, user_id: UUID) -> list[tuple[McpGrant, McpClient]]:
         return [(g, self.world.clients[g.client_id]) for g in self.world.grants.values() if g.user_id == user_id]
 

@@ -1,4 +1,5 @@
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from types import MappingProxyType
 from typing import Final, Protocol
@@ -15,10 +16,17 @@ class PublicationSettlementHook(Protocol):
     async def __call__(self, session: AsyncSession, publication_id: UUID, *, charged: int, released: bool) -> None: ...
 
 
+@dataclass(frozen=True, slots=True)
+class TargetSpendChange:
+    target_id: UUID
+    before: int
+    after: int
+    held: bool
+    at: datetime
+
+
 class TargetSpendHook(Protocol):
-    async def requeued(
-        self, session: AsyncSession, publication_id: UUID, target_id: UUID, *, amount: int, at: datetime
-    ) -> None: ...
+    async def changed(self, session: AsyncSession, publication_id: UUID, change: TargetSpendChange) -> None: ...
 
     async def settled(self, session: AsyncSession, publication_id: UUID, charges: Mapping[UUID, int]) -> None: ...
 
@@ -58,11 +66,9 @@ class PublicationSettlementHooks:
         for target_hook in self._targets.values():
             await target_hook.settled(session, publication_id, charges)
 
-    async def requeued(
-        self, session: AsyncSession, publication_id: UUID, target_id: UUID, *, amount: int, at: datetime
-    ) -> None:
+    async def changed(self, session: AsyncSession, publication_id: UUID, change: TargetSpendChange) -> None:
         for hook in self._targets.values():
-            await hook.requeued(session, publication_id, target_id, amount=amount, at=at)
+            await hook.changed(session, publication_id, change)
 
 
 def target_spend(target: PublicationTarget) -> int:
@@ -74,7 +80,17 @@ def spent_credits(targets: Iterable[PublicationTarget]) -> int:
 
 
 def target_charges(targets: Iterable[PublicationTarget]) -> dict[UUID, int]:
-    return {target.id: target_spend(target) for target in targets}
+    return {target.id: target.credits_charged for target in targets if target.reservation_id is None}
+
+
+def spend_change(before: int, after: PublicationTarget, at: datetime) -> TargetSpendChange:
+    return TargetSpendChange(
+        target_id=after.id,
+        before=before,
+        after=target_spend(after),
+        held=after.reservation_id is not None,
+        at=at,
+    )
 
 
 publication_settlement_hooks = PublicationSettlementHooks()

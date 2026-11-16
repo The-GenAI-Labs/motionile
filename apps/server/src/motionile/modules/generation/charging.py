@@ -48,10 +48,11 @@ class CustomChargingParameters:
 class CompletionFacts:
     generated_images: int = 0
     brand_ms: int = 0
+    card_ms: int = 0
     ai_disclosure: AiDisclosure | None = None
 
     def __post_init__(self) -> None:
-        if self.generated_images < 0 or self.brand_ms < 0:
+        if min(self.generated_images, self.brand_ms, self.card_ms) < 0:
             raise ValueError("completion facts must not be negative")
 
 

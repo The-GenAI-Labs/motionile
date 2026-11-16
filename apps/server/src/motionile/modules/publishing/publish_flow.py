@@ -38,6 +38,7 @@ from motionile.modules.publishing.publication_support import (
     gather,
 )
 from motionile.modules.publishing.publication_views import publication_view
+from motionile.modules.publishing.settlement import spend_change, target_spend
 from motionile.modules.publishing.target_credits import RELEASED_VALUES
 from motionile.modules.publishing.transitions import move_publication, move_target, patch_target, settle_publication
 from motionile.modules.publishing.validation import SCHEDULE_LEAD
@@ -324,6 +325,7 @@ class PublishFlow:
         if check is not None and not check.valid:
             raise PublicationInvalidError(errors=invalid_errors(report))
         split = await self._requeue_split(session, gathered, target)
+        counted = target_spend(target)
         await self._deps.credits.release(session, user_id, target)
         available = await self._deps.credits.available(session, user_id)
         if available < split.total:
@@ -346,7 +348,7 @@ class PublishFlow:
         )
         if updated is None:
             raise TargetNotRetryableError
-        await self._deps.settlement.requeued(session, publication.id, updated.id, amount=split.total, at=now)
+        await self._deps.settlement.changed(session, publication.id, spend_change(counted, updated, now))
         moved = publication
         if PublicationStatus(publication.status) is not PublicationStatus.PUBLISHING:
             moved = (
@@ -389,6 +391,7 @@ class PublishFlow:
         context: AuditContext | None,
     ) -> PublicationView:
         now = self._deps.clock.now()
+        counted = target_spend(target)
         updated = await move_target(
             store,
             user_id,
@@ -408,6 +411,7 @@ class PublishFlow:
             await patch_target(store, user_id, updated, {TargetStatus.PUBLISHED}, **settlement.values(updated))
             or updated
         )
+        await self._deps.settlement.changed(session, publication.id, spend_change(counted, updated, now))
         targets = await store.targets_of(user_id, publication.id)
         publication = await settle_publication(
             session, store, user_id, publication, targets, now, hooks=self._deps.settlement

@@ -104,6 +104,7 @@ def custom_quote(args: RenderCustomVideoInput) -> CustomQuoteRequest:
             aspects=list(storyboard.aspects),
             voice_id=args.options.voice_id,
             auto_repair=args.options.auto_repair,
+            web_search=args.options.web_search,
         ),
         scenes=list(args.scenes),
     )

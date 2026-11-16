@@ -1,4 +1,5 @@
 from typing import Any, cast
+from uuid import UUID
 
 import pytest
 from mcp_types import CallToolResult, ResourceLink, TextContent
@@ -20,6 +21,8 @@ from motionile.engine.ai.scenes.fallback import fallback_module
 from motionile.mcp.backend.creation import mcp_key, rejection
 from motionile.mcp.errors import app_error_failure
 from motionile.mcp.links import video_uri
+from motionile.mcp.models.account import Quote
+from motionile.mcp.ports import GenerationQuote
 from motionile.mcp.scopes import CATALOG_READ, CREDITS_READ, SCOPES, VIDEOS_CREATE, VIDEOS_MANAGE, VIDEOS_READ
 from motionile.mcp.tools import core_registry
 from motionile.mcp.ui.resources import OPENAI_TEMPLATE_KEY, STORYBOARD_REVIEW_URI, VIDEO_CARD_URI, ui_document
@@ -312,6 +315,46 @@ async def test_render_custom_video_prices_the_storyboard_with_the_custom_formula
     assert quote.options.auto_repair is True
     assert [module.scene_id for module in quote.scenes] == [module["sceneId"] for module in scenes_json()]
     assert world.spend.reservations == [("render_custom_video", "job", NEW_VIDEO_ID, QUOTE_CREDITS)]
+
+
+WEB_SEARCH_CREDITS = 5
+
+
+class WebSearchPricedAccount(FakeAccount):
+    async def quote(self, user_id: UUID, request: GenerationQuote) -> Quote:
+        quoted = await super().quote(user_id, request)
+        searched = isinstance(request, CustomQuoteRequest) and request.options.web_search == "on"
+        return quoted.model_copy(update={"credits": quoted.credits + (WEB_SEARCH_CREDITS if searched else 0)})
+
+
+async def test_a_custom_render_with_web_search_is_priced_with_the_search_before_anything_is_reserved() -> None:
+    world = new_world(account=WebSearchPricedAccount())
+    async with connected(world, principal(*SCOPES)) as client:
+        result = await client.call_tool("render_custom_video", custom_args(max_credits=QUOTE_CREDITS, webSearch="on"))
+
+    body = structured(result)
+    assert (body["code"], body["reason"]) == ("limit_exceeded", "max_credits_exceeded")
+    assert (body["estimate"], body["maxCredits"]) == (QUOTE_CREDITS + WEB_SEARCH_CREDITS, QUOTE_CREDITS)
+    (quote,) = world.account.quotes
+    assert isinstance(quote, CustomQuoteRequest)
+    assert quote.options.web_search == "on"
+    assert world.spend.reservations == []
+    assert world.creation.created == []
+
+
+async def test_a_custom_render_with_web_search_is_held_to_the_daily_limit_including_the_search() -> None:
+    world = new_world(account=WebSearchPricedAccount(), spend=FakeSpend(remaining_credits=QUOTE_CREDITS))
+    async with connected(world, principal(*SCOPES)) as client:
+        result = await client.call_tool("render_custom_video", custom_args(webSearch="on"))
+
+    body = structured(result)
+    assert (body["code"], body["reason"], body["remaining"]) == (
+        "limit_exceeded",
+        "daily_limit_exceeded",
+        QUOTE_CREDITS,
+    )
+    assert world.spend.reservations == []
+    assert world.creation.created == []
 
 
 async def test_an_invalid_submission_is_rejected_with_a_report_and_nothing_charged() -> None:

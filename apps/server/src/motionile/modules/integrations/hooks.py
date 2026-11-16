@@ -1,5 +1,4 @@
 from collections.abc import Mapping
-from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
@@ -12,11 +11,11 @@ from motionile.modules.auth import SessionsRevokedEverywhere
 from motionile.modules.generation import job_settlement_hooks
 from motionile.modules.integrations.cache import PrincipalCache
 from motionile.modules.integrations.domain import IntegrationsConfig, RevokeReason, UsageStatus
-from motionile.modules.integrations.models import ApiKey, McpClient, McpGrant
+from motionile.modules.integrations.models import ApiKey, IntegrationUsage, McpClient, McpGrant
 from motionile.modules.integrations.ports import StoreFactory, UsageReservation
 from motionile.modules.integrations.repository import SqlIntegrationsRepository
 from motionile.modules.integrations.revocation import revoke_user
-from motionile.modules.publishing import publication_settlement_hooks
+from motionile.modules.publishing import TargetSpendChange, publication_settlement_hooks
 from motionile.modules.users import UserDeletionRequested, UserSuspended, export_registry, purge_registry
 
 HOOK_NAME: Final = "integrations"
@@ -91,29 +90,41 @@ async def settle_publication_usage(
     )
 
 
+def target_reservation(owner: IntegrationUsage, change: TargetSpendChange) -> UsageReservation:
+    return UsageReservation(
+        user_id=owner.user_id,
+        grant_id=owner.mcp_grant_id,
+        api_key_id=owner.api_key_id,
+        tool=owner.tool,
+        reference_type=TARGET_REFERENCE,
+        reference_id=change.target_id,
+        credits=change.after,
+        now=change.at,
+    )
+
+
 class PublicationTargetUsage:
     def __init__(self, store_factory: StoreFactory = SqlIntegrationsRepository) -> None:
         self.store_factory = store_factory
 
-    async def requeued(
-        self, session: AsyncSession, publication_id: UUID, target_id: UUID, *, amount: int, at: datetime
-    ) -> None:
+    async def changed(self, session: AsyncSession, publication_id: UUID, change: TargetSpendChange) -> None:
         store = self.store_factory(session)
         parent = await store.usage(PUBLICATION_REFERENCE, publication_id)
-        if parent is None or parent.status == UsageStatus.RESERVED.value or amount <= 0:
+        if parent is None or parent.status == UsageStatus.RESERVED.value:
             return
-        await store.reserve_usage(
-            UsageReservation(
-                user_id=parent.user_id,
-                grant_id=parent.mcp_grant_id,
-                api_key_id=parent.api_key_id,
-                tool=parent.tool,
-                reference_type=TARGET_REFERENCE,
-                reference_id=target_id,
-                credits=amount,
-                now=at,
+        own = await store.usage(TARGET_REFERENCE, change.target_id)
+        if own is None:
+            if parent.status == UsageStatus.COMMITTED.value and change.before > 0:
+                await store.reduce_usage(PUBLICATION_REFERENCE, publication_id, by=change.before)
+            if change.after <= 0:
+                return
+            await store.reserve_usage(target_reservation(parent, change))
+        elif change.held:
+            await store.reserve_usage(target_reservation(own, change))
+        if not change.held:
+            await store.settle_usage(
+                TARGET_REFERENCE, change.target_id, charged=change.after, released=change.after <= 0
             )
-        )
 
     async def settled(self, session: AsyncSession, publication_id: UUID, charges: Mapping[UUID, int]) -> None:
         del publication_id

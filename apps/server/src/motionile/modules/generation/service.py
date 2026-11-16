@@ -1473,7 +1473,7 @@ class GenerationService:
             return custom_charge_for(
                 parameters,
                 await self._deps.settings.custom_charging(session),
-                final_duration_ms,
+                charged_duration_ms(final_duration_ms, facts.card_ms),
                 len(options.aspects),
                 options.voice_is_cloned,
                 reserved=charge_cap(parameters, reserved, web_search_priced=priced, searched=searched),

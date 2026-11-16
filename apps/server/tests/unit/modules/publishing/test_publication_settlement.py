@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import timedelta
 from uuid import UUID
 
 import pytest
@@ -12,11 +12,13 @@ from motionile.core.ids import new_id
 from motionile.modules.integrations.hooks import HOOK_NAME
 from motionile.modules.publishing import (
     PublicationSettlementHooks,
+    TargetSpendChange,
     publication_settlement_hooks,
 )
 from motionile.modules.publishing.domain import Platform
 from motionile.modules.publishing.models import PublicationTarget
-from motionile.modules.publishing.providers import ProviderCallError, Stage
+from motionile.modules.publishing.providers import PostState, ProviderCallError, Stage, StatusResult
+from motionile.modules.publishing.publication_schemas import TargetResolveRequest
 from motionile.modules.publishing.settlement import spent_credits
 
 type Settled = tuple[UUID, int, bool]
@@ -140,15 +142,13 @@ def test_integrations_settles_publication_usage_through_the_shared_registry() ->
 
 class TargetSpendRecorder:
     def __init__(self, rig: PublicationRig) -> None:
-        self.requeued_calls: list[tuple[UUID, UUID, int]] = []
+        self.changes: list[tuple[UUID, UUID, int, int, bool]] = []
         self.settled_calls: list[dict[UUID, int]] = []
         rig.settlement.register_targets("recorder", self)
 
-    async def requeued(
-        self, session: AsyncSession, publication_id: UUID, target_id: UUID, *, amount: int, at: datetime
-    ) -> None:
-        del session, at
-        self.requeued_calls.append((publication_id, target_id, amount))
+    async def changed(self, session: AsyncSession, publication_id: UUID, change: TargetSpendChange) -> None:
+        del session
+        self.changes.append((publication_id, change.target_id, change.before, change.after, change.held))
 
     async def settled(self, session: AsyncSession, publication_id: UUID, charges: Mapping[UUID, int]) -> None:
         del session, publication_id
@@ -167,7 +167,7 @@ async def test_a_retried_target_is_announced_with_its_new_reservation_and_settle
     await rig.flow.retry_target(USER, view.id, failed)
     await rig.pump()
 
-    assert recorder.requeued_calls == [(view.id, failed, price)]
+    assert recorder.changes == [(view.id, failed, 0, price, True)]
     assert recorder.settled_calls[0] == {failed: 0, published: 5 - price}
     assert recorder.settled_calls[-1] == {failed: price, published: 5 - price}
     assert rig.publication(view.id).status == "completed"
@@ -175,3 +175,54 @@ async def test_a_retried_target_is_announced_with_its_new_reservation_and_settle
 
 def test_integrations_counts_retried_targets_through_the_shared_registry() -> None:
     assert HOOK_NAME in publication_settlement_hooks.target_names()
+
+
+async def unknown_publication(prices: dict[Platform, int]) -> tuple[PublicationRig, UUID, UUID, TargetSpendRecorder]:
+    rig, view = await started(prices=prices)
+    recorder = TargetSpendRecorder(rig)
+    rig.script.fail_next(Stage.PUBLISH, ProviderCallError("timeout", transport=True))
+    await rig.pump()
+    target_id = view.targets[0].id
+    assert rig.target(target_id).status == "unknown"
+    return rig, view.id, target_id, recorder
+
+
+async def test_a_final_release_of_an_unknown_target_reports_its_hold_going_to_nothing() -> None:
+    rig, publication_id, target_id, recorder = await unknown_publication({Platform.YOUTUBE: 3})
+
+    await rig.run_next_delayed()
+
+    assert recorder.changes == [(publication_id, target_id, 3, 0, False)]
+
+
+async def test_an_unknown_target_found_published_reports_its_hold_becoming_the_charge() -> None:
+    rig, view = await started(prices={Platform.YOUTUBE: 3})
+    recorder = TargetSpendRecorder(rig)
+    rig.script.fail_next(Stage.PUBLISH, ProviderCallError("timeout", transport=True))
+    rig.script.status = StatusResult(PostState.PUBLISHED, "post-9", "https://fake-platform.example/post-9")
+
+    await rig.pump()
+
+    assert recorder.changes == [(view.id, view.targets[0].id, 3, 3, False)]
+
+
+async def test_retrying_an_unknown_target_reports_the_old_hold_and_the_new_one() -> None:
+    rig, publication_id, target_id, recorder = await unknown_publication({Platform.YOUTUBE: 3})
+
+    await rig.flow.resolve_target(USER, publication_id, target_id, TargetResolveRequest(outcome="retry"))
+
+    assert recorder.changes == [(publication_id, target_id, 3, 3, True)]
+
+
+async def test_marking_a_released_unknown_target_published_reports_the_new_charge() -> None:
+    rig, publication_id, target_id, recorder = await unknown_publication({Platform.YOUTUBE: 3})
+    await rig.run_next_delayed()
+
+    await rig.flow.resolve_target(
+        USER,
+        publication_id,
+        target_id,
+        TargetResolveRequest(outcome="published", url="https://youtube.example/watch?v=1"),
+    )
+
+    assert recorder.changes[-1] == (publication_id, target_id, 0, 3, False)

@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 describe("public header shell", () => {
-  it("sits in the hero at the top and turns into the glass bar once the page scrolls", () => {
+  it("keeps its size and gains a background once the page scrolls", () => {
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
       callback(0);
       return 0;

@@ -83,9 +83,16 @@ class ListenLimitReachedError(Exception):
     pass
 
 
+class ListenLeaseLostError(Exception):
+    pass
+
+
 class ListenLease(Protocol):
     @property
     def renew_every_seconds(self) -> float: ...
+
+    @property
+    def max_seconds(self) -> float: ...
 
     async def renew(self) -> None: ...
 

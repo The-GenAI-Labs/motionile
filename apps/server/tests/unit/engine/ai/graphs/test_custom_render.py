@@ -1,7 +1,8 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+import pytest
 from pydantic import BaseModel
 from tests.fakes.pipeline import IssueRule, always_broken, broken_on_checks, broken_until_fallback, make_job
 from tests.fakes.references import (
@@ -25,8 +26,21 @@ from motionile.engine.ai.guardrails.decision import GuardDecision
 from motionile.engine.ai.guardrails.policy import PolicyCode
 from motionile.engine.ai.job_options import JobOptions
 from motionile.engine.ai.llm.models import LlmTask
-from motionile.engine.ai.ports import ContextProvider, SceneAttemptKind, SceneRecord, SkillLayer, StoredStoryboard
-from motionile.engine.ai.references.ports import JobContextRecorder, KnowledgeRetriever, RetrievedPassage, WebPageSource
+from motionile.engine.ai.ports import (
+    ContextProvider,
+    JobSnapshot,
+    SceneAttemptKind,
+    SceneRecord,
+    SkillLayer,
+    StoredStoryboard,
+)
+from motionile.engine.ai.references.ports import (
+    JobContextRecorder,
+    KnowledgeRetriever,
+    RetrievedPassage,
+    RetrievedPassages,
+    WebPageSource,
+)
 from motionile.engine.ai.references.web import WebSearchContextProvider
 from motionile.engine.ai.scenes.models import SceneModule
 from motionile.engine.ai.skills.ports import PinnedSkill, PinnedSkills, UserSkillCatalog
@@ -323,6 +337,40 @@ async def test_the_sources_card_is_built_by_code_from_the_cited_passages_and_the
     assert [source.title for source in record.sources] == ["RFC 9293", "TCP handshake explained"]
     (_, html) = harness.renders.started[0]
     assert 'data-scene="sources"' in html
+
+
+class OnceFailingCardLookup(FakeKnowledgeRetriever):
+    def __init__(self, *passages: RetrievedPassage) -> None:
+        super().__init__(*passages)
+        self.failed = False
+
+    async def passages_by_ids(self, job: JobSnapshot, chunk_ids: Sequence[UUID]) -> RetrievedPassages:
+        if len(self.lookups) == 1 and not self.failed:
+            self.failed = True
+            raise RuntimeError("worker lost")
+        return await super().passages_by_ids(job, chunk_ids)
+
+
+async def test_a_scenes_stage_resumed_after_a_crash_keeps_the_web_pages_for_the_sources_card() -> None:
+    cited = passage("Sequence numbers count bytes.", title="RFC 9293", uri="https://www.rfc-editor.org/rfc/rfc9293")
+    page = WebPageSource(source_id=uuid4(), title="TCP handshake explained", uri="https://example.org/tcp")
+    gateway = FakeWebSearchGateway(page)
+    retriever = OnceFailingCardLookup(cited)
+    harness = custom_harness(
+        storyboard=cited_storyboard(cited),
+        options={"webSearch": "on", "showSourcesCard": True, "sourceIds": [str(cited.source_id)]},
+        context=Context(providers=[WebSearchContextProvider(gateway)], retriever=retriever, recorder=FakeRecorder()),
+    )
+    with pytest.raises(RuntimeError):
+        await harness.run()
+
+    outcome = await harness.restarted().run()
+
+    assert outcome is RunOutcome.FINISHED
+    assert len(gateway.calls) == 1
+    card = harness.store.records["sources"]
+    assert card.module is not None
+    assert "TCP handshake explained" in card.module.model_dump_json()
 
 
 async def test_a_users_own_style_skill_drives_the_composition_and_is_recorded() -> None:

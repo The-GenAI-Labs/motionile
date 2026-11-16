@@ -9,12 +9,17 @@ import anyio
 import orjson
 import structlog
 from mcp.server.context import ServerRequestContext
-from mcp.server.subscriptions import InMemorySubscriptionBus, ResourceUpdated, ServerEvent
+from mcp.server.subscriptions import (
+    SUBSCRIPTION_ID_META_KEY,
+    InMemorySubscriptionBus,
+    ResourceUpdated,
+    ServerEvent,
+)
 from mcp.shared.exceptions import MCPError
 from mcp_types import INVALID_REQUEST, SubscriptionsListenRequestParams, SubscriptionsListenResult
 
 from motionile.mcp.links import PUBLICATION_URI_PREFIX, VIDEO_URI_PREFIX
-from motionile.mcp.ports import Backends, ListenLease, ListenLimitReachedError, ListenSlots
+from motionile.mcp.ports import Backends, ListenLease, ListenLeaseLostError, ListenLimitReachedError, ListenSlots
 from motionile.mcp.principal import McpPrincipal
 from motionile.mcp.scopes import PUBLISHING_READ, VIDEOS_READ
 
@@ -34,6 +39,8 @@ TERMINAL_RENDER_STATUSES: Final = frozenset({"completed", "failed", "cancelled"}
 LISTEN_LIMIT_MESSAGE: Final = (
     "This account already has the most subscription streams open. Close one, or poll get_video instead."
 )
+LISTEN_LOST_MESSAGE: Final = "This subscription stream lost its slot. Open a new stream to keep listening."
+LISTEN_UNAUTHENTICATED_MESSAGE: Final = "Subscription streams need an authenticated connection."
 
 logger = structlog.get_logger(__name__)
 
@@ -112,7 +119,7 @@ class RedisSubscriptionBus:
         self._progress_interval = progress_interval
         self._listeners = 0
         self._delivered: OrderedDict[str, float] = OrderedDict()
-        self._videos: OrderedDict[UUID, UUID | None] = OrderedDict()
+        self._videos: OrderedDict[UUID, UUID] = OrderedDict()
 
     async def publish(self, event: ServerEvent) -> None:
         await self._local.publish(event)
@@ -159,9 +166,10 @@ class RedisSubscriptionBus:
         except (OSError, ConnectionError, TimeoutError) as error:
             logger.warning("mcp.subscriptions_render_lookup_failed", error=type(error).__name__)
             return None
-        self._videos[render_id] = video
-        while len(self._videos) > MAX_CACHED_RENDERS:
-            self._videos.popitem(last=False)
+        if video is not None:
+            self._videos[render_id] = video
+            while len(self._videos) > MAX_CACHED_RENDERS:
+                self._videos.popitem(last=False)
         return video
 
     def _recently_delivered(self, uri: str) -> bool:
@@ -253,16 +261,20 @@ class OwnedListenHandler:
         self, ctx: ServerRequestContext[Any, Any], params: SubscriptionsListenRequestParams
     ) -> SubscriptionsListenResult:
         principal = self._principal_of(ctx)
-        filtered = await self._filtered(principal, params)
-        if principal is None or self._slots is None:
-            return await self._inner(ctx, filtered)
+        if principal is None:
+            raise MCPError(INVALID_REQUEST, LISTEN_UNAUTHENTICATED_MESSAGE)
+        if self._slots is None:
+            return await self._inner(ctx, await self._filtered(principal, params))
         try:
             lease = await self._slots.acquire(principal.user_id)
         except ListenLimitReachedError:
             raise MCPError(INVALID_REQUEST, LISTEN_LIMIT_MESSAGE) from None
         try:
-            async with self._renewing(lease):
-                return await self._inner(ctx, filtered)
+            filtered = await self._filtered(principal, params)
+            with anyio.move_on_after(lease.max_seconds):
+                async with self._renewing(lease):
+                    return await self._inner(ctx, filtered)
+            return SubscriptionsListenResult(_meta={SUBSCRIPTION_ID_META_KEY: ctx.request_id})
         finally:
             await lease.release()
 
@@ -276,7 +288,10 @@ class OwnedListenHandler:
                 finally:
                     group.cancel_scope.cancel()
         except BaseExceptionGroup as failure:
-            raise single_error(failure) from None
+            error = single_error(failure)
+            if isinstance(error, ListenLeaseLostError):
+                raise MCPError(INVALID_REQUEST, LISTEN_LOST_MESSAGE) from None
+            raise error from None
 
     @staticmethod
     async def _keep(lease: ListenLease) -> None:
@@ -285,14 +300,13 @@ class OwnedListenHandler:
             await lease.renew()
 
     async def _filtered(
-        self, principal: McpPrincipal | None, params: SubscriptionsListenRequestParams
+        self, principal: McpPrincipal, params: SubscriptionsListenRequestParams
     ) -> SubscriptionsListenRequestParams:
         requested = params.notifications.resource_subscriptions or []
         allowed: list[str] = []
-        if principal is not None:
-            for uri in requested[:MAX_SUBSCRIPTIONS_PER_STREAM]:
-                if await self._owns(principal, uri):
-                    allowed.append(uri)
+        for uri in requested[:MAX_SUBSCRIPTIONS_PER_STREAM]:
+            if await self._owns(principal, uri):
+                allowed.append(uri)
         notifications = params.notifications.model_copy(
             update={
                 "resource_subscriptions": allowed or None,

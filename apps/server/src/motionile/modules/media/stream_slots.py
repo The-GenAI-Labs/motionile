@@ -28,11 +28,16 @@ class StreamLease:
     def _expires_at(self) -> float:
         return self._clock.now().timestamp() + self._lease_seconds
 
-    async def renew(self) -> None:
+    async def renew(self) -> bool:
         try:
-            await self._store.client.zadd(self._key, {self._token: self._expires_at()}, xx=True)
+            async with self._store.client.pipeline(transaction=True) as pipeline:
+                pipeline.zadd(self._key, {self._token: self._expires_at()})
+                pipeline.expire(self._key, int(KEY_TTL.total_seconds()))
+                added, _ = await pipeline.execute()
         except (RedisError, OSError):
             logger.warning("media.render_stream_renew_failed")
+            return False
+        return int(added) == 0
 
     async def release(self) -> None:
         with anyio.CancelScope(shield=True):

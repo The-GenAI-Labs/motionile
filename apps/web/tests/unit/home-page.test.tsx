@@ -24,6 +24,26 @@ describe("home page", () => {
     expect(within(hero).queryByRole("link", { name: "Start creating" })).not.toBeInTheDocument();
   });
 
+  it("puts the Claude and ChatGPT link under the heading", () => {
+    render(<HomePage />);
+
+    const heading = screen.getByRole("heading", { level: 1 });
+    const link = screen.getByRole("link", { name: /Works inside Claude and ChatGPT/ });
+    expect(link).toHaveAttribute("href", "/integrations/mcp");
+    expect(heading.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("circles the heading with example edits that screen readers skip", () => {
+    render(<HomePage />);
+
+    const hero = screen.getByRole("region", { name: "The video editor you just talk to" });
+    const orbit = within(hero)
+      .getAllByRole("list", { hidden: true })
+      .find((list) => list.closest("[aria-hidden='true']") !== null);
+    expect(orbit).toBeDefined();
+    expect(within(orbit ?? hero).getAllByRole("listitem", { hidden: true })).toHaveLength(12);
+  });
+
   it("renders the calls to action as accessible links", () => {
     render(<HomePage />);
 

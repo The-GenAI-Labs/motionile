@@ -97,11 +97,12 @@ def test_a_deployed_render_worker_on_the_runtime_role_starts() -> None:
 def test_a_deployed_migrator_passes_every_check_of_a_service() -> None:
     worker = deployed_render_worker(DatabaseSettings(url=RUNTIME_URL))
     owner_database = DatabaseSettings(url=RUNTIME_URL, direct_url=RUNTIME_URL, migration_url=SecretStr(OWNER_URL))
-    production = {"env": AppEnv.PRODUCTION, "providers_mode": ProvidersMode.LIVE}
-    migrator = worker.model_copy(
-        update={"app": AppSettings(**production, role=AppRole.MIGRATOR), "database": owner_database}
-    )
-    service = worker.model_copy(update={"app": AppSettings(**production, role=AppRole.SERVICE)})
+
+    def production(role: AppRole) -> AppSettings:
+        return AppSettings(env=AppEnv.PRODUCTION, providers_mode=ProvidersMode.LIVE, role=role)
+
+    migrator = worker.model_copy(update={"app": production(AppRole.MIGRATOR), "database": owner_database})
+    service = worker.model_copy(update={"app": production(AppRole.SERVICE)})
     service_problems = set(service.deployment_problems())
 
     assert {"AI_ANTHROPIC_API_KEY must be set", "AUTH_COOKIE_DOMAIN must be set"} <= service_problems

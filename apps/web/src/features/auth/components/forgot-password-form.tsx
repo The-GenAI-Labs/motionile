@@ -37,7 +37,7 @@ export function ForgotPasswordForm() {
   });
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-5xl leading-[1.05] font-normal tracking-[-0.01em] italic">
+      <h1 className="type-display text-[clamp(2.75rem,6vw,3.5rem)] text-balance">
         Forgot your password?
       </h1>
       <p className="text-muted-foreground">

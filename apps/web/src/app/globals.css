@@ -88,6 +88,7 @@ html:has(.theme-paper) body {
   --color-ring: var(--ring);
   --color-ink: var(--ink);
   --color-hot: var(--hot);
+  --color-paper: var(--paper);
   --color-tint-lime: var(--tint-lime);
   --color-tint-lilac: var(--tint-lilac);
   --color-tint-sky: var(--tint-sky);
@@ -102,7 +103,6 @@ html:has(.theme-paper) body {
   --color-brand-foreground: var(--brand-foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-display: var(--font-instrument-serif);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

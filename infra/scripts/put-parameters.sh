@@ -13,7 +13,9 @@ Usage: put-parameters.sh <staging|production> <values-file>
 Uploads every NAME=value line of <values-file> as a SecureString parameter. Parameters
 whose source is "owner" in deploy/parameters.csv go to /motionile/<environment>/NAME,
 which the instance reads; parameters whose source is "deploy" (DATABASE_MIGRATION_URL)
-go to /motionile-deploy/<environment>/NAME, which only the GitHub deploy role reads.
+go to /motionile-deploy/<environment>/NAME, encrypted with the customer managed key
+alias/motionile-<environment>-deploy-parameters that only the GitHub deploy role may use to
+decrypt (apply OpenTofu first, so the key exists).
 Every other name is refused. Values never appear on a command line or in output.
 Keep <values-file> outside git, for example infra/parameters/staging.env (ignored).
 
@@ -56,8 +58,10 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   value="${line#*=}"
   if [[ " ${owner_names[*]} " == *" $name "* ]]; then
     parameter_name="/motionile/${environment}/${name}"
+    key_arguments=()
   elif [[ " ${deploy_names[*]} " == *" $name "* ]]; then
     parameter_name="/motionile-deploy/${environment}/${name}"
+    key_arguments=(--key-id "alias/motionile-${environment}-deploy-parameters")
   else
     fail "line $line_number: $name is not an owner parameter in deploy/parameters.csv"
   fi
@@ -68,6 +72,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     --region "$region" \
     --name "$parameter_name" \
     --type SecureString \
+    "${key_arguments[@]}" \
     --tier Standard \
     --overwrite \
     --value "file://$value_file" \

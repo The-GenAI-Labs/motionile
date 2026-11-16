@@ -16,6 +16,7 @@ from motionile.modules.retention import (
     DELETE_RULES,
     SCRUB_RULES,
     DeleteRule,
+    OwnerPurgeRule,
     RetentionDeps,
     RetentionService,
     ScrubRule,
@@ -24,7 +25,8 @@ from motionile.modules.retention.repository import delete_statement, scrub_state
 from motionile.modules.retention.rules import BATCH_SIZE
 
 NOW = datetime(2026, 11, 4, 2, 40, tzinfo=UTC)
-RULES = {rule.name: rule for rule in DELETE_RULES}
+RULES = {rule.name: rule for rule in DELETE_RULES if isinstance(rule, DeleteRule)}
+OWNER_PURGES = [rule.name for rule in DELETE_RULES if isinstance(rule, OwnerPurgeRule)]
 
 
 def compiled(rule: DeleteRule) -> str:
@@ -44,7 +46,6 @@ EXPECTED: dict[str, tuple[str, ...]] = {
         "idempotency_records.locked_until < '2026-11-04 01:40:00",
         "idempotency_records.status = 'in_progress'",
     ),
-    "job_events": ("job_events.created_at < '2026-08-06",),
     "webhook_events": ("webhook_events.received_at < '2018-",),
     "share_links": (
         "share_links.blocked_at IS NULL",
@@ -58,21 +59,6 @@ EXPECTED: dict[str, tuple[str, ...]] = {
         "safety_reviews.status != 'open'",
         "safety_reviews.resolved_at < '2025-09-30",
         "safety_reviews.legal_hold_until IS NULL OR safety_reviews.legal_hold_until <= '2026-11-04 02:40:00",
-    ),
-    "moderation_events_allowed": (
-        "moderation_events.decision = 'allow'",
-        "moderation_events.created_at < '2026-08-06",
-        "NOT (EXISTS (SELECT",
-        "safety_reviews.status = 'open'",
-        "safety_reviews.resolved_at >= '2025-09-30",
-        "safety_reviews.legal_hold_until <= '2026-11-04 02:40:00",
-    ),
-    "moderation_events_flagged": (
-        "moderation_events.decision IN ('review', 'block')",
-        "moderation_events.created_at < '2025-09-30",
-        "NOT (EXISTS (SELECT",
-        "safety_reviews.event_id = moderation_events.id",
-        "safety_reviews.legal_hold_until <= '2026-11-04 02:40:00",
     ),
 }
 
@@ -91,7 +77,8 @@ def test_each_rule_deletes_in_bounded_batches_from_the_frozen_clock(name: str) -
 
 
 def test_only_append_only_tables_are_purged_through_an_owner_function() -> None:
-    assert [rule.name for rule in DELETE_RULES if rule.owner_purge is not None] == [
+    assert set(RULES).isdisjoint(OWNER_PURGES)
+    assert OWNER_PURGES == [
         "job_events",
         "moderation_events_allowed",
         "moderation_events_flagged",
@@ -102,6 +89,7 @@ def test_resolved_reviews_are_purged_before_the_events_they_point_at() -> None:
     names = [rule.name for rule in DELETE_RULES]
 
     assert names.index("safety_reviews") < names.index("moderation_events_flagged")
+    assert names.index("safety_reviews") < names.index("moderation_events_allowed")
 
 
 def test_webhook_payloads_of_finished_events_are_emptied_after_ninety_days() -> None:

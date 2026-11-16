@@ -106,6 +106,7 @@ case "$*" in
     ;;
   "login "*)
     cat >/dev/null
+    [[ -n "${FAIL_LOGIN:-}" ]] && exit 1
     ;;
   "pull"*)
     if [[ -n "${FAIL_PULL_TAG:-}" && "$*" == *":${FAIL_PULL_TAG}"* ]]; then exit 1; fi
@@ -560,6 +561,7 @@ def test_put_parameters_accepts_only_owner_parameters_and_hides_values(server: S
     assert "--type SecureString" in calls
     assert "sup3r=secret" not in calls + result.stdout + result.stderr
     assert uploaded == ["sup3r=secret", "turnstile-value"]
+    assert "--key-id" not in calls
     assert "DATABASE_URL" in result.stdout
 
 
@@ -581,6 +583,7 @@ def test_put_parameters_stores_the_owner_database_url_where_only_the_deploy_role
     assert result.returncode == 0, result.stderr
     assert "--name /motionile-deploy/staging/DATABASE_MIGRATION_URL" in calls
     assert "--name /motionile/staging/DATABASE_MIGRATION_URL" not in calls
+    assert "--key-id alias/motionile-staging-deploy-parameters" in calls
     assert "owner-secret" not in calls + result.stdout + result.stderr
 
 
@@ -978,3 +981,50 @@ def test_opentofu_points_database_ca_cert_path_at_the_bundle_in_the_images() -> 
 
     assert f'rds_ca_bundle_path                = "{RDS_CA_BUNDLE_PATH}"' in environment
     assert "var.enable_rds ? { DATABASE_CA_CERT_PATH = local.rds_ca_bundle_path } : {}" in environment
+
+
+def test_a_failure_between_rendering_and_the_first_migration_restores_the_environment(server: Server) -> None:
+    assert server.run("deploy.sh", "good").returncode == 0
+    previous = (server.root / ".env").read_text(encoding="utf-8")
+    server.set_parameters({**required_values(), "DATABASE_URL": "postgresql://new_app@db.example/motionile"})
+
+    result = server.run("deploy.sh", "next", extra_env={"FAIL_LOGIN": "1"})
+
+    assert result.returncode != 0
+    assert (server.root / ".env").read_text(encoding="utf-8") == previous
+    assert not (server.root / "state" / "previous.env").exists()
+    assert not (server.root / ".env.migrate").exists()
+
+
+def test_a_failed_redeploy_of_the_same_tag_restarts_it_with_the_previous_environment(server: Server) -> None:
+    assert server.run("deploy.sh", "same").returncode == 0
+    previous = (server.root / ".env").read_text(encoding="utf-8")
+    server.set_parameters({**required_values(), "DATABASE_URL": "postgresql://new_app@db.example/motionile"})
+
+    result = server.run("deploy.sh", "same", extra_env={"FAIL_READY_TAG": "same"})
+
+    environments = sorted(server.stub_dir.glob("up-env-*"))
+    assert result.returncode == 1
+    assert "restarting same with the previous environment" in result.stdout
+    assert "new_app" in environments[-2].read_text(encoding="utf-8")
+    assert environments[-1].read_text(encoding="utf-8") == previous
+    assert (server.root / ".env").read_text(encoding="utf-8") == previous
+
+
+def test_the_instance_role_explicitly_denies_the_deploy_and_other_environment_parameters() -> None:
+    modules = REPOSITORY_ROOT / "infra" / "aws" / "modules"
+    compute = (modules / "compute" / "main.tf").read_text(encoding="utf-8")
+    environment = ENVIRONMENT_MODULE.read_text(encoding="utf-8")
+    github = (modules / "iam-github" / "main.tf").read_text(encoding="utf-8")
+    key = (modules / "deploy-parameter-key" / "main.tf").read_text(encoding="utf-8")
+
+    assert 'sid    = "DenyOtherParameterNamespaces"' in compute
+    assert 'effect = "Deny"' in compute
+    assert '"ssm:GetParametersByPath"' in compute
+    assert 'actions   = ["ssm:DescribeParameters"]' in compute
+    assert '["/${var.project}-deploy", "/${var.project}"]' in environment
+    assert "setsubtract(local.known_environments, [var.environment])" in environment
+    assert "denied_parameter_paths          = local.denied_parameter_paths" in environment
+    assert "resources = [var.deploy_parameter_key]" in github
+    assert '"kms:*"' not in key
+    assert "identifiers = [var.deploy_role_arn]" in key

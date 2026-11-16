@@ -49,7 +49,7 @@ PURGE_JOB_EVENTS: Final = """
 CREATE FUNCTION motionile_purge_job_events(as_of timestamptz, batch integer) RETURNS integer
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp
+SET search_path = pg_catalog, pg_temp
 AS $purge$
 DECLARE
     removed integer;
@@ -73,7 +73,7 @@ CREATE FUNCTION motionile_purge_moderation_events(flagged boolean, as_of timesta
 RETURNS integer
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp
+SET search_path = pg_catalog, pg_temp
 AS $purge$
 DECLARE
     cutoff timestamptz := least(as_of, now());
@@ -111,7 +111,7 @@ PURGE_USER_CONSENTS: Final = """
 CREATE FUNCTION motionile_purge_user_consents(purged_user_id uuid) RETURNS integer
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp
+SET search_path = pg_catalog, pg_temp
 AS $purge$
 DECLARE
     removed integer;
@@ -135,6 +135,36 @@ END
 $purge$
 """
 
+KEEP_LEGAL_HOLD: Final = """
+CREATE FUNCTION motionile_keep_legal_hold() RETURNS trigger
+LANGUAGE plpgsql AS $hold$
+BEGIN
+    IF OLD.legal_hold_until IS NULL OR OLD.legal_hold_until <= now() THEN
+        RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+    END IF;
+    IF TG_OP = 'UPDATE' AND NEW.legal_hold_until IS NOT NULL AND NEW.legal_hold_until >= OLD.legal_hold_until THEN
+        RETURN NEW;
+    END IF;
+    IF current_setting('motionile.allow_purge', true) = 'on'
+        AND pg_catalog.pg_has_role(
+            current_user,
+            (SELECT relowner FROM pg_catalog.pg_class WHERE oid = TG_RELID),
+            'MEMBER'
+        ) THEN
+        RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+    END IF;
+    RAISE EXCEPTION 'safety review % is under legal hold until %', OLD.id, OLD.legal_hold_until
+        USING ERRCODE = 'insufficient_privilege';
+END
+$hold$
+"""
+KEEP_LEGAL_HOLD_TRIGGER: Final = """
+CREATE TRIGGER trg_safety_reviews_keep_legal_hold
+BEFORE UPDATE OR DELETE ON safety_reviews
+FOR EACH ROW EXECUTE FUNCTION motionile_keep_legal_hold()
+"""
+REVIEW_USER_FOREIGN_KEY: Final = "fk_safety_reviews_user_id_users"
+
 PURGE_SIGNATURES: Final = (
     "motionile_purge_job_events(timestamptz, integer)",
     "motionile_purge_moderation_events(boolean, timestamptz, integer)",
@@ -148,9 +178,21 @@ def upgrade() -> None:
         op.execute(statement)
     for signature in PURGE_SIGNATURES:
         op.execute(f"REVOKE ALL ON FUNCTION {signature} FROM PUBLIC")
+    op.drop_constraint(op.f(REVIEW_USER_FOREIGN_KEY), "safety_reviews", type_="foreignkey")
+    op.create_foreign_key(
+        op.f(REVIEW_USER_FOREIGN_KEY), "safety_reviews", "users", ["user_id"], ["id"], ondelete="RESTRICT"
+    )
+    op.execute(KEEP_LEGAL_HOLD)
+    op.execute(KEEP_LEGAL_HOLD_TRIGGER)
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER IF EXISTS trg_safety_reviews_keep_legal_hold ON safety_reviews")
+    op.execute("DROP FUNCTION IF EXISTS motionile_keep_legal_hold()")
+    op.drop_constraint(op.f(REVIEW_USER_FOREIGN_KEY), "safety_reviews", type_="foreignkey")
+    op.create_foreign_key(
+        op.f(REVIEW_USER_FOREIGN_KEY), "safety_reviews", "users", ["user_id"], ["id"], ondelete="CASCADE"
+    )
     for signature in reversed(PURGE_SIGNATURES):
         op.execute(f"DROP FUNCTION IF EXISTS {signature}")
     op.execute(GUC_GUARD)

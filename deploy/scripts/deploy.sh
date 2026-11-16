@@ -92,6 +92,17 @@ restore_environment() {
   if [[ -f "$PREVIOUS_ENV_FILE" ]]; then
     mv -f "$PREVIOUS_ENV_FILE" "$ENV_FILE"
     log "restored the previous environment file"
+    return 0
+  fi
+  return 1
+}
+
+environment_committed=no
+
+finish() {
+  forget_migration_env
+  if [[ "$environment_committed" != "yes" ]]; then
+    restore_environment || true
   fi
 }
 
@@ -146,9 +157,21 @@ roll_back() {
   local previous_tag="$2"
   local previous_release="$3"
   local restarted="$4"
-  restore_environment
+  local restored=no
+  if restore_environment; then
+    restored=yes
+  fi
   if [[ -z "$previous_tag" || "$previous_tag" == "$failed_tag" ]]; then
-    log "no previous tag to roll back to; services are left as they are"
+    if [[ "$restarted" == "restarted" && "$restored" == "yes" ]]; then
+      log "restarting $failed_tag with the previous environment"
+      if start_services; then
+        log "restart of $failed_tag with the previous environment succeeded"
+      else
+        log "restart of $failed_tag with the previous environment failed; check docker compose ps and logs"
+      fi
+    else
+      log "no previous tag to roll back to; services are left as they are"
+    fi
     return
   fi
   write_images_env "$previous_tag" "$previous_release"
@@ -192,7 +215,7 @@ main() {
   exec 9>"$LOCK_FILE"
   flock --nonblock 9 || die "another deployment holds $LOCK_FILE"
 
-  trap forget_migration_env EXIT
+  trap finish EXIT
   read_migration_url
   exec </dev/null
 
@@ -201,7 +224,6 @@ main() {
 
   snapshot_environment
   if ! "$script_dir/render-env.sh"; then
-    restore_environment
     die "could not render $ENV_FILE; nothing was changed"
   fi
   registry_login
@@ -213,7 +235,6 @@ main() {
   [[ -f "$CURRENT_RELEASE_FILE" ]] && previous_release=$(<"$CURRENT_RELEASE_FILE")
 
   if ! pull_images "$tag"; then
-    restore_environment
     die "could not pull images tagged $tag; nothing was changed"
   fi
   write_images_env "$tag" "$release"
@@ -237,6 +258,7 @@ main() {
   fi
 
   rm -f "$PREVIOUS_ENV_FILE"
+  environment_committed=yes
   if [[ -n "$previous_tag" && "$previous_tag" != "$tag" ]]; then
     printf '%s\n' "$previous_tag" >"$PREVIOUS_TAG_FILE"
     printf '%s\n' "$previous_release" >"$PREVIOUS_RELEASE_FILE"

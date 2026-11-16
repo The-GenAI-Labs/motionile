@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.integration.safety_support import make_user
@@ -13,6 +13,7 @@ from motionile.modules.retention import DELETE_RULES
 from motionile.modules.retention.repository import SqlRetentionRepository
 from motionile.modules.safety import ModerationEvent, SafetyReview
 from motionile.modules.safety.repository import NewEvent, NewReview, Resolution, ReviewFilter, SqlSafetyRepository
+from motionile.modules.users import User
 
 NOW = datetime(2026, 11, 6, 12, 0, tzinfo=UTC)
 RULES = {rule.name: rule for rule in DELETE_RULES}
@@ -205,6 +206,10 @@ async def test_retention_purges_old_rows_and_keeps_open_held_and_recent_ones(
     assert events == {recent_allow.id, old_open.id, held_match.id}
     assert reviews == {open_review.id, held_review.id}
 
+    with pytest.raises(DBAPIError, match="under legal hold"):
+        async with session.begin_nested():
+            await session.execute(delete(SafetyReview).where(SafetyReview.id == held_review.id))
+    await session.execute(text("SET LOCAL motionile.allow_purge = 'on'"))
     await session.execute(
         update(SafetyReview).where(SafetyReview.id == held_review.id).values(legal_hold_until=NOW - timedelta(days=1))
     )
@@ -213,3 +218,20 @@ async def test_retention_purges_old_rows_and_keeps_open_held_and_recent_ones(
     survivors = set(await session.scalars(select(ModerationEvent.id).where(ModerationEvent.user_id == user)))
     assert held_match.id not in survivors
     assert old_open.id in survivors
+
+
+async def test_a_user_with_a_review_under_legal_hold_cannot_be_deleted_by_a_cascade(
+    rolled_back_session: AsyncSession,
+) -> None:
+    session = rolled_back_session
+    user = await make_user(session)
+    match = new_event(user, check="child_safety", decision="block", reason_code="child_safety_match")
+    await insert_at(session, NOW, match)
+    await SqlSafetyRepository(session).insert_review(review_for(match, restricted=True, hold=NOW + timedelta(days=180)))
+
+    with pytest.raises(DBAPIError):
+        async with session.begin_nested():
+            await session.execute(delete(User).where(User.id == user))
+
+    events = set(await session.scalars(select(ModerationEvent.id).where(ModerationEvent.user_id == user)))
+    assert events == {match.id}

@@ -11,7 +11,7 @@ from tests.unit.engine.ai.graphs.support import SCENE_COUNT_FOR_THIRTY_SECONDS, 
 
 from motionile.core.config import Settings
 from motionile.core.resources import Resources
-from motionile.core.tasks.aggregate_lock import Aggregate, AggregateLease
+from motionile.core.tasks.aggregate_lock import Aggregate, AggregateBusyError, AggregateLease
 from motionile.engine.ai.graphs.deps import PipelineDependencies
 from motionile.engine.ai.job_options import JobStatus
 from motionile.engine.ai.llm.models import LlmTask
@@ -82,13 +82,14 @@ async def test_a_run_builds_the_dependencies_for_the_job_and_completes_it() -> N
     assert wiring.leases == [(Aggregate.JOB, harness.job_id)]
 
 
-async def test_a_run_whose_job_is_held_by_another_task_does_nothing() -> None:
+async def test_a_run_whose_job_is_held_by_another_task_raises_so_the_queue_retries_it_later() -> None:
     harness = build_harness()
     wiring = Wiring(harness)
     wiring.busy.add(harness.job_id)
     before = harness.store.job.status
 
-    await wiring.runner().run(harness.job_id)
+    with pytest.raises(AggregateBusyError):
+        await wiring.runner().run(harness.job_id)
 
     assert harness.store.job.status is before
     assert (wiring.builds, wiring.checkpointers) == ([], 0)

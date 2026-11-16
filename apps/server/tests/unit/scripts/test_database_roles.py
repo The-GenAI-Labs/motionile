@@ -8,6 +8,7 @@ from pydantic import SecretStr
 from motionile.core.config import DatabaseSettings
 from motionile.scripts import database_roles
 from motionile.scripts.database_roles import (
+    APPEND_ONLY_FLOOR,
     APPEND_ONLY_TABLES,
     CURRENT_IDENTITY,
     EXISTING_SCHEMAS,
@@ -31,7 +32,7 @@ PLAN = RolePlan(
     group="motionile_runtime",
     logins=("motionile_app",),
     schemas=("public", "langgraph"),
-    append_only=(("public", "audit_log"), ("public", "credit_ledger")),
+    append_only=tuple(sorted(APPEND_ONLY_FLOOR)),
 )
 
 
@@ -54,6 +55,9 @@ class FakeConnection:
     findings: dict[LiteralString, list[str]] = field(default_factory=dict[LiteralString, list[str]])
     executed: list[str] = field(default_factory=list[str])
     owner: tuple[bool, bool, bool, bool] = (False, True, True, False)
+    guards: list[tuple[object, ...]] = field(
+        default_factory=lambda: [(schema, table, True) for schema, table in sorted(APPEND_ONLY_FLOOR)]
+    )
 
     async def execute(self, query: LiteralString | sql.Composed, params: dict[str, object] | None = None) -> FakeCursor:
         if isinstance(query, sql.Composed):
@@ -64,7 +68,7 @@ class FakeConnection:
         answers: dict[LiteralString, list[tuple[object, ...]]] = {
             CURRENT_IDENTITY: [("motionile", "motionile")],
             EXISTING_SCHEMAS: [("public",), ("langgraph",)],
-            APPEND_ONLY_TABLES: [("public", "audit_log"), ("public", "credit_ledger")],
+            APPEND_ONLY_TABLES: self.guards,
             OWNER_CAPABILITIES: [self.owner],
             ROLE_EXISTS: [(1,)] if known else [],
             LOGIN_ATTRIBUTES: [self.roles[role]] if known else [],
@@ -109,8 +113,8 @@ def test_granting_creates_the_group_once_and_covers_existing_and_future_objects(
 def test_append_only_tables_keep_only_select_and_insert_after_the_schema_wide_grant() -> None:
     rendered = [statement.as_string(None) for statement in grant_statements(PLAN)]
     revokes = [
-        'REVOKE UPDATE, DELETE, TRUNCATE ON "public"."audit_log" FROM "motionile_runtime"',
-        'REVOKE UPDATE, DELETE, TRUNCATE ON "public"."credit_ledger" FROM "motionile_runtime"',
+        f'REVOKE UPDATE, DELETE, TRUNCATE ON "public"."{table}" FROM "motionile_runtime"'
+        for _, table in sorted(APPEND_ONLY_FLOOR)
     ]
     schema_wide = rendered.index(
         'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA "langgraph" TO "motionile_runtime"'
@@ -138,6 +142,34 @@ def test_revoking_undoes_every_grant_and_drops_the_group_only_when_asked() -> No
 async def test_the_plan_refuses_a_runtime_url_that_connects_as_the_owner() -> None:
     with pytest.raises(RoleSetupError, match="is the migration owner"):
         await plan_for(FakeConnection(), ["motionile"], "motionile_runtime")
+
+
+async def test_the_plan_refuses_a_disabled_append_only_guard() -> None:
+    connection = FakeConnection()
+    connection.guards = [(schema, table, table != "credit_ledger") for schema, table in sorted(APPEND_ONLY_FLOOR)]
+
+    with pytest.raises(RoleSetupError, match=r"guard trigger is disabled on public\.credit_ledger"):
+        await plan_for(connection, ["motionile_app"], "motionile_runtime")
+
+
+async def test_the_plan_refuses_when_a_known_append_only_table_lost_its_guard() -> None:
+    connection = FakeConnection()
+    connection.guards = [
+        (schema, table, True) for schema, table in sorted(APPEND_ONLY_FLOOR) if table != "audit_log"
+    ] + [("public", "brand_new_ledger", True)]
+
+    with pytest.raises(RoleSetupError, match=r"guard trigger is missing on public\.audit_log"):
+        await plan_for(connection, ["motionile_app"], "motionile_runtime")
+
+
+async def test_a_new_append_only_table_beyond_the_floor_is_covered_too() -> None:
+    connection = FakeConnection()
+    connection.guards = [*connection.guards, ("public", "brand_new_ledger", True)]
+
+    plan = await plan_for(connection, ["motionile_app"], "motionile_runtime")
+
+    assert ("public", "brand_new_ledger") in plan.append_only
+    assert set(APPEND_ONLY_FLOOR) < set(plan.append_only)
 
 
 async def test_the_plan_refuses_to_run_without_a_runtime_login() -> None:

@@ -68,14 +68,15 @@ gh run watch --repo <GITHUB_OWNER>/<REPO> "$(gh run list --repo <GITHUB_OWNER>/<
 
 Production waits for a reviewer to approve the `production` environment. This deploys the current head of the branch, which equals the running tag unless a merge is pending.
 
-Option B, on the instance as `deploy` (fastest, no SSH window needed):
+Option B, on the instance as `deploy` (fastest, no SSH window needed). `deploy.sh` reads the owner `DATABASE_MIGRATION_URL` on its standard input, and the instance cannot read that parameter itself: only the GitHub deploy role can decrypt it. Paste it from the password manager (`motionile-<ENV> ... motionile owner`); neither the instance nor your own AWS credentials can decrypt `/motionile-deploy/<ENV>/DATABASE_MIGRATION_URL`, whose KMS key lets only the GitHub deploy role decrypt. `read -rs` keeps it off the screen, the command line and the shell history:
 
 ```bash
-/srv/motionile/bundle/scripts/deploy.sh "$(cat /srv/motionile/state/current-tag)"
+IFS= read -rs owner_url
+printf '%s\n' "$owner_url" | /srv/motionile/bundle/scripts/deploy.sh "$(cat /srv/motionile/state/current-tag)"; unset owner_url
 curl -fsS https://<API_DOMAIN>/health/ready
 ```
 
-Expected result: the log ends with `deployed <tag>`, and readiness returns `{"status":"ok","checks":{"postgres":"ok","redis":"ok"}}`. `deploy.sh` also waits for `/health/ready` before it records the tag, so a wrong credential fails the deployment. When the tag is redeployed onto itself there is no older tag to roll back to: if it fails, fix the parameter and run it again.
+Expected result: the log ends with `deployed <tag>`, and readiness returns `{"status":"ok","checks":{"postgres":"ok","redis":"ok"}}`. `deploy.sh` also waits for `/health/ready` before it records the tag, so a wrong credential fails the deployment. When the tag is redeployed onto itself there is no older tag to roll back to: a failure before the restart leaves the running containers untouched, and a failure after it restarts the same tag with the previous environment; fix the parameter and run it again. Without the owner URL at hand, use Option A.
 
 ## 1. Database password (Neon)
 

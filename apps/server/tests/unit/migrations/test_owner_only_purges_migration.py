@@ -11,6 +11,7 @@ from motionile.modules.retention.rules import (
     FLAGGED_EVENT_RETENTION,
     JOB_EVENT_RETENTION,
     RESOLVED_REVIEW_RETENTION,
+    OwnerPurgeRule,
 )
 from motionile.modules.users.consent_repository import PURGE_CONSENTS
 from motionile.modules.users.tasks import PURGE_RETENTION, UNVERIFIED_RETENTION
@@ -25,6 +26,17 @@ class RecordingOp:
 
     def execute(self, statement: object) -> None:
         self.statements.append(str(statement))
+
+    def f(self, name: str) -> str:
+        return name
+
+    def drop_constraint(self, name: str, table: str, type_: str) -> None:
+        self.statements.append(f"DROP CONSTRAINT {name} ON {table} ({type_})")
+
+    def create_foreign_key(  # noqa: PLR0913, PLR0917
+        self, name: str, source: str, referent: str, local: list[str], remote: list[str], ondelete: str
+    ) -> None:
+        self.statements.append(f"FOREIGN KEY {name} {source}({local[0]}) -> {referent}({remote[0]}) {ondelete}")
 
 
 @pytest.fixture
@@ -73,7 +85,7 @@ def test_every_purge_runs_as_the_owner_with_a_pinned_search_path_and_no_public_e
     assert len(functions) == len(migration.PURGE_SIGNATURES) == 3
     for function in functions:
         assert "SECURITY DEFINER" in function
-        assert "SET search_path = pg_catalog, public, pg_temp" in function
+        assert "SET search_path = pg_catalog, pg_temp" in function
         assert "set_config('motionile.allow_purge', 'on', true)" in function
         assert "set_config('motionile.allow_purge', 'off', true)" in function
     for signature in migration.PURGE_SIGNATURES:
@@ -120,7 +132,13 @@ def test_the_downgrade_drops_the_purges_and_restores_the_flag_only_guard(
 ) -> None:
     statements = run(migration, monkeypatch, "downgrade")
 
-    assert statements[:3] == [
+    assert statements[:4] == [
+        "DROP TRIGGER IF EXISTS trg_safety_reviews_keep_legal_hold ON safety_reviews",
+        "DROP FUNCTION IF EXISTS motionile_keep_legal_hold()",
+        "DROP CONSTRAINT fk_safety_reviews_user_id_users ON safety_reviews (foreignkey)",
+        "FOREIGN KEY fk_safety_reviews_user_id_users safety_reviews(user_id) -> users(id) CASCADE",
+    ]
+    assert statements[4:7] == [
         f"DROP FUNCTION IF EXISTS {signature}" for signature in reversed(migration.PURGE_SIGNATURES)
     ]
     assert "pg_has_role" not in statements[-1]
@@ -130,10 +148,34 @@ def test_the_downgrade_drops_the_purges_and_restores_the_flag_only_guard(
 def test_the_application_calls_exactly_the_functions_the_migration_creates(migration: ModuleType) -> None:
     created = {signature.split("(")[0] for signature in migration.PURGE_SIGNATURES}
     called = {
-        str(rule.owner_purge).split("(")[0].removeprefix("SELECT ")
+        str(rule.statement).split("(")[0].removeprefix("SELECT ")
         for rule in DELETE_RULES
-        if rule.owner_purge is not None
+        if isinstance(rule, OwnerPurgeRule)
     }
     called.add(str(PURGE_CONSENTS).split("(")[0].removeprefix("SELECT "))
 
     assert called == created
+
+
+def test_a_user_with_a_safety_review_is_never_removed_by_a_cascade(
+    migration: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    statements = run(migration, monkeypatch, "upgrade")
+
+    assert "FOREIGN KEY fk_safety_reviews_user_id_users safety_reviews(user_id) -> users(id) RESTRICT" in statements
+    assert statements.index("DROP CONSTRAINT fk_safety_reviews_user_id_users ON safety_reviews (foreignkey)") < (
+        statements.index("FOREIGN KEY fk_safety_reviews_user_id_users safety_reviews(user_id) -> users(id) RESTRICT")
+    )
+
+
+def test_a_review_under_legal_hold_can_be_neither_deleted_nor_shortened_except_by_an_owner_purge(
+    migration: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    statements = run(migration, monkeypatch, "upgrade")
+    function = migration.KEEP_LEGAL_HOLD
+
+    assert statements[-2:] == [function, migration.KEEP_LEGAL_HOLD_TRIGGER]
+    assert "OLD.legal_hold_until IS NULL OR OLD.legal_hold_until <= now()" in function
+    assert "NEW.legal_hold_until >= OLD.legal_hold_until" in function
+    assert "pg_catalog.pg_has_role(" in function
+    assert "BEFORE UPDATE OR DELETE ON safety_reviews" in migration.KEEP_LEGAL_HOLD_TRIGGER

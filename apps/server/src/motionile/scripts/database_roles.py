@@ -38,13 +38,24 @@ FROM pg_roles owner, pg_database db
 WHERE owner.rolname = current_user AND db.datname = current_database()
 """
 APPEND_ONLY_TABLES: Final[LiteralString] = """
-SELECT DISTINCT n.nspname, c.relname FROM pg_trigger t
+SELECT n.nspname, c.relname, bool_and(t.tgenabled <> 'D') FROM pg_trigger t
 JOIN pg_class c ON c.oid = t.tgrelid
 JOIN pg_namespace n ON n.oid = c.relnamespace
 JOIN pg_proc p ON p.oid = t.tgfoid
 WHERE p.proname = 'forbid_append_only_mutation' AND NOT t.tgisinternal AND n.nspname = ANY(%(schemas)s)
+GROUP BY 1, 2
 ORDER BY 1, 2
 """
+APPEND_ONLY_FLOOR: Final = frozenset(
+    {
+        ("public", "audit_log"),
+        ("public", "credit_ledger"),
+        ("public", "usage_records"),
+        ("public", "job_events"),
+        ("public", "user_consents"),
+        ("public", "moderation_events"),
+    }
+)
 OWNED_SCHEMAS: Final[LiteralString] = """
 SELECT nspname FROM pg_namespace
 WHERE nspname = ANY(%(schemas)s) AND pg_has_role(%(role)s, nspowner, 'USAGE')
@@ -264,7 +275,16 @@ async def plan_for(connection: Connection, logins: Sequence[str], group: str) ->
     existing = await names(connection, EXISTING_SCHEMAS, {"schemas": list(APPLICATION_SCHEMAS)})
     schemas = tuple(schema for schema in APPLICATION_SCHEMAS if schema in existing)
     cursor = await connection.execute(APPEND_ONLY_TABLES, {"schemas": list(schemas)})
-    append_only = tuple((str(schema), str(table)) for schema, table in await cursor.fetchall())
+    guards = [(str(schema), str(table), bool(enabled)) for schema, table, enabled in await cursor.fetchall()]
+    append_only = tuple((schema, table) for schema, table, _ in guards)
+    disabled = sorted(f"{schema}.{table}" for schema, table, enabled in guards if not enabled)
+    if disabled:
+        message = f"the append-only guard trigger is disabled on {', '.join(disabled)}; enable it before deploying"
+        raise RoleSetupError(message)
+    if "public" in schemas and not set(append_only) >= APPEND_ONLY_FLOOR:
+        missing = sorted(f"{schema}.{table}" for schema, table in APPEND_ONLY_FLOOR - set(append_only))
+        message = f"the append-only guard trigger is missing on {', '.join(missing)}"
+        raise RoleSetupError(message)
     return RolePlan(
         owner=owner,
         database=database,

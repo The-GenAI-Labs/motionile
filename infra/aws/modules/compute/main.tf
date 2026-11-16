@@ -13,10 +13,16 @@ data "aws_ssm_parameter" "ubuntu_ami" {
 }
 
 locals {
-  region         = data.aws_region.current.region
-  account_id     = data.aws_caller_identity.current.account_id
-  partition      = data.aws_partition.current.partition
-  parameter_arn  = "arn:${local.partition}:ssm:${local.region}:${local.account_id}:parameter${var.parameter_path}"
+  region        = data.aws_region.current.region
+  account_id    = data.aws_caller_identity.current.account_id
+  partition     = data.aws_partition.current.partition
+  parameter_arn = "arn:${local.partition}:ssm:${local.region}:${local.account_id}:parameter${var.parameter_path}"
+  denied_parameter_arns = flatten([
+    for path in var.denied_parameter_paths : [
+      "arn:${local.partition}:ssm:${local.region}:${local.account_id}:parameter${path}",
+      "arn:${local.partition}:ssm:${local.region}:${local.account_id}:parameter${path}/*",
+    ]
+  ])
   snapshot_tag   = "${var.name}-data"
   data_volume_id = replace(aws_ebs_volume.data.id, "-", "")
 }
@@ -110,6 +116,29 @@ data "aws_iam_policy_document" "instance" {
     sid       = "ReadEnvironmentParameters"
     actions   = ["ssm:GetParametersByPath", "ssm:GetParameters", "ssm:GetParameter"]
     resources = [local.parameter_arn, "${local.parameter_arn}/*"]
+  }
+
+  dynamic "statement" {
+    for_each = length(local.denied_parameter_arns) > 0 ? [local.denied_parameter_arns] : []
+
+    content {
+      sid    = "DenyOtherParameterNamespaces"
+      effect = "Deny"
+      actions = [
+        "ssm:GetParameter",
+        "ssm:GetParameters",
+        "ssm:GetParametersByPath",
+        "ssm:GetParameterHistory",
+      ]
+      resources = statement.value
+    }
+  }
+
+  statement {
+    sid       = "DenyParameterDiscovery"
+    effect    = "Deny"
+    actions   = ["ssm:DescribeParameters"]
+    resources = ["*"]
   }
 
   statement {

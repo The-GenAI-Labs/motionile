@@ -90,8 +90,8 @@ The owner URL is a deploy-only parameter: only the GitHub OIDC deploy role can r
 
 ### 1.3 Upload, deploy and verify (both)
 
-1. Apply OpenTofu for the environment, so the deploy role may read `/motionile-deploy/<ENV>/DATABASE_MIGRATION_URL`.
-2. Upload the file with `infra/scripts/put-parameters.sh <ENV> infra/parameters/<ENV>-database.env` ([secrets-rotation.md](secrets-rotation.md#upload-owner-parameters)): it prints `stored /motionile-deploy/<ENV>/DATABASE_MIGRATION_URL` and `stored /motionile/<ENV>/DATABASE_URL`. Delete the file.
+1. Apply OpenTofu for the environment. It creates the KMS key `alias/motionile-<ENV>-deploy-parameters`, which only the GitHub deploy role may use to decrypt, lets the deploy role read `/motionile-deploy/<ENV>/DATABASE_MIGRATION_URL`, and adds the instance role's explicit denials on `/motionile-deploy/*` and the other environment's parameters.
+2. Upload the file with `infra/scripts/put-parameters.sh <ENV> infra/parameters/<ENV>-database.env` ([secrets-rotation.md](secrets-rotation.md#upload-owner-parameters)): it prints `stored /motionile-deploy/<ENV>/DATABASE_MIGRATION_URL` and `stored /motionile/<ENV>/DATABASE_URL`, and encrypts the first with the deploy-parameter key (`--key-id`). Nobody but the deploy role can read it back, so keep the owner URL in the password manager. Delete the file.
 3. If an earlier Phase 19 build stored the owner URL under the instance path, delete it: `aws ssm delete-parameter --name /motionile/<ENV>/DATABASE_MIGRATION_URL`. Until then `render-env.sh` stops with `DATABASE_MIGRATION_URL is deploy-only`.
 4. Deploy. `deploy.sh` logs `granting the runtime database role its privileges` and `database-roles: apply done for motionile_app through motionile_runtime in public, langgraph (owner motionile, 6 append-only tables)`. A refusal names the problem, for example `the migration owner motionile does not own database motionile; as the master user run ALTER DATABASE motionile OWNER TO motionile`, `motionile_app: is a member of role rds_superuser` or `motionile_app: the login role does not exist`. It changes no grant, restores the previous `.env` and restarts nothing: the running containers keep their old URLs.
 5. Verify on the instance:
@@ -102,6 +102,23 @@ The owner URL is a deploy-only parameter: only the GitHub OIDC deploy role can r
    ```
 
    Expected result: a count of `0` and `absent`. `curl -fsS https://<API_DOMAIN>/health/ready` reports `ok`.
+
+6. Prove from your machine that the instance role cannot read the owner URL or the other environment's parameters (`<OTHER_ENV>` is `production` when `<ENV>` is `staging`, and the reverse):
+
+   ```bash
+   account=$(aws sts get-caller-identity --query Account --output text)
+   region=ap-south-1
+   aws iam simulate-principal-policy \
+     --policy-source-arn "arn:aws:iam::${account}:role/motionile-<ENV>-instance" \
+     --action-names ssm:GetParameter ssm:GetParameters ssm:GetParametersByPath \
+     --resource-arns \
+       "arn:aws:ssm:${region}:${account}:parameter/motionile-deploy/<ENV>/DATABASE_MIGRATION_URL" \
+       "arn:aws:ssm:${region}:${account}:parameter/motionile/<OTHER_ENV>/DATABASE_URL" \
+       "arn:aws:ssm:${region}:${account}:parameter/motionile/<ENV>/DATABASE_URL" \
+     --query 'EvaluationResults[].[EvalActionName, EvalResourceName, EvalDecision]' --output table
+   ```
+
+   Expected result: `explicitDeny` for every row on the two first resources, and `allowed` for `ssm:GetParameter` and `ssm:GetParameters` on `/motionile/<ENV>/DATABASE_URL`. `aws kms get-key-policy --key-id alias/motionile-<ENV>-deploy-parameters --policy-name default` shows `kms:Decrypt` granted to `motionile-<ENV>-github-deploy` only.
 
 ### 1.4 Confirm the pinned RDS CA bundle (once, and after every AWS rotation)
 
@@ -116,17 +133,21 @@ Expected result: the same 64-character hash twice. When AWS rotates the bundle, 
 
 ## 2. Run a check or a revoke by hand
 
-The host cannot read the owner URL, so an operator with the deploy role pipes it in for one run and the file is removed afterwards:
+The host cannot read the owner URL, so an operator pastes it for one run, in a Session Manager shell on the instance as `deploy`, and the file is removed when the subshell exits, whatever happens. Paste it from the password manager (`motionile-<ENV> ... motionile owner`); neither the instance nor your own AWS credentials can decrypt `/motionile-deploy/<ENV>/DATABASE_MIGRATION_URL`, whose KMS key lets only the GitHub deploy role decrypt:
 
 ```bash
-aws ssm get-parameter --name /motionile-deploy/<ENV>/DATABASE_MIGRATION_URL --with-decryption \
-  --query Parameter.Value --output text \
-  | ssh deploy@<HOST> 'umask 077; IFS= read -r url; printf "DATABASE_MIGRATION_URL=%s\n" "$url" > /srv/motionile/.env.migrate; \
-      /srv/motionile/bundle/scripts/compose.sh run --rm --no-deps migrate python -m motionile.scripts.database_roles check; \
-      rm -f /srv/motionile/.env.migrate'
+IFS= read -rs owner_url
+(
+  umask 077
+  trap 'rm -f /srv/motionile/.env.migrate' EXIT
+  printf "DATABASE_MIGRATION_URL='%s'\n" "$owner_url" > /srv/motionile/.env.migrate
+  /srv/motionile/bundle/scripts/compose.sh run --rm --no-deps migrate python -m motionile.scripts.database_roles check
+)
+unset owner_url
+test ! -e /srv/motionile/.env.migrate && echo absent
 ```
 
-Expected result: `database-roles: check done ...`.
+Expected result: `database-roles: check done ...` and `absent`. The value is single-quoted as in the file `deploy.sh` writes; a URL with a single quote is refused there too.
 
 ## 3. Rotate a password
 

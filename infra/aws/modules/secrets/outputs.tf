@@ -19,7 +19,7 @@ output "infra_parameter_names" {
 }
 
 output "deploy_parameter_names" {
-  description = "SecureString parameters only the GitHub deploy role reads; the instance role cannot."
+  description = "SecureString parameters encrypted with the deploy-parameter key, which only the GitHub deploy role may decrypt; the instance role is also denied their path explicitly."
   value       = [for name in local.deploy_names : "${local.deploy_path}/${name}"]
 }
 

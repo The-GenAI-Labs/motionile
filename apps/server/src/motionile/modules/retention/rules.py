@@ -3,15 +3,15 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Final
 
-from sqlalchemy import ColumnElement, TextClause, and_, exists, func, not_, or_, select, text
+from sqlalchemy import ColumnElement, TextClause, and_, func, not_, or_, select, text
 
 from motionile.core.idempotency import IdempotencyRecord
 from motionile.modules.auth import Session
 from motionile.modules.billing import WebhookEvent
-from motionile.modules.generation import JobEvent, ShareLink
+from motionile.modules.generation import ShareLink
 from motionile.modules.moderation import ContentReport
 from motionile.modules.prompts import EvalRun, PromptTemplate
-from motionile.modules.safety import ModerationEvent, SafetyReview
+from motionile.modules.safety import SafetyReview
 from motionile.modules.support import ContactMessage
 
 BATCH_SIZE: Final = 5000
@@ -46,7 +46,15 @@ class DeleteRule:
     name: str
     model: Any
     condition: Condition
-    owner_purge: TextClause | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerPurgeRule:
+    name: str
+    statement: TextClause
+
+
+type RetentionRule = DeleteRule | OwnerPurgeRule
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,10 +73,6 @@ def expired_idempotency_records(now: datetime) -> ColumnElement[bool]:
         IdempotencyRecord.status == "in_progress", IdempotencyRecord.locked_until < now - STALE_IDEMPOTENCY_LOCK
     )
     return or_(IdempotencyRecord.expires_at < now, abandoned)
-
-
-def old_job_events(now: datetime) -> ColumnElement[bool]:
-    return JobEvent.created_at < now - JOB_EVENT_RETENTION
 
 
 def scrubbable_webhooks(now: datetime) -> ColumnElement[bool]:
@@ -108,33 +112,6 @@ def review_not_held(now: datetime) -> ColumnElement[bool]:
     return or_(SafetyReview.legal_hold_until.is_(None), SafetyReview.legal_hold_until <= now)
 
 
-def retained_review(now: datetime) -> ColumnElement[bool]:
-    return exists().where(
-        SafetyReview.event_id == ModerationEvent.id,
-        or_(
-            SafetyReview.status == "open",
-            SafetyReview.resolved_at >= now - RESOLVED_REVIEW_RETENTION,
-            not_(review_not_held(now)),
-        ),
-    )
-
-
-def old_allowed_moderation_events(now: datetime) -> ColumnElement[bool]:
-    return and_(
-        ModerationEvent.decision == "allow",
-        ModerationEvent.created_at < now - ALLOWED_EVENT_RETENTION,
-        not_(retained_review(now)),
-    )
-
-
-def old_flagged_moderation_events(now: datetime) -> ColumnElement[bool]:
-    return and_(
-        ModerationEvent.decision.in_(("review", "block")),
-        ModerationEvent.created_at < now - FLAGGED_EVENT_RETENTION,
-        not_(retained_review(now)),
-    )
-
-
 def old_resolved_safety_reviews(now: datetime) -> ColumnElement[bool]:
     return and_(
         SafetyReview.status != "open",
@@ -143,27 +120,17 @@ def old_resolved_safety_reviews(now: datetime) -> ColumnElement[bool]:
     )
 
 
-DELETE_RULES: Final[tuple[DeleteRule, ...]] = (
+DELETE_RULES: Final[tuple[RetentionRule, ...]] = (
     DeleteRule("sessions", Session, expired_sessions),
     DeleteRule("idempotency_records", IdempotencyRecord, expired_idempotency_records),
-    DeleteRule("job_events", JobEvent, old_job_events, owner_purge=PURGE_JOB_EVENTS),
+    OwnerPurgeRule("job_events", PURGE_JOB_EVENTS),
     DeleteRule("webhook_events", WebhookEvent, old_webhooks),
     DeleteRule("share_links", ShareLink, expired_share_links),
     DeleteRule("content_reports", ContentReport, old_handled_reports),
     DeleteRule("contact_messages", ContactMessage, old_contact_messages),
     DeleteRule("eval_runs", EvalRun, old_eval_runs),
     DeleteRule("safety_reviews", SafetyReview, old_resolved_safety_reviews),
-    DeleteRule(
-        "moderation_events_allowed",
-        ModerationEvent,
-        old_allowed_moderation_events,
-        owner_purge=PURGE_ALLOWED_MODERATION_EVENTS,
-    ),
-    DeleteRule(
-        "moderation_events_flagged",
-        ModerationEvent,
-        old_flagged_moderation_events,
-        owner_purge=PURGE_FLAGGED_MODERATION_EVENTS,
-    ),
+    OwnerPurgeRule("moderation_events_allowed", PURGE_ALLOWED_MODERATION_EVENTS),
+    OwnerPurgeRule("moderation_events_flagged", PURGE_FLAGGED_MODERATION_EVENTS),
 )
 SCRUB_RULES: Final[tuple[ScrubRule, ...]] = (ScrubRule("webhook_payloads", scrubbable_webhooks),)

@@ -221,7 +221,7 @@ IFS= read -rs owner_url
 printf '%s\n' "$owner_url" | /srv/motionile/bundle/scripts/deploy.sh <TAG> <RELEASE_VERSION_OF_TAG>; unset owner_url
 ```
 
-`read -rs` waits for the owner `DATABASE_MIGRATION_URL`: paste it from the password manager (`motionile-<ENV> ... motionile owner`) or from `aws ssm get-parameter --name /motionile-deploy/<ENV>/DATABASE_MIGRATION_URL --with-decryption` on your machine; it is not echoed and never lands on a command line or in the shell history. The instance cannot read that parameter itself. Re-running the deploy workflow for `<TAG>` does the same without a shell.
+`read -rs` waits for the owner `DATABASE_MIGRATION_URL`: paste it from the password manager (`motionile-<ENV> ... motionile owner`); neither the instance nor your own AWS credentials can decrypt `/motionile-deploy/<ENV>/DATABASE_MIGRATION_URL`, whose KMS key lets only the GitHub deploy role decrypt. It is not echoed and never lands on a command line or in the shell history. Re-running the deploy workflow for `<TAG>` does the same without a shell.
 
 Expected result: the log ends with `deployed <TAG> as release <RELEASE_VERSION_OF_TAG>`, the exit status is 0, `cat /srv/motionile/state/current-tag` prints `<TAG>`, and `curl -fsS https://api.<DOMAIN>/health/live` reports `<RELEASE_VERSION_OF_TAG>`. `<RELEASE_VERSION_OF_TAG>` is the `v*` tag of that commit (`git tag --points-at <TAG>`); leave it out on staging.
 

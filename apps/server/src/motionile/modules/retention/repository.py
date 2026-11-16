@@ -9,7 +9,7 @@ from motionile.engine.ai.job_options import JobStatus
 from motionile.modules.billing import WebhookEvent
 from motionile.modules.generation import Job
 from motionile.modules.media import Asset, Render
-from motionile.modules.retention.rules import BATCH_SIZE, DeleteRule, ScrubRule
+from motionile.modules.retention.rules import BATCH_SIZE, DeleteRule, OwnerPurgeRule, RetentionRule, ScrubRule
 
 RELEASED_JOB_STATUSES: Final = (JobStatus.FAILED.value, JobStatus.CANCELLED.value)
 
@@ -33,9 +33,9 @@ class SqlRetentionRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def delete_batch(self, rule: DeleteRule, now: datetime) -> int:
-        if rule.owner_purge is not None:
-            return int(await self.session.scalar(rule.owner_purge, {"as_of": now, "batch": BATCH_SIZE}) or 0)
+    async def delete_batch(self, rule: RetentionRule, now: datetime) -> int:
+        if isinstance(rule, OwnerPurgeRule):
+            return int(await self.session.scalar(rule.statement, {"as_of": now, "batch": BATCH_SIZE}) or 0)
         result = await self.session.execute(delete_statement(rule, now))
         return int(getattr(result, "rowcount", 0) or 0)
 

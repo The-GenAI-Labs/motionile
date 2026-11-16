@@ -52,6 +52,12 @@ variable "deploy_parameter_arns" {
   default     = []
 }
 
+variable "deploy_parameter_key" {
+  description = "ARN of the customer managed KMS key that encrypts the deploy-only parameters; its key policy lets only this role decrypt."
+  type        = string
+  default     = null
+}
+
 variable "render_deploy_enabled" {
   description = "Let the role register render task definitions and roll out the ECS render service."
   type        = bool

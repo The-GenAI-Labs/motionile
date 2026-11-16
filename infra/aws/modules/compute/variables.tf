@@ -87,6 +87,17 @@ variable "parameter_path" {
   type        = string
 }
 
+variable "denied_parameter_paths" {
+  description = "SSM parameter paths the instance must never read, such as /motionile-deploy and the other environments' /motionile/<env>; denied explicitly because AmazonSSMManagedInstanceCore allows ssm:GetParameter on every parameter."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for path in var.denied_parameter_paths : can(regex("^/[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$", path))])
+    error_message = "Every denied parameter path must start with / and have no trailing slash."
+  }
+}
+
 variable "cloudwatch_agent_parameter_name" {
   description = "Name of the SSM parameter holding the CloudWatch agent configuration."
   type        = string

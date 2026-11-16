@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.core.clock import Clock
 from motionile.core.config import get_settings
 from motionile.core.resources import build_resources
-from motionile.core.tasks.aggregate_lock import Aggregate, postgres_aggregate_lease
+from motionile.core.tasks.aggregate_lock import Aggregate, AggregateBusyError, postgres_aggregate_lease
 from motionile.core.tasks.registry import Queue, defer_after_commit, periodic_task, task
 from motionile.core.tasks.stalled import resumable_tasks
 from motionile.modules.media.builders import assets_for, render_events_for, render_pipeline_for, speech_for
@@ -53,8 +53,8 @@ async def run_render(render_id: str) -> None:
     lease = postgres_aggregate_lease(settings.database)
     async with lease(Aggregate.RENDER, UUID(render_id)) as held:
         if not held:
-            logger.warning("media.render_skipped_busy", render_id=render_id)
-            return
+            logger.warning("media.render_busy", render_id=render_id)
+            raise AggregateBusyError(Aggregate.RENDER, UUID(render_id))
         resources = build_resources(settings, application_name="motionile-render")
         try:
             pipeline = render_pipeline_for(resources, lambda fps: build_toolchain(settings, fps))

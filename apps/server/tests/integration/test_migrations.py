@@ -1231,7 +1231,7 @@ def test_the_owner_purge_revision_creates_definer_purges_and_downgrades_cleanly(
     for definer, public_execute, config_line in facts.values():
         assert definer
         assert not public_execute
-        assert "search_path=pg_catalog, public, pg_temp" in config_line
+        assert "search_path=pg_catalog, pg_temp" in config_line
 
     command.downgrade(config, "-1")
     assert purge_function_facts(engine) == {}

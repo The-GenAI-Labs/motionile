@@ -20,8 +20,13 @@ locals {
 
   conditional_infra_parameter_names = ["CLOUDFRONT_KEY_PAIR_ID", "REDIS_URL", "REDIS_REQUIRE_TLS", "RENDER_ON_ECS", "PROXY_CADDYFILE", "DATABASE_CA_CERT_PATH"]
   rds_ca_bundle_path                = "/etc/motionile/certs/rds-global-bundle.pem"
-  database_statement_cache_size     = coalesce(var.database_statement_cache_size, var.enable_rds ? 100 : 0)
-  render_release_version            = var.render_image_tag == null ? null : "sha-${substr(var.render_image_tag, 0, 12)}"
+  known_environments                = ["staging", "production"]
+  denied_parameter_paths = concat(
+    ["/${var.project}-deploy", "/${var.project}"],
+    [for environment in setsubtract(local.known_environments, [var.environment]) : "/${var.project}/${environment}"],
+  )
+  database_statement_cache_size = coalesce(var.database_statement_cache_size, var.enable_rds ? 100 : 0)
+  render_release_version        = var.render_image_tag == null ? null : "sha-${substr(var.render_image_tag, 0, 12)}"
 
   cache_clients = merge(
     { app-instance = module.compute.security_group_id },
@@ -207,6 +212,7 @@ module "compute" {
   ses_configuration_set_arn       = module.email.configuration_set_arn
   log_group_arn                   = module.observability.log_group_arn
   parameter_path                  = module.secrets.path
+  denied_parameter_paths          = local.denied_parameter_paths
   cloudwatch_agent_parameter_name = module.observability.agent_config_parameter_name
   alert_topic_arn                 = module.observability.alert_topic_arn
   alarm_runbook_url               = "${var.runbook_base_url}/alarms.md#instance-recovery"
@@ -268,11 +274,20 @@ module "iam_github" {
   pull_repository_arns  = var.promotion_source_repository_arns
   security_group_arn    = module.compute.security_group_arn
   deploy_parameter_arns = module.secrets.deploy_parameter_arns
+  deploy_parameter_key  = module.deploy_parameter_key.key_arn
 
   render_deploy_enabled              = var.render_on_ecs
   render_task_definition_arn_pattern = var.render_on_ecs ? "arn:${local.partition}:ecs:${local.region}:${local.account_id}:task-definition/${module.render_cluster[0].task_family}:*" : null
   render_service_arn                 = var.render_on_ecs ? module.render_cluster[0].service_arn : null
   render_pass_role_arns              = var.render_on_ecs ? [module.render_cluster[0].task_role_arn, module.render_cluster[0].execution_role_arn] : []
+}
+
+module "deploy_parameter_key" {
+  source = "../deploy-parameter-key"
+
+  name            = local.name
+  deploy_role_arn = module.iam_github.deploy_role_arn
+  parameter_arns  = module.secrets.deploy_parameter_arns
 }
 
 module "dns" {

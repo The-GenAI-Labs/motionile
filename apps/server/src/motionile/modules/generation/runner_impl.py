@@ -7,7 +7,7 @@ import structlog
 
 from motionile.core.config import Settings
 from motionile.core.resources import Resources, build_resources
-from motionile.core.tasks.aggregate_lock import Aggregate, AggregateLease, postgres_aggregate_lease
+from motionile.core.tasks.aggregate_lock import Aggregate, AggregateBusyError, AggregateLease, postgres_aggregate_lease
 from motionile.engine.ai.graphs.deps import PipelineDependencies
 from motionile.engine.ai.graphs.resume import ApprovalResume
 from motionile.engine.ai.graphs.run import RunOutcome, run_graph
@@ -65,13 +65,13 @@ class GraphPipelineRunner:
             return
         await self._execute(job_id, ApprovalResume.regenerate(instructions))
 
-    async def _execute(self, job_id: UUID, resume: ApprovalResume | None) -> RunOutcome | None:
+    async def _execute(self, job_id: UUID, resume: ApprovalResume | None) -> RunOutcome:
         async with self._open_resources() as resources:
             lease = self._lease_for(resources.settings)
             async with lease(Aggregate.JOB, job_id) as held:
                 if not held:
-                    logger.warning("generation.run_skipped_busy", job_id=str(job_id), resumed=resume is not None)
-                    return None
+                    logger.warning("generation.run_busy", job_id=str(job_id), resumed=resume is not None)
+                    raise AggregateBusyError(Aggregate.JOB, job_id)
                 async with self._open_checkpointer(resources.settings) as saver:
                     deps = await self._build(resources, job_id)
                     outcome = await run_graph(deps, job_id, saver, resume)

@@ -2309,8 +2309,10 @@ One row per OAuth client: registered dynamically (RFC 7591), described by a Clie
 | `logo_uri`                   | `text`        | yes  | -                                      | Added: at most 2048 characters; the consent screen never loads it from the client's host directly                                             |
 | `redirect_uris`              | `text[]`      | no   | -                                      | Exact-match allowlist, 1 to 20 entries (`https`, or loopback for native clients, validated by the service)                                    |
 | `grant_types`                | `text[]`      | no   | `'{authorization_code,refresh_token}'` | Added: a subset of `authorization_code` and `refresh_token`                                                                                   |
-| `token_endpoint_auth_method` | `text`        | no   | `'none'`                               | Added: `none`, `client_secret_post`, `client_secret_basic`; replaces `is_confidential`                                                        |
+| `token_endpoint_auth_method` | `text`        | no   | `'none'`                               | Added: `none`, `client_secret_post`, `client_secret_basic`, and since Phase 18 `private_key_jwt`; replaces `is_confidential`                  |
 | `client_secret_hash`         | `bytea`       | yes  | -                                      | SHA-256 of the secret of a confidential client                                                                                                |
+| `jwks_uri`                   | `text`        | yes  | -                                      | Phase 18: the `https` key set URL of a `private_key_jwt` metadata document client, at most 2048 characters                                    |
+| `allowed_scopes`             | `text[]`      | yes  | -                                      | Phase 18: the admin-set scope ceiling, 1 to 12 known scopes; `NULL` allows every scope (ADR 0087)                                             |
 | `software_id`                | `text`        | yes  | -                                      | Added: RFC 7591 `software_id`, at most 255 characters                                                                                         |
 | `software_version`           | `text`        | yes  | -                                      | Added: at most 64 characters                                                                                                                  |
 | `metadata`                   | `jsonb`       | no   | `'{}'`                                 | Added: the stored registration request or metadata document, for audit and display; never queried                                             |
@@ -2326,7 +2328,7 @@ One row per OAuth client: registered dynamically (RFC 7591), described by a Clie
 | `created_at`                 | `timestamptz` | no   | `now()`                                |                                                                                                                                               |
 | `updated_at`                 | `timestamptz` | no   | `now()`                                |                                                                                                                                               |
 
-`is_confidential` was dropped: `token_endpoint_auth_method` already says whether the client authenticates, and two columns could disagree. A metadata-document client that asks for `private_key_jwt` is rejected; only the three methods above are supported.
+`is_confidential` was dropped: `token_endpoint_auth_method` already says whether the client authenticates, and two columns could disagree. Since Phase 18 (migration `0015`) a metadata-document client that names `private_key_jwt` with a `jwks_uri` authenticates with RFC 7523 assertions; dynamic and manual clients keep the other three methods.
 
 - `pk_mcp_clients` primary key (`id`).
 - `uq_mcp_clients_client_id` unique (`client_id`): lookup at authorization and token requests.
@@ -2341,7 +2343,12 @@ One row per OAuth client: registered dynamically (RFC 7591), described by a Clie
 - `ck_mcp_clients_grant_types_valid`: `cardinality(grant_types) >= 1 AND grant_types <@ ARRAY['authorization_code', 'refresh_token']::text[]`.
 - `ck_mcp_clients_token_endpoint_auth_method`: `token_endpoint_auth_method IN ('none', 'client_secret_post', 'client_secret_basic')`.
 - `ck_mcp_clients_client_secret_hash_length`: `client_secret_hash IS NULL OR octet_length(client_secret_hash) = 32`.
-- `ck_mcp_clients_secret_matches_type`: `(token_endpoint_auth_method = 'none') = (client_secret_hash IS NULL)`.
+- `ck_mcp_clients_token_endpoint_auth_method`: `token_endpoint_auth_method IN ('none', 'client_secret_post', 'client_secret_basic', 'private_key_jwt')`.
+- `ck_mcp_clients_secret_matches_type`: `(token_endpoint_auth_method IN ('client_secret_post', 'client_secret_basic')) = (client_secret_hash IS NOT NULL)`.
+- `ck_mcp_clients_jwks_matches_type`: `(token_endpoint_auth_method = 'private_key_jwt') = (jwks_uri IS NOT NULL)`.
+- `ck_mcp_clients_private_key_jwt_document_only`: `token_endpoint_auth_method <> 'private_key_jwt' OR registration_type = 'metadata_document'`.
+- `ck_mcp_clients_jwks_uri_format`: `jwks_uri IS NULL OR (jwks_uri LIKE 'https://%' AND char_length(jwks_uri) <= 2048)`.
+- `ck_mcp_clients_allowed_scopes_valid`: `allowed_scopes IS NULL OR (cardinality(allowed_scopes) BETWEEN 1 AND 12 AND allowed_scopes <@ ARRAY[...the twelve scopes...])`.
 - `ck_mcp_clients_software_length`: `software_id` 1 to 255 and `software_version` 1 to 64 characters when set.
 - `ck_mcp_clients_metadata_object`: `jsonb_typeof(metadata) = 'object'`.
 - `ck_mcp_clients_metadata_cache_consistent`: `metadata_expires_at IS NULL OR (metadata_fetched_at IS NOT NULL AND metadata_expires_at >= metadata_fetched_at)`.
@@ -2367,7 +2374,7 @@ One row per authorization of a client by a user: the refresh-token family. Re-co
 | `daily_credit_limit` | `bigint`      | no   | -       | Added: credits the client may spend in a rolling 24 hours, set on the consent screen and editable in `settings/integrations` |
 | `last_used_at`       | `timestamptz` | yes  | -       | Added: last token refresh or MCP request                                                                                     |
 | `revoked_at`         | `timestamptz` | yes  | -       |                                                                                                                              |
-| `revoke_reason`      | `text`        | yes  | -       | Added: `user`, `admin`, `client`, `reuse_detected`, `client_blocked`, `user_suspended`, `user_deleted`                       |
+| `revoke_reason`      | `text`        | yes  | -       | Added: `user`, `admin`, `client`, `reuse_detected`, `client_blocked`, `user_suspended`, `user_deleted`, `scope_ceiling`      |
 | `expires_at`         | `timestamptz` | no   | -       | Absolute lifetime of the family (90 days by default), copied to every refresh token                                          |
 | `created_at`         | `timestamptz` | no   | `now()` |                                                                                                                              |
 | `updated_at`         | `timestamptz` | no   | `now()` |                                                                                                                              |
@@ -2381,7 +2388,7 @@ One row per authorization of a client by a user: the refresh-token family. Re-co
 - `ck_mcp_grants_scopes_valid`: `scopes <@` the twelve scopes.
 - `ck_mcp_grants_resource_format`: `char_length(resource) BETWEEN 1 AND 2048 AND resource ~ '^https?://[^#\s]+$'` (`http` only for local development; the service requires the configured MCP URL).
 - `ck_mcp_grants_daily_credit_limit_non_negative`: `daily_credit_limit >= 0`.
-- `ck_mcp_grants_revoke_reason`: `revoke_reason IS NULL OR revoke_reason IN ('user', 'admin', 'client', 'reuse_detected', 'client_blocked', 'user_suspended', 'user_deleted')`.
+- `ck_mcp_grants_revoke_reason`: `revoke_reason IS NULL OR revoke_reason IN ('user', 'admin', 'client', 'reuse_detected', 'client_blocked', 'user_suspended', 'user_deleted', 'scope_ceiling')`.
 - `ck_mcp_grants_revocation_consistent`: `(revoked_at IS NULL) = (revoke_reason IS NULL)`.
 - `ix_mcp_grants_user_id_client_id` unique (`user_id`, `client_id`) `WHERE revoked_at IS NULL`: one live grant per user and client; the consent screen finds it to update. Named `ix_` like every other partial unique index, because Postgres cannot express it as a constraint.
 - `ix_mcp_grants_user_id_created_at` (`user_id`, `created_at`): connected clients list; supports the foreign key.
@@ -2424,20 +2431,20 @@ Module `integrations` · Phase 12 · Mutable · **Addition**
 
 Credits spent through one MCP grant or one API key, so the per-client daily credit limit can be checked before a reservation. One row per spending call, written in the transaction that reserves the credits; the ledger stays the record of the money.
 
-| Column           | Type          | Null | Default      | Notes                                                                                                 |
-| ---------------- | ------------- | ---- | ------------ | ----------------------------------------------------------------------------------------------------- |
-| `id`             | `uuid`        | no   | -            | UUIDv7                                                                                                |
-| `user_id`        | `uuid`        | no   | -            |                                                                                                       |
-| `mcp_grant_id`   | `uuid`        | yes  | -            | Set for calls made with an MCP access token                                                           |
-| `api_key_id`     | `uuid`        | yes  | -            | Set for calls made with an API key                                                                    |
-| `tool`           | `text`        | no   | -            | The MCP tool, such as `create_video`, `render_custom_video`, `revise_video` or `publish`              |
-| `reference_type` | `text`        | no   | -            | `job`, `publication`                                                                                  |
-| `reference_id`   | `uuid`        | no   | -            | The job or publication the reservation belongs to, without a foreign key like every credits reference |
-| `credits`        | `bigint`      | no   | -            | The reserved estimate                                                                                 |
-| `status`         | `text`        | no   | `'reserved'` | `reserved`, `committed`, `released`                                                                   |
-| `charged`        | `bigint`      | yes  | -            | Credits finally committed; set exactly when `committed`                                               |
-| `created_at`     | `timestamptz` | no   | `now()`      |                                                                                                       |
-| `updated_at`     | `timestamptz` | no   | `now()`      |                                                                                                       |
+| Column           | Type          | Null | Default      | Notes                                                                                                          |
+| ---------------- | ------------- | ---- | ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `id`             | `uuid`        | no   | -            | UUIDv7                                                                                                         |
+| `user_id`        | `uuid`        | no   | -            |                                                                                                                |
+| `mcp_grant_id`   | `uuid`        | yes  | -            | Set for calls made with an MCP access token                                                                    |
+| `api_key_id`     | `uuid`        | yes  | -            | Set for calls made with an API key                                                                             |
+| `tool`           | `text`        | no   | -            | The MCP tool, such as `create_video`, `render_custom_video`, `revise_video` or `publish`                       |
+| `reference_type` | `text`        | no   | -            | `job`, `publication`, and since Phase 18 `publication_target` (a target retried after its publication settled) |
+| `reference_id`   | `uuid`        | no   | -            | The job or publication the reservation belongs to, without a foreign key like every credits reference          |
+| `credits`        | `bigint`      | no   | -            | The reserved estimate                                                                                          |
+| `status`         | `text`        | no   | `'reserved'` | `reserved`, `committed`, `released`                                                                            |
+| `charged`        | `bigint`      | yes  | -            | Credits finally committed; set exactly when `committed`                                                        |
+| `created_at`     | `timestamptz` | no   | `now()`      |                                                                                                                |
+| `updated_at`     | `timestamptz` | no   | `now()`      |                                                                                                                |
 
 The rolling 24-hour spend of a principal is the sum of `credits` over its `reserved` rows plus `charged` over its `committed` rows created in the window; `released` rows count nothing.
 
@@ -2448,7 +2455,7 @@ The rolling 24-hour spend of a principal is the sum of `credits` over its `reser
 - `uq_integration_usage_reference_type_reference_id` unique (`reference_type`, `reference_id`): one usage row per job or publication; an idempotent replay finds it.
 - `ck_integration_usage_principal`: `num_nonnulls(mcp_grant_id, api_key_id) = 1`.
 - `ck_integration_usage_tool_format`: `tool ~ '^[a-z][a-z0-9_]{0,63}$'`.
-- `ck_integration_usage_reference_type`: `reference_type IN ('job', 'publication')`.
+- `ck_integration_usage_reference_type`: `reference_type IN ('job', 'publication', 'publication_target')`.
 - `ck_integration_usage_status`: `status IN ('reserved', 'committed', 'released')`.
 - `ck_integration_usage_credits_range`: `credits >= 0 AND (charged IS NULL OR charged BETWEEN 0 AND credits)`.
 - `ck_integration_usage_charged_consistent`: `(status = 'committed') = (charged IS NOT NULL)`.

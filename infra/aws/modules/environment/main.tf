@@ -22,7 +22,7 @@ locals {
   rds_ca_bundle_path                = "/etc/motionile/certs/rds-global-bundle.pem"
   known_environments                = ["staging", "production"]
   denied_parameter_paths = concat(
-    ["/${var.project}-deploy", "/${var.project}"],
+    ["/${var.project}-deploy"],
     [for environment in setsubtract(local.known_environments, [var.environment]) : "/${var.project}/${environment}"],
   )
   database_statement_cache_size = coalesce(var.database_statement_cache_size, var.enable_rds ? 100 : 0)

@@ -250,6 +250,16 @@ resource "aws_iam_role_policy" "instance" {
   name   = "motionile-runtime"
   role   = aws_iam_role.instance.id
   policy = data.aws_iam_policy_document.instance.json
+
+  lifecycle {
+    precondition {
+      condition = alltrue([
+        for path in var.denied_parameter_paths :
+        var.parameter_path != path && !startswith(var.parameter_path, "${path}/")
+      ])
+      error_message = "A denied parameter path covers the instance's own parameter_path, which would deny the environment its configuration."
+    }
+  }
 }
 
 resource "aws_iam_instance_profile" "instance" {

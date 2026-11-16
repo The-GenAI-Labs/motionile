@@ -35,9 +35,9 @@ export function PublicHeaderShell({ children }: PublicHeaderShellProps) {
   return (
     <header
       data-scrolled={scrolled}
-      className="group/header fixed inset-x-0 top-0 z-40 flex justify-center px-3 transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] data-[scrolled=true]:pt-3 motion-reduce:transition-none"
+      className="group/header fixed inset-x-0 top-0 z-40 flex justify-center border-b border-transparent px-3 transition-[background-color,border-color] duration-300 data-[scrolled=true]:border-foreground/10 data-[scrolled=true]:bg-ink/80 data-[scrolled=true]:backdrop-blur-xl data-[scrolled=true]:backdrop-saturate-150 motion-reduce:transition-none"
     >
-      <div className="flex h-16 w-full max-w-7xl items-center justify-between gap-6 rounded-[1.75rem] border border-transparent px-4 transition-[max-width,height,background-color,border-color,box-shadow,padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[scrolled=true]/header:h-14 group-data-[scrolled=true]/header:max-w-[min(100%,48rem)] group-data-[scrolled=true]/header:border-foreground/15 group-data-[scrolled=true]/header:bg-ink/75 group-data-[scrolled=true]/header:pr-2 group-data-[scrolled=true]/header:pl-5 group-data-[scrolled=true]/header:shadow-2xl group-data-[scrolled=true]/header:shadow-ink/60 group-data-[scrolled=true]/header:backdrop-blur-2xl group-data-[scrolled=true]/header:backdrop-saturate-150 sm:px-6 motion-reduce:transition-none">
+      <div className="flex h-16 w-full max-w-7xl items-center justify-between gap-6 px-4 sm:px-6">
         {children}
       </div>
     </header>

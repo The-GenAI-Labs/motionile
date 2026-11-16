@@ -15,12 +15,13 @@ describe("home page", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the value proposition", () => {
+  it("keeps the hero to the heading, the highlights and the editor", () => {
     render(<HomePage />);
 
-    expect(
-      screen.getByText(/Motionile is an AI video editor that runs in your browser\./),
-    ).toBeInTheDocument();
+    const hero = screen.getByRole("region", { name: "The video editor you just talk to" });
+    expect(within(hero).getByRole("list", { name: "Every video is" })).toBeInTheDocument();
+    expect(within(hero).getByRole("figure")).toBeInTheDocument();
+    expect(within(hero).queryByRole("link", { name: "Start creating" })).not.toBeInTheDocument();
   });
 
   it("renders the calls to action as accessible links", () => {
@@ -29,7 +30,7 @@ describe("home page", () => {
     for (const action of screen.getAllByRole("link", { name: "Start creating" })) {
       expect(action).toHaveAttribute("href", "/register");
     }
-    expect(screen.getByRole("link", { name: "Explore the gallery" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Explore the full gallery" })).toHaveAttribute(
       "href",
       "/explore",
     );
@@ -135,7 +136,7 @@ describe("home page", () => {
     render(<HomePage />);
 
     expect(screen.getByRole("figure")).toHaveTextContent(
-      "The Motionile editor: an assistant that takes instructions on the left",
+      "The Motionile editor: a chat on the left where you ask for changes",
     );
   });
 

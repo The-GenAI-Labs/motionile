@@ -377,6 +377,49 @@ html:has(.theme-paper) body {
   }
 }
 
+@keyframes mo-preview-drift {
+  from {
+    transform: scale(1.02) translateX(0);
+  }
+  to {
+    transform: scale(1.1) translateX(-2%);
+  }
+}
+
+@keyframes mo-offside {
+  0%,
+  18% {
+    transform: skewX(-12deg) scaleY(0);
+    opacity: 0;
+  }
+  30%,
+  86% {
+    transform: skewX(-12deg) scaleY(1);
+    opacity: 1;
+  }
+  100% {
+    transform: skewX(-12deg) scaleY(1);
+    opacity: 0;
+  }
+}
+
+@keyframes mo-offside-label {
+  0%,
+  28% {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
+  36%,
+  86% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
 @utility type-display {
   font-family: var(--font-bricolage, var(--font-geist-sans)), var(--font-geist-sans), sans-serif;
   font-variation-settings: "opsz" 96;
@@ -398,6 +441,28 @@ html:has(.theme-paper) body {
   box-shadow:
     0 2.5rem 6rem -1.5rem rgb(17 17 16 / 0.45),
     0 0.75rem 2rem -0.75rem rgb(17 17 16 / 0.35);
+}
+
+@utility halftone-fade {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  mix-blend-mode: multiply;
+  mask-image: linear-gradient(to bottom, transparent, black 35%);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(closest-side, color-mix(in srgb, var(--mark-ink) 50%, white), white) 0 0 /
+        0.5rem 0.5rem,
+      radial-gradient(55% 60% at 12% 100%, color-mix(in srgb, var(--mark-ink) 62%, white), white),
+      radial-gradient(50% 55% at 90% 96%, color-mix(in srgb, var(--mark-ink) 58%, white), white),
+      linear-gradient(to bottom, white 30%, color-mix(in srgb, var(--mark-ink) 22%, white));
+    background-blend-mode: multiply;
+    filter: contrast(24);
+  }
 }
 
 @utility recut-clip {
@@ -463,6 +528,19 @@ html:has(.theme-paper) body {
 
     .queue-tick {
       animation: mo-queue 6s ease-in-out var(--queue-delay, 0s) infinite;
+    }
+
+    .preview-drift {
+      animation: mo-preview-drift 14s ease-in-out infinite alternate;
+    }
+
+    .offside-line {
+      transform-origin: 50% 100%;
+      animation: mo-offside 7s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    .offside-label {
+      animation: mo-offside-label 7s ease-out infinite;
     }
 
     .chat-step {

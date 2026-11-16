@@ -90,6 +90,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Notifications carry encrypted queue payloads, use after-commit enqueueing, and never log codes or destinations. SES v2 is the additional instance-role AWS SDK adapter.
 - Suspension goes through `UsersService.suspend`, which publishes `user.suspended`; `integrations` revokes the user's MCP grants and API keys on it.
 - `safety` owns `moderation_events`, `safety_reviews`, the legal-hold vault and the Hive callback, and registers its `SafetyScreener` with `users.content_screening` and the `safety_legal_hold` purge hold with the `users` purge registry when its package loads. `brand` owns `brand_profiles` and `brand_fonts`, and imports `users`, `voices` and `media`, never the reverse. `runtime_assets` owns `runtime_assets` (curated Lottie, GLB, texture and environment assets) and registers its payload source with `media.runtime_asset_sources` when its package loads.
+- `studio` owns `studio_projects`, `studio_revisions` (append-only), `studio_assets` and `studio_exports` (ADR 0092). It imports other modules only through their packages and no module imports it (import-linter `nothing-imports-studio`). The timeline document changes only through the typed operations of `engine/studio/ops.py`, applied all or nothing as one revision against `baseVersion`; regenerate `tests/fixtures/studio/ops-parity.json` from the server implementation whenever an operation changes, never by hand. The Studio agent returns operations through `engine/ai/llm` (task `studio.agent`), never ffmpeg arguments or caption text, and user text reaches ffmpeg only inside the escaped ASS files of `engine/studio/subtitles.py`.
 
 ## API design
 
@@ -106,7 +107,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 ## Database
 
 - Generate UUIDv7 primary keys in the application.
-- Give every table `created_at` and `updated_at` as `timestamptz` in UTC; append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`, `user_consents`) have `created_at` only and their rows are never updated or deleted outside the retention job.
+- Give every table `created_at` and `updated_at` as `timestamptz` in UTC; append-only tables (`audit_log`, `credit_ledger`, `usage_records`, `job_events`, `user_consents`, `studio_revisions`) have `created_at` only and their rows are never updated or deleted outside the retention job.
 - Soft delete (`deleted_at`) only `users` and `skills`.
 - Store statuses as `text` with a `CHECK` constraint. Never use native Postgres enums.
 - `moderation_events` is append-only like the tables above; never update or delete its rows outside `retention.purge`.

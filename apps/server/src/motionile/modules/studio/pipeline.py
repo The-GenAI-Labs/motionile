@@ -34,7 +34,6 @@ from motionile.modules.media import (
     studio_export_poster_key,
     studio_export_work_key,
     studio_export_work_prefix,
-    studio_original_key,
     studio_poster_key,
     studio_proxy_key,
     studio_thumbnails_key,
@@ -54,11 +53,12 @@ from motionile.modules.studio.events import StudioEvents
 from motionile.modules.studio.export_service import finish_export
 from motionile.modules.studio.models import StudioAsset, StudioExport
 from motionile.modules.studio.service import StudioService
-from motionile.modules.studio.views import catalog_of, transcript_bytes
+from motionile.modules.studio.views import catalog_of, source_key, transcript_bytes
 
 SAMPLED_FRAMES: Final = 3
 MAX_IMPORT_SECONDS: Final = 1800
 EXPORT_TITLE: Final = "Motionile Studio export"
+POSTER_TITLE: Final = "Motionile Studio export poster"
 VIDEO_TYPE: Final = "video/mp4"
 JSON_TYPE: Final = "application/json"
 JPEG_TYPE: Final = "image/jpeg"
@@ -82,6 +82,8 @@ class RenditionKeys(Protocol):
 
 class VideoSigner(Protocol):
     async def sign(self, source: Path, target: Path, disclosure: AiDisclosure) -> "SignedVideo": ...
+
+    async def sign_poster(self, source: Path, target: Path, disclosure: AiDisclosure) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,7 +193,7 @@ class AssetProcessor:
     async def _prepare(self, asset: StudioAsset) -> dict[str, object]:
         storage = self._studio.deps.storage
         directory = Path(await asyncio.to_thread(tempfile.mkdtemp, prefix="studio-asset-", dir=self._config.work_root))
-        original_key = studio_original_key(asset.user_id, asset.project_id, asset.id, asset.original_extension)
+        original_key = source_key(asset)
         source = directory / f"original.{asset.original_extension}"
         if asset.source == AssetSource.MOTIONILE_JOB.value:
             await self._copy_rendition(asset, original_key)
@@ -248,7 +250,10 @@ class AssetProcessor:
             key = await self._renditions.rendition_key(session, asset.user_id, asset.source_job_id, asset.source_aspect)
         if key is None:
             raise AssetFailedError("studio_job_not_importable")
-        await storage.put(original_key, storage.get(key), content_type=VIDEO_TYPE)
+        try:
+            await storage.put(original_key, storage.get(key), content_type=VIDEO_TYPE)
+        except ObjectNotFoundError:
+            raise AssetFailedError("studio_asset_missing") from None
 
     async def _download(self, key: str, target: Path) -> None:
         await download_to(self._studio.deps.storage, key, target)
@@ -440,9 +445,7 @@ class ExportRunner:
             if str(asset.id) in used:
                 target = directory / "inputs" / f"{asset.id}.{asset.original_extension}"
                 await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
-                await self._download(
-                    studio_original_key(asset.user_id, asset.project_id, asset.id, asset.original_extension), target
-                )
+                await self._download(source_key(asset), target)
                 sources[str(asset.id)] = target
         fonts = await self._fonts(directory / "fonts")
         canvas = ExportCanvas(export.width, export.height, document.fps)
@@ -496,10 +499,11 @@ class ExportRunner:
             file_chunks(signed),
             content_type=VIDEO_TYPE,
         )
-        poster = directory / "export-poster.jpg"
+        frame = directory / "export-frame.jpg"
         await extract_poster(
-            self._config.tools, signed, poster, export.duration_ms, timeout_seconds=self._config.stage_timeout_seconds
+            self._config.tools, signed, frame, export.duration_ms, timeout_seconds=self._config.stage_timeout_seconds
         )
+        poster = await self._signed_poster(export, frame, directory / "export-poster.jpg")
         await storage.put(
             studio_export_poster_key(export.user_id, export.project_id, export.id),
             file_chunks(poster),
@@ -507,6 +511,16 @@ class ExportRunner:
         )
         size, digest = await asyncio.to_thread(file_digest, signed)
         return await self._checkpoint(export, ExportCheckpoint.STORED, {"size_bytes": size, "sha256": digest})
+
+    async def _signed_poster(self, export: StudioExport, frame: Path, poster: Path) -> Path:
+        if self._signer is None:
+            return frame
+        disclosure = AiDisclosure(export.ai_disclosure or AiDisclosure.AI_ASSISTED.value)
+        try:
+            await self._signer.sign_poster(frame, poster, disclosure)
+        except Exception as error:
+            raise ProvenanceError from error
+        return poster
 
     async def _complete(self, export: StudioExport) -> None:
         async with self._studio.deps.transaction() as session:

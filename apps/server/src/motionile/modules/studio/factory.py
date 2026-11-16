@@ -47,7 +47,14 @@ from motionile.modules.studio.agent_service import StudioAgentService
 from motionile.modules.studio.asset_service import StudioAssetService
 from motionile.modules.studio.events import StudioEvents
 from motionile.modules.studio.export_service import StudioExportService
-from motionile.modules.studio.pipeline import AssetProcessor, ExportRunner, SignedVideo, WorkerConfig
+from motionile.modules.studio.pipeline import (
+    EXPORT_TITLE,
+    POSTER_TITLE,
+    AssetProcessor,
+    ExportRunner,
+    SignedVideo,
+    WorkerConfig,
+)
 from motionile.modules.studio.ports import StudioDeps
 from motionile.modules.studio.repository import SqlStudioRepository
 from motionile.modules.studio.service import StudioService
@@ -210,10 +217,14 @@ class C2paVideoSigner:
         signer = content_signer_for(self._resources.settings)
         if signer is None:
             raise RuntimeError("content credentials are switched off")
-        signed = await signer.sign_video(
-            source, target, title="Motionile Studio export", ingredients=(), disclosure=disclosure
-        )
+        signed = await signer.sign_video(source, target, title=EXPORT_TITLE, ingredients=(), disclosure=disclosure)
         return SignedVideo(signed.manifest_sha256, signed.trust.value)
+
+    async def sign_poster(self, source: Path, target: Path, disclosure: AiDisclosure) -> None:
+        signer = content_signer_for(self._resources.settings)
+        if signer is None:
+            raise RuntimeError("content credentials are switched off")
+        await signer.sign_image(source, target, "image/jpeg", title=POSTER_TITLE, disclosure=disclosure)
 
 
 async def write_fonts(directory: Path) -> Path:

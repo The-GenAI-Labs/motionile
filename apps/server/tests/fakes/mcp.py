@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +12,7 @@ from motionile.core.errors import AppError, ConflictError, NotFoundError, Valida
 from motionile.engine.ai.byom.checks import SubmissionProblem
 from motionile.engine.ai.storyboard import Storyboard
 from motionile.engine.ai.storyboard_v3 import StoryboardV3
+from motionile.engine.studio import TimelineDocument
 from motionile.mcp.backend.creation import rejection, scene_timings
 from motionile.mcp.context import Runtime
 from motionile.mcp.errors import BearerRejectedError, DailyLimitReachedError, ToolFailed
@@ -66,6 +67,15 @@ from motionile.mcp.models.skills import (
     SkillList,
     StyleItem,
     StylePalette,
+)
+from motionile.mcp.models.studio import (
+    EditStudioProjectInput,
+    EditStudioProjectResult,
+    ExportStudioProjectInput,
+    StudioExportResult,
+    StudioProjectDetail,
+    StudioProjectList,
+    StudioProjectSummary,
 )
 from motionile.mcp.models.videos import (
     Rendition,
@@ -691,6 +701,93 @@ class FakeMemory:
         )
 
 
+STUDIO_PROJECT = UUID("0190b5b2-8c1e-7d6a-9f3e-2b1c4d5e6f70")
+STUDIO_EXPORT_CREDITS = 4
+
+
+def studio_detail(version: int = 3) -> StudioProjectDetail:
+    document = TimelineDocument(name="Launch film")
+    return StudioProjectDetail(
+        id=str(STUDIO_PROJECT),
+        name=document.name,
+        aspect=document.aspect,
+        fps=document.fps,
+        duration_ms=0,
+        version=version,
+        document=document,
+        assets=[],
+        exports=[],
+        can_undo=False,
+        can_redo=False,
+        web_url=f"{WEB_ORIGIN}/studio/{STUDIO_PROJECT}",
+    )
+
+
+@dataclass
+class FakeStudio:
+    credits: int = STUDIO_EXPORT_CREDITS
+    edits: list[EditStudioProjectInput] = field(default_factory=list[EditStudioProjectInput])
+    exported: list[tuple[UUID, int]] = field(default_factory=list[tuple[UUID, int]])
+    reserved_by_hook: list[int] = field(default_factory=list[int])
+
+    async def projects(self, user_id: UUID, cursor: str | None, limit: int) -> StudioProjectList:
+        del user_id, cursor, limit
+        detail = studio_detail()
+        return StudioProjectList(
+            projects=[
+                StudioProjectSummary(
+                    id=detail.id,
+                    name=detail.name,
+                    aspect=detail.aspect,
+                    duration_ms=detail.duration_ms,
+                    version=detail.version,
+                    updated_at=NOW.isoformat(),
+                    web_url=detail.web_url,
+                )
+            ],
+            next_cursor=None,
+        )
+
+    async def project(self, user_id: UUID, project_id: UUID) -> StudioProjectDetail:
+        del user_id
+        if project_id != STUDIO_PROJECT:
+            raise NotFoundError(code="studio_project_not_found")
+        return studio_detail()
+
+    async def edit(self, user_id: UUID, args: EditStudioProjectInput) -> EditStudioProjectResult:
+        del user_id
+        self.edits.append(args)
+        return EditStudioProjectResult(
+            revision_number=args.base_version + 1,
+            version=args.base_version + 1,
+            op_count=len(args.ops),
+            summary=args.summary or "Edited the timeline",
+            project=studio_detail(args.base_version + 1),
+        )
+
+    async def estimate(self, user_id: UUID, project_id: UUID, resolution: str) -> int:
+        del user_id, project_id, resolution
+        return self.credits
+
+    async def export(
+        self, user_id: UUID, args: ExportStudioProjectInput, *, on_reserved: ReservationHook
+    ) -> StudioExportResult:
+        del user_id
+        export_id = UUID(int=len(self.exported) + 1)
+        await on_reserved(cast("AsyncSession", None), export_id, self.credits)
+        self.reserved_by_hook.append(self.credits)
+        self.exported.append((args.project_id, self.credits))
+        return StudioExportResult(
+            export_id=str(export_id),
+            project_id=str(args.project_id),
+            status="queued",
+            resolution=args.resolution,
+            credits_reserved=self.credits,
+            poll_after_seconds=10,
+            web_url=f"{WEB_ORIGIN}/studio/{args.project_id}",
+        )
+
+
 @dataclass
 class FakePublishing:
     credits: int = PUBLISH_CREDITS
@@ -963,6 +1060,7 @@ class World:
     knowledge: FakeKnowledge
     memory: FakeMemory
     publishing: FakePublishing
+    studio: FakeStudio
     spend: FakeSpend
     throttle: FakeThrottle
     audit: FakeAudit
@@ -981,6 +1079,7 @@ def build_world(guide: AuthoringGuide, **overrides: Any) -> World:
     knowledge = FakeKnowledge()
     memory = FakeMemory()
     publishing: FakePublishing = overrides.get("publishing", FakePublishing())
+    studio: FakeStudio = overrides.get("studio", FakeStudio())
     spend: FakeSpend = overrides.get("spend", FakeSpend())
     throttle = FakeThrottle()
     brand: FakeBrand = overrides.get("brand", FakeBrand())
@@ -1000,6 +1099,7 @@ def build_world(guide: AuthoringGuide, **overrides: Any) -> World:
             knowledge=knowledge,
             memory=memory,
             publishing=publishing,
+            studio=studio,
         ),
         spend=spend,
         throttle=throttle,
@@ -1020,6 +1120,7 @@ def build_world(guide: AuthoringGuide, **overrides: Any) -> World:
         knowledge,
         memory,
         publishing,
+        studio,
         spend,
         throttle,
         audit,

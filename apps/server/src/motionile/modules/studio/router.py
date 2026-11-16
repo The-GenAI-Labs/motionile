@@ -398,7 +398,7 @@ async def estimate_export(
     status_code=status.HTTP_202_ACCEPTED,
     summary="Export the timeline to a signed MP4; needs an Idempotency-Key and reserves the estimate",
     dependencies=[Depends(rate_limit("studio.export"))],
-    responses=problem_responses(*EDIT_ERRORS, status.HTTP_400_BAD_REQUEST),
+    responses=problem_responses(*EDIT_ERRORS, status.HTTP_400_BAD_REQUEST, status.HTTP_402_PAYMENT_REQUIRED),
 )
 async def create_export(  # noqa: PLR0913, PLR0917
     project_id: UUID,

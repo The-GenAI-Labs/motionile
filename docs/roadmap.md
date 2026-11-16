@@ -1,6 +1,6 @@
 # Roadmap
 
-Motionile is built in twenty phases. The first twelve are complete, Phase 13 is complete in code with its staging acceptance checks and owner decisions open, and Phases 14 to 20 turn the documented follow-ups into scheduled work. Each phase lands as one or more pull requests into `develop`, merges only with `ci-ok` green, and is released to production by fast-forwarding `prod` to a commit already deployed from `develop`. A phase is done only when every "done when" item holds; the owner's launch checks for Phase 12 are tracked in [`runbooks/go-live-checklist.md`](runbooks/go-live-checklist.md). The Phase 13 launch items are tracked in the same checklist and in [Phase 13](#phase-13--safety-hardening-brand-profiles-video-types-and-scene-media) below, and the [Next](#next) section lists the documented follow-ups.
+Motionile is built in twenty-one phases. The first twelve are complete, Phase 13 is complete in code with its staging acceptance checks and owner decisions open, Phases 14 to 20 turn the documented follow-ups into scheduled work, and Phase 21 adds Motionile Studio. Each phase lands as one or more pull requests into `develop`, merges only with `ci-ok` green, and is released to production by fast-forwarding `prod` to a commit already deployed from `develop`. A phase is done only when every "done when" item holds; the owner's launch checks for Phase 12 are tracked in [`runbooks/go-live-checklist.md`](runbooks/go-live-checklist.md). The Phase 13 launch items are tracked in the same checklist and in [Phase 13](#phase-13--safety-hardening-brand-profiles-video-types-and-scene-media) below, and the [Next](#next) section lists the documented follow-ups.
 
 ## Phase 1 — Foundation, tooling and CI
 
@@ -295,6 +295,23 @@ Where each criterion is met:
 - `pnpm verify` passes. Applying to staging is an owner step after the staging stack exists.
 
 Annotations: `render_on_ecs` (module `render-cluster`), `edge_load_balancer` (modules `edge` and `waf`), `managed_redis` and `redis_cut_over` (module `cache`, `REDIS_REQUIRE_TLS`, optional `REDIS_CA_CERT_PATH`) and `private_endpoints` (module `network`) are wired through `modules/environment` only. The brief's "TSA host" is an address list (`render_tsa_egress_cidrs`) because security groups cannot filter by name; `redis_cut_over` was added so creating the cache, switching processes and deleting it are separate applies. Owner decisions: the provider and TSA address ranges, `render_min_tasks` (1, or 0 with a cold start), `edge_rate_limit_exempt_cidrs`, the Redis engine (Valkey by default) and node size, and when to apply each flag.
+
+## Phase 21 — Motionile Studio
+
+**Status:** backend complete in code; the web editor follows. The design is [ADR 0092](adr/0092-studio-timeline-document-operations-and-export-compiler.md) and [`studio.md`](studio.md), with migration `0017` (`studio_projects`, `studio_revisions`, `studio_assets`, `studio_exports`) and the module `modules/studio`. Owner steps: review the `charging.studio_*` prices and the `studio.*` limits before launch; `studio.enabled` and `studio.agent_enabled` default on and switch the editor or the agent off without a deploy.
+
+**Scope:** a browser video editor at `/studio` and `/studio/[projectId]` with the Studio agent in a chat panel beside a multi-track timeline. The server owns a `studio-timeline@1` document that the editor, the agent and MCP change only through typed operations, stored as append-only revisions with optimistic concurrency, undo, redo and restore; media is imported from completed Motionile videos or uploaded, scanned and turned into edit proxies, posters, thumbnail strips, waveforms and transcripts on the `render` queue; exports are compiled into one ffmpeg graph, signed with content credentials and charged by duration and resolution; the MCP tools `list_studio_projects`, `get_studio_project`, `edit_studio_project` and `export_studio_project` with the scopes `studio:read` and `studio:write`.
+
+**Done when:**
+
+- [x] The timeline document, its invariants and every operation with its inverse are covered by unit tests, and the operations parity fixture `tests/fixtures/studio/ops-parity.json` is generated from the server implementation.
+- [x] The export compiler produces a frame-accurate cut at clip boundaries in a golden test on a small fixture (`tests/integration/engine/studio/test_studio_media.py`), and the proxy, poster, thumbnail strip and waveform are produced by real ffmpeg.
+- [x] The agent edits from chat as typed operations applied as one `agent` revision that can be undone; invalid operations are rejected with codes and never applied partially (`studio` eval suite, `tests/unit/engine/ai/studio/`, `tests/unit/modules/studio/test_agent_service.py`).
+- [x] Exports and agent turns reserve, commit `min(formula, reservation)` and release correctly; exports need an `Idempotency-Key` and resume from their checkpoints after a killed worker (`tests/unit/modules/studio/test_exports.py`).
+- [x] The MCP tools check scopes, `maxCredits`, the daily limit and idempotency, and the `mcp` cassettes are re-recorded.
+- [x] Migration `0017` upgrades and downgrades, the revision table is append-only and the runtime role gets only `SELECT, INSERT` on it; the OpenAPI file and contract are regenerated.
+- [ ] A Studio export publishes through the publish composer (needs `publications` to accept a source other than a job; follow-up pull request with the billing and security reviews).
+- [ ] The web editor ships with unit, Playwright e2e and axe tests, and `pnpm verify` passes with it.
 
 ## Next
 

@@ -8,18 +8,20 @@ from motionile.engine.audio.models import WordTiming
 from motionile.engine.studio import AssetCatalog, AssetFacts, AssetKind, TimelineDocument
 from motionile.modules.media import (
     studio_export_key,
+    studio_imported_key,
+    studio_original_key,
     studio_poster_key,
     studio_proxy_key,
     studio_thumbnails_key,
     studio_transcript_key,
     studio_waveform_key,
 )
-from motionile.modules.studio.domain import AssetSource, AssetStatus, ExportStatus, Resolution, TranscriptStatus
+from motionile.modules.studio.domain import AssetSource, AssetStatus, ExportResolution, ExportStatus, TranscriptStatus
 from motionile.modules.studio.models import StudioAsset, StudioExport, StudioProject
 from motionile.modules.studio.ports import UrlSigner
 from motionile.modules.studio.schemas import (
     AssetView,
-    ContentCredentialsView,
+    ExportCredentialsView,
     ExportView,
     ProjectSummaryView,
     ProjectView,
@@ -154,7 +156,7 @@ async def export_view(export: StudioExport, urls: UrlSigner, ttl: timedelta) -> 
         project_version=export.project_version,
         status=ExportStatus(export.status),
         progress=export.progress,
-        resolution=Resolution(export.resolution),
+        resolution=ExportResolution(export.resolution),
         width=export.width,
         height=export.height,
         duration_ms=export.duration_ms,
@@ -162,7 +164,7 @@ async def export_view(export: StudioExport, urls: UrlSigner, ttl: timedelta) -> 
         credits_reserved=export.credits_reserved,
         credits_charged=export.credits_charged,
         ai_disclosure=cast("Literal['ai_assisted', 'realistic_synthetic'] | None", export.ai_disclosure),
-        content_credentials=ContentCredentialsView(
+        content_credentials=ExportCredentialsView(
             status=cast("Literal['unsigned', 'verified', 'failed']", export.c2pa_status),
             trust=cast("Literal['trusted', 'untrusted'] | None", export.c2pa_trust),
         ),
@@ -194,6 +196,12 @@ async def read_object(storage: Storage, key: str) -> bytes | None:
         return b"".join([chunk async for chunk in storage.get(key)])
     except ObjectNotFoundError:
         return None
+
+
+def source_key(asset: StudioAsset) -> str:
+    if asset.source == AssetSource.MOTIONILE_JOB.value:
+        return studio_imported_key(asset.user_id, asset.project_id, asset.id, asset.original_extension)
+    return studio_original_key(asset.user_id, asset.project_id, asset.id, asset.original_extension)
 
 
 async def load_transcripts(storage: Storage, assets: Sequence[StudioAsset]) -> dict[str, list[WordTiming]]:

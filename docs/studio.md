@@ -1,0 +1,173 @@
+# Motionile Studio
+
+Motionile Studio is the browser video editor of Phase 21: the Studio agent in a chat panel beside a multi-track timeline. The design and its reasons are in [ADR 0092](adr/0092-studio-timeline-document-operations-and-export-compiler.md). This document is the reference for the timeline document, the operations, the API, the events, the settings and the storage layout.
+
+## 1. Ownership
+
+`modules/studio` owns `studio_projects`, `studio_revisions` (append-only), `studio_assets` and `studio_exports` ([`db/schema.md`](db/schema.md)). The pure parts live in `engine/studio` (document, operations, inverse, ffmpeg compiler, media helpers, transcript captions) and `engine/ai/studio` (the agent). `studio` imports `auth`, `credits`, `generation`, `integrations`, `media`, `platform`, `safety` and `users` through their packages; no module imports `studio` (import-linter contract `nothing-imports-studio`). The MCP server reaches it through `mcp/backend/studio.py`.
+
+## 2. Timeline document (`studio-timeline@1`)
+
+The server owns the document; clients change it only through operations. Times are integer milliseconds. IDs are UUIDv7 strings.
+
+| Object   | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Document | `schema` (`studio-timeline@1`), `name` (1 to 120 characters), `aspect` (`16:9`, `9:16`, `1:1`), `fps` (24, 25, 30, 60), `width` and `height` (set from the aspect at 1080p), `tracks`, derived `durationMs`                                                                                                                                                                                                                                                      |
+| Track    | `id`, `kind` (`video`, `overlay`, `audio`, `caption`), `name` (at most 60), `muted`, `locked`, `hidden`, `clips`                                                                                                                                                                                                                                                                                                                                                 |
+| Clip     | `id`, `assetId` or null, `kind` (`video`, `image`, `audio`, `text`, `caption`), `startMs`, `durationMs` (at least 50), `inMs`, `speed` (0.25 to 4), `volume` (0 to 2), `fadeInMs`, `fadeOutMs` (at most 10,000 and the clip length), `transitionIn` (`crossfade`, `fade_black`, `slide_left`, `zoom` with `durationMs` 100 to 5,000) or null, `transform` (`x`, `y`, `scale`, `rotation`, `opacity`), `filters` (`brightness`, `contrast`, `saturation`), `text` |
+| Text     | `content` (1 to 500 characters), `font` (`sans`, `mono`, `display`), `size`, `weight`, `color` (a colour token), `align`, `background`                                                                                                                                                                                                                                                                                                                           |
+
+Invariants, checked after every operation and when a document is loaded:
+
+- at most 20 tracks, 500 clips and a 30-minute timeline;
+- clips on one track never overlap;
+- `inMs + durationMs × speed` stays inside the asset's duration (images have no source range);
+- `video` tracks hold `video` and `image` clips, `overlay` tracks also `text` clips, `audio` tracks `audio` clips, `caption` tracks `caption` clips; text and caption clips have no asset, every other clip has a ready asset of the project;
+- a transition needs a clip that ends where it starts on the same track and enough source on both sides for its length.
+
+The width and height follow from the aspect and the export resolution: 1280 × 720 or 1920 × 1080 for 16:9, 720 × 1280 or 1080 × 1920 for 9:16, 720 × 720 or 1080 × 1080 for 1:1. The project view returns the 1080p size.
+
+## 3. Operations
+
+A request sends `ops` (1 to 200) that are applied in order as one revision: if any operation fails, nothing is saved.
+
+| Operation                      | Effect                                                                                                                                                                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `add_clip`                     | Adds `clip` to `trackId`                                                                                                                                                                                               |
+| `move_clip`                    | Moves `clipId` to `startMs`, optionally to another track that accepts it (`trackId`)                                                                                                                                   |
+| `trim_clip`                    | Moves the `edge` (`start` or `end`) of `clipId` to the timeline position `toMs`; the start edge also moves `inMs`                                                                                                      |
+| `split_clip`                   | Splits `clipId` at the timeline position `atMs`; the right part gets `newClipId` or a server ID                                                                                                                        |
+| `delete_clips`                 | Removes `clipIds`                                                                                                                                                                                                      |
+| `ripple_delete`                | Removes `clipIds` and closes the gaps on their tracks                                                                                                                                                                  |
+| `set_clip_properties`          | Sets any of `speed`, `volume`, `fadeInMs`, `fadeOutMs`, `transform`, `filters`, `text` on `clipId`                                                                                                                     |
+| `set_transition`               | Sets or clears (`transition: null`) the incoming transition of `clipId`                                                                                                                                                |
+| `add_track`                    | Adds `track` at `index` (default: the end)                                                                                                                                                                             |
+| `update_track`                 | Sets any of `name`, `muted`, `locked`, `hidden` on `trackId`                                                                                                                                                           |
+| `delete_track`                 | Removes `trackId` and its clips                                                                                                                                                                                        |
+| `reorder_tracks`               | Sets the track order to `trackIds` (all of them, once each); the first track is drawn on top                                                                                                                           |
+| `add_captions_from_transcript` | Adds caption clips for the words heard in `sourceClipId`, from its asset's transcript, to the caption track `trackId` or to a new caption track (`newTrackId`), with an optional `style`; the server computes the cues |
+| `set_project`                  | Sets any of `name`, `aspect`, `fps`                                                                                                                                                                                    |
+
+Clip operations and `delete_track` on a locked track fail with `studio_track_locked`; `update_track` can unlock it. A client may send placeholder IDs for new tracks and clips; the response's `ops` carry the IDs the server assigned and the captions it created.
+
+Failures answer `422` with one of these codes and `opIndex`, the index of the failing operation: `studio_invalid_document`, `studio_duplicate_id`, `studio_limit_exceeded`, `studio_track_not_found`, `studio_clip_not_found`, `studio_track_kind_mismatch`, `studio_clip_kind_mismatch`, `studio_clip_overlap`, `studio_source_range_exceeded`, `studio_trim_out_of_range`, `studio_split_out_of_range`, `studio_fade_too_long`, `studio_property_not_applicable`, `studio_transition_unsupported`, `studio_transition_needs_neighbour`, `studio_transition_too_long`, `studio_transition_needs_handle`, `studio_invalid_track_order`, `studio_transcript_unresolved` and `studio_empty_change`; `studio_track_locked`, `studio_asset_not_found` and `studio_transcript_unavailable` answer `409`.
+
+The web port of the operations is checked against `tests/fixtures/studio/ops-parity.json` (`studio-ops-parity@1`): a set of assets and cases, each with a starting document, the operations and either the expected document or the expected error `code` and `opIndex`. The server test `tests/unit/engine/studio/test_ops_parity.py` reads the same file. Regenerate it from the server implementation, never by hand.
+
+## 4. Revisions, undo and restore
+
+Every change writes one revision and increments the project `version`. Requests carry `baseVersion`; when the project moved, the answer is `409 studio_version_conflict` with `currentVersion`, and nothing is saved. A revision has a `number` (equal to the version it produced), `author` (`user` or `agent`), `kind` (`create`, `edit`, `undo`, `redo`, `restore`), a `summary` and, for undo, redo and restore, `targetNumber`.
+
+- **Undo** applies the inverse of the newest revision on the undo stack; **redo** re-applies the newest undone revision. Both answer `409 studio_nothing_to_undo` or `studio_nothing_to_redo` when the stack is empty. A new edit clears the redo stack. The stacks keep 100 entries.
+- **Restore** rebuilds the timeline of an earlier revision `number` and saves it as a new revision; `409 studio_restore_unavailable` when the earlier timeline no longer fits the project's media.
+
+## 5. API
+
+Every route needs a signed-in session, answers RFC 9457 problems and uses the `api.default` policy unless noted. `studio.enabled` off answers `503 studio_unavailable`, `studio.agent_enabled` off `503 studio_agent_unavailable`. Another user's project, asset or export answers `404`.
+
+| Method and path                                              | Operation ID              | Request                                                                 | Response                     | Policy          |
+| ------------------------------------------------------------ | ------------------------- | ----------------------------------------------------------------------- | ---------------------------- | --------------- |
+| `GET /v1/studio/projects?cursor&limit`                       | `studio_list_projects`    |                                                                         | `200 ProjectPage`            |                 |
+| `POST /v1/studio/projects`                                   | `studio_create_project`   | `ProjectCreateRequest {name, aspect?, fps?}`                            | `201 ProjectView`            | `studio.write`  |
+| `GET /v1/studio/projects/{projectId}`                        | `studio_get_project`      |                                                                         | `200 ProjectView`            |                 |
+| `PATCH /v1/studio/projects/{projectId}`                      | `studio_rename_project`   | `ProjectRenameRequest {name, baseVersion}`                              | `200 RevisionResultView`     | `studio.write`  |
+| `DELETE /v1/studio/projects/{projectId}`                     | `studio_delete_project`   |                                                                         | `204`                        | `studio.write`  |
+| `GET /v1/studio/projects/{projectId}/revisions?cursor&limit` | `studio_list_revisions`   |                                                                         | `200 RevisionPage`           |                 |
+| `POST /v1/studio/projects/{projectId}/revisions`             | `studio_create_revision`  | `RevisionCreateRequest {baseVersion, ops, summary?}`                    | `201 RevisionResultView`     | `studio.write`  |
+| `GET /v1/studio/projects/{projectId}/revisions/{number}`     | `studio_get_revision`     |                                                                         | `200 RevisionDetailView`     |                 |
+| `POST /v1/studio/projects/{projectId}/undo`                  | `studio_undo_revision`    | `HistoryRequest {baseVersion}`                                          | `201 RevisionResultView`     | `studio.write`  |
+| `POST /v1/studio/projects/{projectId}/redo`                  | `studio_redo_revision`    | `HistoryRequest {baseVersion}`                                          | `201 RevisionResultView`     | `studio.write`  |
+| `POST /v1/studio/projects/{projectId}/restore`               | `studio_restore_revision` | `RestoreRequest {baseVersion, number}`                                  | `201 RevisionResultView`     | `studio.write`  |
+| `GET /v1/studio/projects/{projectId}/assets`                 | `studio_list_assets`      |                                                                         | `200 AssetList`              |                 |
+| `GET /v1/studio/projects/{projectId}/assets/events`          | `studio_follow_assets`    |                                                                         | `text/event-stream`          |                 |
+| `GET /v1/studio/projects/{projectId}/assets/{assetId}`       | `studio_get_asset`        |                                                                         | `200 AssetView`              |                 |
+| `POST /v1/studio/projects/{projectId}/assets/imports`        | `studio_import_job`       | `JobImportRequest {jobId, aspect?}`                                     | `202 AssetView`              | `studio.upload` |
+| `PUT /v1/studio/projects/{projectId}/assets/uploads`         | `studio_upload_asset`     | multipart, one `file` part                                              | `201 AssetView`              | `studio.upload` |
+| `DELETE /v1/studio/projects/{projectId}/assets/{assetId}`    | `studio_delete_asset`     |                                                                         | `204`                        | `studio.write`  |
+| `POST /v1/studio/projects/{projectId}/agent`                 | `studio_run_agent_turn`   | `AgentTurnCreateRequest {message, baseVersion}`                         | `text/event-stream`          | `studio.agent`  |
+| `POST /v1/studio/projects/{projectId}/exports/estimate`      | `studio_estimate_export`  | `ExportEstimateRequest {resolution?}`                                   | `200 ExportEstimateView`     |                 |
+| `POST /v1/studio/projects/{projectId}/exports`               | `studio_create_export`    | `ExportCreateRequest {resolution?, baseVersion?}` and `Idempotency-Key` | `202 ExportView`, `Location` | `studio.export` |
+| `GET /v1/studio/projects/{projectId}/exports?cursor&limit`   | `studio_list_exports`     |                                                                         | `200 ExportPage`             |                 |
+| `GET /v1/studio/exports/{exportId}`                          | `studio_get_export`       |                                                                         | `200 ExportView`             |                 |
+| `POST /v1/studio/exports/{exportId}/cancel`                  | `studio_cancel_export`    |                                                                         | `200 ExportView`             | `studio.write`  |
+| `GET /v1/studio/exports/{exportId}/events`                   | `studio_follow_export`    |                                                                         | `text/event-stream`          |                 |
+
+Views:
+
+- `ProjectView`: `id`, `name`, `aspect`, `fps`, `width`, `height`, `durationMs`, `version`, `document`, `assets` (`AssetView[]`), `canUndo`, `canRedo`, `mediaExpiresAt` (when the signed URLs in the response stop working; read the project again before then), `createdAt`, `updatedAt`.
+- `AssetView`: `id`, `kind` (`video`, `audio`, `image`), `source` (`upload`, `motionile_job`), `status` (`pending`, `processing`, `ready`, `failed`), `label`, `durationMs`, `width`, `height`, `hasAudio`, `transcript` (`none`, `pending`, `ready`, `unavailable`), `thumbnailCount`, `errorCode`, and once ready the signed `proxyUrl` (720p H.264 and AAC, a keyframe every second), `posterUrl`, `thumbnailsUrl` (a strip of `thumbnailCount` frames side by side) and `waveformUrl` (JSON peaks).
+- `RevisionResultView`: `revision` (`StudioRevisionView`), `ops` (as applied, with server IDs) and `project` (`ProjectView`).
+- `ExportView`: `id`, `projectId`, `projectVersion`, `status` (`queued`, `preparing`, `encoding`, `signing`, `storing`, `completed`, `failed`, `cancelled`), `progress` (0 to 100), `resolution`, `width`, `height`, `durationMs`, `creditsEstimated`, `creditsReserved`, `creditsCharged`, `aiDisclosure`, `contentCredentials` (`status` `unsigned`, `verified` or `failed`, `trust`), `videoUrl` (signed, once completed), `errorCode`, `errorMessage`, `createdAt`, `updatedAt`, `completedAt`.
+
+Other problem codes: `409 studio_project_limit_reached` (`studio.max_projects_per_user`), `409 studio_asset_limit_reached` (`studio.max_assets_per_project`), `409 studio_asset_in_use` (deleting an asset that clips use), `409 studio_asset_not_ready`, `409 studio_job_not_importable` (not your completed video with that rendition), `413 studio_upload_too_large`, `422 studio_upload_rejected` with the reasons `studio_upload_unreadable`, `studio_upload_format_unsupported`, `studio_upload_too_long` and `studio_upload_resolution_too_large`, the safety codes of [`safety.md`](safety.md) for malware, child-safety and moderation refusals, `422 studio_project_empty` (exporting an empty timeline), `409 studio_export_in_progress` (one active export per project), `409 studio_export_not_cancellable`, `402 insufficient_credits`, the admission codes of the generation caps, and `429 too_many_streams` when a user already follows five Studio event streams.
+
+## 6. Events
+
+Every stream sends `: heartbeat` comments every 15 seconds and counts towards the five Studio streams a user may hold.
+
+- **Assets** (`studio_follow_assets`): `snapshot` `{assets: AssetView[]}` first and every 10 seconds, `asset` (one `AssetView`) when an item changes and `asset_removed` `{assetId}` when it is deleted.
+- **Export** (`studio_follow_export`): `snapshot` (`ExportView`), then `progress` (`ExportView`) on every change; the stream ends after a terminal status.
+- **Agent turn** (`studio_run_agent_turn`): `turn.started` `{turnId, creditsReserved}`, then either `turn.completed` `{turnId, reply, summary, creditsCharged, steps, result}` where `result` is a `RevisionResultView` or null when the agent changed nothing, or `turn.failed` `{turnId, code, message}`. A failed turn changes and charges nothing. Failure codes are `studio_version_conflict`, `insufficient_credits`, the admission codes, the safety codes, `studio_agent_refused` (the input guard refused the message), `studio_agent_budget_exceeded`, the operation codes of section 3 (the model's last proposal was still invalid after `studio.agent_max_steps` attempts), the LLM codes (`llm_unavailable`, `llm_timeout`) and `internal_error`.
+
+## 7. Agent
+
+The agent is the LLM task `studio.agent` (prompt `studio.agent`, eval suite `studio`). The message passes moderation and the input guard; the document, clip text and transcripts enter the prompt only as delimited `<studio_document>` and `<transcript>` blocks. The model answers `{reply, ops, summary}`; code validates the operations, sends a rejected batch back with its error, applies the result as one `agent` revision and scans the reply and summary. A turn reserves `charging.studio_agent_turn_credits` and commits them only with a successful turn. With `PROVIDERS_MODE=fake` the agent understands "make it 9:16" (also square and 16:9), "add title <text>", "add captions" and "cut silences"; anything else is a reply without operations.
+
+## 8. Media
+
+- **Uploads** are video or audio files (MP4, MOV, Matroska, WebM, 3GP, M4A, MP3 or WAV containers with H.264, HEVC, VP8, VP9, AV1, MPEG-4 or ProRes video) up to `studio.upload_max_bytes` (default 60 MiB, at most 64 MiB, the ClamAV stream limit) and `studio.upload_max_seconds`. The body is read as a counted stream, scanned for malware before anything parses it, probed with ffprobe and, for video, three sampled frames go through the child-safety scanner and then moderation.
+- **Imports** reference the rendition of one of your completed videos; nothing is copied until processing.
+- **Processing** (`studio.process_asset`, `render` queue) writes the edit proxy, poster, thumbnail strip, waveform peaks and, for sounding media up to `studio.transcript_max_seconds`, a word-timed transcript from the speech-to-text adapter (otherwise `transcript` is `unavailable` and `add_captions_from_transcript` answers `studio_transcript_unavailable`).
+
+## 9. Export
+
+`studio.run_export` (`render` queue) compiles the document with `engine/studio/compile.py`, encodes H.264 and AAC at the chosen resolution through `engine/ffmpeg.py`, signs the MP4 with content credentials, verifies the manifest and stores it. Text and captions are drawn with libass from the bundled runtime fonts. The disclosure is `realistic_synthetic` when any used Motionile video is, otherwise `ai_assisted`.
+
+Price: `charging.studio_export_base_credits + ceil(durationMs × rate / 1,000,000)`, with `rate` = `charging.studio_export_millicredits_per_second_720p` (100) or `charging.studio_export_millicredits_per_second_1080p` (200). The estimate is reserved at creation (after the generation admission caps), `min(formula, reservation)` is committed on completion and everything is released on failure or cancellation. A repeated `Idempotency-Key` returns the first export.
+
+## 10. Settings
+
+| Key                                                    | Default    | Purpose                                              |
+| ------------------------------------------------------ | ---------- | ---------------------------------------------------- |
+| `studio.enabled`                                       | `true`     | Accept new projects, edits, agent turns and exports  |
+| `studio.agent_enabled`                                 | `true`     | Accept new agent turns                               |
+| `studio.max_projects_per_user`                         | 50         | Projects per user                                    |
+| `studio.max_assets_per_project`                        | 50         | Media items per project                              |
+| `studio.upload_max_bytes`                              | 62,914,560 | Largest upload, at most 67,108,864                   |
+| `studio.upload_max_seconds`                            | 1,800      | Longest upload                                       |
+| `studio.transcript_max_seconds`                        | 600        | Longest transcribed audio; 0 turns transcription off |
+| `studio.agent_max_steps`                               | 3          | Model calls per turn                                 |
+| `studio.agent_token_budget`                            | 40,000     | Tokens per turn                                      |
+| `charging.studio_agent_turn_credits`                   | 2          | Credits per successful turn                          |
+| `charging.studio_export_base_credits`                  | 2          | Base credits per export                              |
+| `charging.studio_export_millicredits_per_second_720p`  | 100        | Per-second rate at 720p                              |
+| `charging.studio_export_millicredits_per_second_1080p` | 200        | Per-second rate at 1080p                             |
+
+Rate-limit policies: `studio.write` (600 a minute per user), `studio.upload` (30 an hour), `studio.agent` (30 an hour) and `studio.export` (10 an hour) ([`security/rate-limits.md`](security/rate-limits.md)).
+
+## 11. Storage
+
+| Prefix                                                    | Contents                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `private/u/<userId>/studio/<projectId>/assets/<assetId>/` | `original.<ext>`, the scanned upload, written by the API; private, never on the CDN, only read by the render worker                                                                                                                                        |
+| `media/u/<userId>/studio/<projectId>/assets/<assetId>/`   | `source.mp4` (the copy of an imported rendition), `proxy.mp4` or `proxy.m4a`, `poster.jpg`, `thumbnails.jpg`, `waveform.json` and `transcript.json`, all written by the render worker; delivered only as signed URLs or through the owner's signed cookies |
+| `media/u/<userId>/studio/<projectId>/exports/<exportId>/` | `video.mp4` (signed) and `poster.jpg`                                                                                                                                                                                                                      |
+| `work/studio-exports/<exportId>/`                         | Checkpointed encoded and signed files; the 7-day `work/` lifecycle rule removes them                                                                                                                                                                       |
+
+Deleting a project or the account removes its rows (revisions with their project) and these prefixes and releases the reservations of active exports. The data export of an account includes each project's document, media list and exports.
+
+## 12. MCP
+
+| Tool                    | Scope          | Notes                                                                                                                      |
+| ----------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `list_studio_projects`  | `studio:read`  | Free, read only                                                                                                            |
+| `get_studio_project`    | `studio:read`  | Free, read only; returns the document and the `version` to send as `baseVersion`                                           |
+| `edit_studio_project`   | `studio:write` | Free; the operations of section 3 as one revision; clip text is screened as `mcp_input`                                    |
+| `export_studio_project` | `studio:write` | Spends credits; needs `maxCredits` and `idempotencyKey`, checks the daily limit and records the spend with `reserve_spend` |
+
+## 13. Not yet done
+
+- Publishing a Studio export through the publish composer: `publications.job_id` is required today, so a Studio export cannot be a publication source yet.
+- The web editor at `/studio` and its TypeScript port of the operations.
+- Uploads above 64 MiB, which need a streaming malware scan.
+- Usage rows for speech-to-text of Studio media, stock, music and image assets in the media bin, and C2PA ingredients for the imported videos.

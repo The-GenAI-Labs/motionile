@@ -26,7 +26,7 @@ MAX_VOLUME: Final = 2.0
 UUID7_PATTERN: Final = r"^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
 
 type StudioId = Annotated[str, StringConstraints(pattern=UUID7_PATTERN, min_length=36, max_length=36)]
-type Fps = Literal[24, 25, 30, 60]
+type TimelineFps = Literal[24, 25, 30, 60]
 type AspectName = Literal["16:9", "9:16", "1:1"]
 type TrackKind = Literal["video", "overlay", "audio", "caption"]
 type ClipKind = Literal["video", "image", "audio", "text", "caption"]
@@ -196,7 +196,7 @@ class Track(StudioModel):
 class TimelineDocument(StudioModel):
     schema_: Literal["studio-timeline@1"] = Field(default=SCHEMA, alias="schema")
     name: ProjectName
-    fps: Fps = 30
+    fps: TimelineFps = 30
     aspect: AspectName = "16:9"
     width: Annotated[int, Field(ge=1, le=4096)] = 1920
     height: Annotated[int, Field(ge=1, le=4096)] = 1080
@@ -341,7 +341,7 @@ def load_document(payload: object, assets: AssetCatalog) -> TimelineDocument:
     return check_document(TimelineDocument.model_validate(payload), assets)
 
 
-def empty_document(name: str, aspect: AspectName, fps: Fps, track_ids: tuple[str, str]) -> TimelineDocument:
+def empty_document(name: str, aspect: AspectName, fps: TimelineFps, track_ids: tuple[str, str]) -> TimelineDocument:
     width, height = canvas_size(aspect)
     video_id, audio_id = track_ids
     return TimelineDocument(

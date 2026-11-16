@@ -1,0 +1,3 @@
+{"version":1,"namespace":"mcp","case":"tool-export-studio-project","entries":[
+{"request_hash":"bac0718cf5d6add2b856bcf63df9fc8c6649144b9b8cab0faf94b8dad585a120","task":"critique","output":{"clarity":5,"usageGuidance":5,"costDisclosure":5,"annotationConsistency":5,"rationale":["clear_purpose","states_when_to_use","discloses_cost","annotations_match"]},"usage":{"provider":"fake","model":"fake/critique","input_tokens":1435,"output_tokens":55,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

@@ -31,7 +31,7 @@ The token, registration and revocation endpoints are exempt from the Origin guar
 
 ## Metadata
 
-`issuer` (= `AUTH_API_ORIGIN`), `authorization_endpoint`, `token_endpoint`, `registration_endpoint`, `revocation_endpoint`, `scopes_supported` (the twelve scopes and `offline_access`), `response_types_supported: ["code"]`, `response_modes_supported: ["query"]`, `grant_types_supported: ["authorization_code", "refresh_token"]`, `code_challenge_methods_supported: ["S256"]`, `token_endpoint_auth_methods_supported` and `revocation_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic", "private_key_jwt"]`, `token_endpoint_auth_signing_alg_values_supported` and `revocation_endpoint_auth_signing_alg_values_supported: ["ES256", "RS256", "EdDSA"]`, `client_id_metadata_document_supported: true`, `authorization_response_iss_parameter_supported: true`, `service_documentation` (the public `/integrations/mcp` page). The response is cached for five minutes. `/.well-known/openid-configuration` is not served: Motionile is not an OpenID provider.
+`issuer` (= `AUTH_API_ORIGIN`), `authorization_endpoint`, `token_endpoint`, `registration_endpoint`, `revocation_endpoint`, `scopes_supported` (the fourteen scopes and `offline_access`), `response_types_supported: ["code"]`, `response_modes_supported: ["query"]`, `grant_types_supported: ["authorization_code", "refresh_token"]`, `code_challenge_methods_supported: ["S256"]`, `token_endpoint_auth_methods_supported` and `revocation_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic", "private_key_jwt"]`, `token_endpoint_auth_signing_alg_values_supported` and `revocation_endpoint_auth_signing_alg_values_supported: ["ES256", "RS256", "EdDSA"]`, `client_id_metadata_document_supported: true`, `authorization_response_iss_parameter_supported: true`, `service_documentation` (the public `/integrations/mcp` page). The response is cached for five minutes. `/.well-known/openid-configuration` is not served: Motionile is not an OpenID provider.
 
 ## Flow
 
@@ -83,7 +83,7 @@ The exact sequence for a test client: `POST /v1/oauth/register` with `{"redirect
 
 ## Scope ceiling
 
-Every client has a ceiling, `mcp_clients.allowed_scopes` (ASVS V10.4.11). `NULL` (the default) allows every scope; otherwise it lists at least one of the twelve scopes. Holders of `integrations.manage` set it with `PUT /v1/admin/integrations/clients/{id}/scopes` and a reason, after a recent re-authentication (ADR 0086), and it is audited as `integrations.client.scopes_changed` with the previous and new ceiling. Manual clients can be created with one.
+Every client has a ceiling, `mcp_clients.allowed_scopes` (ASVS V10.4.11). `NULL` (the default) allows every scope; otherwise it lists at least one of the fourteen scopes. Holders of `integrations.manage` set it with `PUT /v1/admin/integrations/clients/{id}/scopes` and a reason, after a recent re-authentication (ADR 0086), and it is audited as `integrations.client.scopes_changed` with the previous and new ceiling. Manual clients can be created with one.
 
 - Authorization: requested scopes above the ceiling are dropped from the consent request; when none is left the client receives `invalid_scope`.
 - Consent: approval re-checks the ceiling under the client lock, so a ceiling lowered while the page was open answers `422 scope_not_allowed`.
@@ -102,20 +102,22 @@ Client ID Metadata Document clients that hold a key pair authenticate at the tok
 
 ## Scopes and consent
 
-| Scope              | Label on the consent page   | Preselected | Spends credits |
-| ------------------ | --------------------------- | ----------- | -------------- |
-| `catalog:read`     | Browse topics               | yes         | no             |
-| `skills:read`      | Read styles and skills      | yes         | no             |
-| `videos:read`      | See your videos             | yes         | no             |
-| `videos:create`    | Create videos               | no          | yes            |
-| `videos:manage`    | Manage your videos          | no          | no             |
-| `credits:read`     | See your credits            | yes         | no             |
-| `knowledge:read`   | See your knowledge sources  | no          | no             |
-| `knowledge:write`  | Add knowledge sources       | no          | no             |
-| `memory:read`      | See your memories           | no          | no             |
-| `memory:write`     | Propose memories            | no          | no             |
-| `publishing:read`  | See your connected accounts | no          | no             |
-| `publishing:write` | Draft and publish posts     | no          | yes            |
+| Scope              | Label on the consent page       | Preselected | Spends credits |
+| ------------------ | ------------------------------- | ----------- | -------------- |
+| `catalog:read`     | Browse topics                   | yes         | no             |
+| `skills:read`      | Read styles and skills          | yes         | no             |
+| `videos:read`      | See your videos                 | yes         | no             |
+| `videos:create`    | Create videos                   | no          | yes            |
+| `videos:manage`    | Manage your videos              | no          | no             |
+| `credits:read`     | See your credits                | yes         | no             |
+| `knowledge:read`   | See your knowledge sources      | no          | no             |
+| `knowledge:write`  | Add knowledge sources           | no          | no             |
+| `memory:read`      | See your memories               | no          | no             |
+| `memory:write`     | Propose memories                | no          | no             |
+| `publishing:read`  | See your connected accounts     | no          | no             |
+| `publishing:write` | Draft and publish posts         | no          | yes            |
+| `studio:read`      | See your Studio projects        | no          | no             |
+| `studio:write`     | Edit and export Studio projects | no          | yes            |
 
 The consent view lists only the requested scopes; preselected ones are ticked, every scope can be unticked and at least one must remain. The grant stores exactly the approved scopes. The first signed-in user who opens a pending request owns it; approve and deny consume it. Re-consenting to a client with a live grant updates that grant and revokes its old refresh tokens. A user may connect at most `integrations.max_clients_per_user` clients.
 

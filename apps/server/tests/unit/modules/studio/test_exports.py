@@ -11,9 +11,15 @@ from tests.unit.modules.studio.support import OTHER, USER, add_clip_request, new
 from motionile.core.errors import AppError, ForbiddenError
 from motionile.engine.ffmpeg import FfmpegError, FfmpegTools
 from motionile.engine.provenance import AiDisclosure
-from motionile.modules.media import studio_export_key, studio_export_work_key, studio_original_key
+from motionile.modules.media import (
+    studio_export_key,
+    studio_export_poster_key,
+    studio_export_work_key,
+    studio_imported_key,
+    studio_original_key,
+)
 from motionile.modules.studio import pipeline
-from motionile.modules.studio.domain import EXPORT_REFERENCE, ExportCheckpoint, ExportStatus, Resolution
+from motionile.modules.studio.domain import EXPORT_REFERENCE, ExportCheckpoint, ExportResolution, ExportStatus
 from motionile.modules.studio.events import StudioEvents
 from motionile.modules.studio.exceptions import (
     StudioExportInProgressError,
@@ -71,7 +77,7 @@ async def test_an_export_reserves_the_formula_and_is_queued() -> None:
     project_id, _ = await project_with_clip(harness)
     service, queue, _ = exports(harness)
 
-    view = await service.create(USER, project_id, ExportCreateRequest(resolution=Resolution.FULL_HD))
+    view = await service.create(USER, project_id, ExportCreateRequest(resolution=ExportResolution.FULL_HD))
 
     assert view.status is ExportStatus.QUEUED
     assert view.credits_reserved == 2 + 2
@@ -86,8 +92,8 @@ async def test_the_estimate_matches_the_reservation() -> None:
     project_id, _ = await project_with_clip(harness, duration=30_000)
     service, _, _ = exports(harness)
 
-    estimate = await service.estimate(USER, project_id, Resolution.HD)
-    view = await service.create(USER, project_id, ExportCreateRequest(resolution=Resolution.HD))
+    estimate = await service.estimate(USER, project_id, ExportResolution.HD)
+    view = await service.create(USER, project_id, ExportCreateRequest(resolution=ExportResolution.HD))
 
     assert estimate.credits == view.credits_reserved == 2 + 3
     assert (estimate.width, estimate.height) == (1280, 720)
@@ -189,12 +195,17 @@ async def test_cancelling_a_queued_export_releases_its_credits() -> None:
 class FakeSigner:
     def __init__(self) -> None:
         self.calls: list[AiDisclosure] = []
+        self.posters: list[AiDisclosure] = []
 
     async def sign(self, source: Path, target: Path, disclosure: AiDisclosure) -> SignedVideo:
         self.calls.append(disclosure)
         original = await asyncio.to_thread(source.read_bytes)
         await asyncio.to_thread(target.write_bytes, b"signed:" + original)
         return SignedVideo(b"\x01" * 32, "trusted")
+
+    async def sign_poster(self, source: Path, target: Path, disclosure: AiDisclosure) -> None:
+        self.posters.append(disclosure)
+        await asyncio.to_thread(target.write_bytes, b"signed:" + await asyncio.to_thread(source.read_bytes))
 
 
 async def no_fonts(directory: Path) -> Path:
@@ -244,6 +255,9 @@ async def test_a_completed_export_is_signed_stored_and_charged(fake_encoder: lis
     assert finished.video_url is not None
     stored = harness.storage.objects[studio_export_key(USER, project_id, view.id)]
     assert stored.data == b"signed:encoded"
+    poster = harness.storage.objects[studio_export_poster_key(USER, project_id, view.id)]
+    assert poster.data == b"signed:jpeg"
+    assert signer.posters == [AiDisclosure.AI_ASSISTED]
     assert not any(key.startswith("work/studio-exports/") for key in harness.storage.objects)
     assert harness.settlement.settled == [(EXPORT_REFERENCE, view.id, 4, False)]
     assert [status for _, status in events.changes] == ["preparing", "encoding", "signing", "storing", "completed"]
@@ -315,7 +329,7 @@ async def test_a_realistic_synthetic_import_is_disclosed_as_such(fake_encoder: l
     project = await new_project(harness)
     asset = await ready_asset(harness, project.id, disclosure="realistic_synthetic")
     await harness.storage.put(
-        studio_original_key(USER, project.id, asset.id, "mp4"), chunks_of(b"video"), content_type="video/mp4"
+        studio_imported_key(USER, project.id, asset.id, "mp4"), chunks_of(b"video"), content_type="video/mp4"
     )
     await harness.service.apply_revision(USER, project.id, add_clip_request(project, asset.id))
     service, _, events = exports(harness)
@@ -325,4 +339,5 @@ async def test_a_realistic_synthetic_import_is_disclosed_as_such(fake_encoder: l
     await runner(harness, tmp_path, events, signer).run(view.id)
 
     assert signer.calls == [AiDisclosure.REALISTIC_SYNTHETIC]
+    assert signer.posters == [AiDisclosure.REALISTIC_SYNTHETIC]
     assert fake_encoder == ["encode"]

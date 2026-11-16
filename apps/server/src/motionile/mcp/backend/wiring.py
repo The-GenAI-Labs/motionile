@@ -19,6 +19,7 @@ from motionile.mcp.backend.knowledge import KnowledgeAdapter, MemoryAdapter
 from motionile.mcp.backend.publishing import PublishingAdapter
 from motionile.mcp.backend.safety import SafetyScreen
 from motionile.mcp.backend.skills import SkillsAdapter
+from motionile.mcp.backend.studio import StudioAdapter
 from motionile.mcp.backend.videos import VideosAdapter
 from motionile.mcp.context import Runtime
 from motionile.mcp.links import WebLinks
@@ -51,6 +52,7 @@ def build_backends(resources: Resources, links: WebLinks) -> Backends:
         knowledge=KnowledgeAdapter(resources),
         memory=MemoryAdapter(resources),
         publishing=PublishingAdapter(resources, links),
+        studio=StudioAdapter(resources, links),
     )
 
 

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.db import after_commit
 from motionile.core.pagination import Cursor
+from motionile.engine.audio.models import WordTiming
 from motionile.engine.studio import (
     AnyOp,
     AssetCatalog,
@@ -47,11 +48,12 @@ from motionile.modules.studio.ports import StudioDeps
 from motionile.modules.studio.repository import StudioStore
 from motionile.modules.studio.schemas import (
     ProjectCreateRequest,
+    ProjectSummaryView,
     ProjectView,
     RevisionCreateRequest,
     RevisionDetailView,
     RevisionResultView,
-    RevisionView,
+    StudioRevisionView,
 )
 from motionile.modules.studio.views import (
     catalog_of,
@@ -105,8 +107,8 @@ def stored_ops(payload: dict[str, Any], name: str) -> list[AnyOp]:
     return list(STORED_OPS.validate_python(payload.get(name, [])))
 
 
-def revision_view(revision: StudioRevision) -> RevisionView:
-    return RevisionView(
+def revision_view(revision: StudioRevision) -> StudioRevisionView:
+    return StudioRevisionView(
         number=revision.number,
         author=RevisionAuthor(revision.author),
         kind=RevisionKind(revision.kind),
@@ -218,7 +220,7 @@ class StudioService:
             )
             return await self.view(session, project)
 
-    async def list_projects(self, user_id: UUID, cursor: Cursor | None, limit: int) -> Listing[Any]:
+    async def list_projects(self, user_id: UUID, cursor: Cursor | None, limit: int) -> Listing[ProjectSummaryView]:
         async with self._deps.transaction() as session:
             rows = await self.store(session).projects(user_id, cursor, limit)
         return Listing([project_summary(row) for row in rows[:limit]], next_cursor(rows, limit))
@@ -291,7 +293,7 @@ class StudioService:
                 kind=RevisionKind.EDIT,
                 summary=request.summary or "Edited the timeline",
             )
-            return await self._result(session, store, project, change)
+            return await self._result(session, project, change)
 
     async def commit_change(self, session: AsyncSession, project: StudioProject, change: Change) -> StudioRevision:
         store = self.store(session)
@@ -348,7 +350,7 @@ class StudioService:
                 summary=f"Undid: {target.summary}",
                 target=target.number,
             )
-            return await self._result(session, store, project, change)
+            return await self._result(session, project, change)
 
     async def redo(self, user_id: UUID, project_id: UUID, base_version: int) -> RevisionResultView:
         async with self._deps.transaction() as session:
@@ -376,7 +378,7 @@ class StudioService:
                 summary=f"Redid: {target.summary}",
                 target=target.number,
             )
-            return await self._result(session, store, project, change)
+            return await self._result(session, project, change)
 
     async def restore(self, user_id: UUID, project_id: UUID, number: int, base_version: int) -> RevisionResultView:
         async with self._deps.transaction() as session:
@@ -403,7 +405,7 @@ class StudioService:
                 summary=f"Restored version {number}",
                 target=number,
             )
-            return await self._result(session, store, project, change)
+            return await self._result(session, project, change)
 
     async def document_at(
         self, store: StudioStore, user_id: UUID, project_id: UUID, number: int, assets: AssetCatalog
@@ -421,7 +423,7 @@ class StudioService:
 
     async def list_revisions(
         self, user_id: UUID, project_id: UUID, cursor: Cursor | None, limit: int
-    ) -> Listing[RevisionView]:
+    ) -> Listing[StudioRevisionView]:
         async with self._deps.transaction() as session:
             store = self.store(session)
             await self.owned_project(store, user_id, project_id)
@@ -442,9 +444,7 @@ class StudioService:
             raise StudioRevisionNotFoundError
         return revision
 
-    async def _result(
-        self, session: AsyncSession, store: StudioStore, project: StudioProject, change: Change
-    ) -> RevisionResultView:
+    async def _result(self, session: AsyncSession, project: StudioProject, change: Change) -> RevisionResultView:
         revision = await self.commit_change(session, project, change)
         logger.info(
             "studio.revision_saved",
@@ -454,12 +454,13 @@ class StudioService:
             author=revision.author,
             ops=revision.op_count,
         )
-        del store
         return RevisionResultView(
             revision=revision_view(revision), ops=list(change.ops), project=await self.view(session, project)
         )
 
-    async def _transcripts_for(self, user_id: UUID, project_id: UUID, ops: Sequence[PublicOp]) -> dict[str, Any]:
+    async def _transcripts_for(
+        self, user_id: UUID, project_id: UUID, ops: Sequence[PublicOp]
+    ) -> dict[str, list[WordTiming]]:
         if not any(isinstance(op, AddCaptionsFromTranscriptOp) for op in ops):
             return {}
         async with self._deps.transaction() as session:

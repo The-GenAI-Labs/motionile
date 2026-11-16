@@ -5,7 +5,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from motionile.modules.media import StreamLease
-from motionile.modules.studio.domain import ExportStatus, is_terminal
+from motionile.modules.studio.domain import is_terminal
 from motionile.modules.studio.events import StudioEvents
 from motionile.modules.studio.schemas import AssetView, ExportView
 
@@ -26,6 +26,10 @@ def sse_frame(event: str, payload: Any) -> bytes:
 
 def export_payload(view: ExportView) -> dict[str, Any]:
     return view.model_dump(mode="json", by_alias=True)
+
+
+def assets_frame(assets: list[AssetView]) -> bytes:
+    return sse_frame("snapshot", {"assets": [asset.model_dump(mode="json", by_alias=True) for asset in assets]})
 
 
 async def stream_export(  # noqa: PLR0913
@@ -56,7 +60,7 @@ async def stream_export(  # noqa: PLR0913
                     view = await snapshot()
                     yield sse_frame("progress", export_payload(view))
                     last_sent = now
-                    if is_terminal(ExportStatus(view.status)):
+                    if is_terminal(view.status):
                         return
                     continue
                 if now - last_sent >= heartbeat_seconds:
@@ -79,8 +83,7 @@ async def stream_assets(  # noqa: PLR0913
 ) -> AsyncGenerator[bytes]:
     try:
         async with events.subscribe(events.assets_channel(project_id)) as subscription:
-            assets = await snapshot()
-            yield sse_frame("snapshot", {"assets": [asset.model_dump(mode="json", by_alias=True) for asset in assets]})
+            yield assets_frame(await snapshot())
             loop = asyncio.get_running_loop()
             last_sent = last_checked = loop.time()
             while not await is_disconnected():
@@ -96,9 +99,10 @@ async def stream_assets(  # noqa: PLR0913
                     last_sent = now
                     continue
                 if now - last_checked >= recheck_seconds:
-                    last_checked = now
+                    last_checked = last_sent = now
                     await lease.renew()
-                    await snapshot()
+                    yield assets_frame(await snapshot())
+                    continue
                 if now - last_sent >= heartbeat_seconds:
                     last_sent = now
                     yield HEARTBEAT_FRAME

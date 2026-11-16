@@ -59,7 +59,7 @@ class ExportSource(StrEnum):
     MCP = "mcp"
 
 
-class Resolution(StrEnum):
+class ExportResolution(StrEnum):
     HD = "720p"
     FULL_HD = "1080p"
 

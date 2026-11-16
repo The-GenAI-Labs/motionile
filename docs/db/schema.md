@@ -47,8 +47,9 @@ Read [`conventions.md`](conventions.md) first; this file assumes it. Diagrams li
 | Scene media                | `scene_media` (module `generation`)                                                                                                                                                                                          | 13    |
 | Runtime assets             | `runtime_assets` (module `runtime_assets`)                                                                                                                                                                                   | 13.5  |
 | Multi-factor auth          | `mfa_factors`, `mfa_recovery_codes` (module `auth`)                                                                                                                                                                          | 14    |
+| Studio                     | `studio_projects`, `studio_revisions`, `studio_assets`, `studio_exports` (module `studio`)                                                                                                                                   | 21    |
 
-`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills`, `job_feedback`, `job_memories` and `job_sources` are additions explained under their tables; `rag_sources` and `rag_chunks` moved from the `memory` module to the new `knowledge` module because retrieval, ingestion and the knowledge API form one aggregate that `memory` has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)); Phase 10 also extends `skills`, `skill_versions`, `user_preferences` and the `assets` kind check, in the same migration (`0008`). Phase 11 migrates the publishing tables in `0009`, adds `usage_records.publication_id`'s foreign key and the two publishing permissions, and adds columns to the blueprint that each table explains. Phase 12 migrates the integration tables, the trust, support and consent tables, the public summary columns of `skill_versions` and the moderation block of `share_links` in `0010`, widens `ck_audit_log_actor_type` with `mcp_client`, adds nine indexes measured by the performance review on `jobs`, `publications`, `publication_targets` and `usage_records` ([`performance.md`](../performance.md); created in the migration's transaction rather than `CONCURRENTLY` because no production database exists before launch), together with the permissions `moderation.manage`, `support.read` and `integrations.manage` (granted to `admin`; `super_admin` holds every permission). It refines `api_keys`, `mcp_clients` and `mcp_grants` before their first migration, splits the refresh tokens of `mcp_grants` into `mcp_refresh_tokens`, and adds `integration_usage` and `user_consents`, each explained under its table. `content_reports`, `email_suppressions` and `contact_messages` belong to the new `moderation`, `notifications` (its first table) and `support` modules; `user_consents` belongs to `users`. Phase 13 migrates `moderation_events` and `safety_reviews` (the new `safety` module), `brand_fonts` and `brand_profiles` (the new `brand` module) and `scene_media` (`generation`) in `0011`. The same migration adds provenance to `assets` and widens its kind check with `logo`, `scene_image`, `scene_sequence` and `media_original`; adds the content credential status to `renditions`; adds `ai_disclosure` and `brand_profile_id` to `jobs` and the `held` status; adds the disclosure columns to `publication_targets`; adds the `format` layer to `skills` and `skill_versions`; and seeds the permissions `safety.review` and `brand.fonts.manage` (granted to `admin`) and `safety.settings` (held only by `super_admin`). Its downgrade refuses to run while child-safety evidence, a legal hold, a held job, a format skill or an asset of a new kind exists. The two indexes it adds to existing tables (`ix_assets_moderation_event_id`, `ix_jobs_brand_profile_id`) cover new, empty columns and are built in the migration's transaction, as in `0010`, because no production database exists before launch. Phase 13.5 migrates `runtime_assets` (the new `runtime_assets` module) in `0012` and seeds the permission `runtime.assets.manage` (granted to `admin`); its downgrade removes the permission and drops the table. Phase 14 migrates `mfa_factors` and `mfa_recovery_codes` (module `auth`) in `0013` and adds the nullable `sessions.mfa_verified_at`, an expand-only change; its downgrade drops both tables and the column ([ADR 0081](../adr/0081-totp-multi-factor-authentication.md)). Phase 16 adds the three nullable onboarding columns of `user_preferences` and seeds the permission `media.usage.read` in `0015`, granting it to every role that held `jobs.read_all` when it runs (`admin` by default); its downgrade removes the permission and the columns.
+`share_links` moves from the media phase to Phase 9 and from the `media` module to the `generation` module because it joins `jobs` and `renditions`; `eval_runs` is an addition explained under its table; the `skills` tables move from Phase 10 to Phase 9 for system skills, and user-owned skills, `job_skills`, memory and RAG stay in Phase 10; `renditions` stays in Phase 8 and references `renders` ([ADR 0021](../adr/0021-renders-as-an-aggregate.md)); `job_skills`, `job_feedback`, `job_memories` and `job_sources` are additions explained under their tables; `rag_sources` and `rag_chunks` moved from the `memory` module to the new `knowledge` module because retrieval, ingestion and the knowledge API form one aggregate that `memory` has no part in ([ADR 0040](../adr/0040-hybrid-retrieval-with-citations.md)); Phase 10 also extends `skills`, `skill_versions`, `user_preferences` and the `assets` kind check, in the same migration (`0008`). Phase 11 migrates the publishing tables in `0009`, adds `usage_records.publication_id`'s foreign key and the two publishing permissions, and adds columns to the blueprint that each table explains. Phase 12 migrates the integration tables, the trust, support and consent tables, the public summary columns of `skill_versions` and the moderation block of `share_links` in `0010`, widens `ck_audit_log_actor_type` with `mcp_client`, adds nine indexes measured by the performance review on `jobs`, `publications`, `publication_targets` and `usage_records` ([`performance.md`](../performance.md); created in the migration's transaction rather than `CONCURRENTLY` because no production database exists before launch), together with the permissions `moderation.manage`, `support.read` and `integrations.manage` (granted to `admin`; `super_admin` holds every permission). It refines `api_keys`, `mcp_clients` and `mcp_grants` before their first migration, splits the refresh tokens of `mcp_grants` into `mcp_refresh_tokens`, and adds `integration_usage` and `user_consents`, each explained under its table. `content_reports`, `email_suppressions` and `contact_messages` belong to the new `moderation`, `notifications` (its first table) and `support` modules; `user_consents` belongs to `users`. Phase 13 migrates `moderation_events` and `safety_reviews` (the new `safety` module), `brand_fonts` and `brand_profiles` (the new `brand` module) and `scene_media` (`generation`) in `0011`. The same migration adds provenance to `assets` and widens its kind check with `logo`, `scene_image`, `scene_sequence` and `media_original`; adds the content credential status to `renditions`; adds `ai_disclosure` and `brand_profile_id` to `jobs` and the `held` status; adds the disclosure columns to `publication_targets`; adds the `format` layer to `skills` and `skill_versions`; and seeds the permissions `safety.review` and `brand.fonts.manage` (granted to `admin`) and `safety.settings` (held only by `super_admin`). Its downgrade refuses to run while child-safety evidence, a legal hold, a held job, a format skill or an asset of a new kind exists. The two indexes it adds to existing tables (`ix_assets_moderation_event_id`, `ix_jobs_brand_profile_id`) cover new, empty columns and are built in the migration's transaction, as in `0010`, because no production database exists before launch. Phase 13.5 migrates `runtime_assets` (the new `runtime_assets` module) in `0012` and seeds the permission `runtime.assets.manage` (granted to `admin`); its downgrade removes the permission and drops the table. Phase 14 migrates `mfa_factors` and `mfa_recovery_codes` (module `auth`) in `0013` and adds the nullable `sessions.mfa_verified_at`, an expand-only change; its downgrade drops both tables and the column ([ADR 0081](../adr/0081-totp-multi-factor-authentication.md)). Phase 16 adds the three nullable onboarding columns of `user_preferences` and seeds the permission `media.usage.read` in `0015`, granting it to every role that held `jobs.read_all` when it runs (`admin` by default); its downgrade removes the permission and the columns. Phase 21 migrates `studio_projects`, `studio_revisions`, `studio_assets` and `studio_exports` (the new `studio` module) in `0017`, adds `studio:read` and `studio:write` to the scope checks of `api_keys`, `mcp_grants` and `mcp_clients`, and adds `studio_export` to `ck_integration_usage_reference_type` ([ADR 0092](../adr/0092-studio-timeline-document-operations-and-export-compiler.md)); its downgrade refuses to run while a key, grant or client holds a Studio scope or a `studio_export` usage row exists, then restores the checks and drops the tables.
 
 ---
 
@@ -2256,12 +2257,12 @@ Module `publishing` · Phase 11 · Mutable
 
 Phase 12 migrates these five tables in migration `0010`. The API is the OAuth authorization server for the MCP server and the MCP server is the protected resource. The first blueprint of `api_keys`, `mcp_clients` and `mcp_grants` was refined before its first migration, as each table explains. Every token, code and secret is stored only as a SHA-256 hash; nothing here can be turned back into a credential.
 
-The twelve scopes are `catalog:read`, `skills:read`, `videos:read`, `videos:create`, `videos:manage`, `credits:read`, `knowledge:read`, `knowledge:write`, `memory:read`, `memory:write`, `publishing:read` and `publishing:write`. Every `scopes` column below is checked against that list:
+The fourteen scopes are `catalog:read`, `skills:read`, `videos:read`, `videos:create`, `videos:manage`, `credits:read`, `knowledge:read`, `knowledge:write`, `memory:read`, `memory:write`, `publishing:read`, `publishing:write`, and since Phase 21 (`0017`) `studio:read` and `studio:write`. Every `scopes` column below is checked against that list:
 
 ```sql
 scopes <@ ARRAY['catalog:read', 'skills:read', 'videos:read', 'videos:create', 'videos:manage', 'credits:read',
                 'knowledge:read', 'knowledge:write', 'memory:read', 'memory:write', 'publishing:read',
-                'publishing:write']::text[]
+                'publishing:write', 'studio:read', 'studio:write']::text[]
 ```
 
 ### `api_keys`
@@ -2277,7 +2278,7 @@ A key is shown once as `mtl_<prefix>_<secret>`: `mtl_`, eight lowercase letters 
 | `name`               | `text`        | no   | -       | 1 to 64 characters                                                                                                   |
 | `prefix`             | `text`        | no   | -       | Refined: `mtl_` and 8 lowercase letters or digits, such as `mtl_3f9a2c7b`                                            |
 | `key_hash`           | `bytea`       | no   | -       | SHA-256 of the full key                                                                                              |
-| `scopes`             | `text[]`      | no   | -       | At least one of the twelve scopes                                                                                    |
+| `scopes`             | `text[]`      | no   | -       | At least one of the fourteen scopes                                                                                  |
 | `daily_credit_limit` | `bigint`      | yes  | -       | Added: credits the key may spend in a rolling 24 hours; null means `integrations.default_daily_credit_limit` applies |
 | `last_used_at`       | `timestamptz` | yes  | -       | Updated at most once a minute per key                                                                                |
 | `expires_at`         | `timestamptz` | yes  | -       | Null for a key without expiry                                                                                        |
@@ -2292,7 +2293,7 @@ A key is shown once as `mtl_<prefix>_<secret>`: `mtl_`, eight lowercase letters 
 - `ck_api_keys_prefix_format`: `prefix ~ '^mtl_[a-z0-9]{8}$'` (refined from `mo_live_` and `mo_test_`: one key format for every environment, recognisable by secret scanners).
 - `ck_api_keys_key_hash_length`: `octet_length(key_hash) = 32`.
 - `ck_api_keys_scopes_not_empty`: `cardinality(scopes) >= 1`.
-- `ck_api_keys_scopes_valid`: `scopes <@` the twelve scopes.
+- `ck_api_keys_scopes_valid`: `scopes <@` the fourteen scopes.
 - `ck_api_keys_daily_credit_limit_non_negative`: `daily_credit_limit IS NULL OR daily_credit_limit >= 0`.
 - `ix_api_keys_user_id_created_at` (`user_id`, `created_at`): key list in `settings/integrations` and the per-user key count; supports the foreign key (refines `ix_api_keys_user_id`).
 - `ix_api_keys_expires_at` (`expires_at`) `WHERE expires_at IS NOT NULL` and `ix_api_keys_revoked_at` (`revoked_at`) `WHERE revoked_at IS NOT NULL`: retention purge.
@@ -2352,7 +2353,7 @@ One row per OAuth client: registered dynamically (RFC 7591), described by a Clie
 - `ck_mcp_clients_jwks_matches_type`: `(token_endpoint_auth_method = 'private_key_jwt') = (jwks_uri IS NOT NULL)`.
 - `ck_mcp_clients_private_key_jwt_document_only`: `token_endpoint_auth_method <> 'private_key_jwt' OR registration_type = 'metadata_document'`.
 - `ck_mcp_clients_jwks_uri_format`: `jwks_uri IS NULL OR (jwks_uri LIKE 'https://%' AND char_length(jwks_uri) <= 2048)`.
-- `ck_mcp_clients_allowed_scopes_valid`: `allowed_scopes IS NULL OR (cardinality(allowed_scopes) BETWEEN 1 AND 12 AND allowed_scopes <@ ARRAY[...the twelve scopes...])`.
+- `ck_mcp_clients_allowed_scopes_valid`: `allowed_scopes IS NULL OR (cardinality(allowed_scopes) >= 1 AND allowed_scopes <@ ARRAY[...the fourteen scopes...])`.
 - `ck_mcp_clients_software_length`: `software_id` 1 to 255 and `software_version` 1 to 64 characters when set.
 - `ck_mcp_clients_metadata_object`: `jsonb_typeof(metadata) = 'object'`.
 - `ck_mcp_clients_metadata_cache_consistent`: `metadata_expires_at IS NULL OR (metadata_fetched_at IS NOT NULL AND metadata_expires_at >= metadata_fetched_at)`.
@@ -2389,7 +2390,7 @@ One row per authorization of a client by a user: the refresh-token family. Re-co
 - `fk_mcp_grants_user_id_users` → `users.id` **ON DELETE CASCADE**.
 - `fk_mcp_grants_client_id_mcp_clients` → `mcp_clients.id` **ON DELETE CASCADE**.
 - `ck_mcp_grants_scopes_not_empty`: `cardinality(scopes) >= 1`.
-- `ck_mcp_grants_scopes_valid`: `scopes <@` the twelve scopes.
+- `ck_mcp_grants_scopes_valid`: `scopes <@` the fourteen scopes.
 - `ck_mcp_grants_resource_format`: `char_length(resource) BETWEEN 1 AND 2048 AND resource ~ '^https?://[^#\s]+$'` (`http` only for local development; the service requires the configured MCP URL).
 - `ck_mcp_grants_daily_credit_limit_non_negative`: `daily_credit_limit >= 0`.
 - `ck_mcp_grants_revoke_reason`: `revoke_reason IS NULL OR revoke_reason IN ('user', 'admin', 'client', 'reuse_detected', 'client_blocked', 'user_suspended', 'user_deleted', 'scope_ceiling')`.
@@ -2435,20 +2436,20 @@ Module `integrations` · Phase 12 · Mutable · **Addition**
 
 Credits spent through one MCP grant or one API key, so the per-client daily credit limit can be checked before a reservation. One row per spending call, written in the transaction that reserves the credits; the ledger stays the record of the money.
 
-| Column           | Type          | Null | Default      | Notes                                                                                                          |
-| ---------------- | ------------- | ---- | ------------ | -------------------------------------------------------------------------------------------------------------- |
-| `id`             | `uuid`        | no   | -            | UUIDv7                                                                                                         |
-| `user_id`        | `uuid`        | no   | -            |                                                                                                                |
-| `mcp_grant_id`   | `uuid`        | yes  | -            | Set for calls made with an MCP access token                                                                    |
-| `api_key_id`     | `uuid`        | yes  | -            | Set for calls made with an API key                                                                             |
-| `tool`           | `text`        | no   | -            | The MCP tool, such as `create_video`, `render_custom_video`, `revise_video` or `publish`                       |
-| `reference_type` | `text`        | no   | -            | `job`, `publication`, and since Phase 18 `publication_target` (a target retried after its publication settled) |
-| `reference_id`   | `uuid`        | no   | -            | The job or publication the reservation belongs to, without a foreign key like every credits reference          |
-| `credits`        | `bigint`      | no   | -            | The reserved estimate                                                                                          |
-| `status`         | `text`        | no   | `'reserved'` | `reserved`, `committed`, `released`                                                                            |
-| `charged`        | `bigint`      | yes  | -            | Credits finally committed; set exactly when `committed`                                                        |
-| `created_at`     | `timestamptz` | no   | `now()`      |                                                                                                                |
-| `updated_at`     | `timestamptz` | no   | `now()`      |                                                                                                                |
+| Column           | Type          | Null | Default      | Notes                                                                                                                                         |
+| ---------------- | ------------- | ---- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | `uuid`        | no   | -            | UUIDv7                                                                                                                                        |
+| `user_id`        | `uuid`        | no   | -            |                                                                                                                                               |
+| `mcp_grant_id`   | `uuid`        | yes  | -            | Set for calls made with an MCP access token                                                                                                   |
+| `api_key_id`     | `uuid`        | yes  | -            | Set for calls made with an API key                                                                                                            |
+| `tool`           | `text`        | no   | -            | The MCP tool, such as `create_video`, `render_custom_video`, `revise_video` or `publish`                                                      |
+| `reference_type` | `text`        | no   | -            | `job`, `publication`, since Phase 18 `publication_target` (a target retried after its publication settled) and since Phase 21 `studio_export` |
+| `reference_id`   | `uuid`        | no   | -            | The job or publication the reservation belongs to, without a foreign key like every credits reference                                         |
+| `credits`        | `bigint`      | no   | -            | The reserved estimate                                                                                                                         |
+| `status`         | `text`        | no   | `'reserved'` | `reserved`, `committed`, `released`                                                                                                           |
+| `charged`        | `bigint`      | yes  | -            | Credits finally committed; set exactly when `committed`                                                                                       |
+| `created_at`     | `timestamptz` | no   | `now()`      |                                                                                                                                               |
+| `updated_at`     | `timestamptz` | no   | `now()`      |                                                                                                                                               |
 
 The rolling 24-hour spend of a principal is the sum of `credits` over its `reserved` rows plus `charged` over its `committed` rows created in the window; `released` rows count nothing.
 
@@ -2459,7 +2460,7 @@ The rolling 24-hour spend of a principal is the sum of `credits` over its `reser
 - `uq_integration_usage_reference_type_reference_id` unique (`reference_type`, `reference_id`): one usage row per job or publication; an idempotent replay finds it.
 - `ck_integration_usage_principal`: `num_nonnulls(mcp_grant_id, api_key_id) = 1`.
 - `ck_integration_usage_tool_format`: `tool ~ '^[a-z][a-z0-9_]{0,63}$'`.
-- `ck_integration_usage_reference_type`: `reference_type IN ('job', 'publication', 'publication_target')`.
+- `ck_integration_usage_reference_type`: `reference_type IN ('job', 'publication', 'publication_target', 'studio_export')`.
 - `ck_integration_usage_status`: `status IN ('reserved', 'committed', 'released')`.
 - `ck_integration_usage_credits_range`: `credits >= 0 AND (charged IS NULL OR charged BETWEEN 0 AND credits)`.
 - `ck_integration_usage_charged_consistent`: `(status = 'committed') = (charged IS NOT NULL)`.
@@ -2874,3 +2875,164 @@ The curated runtime asset library. Admins with `runtime.assets.manage` upload fi
 - `ck_runtime_assets_metadata_object`: `jsonb_typeof(metadata) = 'object'`.
 - `ix_runtime_assets_kind_enabled` (`kind`, `slug`) `WHERE enabled`: the catalog of enabled assets, ordered by kind and slug.
 - `ix_runtime_assets_created_by` (`created_by`): supports the foreign key.
+
+## Studio
+
+Phase 21 adds Motionile Studio ([`studio.md`](../studio.md), [ADR 0092](../adr/0092-studio-timeline-document-operations-and-export-compiler.md)) in migration `0017`. Every row carries `user_id`, and every lookup includes it. Deleting a project cascades to its revisions, assets and exports; the purge hook of the `users` registry and project deletion also remove the stored files and release the reservations of active exports.
+
+### `studio_projects`
+
+Module `studio` · Phase 21 · Mutable
+
+One Studio project. `document` is the current `studio-timeline@1` document, a payload that is never queried; the columns beside it are copied from it on every revision for listing.
+
+| Column        | Type          | Null | Default | Notes                                                                  |
+| ------------- | ------------- | ---- | ------- | ---------------------------------------------------------------------- |
+| `id`          | `uuid`        | no   | -       | UUIDv7                                                                 |
+| `user_id`     | `uuid`        | no   | -       | Owner                                                                  |
+| `name`        | `text`        | no   | -       | 1 to 120 characters                                                    |
+| `aspect`      | `text`        | no   | -       | `16:9`, `9:16`, `1:1`                                                  |
+| `fps`         | `smallint`    | no   | -       | 24, 25, 30 or 60                                                       |
+| `duration_ms` | `integer`     | no   | `0`     | Derived timeline length, at most 30 minutes                            |
+| `version`     | `integer`     | no   | `1`     | Number of the newest revision; writes compare it with `baseVersion`    |
+| `document`    | `jsonb`       | no   | -       | The current timeline document                                          |
+| `history`     | `jsonb`       | no   | `'{}'`  | `undo` and `redo` stacks of revision numbers, at most 100 entries each |
+| `created_at`  | `timestamptz` | no   | `now()` |                                                                        |
+| `updated_at`  | `timestamptz` | no   | `now()` |                                                                        |
+
+- `pk_studio_projects` primary key (`id`).
+- `fk_studio_projects_user_id_users` → `users.id` **ON DELETE CASCADE**.
+- `ck_studio_projects_name_length`, `ck_studio_projects_aspect`, `ck_studio_projects_fps`, `ck_studio_projects_version_positive`, `ck_studio_projects_duration_range` (0 to 1,800,000): the values above.
+- `ck_studio_projects_document_object`, `ck_studio_projects_history_object`: `jsonb_typeof(...) = 'object'`.
+- `ix_studio_projects_user_id_created_at_id` (`user_id`, `created_at`, `id`): the cursor-paginated project list and the foreign key.
+
+### `studio_revisions`
+
+Module `studio` · Phase 21 · **Append-only**
+
+One saved change of a project. `payload` holds `ops` (as applied), `inverse` and, when `has_snapshot`, the full `snapshot` document. Rows are written in the transaction that moves `studio_projects.version` and are never updated or deleted; they go only with their project or the account.
+
+| Column          | Type          | Null | Default | Notes                                                                  |
+| --------------- | ------------- | ---- | ------- | ---------------------------------------------------------------------- |
+| `id`            | `uuid`        | no   | -       | UUIDv7                                                                 |
+| `project_id`    | `uuid`        | no   | -       |                                                                        |
+| `user_id`       | `uuid`        | no   | -       | Owner                                                                  |
+| `number`        | `integer`     | no   | -       | The project version this revision produced, from 1                     |
+| `author`        | `text`        | no   | -       | `user` or `agent`                                                      |
+| `kind`          | `text`        | no   | -       | `create`, `edit`, `undo`, `redo`, `restore`                            |
+| `target_number` | `integer`     | yes  | -       | The revision undone, redone or restored                                |
+| `summary`       | `text`        | no   | `''`    | At most 200 characters, shown in the version history                   |
+| `op_count`      | `integer`     | no   | `0`     | Number of operations applied                                           |
+| `has_snapshot`  | `boolean`     | no   | `false` | The first revision, every twentieth and every restore store a snapshot |
+| `payload`       | `jsonb`       | no   | -       | Operations, inverse and optional snapshot                              |
+| `created_at`    | `timestamptz` | no   | `now()` |                                                                        |
+
+- `pk_studio_revisions` primary key (`id`).
+- `fk_studio_revisions_project_id_studio_projects` → `studio_projects.id` **ON DELETE CASCADE**.
+- `fk_studio_revisions_user_id_users` → `users.id` **ON DELETE CASCADE**.
+- `uq_studio_revisions_project_id_number` unique (`project_id`, `number`): one revision per version; also the history lookups.
+- `ck_studio_revisions_number_positive`, `ck_studio_revisions_author`, `ck_studio_revisions_kind`, `ck_studio_revisions_summary_length`, `ck_studio_revisions_op_count_range` (0 to 2,000): the values above.
+- `ck_studio_revisions_target_matches_kind`: `target_number` is set exactly for `undo`, `redo` and `restore`.
+- `ck_studio_revisions_target_earlier`: `target_number BETWEEN 1 AND number - 1`.
+- `ck_studio_revisions_create_has_snapshot`: a `create` revision always stores a snapshot.
+- `ck_studio_revisions_payload_object`: `jsonb_typeof(payload) = 'object'`.
+- `ix_studio_revisions_user_id` (`user_id`): supports the foreign key.
+- `ix_studio_revisions_project_id_number_snapshots` (`project_id`, `number`) `WHERE has_snapshot`: the nearest snapshot before a restored version.
+- Trigger `trg_studio_revisions_append_only` (`forbid_append_only_mutation()`) refuses `UPDATE` and `DELETE` except the cascade from `studio_projects` and `users`. The runtime role holds only `SELECT, INSERT` (`APPEND_ONLY_FLOOR` of `motionile.scripts.database_roles`).
+
+### `studio_assets`
+
+Module `studio` · Phase 21 · Mutable
+
+A media item of a project: an upload or an imported rendition of a completed job. Files live under the project's `private/` and `media/` prefixes ([`studio.md`](../studio.md#11-storage)); the row holds only what probing measured.
+
+| Column                | Type          | Null | Default     | Notes                                                                                            |
+| --------------------- | ------------- | ---- | ----------- | ------------------------------------------------------------------------------------------------ |
+| `id`                  | `uuid`        | no   | -           | UUIDv7; also the asset ID inside the document                                                    |
+| `project_id`          | `uuid`        | no   | -           |                                                                                                  |
+| `user_id`             | `uuid`        | no   | -           | Owner                                                                                            |
+| `source`              | `text`        | no   | -           | `upload` or `motionile_job`                                                                      |
+| `kind`                | `text`        | no   | -           | `video`, `audio`, `image`                                                                        |
+| `status`              | `text`        | no   | `'pending'` | `pending`, `processing`, `ready`, `failed`                                                       |
+| `label`               | `text`        | no   | -           | 1 to 120 characters, the file name or the video title                                            |
+| `source_job_id`       | `uuid`        | yes  | -           | The imported job; null for uploads and after the job is deleted                                  |
+| `source_aspect`       | `text`        | yes  | -           | The imported rendition's aspect; set exactly for `motionile_job`                                 |
+| `original_extension`  | `text`        | no   | -           | Extension chosen from the probed container                                                       |
+| `original_size_bytes` | `bigint`      | no   | `0`         |                                                                                                  |
+| `duration_ms`         | `integer`     | yes  | -           | Set once probed                                                                                  |
+| `width`, `height`     | `integer`     | yes  | -           | Video dimensions                                                                                 |
+| `has_audio`           | `boolean`     | no   | `false`     |                                                                                                  |
+| `proxy_extension`     | `text`        | yes  | -           | `mp4` or `m4a` once the proxy exists                                                             |
+| `thumbnail_count`     | `smallint`    | no   | `0`         | Frames in the thumbnail strip, 0 to 20                                                           |
+| `transcript_status`   | `text`        | no   | `'none'`    | `none`, `pending`, `ready`, `unavailable`                                                        |
+| `ai_disclosure`       | `text`        | yes  | -           | The imported job's disclosure; drives the export's disclosure                                    |
+| `error_code`          | `text`        | yes  | -           | Stable code when `failed`                                                                        |
+| `processed_at`        | `timestamptz` | yes  | -           |                                                                                                  |
+| `created_at`          | `timestamptz` | no   | `now()`     |                                                                                                  |
+| `updated_at`          | `timestamptz` | no   | `now()`     | Also the processing lease ([ADR 0089](../adr/0089-stalled-task-recovery-by-worker-heartbeat.md)) |
+
+- `pk_studio_assets` primary key (`id`).
+- `fk_studio_assets_project_id_studio_projects` → `studio_projects.id` **ON DELETE CASCADE**.
+- `fk_studio_assets_user_id_users` → `users.id` **ON DELETE CASCADE**.
+- `fk_studio_assets_source_job_id_jobs` → `jobs.id` **ON DELETE SET NULL**.
+- `ck_studio_assets_source`, `ck_studio_assets_kind`, `ck_studio_assets_status`, `ck_studio_assets_transcript_status`, `ck_studio_assets_label_length`, `ck_studio_assets_source_aspect`, `ck_studio_assets_proxy_extension`, `ck_studio_assets_ai_disclosure`, `ck_studio_assets_thumbnail_count_range`: the values above.
+- `ck_studio_assets_job_source_consistent`: `(source = 'motionile_job') = (source_aspect IS NOT NULL)`.
+- `ck_studio_assets_original_extension_format`: `original_extension ~ '^[a-z0-9]{1,8}$'`.
+- `ck_studio_assets_original_size_non_negative`, `ck_studio_assets_dimensions_positive`: sizes are not negative and measured values are positive.
+- `ck_studio_assets_ready_has_duration`: a ready video or audio item has a duration.
+- `ck_studio_assets_failed_has_error`, `ck_studio_assets_error_code_format`: a failed item has a code of lowercase letters, digits and underscores.
+- `ix_studio_assets_project_id_created_at` (`project_id`, `created_at`): the media bin and the foreign key.
+- `ix_studio_assets_user_id` (`user_id`), `ix_studio_assets_source_job_id` (`source_job_id`): support the foreign keys.
+- `ix_studio_assets_status_updated_at` (`status`, `updated_at`) `WHERE status IN ('pending', 'processing')`: stalled processing.
+
+### `studio_exports`
+
+Module `studio` · Phase 21 · Mutable
+
+One export of a project version. `document` is the frozen timeline that is rendered, so later edits do not change a running export. The status moves only through the transition table of `modules/studio/domain.py` with conditional updates; `checkpoint` records the last completed stage so a retried task resumes there.
+
+| Column                 | Type          | Null | Default      | Notes                                                                                        |
+| ---------------------- | ------------- | ---- | ------------ | -------------------------------------------------------------------------------------------- |
+| `id`                   | `uuid`        | no   | -            | UUIDv7; the credit reservation reference (`studio_export`)                                   |
+| `project_id`           | `uuid`        | no   | -            |                                                                                              |
+| `user_id`              | `uuid`        | no   | -            | Owner                                                                                        |
+| `project_version`      | `integer`     | no   | -            | The version exported                                                                         |
+| `status`               | `text`        | no   | `'queued'`   | `queued`, `preparing`, `encoding`, `signing`, `storing`, `completed`, `failed`, `cancelled`  |
+| `checkpoint`           | `text`        | yes  | -            | `encoded`, `signed`, `stored`                                                                |
+| `progress`             | `smallint`    | no   | `0`          | 0 to 100                                                                                     |
+| `resolution`           | `text`        | no   | -            | `720p` or `1080p`                                                                            |
+| `source`               | `text`        | no   | -            | `web` or `mcp`                                                                               |
+| `duration_ms`          | `integer`     | no   | -            | 1 to 1,800,000                                                                               |
+| `width`, `height`      | `integer`     | no   | -            | Output size                                                                                  |
+| `document`             | `jsonb`       | no   | -            | The frozen timeline                                                                          |
+| `credits_estimated`    | `bigint`      | no   | `0`          | The formula at creation                                                                      |
+| `credits_reserved`     | `bigint`      | no   | `0`          |                                                                                              |
+| `credits_charged`      | `bigint`      | yes  | -            | `min(formula, reservation)` once completed                                                   |
+| `idempotency_key`      | `text`        | yes  | -            | The client's key, 1 to 300 characters                                                        |
+| `ai_disclosure`        | `text`        | yes  | -            | `ai_assisted` or `realistic_synthetic`                                                       |
+| `c2pa_status`          | `text`        | no   | `'unsigned'` | `unsigned`, `verified`, `failed`                                                             |
+| `c2pa_trust`           | `text`        | yes  | -            | `trusted` or `untrusted`                                                                     |
+| `c2pa_manifest_sha256` | `bytea`       | yes  | -            | 32 bytes                                                                                     |
+| `c2pa_signed_at`       | `timestamptz` | yes  | -            |                                                                                              |
+| `size_bytes`           | `bigint`      | yes  | -            | Size of the stored MP4                                                                       |
+| `sha256`               | `bytea`       | yes  | -            | SHA-256 of the stored MP4                                                                    |
+| `error_code`           | `text`        | yes  | -            | Stable code when `failed`                                                                    |
+| `error_message`        | `text`        | yes  | -            | At most 500 characters, written by code                                                      |
+| `cancel_requested_at`  | `timestamptz` | yes  | -            |                                                                                              |
+| `started_at`           | `timestamptz` | yes  | -            |                                                                                              |
+| `completed_at`         | `timestamptz` | yes  | -            | Set exactly for terminal statuses                                                            |
+| `created_at`           | `timestamptz` | no   | `now()`      |                                                                                              |
+| `updated_at`           | `timestamptz` | no   | `now()`      | Also the export lease ([ADR 0089](../adr/0089-stalled-task-recovery-by-worker-heartbeat.md)) |
+
+- `pk_studio_exports` primary key (`id`).
+- `fk_studio_exports_project_id_studio_projects` → `studio_projects.id` **ON DELETE CASCADE**.
+- `fk_studio_exports_user_id_users` → `users.id` **ON DELETE CASCADE**.
+- `uq_studio_exports_user_id_idempotency_key` unique (`user_id`, `idempotency_key`): a repeated key finds the first export.
+- `ck_studio_exports_status`, `ck_studio_exports_checkpoint`, `ck_studio_exports_resolution`, `ck_studio_exports_source`, `ck_studio_exports_progress_range`, `ck_studio_exports_project_version_positive`, `ck_studio_exports_duration_range`, `ck_studio_exports_dimensions_positive`, `ck_studio_exports_ai_disclosure`, `ck_studio_exports_c2pa_status`, `ck_studio_exports_c2pa_trust`, `ck_studio_exports_error_message_length`, `ck_studio_exports_idempotency_key_length`: the values above.
+- `ck_studio_exports_credits_non_negative`, `ck_studio_exports_charge_within_reservation`: credits are not negative and the charge never exceeds the reservation.
+- `ck_studio_exports_document_object`: `jsonb_typeof(document) = 'object'`.
+- `ck_studio_exports_terminal_has_completed_at`, `ck_studio_exports_failed_has_error`, `ck_studio_exports_completed_is_stored`: a terminal export has `completed_at`, a failed one an error code and a completed one the `stored` checkpoint.
+- `ck_studio_exports_error_code_format`, `ck_studio_exports_c2pa_manifest_sha256_length`, `ck_studio_exports_sha256_length`, `ck_studio_exports_size_bytes_non_negative`: formats and sizes.
+- `ix_studio_exports_project_id_created_at` (`project_id`, `created_at`): the project's exports and the foreign key.
+- `ix_studio_exports_user_id_created_at_id` (`user_id`, `created_at`, `id`): the cursor-paginated list and the foreign key.
+- `ix_studio_exports_active_updated_at` (`status`, `updated_at`) `WHERE status NOT IN ('completed', 'failed', 'cancelled')`: active exports and stall recovery.

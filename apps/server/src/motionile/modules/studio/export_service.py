@@ -15,9 +15,9 @@ from motionile.modules.studio.domain import (
     EXPORT_REFERENCE,
     EXPORT_TRANSITIONS,
     AssetStatus,
+    ExportResolution,
     ExportSource,
     ExportStatus,
-    Resolution,
 )
 from motionile.modules.studio.events import StudioEvents
 from motionile.modules.studio.exceptions import (
@@ -60,7 +60,7 @@ class StudioExportService:
         self._queue = queue
         self._events = events
 
-    async def estimate(self, user_id: UUID, project_id: UUID, resolution: Resolution) -> ExportEstimateView:
+    async def estimate(self, user_id: UUID, project_id: UUID, resolution: ExportResolution) -> ExportEstimateView:
         async with self._studio.deps.transaction() as session:
             project = await self._studio.owned_project(self._studio.store(session), user_id, project_id)
             document = document_of(project)
@@ -212,7 +212,9 @@ async def finish_export(  # noqa: PLR0913
         return None
     if target is ExportStatus.COMPLETED:
         charging = await deps.settings.charging(session)
-        amount = min(charging.export_credits(moved.duration_ms, Resolution(moved.resolution)), moved.credits_reserved)
+        amount = min(
+            charging.export_credits(moved.duration_ms, ExportResolution(moved.resolution)), moved.credits_reserved
+        )
         charged = await deps.credits.commit(session, moved.user_id, EXPORT_REFERENCE, moved.id, amount)
         moved = await store.save_export(moved.id, {"credits_charged": charged}) or moved
         await deps.settlement.settle(session, EXPORT_REFERENCE, moved.id, charged=charged, released=False)

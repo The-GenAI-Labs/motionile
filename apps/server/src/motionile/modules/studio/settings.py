@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.redis import RedisStore
 from motionile.modules.platform import PlatformService, SettingValue
-from motionile.modules.studio.domain import Resolution
+from motionile.modules.studio.domain import ExportResolution
 
 MILLI: Final = 1000
 
@@ -31,10 +31,10 @@ class StudioCharging:
     export_millicredits_per_second_720p: int
     export_millicredits_per_second_1080p: int
 
-    def export_credits(self, duration_ms: int, resolution: Resolution) -> int:
+    def export_credits(self, duration_ms: int, resolution: ExportResolution) -> int:
         rate = (
             self.export_millicredits_per_second_1080p
-            if resolution is Resolution.FULL_HD
+            if resolution is ExportResolution.FULL_HD
             else self.export_millicredits_per_second_720p
         )
         return self.export_base_credits + math.ceil(duration_ms * rate / (MILLI * MILLI))

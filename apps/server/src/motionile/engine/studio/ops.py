@@ -19,7 +19,6 @@ from motionile.engine.studio.document import (
     FadeDuration,
     Filters,
     FontName,
-    Fps,
     Milliseconds,
     ProjectName,
     Speed,
@@ -29,6 +28,7 @@ from motionile.engine.studio.document import (
     TextContent,
     TextStyle,
     TimelineDocument,
+    TimelineFps,
     Track,
     TrackKind,
     TrackName,
@@ -151,7 +151,7 @@ class ReorderTracksOp(StudioModel):
     track_ids: Annotated[list[StudioId], Field(min_length=1, max_length=MAX_TRACKS)]
 
 
-class CaptionStyle(StudioModel):
+class CaptionTrackStyle(StudioModel):
     font: FontName = "sans"
     size: Annotated[int, Field(ge=8, le=400)] = 48
     weight: Annotated[int, Field(ge=100, le=900, multiple_of=100)] = 600
@@ -172,7 +172,7 @@ class AddCaptionsFromTranscriptOp(StudioModel):
     source_clip_id: StudioId
     track_id: StudioId | None = None
     new_track_id: StudioId | None = None
-    style: CaptionStyle = Field(default_factory=CaptionStyle)
+    style: CaptionTrackStyle = Field(default_factory=CaptionTrackStyle)
     cues: Annotated[list[CaptionCue], Field(max_length=MAX_CUES)] | None = None
 
 
@@ -180,7 +180,7 @@ class SetProjectOp(StudioModel):
     op: Literal["set_project"]
     name: ProjectName | None = None
     aspect: AspectName | None = None
-    fps: Fps | None = None
+    fps: TimelineFps | None = None
 
     @model_validator(mode="after")
     def changes_something(self) -> Self:
@@ -520,7 +520,7 @@ def reorder_tracks(document: TimelineDocument, op: ReorderTracksOp) -> TimelineD
     return with_tracks(document, [by_id[track_id] for track_id in op.track_ids])
 
 
-def caption_clip(cue: CaptionCue, style: CaptionStyle) -> Clip:
+def caption_clip(cue: CaptionCue, style: CaptionTrackStyle) -> Clip:
     if cue.clip_id is None:
         raise missing_id()
     return Clip(

@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"share-watch-01","entries":[
-{"request_hash":"497c8c1c401dfcd2fc1a935db515b758d40bb07309a75d9c1020bca987a8e862","task":"route","output":{"calls":[{"tool":"get_video","arguments":["videoId"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":27749,"output_tokens":56,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"2e1475169a1d4229e84ad5fe73792c0e88a4dcd8534cb58924badf66b0c812e0","task":"route","output":{"calls":[{"tool":"get_video","arguments":["videoId"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":33414,"output_tokens":56,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

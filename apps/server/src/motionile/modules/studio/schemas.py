@@ -6,12 +6,12 @@ from pydantic import Field, StringConstraints
 
 from motionile.core.schemas import CursorPage, ResponseModel, StrictModel
 from motionile.engine.ai.studio import MAX_MESSAGE_CHARS
-from motionile.engine.studio import AspectName, Fps, StoredOp, StudioOp, TimelineDocument
+from motionile.engine.studio import AspectName, StoredOp, StudioOp, TimelineDocument, TimelineFps
 from motionile.modules.studio.domain import (
     AssetSource,
     AssetStatus,
+    ExportResolution,
     ExportStatus,
-    Resolution,
     RevisionAuthor,
     RevisionKind,
     TranscriptStatus,
@@ -25,7 +25,7 @@ type Summary = Annotated[str, StringConstraints(strip_whitespace=True, max_lengt
 class ProjectCreateRequest(StrictModel):
     name: ProjectName = Field(description="Project name shown in the Studio list")
     aspect: AspectName = Field(default="16:9", description="Canvas aspect ratio")
-    fps: Fps = Field(default=30, description="Frames per second of the timeline and the export")
+    fps: TimelineFps = Field(default=30, description="Frames per second of the timeline and the export")
 
 
 class ProjectRenameRequest(StrictModel):
@@ -56,11 +56,13 @@ class JobImportRequest(StrictModel):
 
 
 class ExportEstimateRequest(StrictModel):
-    resolution: Resolution = Resolution.FULL_HD
+    resolution: ExportResolution = ExportResolution.FULL_HD
 
 
 class ExportCreateRequest(StrictModel):
-    resolution: Resolution = Field(default=Resolution.FULL_HD, description="Shorter side of the export, 720p or 1080p")
+    resolution: ExportResolution = Field(
+        default=ExportResolution.FULL_HD, description="Shorter side of the export, 720p or 1080p"
+    )
     base_version: Version | None = Field(
         default=None, description="When set, the export is refused if the project moved past this version"
     )
@@ -129,7 +131,7 @@ class ProjectView(ResponseModel):
     updated_at: datetime
 
 
-class RevisionView(ResponseModel):
+class StudioRevisionView(ResponseModel):
     number: int
     author: RevisionAuthor
     kind: RevisionKind
@@ -139,27 +141,27 @@ class RevisionView(ResponseModel):
     created_at: datetime
 
 
-class RevisionPage(CursorPage[RevisionView]):
+class RevisionPage(CursorPage[StudioRevisionView]):
     pass
 
 
-class RevisionDetailView(RevisionView):
+class RevisionDetailView(StudioRevisionView):
     ops: list[StoredOp]
 
 
 class RevisionResultView(ResponseModel):
-    revision: RevisionView
+    revision: StudioRevisionView
     ops: list[StoredOp] = Field(description="The operations as applied, with server-assigned ids and captions")
     project: ProjectView
 
 
-class ContentCredentialsView(ResponseModel):
+class ExportCredentialsView(ResponseModel):
     status: Literal["unsigned", "verified", "failed"]
     trust: Literal["trusted", "untrusted"] | None = None
 
 
 class ExportEstimateView(ResponseModel):
-    resolution: Resolution
+    resolution: ExportResolution
     duration_ms: int
     width: int
     height: int
@@ -172,7 +174,7 @@ class ExportView(ResponseModel):
     project_version: int
     status: ExportStatus
     progress: int
-    resolution: Resolution
+    resolution: ExportResolution
     width: int
     height: int
     duration_ms: int
@@ -180,7 +182,7 @@ class ExportView(ResponseModel):
     credits_reserved: int
     credits_charged: int | None = None
     ai_disclosure: Literal["ai_assisted", "realistic_synthetic"] | None = None
-    content_credentials: ContentCredentialsView
+    content_credentials: ExportCredentialsView
     video_url: str | None = Field(default=None, description="Signed URL of the signed MP4 once completed")
     error_code: str | None = None
     error_message: str | None = None

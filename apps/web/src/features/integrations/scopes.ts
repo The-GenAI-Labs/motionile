@@ -80,6 +80,18 @@ export const scopeDescriptions = {
     spendsCredits: true,
     writes: true,
   },
+  "studio:read": {
+    label: "See your Studio projects",
+    allows: "Read your Studio projects, their timelines, media and exports.",
+    spendsCredits: false,
+    writes: false,
+  },
+  "studio:write": {
+    label: "Edit and export Studio projects",
+    allows: "Edit Studio timelines and export them as videos. Exporting spends credits.",
+    spendsCredits: true,
+    writes: true,
+  },
 } as const satisfies Readonly<Record<ScopeName, ScopeDescription>>;
 
 export const SCOPE_NAMES = Object.keys(scopeDescriptions) as ScopeName[];

@@ -20,7 +20,7 @@ from motionile.engine.studio import (
     load_document,
 )
 from motionile.engine.studio.document import round_half_up
-from motionile.engine.studio.ops import AddCaptionsFromTranscriptOp, AddClipOp, AddTrackOp, SplitClipOp
+from motionile.engine.studio.ops import AddCaptionsFromTranscriptOp, AddClipOp, AddTrackOp, NewTrack, SplitClipOp
 from motionile.engine.studio.prepare import PLACEHOLDER, prepare_edit
 
 OPS = TypeAdapter(list[StudioOp])
@@ -97,11 +97,11 @@ def test_the_track_limit_is_enforced() -> None:
     current = document()
     for _ in range(MAX_TRACKS - len(current.tracks)):
         current = apply(
-            current, AddTrackOp(op="add_track", track={"id": counter(), "kind": "overlay", "name": "x"}), ASSETS
+            current, AddTrackOp(op="add_track", track=NewTrack(id=counter(), kind="overlay", name="x")), ASSETS
         )
 
     with pytest.raises(StudioOpError) as raised:
-        apply(current, AddTrackOp(op="add_track", track={"id": counter(), "kind": "overlay", "name": "x"}), ASSETS)
+        apply(current, AddTrackOp(op="add_track", track=NewTrack(id=counter(), kind="overlay", name="x")), ASSETS)
 
     assert raised.value.code is StudioErrorCode.LIMIT_EXCEEDED
 

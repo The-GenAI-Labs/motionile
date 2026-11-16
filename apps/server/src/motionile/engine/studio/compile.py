@@ -18,14 +18,14 @@ from motionile.engine.studio.document import (
 )
 from motionile.engine.studio.subtitles import render_track_subtitles
 
-type Resolution = Literal["720p", "1080p"]
+type ExportResolution = Literal["720p", "1080p"]
 
 FILTER_SCRIPT_NAME: Final = "graph.txt"
 SAMPLE_RATE: Final = 48_000
 MIN_ATEMPO: Final = 0.5
 MAX_ATEMPO: Final = 2.0
 EPSILON: Final = 1e-9
-RESOLUTION_SIDES: Final[Mapping[Resolution, int]] = {"720p": 720, "1080p": 1080}
+RESOLUTION_SIDES: Final[Mapping[ExportResolution, int]] = {"720p": 720, "1080p": 1080}
 XFADE_TRANSITIONS: Final[Mapping[TransitionKind, str]] = {
     "crossfade": "fade",
     "fade_black": "fadeblack",
@@ -107,7 +107,7 @@ def even(value: float) -> int:
     return max(2, 2 * round(value / 2))
 
 
-def export_canvas(document: TimelineDocument, resolution: Resolution) -> ExportCanvas:
+def export_canvas(document: TimelineDocument, resolution: ExportResolution) -> ExportCanvas:
     side = RESOLUTION_SIDES[resolution]
     shorter = min(document.width, document.height)
     return ExportCanvas(

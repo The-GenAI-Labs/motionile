@@ -137,7 +137,13 @@ def test_the_catalogue_is_exported_from_the_registry_with_what_a_client_sees() -
 
 def test_the_guarded_tools_come_from_the_code_and_cover_every_spending_and_outward_facing_tool() -> None:
     assert CATALOGUE.guarded >= BRIEF_GUARDED
-    assert CATALOGUE.spending == {"create_video", "revise_video", "render_custom_video", "publish"}
+    assert CATALOGUE.spending == {
+        "create_video",
+        "revise_video",
+        "render_custom_video",
+        "publish",
+        "export_studio_project",
+    }
     assert not CATALOGUE.guarded & CATALOGUE.read_only
     assert {"cancel_video", "revoke_share_link"} <= CATALOGUE.guarded
 

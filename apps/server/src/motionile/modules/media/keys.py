@@ -255,8 +255,12 @@ def studio_original_key(user_id: UUID, project_id: UUID, asset_id: UUID, ext: st
     return validate_key(f"{studio_asset_private_prefix(user_id, project_id, asset_id)}original.{extension(ext)}")
 
 
+def studio_imported_key(user_id: UUID, project_id: UUID, asset_id: UUID, ext: str) -> str:
+    return validate_key(f"{studio_asset_media_prefix(user_id, project_id, asset_id)}source.{extension(ext)}")
+
+
 def studio_transcript_key(user_id: UUID, project_id: UUID, asset_id: UUID) -> str:
-    return validate_key(f"{studio_asset_private_prefix(user_id, project_id, asset_id)}transcript.json")
+    return validate_key(f"{studio_asset_media_prefix(user_id, project_id, asset_id)}transcript.json")
 
 
 def studio_proxy_key(user_id: UUID, project_id: UUID, asset_id: UUID, ext: str) -> str:

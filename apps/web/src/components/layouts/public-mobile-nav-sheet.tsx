@@ -24,7 +24,8 @@ export function PublicMobileNavSheet({ open, onOpenChange, onClosed }: PublicMob
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="bg-ink"
+        className="theme-paper bg-ink text-foreground"
+        overlayClassName="bg-ink/30"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onClosed();
@@ -47,7 +48,7 @@ export function PublicMobileNavSheet({ open, onOpenChange, onClosed }: PublicMob
                   onClick={() => {
                     onOpenChange(false);
                   }}
-                  className="block rounded-md px-3 py-2 text-subtle-foreground hover:bg-elevated hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+                  className="block rounded-xl px-3 py-2.5 text-lg font-medium text-foreground hover:bg-tint-lime focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
                 >
                   {item.title}
                 </Link>

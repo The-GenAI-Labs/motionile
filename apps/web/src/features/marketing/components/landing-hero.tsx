@@ -16,10 +16,10 @@ export function LandingHero() {
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-[16rem] h-[44rem] opacity-[0.26] sm:top-[17rem] lg:top-[19rem]"
+        className="pointer-events-none absolute inset-x-0 top-[16rem] bottom-0 opacity-[0.3] sm:top-[17rem] lg:top-[19rem]"
       >
         <div className="halftone-drift absolute -inset-10">
-          <div className="halftone-fade size-full [--halftone-cell:0.8rem] [--halftone-depth:48%]" />
+          <div className="halftone-field size-full [--halftone-cell:0.85rem]" />
         </div>
       </div>
       <div className="relative mx-auto w-full max-w-[90rem] px-4 pt-6 sm:px-6 sm:pt-10">

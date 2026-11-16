@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import LiteralString
 
@@ -55,7 +56,7 @@ class FakeConnection:
     findings: dict[LiteralString, list[str]] = field(default_factory=dict[LiteralString, list[str]])
     executed: list[str] = field(default_factory=list[str])
     owner: tuple[bool, bool, bool, bool] = (False, True, True, False)
-    guards: list[tuple[object, ...]] = field(
+    guards: Sequence[tuple[object, ...]] = field(
         default_factory=lambda: [(schema, table, True) for schema, table in sorted(APPEND_ONLY_FLOOR)]
     )
 
@@ -68,7 +69,7 @@ class FakeConnection:
         answers: dict[LiteralString, list[tuple[object, ...]]] = {
             CURRENT_IDENTITY: [("motionile", "motionile")],
             EXISTING_SCHEMAS: [("public",), ("langgraph",)],
-            APPEND_ONLY_TABLES: self.guards,
+            APPEND_ONLY_TABLES: list(self.guards),
             OWNER_CAPABILITIES: [self.owner],
             ROLE_EXISTS: [(1,)] if known else [],
             LOGIN_ATTRIBUTES: [self.roles[role]] if known else [],

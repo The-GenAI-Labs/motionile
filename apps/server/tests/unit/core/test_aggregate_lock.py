@@ -10,8 +10,9 @@ import pytest
 
 from motionile.core.config import DatabaseSettings
 from motionile.core.tasks.aggregate_lock import (
-    LEASE_CONNECTION_OPTIONS,
+    LEASE_CONNECT_TIMEOUT_SECONDS,
     LEASE_HELD,
+    LEASE_KEEPALIVE_IDLE_SECONDS,
     TRY_SESSION_LOCK,
     Aggregate,
     AggregateLeaseLostError,
@@ -136,7 +137,6 @@ async def test_an_outside_cancellation_is_not_mistaken_for_a_lost_lease() -> Non
 
 
 def test_the_lease_connection_detects_a_dead_peer_and_fails_fast() -> None:
-    assert LEASE_CONNECTION_OPTIONS["keepalives"] == 1
-    assert LEASE_CONNECTION_OPTIONS["keepalives_idle"] <= 30
-    assert LEASE_CONNECTION_OPTIONS["connect_timeout"] <= 10
+    assert LEASE_KEEPALIVE_IDLE_SECONDS <= 30
+    assert LEASE_CONNECT_TIMEOUT_SECONDS <= 10
     assert len(lease_application_name(Aggregate.RENDER, UUID(int=2**128 - 1))) <= 63

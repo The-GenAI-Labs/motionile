@@ -22,7 +22,7 @@ from motionile.modules.retention import (
     ScrubRule,
 )
 from motionile.modules.retention.repository import delete_statement, scrub_statement
-from motionile.modules.retention.rules import BATCH_SIZE
+from motionile.modules.retention.rules import BATCH_SIZE, RetentionRule
 
 NOW = datetime(2026, 11, 4, 2, 40, tzinfo=UTC)
 RULES = {rule.name: rule for rule in DELETE_RULES if isinstance(rule, DeleteRule)}
@@ -109,7 +109,7 @@ class Store:
     renders: list[tuple[UUID, UUID]] = field(default_factory=list[tuple[UUID, UUID]])
     cutoffs: dict[str, datetime] = field(default_factory=dict[str, datetime])
 
-    async def delete_batch(self, rule: DeleteRule, now: datetime) -> int:
+    async def delete_batch(self, rule: RetentionRule, now: datetime) -> int:
         del now
         removed = min(self.remaining.get(rule.name, 0), BATCH_SIZE)
         self.remaining[rule.name] = self.remaining.get(rule.name, 0) - removed

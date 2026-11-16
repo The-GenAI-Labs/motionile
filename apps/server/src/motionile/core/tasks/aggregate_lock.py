@@ -19,13 +19,10 @@ LEASE_HELD: Final[LiteralString] = (
 )
 TRY_TRANSACTION_LOCK: Final = text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key, 0))")
 WATCH_SECONDS: Final = 30.0
-LEASE_CONNECTION_OPTIONS: Final[Mapping[str, int]] = {
-    "connect_timeout": 10,
-    "keepalives": 1,
-    "keepalives_idle": 30,
-    "keepalives_interval": 10,
-    "keepalives_count": 3,
-}
+LEASE_CONNECT_TIMEOUT_SECONDS: Final = 10
+LEASE_KEEPALIVE_IDLE_SECONDS: Final = 30
+LEASE_KEEPALIVE_INTERVAL_SECONDS: Final = 10
+LEASE_KEEPALIVE_PROBES: Final = 3
 
 logger = structlog.get_logger(__name__)
 
@@ -74,7 +71,14 @@ def lease_application_name(aggregate: Aggregate, aggregate_id: UUID) -> str:
 @asynccontextmanager
 async def psycopg_lease_connection(url: str, application_name: str) -> AsyncGenerator[LeaseConnection]:
     async with await AsyncConnection.connect(
-        url, autocommit=True, application_name=application_name, **LEASE_CONNECTION_OPTIONS
+        url,
+        autocommit=True,
+        application_name=application_name,
+        connect_timeout=LEASE_CONNECT_TIMEOUT_SECONDS,
+        keepalives=1,
+        keepalives_idle=LEASE_KEEPALIVE_IDLE_SECONDS,
+        keepalives_interval=LEASE_KEEPALIVE_INTERVAL_SECONDS,
+        keepalives_count=LEASE_KEEPALIVE_PROBES,
     ) as connection:
         yield connection
 

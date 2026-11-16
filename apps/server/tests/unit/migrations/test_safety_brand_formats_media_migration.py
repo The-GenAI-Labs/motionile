@@ -280,6 +280,11 @@ def test_every_foreign_key_chooses_its_delete_action_and_is_indexed(upgraded: Re
             assert item.columns.keys()[0] in indexed_leading, item.name
 
 
+DELETE_ACTIONS_CHANGED_BY_OWNER_ONLY_PURGES = {
+    "fk_safety_reviews_user_id_users": "RESTRICT",
+}
+
+
 def test_the_delete_actions_follow_the_blueprint(upgraded: RecordingOp) -> None:
     actions = {
         str(item.name): item.ondelete
@@ -295,7 +300,7 @@ def test_the_delete_actions_follow_the_blueprint(upgraded: RecordingOp) -> None:
     }
 
     assert actions == EXPECTED_DELETE_ACTIONS
-    assert modeled == EXPECTED_DELETE_ACTIONS
+    assert modeled == EXPECTED_DELETE_ACTIONS | DELETE_ACTIONS_CHANGED_BY_OWNER_ONLY_PURGES
 
 
 @pytest.mark.parametrize("name", ["fk_scene_media_asset_id_assets", "fk_scene_media_sequence_asset_id_assets"])

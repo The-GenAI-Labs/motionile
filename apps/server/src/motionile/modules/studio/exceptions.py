@@ -127,11 +127,6 @@ class StudioUploadRejectedError(ValidationAppError):
     title = "The upload cannot be used"
 
 
-class StudioAgentRefusedError(ValidationAppError):
-    default_code = "studio_agent_refused"
-    title = "The request cannot be carried out"
-
-
 class StudioOperationError(AppError):
     status_code = HTTPStatus.UNPROCESSABLE_CONTENT
     default_code = "studio_op_invalid"

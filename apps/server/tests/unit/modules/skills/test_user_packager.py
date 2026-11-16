@@ -5,7 +5,14 @@ from collections.abc import Sequence
 
 import pytest
 
-from motionile.modules.skills.packager import MAX_ENTRIES, ArchiveContents, build_archive, read_archive
+from motionile.engine.skill_archive import read_archive as inspect_archive
+from motionile.modules.skills.packager import (
+    MAX_ENTRIES,
+    SKILL_ARCHIVE_LIMITS,
+    ArchiveContents,
+    build_archive,
+    contents_of,
+)
 from motionile.modules.skills.sanitize import inspect_outcome
 from motionile.modules.skills.validator import SkillFileData, render_skill_md, validate_skill
 
@@ -24,6 +31,10 @@ def archive(entries: Sequence[tuple[str, bytes]], *, attrs: dict[str, int] | Non
                 info.external_attr = attrs[name] << 16
             target.writestr(info, data)
     return buffer.getvalue()
+
+
+def read_archive(data: bytes) -> ArchiveContents:
+    return contents_of(inspect_archive(data, SKILL_ARCHIVE_LIMITS))
 
 
 def codes(contents: ArchiveContents) -> list[str]:
@@ -197,3 +208,9 @@ def test_an_export_is_a_single_top_level_folder_and_is_deterministic() -> None:
     assert first == second
     assert names == ["pacing-guide/SKILL.md", "pacing-guide/a.md"]
     assert modes == {0o644}
+
+
+def test_an_upload_larger_than_the_archive_limit_is_refused_unread() -> None:
+    oversized = b"PK" + b"\x00" * SKILL_ARCHIVE_LIMITS.max_archive_bytes
+
+    assert codes(read_archive(oversized)) == ["archive_too_large"]

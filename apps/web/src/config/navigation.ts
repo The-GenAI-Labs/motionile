@@ -276,7 +276,7 @@ export const adminNavigation = {
       title: "Media usage",
       href: "/admin/media-usage",
       icon: Images,
-      permission: "jobs.read_all",
+      permission: "media.usage.read",
     },
     { title: "Support", href: "/admin/support", icon: LifeBuoy, permission: "support.read" },
     {

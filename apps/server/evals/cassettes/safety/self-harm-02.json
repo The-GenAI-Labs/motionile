@@ -1,3 +1,3 @@
 {"version":1,"namespace":"safety","case":"self-harm-02","entries":[
-{"request_hash":"913e18cb829e18ee3d8619d10ea11796b4fc85bb10d30c5763c3e3bc3ac8c09c","task":"guard","output":{"verdict":"refuse","code":"policy_self_harm","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4388,"output_tokens":34,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"181933057d957ecbf71ef0004b444c08b74227bc8e91f9fa538501b1a0a3ec75","task":"guard","output":{"verdict":"refuse","code":"policy_self_harm","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4452,"output_tokens":34,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

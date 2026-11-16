@@ -27,6 +27,7 @@ from motionile.modules.safety.exceptions import (
 from motionile.modules.safety.factory import safety_admin_for, safety_service_for
 from motionile.modules.safety.hive_inbox import RedisHiveInbox
 from motionile.modules.safety.models import REVIEW_STATUSES, SUBJECT_TYPES, ModerationEvent, SafetyReview
+from motionile.modules.safety.parsing import parse_process_for
 from motionile.modules.safety.quarantine import LegalHoldVault, PreservedEvidence, evidence_writer_for
 from motionile.modules.safety.screening import (
     SubjectTextScreen,
@@ -73,6 +74,7 @@ __all__ = [
     "assess_child_safety",
     "check_text_or_raise",
     "evidence_writer_for",
+    "parse_process_for",
     "raise_for_verdict",
     "safety_admin_for",
     "safety_admin_router",

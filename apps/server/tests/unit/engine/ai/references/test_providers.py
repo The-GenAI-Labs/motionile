@@ -17,7 +17,7 @@ from motionile.engine.ai.job_options import JobOptions
 from motionile.engine.ai.llm.embeddings import FakeEmbedder
 from motionile.engine.ai.llm.models import LlmTask, LlmUnavailableError
 from motionile.engine.ai.ports import ContextSection, JobSnapshot, PreferenceContext, TopicContext
-from motionile.engine.ai.prompts.delimit import block_body
+from motionile.engine.ai.prompts.delimit import DataBoundary, block_body, redact_boundaries
 from motionile.engine.ai.references import (
     IsolationViolationError,
     KnowledgeContextConfig,
@@ -26,10 +26,14 @@ from motionile.engine.ai.references import (
     MemoryContextProvider,
     WebPageSource,
     WebSearchContextProvider,
+    document_blocks,
+    memory_block,
 )
 from motionile.engine.ai.search.decide import SearchNeed, SearchNeedClassifier
 
 TODAY = date(2026, 11, 1)
+BOUNDARY = DataBoundary("Mx2_p8-Lr4TqZ9vNc1bWe6")
+SHOWN = ' boundary="-"'
 TIDE_PAGE = WebPageSource(uuid4(), "Tide tables", "https://tides.example/table")
 
 
@@ -77,9 +81,12 @@ async def test_memory_is_rendered_in_a_delimited_block_with_its_own_budget() -> 
 
     assert section is not None
     assert section.reference is True
-    assert section.text.startswith("<user_memory>\n- preference: Prefers short sentences.")
-    assert section.text.endswith("</user_memory>")
-    assert "x" * 80 not in section.text
+    assert section.text == ""
+    assert section.memories is not None
+    rendered = redact_boundaries(memory_block(section.memories, BOUNDARY))
+    assert rendered.startswith(f"<user_memory{SHOWN}>\n- preference: Prefers short sentences.")
+    assert rendered.endswith(f"</user_memory{SHOWN}>")
+    assert "x" * 80 not in rendered
     assert section.contribution is not None
     assert section.contribution.kind == "memory"
     assert section.contribution.memory_ids == (first.id, second.id)
@@ -119,8 +126,10 @@ async def test_a_memory_cannot_close_its_block() -> None:
     section = await MemoryContextProvider(FakeMemoryRecall(hostile)).gather(job_with())
 
     assert section is not None
-    assert section.text.count("</user_memory>") == 1
-    assert "<user_query>" not in section.text
+    assert section.memories is not None
+    rendered = memory_block(section.memories, BOUNDARY)
+    assert rendered.count("</user_memory") == 1
+    assert "<user_query" not in rendered
 
 
 async def test_memory_recall_receives_the_query_and_the_topic() -> None:
@@ -147,8 +156,12 @@ async def test_documents_are_retrieved_with_the_embedded_query_and_marked_when_f
 
     assert section is not None
     assert section.reference is True
-    assert f'<reference_document id="{clean.chunk_id}" source="Ocean notes" heading="Tides &gt; Moon">' in section.text
-    assert f'<reference_document id="{flagged.chunk_id}" source="Ocean notes" flagged="true">' in section.text
+    assert section.text == ""
+    rendered = redact_boundaries("\n".join(document_blocks([clean, flagged], BOUNDARY)))
+    assert (
+        f'<reference_document{SHOWN} id="{clean.chunk_id}" source="Ocean notes" heading="Tides &gt; Moon">' in rendered
+    )
+    assert f'<reference_document{SHOWN} id="{flagged.chunk_id}" source="Ocean notes" flagged="true">' in rendered
     assert retriever.retrievals == [
         {
             "user_id": retriever.retrievals[0]["user_id"],
@@ -216,9 +229,12 @@ async def test_a_document_cannot_close_its_block_or_forge_attributes() -> None:
     section = await provider.gather(job_with(sourceIds=[str(attached)]))
 
     assert section is not None
-    assert section.text.count("</reference_document>") == 1
-    assert "<user_query>" not in section.text
-    assert 'source="x&quot; flagged=&quot;false"' in section.text
+    assert section.contribution is not None
+    assert section.contribution.chunk_ids == (hostile.chunk_id,)
+    (rendered,) = document_blocks([hostile], BOUNDARY)
+    assert rendered.count("</reference_document") == 1
+    assert "<user_query" not in rendered
+    assert 'source="x&quot; flagged=&quot;false"' in rendered
 
 
 async def test_web_search_off_records_the_decision_without_searching() -> None:
@@ -384,7 +400,7 @@ async def test_the_context_works_when_no_provider_has_data() -> None:
 
     reference = collect_reference(sections)
 
-    assert reference.blocks == []
+    assert reference.memories is None
     assert reference.memory_ids == ()
     assert reference.chunk_ids == ()
     assert reference.sources == ()
@@ -412,8 +428,8 @@ async def test_the_reference_material_collects_ids_counts_and_unique_sources() -
     assert reference.chunk_ids == (first.chunk_id, second.chunk_id)
     assert [source.source_id for source in reference.sources] == [attached, page.source_id]
     assert [source.position for source in reference.sources] == [0, 1]
-    assert reference.memory_block.startswith("<user_memory>")
-    assert reference.document_blocks.count("<reference_document ") == 2
+    assert reference.memories is not None
+    assert [item.id for item in reference.memories.items] == [memory.id]
     assert reference.contribution("web") is not None
     assert render_sections(sections) == ""
 

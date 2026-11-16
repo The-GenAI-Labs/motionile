@@ -28,6 +28,7 @@ from motionile.modules.media.stock_router import stock_router
 STOCK = "/v1/media/stock"
 UPLOADS = "/v1/media/scene-uploads"
 USAGE = "/v1/admin/media/usage"
+SCENE_UPLOAD_LIMIT = "media.scene_upload_max_bytes"
 EICAR_PARTS = ("X5O!P%@AP[4\\PZX54(P^)7CC)7}$", "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*")
 
 
@@ -151,6 +152,36 @@ async def test_scene_uploads_need_a_rights_attestation_and_are_stored_privately(
     assert ("media_original", "user_upload") in [(row.kind, row.provenance_source) for row in kinds]
 
 
+async def set_scene_upload_limit(api: MediaApi, limit: int | None) -> None:
+    async with api.database.transaction() as session:
+        if limit is None:
+            await session.execute(text("DELETE FROM system_settings WHERE key = :key"), {"key": SCENE_UPLOAD_LIMIT})
+        else:
+            await session.execute(
+                text(
+                    "INSERT INTO system_settings (key, value, version) VALUES (:key, CAST(:value AS jsonb), 1) "
+                    "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
+                ),
+                {"key": SCENE_UPLOAD_LIMIT, "value": json.dumps(limit)},
+            )
+    store = api.resources.redis_store
+    await store.delete(store.keys.key("platform.setting", SCENE_UPLOAD_LIMIT))
+
+
+async def test_the_scene_upload_cap_is_read_from_the_runtime_setting(scene_api: MediaApi) -> None:
+    image = png()
+    await set_scene_upload_limit(scene_api, 1024 * 1024)
+    try:
+        within = await upload(scene_api.primary, image)
+        too_big = await upload(scene_api.primary, image + b"\x00" * (1024 * 1024))
+    finally:
+        await set_scene_upload_limit(scene_api, None)
+
+    assert within.status_code == 201, within.text
+    assert too_big.status_code == 413
+    assert too_big.json()["code"] == "scene_upload_too_large"
+
+
 async def test_malware_is_caught_before_the_image_is_parsed(scene_api: MediaApi) -> None:
     response = await upload(scene_api.primary, "".join(EICAR_PARTS).encode("ascii"))
 
@@ -207,12 +238,15 @@ async def test_job_media_lists_resolved_media_for_its_owner_only(scene_api: Medi
     assert len(await service.ready_assets(scene_api.primary_id, job_id)) == 1
 
 
-async def test_media_usage_needs_the_jobs_permission(scene_api: MediaApi) -> None:
+async def test_media_usage_needs_its_own_permission_and_no_longer_the_jobs_one(scene_api: MediaApi) -> None:
     denied = await scene_api.primary.get(USAGE)
-    await scene_api.grant_permissions(scene_api.primary_id, "media_usage", "jobs.read_all")
+    await scene_api.grant_permissions(scene_api.primary_id, "media_usage_jobs", "jobs.read_all")
+    jobs_only = await scene_api.primary.get(USAGE)
+    await scene_api.grant_permissions(scene_api.primary_id, "media_usage", "media.usage.read")
     allowed = await scene_api.primary.get(USAGE, params={"days": 7})
 
     assert denied.status_code == 403
+    assert jobs_only.status_code == 403
     assert allowed.status_code == 200, allowed.text
     assert set(allowed.json()) >= {"since", "rows", "generatedImages", "stockSearches", "costMicrosUsd"}
 
@@ -235,7 +269,7 @@ async def test_generated_images_are_counted_for_charging_and_usage(scene_api: Me
     await insert_usage(scene_api, job_id, "media-image-blocked:" + "c" * 64, "openai", 0)
     await insert_usage(scene_api, job_id, "media-search:" + "d" * 64, "pixabay", 0)
     service = scene_media_service_for(scene_api.resources)
-    await scene_api.grant_permissions(scene_api.primary_id, "media_usage_count", "jobs.read_all")
+    await scene_api.grant_permissions(scene_api.primary_id, "media_usage_count", "media.usage.read")
 
     count = await service.generated_images(scene_api.primary_id, job_id)
     usage = (await scene_api.primary.get(USAGE, params={"days": 1})).json()

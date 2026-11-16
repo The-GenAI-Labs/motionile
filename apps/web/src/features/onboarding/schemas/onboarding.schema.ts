@@ -1,8 +1,17 @@
 import type { JobStatus } from "@motionile/api-contract";
+import { z } from "zod";
 
 import type { GuideStage, StageTip } from "@/features/onboarding/types/onboarding.types";
 
-export const ONBOARDING_STORAGE_KEY = "mo-onboarding";
+export const LEGACY_ONBOARDING_STORAGE_KEY = "mo-onboarding";
+
+export const legacyOnboardingSchema = z.object({
+  state: z.object({
+    guideStarted: z.boolean().optional(),
+    guideDismissed: z.boolean().optional(),
+    welcomeDismissedFor: z.uuid().nullable().optional(),
+  }),
+});
 
 export const WELCOME_BANNER_DAYS = 30;
 

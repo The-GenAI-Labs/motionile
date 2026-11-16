@@ -33,7 +33,14 @@ from motionile.engine.ai.llm.trace_policy import (
     trace_input,
     trace_output,
 )
-from motionile.engine.ai.prompts.delimit import DATA_TAGS, delimit
+from motionile.engine.ai.prompts.delimit import DATA_TAGS, DataBoundary, delimit
+
+BOUNDARY = DataBoundary("Tz8_k3-Hn5QwE1rYu7oIp2")
+
+
+def data_block(tag: str, text: str, attributes: Mapping[str, str] | None = None) -> str:
+    return delimit(tag, text, boundary=BOUNDARY, attributes=attributes)
+
 
 PRIVATE_MEMORY = "I live at 12 Orchard Lane and my dentist is Dr. Rao"
 PRIVATE_PASSAGE = "Quarterly revenue of the confidential Atlas programme was 41 crore"
@@ -53,7 +60,7 @@ def call_with(*blocks: object, stage: str = "plan", metadata: Mapping[str, str] 
 
 
 def test_a_memory_block_is_traced_by_tag_and_length_only() -> None:
-    block = delimit("user_memory", f"- preference: {PRIVATE_MEMORY}")
+    block = data_block("user_memory", f"- preference: {PRIVATE_MEMORY}")
 
     summary = block_summary(block)
 
@@ -62,7 +69,7 @@ def test_a_memory_block_is_traced_by_tag_and_length_only() -> None:
 
 
 def test_a_document_block_keeps_its_id_and_loses_the_title_heading_and_text() -> None:
-    block = delimit(
+    block = data_block(
         "reference_document",
         PRIVATE_PASSAGE,
         attributes={"id": "chunk-7", "source": "Atlas board pack", "heading": "Revenue", "flagged": "true"},
@@ -79,14 +86,14 @@ def test_a_document_block_keeps_its_id_and_loses_the_title_heading_and_text() ->
 
 
 def test_a_skill_block_keeps_only_the_skill_name() -> None:
-    summary = block_summary(delimit("user_skill", PRIVATE_SKILL, attributes={"name": "house-style"}))
+    summary = block_summary(data_block("user_skill", PRIVATE_SKILL, attributes={"name": "house-style"}))
 
     assert summary == f'<user_skill name="house-style">[{len(PRIVATE_SKILL)} characters withheld]</user_skill>'
 
 
 @pytest.mark.parametrize("tag", sorted(PRIVATE_TAGS))
 def test_every_private_tag_hides_its_text(tag: str) -> None:
-    summary = block_summary(delimit(tag, PRIVATE_COMMENT))
+    summary = block_summary(data_block(tag, PRIVATE_COMMENT))
 
     assert PRIVATE_COMMENT not in summary
     assert summary.startswith(f"<{tag}>[")
@@ -100,7 +107,7 @@ def test_private_tags_are_all_known_data_tags() -> None:
 
 
 def test_a_query_block_images_and_plain_text_are_traced_as_before() -> None:
-    query = delimit("user_query", "How do tides work?")
+    query = data_block("user_query", "How do tides work?")
 
     assert block_summary(query) == query
     assert block_summary("plain text") == "plain text"
@@ -108,7 +115,9 @@ def test_a_query_block_images_and_plain_text_are_traced_as_before() -> None:
 
 
 def test_trace_input_joins_summaries_and_still_redacts_secrets() -> None:
-    call = call_with(delimit("user_query", "mail me at person@example.com"), delimit("user_memory", PRIVATE_MEMORY))
+    call = call_with(
+        data_block("user_query", "mail me at person@example.com"), data_block("user_memory", PRIVATE_MEMORY)
+    )
 
     text = trace_input(call)
 
@@ -119,7 +128,7 @@ def test_trace_input_joins_summaries_and_still_redacts_secrets() -> None:
 
 @pytest.mark.parametrize("stage", sorted(WITHHELD_STAGES))
 def test_withheld_stages_trace_lengths_only(stage: str) -> None:
-    call = call_with(delimit("user_query", PRIVATE_MEMORY), stage=stage)
+    call = call_with(data_block("user_query", PRIVATE_MEMORY), stage=stage)
 
     assert trace_input(call) == f"[1 blocks, {len(str(call.user_blocks[0]))} characters withheld]"
     output = f'{{"text": "{PRIVATE_OUTPUT}"}}'
@@ -127,7 +136,7 @@ def test_withheld_stages_trace_lengths_only(stage: str) -> None:
 
 
 def test_the_trace_metadata_marker_withholds_a_call_in_any_stage() -> None:
-    call = call_with(delimit("user_query", PRIVATE_MEMORY), metadata={CallMetadataKey.TRACE.value: WITHHELD_VALUE})
+    call = call_with(data_block("user_query", PRIVATE_MEMORY), metadata={CallMetadataKey.TRACE.value: WITHHELD_VALUE})
 
     assert PRIVATE_MEMORY not in trace_input(call)
     assert PRIVATE_OUTPUT not in trace_output(call, PRIVATE_OUTPUT)
@@ -165,11 +174,11 @@ async def test_the_client_never_sends_memory_document_or_skill_text_to_the_trace
 ) -> None:
     harness = Harness(monkeypatch, valid_answer())
     call = call_with(
-        delimit("user_query", "Explain tides"),
-        delimit("user_memory", f"- fact: {PRIVATE_MEMORY}"),
-        delimit("reference_document", PRIVATE_PASSAGE, attributes={"id": "c1", "source": "Atlas", "heading": "Rev"}),
-        delimit("user_skill", PRIVATE_SKILL, attributes={"name": "house-style"}),
-        delimit("feedback_comment", PRIVATE_COMMENT),
+        data_block("user_query", "Explain tides"),
+        data_block("user_memory", f"- fact: {PRIVATE_MEMORY}"),
+        data_block("reference_document", PRIVATE_PASSAGE, attributes={"id": "c1", "source": "Atlas", "heading": "Rev"}),
+        data_block("user_skill", PRIVATE_SKILL, attributes={"name": "house-style"}),
+        data_block("feedback_comment", PRIVATE_COMMENT),
     )
 
     await harness.client.generate(call, Answer)
@@ -191,7 +200,7 @@ async def test_the_client_withholds_input_and_output_of_the_extraction_scan_and_
     traced: list[str] = []
     for stage, metadata in (("memory_extract", None), ("skills_scan", None), ("context", {"trace": "withheld"})):
         harness = Harness(monkeypatch, answer)
-        call = call_with(delimit("user_query", PRIVATE_MEMORY), stage=stage, metadata=metadata)
+        call = call_with(data_block("user_query", PRIVATE_MEMORY), stage=stage, metadata=metadata)
 
         await harness.client.generate(call, Answer)
 
@@ -206,7 +215,7 @@ async def test_the_client_withholds_input_and_output_of_the_extraction_scan_and_
 async def test_the_fake_client_follows_the_same_tracing_rule() -> None:
     tracer = RecordingTracer()
     llm = FakeLlm(fixtures_root=FIXTURES_ROOT, ledger=InMemoryUsageLedger(), budget=StaticBudget(10**6), tracer=tracer)
-    memory = delimit("user_memory", PRIVATE_MEMORY)
+    memory = data_block("user_memory", PRIVATE_MEMORY)
     ordinary = make_call(LlmTask.GUARD, user=(memory,), call_context=contextual("plan"))
     scan = make_call(LlmTask.GUARD, user=(memory,), call_context=contextual("skills_scan"))
 

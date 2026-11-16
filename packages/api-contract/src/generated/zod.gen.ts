@@ -2480,6 +2480,24 @@ export const zOnScreenLimitView = z.object({
 
 export const zOnScreenText = z.string().min(1).max(120);
 
+/**
+ * OnboardingResponse
+ */
+export const zOnboardingResponse = z.object({
+    tourDismissed: z.boolean(),
+    tourStarted: z.boolean(),
+    welcomeDismissedFor: z.uuid().nullable()
+});
+
+/**
+ * OnboardingUpdateRequest
+ */
+export const zOnboardingUpdateRequest = z.object({
+    tourDismissed: z.literal(true).nullish(),
+    tourStarted: z.literal(true).nullish(),
+    welcomeDismissedFor: z.uuid().nullish()
+});
+
 export const zOrderKindName = z.enum(['credit_pack', 'subscription']);
 
 export const zOrderStatusName = z.enum([
@@ -10171,6 +10189,18 @@ export const zUsersUpdatePreferencesBody = zUserPreferencesUpdateRequest;
  * Successful Response
  */
 export const zUsersUpdatePreferencesResponse = zUserPreferencesResponse;
+
+/**
+ * Successful Response
+ */
+export const zUsersGetOnboardingResponse = zOnboardingResponse;
+
+export const zUsersUpdateOnboardingBody = zOnboardingUpdateRequest;
+
+/**
+ * Successful Response
+ */
+export const zUsersUpdateOnboardingResponse = zOnboardingResponse;
 
 export const zVoicesListVoicesQuery = z.object({
     cursor: z.string().max(512).nullish(),

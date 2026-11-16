@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
+from tests.fakes.skill_archives import InProcessArchiveInspector
 from tests.fakes.user_skills_store import EPOCH, FakeAssets, UserSkillWorld
 
 from motionile.core.clock import FrozenClock
@@ -125,6 +126,7 @@ class UserHarness:
     enqueued: list[UUID] = field(default_factory=list[UUID])
     audit: list[AuditEvent] = field(default_factory=list[AuditEvent])
     screen: RecordingSkillScreen = field(default_factory=RecordingSkillScreen)
+    archives: InProcessArchiveInspector = field(default_factory=InProcessArchiveInspector)
 
     async def create(self, draft: SkillDraft, user_id: UUID = USER) -> UUID:
         detail = await self.service.create(user_id, draft, CONTEXT)
@@ -155,6 +157,7 @@ def make_user_harness(
     enqueued: list[UUID] = []
     audit: list[AuditEvent] = []
     screen = RecordingSkillScreen()
+    inspector = InProcessArchiveInspector()
 
     async def record_audit(session: object, event: AuditEvent, context: AuditContext | None = None) -> None:
         del session, context
@@ -172,6 +175,7 @@ def make_user_harness(
             settings=FixedSettings(limit, versions, storage),
             enqueue_scan=lambda _session, version_id: enqueued.append(version_id),
             screen=screen,
+            archives=inspector,
             gate=gate or VALIDATION_GATE,
         )
     )
@@ -188,7 +192,9 @@ def make_user_harness(
     review = SkillReviewService(
         ReviewDeps(transaction=world.transaction, store_factory=world.store, scanner=scanner, clock=clock)
     )
-    return UserHarness(world, assets, llm, guard, scanner, service, runner, review, clock, enqueued, audit, screen)
+    return UserHarness(
+        world, assets, llm, guard, scanner, service, runner, review, clock, enqueued, audit, screen, inspector
+    )
 
 
 def draft(name: str = "my-skill", **changes: Any) -> SkillDraft:

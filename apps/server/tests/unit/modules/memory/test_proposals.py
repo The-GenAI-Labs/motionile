@@ -40,8 +40,8 @@ async def test_user_text_reaches_the_model_inside_delimited_blocks() -> None:
 
     (call,) = harness.client.calls
     blocks = [str(block) for block in call.user_blocks]
-    assert any(block.startswith("<user_query>") for block in blocks)
-    assert any(block.startswith("<revision_instructions>") for block in blocks)
+    assert any(block.startswith("<user_query ") for block in blocks)
+    assert any(block.startswith("<revision_instructions ") for block in blocks)
     assert all("How do tides work?" not in block for block in call.system_blocks)
 
 
@@ -119,8 +119,8 @@ async def test_feedback_origin_uses_only_feedback_text_and_records_the_source() 
     (row,) = harness.world.of(USER)
     assert (row.source, row.source_ref, row.status) == ("feedback", str(JOB), "proposed")
     blocks = [str(block) for block in harness.client.calls[0].user_blocks]
-    assert any(block.startswith("<feedback_comment>") for block in blocks)
-    assert not any(block.startswith("<user_query>") for block in blocks)
+    assert any(block.startswith("<feedback_comment ") for block in blocks)
+    assert not any(block.startswith("<user_query ") for block in blocks)
 
 
 async def test_job_origin_ignores_feedback_text() -> None:

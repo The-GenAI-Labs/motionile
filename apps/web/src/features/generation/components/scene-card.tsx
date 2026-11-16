@@ -25,6 +25,7 @@ import {
   SceneMediaPanel,
   type SceneMediaSettings,
 } from "@/features/generation/components/scene-media-panel";
+import { SCENE_UPLOAD_DEFAULT_MAX_BYTES } from "@/features/generation/schemas/scene-media.schema";
 import {
   onScreenCharacterLimit,
   onScreenCharacters,
@@ -65,6 +66,7 @@ const NO_MEDIA_SETTINGS: SceneMediaSettings = {
   generationEnabled: false,
   stockEnabled: false,
   uploadsEnabled: false,
+  uploadMaxBytes: SCENE_UPLOAD_DEFAULT_MAX_BYTES,
 };
 
 function FieldMessage({ id, message }: { id: string; message: string | undefined }) {

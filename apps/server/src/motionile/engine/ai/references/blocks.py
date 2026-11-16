@@ -21,7 +21,7 @@ def topic_title(job: JobSnapshot) -> str | None:
     return job.topic.title if job.topic is not None else None
 
 
-def memory_block(memories: RecalledMemories, boundary: DataBoundary | None = None) -> str:
+def memory_block(memories: RecalledMemories, boundary: DataBoundary) -> str:
     return delimit(
         "user_memory", "\n".join(f"- {item.kind}: {item.content}" for item in memories.items), boundary=boundary
     )
@@ -36,11 +36,11 @@ def document_attributes(passage: RetrievedPassage) -> dict[str, str]:
     return attributes
 
 
-def document_block(passage: RetrievedPassage, boundary: DataBoundary | None = None) -> str:
+def document_block(passage: RetrievedPassage, boundary: DataBoundary) -> str:
     return delimit("reference_document", passage.text, boundary=boundary, attributes=document_attributes(passage))
 
 
-def document_blocks(passages: Iterable[RetrievedPassage], boundary: DataBoundary | None = None) -> list[str]:
+def document_blocks(passages: Iterable[RetrievedPassage], boundary: DataBoundary) -> list[str]:
     return [document_block(passage, boundary) for passage in passages]
 
 

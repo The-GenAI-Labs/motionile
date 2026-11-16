@@ -216,7 +216,7 @@ The design is in [`auth.md`](auth.md#multi-factor-authentication) and [ADR 0081]
 
 ## Phase 15 — Recent re-authentication and authorization hardening
 
-**Status:** complete in code. Decision: [ADR 0085](adr/0085-recent-re-authentication-per-session-family.md) (a Redis proof per session family, so no migration).
+**Status:** complete in code. Decision: [ADR 0086](adr/0086-recent-re-authentication-per-session-family.md) (a Redis proof per session family, so no migration).
 
 **Scope:** recent re-authentication (ASVS V7.5.1, V7.5.2, residual risks 6 and 25): changing a contact, adding or removing a sign-in method and "revoke all sessions" need a password, TOTP or an OTP to the current primary contact within the last 10 minutes, recorded per session family. MFA setup, confirm, disable and recovery-code regeneration require re-authentication within 10 minutes (`POST /v1/auth/mfa/totp/setup`, `/totp/confirm`, `/disable` and `/recovery-codes`), so a stolen single-factor session cannot enrol an attacker's authenticator ([ADR 0081](adr/0081-totp-multi-factor-authentication.md) accepted risk). The 10,000 most common passwords ship as a local list and are refused when Have I Been Pwned is unavailable (V6.2.4, V6.2.12). `RequirePermission` and the MCP scope checks log `authz.denied` with the user, the permission or scope and the route (V16.3.2, V16.3.3). An ESLint rule refuses `__proto__` and computed-key assignment from untrusted input (V15.3.6). The settings page explains the phone option (V6.6.1). `docs/context.md` gains a field-visibility section (V8.1.2) and `docs/infrastructure.md` a logging inventory (V16.1.1).
 
@@ -228,14 +228,14 @@ The design is in [`auth.md`](auth.md#multi-factor-authentication) and [ADR 0081]
 
 ## Phase 16 — Account preferences and upload hardening
 
-**Status:** planned.
+**Status:** complete in code. Migration `0014` (`user_preferences` onboarding columns and the `media.usage.read` permission) follows `0013`.
 
 **Scope:** the first-run tour state moves from `localStorage` to a user preference so it follows the account across devices, migrating the browser value once. The avatar route moves from FastAPI `File()` to the bounded multipart reader; skill archive inspection moves into `parse_worker`; the 10 MiB scene upload cap becomes the runtime setting `media.scene_upload_max_bytes`. A dedicated `media.usage.read` permission replaces `jobs.read_all` on the media usage view. The last `delimit()` call sites (the memory extraction prompt and the router memory block) get a per-call data boundary, and the boundary argument becomes required.
 
 **Done when:**
 
-- The tour state persists across devices; the avatar and skill archive paths pass the upload security tests; the scene cap is read from settings; the permission is seeded and enforced.
-- `delimit()` cannot be called without a boundary, the prompt changes pass the eval gate offline, and `pnpm verify` passes.
+- The tour state persists across devices; the avatar and skill archive paths pass the upload security tests; the scene cap is read from settings; the permission is seeded and enforced. Done: `GET` and `PATCH /v1/users/me/preferences/onboarding` store the tour on `user_preferences` (forward only) and the web app migrates `mo-onboarding` once (`features/onboarding/legacy-onboarding.ts`); `PUT /v1/users/me/avatar` reads through `modules/media/bounded_upload.py` after authentication (`users.avatar`, `avatar_too_large`); skill archives are inspected only in `parse_worker` (`engine/skill_archive.py`, `tests/integration/safety/test_skill_archive_subprocess.py`); `media.scene_upload_max_bytes` caps scene uploads; `media.usage.read` is seeded by `0015` and enforced on `/v1/admin/media/usage`; root security specs `avatar-upload-bounds` and `skill-archive-attacks` cover the paths.
+- `delimit()` cannot be called without a boundary, the prompt changes pass the eval gate offline, and `pnpm verify` passes. Done: the boundary is a required keyword (`test_delimit.py`); the input guard, memory extraction, skill router (memory block rendered per call) and skill summaries draw a per-call boundary; the skill summary retry note moved into the single context block, which created `skills.summary` version 3 (not activated, it goes through the `skill_summaries` gate); the eval cassettes were re-recorded from the scripted fake and the offline runs pass. Integration tests wait on CI (no Docker here).
 
 ## Phase 17 — Brand preview and scene media follow-ups
 

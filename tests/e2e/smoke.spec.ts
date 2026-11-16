@@ -16,7 +16,7 @@ test("home page presents the product", async ({ page }) => {
 test("the gallery link opens the explore page", async ({ page }) => {
   await page.goto("/");
 
-  await page.getByRole("link", { name: "Explore the gallery" }).click();
+  await page.getByRole("link", { name: "Explore the full gallery" }).click();
 
   await expect(page).toHaveURL(/\/explore$/);
   await expect(

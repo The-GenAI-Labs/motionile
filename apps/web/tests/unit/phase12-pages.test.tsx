@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,7 +19,6 @@ import { generationErrorMessage } from "@/features/generation/errors";
 import { FirstRunTip } from "@/features/onboarding/components/first-run-tip";
 import { WelcomeCreditsBanner } from "@/features/onboarding/components/welcome-credits-banner";
 import { guideStageForStatus } from "@/features/onboarding/schemas/onboarding.schema";
-import { useOnboardingStore } from "@/features/onboarding/store/onboarding.store";
 import { AccountNotices } from "@/features/users/components/account-notices";
 import { ApiError } from "@/lib/api/api-error";
 
@@ -30,6 +29,7 @@ const authApi = vi.hoisted(() => ({ currentUser: vi.fn(), logout: vi.fn() }));
 const consentsApi = vi.hoisted(() => ({ readConsents: vi.fn(), acceptConsents: vi.fn() }));
 const usersApi = vi.hoisted(() => ({ userProfile: vi.fn() }));
 const creditsApi = vi.hoisted(() => ({ listLedger: vi.fn() }));
+const onboardingApi = vi.hoisted(() => ({ readOnboarding: vi.fn(), updateOnboarding: vi.fn() }));
 const moderationApi = vi.hoisted(() => ({
   getReport: vi.fn(),
   listReports: vi.fn(),
@@ -52,6 +52,9 @@ vi.mock("@/features/credits/api/credits.api", async (importOriginal) => ({
   ...creditsApi,
 }));
 vi.mock("@/features/admin-moderation/api/admin-moderation.api", () => moderationApi);
+vi.mock("@/features/onboarding/api/onboarding.api", () => onboardingApi);
+
+const freshOnboarding = { tourStarted: false, tourDismissed: false, welcomeDismissedFor: null };
 
 const sessionUser = (overrides: Record<string, unknown> = {}) => ({
   id: USER_ID,
@@ -91,12 +94,10 @@ const profile = (overrides: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  useOnboardingStore.setState({
-    guideStarted: false,
-    guideDismissed: false,
-    welcomeDismissedFor: null,
-    hydrated: false,
-  });
+  onboardingApi.readOnboarding.mockResolvedValue(freshOnboarding);
+  onboardingApi.updateOnboarding.mockImplementation((update: Record<string, unknown>) =>
+    Promise.resolve({ ...freshOnboarding, ...update }),
+  );
 });
 
 describe("public MCP integration page", () => {
@@ -294,14 +295,15 @@ describe("launch experience", () => {
     expect(banner).toHaveTextContent("50 welcome credits");
     await user.click(within(banner).getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("status", { name: "Welcome credits" })).not.toBeInTheDocument();
-    expect(localStorage.getItem("mo-onboarding")).toContain("0199aabb-1111-7111-8111-00000000000a");
+    expect(onboardingApi.updateOnboarding.mock.calls[0]?.[0]).toEqual({
+      welcomeDismissedFor: "0199aabb-1111-7111-8111-00000000000a",
+    });
+    expect(localStorage.getItem("mo-onboarding")).toBeNull();
   });
 
   it("explains each stage of the guided first video until dismissed", async () => {
     const user = userEvent.setup();
-    act(() => {
-      useOnboardingStore.setState({ guideStarted: true });
-    });
+    onboardingApi.readOnboarding.mockResolvedValue({ ...freshOnboarding, tourStarted: true });
     renderWithQuery(<FirstRunTip stage="storyboard" />);
     const tip = await screen.findByRole("complementary", { name: "Guided first video" });
     expect(tip).toHaveTextContent("Step 2 of 4: review the storyboard");
@@ -310,6 +312,50 @@ describe("launch experience", () => {
     expect(
       screen.queryByRole("complementary", { name: "Guided first video" }),
     ).not.toBeInTheDocument();
+    expect(onboardingApi.updateOnboarding.mock.calls[0]?.[0]).toEqual({ tourDismissed: true });
+  });
+
+  it("follows the account: a tour dismissed on another device stays hidden", async () => {
+    onboardingApi.readOnboarding.mockResolvedValue({
+      ...freshOnboarding,
+      tourStarted: true,
+      tourDismissed: true,
+    });
+    renderWithQuery(<FirstRunTip stage="storyboard" />);
+    await waitFor(() => {
+      expect(onboardingApi.readOnboarding).toHaveBeenCalled();
+    });
+    expect(
+      screen.queryByRole("complementary", { name: "Guided first video" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("moves the old browser tour state to the account once and removes the key", async () => {
+    localStorage.setItem(
+      "mo-onboarding",
+      JSON.stringify({
+        state: {
+          guideStarted: true,
+          guideDismissed: false,
+          welcomeDismissedFor: "0199aabb-1111-7111-8111-00000000000b",
+        },
+        version: 0,
+      }),
+    );
+    onboardingApi.updateOnboarding.mockResolvedValue({
+      tourStarted: true,
+      tourDismissed: false,
+      welcomeDismissedFor: "0199aabb-1111-7111-8111-00000000000b",
+    });
+    renderWithQuery(<FirstRunTip stage="create" />);
+    const tip = await screen.findByRole("complementary", { name: "Guided first video" });
+    expect(tip).toHaveTextContent("Step 1 of 4");
+    expect(onboardingApi.updateOnboarding).toHaveBeenCalledTimes(1);
+    expect(onboardingApi.updateOnboarding).toHaveBeenCalledWith({
+      tourStarted: true,
+      welcomeDismissedFor: "0199aabb-1111-7111-8111-00000000000b",
+    });
+    expect(localStorage.getItem("mo-onboarding")).toBeNull();
   });
 
   it("maps job statuses to guide stages", () => {

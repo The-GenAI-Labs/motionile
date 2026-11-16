@@ -113,15 +113,13 @@ def delimit(
     tag: str,
     text: str,
     *,
-    boundary: DataBoundary | None = None,
+    boundary: DataBoundary,
     attributes: Mapping[str, str] | None = None,
 ) -> str:
     if tag not in DATA_TAGS:
         raise ValueError(f"unknown data tag: {tag}")
     rendered = render_attributes(tag, attributes) if attributes else ""
     body = data_text(text)
-    if boundary is None:
-        return f"<{tag}{rendered}>\n{body}\n</{tag}>"
     return f"<{tag}{boundary.attribute}{rendered}>\n{bounded_body(tag, body, boundary)}\n</{tag}{boundary.attribute}>"
 
 

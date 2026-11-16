@@ -90,6 +90,32 @@ class UserPreferencesUpdateRequest(StrictModel):
     web_search_default: WebSearchDefault | None = None
 
 
+class OnboardingResponse(ResponseModel):
+    tour_started: bool = Field(description="True once the guided first video started on any device")
+    tour_dismissed: bool = Field(description="True once the user skipped or finished the guided first video")
+    welcome_dismissed_for: UUID | None = Field(
+        description="Credit ledger entry of the promotional grant whose banner the user dismissed last"
+    )
+
+
+class OnboardingUpdateRequest(StrictModel):
+    tour_started: Literal[True] | None = Field(default=None, description="Mark the guided first video as started")
+    tour_dismissed: Literal[True] | None = Field(default=None, description="Mark the guided first video as dismissed")
+    welcome_dismissed_for: UUID | None = Field(
+        default=None,
+        description=(
+            "Credit ledger entry of one of your own promotional grants from the last 30 days whose banner you "
+            "dismissed; it only moves to a newer grant, and anything else is refused with welcome_entry_invalid"
+        ),
+    )
+
+    @model_validator(mode="after")
+    def has_update(self) -> "OnboardingUpdateRequest":
+        if self.tour_started is None and self.tour_dismissed is None and self.welcome_dismissed_for is None:
+            raise ValueError("At least one onboarding field is required.")
+        return self
+
+
 class ExportResponse(ResponseModel):
     status: Literal["queued"] = "queued"
 

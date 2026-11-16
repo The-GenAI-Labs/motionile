@@ -7919,6 +7919,54 @@ export type OnScreenLimitView = {
 
 export type OnScreenText = string;
 
+/**
+ * OnboardingResponse
+ */
+export type OnboardingResponse = {
+    /**
+     * Tourdismissed
+     *
+     * True once the user skipped or finished the guided first video
+     */
+    tourDismissed: boolean;
+    /**
+     * Tourstarted
+     *
+     * True once the guided first video started on any device
+     */
+    tourStarted: boolean;
+    /**
+     * Welcomedismissedfor
+     *
+     * Credit ledger entry of the promotional grant whose banner the user dismissed last
+     */
+    welcomeDismissedFor: string | null;
+};
+
+/**
+ * OnboardingUpdateRequest
+ */
+export type OnboardingUpdateRequest = {
+    /**
+     * Tourdismissed
+     *
+     * Mark the guided first video as dismissed
+     */
+    tourDismissed?: true | null;
+    /**
+     * Tourstarted
+     *
+     * Mark the guided first video as started
+     */
+    tourStarted?: true | null;
+    /**
+     * Welcomedismissedfor
+     *
+     * Credit ledger entry of one of your own promotional grants from the last 30 days whose banner you dismissed; it only moves to a newer grant, and anything else is refused with welcome_entry_invalid
+     */
+    welcomeDismissedFor?: string | null;
+};
+
 export type OrderKindName = 'credit_pack' | 'subscription';
 
 /**
@@ -32075,6 +32123,120 @@ export type UsersUpdatePreferencesResponses = {
 };
 
 export type UsersUpdatePreferencesResponse = UsersUpdatePreferencesResponses[keyof UsersUpdatePreferencesResponses];
+
+export type UsersGetOnboardingData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/preferences/onboarding';
+};
+
+export type UsersGetOnboardingErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type UsersGetOnboardingError = UsersGetOnboardingErrors[keyof UsersGetOnboardingErrors];
+
+export type UsersGetOnboardingResponses = {
+    /**
+     * Successful Response
+     */
+    200: OnboardingResponse;
+};
+
+export type UsersGetOnboardingResponse = UsersGetOnboardingResponses[keyof UsersGetOnboardingResponses];
+
+export type UsersUpdateOnboardingData = {
+    body: OnboardingUpdateRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/preferences/onboarding';
+};
+
+export type UsersUpdateOnboardingErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type UsersUpdateOnboardingError = UsersUpdateOnboardingErrors[keyof UsersUpdateOnboardingErrors];
+
+export type UsersUpdateOnboardingResponses = {
+    /**
+     * Successful Response
+     */
+    200: OnboardingResponse;
+};
+
+export type UsersUpdateOnboardingResponse = UsersUpdateOnboardingResponses[keyof UsersUpdateOnboardingResponses];
 
 export type VoicesListVoicesData = {
     body?: never;

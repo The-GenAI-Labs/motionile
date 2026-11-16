@@ -1,4 +1,6 @@
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Final
 from uuid import UUID
 
@@ -9,6 +11,7 @@ from motionile.core.resources import Resources
 from motionile.modules.platform import PlatformService
 
 WELCOME_SETTING: Final = "onboarding.welcome_credits"
+BANNER_GRANT_WINDOW: Final = timedelta(days=30)
 
 type WelcomeGrant = Callable[[AsyncSession, UUID, int, str], Awaitable[bool]]
 type AmountReader = Callable[[AsyncSession], Awaitable[int]]
@@ -63,6 +66,22 @@ class WelcomeCredits:
             return 0
         logger.info("users.welcome_credits_granted", credits=amount)
         return amount
+
+
+@dataclass(frozen=True, slots=True)
+class BannerGrant:
+    id: UUID
+    created_at: datetime
+
+
+async def banner_grant(
+    resources: Resources, session: AsyncSession, user_id: UUID, entry_id: UUID
+) -> BannerGrant | None:
+    from motionile.modules.credits import CreditsService  # noqa: PLC0415
+
+    service = CreditsService(resources.clock, resources.settings.billing)
+    created_at = await service.owned_promo_grant_time(session, user_id, entry_id)
+    return BannerGrant(entry_id, created_at) if created_at is not None else None
 
 
 def welcome_credits_for(resources: Resources) -> WelcomeCredits:

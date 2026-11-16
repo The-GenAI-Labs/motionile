@@ -38,6 +38,7 @@ from motionile.modules.media.scene_media_exceptions import (
     MediaUnavailableError,
     RightsAttestationRequiredError,
     SceneUploadInvalidError,
+    SceneUploadTooLargeError,
     StockItemNotFoundError,
     StockSearchUnavailableError,
 )
@@ -56,6 +57,7 @@ from motionile.modules.media.scene_media_service import (
 )
 from motionile.modules.safety import ContentBlockedError, ImageUploadsUnavailableError, SafetyService
 
+UPLOAD_LIMIT = 10 * 1024 * 1024
 SCOPE = SceneScope(user_id=USER_ID, job_id=JOB_ID, scene_id=SCENE_ID, scene_key="intro")
 JOB = MediaJob(user_id=USER_ID, job_id=JOB_ID, scene_id="intro", scene_duration_ms=5_000, call_key="job")
 STOCK = AssetProvenance(
@@ -461,15 +463,40 @@ class RecordingStore:
         )
 
 
-def upload_service(safety: ScriptedSafety, store: RecordingStore, **flags: bool) -> SceneUploadService:
+def upload_service(
+    safety: ScriptedSafety, store: RecordingStore, *, max_bytes: int = UPLOAD_LIMIT, **flags: bool
+) -> SceneUploadService:
+    async def limit() -> int:
+        return max_bytes
+
     return SceneUploadService(
-        cast("SceneMediaStore", store),
-        cast("SafetyService", safety),
-        cast("MediaDelivery", FakeDelivery()),
-        switches(**flags),
-        fake_transaction,
-        store.repository,
+        store=cast("SceneMediaStore", store),
+        safety=cast("SafetyService", safety),
+        delivery=cast("MediaDelivery", FakeDelivery()),
+        switches=switches(**flags),
+        transaction=fake_transaction,
+        max_bytes=limit,
+        repository=store.repository,
     )
+
+
+async def test_the_upload_limit_comes_from_the_runtime_setting_and_needs_uploads_on() -> None:
+    assert await upload_service(ScriptedSafety(), RecordingStore(), max_bytes=2_000_000).upload_limit() == 2_000_000
+    with pytest.raises(ImageUploadsUnavailableError):
+        await upload_service(ScriptedSafety(), RecordingStore(), uploads_enabled=False).upload_limit()
+    with pytest.raises(MediaUnavailableError):
+        await upload_service(ScriptedSafety(), RecordingStore(), enabled=False).upload_limit()
+
+
+async def test_an_upload_above_the_configured_limit_is_refused_before_scanning() -> None:
+    safety, store = ScriptedSafety(), RecordingStore()
+    image = png()
+
+    with pytest.raises(SceneUploadTooLargeError):
+        await upload_service(safety, store, max_bytes=len(image) - 1).upload(USER_ID, image, rights_attested=True)
+
+    assert safety.uploads == []
+    assert store.items == []
 
 
 async def test_an_attested_upload_is_scanned_and_stored_for_every_aspect() -> None:

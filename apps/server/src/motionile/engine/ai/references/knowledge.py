@@ -3,12 +3,7 @@ from typing import Final
 
 from motionile.engine.ai.llm.models import CallContext, Embedder
 from motionile.engine.ai.ports import ContextContribution, ContextSection, JobSnapshot
-from motionile.engine.ai.references.blocks import (
-    document_blocks,
-    reference_query,
-    source_uses,
-    within_budget,
-)
+from motionile.engine.ai.references.blocks import reference_query, source_uses, within_budget
 from motionile.engine.ai.references.ports import IsolationViolationError, KnowledgeRetriever, RetrievedPassages
 
 KNOWLEDGE_SECTION_TITLE: Final = "knowledge"
@@ -77,9 +72,4 @@ class KnowledgeContextProvider:
             chunk_ids=tuple(passage.chunk_id for passage in kept),
             sources=source_uses(kept),
         )
-        return ContextSection(
-            title=KNOWLEDGE_SECTION_TITLE,
-            text="\n".join(document_blocks(kept)),
-            reference=True,
-            contribution=contribution,
-        )
+        return ContextSection(title=KNOWLEDGE_SECTION_TITLE, text="", reference=True, contribution=contribution)

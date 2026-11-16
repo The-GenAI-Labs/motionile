@@ -1,4 +1,3 @@
-import sys
 from collections.abc import Collection, Sequence
 from typing import Final
 from uuid import UUID
@@ -8,25 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.core.config import Settings
 from motionile.core.resources import Resources
 from motionile.engine.ai.rag import ContentFormat, ExtractedDocument, ExtractionLimits
-from motionile.engine.ai.rag.sandboxed import ParseProcessConfig, extract_in_subprocess
+from motionile.engine.ai.rag.sandboxed import extract_in_subprocess
 from motionile.engine.safety import UNAVAILABLE_REASON, ImageSubject, SubjectType, TextSubject
 from motionile.modules.knowledge.ports import ChunkScreening, ChunkToScreen, DocumentExtractor
-from motionile.modules.safety import safety_service_for, screen_upload_or_raise
+from motionile.modules.safety import parse_process_for, safety_service_for, screen_upload_or_raise
 
 DOCUMENT_MEDIA_TYPE: Final = "application/octet-stream"
-
-
-def parse_process_for(settings: Settings) -> ParseProcessConfig:
-    process = settings.process_environment
-    safety = settings.safety
-    allowed = {"PATH": process.path, "SYSTEMROOT": process.system_root}
-    return ParseProcessConfig(
-        memory_mib=safety.parser_memory_mib,
-        cpu_seconds=safety.parser_cpu_seconds,
-        wall_seconds=float(safety.parser_wall_seconds),
-        require_limits=sys.platform != "win32",
-        environment={name: value for name, value in allowed.items() if value},
-    )
 
 
 def sandboxed_extractor(settings: Settings) -> DocumentExtractor:

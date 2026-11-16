@@ -67,6 +67,16 @@ async def test_a_request_with_no_allowed_scope_is_redirected_with_invalid_scope(
     assert query_of(location)["error"] == "invalid_scope"
 
 
+async def test_the_consent_page_drops_scopes_above_a_ceiling_lowered_after_the_request(harness: Harness) -> None:
+    client = harness.add_client()
+    request_id = await harness.request_id(client, scope="videos:read videos:create catalog:read")
+    client.allowed_scopes = ["catalog:read"]
+
+    view = await harness.server.consent(USER, request_id)
+
+    assert [scope.scope for scope in view.scopes] == ["catalog:read"]
+
+
 async def test_consent_cannot_approve_beyond_a_ceiling_lowered_while_the_page_was_open(harness: Harness) -> None:
     client = harness.add_client()
     request_id = await harness.request_id(client)

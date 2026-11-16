@@ -420,6 +420,7 @@ class AuthorizationServer:
             existing = await store.live_grant(user_id, client.id)
             limits = await self.deps.limits.limits(session)
         live = existing is not None and existing.expires_at > self.deps.clock.now()
+        ceiling = client_ceiling(client)
         return ConsentRequestView(
             request_id=pending.request_id,
             client=ConsentClientView(
@@ -443,6 +444,7 @@ class AuthorizationServer:
                     preselected=scope in DEFAULT_SCOPES,
                 )
                 for scope in pending.scopes
+                if scope in ceiling
             ],
             daily_credit_limit=DailyLimitBounds(
                 default=existing.daily_credit_limit if existing is not None and live else limits.clamped_default(),

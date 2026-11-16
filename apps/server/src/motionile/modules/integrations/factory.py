@@ -46,7 +46,7 @@ def build_deps(resources: Resources) -> IntegrationsDeps:
             ClientKeys(SafeDocumentFetcher(resources.http_client, accept=JWKS_ACCEPT), resources.redis_store),
             resources.redis_store,
             resources.clock,
-            config.token_endpoint,
+            config.issuer,
         ),
     )
 

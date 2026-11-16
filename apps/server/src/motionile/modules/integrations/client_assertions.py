@@ -6,6 +6,7 @@ from typing import Final, Protocol, cast
 import jwt
 import orjson
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
+from jwt.types import Options
 
 from motionile.core.clock import Clock
 from motionile.core.redis import RedisStore
@@ -29,6 +30,10 @@ JWKS_NAMESPACE: Final = "integrations.jwks"
 JWKS_REFRESH_NAMESPACE: Final = "integrations.jwks_refresh"
 JTI_NAMESPACE: Final = "integrations.assertion_jti"
 JWKS_REFRESH_INTERVAL: Final = timedelta(minutes=1)
+MAX_KEY_SET_LIFETIME: Final = timedelta(hours=1)
+UNAVAILABLE_KEY_SET: Final = b"unavailable"
+UNAVAILABLE_KEY_SET_TTL: Final = timedelta(minutes=1)
+ASSERTION_TYPES: Final = frozenset({"client-authentication+jwt", "JWT"})
 
 type Jwk = Mapping[str, object]
 
@@ -103,30 +108,59 @@ class ClientKeys:
 
     async def cached(self, uri: str) -> list[Jwk] | None:
         raw = await self.redis.get(self.key(JWKS_NAMESPACE, uri))
-        return parse_jwks(raw) if raw is not None else None
+        if raw is None:
+            return None
+        if raw == UNAVAILABLE_KEY_SET:
+            raise rejected("the key set could not be fetched")
+        return parse_jwks(raw)
 
     async def keys(self, uri: str, *, refresh: bool) -> list[Jwk]:
-        if not refresh:
-            cached = await self.cached(uri)
-            if cached is not None:
-                return cached
-        elif not await self.redis.set_if_absent(self.key(JWKS_REFRESH_NAMESPACE, uri), "1", ttl=JWKS_REFRESH_INTERVAL):
-            return await self.cached(uri) or []
+        cached = await self.cached(uri)
+        if cached is not None and not refresh:
+            return cached
+        if not await self.redis.set_if_absent(self.key(JWKS_REFRESH_NAMESPACE, uri), "1", ttl=JWKS_REFRESH_INTERVAL):
+            if cached is None:
+                raise rejected("the key set is not available yet")
+            return cached
+        return await self.fetched(uri, cached)
+
+    async def fetched(self, uri: str, cached: list[Jwk] | None) -> list[Jwk]:
         try:
-            fetched = await self.fetcher.fetch(uri)
-        except ClientDocumentError:
+            document = await self.fetcher.fetch(uri)
+            keys = parse_jwks(document.body)
+        except (ClientDocumentError, InvalidClientError):
+            if cached is None:
+                await self.redis.set(self.key(JWKS_NAMESPACE, uri), UNAVAILABLE_KEY_SET, ttl=UNAVAILABLE_KEY_SET_TTL)
             raise rejected("the key set could not be fetched") from None
-        keys = parse_jwks(fetched.body)
-        await self.redis.set(self.key(JWKS_NAMESPACE, uri), fetched.body, ttl=cache_lifetime(fetched.cache_control))
+        lifetime = min(cache_lifetime(document.cache_control), MAX_KEY_SET_LIFETIME)
+        await self.redis.set(self.key(JWKS_NAMESPACE, uri), document.body, ttl=lifetime)
         return keys
 
 
+def checked_claims(claims: Mapping[str, object], client_id: str, now: int) -> None:
+    if claims.get("iss") != client_id or claims.get("sub") != client_id:
+        raise rejected("iss and sub must be the client_id")
+    issued, expires = claimed_int(claims, "iat"), claimed_int(claims, "exp")
+    if issued > now + ASSERTION_LEEWAY_SECONDS:
+        raise rejected("it was issued in the future")
+    if expires <= now - ASSERTION_LEEWAY_SECONDS:
+        raise rejected("it has expired")
+    if not 0 < expires - issued <= MAX_ASSERTION_LIFETIME_SECONDS:
+        raise rejected("it may be valid for at most five minutes")
+    not_before = claims.get("nbf")
+    if not_before is not None and (not isinstance(not_before, int) or not_before > now + ASSERTION_LEEWAY_SECONDS):
+        raise rejected("it is not valid yet")
+    jti = claims.get("jti")
+    if not isinstance(jti, str) or not 0 < len(jti) <= MAX_JTI_LENGTH:
+        raise rejected("jti must be a string of at most 256 characters")
+
+
 class ClientAssertions:
-    def __init__(self, keys: ClientKeys, redis: RedisStore, clock: Clock, token_endpoint: str) -> None:
+    def __init__(self, keys: ClientKeys, redis: RedisStore, clock: Clock, issuer: str) -> None:
         self.keys = keys
         self.redis = redis
         self.clock = clock
-        self.token_endpoint = token_endpoint
+        self.issuer = issuer
 
     async def verify(self, client: McpClient, assertion: str) -> None:
         if client.jwks_uri is None or not assertion or len(assertion) > MAX_ASSERTION_LENGTH:
@@ -138,9 +172,12 @@ class ClientAssertions:
         algorithm = header.get("alg")
         if algorithm not in ASSERTION_ALGORITHMS:
             raise rejected("only ES256, RS256 and EdDSA signatures are accepted")
+        if "typ" in header and header["typ"] not in ASSERTION_TYPES:
+            raise rejected("typ must be client-authentication+jwt or JWT")
         kid = header.get("kid")
         if kid is not None and not isinstance(kid, str):
             raise rejected("kid must be a string")
+        self.decode(assertion, None, str(algorithm), client.client_id)
         key = await self.key_for(client.jwks_uri, str(algorithm), kid)
         claims = self.decode(assertion, key, str(algorithm), client.client_id)
         await self.consume(client, claims)
@@ -153,34 +190,29 @@ class ClientAssertions:
             raise rejected("no matching signing key was found")
         return key
 
-    def decode(self, assertion: str, key: jwt.PyJWK, algorithm: str, client_id: str) -> dict[str, object]:
-        now = int(self.clock.now().timestamp())
+    def decode(self, assertion: str, key: jwt.PyJWK | None, algorithm: str, client_id: str) -> dict[str, object]:
+        options: Options = {
+            "require": REQUIRED_CLAIMS,
+            "strict_aud": True,
+            "verify_signature": key is not None,
+            "verify_aud": True,
+            "verify_iss": True,
+            "verify_exp": False,
+            "verify_iat": False,
+            "verify_nbf": False,
+        }
         try:
             claims: dict[str, object] = jwt.decode(
                 assertion,
-                key.key,
+                key.key if key is not None else "",
                 algorithms=[algorithm],
-                audience=self.token_endpoint,
+                audience=self.issuer,
                 issuer=client_id,
-                options={"require": REQUIRED_CLAIMS, "verify_exp": False, "verify_iat": False, "verify_nbf": False},
+                options=options,
             )
         except jwt.InvalidTokenError:
             raise rejected("the signature or the claims are invalid") from None
-        if claims.get("sub") != client_id:
-            raise rejected("sub must be the client_id")
-        issued, expires = claimed_int(claims, "iat"), claimed_int(claims, "exp")
-        if issued > now + ASSERTION_LEEWAY_SECONDS:
-            raise rejected("it was issued in the future")
-        if expires <= now - ASSERTION_LEEWAY_SECONDS:
-            raise rejected("it has expired")
-        if not 0 < expires - issued <= MAX_ASSERTION_LIFETIME_SECONDS:
-            raise rejected("it may be valid for at most five minutes")
-        not_before = claims.get("nbf")
-        if not_before is not None and (not isinstance(not_before, int) or not_before > now + ASSERTION_LEEWAY_SECONDS):
-            raise rejected("it is not valid yet")
-        jti = claims.get("jti")
-        if not isinstance(jti, str) or not 0 < len(jti) <= MAX_JTI_LENGTH:
-            raise rejected("jti must be a string of at most 256 characters")
+        checked_claims(claims, client_id, int(self.clock.now().timestamp()))
         return claims
 
     async def consume(self, client: McpClient, claims: Mapping[str, object]) -> None:

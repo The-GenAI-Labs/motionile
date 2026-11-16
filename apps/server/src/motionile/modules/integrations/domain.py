@@ -92,9 +92,5 @@ class IntegrationsConfig:
         )
 
     @property
-    def token_endpoint(self) -> str:
-        return f"{self.issuer}/v1/oauth/token"
-
-    @property
     def deny_ttl(self) -> timedelta:
         return timedelta(seconds=self.access_token_seconds + 5)

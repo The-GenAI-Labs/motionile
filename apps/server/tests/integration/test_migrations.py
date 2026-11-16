@@ -1147,6 +1147,26 @@ def test_the_mcp_hardening_revision_downgrades_cleanly_and_reapplies(scratch_dat
     assert schema_drift(engine) == []
 
 
+def test_the_mcp_hardening_downgrade_refuses_while_a_client_has_a_scope_ceiling(
+    scratch_database_url: str, engine: Engine
+) -> None:
+    config = alembic_config_for(scratch_database_url)
+    command.upgrade(config, "head")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO mcp_clients (id, client_id, registration_type, name, redirect_uris, "
+                "token_endpoint_auth_method, allowed_scopes) VALUES (gen_random_uuid(), 'capped-client', 'dynamic', "
+                "'Capped', ARRAY['https://capped.example/callback'], 'none', ARRAY['videos:read'])"
+            )
+        )
+
+    with pytest.raises(DBAPIError, match="scope ceilings"):
+        command.downgrade(config, "0014")
+
+    assert current_revision(engine) == HEAD_REVISION
+
+
 MCP_CLIENT_INSERT = (
     "INSERT INTO mcp_clients (id, client_id, registration_type, name, redirect_uris, token_endpoint_auth_method, "
     "jwks_uri, allowed_scopes) VALUES (gen_random_uuid(), :client_id, :registration_type, 'Agent', "

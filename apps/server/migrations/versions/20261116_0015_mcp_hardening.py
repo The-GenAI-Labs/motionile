@@ -53,6 +53,10 @@ BEGIN
         RAISE EXCEPTION 'mcp_clients holds private_key_jwt clients; block or delete them before downgrading 0015'
             USING ERRCODE = 'object_in_use';
     END IF;
+    IF EXISTS (SELECT 1 FROM mcp_clients WHERE allowed_scopes IS NOT NULL) THEN
+        RAISE EXCEPTION 'mcp_clients holds scope ceilings; clear them before downgrading 0015'
+            USING ERRCODE = 'object_in_use';
+    END IF;
     IF EXISTS (SELECT 1 FROM mcp_grants WHERE revoke_reason = 'scope_ceiling') THEN
         RAISE EXCEPTION 'mcp_grants holds scope_ceiling revocations; 0015 cannot be downgraded'
             USING ERRCODE = 'object_in_use';

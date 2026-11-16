@@ -222,7 +222,7 @@ def build_harness() -> Harness:
         fetcher=fetcher,
         audit=world.record,
         cache=PrincipalCache(redis, settings.deny_ttl),
-        assertions=ClientAssertions(ClientKeys(jwks, redis), redis, clock, settings.token_endpoint),
+        assertions=ClientAssertions(ClientKeys(jwks, redis), redis, clock, settings.issuer),
     )
     return Harness(
         world=world,

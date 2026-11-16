@@ -115,7 +115,11 @@ def test_the_downgrade_refuses_new_values_first_and_reverses_the_upgrade(
     downgraded = run(migration, monkeypatch, "downgrade")
 
     assert downgraded.calls[0][0] == "execute"
-    assert "private_key_jwt" in str(downgraded.calls[0][1][0])
+    guard = str(downgraded.calls[0][1][0])
+    assert "token_endpoint_auth_method = 'private_key_jwt'" in guard
+    assert "allowed_scopes IS NOT NULL" in guard
+    assert "revoke_reason = 'scope_ceiling'" in guard
+    assert "reference_type = 'publication_target'" in guard
     assert downgraded.calls[-2:] == [
         ("drop_column", ("mcp_clients", "allowed_scopes")),
         ("drop_column", ("mcp_clients", "jwks_uri")),

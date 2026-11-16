@@ -17,7 +17,7 @@ from tests.unit.modules.integrations.support import (
 )
 
 from motionile.core.ids import new_id
-from motionile.modules.integrations.client_assertions import signing_key
+from motionile.modules.integrations.client_assertions import JWKS_REFRESH_NAMESPACE, ClientKeys, signing_key
 from motionile.modules.integrations.client_metadata import PRIVATE_KEY_JWT, FetchedDocument, describe_document
 from motionile.modules.integrations.exceptions import (
     ClientDocumentError,
@@ -77,7 +77,7 @@ def claims(harness: Harness, **overrides: object) -> dict[str, object]:
     values: dict[str, object] = {
         "iss": CLIENT_ID,
         "sub": CLIENT_ID,
-        "aud": TOKEN_ENDPOINT,
+        "aud": ISSUER,
         "iat": now,
         "exp": now + 60,
         "jti": str(new_id()),
@@ -95,6 +95,14 @@ def assertion(
 
 def signed(values: dict[str, object]) -> str:
     return jwt.encode(values, PRIVATE["ES256"], algorithm="ES256", headers={"kid": "ec"})
+
+
+def lock_key(harness: Harness) -> str:
+    return ClientKeys(harness.jwks, harness.redis).key(JWKS_REFRESH_NAMESPACE, JWKS_URI)
+
+
+async def refresh_window_passed(harness: Harness) -> None:
+    await harness.redis.delete(lock_key(harness))
 
 
 def credentials(token: str, client_id: str | None = CLIENT_ID) -> ClientCredentials:
@@ -141,6 +149,7 @@ async def test_an_unknown_kid_refreshes_the_key_set_once(harness: Harness) -> No
     key_client(harness)
     await harness.server.authenticate_client(credentials(assertion(harness)))
     harness.jwks.documents[JWKS_URI] = jwks(public_jwk("ES256", "rotated"))
+    await refresh_window_passed(harness)
 
     await harness.server.authenticate_client(credentials(assertion(harness, kid="rotated")))
     with pytest.raises(InvalidClientError):
@@ -153,6 +162,10 @@ async def test_an_unknown_kid_refreshes_the_key_set_once(harness: Harness) -> No
     "overrides",
     [
         {"aud": f"{ISSUER}/v1/oauth/revoke"},
+        {"aud": TOKEN_ENDPOINT},
+        {"aud": [ISSUER]},
+        {"aud": [TOKEN_ENDPOINT, "https://other.example"]},
+        {"aud": [ISSUER, "https://other.example"]},
         {"iss": "https://evil.example/client.json"},
         {"sub": "https://evil.example/client.json"},
         {"iat": -120, "exp": -60},
@@ -222,6 +235,80 @@ async def test_a_key_set_that_cannot_be_fetched_refuses_the_client(harness: Harn
 
     with pytest.raises(InvalidClientError):
         await harness.server.authenticate_client(credentials(assertion(harness)))
+
+
+async def test_a_failing_key_set_is_fetched_once_and_then_refused_from_the_cache(harness: Harness) -> None:
+    key_client(harness)
+    del harness.jwks.documents[JWKS_URI]
+
+    for _ in range(2):
+        with pytest.raises(InvalidClientError):
+            await harness.server.authenticate_client(credentials(assertion(harness)))
+    await refresh_window_passed(harness)
+    harness.jwks.documents[JWKS_URI] = jwks(public_jwk("ES256", "ec"))
+    with pytest.raises(InvalidClientError):
+        await harness.server.authenticate_client(credentials(assertion(harness)))
+
+    assert harness.jwks.calls == [JWKS_URI]
+
+
+async def test_an_unparsable_key_set_is_cached_as_unavailable(harness: Harness) -> None:
+    key_client(harness)
+    harness.jwks.documents[JWKS_URI] = FetchedDocument(body=b"<html>", cache_control=None)
+
+    for _ in range(2):
+        with pytest.raises(InvalidClientError):
+            await harness.server.authenticate_client(credentials(assertion(harness)))
+
+    assert harness.jwks.calls == [JWKS_URI]
+
+
+async def test_a_cold_fetch_holds_the_per_uri_lock(harness: Harness) -> None:
+    key_client(harness)
+    await harness.redis.set(lock_key(harness), "1", ttl=timedelta(minutes=1))
+
+    with pytest.raises(InvalidClientError):
+        await harness.server.authenticate_client(credentials(assertion(harness)))
+
+    assert harness.jwks.calls == []
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [{"aud": TOKEN_ENDPOINT}, {"iss": "https://evil.example/client.json"}, {"iat": -600, "exp": -540}],
+)
+async def test_an_obviously_bad_assertion_is_refused_before_any_key_set_fetch(
+    harness: Harness, overrides: dict[str, object]
+) -> None:
+    key_client(harness)
+    now = int(harness.clock.now().timestamp())
+    shifted = {
+        name: now + value if name in {"iat", "exp"} and isinstance(value, int) else value
+        for name, value in overrides.items()
+    }
+
+    with pytest.raises(InvalidClientError):
+        await harness.server.authenticate_client(credentials(signed(claims(harness, **shifted))))
+
+    assert harness.jwks.calls == []
+
+
+async def test_the_issuer_identifier_is_the_accepted_audience(harness: Harness) -> None:
+    key_client(harness)
+
+    await harness.server.authenticate_client(credentials(signed(claims(harness, aud=ISSUER))))
+
+
+@pytest.mark.parametrize(("typ", "accepted"), [("client-authentication+jwt", True), ("JWT", True), ("at+jwt", False)])
+async def test_only_client_authentication_types_are_accepted(harness: Harness, typ: str, accepted: bool) -> None:
+    key_client(harness)
+    token = jwt.encode(claims(harness), PRIVATE["ES256"], algorithm="ES256", headers={"kid": "ec", "typ": typ})
+
+    if accepted:
+        await harness.server.authenticate_client(credentials(token))
+    else:
+        with pytest.raises(InvalidClientError):
+            await harness.server.authenticate_client(credentials(token))
 
 
 async def test_published_private_keys_are_ignored(harness: Harness) -> None:

@@ -25,7 +25,7 @@ import {
 import Image from "next/image";
 import type { ReactNode } from "react";
 
-const footballMatch = { src: "/images/hero/football-match.webp", width: 1600, height: 900 };
+const footballMatch = { src: "/images/hero/football-match.webp", width: 1013, height: 801 };
 
 const mediaCrops = [
   "object-[20%_50%]",
@@ -90,7 +90,7 @@ const captionBlocks = [
 const agentSteps = [
   "Wrote a 5-scene storyboard",
   "Recorded the commentary",
-  "Drew the offside line on the freeze frame",
+  "Circled the plant foot on the freeze frame",
 ] as const;
 
 const userBubbleClassName =
@@ -113,7 +113,7 @@ function ChatPanel() {
       </div>
       <div className="flex flex-1 flex-col gap-3 p-3.5 text-[0.8125rem] leading-snug">
         <p className={`${userBubbleClassName} [--step-delay:0.4s]`}>
-          Explain the offside rule in 30 seconds using this match.
+          Explain how to strike a ball with power in 30 seconds using this clip.
         </p>
         <ul className={`${replyClassName} [--step-delay:1.2s]`}>
           {agentSteps.map((step) => (
@@ -124,7 +124,7 @@ function ChatPanel() {
           ))}
         </ul>
         <p className={`${userBubbleClassName} [--step-delay:2.2s]`}>
-          Slow down the run and add captions.
+          Slow down the kick and add captions.
         </p>
         <ul className={`${replyClassName} [--step-delay:3s]`}>
           <li className="flex items-start gap-2">
@@ -165,19 +165,19 @@ function Preview() {
           alt=""
           preload
           sizes="(min-width: 80rem) 46rem, (min-width: 64rem) 60vw, 95vw"
-          className="preview-drift size-full object-cover"
+          className="preview-drift size-full origin-[16%_82%] object-cover object-[50%_100%]"
         />
-        <span className="offside-line absolute inset-y-[8%] left-[58%] w-[3px] -skew-x-12 rounded-full bg-tint-lime shadow-[0_0_1.25rem] shadow-tint-lime" />
-        <span className="offside-label absolute top-[9%] left-[59.5%] rounded-md bg-tint-lime px-2 py-1 text-[0.625rem] font-semibold text-ink sm:text-xs">
-          Last defender
+        <span className="focus-ring absolute top-[82%] left-[16%] aspect-square w-[18%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-tint-lime shadow-[0_0_1.5rem] shadow-tint-lime/60" />
+        <span className="focus-label absolute top-[56%] left-[4%] rounded-md bg-tint-lime px-2 py-1 text-[0.625rem] font-semibold text-ink sm:text-xs">
+          Plant foot beside the ball
         </span>
         <p className="absolute top-[5%] left-[4%] flex items-center gap-1.5 rounded-full bg-ink/70 px-2.5 py-1 font-mono text-[0.625rem] backdrop-blur-sm">
           <span className="size-1.5 rounded-full bg-clip-pink" />
           Scene 3 of 5
         </p>
-        <p className="absolute inset-x-[8%] bottom-[7%] text-center">
+        <p className="absolute right-[4%] bottom-[7%] left-[38%] text-right">
           <span className="rounded-md bg-ink/80 px-2.5 py-1 text-[0.6875rem] backdrop-blur-sm sm:text-sm">
-            Level with the last defender is <span className="text-tint-lime">onside</span>
+            Strike <span className="text-tint-lime">through the centre</span>
           </span>
         </p>
       </div>
@@ -331,7 +331,7 @@ function Timeline() {
         </Track>
         <Track icon={<ShapesIcon className="size-3" />} label="Graphics" height="h-8">
           <span className="absolute inset-y-1 left-[36%] flex w-[22%] items-center rounded-md bg-clip-violet/80 px-2 text-[0.5625rem] font-medium whitespace-nowrap text-ink">
-            <span className="truncate">Offside line</span>
+            <span className="truncate">Plant foot ring</span>
           </span>
           <span className="absolute inset-y-1 left-[62%] flex w-[16%] items-center rounded-md bg-clip-teal/80 px-2 text-[0.5625rem] font-medium whitespace-nowrap text-ink">
             <span className="truncate">Arrow</span>
@@ -389,7 +389,9 @@ export function EditorMock() {
                 <span className="size-2.5 rounded-full bg-foreground/20" />
                 <span className="size-2.5 rounded-full bg-foreground/20" />
               </span>
-              <p className="truncate text-xs text-subtle-foreground">The offside rule, explained</p>
+              <p className="truncate text-xs text-subtle-foreground">
+                How to strike a ball with power
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <span className="hidden items-center gap-1.5 text-[0.6875rem] text-muted-foreground md:flex">

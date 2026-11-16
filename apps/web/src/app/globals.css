@@ -379,31 +379,31 @@ html:has(.theme-paper) body {
 
 @keyframes mo-preview-drift {
   from {
-    transform: scale(1.02) translateX(0);
+    transform: scale(1.02);
   }
   to {
-    transform: scale(1.1) translateX(-2%);
+    transform: scale(1.1);
   }
 }
 
-@keyframes mo-offside {
+@keyframes mo-focus-ring {
   0%,
   18% {
-    transform: skewX(-12deg) scaleY(0);
+    transform: scale(1.6);
     opacity: 0;
   }
   30%,
   86% {
-    transform: skewX(-12deg) scaleY(1);
+    transform: scale(1) rotate(40deg);
     opacity: 1;
   }
   100% {
-    transform: skewX(-12deg) scaleY(1);
+    transform: scale(1) rotate(60deg);
     opacity: 0;
   }
 }
 
-@keyframes mo-offside-label {
+@keyframes mo-focus-label {
   0%,
   28% {
     opacity: 0;
@@ -534,13 +534,12 @@ html:has(.theme-paper) body {
       animation: mo-preview-drift 14s ease-in-out infinite alternate;
     }
 
-    .offside-line {
-      transform-origin: 50% 100%;
-      animation: mo-offside 7s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    .focus-ring {
+      animation: mo-focus-ring 7s cubic-bezier(0.22, 1, 0.36, 1) infinite;
     }
 
-    .offside-label {
-      animation: mo-offside-label 7s ease-out infinite;
+    .focus-label {
+      animation: mo-focus-label 7s ease-out infinite;
     }
 
     .chat-step {

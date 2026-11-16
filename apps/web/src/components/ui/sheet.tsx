@@ -52,6 +52,7 @@ const sheetSideClasses: Record<SheetSide, string> = {
 type SheetContentProps = ComponentProps<typeof SheetPrimitive.Content> & {
   side?: SheetSide;
   showCloseButton?: boolean;
+  overlayClassName?: string;
 };
 
 export function SheetContent({
@@ -59,11 +60,12 @@ export function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  overlayClassName,
   ...props
 }: SheetContentProps) {
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay className={overlayClassName} />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(

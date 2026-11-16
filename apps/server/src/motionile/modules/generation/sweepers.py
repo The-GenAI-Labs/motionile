@@ -8,12 +8,14 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.clock import Clock
+from motionile.core.tasks.stalled import Resumption
 from motionile.engine.ai.job_options import JobStatus
-from motionile.modules.generation.domain import is_terminal
+from motionile.modules.generation.domain import can_resume
+from motionile.modules.generation.models import Job
 from motionile.modules.generation.runtime_settings import RuntimeSettings
 from motionile.modules.generation.service import GenerationService
 from motionile.modules.generation.sweeper_repository import SqlSweepRepository, SweepStore, SweptJob
-from motionile.modules.media import RenderNotFoundError
+from motionile.modules.media import RenderNotFoundError, RenderStatus
 
 type Transaction = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 type SweepStoreFactory = Callable[[AsyncSession], SweepStore]
@@ -30,8 +32,19 @@ APPROVAL_EXPIRED: Final = "approval_expired"
 logger = structlog.get_logger(__name__)
 
 
+class RenderState(Protocol):
+    @property
+    def status(self) -> RenderStatus: ...
+
+
 class RenderCanceller(Protocol):
     async def cancel_render(self, session: AsyncSession, user_id: UUID, render_id: UUID) -> object: ...
+
+    async def get_render(self, session: AsyncSession, user_id: UUID, render_id: UUID) -> RenderState: ...
+
+
+class JobCompleter(Protocol):
+    async def complete(self, job_id: UUID) -> None: ...
 
 
 class Sweeper:
@@ -42,6 +55,7 @@ class Sweeper:
         settings: RuntimeSettings,
         clock: Clock,
         renders: RenderCanceller,
+        completer: JobCompleter,
         store_factory: SweepStoreFactory = SqlSweepRepository,
     ) -> None:
         self._transaction = transaction
@@ -49,6 +63,7 @@ class Sweeper:
         self._settings = settings
         self._clock = clock
         self._renders = renders
+        self._completer = completer
         self._store_factory = store_factory
 
     async def fail_stalled_jobs(self) -> int:
@@ -77,17 +92,39 @@ class Sweeper:
         before = self._clock.now() - CANCEL_GRACE
         return await self._sweep(lambda store, after: store.cancelling(before, after, PAGE_SIZE), self._finalize)
 
-    async def renew_lease(self, job_id: UUID) -> bool:
+    async def recover_stalled(self, job_id: UUID, *, exhausted: bool) -> Resumption:
+        complete = False
         async with self._transaction() as session:
-            return await self._store_factory(session).renew_lease(job_id)
+            store = self._store_factory(session)
+            if not await store.idle(job_id):
+                return Resumption.SKIP
+            current = await store.locked(job_id)
+            if current is None or not can_resume(JobStatus(current.status)):
+                return Resumption.ABANDON
+            swept = SweptJob(current.id, current.user_id, current.render_id)
+            if current.cancel_requested_at is not None:
+                await self._cancel_render(session, swept)
+                await self._service.finish_cancellation(session, job_id)
+                return Resumption.ABANDON
+            if not exhausted:
+                await store.renew_lease(job_id)
+                return Resumption.RESUME
+            complete = await self._render_completed(session, current)
+            if not complete:
+                await self._cancel_render(session, swept)
+                await self._service.fail_job(session, job_id, STALLED_CODE, STALLED_MESSAGE)
+        if complete:
+            await self._completer.complete(job_id)
+        return Resumption.ABANDON
 
-    async def fail_unrecoverable(self, job_id: UUID) -> bool:
-        async with self._transaction() as session:
-            current = await self._store_factory(session).locked(job_id)
-            if current is None or is_terminal(JobStatus(current.status)):
-                return False
-            await self._cancel_render(session, SweptJob(current.id, current.user_id, current.render_id))
-            return await self._service.fail_job(session, job_id, STALLED_CODE, STALLED_MESSAGE)
+    async def _render_completed(self, session: AsyncSession, job: Job) -> bool:
+        if job.render_id is None or JobStatus(job.status) is not JobStatus.RENDERING:
+            return False
+        try:
+            render = await self._renders.get_render(session, job.user_id, job.render_id)
+        except RenderNotFoundError:
+            return False
+        return render.status is RenderStatus.COMPLETED
 
     async def _sweep(self, select: Selector, handle: Handler) -> int:
         handled = 0

@@ -113,7 +113,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Store money as `bigint` paise and credits as `bigint`.
 - Use `jsonb` only for payloads and metadata, never for queried fields.
 - Rely on the SQLAlchemy naming convention in `motionile.core.db`. Index every foreign key and choose `ON DELETE` explicitly.
-- Runtime processes connect as the DML-only login role of `DATABASE_URL` and `DATABASE_DIRECT_URL`; only the `migrate` service (`APP_ROLE=migrator`) reads `DATABASE_MIGRATION_URL`, from `.env.migrate`. Never grant privileges or create roles in a migration and never run DDL at runtime: `motionile.scripts.database_roles apply` grants the `motionile_runtime` group after every migration, with default privileges for new tables (ADR 0090).
+- Runtime processes connect as the DML-only login role of `DATABASE_URL` and `DATABASE_DIRECT_URL`; only the `migrate` service (`APP_ROLE=migrator`) reads `DATABASE_MIGRATION_URL`, from the `.env.migrate` that `deploy.sh` writes from its stdin for one deployment; the parameter lives under `/motionile-deploy/<env>/`, which only the GitHub deploy role reads, never under `/motionile/<env>/`. Never grant privileges or create roles in a migration and never run DDL at runtime: `motionile.scripts.database_roles apply` grants the `motionile_runtime` group after every migration, with default privileges for new tables and only `SELECT, INSERT` on append-only tables, and refuses a runtime login with any other role membership (ADR 0090). Delete append-only rows only through the owner `SECURITY DEFINER` purge functions of migration `0016`; never rely on `motionile.allow_purge` from the runtime role.
 - Ship at most one migration per pull request. Make it reversible and expand/contract only. Wrap explicit constraint names in `op.f()` so the naming convention does not prefix them twice.
 - Details live in [`docs/db/conventions.md`](docs/db/conventions.md).
 
@@ -128,7 +128,7 @@ Operational rules for any coding agent working in this repository. `docs/context
 - Hash refresh tokens, OTPs, MCP authorization codes and refresh tokens, API keys, client secrets and confirmation tokens. Encrypt third-party credentials with AES-GCM.
 - Keep passwords exactly as typed: never trim or normalize a password field.
 - Name every cookie with the `__Secure-` prefix (ADR 0091). Read the CSRF cookie only through `csrf_cookie_of`, and the web cookies only through `lib/auth/cookie-names.ts` and `lib/auth/cookies.ts`, which fall back to `mo_csrf` and `mo_auth` until that fallback is removed.
-- Sign out every user only with `python -m motionile.scripts.sign_out_everyone --confirm-sign-out-everyone --reason ...`, which writes the deny keys before its commit and one system audit row.
+- Sign out every user only with `python -m motionile.scripts.sign_out_everyone --confirm-sign-out-everyone --reason ... --operator ...` in `worker-default`, which writes a started audit row, the deny keys before each commit and a final system audit row.
 - Authorize in the service layer and always include the owner in resource lookups.
 - Never trust client-supplied prices, amounts, roles or user IDs.
 - Never read `.env` files other than `.env.example`.

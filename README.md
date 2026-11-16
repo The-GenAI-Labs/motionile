@@ -80,7 +80,7 @@ pnpm --filter @motionile/tests run load
 | `PROVIDERS_MODE`               | server  | `fake` for local and CI, `live` in staging and production                                         |
 | `DATABASE_URL`                 | server  | PostgreSQL connection URL (`postgresql://`)                                                       |
 | `DATABASE_DIRECT_URL`          | server  | Optional direct connection for workers when `DATABASE_URL` goes through a pooler                  |
-| `DATABASE_MIGRATION_URL`       | server  | Owner connection for migrations only; deployed runtime processes refuse it (ADR 0090)             |
+| `DATABASE_MIGRATION_URL`       | server  | Owner connection for migrations only; deployed, only `deploy.sh` hands it to `migrate` (ADR 0090) |
 | `REDIS_URL`                    | server  | Redis connection URL                                                                              |
 | `LOG_LEVEL`                    | server  | `DEBUG`, `INFO`, `WARNING` or `ERROR`                                                             |
 | `CORS_ALLOWED_ORIGINS`         | server  | Comma-separated origins allowed by CORS and the Origin guard                                      |

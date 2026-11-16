@@ -63,25 +63,25 @@ OTP pepper rotation invalidates outstanding codes. CSRF secret rotation invalida
 Use it when every session must end at once: a leaked `AUTH_JWT_KEYS` or CSRF secret, a stolen database or Redis copy, or a compromised web deployment (ASVS V7.4.5). One user is signed out from the admin panel instead (`POST /v1/admin/users/{userId}/sign-out`).
 
 1. If the signing key leaked, rotate it first ([Key rotation](#key-rotation) and [secrets-rotation.md](secrets-rotation.md#3-jwt-signing-key-phase-4)): access tokens signed with the old key stop verifying, and the script below ends the refresh tokens.
-2. Count what would be revoked (writes nothing):
+2. Count what would be revoked (writes nothing). The script runs in `worker-default`, which has the runtime database role and Redis but never the owner URL (`migrate` only gets that during a deployment):
 
    ```bash
-   /srv/motionile/bundle/scripts/compose.sh run --rm --no-deps migrate python -m motionile.scripts.sign_out_everyone
+   /srv/motionile/bundle/scripts/compose.sh run --rm --no-deps worker-default python -m motionile.scripts.sign_out_everyone
    ```
 
    Expected result: `sign-out-everyone: dry run: <F> session families of <U> users would be revoked; ...`.
 
-3. Revoke, with the incident issue in the reason (at most 200 characters, no secrets):
+3. Revoke, with the incident issue in the reason (at most 200 characters, no secrets) and your handle as the operator (1 to 100 letters, digits or `. _ @ + -`, for example your work email):
 
    ```bash
-   /srv/motionile/bundle/scripts/compose.sh run --rm --no-deps migrate python -m motionile.scripts.sign_out_everyone \
-     --confirm-sign-out-everyone --reason 'incident #<ISSUE>: <short cause>'
+   /srv/motionile/bundle/scripts/compose.sh run --rm --no-deps worker-default python -m motionile.scripts.sign_out_everyone \
+     --confirm-sign-out-everyone --reason 'incident #<ISSUE>: <short cause>' --operator '<YOUR_HANDLE>'
    ```
 
-   In batches of 500 families it writes the Redis deny key of each family (`auth.revoked`, 905 seconds) and removes its re-authentication proof before the transaction that marks the sessions revoked (`revoke_reason` `admin`) commits, so a family's access token stops working at once. Only families that started before the run are revoked; users who sign in again afterwards keep their new session. It then writes one `audit_log` row `auth.sessions.signed_out_everyone` with actor `system` and the counts and reason, and prints `sign-out-everyone: revoked <F> session families of <U> users; ...`.
+   In batches of 500 families it writes the Redis deny key of each family (`auth.revoked`, 905 seconds) and removes its re-authentication proof before the transaction that marks the sessions revoked (`revoke_reason` `admin`) commits, so a family's access token stops working at once. Only families that started before the run are revoked; users who sign in again afterwards keep their new session. Before the first batch it writes the `audit_log` row `auth.sessions.sign_out_everyone_started` (actor `system`, reason, operator, whether integrations are revoked), so a run that dies halfway is still on record; at the end it writes `auth.sessions.signed_out_everyone` with the counts, reason and operator, and prints `sign-out-everyone: revoked <F> session families of <U> users; ...`.
 
 4. MCP connections: by default the script publishes `sessions.revoked_everywhere` for every user it signed out, so `worker-default` revokes their MCP grants (with refresh tokens) and API keys through the same task as "Sign out everywhere" (`integrations.revoke_after_sessions_revoked`, revoke reason `user`). Watch `compose.sh logs --follow worker-default` until the `events.dispatch` tasks finish. Pass `--keep-integrations` when only web sessions are affected (for example a CSRF secret leak), so scripts and assistants keep working. A user who holds MCP grants or API keys but had no live web session is not reached: after a signing key leak, rotating `AUTH_JWT_KEYS` already invalidates every MCP access token, and an admin blocks a suspicious client in **Admin → Integrations**, which revokes every grant of that client.
-5. Verify: the dry run of step 2 reports `0 session families`, `GET /v1/auth/me` with an old cookie answers `401`, and **Admin → Audit logs** shows the row. Users sign in again; nothing else is lost. Running the script twice is harmless: the second run revokes nothing and writes a second audit row.
+5. Verify: the dry run of step 2 reports `0 session families`, `GET /v1/auth/me` with an old cookie answers `401`, and **Admin → Audit logs** shows both rows. Users sign in again; nothing else is lost. Running the script twice is harmless: the second run revokes nothing and writes two more audit rows. A `started` row without its `signed_out_everyone` row means the run stopped: run step 3 again.
 
 ## Multi-factor authentication resets
 

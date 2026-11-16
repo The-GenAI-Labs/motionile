@@ -175,8 +175,17 @@ jobs:
       - name: Upload the deploy bundle
         run: rsync --archive --compress --delete --chmod=Du=rwx,Dg=rx,Do=,Fu=rw,Fg=r,Fo= --executability deploy/ motionile-target:/srv/motionile/bundle/
 
-      - name: Run deploy.sh
-        run: printf '%s %s\n' "$IMAGE_TAG" "$RELEASE_VERSION" | ssh motionile-target 'read -r tag release && /srv/motionile/bundle/scripts/deploy.sh "$tag" "$release"'
+      - name: Run deploy.sh with the owner database URL on stdin
+        run: |
+          migration_url=$(aws ssm get-parameter \
+            --name "/motionile-deploy/$TARGET_ENVIRONMENT/DATABASE_MIGRATION_URL" \
+            --with-decryption \
+            --query Parameter.Value \
+            --output text)
+          [[ -n "$migration_url" && "$migration_url" != "None" ]] || { echo "::error::/motionile-deploy/$TARGET_ENVIRONMENT/DATABASE_MIGRATION_URL is not set"; exit 1; }
+          echo "::add-mask::$migration_url"
+          printf '%s %s\n%s\n' "$IMAGE_TAG" "$RELEASE_VERSION" "$migration_url" \
+            | ssh motionile-target 'read -r tag release && /srv/motionile/bundle/scripts/deploy.sh "$tag" "$release"'
 
       - name: Roll out worker-render on ECS
         if: vars.RENDER_ECS_SERVICE != ''

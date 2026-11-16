@@ -229,5 +229,5 @@ def test_password_schema_stays_a_write_only_password_string() -> None:
 def test_the_csrf_cookie_is_read_under_its_new_name_first_and_the_old_name_second() -> None:
     assert csrf_cookie_of({"__Secure-mo_csrf": "new", "mo_csrf": "old"}) == "new"
     assert csrf_cookie_of({"mo_csrf": "old"}) == "old"
-    assert csrf_cookie_of({"__Secure-mo_csrf": "", "mo_csrf": "old"}) == "old"
+    assert csrf_cookie_of({"__Secure-mo_csrf": "", "mo_csrf": "old"}) == ""
     assert csrf_cookie_of({}) is None

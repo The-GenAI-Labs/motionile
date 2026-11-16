@@ -32,8 +32,9 @@ JOB_TRANSITIONS: Mapping[JobStatus, frozenset[JobStatus]] = {
 
 INITIAL_JOB_STATUS = JobStatus.QUEUED
 
+PAUSED_JOB_STATUSES: frozenset[JobStatus] = frozenset({JobStatus.HELD, JobStatus.AWAITING_APPROVAL})
 RESUMABLE_JOB_STATUSES: frozenset[JobStatus] = frozenset(
-    status for status, targets in JOB_TRANSITIONS.items() if targets
+    status for status, targets in JOB_TRANSITIONS.items() if targets and status not in PAUSED_JOB_STATUSES
 )
 
 

@@ -13,12 +13,12 @@ from motionile.core.ids import new_id
 from motionile.core.tasks.stalled import Resumption
 from motionile.engine.ai.job_options import JobStatus
 from motionile.modules.audit import ActorType
-from motionile.modules.generation.domain import RESUMABLE_JOB_STATUSES, is_terminal
+from motionile.modules.generation.domain import PAUSED_JOB_STATUSES, RESUMABLE_JOB_STATUSES, is_terminal
 from motionile.modules.generation.models import Job
 from motionile.modules.generation.stall_recovery import StalledGenerationJobs
 from motionile.modules.generation.sweeper_repository import SweepStore, SweptJob
 from motionile.modules.generation.sweepers import APPROVAL_EXPIRED, STALLED_CODE, Sweeper
-from motionile.modules.media import RenderNotFoundError
+from motionile.modules.media import RenderNotFoundError, RenderStatus
 
 
 class FakeSweepStore:
@@ -85,11 +85,20 @@ class FakeSweepStore:
         job.updated_at = datetime.now(UTC)
         return True
 
+    async def idle(self, job_id: UUID) -> bool:
+        return job_id not in self._world.busy_jobs
+
+
+class RenderRow:
+    def __init__(self, status: RenderStatus) -> None:
+        self.status = status
+
 
 class RecordingRenders:
     def __init__(self) -> None:
         self.cancelled: list[tuple[UUID, UUID]] = []
         self.failures: dict[UUID, Exception] = {}
+        self.statuses: dict[UUID, RenderStatus] = {}
 
     async def cancel_render(self, session: AsyncSession, user_id: UUID, render_id: UUID) -> object:
         del session
@@ -98,11 +107,27 @@ class RecordingRenders:
         self.cancelled.append((user_id, render_id))
         return None
 
+    async def get_render(self, session: AsyncSession, user_id: UUID, render_id: UUID) -> RenderRow:
+        del session, user_id
+        status = self.statuses.get(render_id)
+        if status is None:
+            raise RenderNotFoundError
+        return RenderRow(status)
+
+
+class RecordingCompleter:
+    def __init__(self) -> None:
+        self.completed: list[UUID] = []
+
+    async def complete(self, job_id: UUID) -> None:
+        self.completed.append(job_id)
+
 
 class Fixture:
     def __init__(self, harness: Harness) -> None:
         self.harness = harness
         self.renders = RecordingRenders()
+        self.completer = RecordingCompleter()
         harness.reader.values["jobs.max_active_per_user"] = 100
 
         @asynccontextmanager
@@ -115,7 +140,9 @@ class Fixture:
 
         self.store_type: type[FakeSweepStore] = FakeSweepStore
 
-        self.sweeper = Sweeper(transaction, harness.service, harness.runtime, harness.clock, self.renders, store)
+        self.sweeper = Sweeper(
+            transaction, harness.service, harness.runtime, harness.clock, self.renders, self.completer, store
+        )
 
     async def job(self, status: str, *, render: bool = False, **values: object) -> Job:
         await self.harness.fund(500)
@@ -385,6 +412,10 @@ def stalled_jobs(fixture: Fixture) -> StalledGenerationJobs:
     return StalledGenerationJobs(open_sweeper)
 
 
+async def recover(fixture: Fixture, job: Job, *, exhausted: bool = False) -> Resumption:
+    return await stalled_jobs(fixture).recover({"job_id": str(job.id)}, exhausted)
+
+
 async def test_a_job_killed_mid_stage_keeps_its_reservation_and_is_resumed_with_a_renewed_lease(
     fixture: Fixture,
 ) -> None:
@@ -392,7 +423,7 @@ async def test_a_job_killed_mid_stage_keeps_its_reservation_and_is_resumed_with_
     fixture.age(killed, timedelta(minutes=10))
     aged = killed.updated_at
 
-    assert await stalled_jobs(fixture).claim({"job_id": str(killed.id)}) is Resumption.RESUME
+    assert await recover(fixture, killed) is Resumption.RESUME
 
     assert killed.status == "generating"
     assert killed.updated_at > aged
@@ -401,48 +432,113 @@ async def test_a_job_killed_mid_stage_keeps_its_reservation_and_is_resumed_with_
     assert fixture.renders.cancelled == []
 
 
+async def test_a_job_whose_task_still_holds_its_lock_is_skipped_however_old_its_heartbeat(fixture: Fixture) -> None:
+    alive = await fixture.job("rendering", render=True)
+    fixture.age(alive, timedelta(minutes=20))
+    aged = alive.updated_at
+    fixture.harness.world.busy_jobs.add(alive.id)
+
+    assert await recover(fixture, alive) is Resumption.SKIP
+    assert await recover(fixture, alive, exhausted=True) is Resumption.SKIP
+
+    assert (alive.status, alive.updated_at, alive.error_code) == ("rendering", aged, None)
+    assert fixture.renders.cancelled == []
+    assert fixture.harness.wallet()[1] > 0
+
+
+@pytest.mark.parametrize("status", sorted(status.value for status in PAUSED_JOB_STATUSES))
+@pytest.mark.parametrize("exhausted", [False, True])
+async def test_a_paused_job_is_closed_in_the_queue_without_touching_the_job(
+    fixture: Fixture, status: str, exhausted: bool
+) -> None:
+    paused = await fixture.job(status)
+    fixture.age(paused, timedelta(hours=3))
+    aged = paused.updated_at
+
+    assert await recover(fixture, paused, exhausted=exhausted) is Resumption.ABANDON
+
+    assert (paused.status, paused.updated_at, paused.error_code) == (status, aged, None)
+    assert fixture.harness.wallet()[1] > 0
+    assert "job.failed" not in [event.type for event in fixture.harness.world.events]
+
+
 @pytest.mark.parametrize("status", ["completed", "failed", "cancelled"])
 async def test_a_stalled_task_of_a_finished_job_is_abandoned(fixture: Fixture, status: str) -> None:
     finished = await fixture.job(status)
 
-    assert await stalled_jobs(fixture).claim({"job_id": str(finished.id)}) is Resumption.ABANDON
+    assert await recover(fixture, finished) is Resumption.ABANDON
     assert finished.status == status
 
 
-async def test_a_stalled_task_of_a_job_being_cancelled_is_left_to_the_cancellation_sweeper(fixture: Fixture) -> None:
-    cancelling = await fixture.job("voicing", cancel_requested_at=fixture.harness.clock.now())
+@pytest.mark.parametrize("exhausted", [False, True])
+async def test_a_stalled_task_of_a_job_being_cancelled_finishes_the_cancellation(
+    fixture: Fixture, exhausted: bool
+) -> None:
+    cancelling = await fixture.job("rendering", render=True, cancel_requested_at=fixture.harness.clock.now())
 
-    assert await stalled_jobs(fixture).claim({"job_id": str(cancelling.id)}) is Resumption.ABANDON
+    assert await recover(fixture, cancelling, exhausted=exhausted) is Resumption.ABANDON
+
+    assert (cancelling.status, cancelling.error_code) == ("cancelled", None)
+    assert fixture.harness.wallet() == (500, 0)
+    assert fixture.renders.cancelled == [(cancelling.user_id, cancelling.render_id)]
 
 
 @pytest.mark.parametrize("arguments", [{}, {"job_id": 7}, {"job_id": "not-a-uuid"}, {"job_id": str(new_id())}])
 async def test_a_stalled_task_without_a_known_job_is_abandoned(
     fixture: Fixture, arguments: dict[str, JSONValue]
 ) -> None:
-    assert await stalled_jobs(fixture).claim(arguments) is Resumption.ABANDON
+    assert await stalled_jobs(fixture).recover(arguments, False) is Resumption.ABANDON
 
 
-async def test_giving_up_fails_the_job_once_releases_its_credits_and_stops_its_render(fixture: Fixture) -> None:
+async def test_the_last_attempt_fails_the_job_once_releases_its_credits_and_stops_its_render(fixture: Fixture) -> None:
     killed = await fixture.job("rendering", render=True)
-    recovery = stalled_jobs(fixture)
+    fixture.renders.statuses[killed.render_id or new_id()] = RenderStatus.CAPTURING
 
-    await recovery.give_up({"job_id": str(killed.id)})
-    await recovery.give_up({"job_id": str(killed.id)})
+    assert await recover(fixture, killed, exhausted=True) is Resumption.ABANDON
+    assert await recover(fixture, killed, exhausted=True) is Resumption.ABANDON
 
     assert (killed.status, killed.error_code) == ("failed", STALLED_CODE)
     assert fixture.harness.wallet() == (500, 0)
     assert fixture.renders.cancelled == [(killed.user_id, killed.render_id)]
     assert [event.type for event in fixture.harness.world.events].count("job.failed") == 1
+    assert fixture.completer.completed == []
 
 
-async def test_giving_up_on_a_finished_job_changes_nothing(fixture: Fixture) -> None:
+async def test_the_last_attempt_of_a_job_whose_render_finished_completes_it_instead_of_failing(
+    fixture: Fixture,
+) -> None:
+    rendered = await fixture.job("rendering", render=True)
+    fixture.renders.statuses[rendered.render_id or new_id()] = RenderStatus.COMPLETED
+
+    assert await recover(fixture, rendered, exhausted=True) is Resumption.ABANDON
+
+    assert fixture.completer.completed == [rendered.id]
+    assert (rendered.status, rendered.error_code) == ("rendering", None)
+    assert fixture.renders.cancelled == []
+    assert fixture.harness.wallet()[1] > 0
+
+
+async def test_a_completed_render_only_completes_a_job_that_is_still_rendering(fixture: Fixture) -> None:
+    voicing = await fixture.job("voicing", render=True)
+    fixture.renders.statuses[voicing.render_id or new_id()] = RenderStatus.COMPLETED
+
+    assert await recover(fixture, voicing, exhausted=True) is Resumption.ABANDON
+
+    assert fixture.completer.completed == []
+    assert (voicing.status, voicing.error_code) == ("failed", STALLED_CODE)
+
+
+async def test_the_last_attempt_on_a_finished_job_changes_nothing(fixture: Fixture) -> None:
     done = await fixture.job("completed", completed_at=fixture.harness.clock.now())
 
-    await stalled_jobs(fixture).give_up({"job_id": str(done.id)})
+    assert await recover(fixture, done, exhausted=True) is Resumption.ABANDON
 
     assert done.status == "completed"
     assert fixture.renders.cancelled == []
 
 
-def test_every_status_with_a_way_forward_is_resumable() -> None:
-    assert {status for status in JobStatus if not is_terminal(status)} == RESUMABLE_JOB_STATUSES
+def test_every_status_with_a_way_forward_except_a_pause_is_resumable() -> None:
+    assert {
+        status for status in JobStatus if not is_terminal(status) and status not in PAUSED_JOB_STATUSES
+    } == RESUMABLE_JOB_STATUSES
+    assert PAUSED_JOB_STATUSES.isdisjoint(RESUMABLE_JOB_STATUSES)

@@ -17,7 +17,7 @@ Compensating controls:
 - All outbound HTTP from application code goes through `SafeHttpClient`, which resolves every host and blocks link-local addresses, including `169.254.169.254`, `fd00:ec2::254` and every IPv4-mapped, NAT64, 6to4 and Teredo encoding of them, and revalidates every redirect. A server-side request forgery bug cannot reach the metadata service through it.
 - IMDSv2 tokens require a PUT with a custom header, which ordinary SSRF through GET requests and most proxies cannot issue.
 - The render sandbox runs with networking disabled, so generated HTML and scripts cannot reach the metadata service.
-- The instance role is least privilege: pull from the environment's ECR repositories, read `/motionile/<env>/*`, read and write the environment's two buckets, send email from the environment's SES identity, write to the environment's log group and the agent's metrics. It cannot modify infrastructure.
+- The instance role is least privilege: pull from the environment's ECR repositories, read `/motionile/<env>/*` (never `/motionile-deploy/<env>/*`, which holds the owner database URL and only the GitHub deploy role reads, [ADR 0090](0090-migration-owner-and-dml-only-runtime-role.md)), read and write the environment's two buckets, send email from the environment's SES identity, write to the environment's log group and the agent's metrics. It cannot modify infrastructure.
 
 ## Consequences
 

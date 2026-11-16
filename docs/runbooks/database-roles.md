@@ -2,35 +2,85 @@
 
 Motionile connects to Postgres with two roles ([ADR 0090](../adr/0090-migration-owner-and-dml-only-runtime-role.md)):
 
-| Role                | Kind                  | Used by                                                                                                     | Parameter                             |
-| ------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `motionile`         | Owner of the database | The `migrate` service only: Alembic and `python -m motionile.scripts.database_roles`                        | `DATABASE_MIGRATION_URL`              |
-| `motionile_app`     | Login, DML only       | `api`, `mcp`, `worker-default`, `worker-generation`, `worker-render`, the ECS render task, the seed scripts | `DATABASE_URL`, `DATABASE_DIRECT_URL` |
-| `motionile_runtime` | Group (`NOLOGIN`)     | Holds the grants; `motionile_app` is a member                                                               | none                                  |
+| Role                | Kind                  | Used by                                                                                                     | Parameter                                                      |
+| ------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `motionile`         | Owner of the database | The `migrate` service only: Alembic and `python -m motionile.scripts.database_roles`                        | `/motionile-deploy/<ENV>/DATABASE_MIGRATION_URL` (deploy role) |
+| `motionile_app`     | Login, DML only       | `api`, `mcp`, `worker-default`, `worker-generation`, `worker-render`, the ECS render task, the seed scripts | `/motionile/<ENV>/DATABASE_URL`, `DATABASE_DIRECT_URL`         |
+| `motionile_runtime` | Group (`NOLOGIN`)     | Holds the grants; `motionile_app` is a member                                                               | none                                                           |
 
-`deploy.sh` runs `database_roles apply` after every migration, so new tables are granted (also through the default privileges) and every deployment re-checks that `motionile_app` owns nothing and can change no schema. Local development and CI use one role: without `DATABASE_MIGRATION_URL` migrations use the direct runtime URL.
+The RDS master user (`motionile_admin`, password in Secrets Manager, rotated by RDS) and the Neon console role are never used by the application or by migrations: they only create `motionile`.
+
+`deploy.sh` runs `database_roles apply` after every migration, so new tables are granted (also through the default privileges), the append-only tables keep only `SELECT, INSERT`, and every deployment re-checks that `motionile_app` owns nothing, can change no schema and belongs to no other role. Local development and CI use one role: without `DATABASE_MIGRATION_URL` migrations use the direct runtime URL.
+
+The owner URL is a deploy-only parameter: only the GitHub OIDC deploy role can read `/motionile-deploy/<ENV>/`, the instance role cannot. The deploy workflow fetches it and pipes it into `deploy.sh`, which writes `/srv/motionile/.env.migrate` for the migrate runs and deletes it when the deployment ends.
 
 ## 1. First setup (before the first deployment of Phase 19)
 
-`render-env.sh` refuses to deploy until `DATABASE_MIGRATION_URL` exists, and the `migrate` service refuses to start when it connects as the same user as `DATABASE_URL`. Do these steps for staging, then for production, before merging the release that contains Phase 19 into the branch of that environment.
+`deploy.sh` refuses to run without the owner URL on its standard input, `render-env.sh` refuses to run while `/motionile/<ENV>/DATABASE_MIGRATION_URL` exists, and the `migrate` service refuses to start when it connects as the same user as `DATABASE_URL`. Do these steps for staging, then for production, before merging the release that contains Phase 19 into the branch of that environment.
 
-1. Generate a password for the runtime login (letters and digits only, so the URL needs no escaping) and store it in the password manager as `motionile-<ENV> Neon motionile_app role`:
+### 1.1 RDS (production and staging, `enable_rds = true`)
+
+1. Generate two passwords (letters and digits only, so the URLs need no escaping) and store them in the password manager as `motionile-<ENV> RDS motionile owner` and `motionile-<ENV> RDS motionile_app role`:
 
    ```bash
    openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 40; echo
    ```
 
-2. Create the login role as SQL from the owner connection. On Neon open the project, branch `<ENV>`, **SQL Editor**, database `motionile`, signed in as `motionile`; on RDS connect with `psql "$OWNER_URL"` from the instance. Never create it under **Roles → Add role** in the Neon Console: console roles join `neon_superuser`, which can create roles and read every table, and `database_roles apply` refuses a role with `CREATEROLE`.
+2. Connect as the master user from the instance (`aws ssm start-session --target <INSTANCE_ID>`). Read the master password from the secret of `tofu output -raw database_master_secret_arn` in the AWS console (**Secrets Manager → Retrieve secret value**), never on a command line:
+
+   ```bash
+   docker run --rm -it -v /srv/motionile/certs:/certs:ro postgres:17 \
+     psql "host=<RDS_ENDPOINT> dbname=postgres user=motionile_admin sslmode=verify-full sslrootcert=/certs/rds-global-bundle.pem"
+   ```
+
+   Copy the bundle to `/srv/motionile/certs/` first from a running image: `docker cp "$(docker create <API_IMAGE>)":/etc/motionile/certs/rds-global-bundle.pem /srv/motionile/certs/`.
+
+3. As the master user, create the owner and hand it the database that RDS created (`motionile`, owned by the master user until now). `CREATEROLE` lets it create and administer `motionile_runtime` and `motionile_app` (PostgreSQL 17 gives the creator `ADMIN OPTION` on the roles it creates); it gets no `rds_superuser`:
+
+   ```sql
+   CREATE ROLE motionile WITH LOGIN CREATEROLE;
+   \password motionile
+   GRANT motionile TO motionile_admin;
+   ALTER DATABASE motionile OWNER TO motionile;
+   \c motionile
+   ALTER SCHEMA public OWNER TO motionile;
+   CREATE EXTENSION IF NOT EXISTS vector;
+   CREATE EXTENSION IF NOT EXISTS citext;
+   CREATE EXTENSION IF NOT EXISTS pgcrypto;
+   CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+   ```
+
+   `GRANT motionile TO motionile_admin` is what lets a non-superuser master hand its database to `motionile`. Every schema the migrations create (`langgraph`) then belongs to `motionile`. Expected result: `\l motionile` shows owner `motionile`, and `\dn` shows `public` owned by `motionile`. `database_roles apply` checks both on every deployment.
+
+4. Reconnect as `motionile` (`user=motionile` in the same `psql` command) and create the runtime login. Creating it as `motionile`, not as the master user, makes `motionile` its administrator:
+
+   ```sql
+   CREATE ROLE motionile_app WITH LOGIN;
+   \password motionile_app
+   ```
+
+   Expected result: `SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls FROM pg_roles WHERE rolname = 'motionile_app';` shows `f` for every attribute, and `SELECT r.rolname FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid WHERE m.member = 'motionile_app'::regrole;` returns no row.
+
+5. Write the three URLs in `infra/parameters/<ENV>-database.env` (never committed). RDS has no pooler, so both runtime URLs are the direct endpoint:
+
+   ```text
+   DATABASE_MIGRATION_URL=postgresql://motionile:<OWNER_PASSWORD>@<RDS_ENDPOINT>:5432/motionile?sslmode=verify-full
+   DATABASE_URL=postgresql://motionile_app:<RUNTIME_PASSWORD>@<RDS_ENDPOINT>:5432/motionile?sslmode=verify-full
+   DATABASE_DIRECT_URL=postgresql://motionile_app:<RUNTIME_PASSWORD>@<RDS_ENDPOINT>:5432/motionile?sslmode=verify-full
+   ```
+
+   OpenTofu writes `DATABASE_CA_CERT_PATH=/etc/motionile/certs/rds-global-bundle.pem` (the bundle is inside both images) and `DATABASE_STATEMENT_CACHE_SIZE=100` itself; upload neither.
+
+### 1.2 Neon
+
+1. Generate the runtime password as in 1.1 step 1.
+2. Create the login role as SQL from the owner connection: the Neon project, branch `<ENV>`, **SQL Editor**, database `motionile`, signed in as `motionile`. Never create it under **Roles → Add role** in the Neon Console: console roles join `neon_superuser`, which can create roles and read every table, and `database_roles apply` refuses any membership but `motionile_runtime`.
 
    ```sql
    CREATE ROLE motionile_app WITH LOGIN PASSWORD '<RUNTIME_PASSWORD>';
    ```
 
-   In `psql` prefer `CREATE ROLE motionile_app WITH LOGIN;` followed by `\password motionile_app`, which sends only the SCRAM verifier.
-
-   Expected result: `CREATE ROLE`. `SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls FROM pg_roles WHERE rolname = 'motionile_app';` shows `f` for every attribute.
-
-3. Write the three URLs in `infra/parameters/<ENV>-database.env` (never committed): the owner URL is the current `DATABASE_DIRECT_URL` unchanged; the two runtime URLs keep their hosts and swap the user and password.
+3. Write the three URLs in `infra/parameters/<ENV>-database.env`: the owner URL is the current `DATABASE_DIRECT_URL` unchanged; the two runtime URLs keep their hosts and swap the user and password.
 
    ```text
    DATABASE_MIGRATION_URL=postgresql://motionile:<OWNER_PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
@@ -38,37 +88,54 @@ Motionile connects to Postgres with two roles ([ADR 0090](../adr/0090-migration-
    DATABASE_DIRECT_URL=postgresql://motionile_app:<RUNTIME_PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
    ```
 
-4. Upload them with `infra/scripts/put-parameters.sh <ENV> infra/parameters/<ENV>-database.env` ([secrets-rotation.md](secrets-rotation.md#upload-owner-parameters)) and delete the file.
-5. Deploy. `deploy.sh` logs `granting the runtime database role its privileges` and `database-roles: apply done for motionile_app through motionile_runtime in public, langgraph (owner motionile)`. A refusal names the problem (for example `motionile_app: has CREATEROLE` or `motionile_app: the login role does not exist`), rolls back to the previous tag and changes no grant.
-6. Verify on the instance:
+### 1.3 Upload, deploy and verify (both)
+
+1. Apply OpenTofu for the environment, so the deploy role may read `/motionile-deploy/<ENV>/DATABASE_MIGRATION_URL`.
+2. Upload the file with `infra/scripts/put-parameters.sh <ENV> infra/parameters/<ENV>-database.env` ([secrets-rotation.md](secrets-rotation.md#upload-owner-parameters)): it prints `stored /motionile-deploy/<ENV>/DATABASE_MIGRATION_URL` and `stored /motionile/<ENV>/DATABASE_URL`. Delete the file.
+3. If an earlier Phase 19 build stored the owner URL under the instance path, delete it: `aws ssm delete-parameter --name /motionile/<ENV>/DATABASE_MIGRATION_URL`. Until then `render-env.sh` stops with `DATABASE_MIGRATION_URL is deploy-only`.
+4. Deploy. `deploy.sh` logs `granting the runtime database role its privileges` and `database-roles: apply done for motionile_app through motionile_runtime in public, langgraph (owner motionile, 6 append-only tables)`. A refusal names the problem, for example `the migration owner motionile does not own database motionile; as the master user run ALTER DATABASE motionile OWNER TO motionile`, `motionile_app: is a member of role rds_superuser` or `motionile_app: the login role does not exist`. It changes no grant, restores the previous `.env` and restarts nothing: the running containers keep their old URLs.
+5. Verify on the instance:
 
    ```bash
-   /srv/motionile/bundle/scripts/compose.sh run --rm --no-deps migrate python -m motionile.scripts.database_roles check
    /srv/motionile/bundle/scripts/compose.sh exec -T api env | grep -c DATABASE_MIGRATION_URL
+   test ! -e /srv/motionile/.env.migrate && echo absent
    ```
 
-   Expected result: `database-roles: check done ...` and a count of `0`. `curl -fsS https://<API_DOMAIN>/health/ready` reports `ok`.
+   Expected result: a count of `0` and `absent`. `curl -fsS https://<API_DOMAIN>/health/ready` reports `ok`.
 
-## 2. Rotate a password
+## 2. Run a check or a revoke by hand
+
+The host cannot read the owner URL, so an operator with the deploy role pipes it in for one run and the file is removed afterwards:
+
+```bash
+aws ssm get-parameter --name /motionile-deploy/<ENV>/DATABASE_MIGRATION_URL --with-decryption \
+  --query Parameter.Value --output text \
+  | ssh deploy@<HOST> 'umask 077; IFS= read -r url; printf "DATABASE_MIGRATION_URL=%s\n" "$url" > /srv/motionile/.env.migrate; \
+      /srv/motionile/bundle/scripts/compose.sh run --rm --no-deps migrate python -m motionile.scripts.database_roles check; \
+      rm -f /srv/motionile/.env.migrate'
+```
+
+Expected result: `database-roles: check done ...`.
+
+## 3. Rotate a password
 
 - **Runtime role.** `ALTER ROLE motionile_app WITH PASSWORD '<NEW>';` from the owner connection (or `\password motionile_app`), then upload new `DATABASE_URL` and `DATABASE_DIRECT_URL` and redeploy with the current tag ([secrets-rotation.md](secrets-rotation.md#1-database-password-neon)). New connections fail until the redeploy finishes.
-- **Owner role.** Reset the `motionile` password in the Neon Console (**Roles → motionile → Reset password**) or with `ALTER ROLE`, upload `DATABASE_MIGRATION_URL` only, and nothing needs a restart: only the next deployment's `migrate` run uses it.
+- **Owner role.** `\password motionile` as the master user on RDS, or **Roles → motionile → Reset password** in the Neon Console, then upload `DATABASE_MIGRATION_URL` only. Nothing needs a restart: only the next deployment's `migrate` run uses it.
+- **RDS master.** RDS rotates it in Secrets Manager; nothing in Motionile uses it.
 
-## 3. Roll back to one role
+## 4. Recover from a failed cut-over
+
+A deployment that fails before its restart (migration, grants, a seed) leaves the old containers running with the previous `.env`, which `deploy.sh` restores; the log ends with `no service was restarted; they keep running <TAG> with the previous environment`. Fix the cause (usually step 1.1 or 1.2) and deploy again. Only a failure after the restart (health checks) starts the previous tag, again with the previous `.env`.
+
+## 5. Roll back to one role
 
 Only if a defect in the grants blocks the application and a fix cannot wait.
 
-1. Upload `DATABASE_URL` and `DATABASE_DIRECT_URL` with the owner user and password again (the values of step 3 above with `motionile:<OWNER_PASSWORD>`), and deploy a tag from before Phase 19, which neither reads `DATABASE_MIGRATION_URL` nor runs `database_roles`. A tag that contains Phase 19 refuses to migrate while the runtime URLs use the owner.
-2. Then take the grants back from the owner connection:
-
-   ```bash
-   /srv/motionile/bundle/scripts/compose.sh run --rm --no-deps migrate python -m motionile.scripts.database_roles revoke --drop-group
-   ```
-
-   On a pre-Phase 19 tag the script does not exist; run the statements of `revoke_statements` in `apps/server/src/motionile/scripts/database_roles.py` through the SQL Editor instead. `DROP ROLE motionile_app;` afterwards is optional.
+1. Upload `DATABASE_URL` and `DATABASE_DIRECT_URL` with the owner user and password again (the values of step 1 with `motionile:<OWNER_PASSWORD>`), and deploy a tag from before Phase 19, which neither reads `DATABASE_MIGRATION_URL` nor runs `database_roles`. A tag that contains Phase 19 refuses to migrate while the runtime URLs use the owner.
+2. Then take the grants back from the owner connection as in section 2, with `revoke --drop-group` instead of `check`. On a pre-Phase 19 tag the script does not exist; run the statements of `revoke_statements` in `apps/server/src/motionile/scripts/database_roles.py` through `psql` or the SQL Editor instead. `DROP ROLE motionile_app;` afterwards is optional.
 
 The script never drops a login role, and running `apply` or `revoke` twice changes nothing the second time.
 
-## 4. Restore from a backup
+## 6. Restore from a backup
 
-A restored Neon branch or RDS instance keeps the roles of the project or instance, and the grants and default privileges live in the restored database. After pointing the parameters at it ([backups-and-restore.md](backups-and-restore.md)), the next deployment's `database_roles apply` re-checks them. A restore into a new Neon project needs step 1.2 again before that deployment.
+A restored Neon branch or RDS instance keeps the roles of the project or instance, and the grants and default privileges live in the restored database. After pointing the parameters at it ([backups-and-restore.md](backups-and-restore.md)), the next deployment's `database_roles apply` re-checks them. A restore into a new Neon project or a new RDS instance needs step 1.1 or 1.2 again before that deployment.

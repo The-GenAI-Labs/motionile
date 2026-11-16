@@ -88,7 +88,7 @@ Resetting the password invalidates the old one immediately, so new connections f
    DATABASE_DIRECT_URL=postgresql://motionile_app:<NEW_PASSWORD>@<ENDPOINT_ID>.<REGION_HOST>/motionile?sslmode=verify-full&channel_binding=require
    ```
 
-2. The runtime role `motionile_app` is created by SQL, not in the console ([database-roles.md](database-roles.md#2-rotate-a-password)): in the Neon SQL Editor, signed in as `motionile`, run `ALTER ROLE motionile_app WITH PASSWORD '<NEW_PASSWORD>';`. The owner `motionile` is rotated separately in the console (**Postgres database → Roles → motionile → Reset password**) and goes only into `DATABASE_MIGRATION_URL`, which needs no restart.
+2. The runtime role `motionile_app` is created by SQL, not in the console ([database-roles.md](database-roles.md#3-rotate-a-password)): in the Neon SQL Editor, signed in as `motionile`, run `ALTER ROLE motionile_app WITH PASSWORD '<NEW_PASSWORD>';`. The owner `motionile` is rotated separately in the console (**Postgres database → Roles → motionile → Reset password**) and goes only into `DATABASE_MIGRATION_URL` (stored under `/motionile-deploy/<ENV>/`), which needs no restart.
 
    Expected result: a modal with the new password. Running requests keep their open connections; new connections fail with `password authentication failed`.
 

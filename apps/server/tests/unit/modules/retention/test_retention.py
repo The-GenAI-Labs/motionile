@@ -90,8 +90,8 @@ def test_each_rule_deletes_in_bounded_batches_from_the_frozen_clock(name: str) -
         assert fragment in sql, (name, fragment, sql)
 
 
-def test_only_append_only_tables_need_the_purge_flag() -> None:
-    assert [rule.name for rule in DELETE_RULES if rule.allow_purge] == [
+def test_only_append_only_tables_are_purged_through_an_owner_function() -> None:
+    assert [rule.name for rule in DELETE_RULES if rule.owner_purge is not None] == [
         "job_events",
         "moderation_events_allowed",
         "moderation_events_flagged",

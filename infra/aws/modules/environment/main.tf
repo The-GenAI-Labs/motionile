@@ -18,7 +18,9 @@ locals {
   account_id    = data.aws_caller_identity.current.account_id
   partition     = data.aws_partition.current.partition
 
-  conditional_infra_parameter_names = ["CLOUDFRONT_KEY_PAIR_ID", "REDIS_URL", "REDIS_REQUIRE_TLS", "RENDER_ON_ECS", "PROXY_CADDYFILE"]
+  conditional_infra_parameter_names = ["CLOUDFRONT_KEY_PAIR_ID", "REDIS_URL", "REDIS_REQUIRE_TLS", "RENDER_ON_ECS", "PROXY_CADDYFILE", "DATABASE_CA_CERT_PATH"]
+  rds_ca_bundle_path                = "/etc/motionile/certs/rds-global-bundle.pem"
+  database_statement_cache_size     = coalesce(var.database_statement_cache_size, var.enable_rds ? 100 : 0)
   render_release_version            = var.render_image_tag == null ? null : "sha-${substr(var.render_image_tag, 0, 12)}"
 
   cache_clients = merge(
@@ -52,11 +54,12 @@ locals {
       METRICS_EMF_ENABLED           = "true"
       MCP_RESOURCE_URL              = "https://${local.mcp_domain}/mcp"
       EMAIL_FROM_DOMAIN             = var.domain
-      DATABASE_STATEMENT_CACHE_SIZE = tostring(var.database_statement_cache_size)
+      DATABASE_STATEMENT_CACHE_SIZE = tostring(local.database_statement_cache_size)
       PROVENANCE_SIGNER             = "kms"
       PROVENANCE_KMS_KEY_ARN        = module.signing.key_arn
     },
     var.enable_cdn ? { CLOUDFRONT_KEY_PAIR_ID = module.cdn.public_key_id } : {},
+    var.enable_rds ? { DATABASE_CA_CERT_PATH = local.rds_ca_bundle_path } : {},
     var.managed_redis && var.redis_cut_over ? { REDIS_URL = module.cache[0].url, REDIS_REQUIRE_TLS = "true" } : {},
     var.render_on_ecs ? { RENDER_ON_ECS = "true" } : {},
     var.edge_load_balancer ? { PROXY_CADDYFILE = "Caddyfile.edge" } : {},
@@ -68,6 +71,7 @@ locals {
     "LOG_LEVEL",
     "AWS_REGION",
     "DATABASE_STATEMENT_CACHE_SIZE",
+    "DATABASE_CA_CERT_PATH",
     "STORAGE_BUCKET",
     "STORAGE_REGION",
     "STORAGE_FORCE_PATH_STYLE",
@@ -255,14 +259,15 @@ module "cdn" {
 module "iam_github" {
   source = "../iam-github"
 
-  name                 = local.name
-  environment          = var.environment
-  github_repository    = var.github_repository
-  create_oidc_provider = var.create_oidc_provider
-  oidc_provider_arn    = var.oidc_provider_arn
-  push_repository_arns = values(module.registry.repository_arns)
-  pull_repository_arns = var.promotion_source_repository_arns
-  security_group_arn   = module.compute.security_group_arn
+  name                  = local.name
+  environment           = var.environment
+  github_repository     = var.github_repository
+  create_oidc_provider  = var.create_oidc_provider
+  oidc_provider_arn     = var.oidc_provider_arn
+  push_repository_arns  = values(module.registry.repository_arns)
+  pull_repository_arns  = var.promotion_source_repository_arns
+  security_group_arn    = module.compute.security_group_arn
+  deploy_parameter_arns = module.secrets.deploy_parameter_arns
 
   render_deploy_enabled              = var.render_on_ecs
   render_task_definition_arn_pattern = var.render_on_ecs ? "arn:${local.partition}:ecs:${local.region}:${local.account_id}:task-definition/${module.render_cluster[0].task_family}:*" : null

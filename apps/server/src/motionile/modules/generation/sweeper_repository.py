@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from motionile.core.tasks.aggregate_lock import Aggregate, aggregate_is_idle
 from motionile.engine.ai.job_options import JobStatus
 from motionile.modules.generation.domain import RESUMABLE_JOB_STATUSES, TERMINAL_JOB_STATUSES
 from motionile.modules.generation.models import Job, Storyboard
@@ -39,6 +40,8 @@ class SweepStore(Protocol):
     async def is_approved(self, job_id: UUID) -> bool: ...
 
     async def renew_lease(self, job_id: UUID) -> bool: ...
+
+    async def idle(self, job_id: UUID) -> bool: ...
 
 
 class SqlSweepRepository:
@@ -110,3 +113,6 @@ class SqlSweepRepository:
             .returning(Job.id)
         )
         return await self.session.scalar(statement) is not None
+
+    async def idle(self, job_id: UUID) -> bool:
+        return await aggregate_is_idle(self.session, Aggregate.JOB, job_id)

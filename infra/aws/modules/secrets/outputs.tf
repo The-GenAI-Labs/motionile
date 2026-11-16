@@ -18,6 +18,16 @@ output "infra_parameter_names" {
   value       = [for name in local.infra_names : "${local.path}/${name}"]
 }
 
+output "deploy_parameter_names" {
+  description = "SecureString parameters only the GitHub deploy role reads; the instance role cannot."
+  value       = [for name in local.deploy_names : "${local.deploy_path}/${name}"]
+}
+
+output "deploy_parameter_arns" {
+  description = "ARNs of the deploy-only parameters, for the deploy role policy."
+  value       = local.deploy_arns
+}
+
 output "required_parameter_names" {
   description = "Parameters render-env.sh refuses to run without."
   value       = [for name in local.required_names : "${local.path}/${name}"]

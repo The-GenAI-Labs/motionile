@@ -8,9 +8,11 @@ from pydantic import SecretStr
 from motionile.core.config import DatabaseSettings
 from motionile.scripts import database_roles
 from motionile.scripts.database_roles import (
+    APPEND_ONLY_TABLES,
     CURRENT_IDENTITY,
     EXISTING_SCHEMAS,
     LOGIN_ATTRIBUTES,
+    OWNER_CAPABILITIES,
     ROLE_EXISTS,
     RolePlan,
     RoleSetupError,
@@ -29,6 +31,7 @@ PLAN = RolePlan(
     group="motionile_runtime",
     logins=("motionile_app",),
     schemas=("public", "langgraph"),
+    append_only=(("public", "audit_log"), ("public", "credit_ledger")),
 )
 
 
@@ -50,20 +53,24 @@ class FakeConnection:
     )
     findings: dict[LiteralString, list[str]] = field(default_factory=dict[LiteralString, list[str]])
     executed: list[str] = field(default_factory=list[str])
+    owner: tuple[bool, bool, bool, bool] = (False, True, True, False)
 
     async def execute(self, query: LiteralString | sql.Composed, params: dict[str, object] | None = None) -> FakeCursor:
         if isinstance(query, sql.Composed):
             self.executed.append(query.as_string(None))
             return FakeCursor([])
         role = str((params or {}).get("role", ""))
-        if query == CURRENT_IDENTITY:
-            return FakeCursor([("motionile", "motionile")])
-        if query == EXISTING_SCHEMAS:
-            return FakeCursor([("public",), ("langgraph",)])
-        if query == ROLE_EXISTS:
-            return FakeCursor([(1,)] if role in self.roles else [])
-        if query == LOGIN_ATTRIBUTES:
-            return FakeCursor([self.roles[role]] if role in self.roles else [])
+        known = role in self.roles
+        answers: dict[LiteralString, list[tuple[object, ...]]] = {
+            CURRENT_IDENTITY: [("motionile", "motionile")],
+            EXISTING_SCHEMAS: [("public",), ("langgraph",)],
+            APPEND_ONLY_TABLES: [("public", "audit_log"), ("public", "credit_ledger")],
+            OWNER_CAPABILITIES: [self.owner],
+            ROLE_EXISTS: [(1,)] if known else [],
+            LOGIN_ATTRIBUTES: [self.roles[role]] if known else [],
+        }
+        if query in answers:
+            return FakeCursor(answers[query])
         return FakeCursor([(name,) for name in self.findings.get(query, [])])
 
 
@@ -92,7 +99,26 @@ def test_granting_creates_the_group_once_and_covers_existing_and_future_objects(
             'GRANT USAGE, SELECT ON SEQUENCES TO "motionile_runtime"'
         ) in rendered
     assert rendered[-1] == 'GRANT "motionile_runtime" TO "motionile_app"'
-    assert not [statement for statement in rendered if "TRUNCATE" in statement or "CREATE ON" in statement]
+    assert not [
+        statement
+        for statement in rendered
+        if ("TRUNCATE" in statement and not statement.startswith("REVOKE")) or "CREATE ON" in statement
+    ]
+
+
+def test_append_only_tables_keep_only_select_and_insert_after_the_schema_wide_grant() -> None:
+    rendered = [statement.as_string(None) for statement in grant_statements(PLAN)]
+    revokes = [
+        'REVOKE UPDATE, DELETE, TRUNCATE ON "public"."audit_log" FROM "motionile_runtime"',
+        'REVOKE UPDATE, DELETE, TRUNCATE ON "public"."credit_ledger" FROM "motionile_runtime"',
+    ]
+    schema_wide = rendered.index(
+        'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA "langgraph" TO "motionile_runtime"'
+    )
+
+    assert [statement for statement in rendered if statement.startswith("REVOKE")] == revokes
+    assert all(rendered.index(revoke) > schema_wide for revoke in revokes)
+    assert rendered.index(revokes[-1]) < rendered.index('GRANT "motionile_runtime" TO "motionile_app"')
 
 
 def test_revoking_undoes_every_grant_and_drops_the_group_only_when_asked() -> None:
@@ -112,6 +138,11 @@ def test_revoking_undoes_every_grant_and_drops_the_group_only_when_asked() -> No
 async def test_the_plan_refuses_a_runtime_url_that_connects_as_the_owner() -> None:
     with pytest.raises(RoleSetupError, match="is the migration owner"):
         await plan_for(FakeConnection(), ["motionile"], "motionile_runtime")
+
+
+async def test_the_plan_refuses_to_run_without_a_runtime_login() -> None:
+    with pytest.raises(RoleSetupError, match="name no runtime login role"):
+        await plan_for(FakeConnection(), [], "motionile_runtime")
 
 
 async def test_the_plan_refuses_role_names_that_are_not_plain_identifiers() -> None:
@@ -143,6 +174,34 @@ async def test_applying_to_a_privileged_login_grants_nothing() -> None:
     assert connection.executed == []
 
 
+@pytest.mark.parametrize(
+    ("owner", "expected"),
+    [
+        ((False, False, True, False), "does not own database motionile"),
+        ((False, True, False, False), "can neither create motionile_runtime"),
+    ],
+)
+async def test_applying_as_an_owner_that_cannot_hand_out_the_group_grants_nothing(
+    owner: tuple[bool, bool, bool, bool], expected: str
+) -> None:
+    connection = FakeConnection(roles={"motionile_app": PLAIN}, owner=owner)
+
+    problems = await apply(connection, PLAN)
+
+    assert len(problems) == 1
+    assert expected in problems[0]
+    assert connection.executed == []
+
+
+@pytest.mark.parametrize("owner", [(True, False, False, False), (False, True, False, True), (False, True, True, False)])
+async def test_a_superuser_an_older_server_createrole_or_a_group_admin_may_apply(
+    owner: tuple[bool, bool, bool, bool],
+) -> None:
+    connection = FakeConnection(roles={"motionile_app": PLAIN}, owner=owner)
+
+    assert await apply(connection, PLAN) == []
+
+
 async def test_applying_grants_and_then_verifies_the_result() -> None:
     connection = FakeConnection(roles={"motionile_app": PLAIN})
 
@@ -159,6 +218,10 @@ async def test_verification_reports_ownership_create_and_missing_dml() -> None:
             database_roles.CREATABLE_SCHEMAS: ["public"],
             database_roles.TABLES_WITHOUT_DML: ["public.jobs"],
             database_roles.TABLES_WITH_DDL: ["public.sessions"],
+            database_roles.DATABASE_CREATE: ["motionile"],
+            database_roles.APPEND_ONLY_WITHOUT_INSERT: ["public.audit_log"],
+            database_roles.APPEND_ONLY_MUTABLE: ["public.credit_ledger"],
+            database_roles.OTHER_MEMBERSHIPS: ["rds_superuser", "pg_write_all_data"],
         },
     )
 
@@ -166,9 +229,20 @@ async def test_verification_reports_ownership_create_and_missing_dml() -> None:
         "motionile_app: owns schema langgraph",
         "motionile_app: owns public.users",
         "motionile_app: may create objects in schema public",
+        "motionile_app: may create schemas in database motionile",
         "motionile_app: lacks DML on public.jobs",
+        "motionile_app: lacks SELECT or INSERT on append-only public.audit_log",
+        "motionile_app: may update or delete append-only public.credit_ledger",
         "motionile_app: holds TRUNCATE, REFERENCES or TRIGGER on public.sessions",
+        "motionile_app: is a member of role rds_superuser",
+        "motionile_app: is a member of role pg_write_all_data",
     ]
+
+
+def test_memberships_are_walked_recursively_and_only_the_group_is_allowed() -> None:
+    assert "WITH RECURSIVE" in database_roles.OTHER_MEMBERSHIPS
+    assert "r.rolname <> %(group)s" in database_roles.OTHER_MEMBERSHIPS
+    assert "'CREATE'" in database_roles.DATABASE_CREATE
 
 
 async def test_revoking_without_the_group_is_a_no_op() -> None:
@@ -186,14 +260,36 @@ async def test_revoking_skips_login_roles_that_are_already_gone() -> None:
     assert not [statement for statement in connection.executed if "motionile_app" in statement]
 
 
-def test_the_runtime_logins_come_from_both_runtime_urls_and_never_from_the_owner_url() -> None:
+async def test_the_runtime_logins_are_who_both_runtime_urls_connect_as_never_the_owner_url() -> None:
     database = DatabaseSettings(
         url="postgresql://motionile_app:pw@pooler/motionile",
         direct_url="postgresql://motionile_worker:pw@direct/motionile",
         migration_url=SecretStr("postgresql://motionile:owner@direct/motionile"),
     )
+    connected: list[str] = []
 
-    assert runtime_logins(database) == ["motionile_app", "motionile_worker"]
+    async def identify(url: str) -> str:
+        connected.append(url)
+        return "pooled_app" if "pooler" in url else "direct_app"
+
+    assert await runtime_logins(database, identify) == ["direct_app", "pooled_app"]
+    assert sorted(connected) == [
+        "postgresql://motionile_app:pw@pooler/motionile",
+        "postgresql://motionile_worker:pw@direct/motionile",
+    ]
+
+
+async def test_a_runtime_url_that_connects_as_the_owner_is_caught_whatever_its_user_name_says() -> None:
+    database = DatabaseSettings(url="postgresql://motionile_app:pw@pooler/motionile")
+
+    async def identify(url: str) -> str:
+        del url
+        return "motionile"
+
+    logins = await runtime_logins(database, identify)
+
+    with pytest.raises(RoleSetupError, match="is the migration owner"):
+        await plan_for(FakeConnection(), logins, "motionile_runtime")
 
 
 def test_drop_group_is_refused_outside_revoke(capsys: pytest.CaptureFixture[str]) -> None:

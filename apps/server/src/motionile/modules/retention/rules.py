@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Final
 
-from sqlalchemy import ColumnElement, and_, exists, func, not_, or_, select
+from sqlalchemy import ColumnElement, TextClause, and_, exists, func, not_, or_, select, text
 
 from motionile.core.idempotency import IdempotencyRecord
 from motionile.modules.auth import Session
@@ -28,6 +28,16 @@ ALLOWED_EVENT_RETENTION: Final = timedelta(days=90)
 FLAGGED_EVENT_RETENTION: Final = timedelta(days=400)
 RESOLVED_REVIEW_RETENTION: Final = timedelta(days=400)
 
+PURGE_JOB_EVENTS: Final = text(
+    "SELECT motionile_purge_job_events(CAST(:as_of AS timestamptz), CAST(:batch AS integer))"
+)
+PURGE_ALLOWED_MODERATION_EVENTS: Final = text(
+    "SELECT motionile_purge_moderation_events(false, CAST(:as_of AS timestamptz), CAST(:batch AS integer))"
+)
+PURGE_FLAGGED_MODERATION_EVENTS: Final = text(
+    "SELECT motionile_purge_moderation_events(true, CAST(:as_of AS timestamptz), CAST(:batch AS integer))"
+)
+
 type Condition = Callable[[datetime], ColumnElement[bool]]
 
 
@@ -36,7 +46,7 @@ class DeleteRule:
     name: str
     model: Any
     condition: Condition
-    allow_purge: bool = False
+    owner_purge: TextClause | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,14 +146,24 @@ def old_resolved_safety_reviews(now: datetime) -> ColumnElement[bool]:
 DELETE_RULES: Final[tuple[DeleteRule, ...]] = (
     DeleteRule("sessions", Session, expired_sessions),
     DeleteRule("idempotency_records", IdempotencyRecord, expired_idempotency_records),
-    DeleteRule("job_events", JobEvent, old_job_events, allow_purge=True),
+    DeleteRule("job_events", JobEvent, old_job_events, owner_purge=PURGE_JOB_EVENTS),
     DeleteRule("webhook_events", WebhookEvent, old_webhooks),
     DeleteRule("share_links", ShareLink, expired_share_links),
     DeleteRule("content_reports", ContentReport, old_handled_reports),
     DeleteRule("contact_messages", ContactMessage, old_contact_messages),
     DeleteRule("eval_runs", EvalRun, old_eval_runs),
     DeleteRule("safety_reviews", SafetyReview, old_resolved_safety_reviews),
-    DeleteRule("moderation_events_allowed", ModerationEvent, old_allowed_moderation_events, allow_purge=True),
-    DeleteRule("moderation_events_flagged", ModerationEvent, old_flagged_moderation_events, allow_purge=True),
+    DeleteRule(
+        "moderation_events_allowed",
+        ModerationEvent,
+        old_allowed_moderation_events,
+        owner_purge=PURGE_ALLOWED_MODERATION_EVENTS,
+    ),
+    DeleteRule(
+        "moderation_events_flagged",
+        ModerationEvent,
+        old_flagged_moderation_events,
+        owner_purge=PURGE_FLAGGED_MODERATION_EVENTS,
+    ),
 )
 SCRUB_RULES: Final[tuple[ScrubRule, ...]] = (ScrubRule("webhook_payloads", scrubbable_webhooks),)

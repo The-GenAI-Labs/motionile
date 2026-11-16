@@ -94,6 +94,20 @@ def test_a_deployed_render_worker_on_the_runtime_role_starts() -> None:
     assert deployed_render_worker(DatabaseSettings(url=RUNTIME_URL)).deployment_problems() == []
 
 
+def test_a_deployed_migrator_passes_every_check_of_a_service() -> None:
+    worker = deployed_render_worker(DatabaseSettings(url=RUNTIME_URL))
+    owner_database = DatabaseSettings(url=RUNTIME_URL, direct_url=RUNTIME_URL, migration_url=SecretStr(OWNER_URL))
+    production = {"env": AppEnv.PRODUCTION, "providers_mode": ProvidersMode.LIVE}
+    migrator = worker.model_copy(
+        update={"app": AppSettings(**production, role=AppRole.MIGRATOR), "database": owner_database}
+    )
+    service = worker.model_copy(update={"app": AppSettings(**production, role=AppRole.SERVICE)})
+    service_problems = set(service.deployment_problems())
+
+    assert {"AI_ANTHROPIC_API_KEY must be set", "AUTH_COOKIE_DOMAIN must be set"} <= service_problems
+    assert service_problems <= set(migrator.deployment_problems())
+
+
 def test_the_owner_url_must_verify_the_server_certificate_too() -> None:
     database = DatabaseSettings(
         url=RUNTIME_URL, migration_url=SecretStr("postgresql://motionile@db.internal/motionile?sslmode=require")

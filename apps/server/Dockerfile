@@ -91,6 +91,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=api-build --chown=app:app /app /app
 COPY --from=promptguard /opt/models/prompt-guard-2 /opt/models/prompt-guard-2
+COPY --chmod=0444 certs/rds-global-bundle.pem /etc/motionile/certs/rds-global-bundle.pem
 COPY --chown=app:app tests/fixtures/compositions /app/golden
 COPY --chown=app:app tests/fixtures/llm /app/fixtures/llm
 COPY --chown=app:app evals /app/evals
@@ -105,6 +106,7 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends ffmpeg fonts-noto-core fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=worker-build --chown=app:app /app /app
+COPY --chmod=0444 certs/rds-global-bundle.pem /etc/motionile/certs/rds-global-bundle.pem
 COPY --chown=app:app tests/fixtures/compositions /app/golden
 COPY --chown=app:app evals /app/evals
 ENV PYTHONPATH=/app

@@ -58,7 +58,7 @@ The job `deploy <environment>` runs these steps in order:
 6. **Allow this runner on port 22:** adds an ingress rule for the runner's IP with the description `github-run-<run id>`.
 7. **Configure SSH with the pinned host key** from `DEPLOY_SSH_KNOWN_HOSTS` and wait up to a minute for SSH.
 8. **Upload the deploy bundle:** `rsync --delete` of the repository's `deploy/` directory to `/srv/motionile/bundle/`.
-9. **Run deploy.sh** on the instance as `deploy` with the commit SHA as the tag and the release version (`sha-<12 characters>` on staging).
+9. **Run deploy.sh with the owner database URL on stdin:** reads `/motionile-deploy/<env>/DATABASE_MIGRATION_URL` with the deploy role (the instance role cannot), masks it in the log and runs `deploy.sh` on the instance as `deploy` with the commit SHA as the tag, the release version (`sha-<12 characters>` on staging) and the URL as one line on its standard input.
 10. **Check API and MCP health over HTTPS:** `API_URL/health/ready` and `MCP_URL/health/live`, with retries, and both `/health/live` responses must report the release version.
 11. **Playwright smoke test** against `WEB_URL`.
 12. **Revoke port 22** for this runner, always, even when an earlier step failed or the run was cancelled.
@@ -68,17 +68,17 @@ GitHub records a deployment for the environment, with `WEB_URL` as its link.
 
 ### What `deploy.sh` does
 
-`/srv/motionile/bundle/scripts/deploy.sh <tag> [release-version]` runs on the instance:
+`/srv/motionile/bundle/scripts/deploy.sh <tag> [release-version] < <owner URL line>` runs on the instance:
 
 1. Checks that the tag matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$` and the release version (default `sha-<first 12 characters of the tag>`) matches `^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$`.
 2. Appends all output to `/srv/motionile/logs/deploy.log` and takes the lock `/srv/motionile/state/deploy.lock`. A second run fails at once with `another deployment holds ... deploy.lock`.
-3. Runs `render-env.sh`: reads `/motionile/<env>/*` from SSM and writes `/srv/motionile/.env` and, for the owner database URL only, `/srv/motionile/.env.migrate` (both mode 600; only `migrate` reads the second). It stops if a required parameter is missing.
+3. Reads the owner `DATABASE_MIGRATION_URL` from its standard input and writes it to `/srv/motionile/.env.migrate` (mode 600), which only `migrate` reads and which is deleted when the script exits, whatever the outcome. Without a PostgreSQL URL on stdin it stops before touching anything. It keeps a copy of the current `.env` in `state/previous.env`, then runs `render-env.sh`: reads `/motionile/<env>/*` from SSM and writes `/srv/motionile/.env` (mode 600). It stops if a required parameter is missing or if a deploy-only parameter such as `DATABASE_MIGRATION_URL` is found under `/motionile/<env>/`.
 4. Logs in to ECR and reads the current tag from `/srv/motionile/state/current-tag`.
-5. Pulls `motionile-api:<tag>` and `motionile-worker:<tag>`. **If a pull fails, it stops and changes nothing**: the running containers, `images.env` and the state files stay as they were (only `.env` has been re-rendered from SSM).
+5. Pulls `motionile-api:<tag>` and `motionile-worker:<tag>`. **If a pull fails, it stops and changes nothing**: it restores the previous `.env`, and the running containers, `images.env` and the state files stay as they were.
 6. Writes `/srv/motionile/state/images.env` with the new image references and `RELEASE_VERSION`.
-7. Runs migrations: `migrate` (`alembic upgrade head` as the owner role of `DATABASE_MIGRATION_URL`), then `migrate python -m motionile.scripts.database_roles apply`, which grants the DML-only runtime role of `DATABASE_URL` and `DATABASE_DIRECT_URL` its privileges and fails when that role owns anything or can change the schema ([database-roles.md](database-roles.md)); then the seed scripts, which connect as the runtime role.
+7. Runs migrations: `migrate` (`alembic upgrade head` as the owner role of `DATABASE_MIGRATION_URL`), then `migrate python -m motionile.scripts.database_roles apply`, which checks that the owner can hand out the grants, grants the DML-only runtime role that `DATABASE_URL` and `DATABASE_DIRECT_URL` connect as its privileges and fails when that role owns anything, can change the schema, belongs to another role or can rewrite an append-only table ([database-roles.md](database-roles.md)); then the seed scripts, which connect as the runtime role. Then it deletes `.env.migrate`. **If any of these fails, nothing has been restarted**: it restores the previous `.env` and the previous `images.env`, logs `no service was restarted; they keep running <previous tag> with the previous environment` and exits with status 1. The running containers still hold the old environment, so new runtime URLs whose login lacks its grants never reach them. Migrations are not reverted.
 8. Runs `docker compose up --detach --wait --wait-timeout 900 clamav` (`DEPLOY_SCANNER_WAIT_TIMEOUT_SECONDS`) so the malware scanner has loaded its signatures (minutes on a fresh `clamav-db` volume, seconds otherwise), then `docker compose up --detach --remove-orphans --wait --wait-timeout 180`, which waits for every container health check, then calls `/health/ready` inside the `api` container up to 12 times, 5 seconds apart, so a wrong database or Redis credential fails the deployment.
-9. **If step 7 or 8 fails, it rolls back automatically**: it writes the previous tag (the one that was in `current-tag`) and its release (`current-release`) back to `images.env`, pulls it and starts the services again with `--wait`, then exits with status 1. Migrations are not reverted. If there is no previous tag, it leaves the services as they are. A scanner that never becomes healthy fails step 8 as well; the rollback then waits for the same scanner and fails too, because ClamAV does not change with the release. Fix the scanner first ([alarms.md](alarms.md#scanner-unavailable), [safety-operations.md](safety-operations.md)) and re-run the deployment.
+9. **If step 8 fails, it rolls back automatically**: it restores the previous `.env`, writes the previous tag (the one that was in `current-tag`) and its release (`current-release`) back to `images.env`, pulls it and starts the services again with `--wait`, then exits with status 1. Migrations are not reverted. If there is no previous tag, it leaves the services as they are. A scanner that never becomes healthy fails step 8 as well; the rollback then waits for the same scanner and fails too, because ClamAV does not change with the release. Fix the scanner first ([alarms.md](alarms.md#scanner-unavailable), [safety-operations.md](safety-operations.md)) and re-run the deployment.
 10. On success, moves the old tag and release into `previous-tag` and `previous-release`, writes the new ones into `current-tag` and `current-release`, and prunes images unused for more than 24 hours.
 
 `docker compose up` replaces containers one by one. Each container gets its stop period to finish in-flight work before Docker kills it (API and MCP 30 s, `worker-default` 60 s, `worker-generation` 5 min, `worker-render` 10 min); [reliability.md](../reliability.md#graceful-shutdown) explains what finishes and what resumes.
@@ -217,8 +217,11 @@ aws ssm start-session --region ap-south-1 --target <INSTANCE_ID>
 
 ```bash
 sudo -iu deploy
-/srv/motionile/bundle/scripts/deploy.sh <TAG> <RELEASE_VERSION_OF_TAG>
+IFS= read -rs owner_url
+printf '%s\n' "$owner_url" | /srv/motionile/bundle/scripts/deploy.sh <TAG> <RELEASE_VERSION_OF_TAG>; unset owner_url
 ```
+
+`read -rs` waits for the owner `DATABASE_MIGRATION_URL`: paste it from the password manager (`motionile-<ENV> ... motionile owner`) or from `aws ssm get-parameter --name /motionile-deploy/<ENV>/DATABASE_MIGRATION_URL --with-decryption` on your machine; it is not echoed and never lands on a command line or in the shell history. The instance cannot read that parameter itself. Re-running the deploy workflow for `<TAG>` does the same without a shell.
 
 Expected result: the log ends with `deployed <TAG> as release <RELEASE_VERSION_OF_TAG>`, the exit status is 0, `cat /srv/motionile/state/current-tag` prints `<TAG>`, and `curl -fsS https://api.<DOMAIN>/health/live` reports `<RELEASE_VERSION_OF_TAG>`. `<RELEASE_VERSION_OF_TAG>` is the `v*` tag of that commit (`git tag --points-at <TAG>`); leave it out on staging.
 
@@ -313,7 +316,8 @@ You need Docker with Buildx on your machine (`docker buildx version`).
 3. Deploy the drill tag. In the Session Manager shell, as `deploy`:
 
    ```bash
-   /srv/motionile/bundle/scripts/deploy.sh <DRILL_TAG>; echo "exit status $?"
+   IFS= read -rs owner_url
+   printf '%s\n' "$owner_url" | /srv/motionile/bundle/scripts/deploy.sh <DRILL_TAG>; echo "exit status $?"; unset owner_url
    ```
 
    Expected result, after up to three minutes:

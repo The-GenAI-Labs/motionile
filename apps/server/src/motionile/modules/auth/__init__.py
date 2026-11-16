@@ -9,7 +9,13 @@ from motionile.modules.auth.dependencies import (
     require_roles,
 )
 from motionile.modules.auth.events import SessionsRevokedEverywhere
-from motionile.modules.auth.everyone import EveryoneSignOut, LiveSessions, ReasonTooLongError, SignOutReport
+from motionile.modules.auth.everyone import (
+    EveryoneSignOut,
+    InvalidOperatorError,
+    LiveSessions,
+    ReasonTooLongError,
+    SignOutReport,
+)
 from motionile.modules.auth.exceptions import (
     MfaRequiredError,
     MfaResetForbiddenError,
@@ -35,6 +41,7 @@ __all__ = [
     "EveryoneSignOut",
     "FakeGrant",
     "FakeOAuthProvider",
+    "InvalidOperatorError",
     "LiveSessions",
     "MfaFactor",
     "MfaRecoveryCode",

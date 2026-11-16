@@ -33,6 +33,7 @@ zap-report/
 !.env.example
 !apps/web/.env.development
 *.pem
+!apps/server/certs/rds-global-bundle.pem
 *.key
 
 .DS_Store

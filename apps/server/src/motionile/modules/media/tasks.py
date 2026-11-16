@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.core.clock import Clock
 from motionile.core.config import get_settings
 from motionile.core.resources import build_resources
+from motionile.core.tasks.aggregate_lock import Aggregate, postgres_aggregate_lease
 from motionile.core.tasks.registry import Queue, defer_after_commit, periodic_task, task
 from motionile.core.tasks.stalled import resumable_tasks
 from motionile.modules.media.builders import assets_for, render_events_for, render_pipeline_for, speech_for
@@ -49,12 +50,17 @@ async def run_render(render_id: str) -> None:
     from motionile.modules.media.pipeline.toolchain import build_toolchain  # noqa: PLC0415
 
     settings = get_settings()
-    resources = build_resources(settings, application_name="motionile-render")
-    try:
-        pipeline = render_pipeline_for(resources, lambda fps: build_toolchain(settings, fps))
-        await pipeline.run(UUID(render_id))
-    finally:
-        await resources.aclose()
+    lease = postgres_aggregate_lease(settings.database)
+    async with lease(Aggregate.RENDER, UUID(render_id)) as held:
+        if not held:
+            logger.warning("media.render_skipped_busy", render_id=render_id)
+            return
+        resources = build_resources(settings, application_name="motionile-render")
+        try:
+            pipeline = render_pipeline_for(resources, lambda fps: build_toolchain(settings, fps))
+            await pipeline.run(UUID(render_id))
+        finally:
+            await resources.aclose()
 
 
 @task(name=CHECK_COMPOSITION_TASK, queue=Queue.RENDER, retry=CHECK_RETRY)
@@ -101,7 +107,11 @@ async def worker_recovery_deps() -> AsyncGenerator[RenderRecoveryDeps]:
     resources = build_resources(get_settings(), application_name="motionile-render-recovery")
     try:
         yield RenderRecoveryDeps(
-            resources.database.transaction, SqlRenderJobRepository, render_events_for(resources), resources.clock
+            resources.database.transaction,
+            SqlRenderJobRepository,
+            render_events_for(resources),
+            resources.clock,
+            float(resources.settings.tasks.stalled_render_seconds),
         )
     finally:
         await resources.aclose()

@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -15,9 +16,11 @@ from motionile.modules.auth.events import SessionsRevokedEverywhere
 from motionile.modules.auth.repository import AuthRepository
 
 SIGN_OUT_EVERYONE_ACTION: Final = "auth.sessions.signed_out_everyone"
+SIGN_OUT_EVERYONE_STARTED_ACTION: Final = "auth.sessions.sign_out_everyone_started"
 SIGN_OUT_EVERYONE_REASON: Final = "admin"
 BATCH_SIZE: Final = 500
 MAX_REASON_LENGTH: Final = 200
+OPERATOR_PATTERN: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{0,99}$")
 
 logger = structlog.get_logger(__name__)
 
@@ -48,6 +51,11 @@ class ReasonTooLongError(ValueError):
         super().__init__(f"the reason must be at most {MAX_REASON_LENGTH} characters")
 
 
+class InvalidOperatorError(ValueError):
+    def __init__(self) -> None:
+        super().__init__("the operator must be 1 to 100 letters, digits or . _ @ + - characters")
+
+
 class EveryoneSignOut:
     def __init__(
         self,
@@ -66,10 +74,16 @@ class EveryoneSignOut:
             users, families = await self._store_factory(session).live_family_totals(self._resources.clock.now())
         return LiveSessions(users=users, families=families)
 
-    async def sign_out(self, *, revoke_integrations: bool, reason: str) -> SignOutReport:
+    async def sign_out(self, *, revoke_integrations: bool, reason: str, operator: str) -> SignOutReport:
         if len(reason) > MAX_REASON_LENGTH:
             raise ReasonTooLongError
+        if not OPERATOR_PATTERN.fullmatch(operator):
+            raise InvalidOperatorError
         started = self._resources.clock.now()
+        await self._audit(
+            SIGN_OUT_EVERYONE_STARTED_ACTION,
+            {"integrationsRevoked": revoke_integrations, "reason": reason, "operator": operator},
+        )
         users: set[UUID] = set()
         families = 0
         while True:
@@ -79,7 +93,16 @@ class EveryoneSignOut:
             families += len(batch)
             logger.info("auth.sign_out_everyone_batch", families=len(batch), total=families)
         report = SignOutReport(users=len(users), families=families, integrations_revoked=revoke_integrations)
-        await self._audit(report, reason)
+        await self._audit(
+            SIGN_OUT_EVERYONE_ACTION,
+            {
+                "users": report.users,
+                "families": report.families,
+                "integrationsRevoked": report.integrations_revoked,
+                "reason": reason,
+                "operator": operator,
+            },
+        )
         logger.warning(
             "auth.signed_out_everyone",
             users=report.users,
@@ -108,19 +131,7 @@ class EveryoneSignOut:
                     )
         return page
 
-    async def _audit(self, report: SignOutReport, reason: str) -> None:
+    async def _audit(self, action: str, metadata: dict[str, object]) -> None:
         async with self._resources.database.transaction() as session:
-            await record(
-                session,
-                AuditEvent(
-                    action=SIGN_OUT_EVERYONE_ACTION,
-                    actor_type=ActorType.SYSTEM,
-                    metadata={
-                        "users": report.users,
-                        "families": report.families,
-                        "integrationsRevoked": report.integrations_revoked,
-                        "reason": reason,
-                    },
-                ),
-                AuditContext(),
-            )
+            event = AuditEvent(action=action, actor_type=ActorType.SYSTEM, metadata=metadata)
+            await record(session, event, AuditContext())

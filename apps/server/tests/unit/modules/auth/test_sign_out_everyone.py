@@ -10,9 +10,20 @@ from tests.fakes.resources import FIXED_NOW
 
 from motionile.core.resources import Resources
 from motionile.modules.audit import ActorType, AuditContext, AuditEvent
-from motionile.modules.auth import EveryoneSignOut, ReasonTooLongError, SessionsRevokedEverywhere
+from motionile.modules.auth import (
+    EveryoneSignOut,
+    InvalidOperatorError,
+    ReasonTooLongError,
+    SessionsRevokedEverywhere,
+)
 from motionile.modules.auth import everyone as everyone_module
-from motionile.modules.auth.everyone import SIGN_OUT_EVERYONE_ACTION, FamilyStore, LiveSessions, SignOutReport
+from motionile.modules.auth.everyone import (
+    SIGN_OUT_EVERYONE_ACTION,
+    SIGN_OUT_EVERYONE_STARTED_ACTION,
+    FamilyStore,
+    LiveSessions,
+    SignOutReport,
+)
 from motionile.modules.auth.service import AuthService
 from motionile.scripts import sign_out_everyone
 
@@ -109,7 +120,9 @@ async def test_a_dry_count_sees_only_live_families_that_started_before_now(fixtu
 
 
 async def test_every_family_that_started_before_the_run_is_revoked_denied_and_reported(fixture: Fixture) -> None:
-    report = await fixture.sign_out(batch_size=2).sign_out(revoke_integrations=True, reason="signing key leak")
+    report = await fixture.sign_out(batch_size=2).sign_out(
+        revoke_integrations=True, reason="signing key leak", operator="oncall@motionile"
+    )
 
     assert report == SignOutReport(users=2, families=3, integrations_revoked=True)
     assert fixture.families.revoke_calls == [[UUID(int=101), UUID(int=102)], [UUID(int=103)]]
@@ -121,7 +134,7 @@ async def test_every_family_that_started_before_the_run_is_revoked_denied_and_re
 
 
 async def test_each_user_has_their_mcp_grants_and_api_keys_revoked_once(fixture: Fixture) -> None:
-    await fixture.sign_out(batch_size=1).sign_out(revoke_integrations=True, reason="incident 42")
+    await fixture.sign_out(batch_size=1).sign_out(revoke_integrations=True, reason="incident 42", operator="oncall")
 
     assert [(event.user_id, event.reason) for event in fixture.published] == [
         (USER_A, "signed_out_everyone"),
@@ -130,41 +143,88 @@ async def test_each_user_has_their_mcp_grants_and_api_keys_revoked_once(fixture:
 
 
 async def test_integrations_can_be_kept(fixture: Fixture) -> None:
-    report = await fixture.sign_out().sign_out(revoke_integrations=False, reason="session store reset")
+    report = await fixture.sign_out().sign_out(
+        revoke_integrations=False, reason="session store reset", operator="oncall"
+    )
 
     assert report.integrations_revoked is False
     assert fixture.published == []
 
 
-async def test_one_system_audit_row_records_the_counts_and_the_reason(fixture: Fixture) -> None:
+async def test_a_started_row_before_any_revocation_and_a_counts_row_after_name_the_operator(
+    fixture: Fixture,
+) -> None:
     fixture.state.audit.clear()
+    revoked_when_started: list[int] = []
+    original = fixture.families.revoke_families
 
-    await fixture.sign_out().sign_out(revoke_integrations=True, reason="signing key leak")
+    async def counting(family_ids: Sequence[UUID], reason: str, now: datetime) -> int:
+        revoked_when_started.append(len(fixture.state.audit))
+        return await original(family_ids, reason, now)
 
-    [event] = fixture.state.audit
-    assert (event.action, event.actor_type, event.actor_user_id) == (SIGN_OUT_EVERYONE_ACTION, ActorType.SYSTEM, None)
-    assert event.metadata == {"users": 2, "families": 3, "integrationsRevoked": True, "reason": "signing key leak"}
+    fixture.families.revoke_families = counting
+
+    await fixture.sign_out().sign_out(revoke_integrations=True, reason="signing key leak", operator="oncall@motionile")
+
+    started, finished = fixture.state.audit
+    assert (started.action, started.actor_type, started.actor_user_id) == (
+        SIGN_OUT_EVERYONE_STARTED_ACTION,
+        ActorType.SYSTEM,
+        None,
+    )
+    assert started.metadata == {
+        "integrationsRevoked": True,
+        "reason": "signing key leak",
+        "operator": "oncall@motionile",
+    }
+    assert (finished.action, finished.actor_type) == (SIGN_OUT_EVERYONE_ACTION, ActorType.SYSTEM)
+    assert finished.metadata == {
+        "users": 2,
+        "families": 3,
+        "integrationsRevoked": True,
+        "reason": "signing key leak",
+        "operator": "oncall@motionile",
+    }
+    assert revoked_when_started == [1, 1]
 
 
 async def test_a_second_run_finds_nothing_left_but_still_audits(fixture: Fixture) -> None:
-    await fixture.sign_out().sign_out(revoke_integrations=True, reason="first")
+    await fixture.sign_out().sign_out(revoke_integrations=True, reason="first", operator="oncall")
     fixture.state.audit.clear()
 
-    report = await fixture.sign_out().sign_out(revoke_integrations=True, reason="second")
+    report = await fixture.sign_out().sign_out(revoke_integrations=True, reason="second", operator="oncall")
 
     assert report == SignOutReport(users=0, families=0, integrations_revoked=True)
-    assert len(fixture.state.audit) == 1
+    assert [event.action for event in fixture.state.audit] == [
+        SIGN_OUT_EVERYONE_STARTED_ACTION,
+        SIGN_OUT_EVERYONE_ACTION,
+    ]
 
 
 async def test_an_overlong_reason_is_refused_before_anything_is_revoked(fixture: Fixture) -> None:
     with pytest.raises(ReasonTooLongError):
-        await fixture.sign_out().sign_out(revoke_integrations=True, reason="x" * 201)
+        await fixture.sign_out().sign_out(revoke_integrations=True, reason="x" * 201, operator="oncall")
 
     assert fixture.families.revoke_calls == []
 
 
-def test_the_script_never_revokes_without_the_confirmation_flag() -> None:
-    options = sign_out_everyone.parser().parse_args(["--reason", "drill"])
+@pytest.mark.parametrize("operator", ["", "two words", "x" * 101, "-leading", "semi;colon"])
+async def test_an_operator_that_is_not_a_plain_handle_is_refused_before_anything_is_audited_or_revoked(
+    fixture: Fixture, operator: str
+) -> None:
+    fixture.state.audit.clear()
 
-    assert options.confirmed is False
-    assert sign_out_everyone.parser().parse_args([sign_out_everyone.CONFIRMATION_FLAG]).confirmed is True
+    with pytest.raises(InvalidOperatorError):
+        await fixture.sign_out().sign_out(revoke_integrations=True, reason="drill", operator=operator)
+
+    assert fixture.families.revoke_calls == []
+    assert fixture.state.audit == []
+
+
+def test_the_script_never_revokes_without_the_confirmation_flag() -> None:
+    request = sign_out_everyone.request_from(["--reason", "drill", "--operator", "oncall"])
+
+    assert request.confirmed is False
+    assert (request.reason, request.operator) == ("drill", "oncall")
+    assert sign_out_everyone.request_from([sign_out_everyone.CONFIRMATION_FLAG]).confirmed is True
+    assert sign_out_everyone.request_from([sign_out_everyone.CONFIRMATION_FLAG, "--operator", " "]).operator is None

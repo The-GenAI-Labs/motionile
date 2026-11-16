@@ -71,7 +71,7 @@ x-migration-parameters: &migration-parameters
   - path: ../.env
     required: true
   - path: ../.env.migrate
-    required: true
+    required: false
 
 x-logging: &logging
   driver: awslogs

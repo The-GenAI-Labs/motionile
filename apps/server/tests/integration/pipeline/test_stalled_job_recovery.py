@@ -12,14 +12,9 @@ from sqlalchemy import text
 from tests.integration.pipeline.support import PipelineEnv
 
 from motionile.core.config import Settings
-from motionile.core.tasks.app import TASK_NAMESPACE, create_task_app, open_for_deferring
+from motionile.core.tasks.app import create_task_app, open_for_deferring
 from motionile.core.tasks.registry import Queue
-from motionile.core.tasks.stalled import (
-    ProcrastinateStalledJobs,
-    RecoveryReport,
-    ResumableTasks,
-    StalledJobRecovery,
-)
+from motionile.core.tasks.stalled import PostgresStalledJobs, RecoveryReport, ResumableTasks, StalledJobRecovery
 from motionile.modules.generation import install_runner
 from motionile.modules.generation.runner import registry as runner_registry
 from motionile.modules.generation.stall_recovery import StalledGenerationJobs
@@ -34,7 +29,11 @@ WORKER_SCRIPT: Final = Path(__file__).with_name("stalling_worker.py")
 SERVER_ROOT: Final = Path(__file__).resolve().parents[3]
 START_TIMEOUT_SECONDS: Final = 120.0
 POLL_SECONDS: Final = 0.1
-HEARTBEAT_STALE_SECONDS: Final = 1.0
+STALE_SECONDS: Final = 1.0
+FAST_HEARTBEAT_SECONDS: Final = 0.2
+SLOW_HEARTBEAT_SECONDS: Final = 600.0
+THRESHOLDS: Final = {Queue.GENERATION: STALE_SECONDS}
+FORGET_WORKER: Final = text("UPDATE procrastinate_jobs SET worker_id = NULL WHERE args->>'job_id' = :job")
 
 
 def worker_environment(settings: Settings) -> dict[str, str]:
@@ -78,51 +77,70 @@ async def ledger_keys(env: PipelineEnv, job_id: UUID) -> list[str]:
         return [str(row[0]) for row in rows]
 
 
-def recovery_tasks(env: PipelineEnv) -> ResumableTasks:
+def recovery(env: PipelineEnv) -> StalledJobRecovery:
     @asynccontextmanager
     async def open_sweeper() -> AsyncGenerator[Sweeper]:
         yield sweeper_for(env.resources)
 
     tasks = ResumableTasks()
     tasks.register(StalledGenerationJobs(open_sweeper).task(RUN_JOB_TASK, GENERATION_MAX_ATTEMPTS))
-    return tasks
+    return StalledJobRecovery(PostgresStalledJobs(env.resources.database.transaction), tasks, THRESHOLDS)
 
 
-async def kill_worker_mid_stage(settings: Settings, marker: Path) -> None:
+@asynccontextmanager
+async def stalling_worker(settings: Settings, marker: Path, heartbeat_seconds: float) -> AsyncGenerator[None]:
     process = await asyncio.create_subprocess_exec(
-        sys.executable, str(WORKER_SCRIPT), str(marker), env=worker_environment(settings), cwd=SERVER_ROOT
+        sys.executable,
+        str(WORKER_SCRIPT),
+        str(marker),
+        str(heartbeat_seconds),
+        env=worker_environment(settings),
+        cwd=SERVER_ROOT,
     )
     try:
         await wait_until(marker.exists)
+        yield
     finally:
         process.send_signal(signal.SIGKILL)
         await process.wait()
     assert process.returncode == -signal.SIGKILL
 
 
-async def test_a_job_whose_worker_is_killed_mid_stage_resumes_and_completes_with_one_charge(
-    pipeline_env: PipelineEnv, settings: Settings, tmp_path: Path
-) -> None:
-    env = pipeline_env
+async def kill_worker_mid_stage(settings: Settings, marker: Path) -> None:
+    async with stalling_worker(settings, marker, FAST_HEARTBEAT_SECONDS):
+        pass
+
+
+async def deferred_job(env: PipelineEnv, settings: Settings, *, attempts: int = 0) -> UUID:
     await env.fund(FUNDS)
     job_id = await env.start()
     app = create_task_app(settings)
     async with open_for_deferring(app, settings):
         await run_job.configure(lock=str(job_id)).defer_async(job_id=str(job_id))
+        await app.job_manager.connector.execute_query_async(
+            "UPDATE procrastinate_jobs SET attempts = %(attempts)s WHERE args->>'job_id' = %(job)s",
+            attempts=attempts,
+            job=str(job_id),
+        )
+    return job_id
+
+
+async def test_a_job_whose_worker_is_killed_mid_stage_resumes_and_completes_with_one_charge(
+    pipeline_env: PipelineEnv, settings: Settings, tmp_path: Path
+) -> None:
+    env = pipeline_env
+    job_id = await deferred_job(env, settings)
 
     await kill_worker_mid_stage(settings, tmp_path / "started")
 
     assert (await env.job(job_id))["status"] == "planning"
     assert await task_row(env, job_id) == ("doing", 0)
-    await asyncio.sleep(HEARTBEAT_STALE_SECONDS * 2)
-    async with open_for_deferring(app, settings):
-        report = await StalledJobRecovery(
-            ProcrastinateStalledJobs(app.job_manager, TASK_NAMESPACE), recovery_tasks(env), HEARTBEAT_STALE_SECONDS
-        ).run()
-    assert report == RecoveryReport(resumed=1)
+    await asyncio.sleep(STALE_SECONDS * 2)
+    assert await recovery(env).run() == RecoveryReport(resumed=1)
     assert await task_row(env, job_id) == ("todo", 1)
     assert await ledger_keys(env, job_id) == [f"job:{job_id}:reserve"]
 
+    app = create_task_app(settings)
     install_runner(env.runner())
     try:
         async with open_for_deferring(app, settings):
@@ -142,27 +160,66 @@ async def test_a_job_whose_worker_keeps_dying_is_failed_after_its_attempts_and_i
     pipeline_env: PipelineEnv, settings: Settings, tmp_path: Path
 ) -> None:
     env = pipeline_env
-    await env.fund(FUNDS)
-    job_id = await env.start()
-    app = create_task_app(settings)
-    async with open_for_deferring(app, settings):
-        await run_job.configure(lock=str(job_id)).defer_async(job_id=str(job_id))
-        await app.job_manager.connector.execute_query_async(
-            "UPDATE procrastinate_jobs SET attempts = %(attempts)s WHERE args->>'job_id' = %(job)s",
-            attempts=GENERATION_MAX_ATTEMPTS - 1,
-            job=str(job_id),
-        )
+    job_id = await deferred_job(env, settings, attempts=GENERATION_MAX_ATTEMPTS - 1)
 
     await kill_worker_mid_stage(settings, tmp_path / "started")
-    await asyncio.sleep(HEARTBEAT_STALE_SECONDS * 2)
-    async with open_for_deferring(app, settings):
-        report = await StalledJobRecovery(
-            ProcrastinateStalledJobs(app.job_manager, TASK_NAMESPACE), recovery_tasks(env), HEARTBEAT_STALE_SECONDS
-        ).run()
+    await asyncio.sleep(STALE_SECONDS * 2)
 
-    assert report == RecoveryReport(exhausted=1)
+    assert await recovery(env).run() == RecoveryReport(exhausted=1)
     job = await env.job(job_id)
     assert (job["status"], job["errorCode"]) == ("failed", "job_stalled")
-    assert await task_row(env, job_id) == ("failed", GENERATION_MAX_ATTEMPTS - 1)
+    assert await task_row(env, job_id) == ("failed", GENERATION_MAX_ATTEMPTS)
     assert await ledger_keys(env, job_id) == [f"job:{job_id}:reserve", f"job:{job_id}:release"]
     assert await env.generation.wallet(env.generation.primary_id) == (FUNDS, 0)
+
+
+@pytest.mark.parametrize("pruned", [False, True])
+async def test_a_slow_but_alive_worker_is_never_retried_even_when_its_heartbeat_is_stale_or_pruned(
+    pipeline_env: PipelineEnv, settings: Settings, tmp_path: Path, pruned: bool
+) -> None:
+    env = pipeline_env
+    job_id = await deferred_job(env, settings, attempts=GENERATION_MAX_ATTEMPTS - 1)
+
+    async with stalling_worker(settings, tmp_path / "started", SLOW_HEARTBEAT_SECONDS):
+        await asyncio.sleep(STALE_SECONDS * 2)
+        if pruned:
+            async with env.generation.database.transaction() as session:
+                await session.execute(FORGET_WORKER, {"job": str(job_id)})
+
+        assert await recovery(env).run() == RecoveryReport(skipped=1)
+
+        assert await task_row(env, job_id) == ("doing", GENERATION_MAX_ATTEMPTS - 1)
+        job = await env.job(job_id)
+        assert (job["status"], job["errorCode"]) == ("planning", None)
+        assert await ledger_keys(env, job_id) == [f"job:{job_id}:reserve"]
+
+
+async def test_a_pruned_worker_that_died_is_recovered_once_its_start_is_old_enough(
+    pipeline_env: PipelineEnv, settings: Settings, tmp_path: Path
+) -> None:
+    env = pipeline_env
+    job_id = await deferred_job(env, settings)
+
+    await kill_worker_mid_stage(settings, tmp_path / "started")
+    async with env.generation.database.transaction() as session:
+        await session.execute(FORGET_WORKER, {"job": str(job_id)})
+    await asyncio.sleep(STALE_SECONDS * 2)
+
+    assert await recovery(env).run() == RecoveryReport(resumed=1)
+    assert await task_row(env, job_id) == ("todo", 1)
+
+
+async def test_two_recovery_runs_at_once_retry_a_dead_job_exactly_once(
+    pipeline_env: PipelineEnv, settings: Settings, tmp_path: Path
+) -> None:
+    env = pipeline_env
+    job_id = await deferred_job(env, settings)
+    await kill_worker_mid_stage(settings, tmp_path / "started")
+    await asyncio.sleep(STALE_SECONDS * 2)
+
+    reports = await asyncio.gather(recovery(env).run(), recovery(env).run(), recovery(env).run())
+
+    assert sum(report.resumed for report in reports) == 1
+    assert sum(report.raced for report in reports) == 0
+    assert await task_row(env, job_id) == ("todo", 1)
+    assert await ledger_keys(env, job_id) == [f"job:{job_id}:reserve"]

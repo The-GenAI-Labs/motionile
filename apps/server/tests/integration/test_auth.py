@@ -215,7 +215,7 @@ async def test_signing_out_everyone_ends_every_live_session_and_audits_it_once(
     sign_out = EveryoneSignOut(resources)
     assert await sign_out.live_sessions() == LiveSessions(users=1, families=1)
 
-    report = await sign_out.sign_out(revoke_integrations=False, reason="integration drill")
+    report = await sign_out.sign_out(revoke_integrations=False, reason="integration drill", operator="itest")
 
     assert (report.users, report.families) == (1, 1)
     assert (await auth_client.get("/v1/auth/me")).status_code == 401

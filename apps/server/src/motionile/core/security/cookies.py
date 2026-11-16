@@ -22,7 +22,8 @@ MFA_TICKET_SECONDS = 300
 
 
 def csrf_cookie_of(cookies: Mapping[str, str]) -> str | None:
-    return cookies.get(CSRF_COOKIE) or cookies.get(LEGACY_CSRF_COOKIE)
+    current = cookies.get(CSRF_COOKIE)
+    return cookies.get(LEGACY_CSRF_COOKIE) if current is None else current
 
 
 @dataclass(frozen=True)

@@ -44,24 +44,14 @@ class StalledGenerationJobs:
     def __init__(self, open_sweeper: SweeperSource = worker_sweeper) -> None:
         self._open_sweeper = open_sweeper
 
-    async def claim(self, arguments: Mapping[str, JSONValue]) -> Resumption:
+    async def recover(self, arguments: Mapping[str, JSONValue], exhausted: bool) -> Resumption:
         job_id = job_id_of(arguments)
         if job_id is None:
             return Resumption.ABANDON
         async with self._open_sweeper() as sweeper:
-            renewed = await sweeper.renew_lease(job_id)
-        logger.info("generation.stalled_job_claimed", job_id=str(job_id), resumed=renewed)
-        return Resumption.RESUME if renewed else Resumption.ABANDON
-
-    async def give_up(self, arguments: Mapping[str, JSONValue]) -> None:
-        job_id = job_id_of(arguments)
-        if job_id is None:
-            return
-        async with self._open_sweeper() as sweeper:
-            failed = await sweeper.fail_unrecoverable(job_id)
-        logger.warning("generation.stalled_job_failed", job_id=str(job_id), failed=failed)
+            outcome = await sweeper.recover_stalled(job_id, exhausted=exhausted)
+        logger.info("generation.stalled_job_recovered", job_id=str(job_id), exhausted=exhausted, outcome=outcome.value)
+        return outcome
 
     def task(self, name: str, max_attempts: int) -> ResumableTask:
-        return ResumableTask(
-            name=name, queue=Queue.GENERATION, max_attempts=max_attempts, claim=self.claim, give_up=self.give_up
-        )
+        return ResumableTask(name=name, queue=Queue.GENERATION, max_attempts=max_attempts, recover=self.recover)

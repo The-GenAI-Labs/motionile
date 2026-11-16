@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
-from sqlalchemy import Delete, Update, delete, func, select, text, update
+from sqlalchemy import Delete, Update, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.engine.ai.job_options import JobStatus
@@ -11,7 +11,6 @@ from motionile.modules.generation import Job
 from motionile.modules.media import Asset, Render
 from motionile.modules.retention.rules import BATCH_SIZE, DeleteRule, ScrubRule
 
-ALLOW_PURGE: Final = text("SET LOCAL motionile.allow_purge = 'on'")
 RELEASED_JOB_STATUSES: Final = (JobStatus.FAILED.value, JobStatus.CANCELLED.value)
 
 
@@ -35,8 +34,8 @@ class SqlRetentionRepository:
         self.session = session
 
     async def delete_batch(self, rule: DeleteRule, now: datetime) -> int:
-        if rule.allow_purge:
-            await self.session.execute(ALLOW_PURGE)
+        if rule.owner_purge is not None:
+            return int(await self.session.scalar(rule.owner_purge, {"as_of": now, "batch": BATCH_SIZE}) or 0)
         result = await self.session.execute(delete_statement(rule, now))
         return int(getattr(result, "rowcount", 0) or 0)
 

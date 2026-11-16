@@ -173,7 +173,7 @@ class SqlPipelineStore:
 
     async def transition(self, job_id: UUID, to: JobStatus, *, stage: str) -> bool:
         async with self._transaction() as session:
-            sources = sources_for(to) if to.is_terminal else sources_for(to) | {to}
+            sources = sources_for(to) if to.is_terminal else (sources_for(to) | {to}) - {JobStatus.HELD}
             return await self._repo(session).move(job_id, to, sources, stage)
 
     async def emit(self, job_id: UUID, event: JobEventDraft) -> None:

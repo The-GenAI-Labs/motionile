@@ -205,8 +205,11 @@ async def test_retention_purges_old_rows_and_keeps_open_held_and_recent_ones(
     assert events == {recent_allow.id, old_open.id, held_match.id}
     assert reviews == {open_review.id, held_review.id}
 
+    await session.execute(
+        update(SafetyReview).where(SafetyReview.id == held_review.id).values(legal_hold_until=NOW - timedelta(days=1))
+    )
     for name in ("safety_reviews", "moderation_events_flagged"):
-        await retention.delete_batch(RULES[name], NOW + timedelta(days=31))
+        await retention.delete_batch(RULES[name], NOW)
     survivors = set(await session.scalars(select(ModerationEvent.id).where(ModerationEvent.user_id == user)))
     assert held_match.id not in survivors
     assert old_open.id in survivors

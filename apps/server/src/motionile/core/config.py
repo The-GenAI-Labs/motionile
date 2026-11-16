@@ -121,6 +121,9 @@ class AppRole(StrEnum):
     MIGRATOR = "migrator"
 
 
+SERVICE_CHECKED_ROLES: frozenset[AppRole] = frozenset({AppRole.SERVICE, AppRole.MIGRATOR})
+
+
 class ProvidersMode(StrEnum):
     FAKE = "fake"
     LIVE = "live"
@@ -1399,7 +1402,8 @@ class ObservabilitySettings(GroupSettings):
 class TaskQueueSettings(GroupSettings):
     model_config = SettingsConfigDict(env_prefix="TASKS_")
 
-    stalled_heartbeat_seconds: int = Field(default=120, ge=30, le=3_600)
+    stalled_generation_seconds: int = Field(default=300, ge=300, le=7_200)
+    stalled_render_seconds: int = Field(default=600, ge=600, le=7_200)
 
 
 class ProcessEnvironment(GroupSettings):
@@ -1476,6 +1480,8 @@ class Settings(BaseModel):
             and self.app.providers_mode is not ProvidersMode.FAKE
         ):
             raise ValueError("SEARCH_PROVIDER=fake requires PROVIDERS_MODE=fake")
+        if self.tasks.stalled_render_seconds >= self.render.stall_seconds:
+            raise ValueError("TASKS_STALLED_RENDER_SECONDS must stay below RENDER_STALL_SECONDS")
         if self.app.providers_mode is not ProvidersMode.FAKE:
             if self.safety.moderation_provider == "fake":
                 raise ValueError("SAFETY_MODERATION_PROVIDER=fake requires PROVIDERS_MODE=fake")
@@ -1505,11 +1511,11 @@ class Settings(BaseModel):
             problems.append("ENCRYPTION_KEYS must be set")
         if "bucket" not in self.storage.model_fields_set:
             problems.append("STORAGE_BUCKET must be set")
-        if self.app.role is AppRole.SERVICE:
+        if self.app.role in SERVICE_CHECKED_ROLES:
             problems.extend(self.service_deployment_problems())
         problems.extend(self.audio_deployment_problems())
         problems.extend(self.media_deployment_problems())
-        if self.app.role is AppRole.SERVICE:
+        if self.app.role in SERVICE_CHECKED_ROLES:
             problems.extend(self.ai_deployment_problems())
             problems.extend(self.search_deployment_problems())
             problems.extend(self.publishing_deployment_problems())
@@ -1630,7 +1636,7 @@ class Settings(BaseModel):
                 "CLOUDFRONT_KEY_PAIR_ID": self.media.cloudfront_key_pair_id,
                 "MEDIA_COOKIE_DOMAIN or AUTH_COOKIE_DOMAIN": self.media_cookie_domain,
             }
-            if self.app.role is AppRole.SERVICE:
+            if self.app.role in SERVICE_CHECKED_ROLES:
                 required["CLOUDFRONT_PRIVATE_KEY"] = self.media.cloudfront_private_key
             problems.extend(f"{name} must be set" for name, value in required.items() if not value)
         return problems

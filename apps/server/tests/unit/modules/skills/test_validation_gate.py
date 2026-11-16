@@ -7,6 +7,8 @@ import pytest
 from tests.unit.modules.skills.user_support import CONTEXT, USER, UserHarness, draft, make_user_harness
 
 from motionile.core.errors import ServiceUnavailableError, ValidationAppError
+from motionile.engine.ai.rag import sandboxed
+from motionile.engine.ai.rag.sandboxed import ParseProcessConfig, run_worker
 from motionile.modules.skills.exceptions import SkillValidationBusyError, SkillValidationTimeoutError
 from motionile.modules.skills.validation_gate import ValidationGate
 
@@ -130,3 +132,82 @@ async def test_the_service_validates_drafts_and_creates_skills_through_the_gate(
     assert report.valid
     assert created.slug == "my-skill"
     assert gate.runs == 2
+
+
+async def test_async_work_that_overruns_is_cancelled_and_frees_its_slot() -> None:
+    gate = ValidationGate(slots=1, timeout_seconds=0.05)
+    cancelled = asyncio.Event()
+
+    async def hang() -> str:
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+        return "never"
+
+    async def quick() -> str:
+        return "done"
+
+    with pytest.raises(SkillValidationTimeoutError) as timeout:
+        await gate.limit(hang)
+
+    assert timeout.value.code == "skill_validation_timeout"
+    assert cancelled.is_set()
+    assert await gate.limit(quick) == "done"
+
+
+class SilentInput:
+    def write(self, _data: bytes) -> None:
+        return None
+
+    async def drain(self) -> None:
+        return None
+
+    def close(self) -> None:
+        return None
+
+    async def wait_closed(self) -> None:
+        return None
+
+
+class HangingParser:
+    def __init__(self) -> None:
+        self.pid = 4242
+        self.stdin = SilentInput()
+        self.stdout = asyncio.StreamReader()
+        self.killed = asyncio.Event()
+        self.reaped = False
+
+    async def wait(self) -> int:
+        await self.killed.wait()
+        self.reaped = True
+        return -9
+
+
+async def test_a_parser_run_cancelled_by_the_gate_kills_the_process_tree_and_reaps_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    parser = HangingParser()
+    killed: list[int] = []
+
+    async def spawn(*_arguments: object, **_options: object) -> HangingParser:
+        return parser
+
+    def kill_tree(process: HangingParser) -> None:
+        killed.append(process.pid)
+        process.killed.set()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    monkeypatch.setattr(sandboxed, "kill_process_tree", kill_tree)
+    gate = ValidationGate(slots=1, timeout_seconds=0.05)
+    process = ParseProcessConfig(require_limits=False, wall_seconds=30.0)
+
+    async def inspect() -> tuple[int, bytes | None]:
+        return await run_worker(b"header", b"archive", 1024, process)
+
+    with pytest.raises(SkillValidationTimeoutError):
+        await gate.limit(inspect)
+
+    assert killed == [parser.pid]
+    assert parser.reaped

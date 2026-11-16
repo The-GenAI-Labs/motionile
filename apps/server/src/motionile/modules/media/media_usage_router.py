@@ -9,7 +9,7 @@ from motionile.modules.auth import enforce_csrf
 from motionile.modules.media.scene_media_dependencies import MediaUsageServiceDep
 from motionile.modules.media.scene_media_schemas import MediaUsageQuery, MediaUsageView
 
-MEDIA_USAGE_PERMISSION = "jobs.read_all"
+MEDIA_USAGE_PERMISSION = "media.usage.read"
 
 media_usage_router = APIRouter(
     prefix="/admin/media",

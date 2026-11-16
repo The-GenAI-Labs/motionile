@@ -31,6 +31,7 @@ import { findFormat, useFormats } from "@/features/generation/hooks/use-formats"
 import { useJob } from "@/features/generation/hooks/use-job";
 import { useJobMedia } from "@/features/generation/hooks/use-scene-media";
 import { useApproveJob, useSaveStoryboard } from "@/features/generation/hooks/use-storyboard";
+import { SCENE_UPLOAD_DEFAULT_MAX_BYTES } from "@/features/generation/schemas/scene-media.schema";
 import {
   mediaRequestsOf,
   newSceneDraft,
@@ -154,6 +155,8 @@ export function StoryboardEditor({ jobId, view, onReload }: StoryboardEditorProp
     uploadsEnabled:
       settingFlag(values["media.enabled"], true) &&
       settingFlag(values["media.uploads_enabled"], false),
+    uploadMaxBytes:
+      settingNumber(values["media.scene_upload_max_bytes"]) ?? SCENE_UPLOAD_DEFAULT_MAX_BYTES,
   };
   const sensors = useSensors(
     useSensor(PointerSensor),

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const HERO_HEADING = "Create stunning explainer videos from one question";
+const HERO_HEADING = "The video editor you just talk to";
 
 test("home page presents the product", async ({ page }) => {
   await page.goto("/");
@@ -16,7 +16,7 @@ test("home page presents the product", async ({ page }) => {
 test("the gallery link opens the explore page", async ({ page }) => {
   await page.goto("/");
 
-  await page.getByRole("link", { name: "Explore the gallery" }).click();
+  await page.getByRole("link", { name: "Explore the full gallery" }).click();
 
   await expect(page).toHaveURL(/\/explore$/);
   await expect(

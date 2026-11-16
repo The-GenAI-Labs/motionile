@@ -26,12 +26,8 @@ from motionile.modules.media.scene_media_schemas import SceneUploadView
 FILE_FIELD: Final = "file"
 RIGHTS_FIELD: Final = "rightsAttested"
 UPLOAD_FIELDS: Final = frozenset({FILE_FIELD, RIGHTS_FIELD})
-SCENE_UPLOAD_MAX_BYTES: Final = 10 * 1024 * 1024
 TRUE_VALUES: Final = frozenset({"true"})
 UPLOAD_SCHEMA_NAME: Final = "Body_media_upload_scene_image"
-SCENE_FORM_LIMITS: Final = FormLimits(
-    SCENE_UPLOAD_MAX_BYTES + FORM_OVERHEAD_BYTES, max_files=1, max_fields=2, max_field_bytes=SCENE_UPLOAD_MAX_BYTES
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,8 +52,14 @@ def scene_upload_schema() -> dict[str, Any]:
 SCENE_UPLOAD_OPENAPI: Final = multipart_body(UPLOAD_SCHEMA_NAME, scene_upload_schema())
 
 
-async def read_scene_upload(request: Request) -> SceneUpload:
-    form = await parse_bounded_form(request, SCENE_FORM_LIMITS, SceneUploadTooLargeError, required_field=FILE_FIELD)
+def scene_form_limits(max_bytes: int) -> FormLimits:
+    return FormLimits(max_bytes + FORM_OVERHEAD_BYTES, max_files=1, max_fields=2, max_field_bytes=max_bytes)
+
+
+async def read_scene_upload(request: Request, max_bytes: int) -> SceneUpload:
+    form = await parse_bounded_form(
+        request, scene_form_limits(max_bytes), SceneUploadTooLargeError, required_field=FILE_FIELD
+    )
     try:
         parts = unique_parts(form, UPLOAD_FIELDS)
         file = parts.get(FILE_FIELD)
@@ -68,7 +70,7 @@ async def read_scene_upload(request: Request) -> SceneUpload:
         attested = parts.get(RIGHTS_FIELD)
         if isinstance(attested, UploadFile):
             raise forbidden([RIGHTS_FIELD])
-        data = await read_upload_part(file, SCENE_UPLOAD_MAX_BYTES, SceneUploadTooLargeError)
+        data = await read_upload_part(file, max_bytes, SceneUploadTooLargeError)
     finally:
         await form.close()
     rights = isinstance(attested, str) and attested.strip().lower() in TRUE_VALUES
@@ -101,5 +103,5 @@ scene_upload_router = APIRouter(
 async def upload_scene_image(
     request: Request, user_id: CurrentUserIdDep, service: SceneUploadServiceDep
 ) -> SceneUploadView:
-    upload = await read_scene_upload(request)
+    upload = await read_scene_upload(request, await service.upload_limit())
     return await service.upload(user_id, upload.data, rights_attested=upload.rights_attested)

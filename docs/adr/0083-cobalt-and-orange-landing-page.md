@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-16
+- Superseded by: [ADR 0085](0085-paper-theme-and-editor-landing-page.md)
 - Amends: [ADR 0076](0076-orange-brand-accent-on-public-pages.md)
 - Amended by: [ADR 0084](0084-timeline-landing-page-and-archivo.md), which keeps the palette and replaces the layout
 

@@ -13,6 +13,8 @@ from motionile.engine.ai.formats.spec import FORMAT_BASE_KEY, FORMAT_METADATA_KE
 from motionile.engine.ai.ports import SkillLayer
 from motionile.engine.ai.scenes.style_tokens import StyleTokenError, parse_style_tokens
 from motionile.engine.ai.skills.loader import SHIPPED_SKILLS
+from motionile.engine.skill_archive import is_ignored_path
+from motionile.engine.skill_archive import path_problem as archive_path_problem
 from motionile.modules.skills.user_domain import (
     EXTENSION_KINDS,
     MAX_BODY_CHARACTERS,
@@ -32,7 +34,6 @@ from motionile.modules.skills.user_domain import (
 
 FRONTMATTER: Final = re.compile(r"\A---[ \t]*\n(?P<frontmatter>.*?)\n---[ \t]*(?:\n(?P<body>.*))?\Z", re.DOTALL)
 NAME_PATTERN: Final = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-SEGMENT_PATTERN: Final = re.compile(r"^[A-Za-z0-9._-]+$")
 XML_TAG: Final = re.compile(r"<[^<>]{1,200}>")
 PNG_MAGIC: Final = b"\x89PNG\r\n\x1a\n"
 JPEG_MAGIC: Final = b"\xff\xd8\xff"
@@ -50,8 +51,6 @@ ARCHIVE_MAGICS: Final = (
     b"\x28\xb5\x2f\xfd",
 )
 ARCHIVE_EXTENSIONS: Final = frozenset({"zip", "gz", "tgz", "tar", "bz2", "xz", "7z", "rar", "jar", "zst", "whl"})
-IGNORED_NAMES: Final = frozenset({".ds_store", "thumbs.db", "desktop.ini"})
-IGNORED_DIRECTORIES: Final = frozenset({"__macosx"})
 SCRIPTS_DIRECTORY: Final = "scripts"
 KNOWN_KEYS: Final = frozenset({"name", "description", "license", "metadata"})
 KNOWN_METADATA_KEYS: Final = frozenset({"motionile", "tokens", "layer", FORMAT_METADATA_KEY})
@@ -367,25 +366,8 @@ def compose_skill_md(fields: Fields, body: str) -> str:
 
 
 def path_problem(path: str) -> Finding | None:
-    if not path or path != path.strip():
-        return Finding("path_invalid", "A file path is empty or has surrounding whitespace.", path)
-    if "\\" in path or path.startswith("/") or (len(path) > 1 and path[1] == ":"):
-        return Finding("path_absolute", "File paths must be relative and use forward slashes.", path)
-    if len(path) > MAX_PATH_LENGTH:
-        return Finding("path_too_long", f"A file path is longer than {MAX_PATH_LENGTH} characters.", path)
-    segments = path.split("/")
-    if any(segment in {"", ".", ".."} for segment in segments) or ".." in path:
-        return Finding("path_traversal", "File paths must not contain empty, . or .. segments.", path)
-    if any(SEGMENT_PATTERN.fullmatch(segment) is None for segment in segments):
-        return Finding(
-            "path_invalid", "File paths may contain only letters, digits, dots, hyphens and underscores.", path
-        )
-    return None
-
-
-def is_ignored_path(path: str) -> bool:
-    segments = [segment.lower() for segment in path.split("/")]
-    return segments[-1] in IGNORED_NAMES or segments[0] in IGNORED_DIRECTORIES or segments[-1].startswith("._")
+    problem = archive_path_problem(path, MAX_PATH_LENGTH)
+    return Finding(problem.code, problem.message, problem.path) if problem is not None else None
 
 
 def extension_of(path: str) -> str:

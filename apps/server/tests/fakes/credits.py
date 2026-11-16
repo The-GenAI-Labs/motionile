@@ -146,6 +146,9 @@ class FakeCreditsStore:
     async def ledger_by_key(self, key: str) -> LedgerRecord | None:
         return next((entry for entry in self.ledger if entry.idempotency_key == key), None)
 
+    async def owned_ledger_entry(self, user_id: UUID, entry_id: UUID) -> LedgerRecord | None:
+        return next((entry for entry in self.ledger if entry.id == entry_id and entry.user_id == user_id), None)
+
     async def add_ledger(self, entry: LedgerRecord) -> None:
         if any(existing.idempotency_key == entry.idempotency_key for existing in self.ledger):
             raise ConstraintViolationError("uq_credit_ledger_idempotency_key")

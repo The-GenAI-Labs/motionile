@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 from uuid import UUID
 
 from pydantic import JsonValue
@@ -16,6 +16,9 @@ from motionile.engine.brand import BrandCopyRules, BrandTokens
 from motionile.engine.brand.pronunciation import PronunciationPlan
 from motionile.engine.media import MediaSource, SceneAssetRef
 from motionile.engine.provenance import AiDisclosure
+
+if TYPE_CHECKING:
+    from motionile.engine.ai.memory.models import RecalledMemories
 
 type JobSource = Literal["catalog", "query", "mcp"]
 type EventPayload = Mapping[str, JsonValue]
@@ -252,6 +255,7 @@ class ContextSection:
     text: str
     reference: bool = False
     contribution: ContextContribution | None = None
+    memories: "RecalledMemories | None" = None
 
 
 class JobBrand(AiModel):
@@ -420,7 +424,7 @@ class SkillRouter(Protocol):
         context: CallContext,
         *,
         token_budget: int,
-        reference_blocks: Sequence[str] = (),
+        memories: "RecalledMemories | None" = None,
     ) -> SelectedSkills: ...
 
 

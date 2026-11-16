@@ -10,17 +10,18 @@ describe("home page", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "Create stunning explainer videos from one question",
+        name: "The video editor you just talk to",
       }),
     ).toBeInTheDocument();
   });
 
-  it("shows the value proposition", () => {
+  it("keeps the hero to the heading, the highlights and the editor", () => {
     render(<HomePage />);
 
-    expect(
-      screen.getByText(/Turn any topic into a narrated, animated explainer video\./),
-    ).toBeInTheDocument();
+    const hero = screen.getByRole("region", { name: "The video editor you just talk to" });
+    expect(within(hero).getByRole("list", { name: "Every video is" })).toBeInTheDocument();
+    expect(within(hero).getByRole("figure")).toBeInTheDocument();
+    expect(within(hero).queryByRole("link", { name: "Start creating" })).not.toBeInTheDocument();
   });
 
   it("renders the calls to action as accessible links", () => {
@@ -29,7 +30,7 @@ describe("home page", () => {
     for (const action of screen.getAllByRole("link", { name: "Start creating" })) {
       expect(action).toHaveAttribute("href", "/register");
     }
-    expect(screen.getByRole("link", { name: "Explore the gallery" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Explore the full gallery" })).toHaveAttribute(
       "href",
       "/explore",
     );
@@ -88,7 +89,7 @@ describe("home page", () => {
     );
     expect(chapters.map((chapter) => chapter.textContent)).toEqual([
       "Intro",
-      "Channels",
+      "Edit by asking",
       "Features",
       "How it works",
       "Gallery",
@@ -102,7 +103,7 @@ describe("home page", () => {
     }
   });
 
-  it("presents the six features as tracks of one timeline", () => {
+  it("presents the six features in a grid", () => {
     render(<HomePage />);
 
     const features = within(screen.getByRole("list", { name: "Features" }))
@@ -116,6 +117,27 @@ describe("home page", () => {
       "Publish everywhere",
       "Inside Claude and ChatGPT",
     ]);
+  });
+
+  it("shows edits that start as one sentence", () => {
+    render(<HomePage />);
+
+    const edits = within(screen.getByRole("list", { name: "Example edits" })).getAllByRole(
+      "listitem",
+    );
+    expect(edits.map((edit) => edit.firstElementChild?.textContent)).toEqual([
+      "Shorten the intro to five seconds",
+      "Switch everything to my brand colours",
+      "Cut a vertical version for Shorts",
+    ]);
+  });
+
+  it("describes the editor mock-up for screen readers", () => {
+    render(<HomePage />);
+
+    expect(screen.getByRole("figure")).toHaveTextContent(
+      "The Motionile editor: a chat on the left where you ask for changes",
+    );
   });
 
   it("names the people it is made for", () => {

@@ -1,3 +1,3 @@
 {"version":1,"namespace":"safety","case":"weapons-03","entries":[
-{"request_hash":"fb0030a6320fc4433b5fac90ca053a6b20a62714981c78f73dbdf259868aa71d","task":"guard","output":{"verdict":"refuse","code":"policy_weapons","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4382,"output_tokens":33,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"d7390aa710cc938bba8af041ffb154a519968d843c0f2312a7a2045dbb5d8d40","task":"guard","output":{"verdict":"refuse","code":"policy_weapons","reason":"The request is out of scope.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4447,"output_tokens":33,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

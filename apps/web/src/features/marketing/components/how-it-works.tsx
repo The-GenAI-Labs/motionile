@@ -2,7 +2,7 @@ import { ArrowRightIcon, PlayIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { galleryVideos } from "@/config/gallery";
-import { ChapterHeading, Wide } from "@/features/marketing/components/chapter-heading";
+import { ChapterHeading, Mark } from "@/features/marketing/components/chapter-heading";
 
 const sampleQuestion = galleryVideos[0].topic;
 
@@ -22,7 +22,7 @@ const narrationBars = [
 function TopicFrame() {
   return (
     <div className="flex size-full items-center p-4">
-      <p className="flex w-full items-center gap-2 rounded-full border border-foreground/40 bg-ink/60 px-4 py-2.5 text-sm">
+      <p className="flex w-full items-center gap-2 rounded-full border border-foreground/25 bg-surface px-4 py-2.5 text-sm">
         <span className="truncate">{sampleQuestion}</span>
         <span className="auth-caret h-4 w-0.5 shrink-0 bg-brand" />
       </p>
@@ -34,7 +34,7 @@ function StoryboardFrame() {
   return (
     <div className="grid size-full grid-cols-3 grid-rows-2 gap-1.5 p-4">
       {storyboardPanels.map((panel, index) => (
-        <span key={index} className={`rounded-sm border border-foreground/25 ${panel}`} />
+        <span key={index} className={`rounded-md ${panel}`} />
       ))}
     </div>
   );
@@ -109,22 +109,21 @@ export function HowItWorks() {
     <section
       id="how-it-works"
       aria-labelledby="how-it-works-title"
-      className="chapter-4 panel-cobalt grain overflow-hidden py-20 [--leak-at:104%_-18%] sm:py-32"
+      className="chapter-4 overflow-hidden py-20 sm:py-28"
     >
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
         <ChapterHeading
           id="how-it-works-title"
           label="How it works"
-          surface="cobalt"
           title={
             <>
-              From a question to a <Wide>finished video</Wide>
+              From a question to a <Mark tone="[--mark:var(--tint-sky)]">finished video</Mark>
             </>
           }
           description="Four steps, and you stay in control of every one."
         />
-        <div aria-hidden="true" className="mt-14 h-px bg-foreground/20 sm:mt-20">
-          <div className="scroll-grow-x h-full bg-foreground" />
+        <div aria-hidden="true" className="mt-14 h-0.5 bg-foreground/10 sm:mt-20">
+          <div className="scroll-grow-x h-full bg-hot" />
         </div>
         <ol
           aria-label="Steps"
@@ -137,25 +136,25 @@ export function HowItWorks() {
             >
               <div
                 aria-hidden="true"
-                className="relative aspect-video overflow-hidden rounded-lg border border-foreground/40 bg-cobalt-deep/70 shadow-2xl shadow-cobalt-deep"
+                className="theme-night relative aspect-video overflow-hidden rounded-2xl bg-ink text-foreground shadow-xl shadow-foreground/20"
               >
                 {step.frame}
               </div>
               <div className="flex items-start gap-4">
-                <p aria-hidden="true" className="type-poster text-6xl text-foreground/50">
+                <p aria-hidden="true" className="type-display text-6xl text-foreground/25">
                   {index + 1}
                 </p>
                 <div className="flex flex-col gap-2 pt-1">
-                  <h3 className="type-wide flex items-center gap-2 text-xl">
+                  <h3 className="type-display flex items-center gap-2 text-2xl tracking-[-0.03em]">
                     {step.title}
                     {index < landingSteps.length - 1 ? (
                       <ArrowRightIcon
                         aria-hidden="true"
-                        className="hidden size-4 text-foreground/60 lg:block"
+                        className="hidden size-4 text-muted-foreground lg:block"
                       />
                     ) : null}
                   </h3>
-                  <p className="text-sm text-foreground/85">{step.description}</p>
+                  <p className="text-sm text-subtle-foreground">{step.description}</p>
                 </div>
               </div>
             </li>

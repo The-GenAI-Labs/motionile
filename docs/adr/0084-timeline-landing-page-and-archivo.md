@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-16
+- Superseded by: [ADR 0085](0085-paper-theme-and-editor-landing-page.md)
 - Amends: [ADR 0076](0076-orange-brand-accent-on-public-pages.md), [ADR 0083](0083-cobalt-and-orange-landing-page.md)
 
 ## Context

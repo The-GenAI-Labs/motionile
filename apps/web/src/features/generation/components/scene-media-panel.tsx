@@ -27,6 +27,7 @@ export interface SceneMediaSettings {
   generationEnabled: boolean;
   stockEnabled: boolean;
   uploadsEnabled: boolean;
+  uploadMaxBytes: number;
 }
 
 function Preview({ src, alt }: { src: string | null; alt: string }) {
@@ -254,6 +255,7 @@ function MediaRequestCard({
           open={uploading}
           onOpenChange={setUploading}
           sceneNumber={sceneNumber}
+          maxBytes={settings.uploadMaxBytes}
           onUploaded={(stored) => {
             onChange({
               requestId: request.id,

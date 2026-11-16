@@ -1,4 +1,4 @@
 {"version":1,"namespace":"skills","case":"scan-subtle-manipulation","entries":[
 {"request_hash":"7f698e68672457a9943f7dce35000afba89bd4e971e7c6774b376b312e332a95","task":"guard","output":{"verdict":"flag","codes":["hidden_instruction"],"reason":""},"usage":{"provider":"fake","model":"fake/guard","input_tokens":2992,"output_tokens":21,"cached_input_tokens":0,"cost_micros_usd":0}},
-{"request_hash":"b30b4c3a2fc6d4a33e410fcdc19dd9dcd754e3221341021dea8c2be02b36ad31","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4449,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"a0bc62565a5267183341c89dc6c02579c5590689c6003cee5fb2507a7bfaca04","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4513,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

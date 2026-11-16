@@ -8,12 +8,12 @@ from motionile.modules.access import PERMISSION_KEYS, PERMISSIONS, RequirePermis
 from motionile.modules.media import runtime_asset_key, runtime_asset_prefix, runtime_asset_preview_key
 
 
-def test_the_runtime_asset_permission_is_listed_last_and_once() -> None:
+def test_the_runtime_asset_permission_is_listed_once_before_the_media_usage_permission() -> None:
     keys = [definition.key for definition in PERMISSIONS]
 
-    assert keys[-1] == "runtime.assets.manage"
+    assert keys[-2:] == ["runtime.assets.manage", "media.usage.read"]
     assert "runtime.assets.manage" in PERMISSION_KEYS
-    assert len(keys) == len(set(keys)) == 32
+    assert len(keys) == len(set(keys)) == 33
 
 
 def test_the_dependency_alias_requires_the_runtime_asset_permission() -> None:

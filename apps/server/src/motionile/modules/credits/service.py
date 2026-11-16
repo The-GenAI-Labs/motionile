@@ -167,6 +167,12 @@ class CreditsService:
     def _store(self, session: AsyncSession) -> CreditsStore:
         return self._store_factory(session)
 
+    async def owned_promo_grant_time(self, session: AsyncSession, user_id: UUID, entry_id: UUID) -> datetime | None:
+        entry = await self._store(session).owned_ledger_entry(user_id, entry_id)
+        if entry is None or entry.reason != GRANT_REASON_BY_SOURCE["promo"] or entry.delta <= 0:
+            return None
+        return entry.created_at
+
     async def wallet(self, session: AsyncSession, user_id: UUID) -> WalletView:
         store = self._store(session)
         wallet = await store.wallet(user_id)

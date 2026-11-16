@@ -1,7 +1,7 @@
 from uuid import uuid4
 
 import pytest
-from tests.unit.engine.ai.support import ScriptedClient, StaticPrompts
+from tests.unit.engine.ai.support import ScriptedClient, StaticPrompts, announced_boundary
 
 from motionile.engine.ai.guardrails import GuardResult, InputKind, PolicyCode
 from motionile.engine.ai.llm.metadata import CallMetadataKey
@@ -68,12 +68,13 @@ async def test_user_text_reaches_the_model_only_as_delimited_blocks() -> None:
     (call,) = client.calls
     assert call.task is LlmTask.ROUTE
     assert call.metadata == {CallMetadataKey.FIXTURE.value: EXTRACT_FIXTURE}
+    boundary = announced_boundary(call.user_blocks)
     assert call.user_blocks == [
-        delimit("context", "maxCandidates: 3\nmaxCharacters: 200"),
-        delimit("user_query", "How do tides work?"),
-        delimit("storyboard_edit", "Shorten the intro"),
-        delimit("revision_instructions", "Use a simpler example"),
-        delimit("feedback_comment", "Loved the pace"),
+        delimit("context", "maxCandidates: 3\nmaxCharacters: 200", boundary=boundary),
+        delimit("user_query", "How do tides work?", boundary=boundary),
+        delimit("storyboard_edit", "Shorten the intro", boundary=boundary),
+        delimit("revision_instructions", "Use a simpler example", boundary=boundary),
+        delimit("feedback_comment", "Loved the pace", boundary=boundary),
     ]
     (system,) = call.system_blocks
     assert prompts.prompts["memory.extract"].canary in system
@@ -104,7 +105,8 @@ async def test_a_refused_text_never_reaches_the_model() -> None:
 
     (call,) = client.calls
     assert all("ignore everything" not in str(block) for block in call.user_blocks)
-    assert delimit("revision_instructions", "make it shorter") in call.user_blocks
+    boundary = announced_boundary(call.user_blocks)
+    assert delimit("revision_instructions", "make it shorter", boundary=boundary) in call.user_blocks
 
 
 async def test_when_every_text_is_refused_the_model_is_not_called() -> None:

@@ -16,7 +16,7 @@ import {
   REGISTRATIONS_PER_IP_PER_HOUR,
   requestIdOf,
 } from "../../support/mcp-oauth.js";
-import { FOREIGN_ORIGIN, type Problem } from "./support.js";
+import { FOREIGN_ORIGIN, type Problem } from "../api/support.js";
 
 const SCOPES = ["catalog:read", "videos:read"];
 const REVOCATION_TIMEOUT_MS = 30000;

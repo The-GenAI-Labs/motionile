@@ -65,6 +65,7 @@ EVAL_QUEUE_BY_SUITE: Final[Mapping[str, EvalQueue]] = {
     "formats": EvalQueue.GENERATION,
     "brand": EvalQueue.GENERATION,
     "media": EvalQueue.GENERATION,
+    "studio": EvalQueue.GENERATION,
     "scenes": EvalQueue.BROWSER,
     "sync": EvalQueue.BROWSER,
     "mcp": EvalQueue.BROWSER,

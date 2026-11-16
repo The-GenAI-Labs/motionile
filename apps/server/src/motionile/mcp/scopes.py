@@ -13,6 +13,8 @@ MEMORY_READ: Final = "memory:read"
 MEMORY_WRITE: Final = "memory:write"
 PUBLISHING_READ: Final = "publishing:read"
 PUBLISHING_WRITE: Final = "publishing:write"
+STUDIO_READ: Final = "studio:read"
+STUDIO_WRITE: Final = "studio:write"
 
 SCOPES: Final = (
     CATALOG_READ,
@@ -27,6 +29,8 @@ SCOPES: Final = (
     MEMORY_WRITE,
     PUBLISHING_READ,
     PUBLISHING_WRITE,
+    STUDIO_READ,
+    STUDIO_WRITE,
 )
 DEFAULT_SCOPES: Final = (CATALOG_READ, SKILLS_READ, VIDEOS_READ, CREDITS_READ)
 
@@ -67,6 +71,10 @@ TOOL_SCOPES: Final[Mapping[str, tuple[str, ...]]] = {
     "draft_publication": (PUBLISHING_WRITE,),
     "publish": (PUBLISHING_WRITE,),
     "get_publication": (PUBLISHING_READ,),
+    "list_studio_projects": (STUDIO_READ,),
+    "get_studio_project": (STUDIO_READ,),
+    "edit_studio_project": (STUDIO_WRITE,),
+    "export_studio_project": (STUDIO_WRITE,),
 }
 
 RESOURCE_SCOPES: Final[Mapping[str, tuple[str, ...]]] = {

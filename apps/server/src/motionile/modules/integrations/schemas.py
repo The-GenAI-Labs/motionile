@@ -21,13 +21,15 @@ type ScopeName = Literal[
     "memory:write",
     "publishing:read",
     "publishing:write",
+    "studio:read",
+    "studio:write",
 ]
 type RegistrationTypeName = Literal["dynamic", "metadata_document", "manual"]
 type AuthMethodName = Literal["none", "client_secret_post", "client_secret_basic"]
 type ClientAuthMethodName = Literal["none", "client_secret_post", "client_secret_basic", "private_key_jwt"]
 DEFAULT_MANUAL_AUTH_METHOD: AuthMethodName = "client_secret_basic"
 type DailyCreditLimit = Annotated[int, Field(ge=0, le=MAX_DAILY_CREDIT_LIMIT_VALUE)]
-type ScopeList = Annotated[list[ScopeName], Field(min_length=1, max_length=12)]
+type ScopeList = Annotated[list[ScopeName], Field(min_length=1, max_length=14)]
 
 
 def unique_scopes(value: list[ScopeName]) -> list[ScopeName]:

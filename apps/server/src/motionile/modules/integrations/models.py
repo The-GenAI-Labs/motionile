@@ -21,6 +21,8 @@ INTEGRATION_SCOPES = (
     "memory:write",
     "publishing:read",
     "publishing:write",
+    "studio:read",
+    "studio:write",
 )
 GRANT_REVOKE_REASONS = (
     "user",
@@ -34,7 +36,7 @@ GRANT_REVOKE_REASONS = (
 )
 TOKEN_ENDPOINT_AUTH_METHODS = ("none", "client_secret_post", "client_secret_basic", "private_key_jwt")
 SECRET_AUTH_METHODS = ("client_secret_post", "client_secret_basic")
-USAGE_REFERENCE_TYPES = ("job", "publication", "publication_target")
+USAGE_REFERENCE_TYPES = ("job", "publication", "publication_target", "studio_export")
 
 
 def sql_list(values: tuple[str, ...]) -> str:

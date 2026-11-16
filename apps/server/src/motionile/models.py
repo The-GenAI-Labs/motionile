@@ -46,6 +46,7 @@ from motionile.modules.publishing import (
 from motionile.modules.runtime_assets import RuntimeAsset
 from motionile.modules.safety import ModerationEvent, SafetyReview
 from motionile.modules.skills import Skill, SkillEmbedding, SkillFile, SkillVersion
+from motionile.modules.studio import StudioAsset, StudioExport, StudioProject, StudioRevision
 from motionile.modules.support import ContactMessage
 from motionile.modules.users import User, UserConsent, UserContact, UserPreference
 from motionile.modules.voices import Voice, VoiceConsent
@@ -118,6 +119,10 @@ __all__ = [
     "SkillFile",
     "SkillVersion",
     "Storyboard",
+    "StudioAsset",
+    "StudioExport",
+    "StudioProject",
+    "StudioRevision",
     "Subscription",
     "SystemSetting",
     "Topic",

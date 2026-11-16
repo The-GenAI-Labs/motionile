@@ -34,6 +34,7 @@ TASK_MODULES: tuple[str, ...] = (
     "motionile.modules.retention.tasks",
     "motionile.modules.safety.tasks",
     "motionile.modules.skills.tasks",
+    "motionile.modules.studio.tasks",
     "motionile.modules.users.tasks",
     "motionile.modules.voices.tasks",
 )

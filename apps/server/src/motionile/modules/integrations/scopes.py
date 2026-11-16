@@ -73,6 +73,20 @@ SCOPE_DESCRIPTIONS: Final[dict[str, ScopeDescription]] = {
             True,
             True,
         ),
+        ScopeDescription(
+            "studio:read",
+            "See your Studio projects",
+            "See your Studio projects, their timelines, media and exports.",
+            False,
+            False,
+        ),
+        ScopeDescription(
+            "studio:write",
+            "Edit and export Studio projects",
+            "Edit Studio timelines and export them as videos. Exporting spends your credits, up to the daily limit.",
+            True,
+            True,
+        ),
     )
 }
 

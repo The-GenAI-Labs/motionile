@@ -375,6 +375,106 @@ def media_definitions() -> tuple[SettingDefinition, ...]:
     )
 
 
+STUDIO_SCANNED_UPLOAD_BYTES = 64 * 1024 * 1024
+STUDIO_DEFAULT_UPLOAD_BYTES = 60 * 1024 * 1024
+
+
+def studio_definitions() -> tuple[SettingDefinition, ...]:
+    return (
+        SettingDefinition(
+            "studio.enabled",
+            {"type": "boolean"},
+            True,
+            "Whether Motionile Studio accepts new projects, edits, agent turns and exports",
+            True,
+        ),
+        SettingDefinition(
+            "studio.agent_enabled",
+            {"type": "boolean"},
+            True,
+            "Whether the Studio chat agent accepts new turns",
+            True,
+        ),
+        SettingDefinition(
+            "studio.max_projects_per_user",
+            {"type": "integer", "minimum": 1, "maximum": 1000},
+            50,
+            "Studio projects one user may keep",
+            True,
+        ),
+        SettingDefinition(
+            "studio.max_assets_per_project",
+            {"type": "integer", "minimum": 1, "maximum": 200},
+            50,
+            "Media items one Studio project may hold",
+            True,
+        ),
+        SettingDefinition(
+            "studio.upload_max_bytes",
+            {"type": "integer", "minimum": 1024 * 1024, "maximum": STUDIO_SCANNED_UPLOAD_BYTES},
+            STUDIO_DEFAULT_UPLOAD_BYTES,
+            "Largest footage upload in bytes; capped by the malware scanner's stream limit of 64 MiB",
+            True,
+        ),
+        SettingDefinition(
+            "studio.upload_max_seconds",
+            {"type": "integer", "minimum": 10, "maximum": 1800},
+            1800,
+            "Longest footage upload in seconds",
+            True,
+        ),
+        SettingDefinition(
+            "studio.transcript_max_seconds",
+            {"type": "integer", "minimum": 0, "maximum": 1800},
+            600,
+            "Longest audio that is transcribed for captions and the agent; 0 turns transcription off",
+            True,
+        ),
+        SettingDefinition(
+            "studio.agent_max_steps",
+            {"type": "integer", "minimum": 1, "maximum": 3},
+            3,
+            "Model calls one agent turn may make, including retries after refused operations",
+            False,
+        ),
+        SettingDefinition(
+            "studio.agent_token_budget",
+            {"type": "integer", "minimum": 2000, "maximum": 200000},
+            40000,
+            "Prompt and output tokens one agent turn may use",
+            False,
+        ),
+        SettingDefinition(
+            "charging.studio_agent_turn_credits",
+            {"type": "integer", "minimum": 0, "maximum": 10000},
+            2,
+            "Credits charged for each successful Studio agent turn",
+            True,
+        ),
+        SettingDefinition(
+            "charging.studio_export_base_credits",
+            {"type": "integer", "minimum": 0, "maximum": 100000},
+            2,
+            "Credits charged for every Studio export before the per-second cost",
+            True,
+        ),
+        SettingDefinition(
+            "charging.studio_export_millicredits_per_second_720p",
+            {"type": "integer", "minimum": 0, "maximum": 1000000},
+            100,
+            "Thousandths of a credit per second of a 720p Studio export",
+            True,
+        ),
+        SettingDefinition(
+            "charging.studio_export_millicredits_per_second_1080p",
+            {"type": "integer", "minimum": 0, "maximum": 1000000},
+            200,
+            "Thousandths of a credit per second of a 1080p Studio export",
+            True,
+        ),
+    )
+
+
 RUNTIME_ONE_TWO_DEFAULT_ENVIRONMENTS = frozenset({AppEnv.LOCAL, AppEnv.CI})
 
 
@@ -891,6 +991,7 @@ SETTING_DEFINITIONS = (
     *safety_definitions(),
     *brand_definitions(),
     *media_definitions(),
+    *studio_definitions(),
     *runtime_library_definitions(get_settings().app.env),
 )
 

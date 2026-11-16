@@ -16,7 +16,7 @@ from motionile.modules.integrations import INTEGRATION_SCOPES
 VERSIONS = Path(__file__).resolve().parents[3] / "migrations" / "versions"
 MIGRATION = VERSIONS / "20261104_0010_mcp_trust_launch.py"
 PREVIOUS = VERSIONS / "20261102_0009_publishing_foundation.py"
-LATER_CHANGES = (VERSIONS / "20261116_0015_mcp_hardening.py",)
+LATER_CHANGES = (VERSIONS / "20261116_0015_mcp_hardening.py", VERSIONS / "20261117_0017_studio.py")
 NEW_TABLES = (
     "api_keys",
     "mcp_clients",
@@ -180,6 +180,15 @@ class SchemaReplay:
         kind = {"check": sa.CheckConstraint}[type_]
         target = self.schema.tables[table]
         target.constraints = {item for item in target.constraints if not (isinstance(item, kind) and item.name == name)}
+
+    def create_table(self, name: str, *items: Any) -> None:
+        sa.Table(name, self.schema, *items)
+
+    def create_index(self, name: str, table: str, columns: list[str], **options: object) -> None:
+        del name, table, columns, options
+
+    def execute(self, statement: str) -> None:
+        del statement
 
 
 @pytest.fixture
@@ -379,7 +388,7 @@ def test_statuses_are_text_columns_guarded_by_check_constraints(upgraded: Record
 
 
 @pytest.mark.parametrize("table", ["api_keys", "mcp_grants"])
-def test_the_scope_checks_list_exactly_the_twelve_scopes(
+def test_the_scope_checks_list_exactly_the_twelve_launch_scopes(
     migration: ModuleType, upgraded: RecordingOp, table: str
 ) -> None:
     checks = {
@@ -387,17 +396,13 @@ def test_the_scope_checks_list_exactly_the_twelve_scopes(
         for item in upgraded.metadata.tables[table].constraints
         if isinstance(item, sa.CheckConstraint)
     }
-    modeled = {
-        str(item.name): str(item.sqltext)
-        for item in metadata.tables[table].constraints
-        if isinstance(item, sa.CheckConstraint)
-    }
     name = f"ck_{table}_scopes_valid"
+    launch_scopes = tuple(migration.INTEGRATION_SCOPES)
 
-    assert tuple(migration.INTEGRATION_SCOPES) == INTEGRATION_SCOPES
-    assert len(INTEGRATION_SCOPES) == 12
-    assert checks[name] == modeled[name]
-    assert all(f"'{scope}'" in checks[name] for scope in INTEGRATION_SCOPES)
+    assert len(launch_scopes) == 12
+    assert INTEGRATION_SCOPES[: len(launch_scopes)] == launch_scopes
+    assert all(f"'{scope}'" in checks[name] for scope in launch_scopes)
+    assert "studio:" not in checks[name]
 
 
 @pytest.mark.parametrize("table", NEW_TABLES)

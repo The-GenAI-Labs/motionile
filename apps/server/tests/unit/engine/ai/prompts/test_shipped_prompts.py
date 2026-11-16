@@ -111,6 +111,7 @@ TAGS_BY_KEY: Mapping[str, tuple[str, ...]] = {
     "media.query": ("context", "media_request", "narration"),
     "media.rank": ("context", "media_request"),
     "safety.likeness": ("context", "media_request"),
+    "studio.agent": ("context", "studio_document", "transcript", "user_query", "previous_attempt", "issues"),
 }
 MODEL_BY_KEY: Mapping[str, str] = {
     "guard.input": "GuardDecision",
@@ -131,6 +132,7 @@ MODEL_BY_KEY: Mapping[str, str] = {
     "media.query": "MediaQueryPlan",
     "media.rank": "StockRanking",
     "safety.likeness": "LikenessVerdict",
+    "studio.agent": "AgentOutput",
 }
 SOURCES = {source.key: source for source in load_prompt_sources()}
 

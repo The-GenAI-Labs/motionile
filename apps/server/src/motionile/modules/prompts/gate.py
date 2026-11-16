@@ -27,6 +27,7 @@ REQUIRED_SUITES: Final[Mapping[str, tuple[str, ...]]] = {
     "media.query": ("media",),
     "media.rank": ("media", "safety"),
     "safety.likeness": ("safety", "media"),
+    "studio.agent": ("studio", "safety"),
 }
 CODE_SUITES: Final[tuple[str, ...]] = ("mcp",)
 KNOWN_SUITES: Final[frozenset[str]] = frozenset(

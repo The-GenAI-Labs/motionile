@@ -54,6 +54,7 @@ APPEND_ONLY_FLOOR: Final = frozenset(
         ("public", "job_events"),
         ("public", "user_consents"),
         ("public", "moderation_events"),
+        ("public", "studio_revisions"),
     }
 )
 OWNED_SCHEMAS: Final[LiteralString] = """

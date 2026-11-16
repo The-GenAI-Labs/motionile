@@ -18,6 +18,8 @@ LEGAL_HOLD_ROOT = "legal-hold"
 RUNTIME_ASSET_ROOT = "runtime-assets"
 SCENE_MEDIA_SEGMENT = "scene-media"
 BRAND_PREVIEW_SEGMENT = "brand-previews"
+STUDIO_SEGMENT = "studio"
+STUDIO_EXPORT_SEGMENT = "studio-exports"
 BRAND_PREVIEW_EXTENSION = "png"
 FRAME_SEQUENCE_NAME = "frames.webps"
 EXTENSION_PATTERN = re.compile(r"^[a-z0-9]{1,8}$")
@@ -231,3 +233,63 @@ def runtime_asset_key(asset_id: UUID, ext: str) -> str:
 
 def runtime_asset_preview_key(asset_id: UUID, ext: str) -> str:
     return validate_key(f"{runtime_asset_prefix(asset_id)}preview.{extension(ext)}")
+
+
+def studio_media_prefix(user_id: UUID, project_id: UUID) -> str:
+    return validate_key(f"{user_media_prefix(user_id)}{STUDIO_SEGMENT}/{project_id}") + "/"
+
+
+def studio_private_prefix(user_id: UUID, project_id: UUID) -> str:
+    return validate_key(f"{user_private_prefix(user_id)}{STUDIO_SEGMENT}/{project_id}") + "/"
+
+
+def studio_asset_media_prefix(user_id: UUID, project_id: UUID, asset_id: UUID) -> str:
+    return validate_key(f"{studio_media_prefix(user_id, project_id)}assets/{asset_id}") + "/"
+
+
+def studio_asset_private_prefix(user_id: UUID, project_id: UUID, asset_id: UUID) -> str:
+    return validate_key(f"{studio_private_prefix(user_id, project_id)}assets/{asset_id}") + "/"
+
+
+def studio_original_key(user_id: UUID, project_id: UUID, asset_id: UUID, ext: str) -> str:
+    return validate_key(f"{studio_asset_private_prefix(user_id, project_id, asset_id)}original.{extension(ext)}")
+
+
+def studio_transcript_key(user_id: UUID, project_id: UUID, asset_id: UUID) -> str:
+    return validate_key(f"{studio_asset_private_prefix(user_id, project_id, asset_id)}transcript.json")
+
+
+def studio_proxy_key(user_id: UUID, project_id: UUID, asset_id: UUID, ext: str) -> str:
+    return validate_key(f"{studio_asset_media_prefix(user_id, project_id, asset_id)}proxy.{extension(ext)}")
+
+
+def studio_poster_key(user_id: UUID, project_id: UUID, asset_id: UUID) -> str:
+    return validate_key(f"{studio_asset_media_prefix(user_id, project_id, asset_id)}poster.jpg")
+
+
+def studio_thumbnails_key(user_id: UUID, project_id: UUID, asset_id: UUID) -> str:
+    return validate_key(f"{studio_asset_media_prefix(user_id, project_id, asset_id)}thumbnails.jpg")
+
+
+def studio_waveform_key(user_id: UUID, project_id: UUID, asset_id: UUID) -> str:
+    return validate_key(f"{studio_asset_media_prefix(user_id, project_id, asset_id)}waveform.json")
+
+
+def studio_export_prefix(user_id: UUID, project_id: UUID, export_id: UUID) -> str:
+    return validate_key(f"{studio_media_prefix(user_id, project_id)}exports/{export_id}") + "/"
+
+
+def studio_export_key(user_id: UUID, project_id: UUID, export_id: UUID) -> str:
+    return validate_key(f"{studio_export_prefix(user_id, project_id, export_id)}video.mp4")
+
+
+def studio_export_poster_key(user_id: UUID, project_id: UUID, export_id: UUID) -> str:
+    return validate_key(f"{studio_export_prefix(user_id, project_id, export_id)}poster.jpg")
+
+
+def studio_export_work_prefix(export_id: UUID) -> str:
+    return validate_key(f"{WORK_ROOT}/{STUDIO_EXPORT_SEGMENT}/{export_id}") + "/"
+
+
+def studio_export_work_key(export_id: UUID, name: str) -> str:
+    return validate_key(f"{studio_export_work_prefix(export_id)}{segment(name)}")

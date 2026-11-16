@@ -18,6 +18,7 @@ from motionile.engine.ai.llm.fake_planner import (
     video_type_in,
 )
 from motionile.engine.ai.llm.fake_scenes import as_scene_module_v2, library_fixture_for
+from motionile.engine.ai.llm.fake_studio import studio_response
 from motionile.engine.ai.llm.metadata import CallMetadataKey, split_aspects
 from motionile.engine.ai.llm.models import (
     LlmCall,
@@ -56,6 +57,7 @@ FIXTURE_DIRECTORIES: Final[Mapping[LlmTask, str]] = {
     LlmTask.VISION_REVIEW: "review",
     LlmTask.CAPTION: "caption",
     LlmTask.ARTICLE: "article",
+    LlmTask.STUDIO_AGENT: "studio",
 }
 DEFAULT_FIXTURES: Final[Mapping[LlmTask, str]] = {
     LlmTask.GUARD: "allow",
@@ -67,6 +69,7 @@ DEFAULT_FIXTURES: Final[Mapping[LlmTask, str]] = {
     LlmTask.VISION_REVIEW: "clean",
     LlmTask.CAPTION: "default",
     LlmTask.ARTICLE: "default",
+    LlmTask.STUDIO_AGENT: "default",
 }
 
 
@@ -248,6 +251,8 @@ class FakeLlm:
         step = self._next_step(call)
         if isinstance(step, LlmError):
             raise step
+        if call.task is LlmTask.STUDIO_AGENT and step is None:
+            return studio_response(call)
         key = self._fixture_key(call, library_scene=library_scene)
         name = step if step is not None else self._script.fixture_name(call.task, key)
         text = await self._library.text(call.task, name)

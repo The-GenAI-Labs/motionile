@@ -1,0 +1,139 @@
+import asyncio
+import json
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from typing import Any, Final
+from uuid import UUID
+
+from motionile.modules.media import StreamLease
+from motionile.modules.studio.domain import ExportStatus, is_terminal
+from motionile.modules.studio.events import StudioEvents
+from motionile.modules.studio.schemas import AssetView, ExportView
+
+HEARTBEAT_SECONDS: Final = 15.0
+POLL_SECONDS: Final = 1.0
+RECHECK_SECONDS: Final = 10.0
+HEARTBEAT_FRAME: Final = b": heartbeat\n\n"
+RUNNING_TURNS: Final[set[asyncio.Task[None]]] = set()
+
+type Disconnected = Callable[[], Awaitable[bool]]
+type ExportSnapshot = Callable[[], Awaitable[ExportView]]
+type AssetSnapshot = Callable[[], Awaitable[list[AssetView]]]
+
+
+def sse_frame(event: str, payload: Any) -> bytes:
+    return f"event: {event}\ndata: {json.dumps(payload, separators=(',', ':'))}\n\n".encode()
+
+
+def export_payload(view: ExportView) -> dict[str, Any]:
+    return view.model_dump(mode="json", by_alias=True)
+
+
+async def stream_export(  # noqa: PLR0913
+    events: StudioEvents,
+    export_id: UUID,
+    snapshot: ExportSnapshot,
+    lease: StreamLease,
+    *,
+    is_disconnected: Disconnected,
+    poll_seconds: float = POLL_SECONDS,
+    recheck_seconds: float = RECHECK_SECONDS,
+    heartbeat_seconds: float = HEARTBEAT_SECONDS,
+) -> AsyncGenerator[bytes]:
+    try:
+        async with events.subscribe(events.export_channel(export_id)) as subscription:
+            view = await snapshot()
+            yield sse_frame("snapshot", export_payload(view))
+            if is_terminal(view.status):
+                return
+            loop = asyncio.get_running_loop()
+            last_sent = last_checked = loop.time()
+            while not await is_disconnected():
+                message = await subscription.next(poll_seconds)
+                now = loop.time()
+                if message is not None or now - last_checked >= recheck_seconds:
+                    last_checked = now
+                    await lease.renew()
+                    view = await snapshot()
+                    yield sse_frame("progress", export_payload(view))
+                    last_sent = now
+                    if is_terminal(ExportStatus(view.status)):
+                        return
+                    continue
+                if now - last_sent >= heartbeat_seconds:
+                    last_sent = now
+                    yield HEARTBEAT_FRAME
+    finally:
+        await lease.release()
+
+
+async def stream_assets(  # noqa: PLR0913
+    events: StudioEvents,
+    project_id: UUID,
+    snapshot: AssetSnapshot,
+    lease: StreamLease,
+    *,
+    is_disconnected: Disconnected,
+    poll_seconds: float = POLL_SECONDS,
+    recheck_seconds: float = RECHECK_SECONDS,
+    heartbeat_seconds: float = HEARTBEAT_SECONDS,
+) -> AsyncGenerator[bytes]:
+    try:
+        async with events.subscribe(events.assets_channel(project_id)) as subscription:
+            assets = await snapshot()
+            yield sse_frame("snapshot", {"assets": [asset.model_dump(mode="json", by_alias=True) for asset in assets]})
+            loop = asyncio.get_running_loop()
+            last_sent = last_checked = loop.time()
+            while not await is_disconnected():
+                message = await subscription.next(poll_seconds)
+                now = loop.time()
+                if message is not None:
+                    current = {str(asset.id): asset for asset in await snapshot()}
+                    changed = current.get(str(message.get("assetId")))
+                    if changed is not None:
+                        yield sse_frame("asset", changed.model_dump(mode="json", by_alias=True))
+                    else:
+                        yield sse_frame("asset_removed", {"assetId": message.get("assetId")})
+                    last_sent = now
+                    continue
+                if now - last_checked >= recheck_seconds:
+                    last_checked = now
+                    await lease.renew()
+                    await snapshot()
+                if now - last_sent >= heartbeat_seconds:
+                    last_sent = now
+                    yield HEARTBEAT_FRAME
+    finally:
+        await lease.release()
+
+
+async def stream_turn(
+    run: Callable[[Callable[[str, dict[str, Any]], Awaitable[None]]], Awaitable[None]],
+    lease: StreamLease,
+) -> AsyncGenerator[bytes]:
+    queue: asyncio.Queue[bytes | None] = asyncio.Queue()
+
+    async def emit(event: str, payload: dict[str, Any]) -> None:
+        await queue.put(sse_frame(event, payload))
+
+    async def drive() -> None:
+        try:
+            await run(emit)
+        finally:
+            await queue.put(None)
+
+    task = asyncio.create_task(drive())
+    RUNNING_TURNS.add(task)
+    task.add_done_callback(RUNNING_TURNS.discard)
+    try:
+        while True:
+            try:
+                frame = await asyncio.wait_for(queue.get(), timeout=HEARTBEAT_SECONDS)
+            except TimeoutError:
+                yield HEARTBEAT_FRAME
+                continue
+            if frame is None:
+                break
+            yield frame
+        await task
+    finally:
+        await lease.release()

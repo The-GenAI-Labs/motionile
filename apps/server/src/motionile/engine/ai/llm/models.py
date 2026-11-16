@@ -18,6 +18,7 @@ class LlmTask(StrEnum):
     VISION_REVIEW = "vision_review"
     CAPTION = "caption"
     ARTICLE = "article"
+    STUDIO_AGENT = "studio_agent"
 
 
 class LlmErrorCode(StrEnum):

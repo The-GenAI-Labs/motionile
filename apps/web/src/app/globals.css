@@ -469,6 +469,31 @@ html:has(.theme-paper) body {
   }
 }
 
+@utility halftone-field {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  mix-blend-mode: multiply;
+  mask-image: linear-gradient(to bottom, transparent, black 18rem);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(closest-side, color-mix(in srgb, var(--mark-ink) 50%, white), white) 0 0 /
+        var(--halftone-cell, 0.8rem) var(--halftone-cell, 0.8rem),
+      linear-gradient(
+        to bottom,
+        white,
+        color-mix(in srgb, var(--mark-ink) 40%, white) 70%,
+        color-mix(in srgb, var(--mark-ink) 42%, white)
+      );
+    background-blend-mode: multiply;
+    filter: contrast(24);
+  }
+}
+
 @utility recut-clip {
   clip-path: inset(21.875% 0 round 0.75rem);
 }

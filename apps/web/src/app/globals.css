@@ -63,6 +63,19 @@ html:has(.theme-paper) body {
   display: none;
 }
 
+html:has([data-workspace="full"]) {
+  overflow: hidden;
+}
+
+.app-shell:has([data-workspace="full"]) > aside,
+.app-shell:has([data-workspace="full"]) > div > header {
+  display: none;
+}
+
+.app-shell:has([data-workspace="full"]) main {
+  padding: 0;
+}
+
 @theme inline {
   --color-background: var(--bg);
   --color-foreground: var(--text);

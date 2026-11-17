@@ -156,6 +156,7 @@ export const userNavigation = {
     { title: "Create", href: "/create", icon: PlusCircle },
     { title: "Library", href: "/library", icon: Library },
     { title: "Publications", href: "/publications", icon: Share2 },
+    { title: "Studio", href: "/studio", icon: Clapperboard },
     { title: "Skills", href: "/skills", icon: Sparkles },
     { title: "Brand", href: "/brand", icon: Palette },
     { title: "Knowledge", href: "/knowledge", icon: BookOpen },

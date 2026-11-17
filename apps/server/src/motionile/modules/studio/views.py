@@ -146,7 +146,7 @@ async def project_view(
 
 async def export_view(export: StudioExport, urls: UrlSigner, ttl: timedelta) -> ExportView:
     video_url = None
-    if export.status == ExportStatus.COMPLETED.value:
+    if export.status == ExportStatus.COMPLETED.value and export.delivered_at is not None:
         video_url = await urls.signed_url(
             studio_export_key(export.user_id, export.project_id, export.id), ttl, owner_user_id=export.user_id
         )
@@ -174,6 +174,7 @@ async def export_view(export: StudioExport, urls: UrlSigner, ttl: timedelta) -> 
         created_at=export.created_at,
         updated_at=export.updated_at,
         completed_at=export.completed_at,
+        delivered_at=export.delivered_at,
     )
 
 

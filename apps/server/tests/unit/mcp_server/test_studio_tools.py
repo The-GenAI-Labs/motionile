@@ -32,6 +32,7 @@ def test_the_studio_tools_need_the_studio_scopes_and_declare_their_hints() -> No
     assert tools["list_studio_projects"].read_only
     assert tools["get_studio_project"].read_only
     assert not tools["edit_studio_project"].read_only
+    assert tools["edit_studio_project"].destructive
     assert tools["export_studio_project"].idempotent
     assert "mcp.submit" in tools["export_studio_project"].rate_policies
     assert all("Example:" in tools[name].description for name in STUDIO_TOOLS)
@@ -136,3 +137,21 @@ async def test_a_repeated_export_key_returns_the_first_result() -> None:
 
     assert structured(first) == structured(second)
     assert len(world.studio.exported) == 1
+
+
+async def test_track_and_project_names_in_an_edit_are_screened_as_untrusted_text() -> None:
+    world = new_world()
+    async with connected(world, principal(STUDIO_WRITE)) as client:
+        await client.call_tool(
+            "edit_studio_project",
+            {
+                "projectId": str(STUDIO_PROJECT),
+                "baseVersion": 3,
+                "ops": [
+                    {"op": "add_track", "track": {"kind": "overlay", "name": "mo-fake-injection:malicious"}},
+                    {"op": "set_project", "name": "Renamed film"},
+                ],
+            },
+        )
+
+    assert world.screen.screened == [["mo-fake-injection:malicious", "Renamed film"]]

@@ -171,13 +171,17 @@ class SchemaReplay:
         return name
 
     def add_column(self, table: str, column: sa.Column[Any]) -> None:
-        self.schema.tables[table].append_column(column)
+        if table in self.schema.tables:
+            self.schema.tables[table].append_column(column)
 
     def create_check_constraint(self, name: str, table: str, condition: str) -> None:
-        self.schema.tables[table].append_constraint(sa.CheckConstraint(condition, name=name))
+        if table in self.schema.tables:
+            self.schema.tables[table].append_constraint(sa.CheckConstraint(condition, name=name))
 
     def drop_constraint(self, name: str, table: str, *, type_: str) -> None:
         kind = {"check": sa.CheckConstraint}[type_]
+        if table not in self.schema.tables:
+            return
         target = self.schema.tables[table]
         target.constraints = {item for item in target.constraints if not (isinstance(item, kind) and item.name == name)}
 

@@ -571,6 +571,7 @@ class SqlCreditsRepository:
                 output_tokens=entry.output_tokens,
                 audio_characters=entry.audio_characters,
                 render_ms=entry.render_ms,
+                audio_ms=entry.audio_ms,
                 cost_micros_usd=entry.cost_micros_usd,
                 credits=entry.credits,
                 idempotency_key=entry.key,

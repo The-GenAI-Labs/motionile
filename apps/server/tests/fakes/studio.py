@@ -1,4 +1,4 @@
-from collections.abc import AsyncGenerator, AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -13,9 +13,10 @@ from motionile.core.db import run_after_commit, run_after_rollback
 from motionile.core.errors import AppError, ConflictError
 from motionile.core.ids import new_id
 from motionile.core.pagination import Cursor
-from motionile.modules.studio.domain import AssetStatus, ExportStatus
+from motionile.modules.studio.domain import ACTIVE_EXPORT_STATUSES, AssetStatus, ExportStatus
 from motionile.modules.studio.models import StudioAsset, StudioExport, StudioProject, StudioRevision
 from motionile.modules.studio.ports import StudioDeps
+from motionile.modules.studio.repository import DailySpend
 from motionile.modules.studio.service import StudioService
 from motionile.modules.studio.settings import StudioCharging, StudioLimits
 
@@ -30,6 +31,9 @@ LIMITS = StudioLimits(
     transcript_max_seconds=600,
     agent_max_steps=3,
     agent_token_budget=200_000,
+    max_assets_per_user_per_day=20,
+    transcript_daily_seconds_per_user=600,
+    transcript_cost_micros_per_minute=6000,
 )
 CHARGING = StudioCharging(
     agent_turn_credits=2,
@@ -55,6 +59,9 @@ class StudioWorld:
     exports: dict[UUID, StudioExport] = field(default_factory=dict[UUID, StudioExport])
     ticks: int = 0
     idle: bool = True
+    pending_tasks: set[tuple[str, UUID]] = field(default_factory=set[tuple[str, UUID]])
+    transcribed: list[tuple[UUID, int, datetime]] = field(default_factory=list[tuple[UUID, int, datetime]])
+    reserved_credits: dict[UUID, int] = field(default_factory=dict[UUID, int])
 
     def stamp(self) -> datetime:
         self.ticks += 1
@@ -125,6 +132,8 @@ class InMemoryStudioStore:
             row.created_at = now
         if not isinstance(row, StudioRevision):
             row.updated_at = now
+        if isinstance(row, StudioAsset | StudioExport) and getattr(row, "dispatch_attempts", None) is None:
+            row.dispatch_attempts = 0
         if isinstance(row, StudioProject):
             self.world.projects[row.id] = row
         elif isinstance(row, StudioRevision):
@@ -296,6 +305,63 @@ class InMemoryStudioStore:
         asset.updated_at = now
         return True
 
+    async def mark_delivered(self, export_id: UUID, now: datetime) -> StudioExport | None:
+        export = self.world.exports.get(export_id)
+        if export is None or export.status != ExportStatus.COMPLETED.value or export.delivered_at is not None:
+            return None
+        export.delivered_at = now
+        export.updated_at = self.world.stamp()
+        return export
+
+    async def stale_exports(self, before: datetime, limit: int) -> list[UUID]:
+        rows = [
+            export
+            for export in self.world.exports.values()
+            if ExportStatus(export.status) in ACTIVE_EXPORT_STATUSES and export.updated_at < before
+        ]
+        return [export.id for export in sorted(rows, key=lambda row: row.updated_at)][:limit]
+
+    async def undelivered_exports(self, before: datetime, limit: int) -> list[UUID]:
+        rows = [
+            export
+            for export in self.world.exports.values()
+            if export.status == ExportStatus.COMPLETED.value
+            and export.delivered_at is None
+            and export.updated_at < before
+        ]
+        return [export.id for export in sorted(rows, key=lambda row: row.updated_at)][:limit]
+
+    async def stale_assets(self, before: datetime, limit: int) -> list[UUID]:
+        waiting = {AssetStatus.PENDING.value, AssetStatus.PROCESSING.value}
+        rows = [asset for asset in self.world.assets.values() if asset.status in waiting and asset.updated_at < before]
+        return [asset.id for asset in sorted(rows, key=lambda row: row.updated_at)][:limit]
+
+    async def has_pending_task(self, task_name: str, argument: str, value: UUID) -> bool:
+        del argument
+        return (task_name, value) in self.world.pending_tasks
+
+    async def ready_import(self, user_id: UUID, job_id: UUID, aspect: str) -> StudioAsset | None:
+        return next(
+            (
+                asset
+                for asset in self.world.assets.values()
+                if asset.user_id == user_id
+                and asset.source_job_id == job_id
+                and asset.source_aspect == aspect
+                and asset.status == AssetStatus.READY.value
+            ),
+            None,
+        )
+
+    async def daily_spend(self, user_id: UUID, since: datetime) -> DailySpend:
+        exports = sum(
+            1 for export in self.world.exports.values() if export.user_id == user_id and export.created_at >= since
+        )
+        return DailySpend(exports=exports, credits=self.world.reserved_credits.get(user_id, 0))
+
+    async def transcribed_ms_since(self, user_id: UUID, since: datetime) -> int:
+        return sum(ms for owner, ms, at in self.world.transcribed if owner == user_id and at >= since)
+
 
 @dataclass
 class StaticStudioSettings:
@@ -366,12 +432,14 @@ class FakeCredits:
 class FakeAdmission:
     refusal: AppError | None = None
     admitted: list[tuple[UUID, int]] = field(default_factory=list[tuple[UUID, int]])
+    as_job: list[bool] = field(default_factory=list[bool])
 
-    async def admit(self, session: AsyncSession, user_id: UUID, amount: int) -> None:
+    async def admit(self, session: AsyncSession, user_id: UUID, amount: int, *, counts_as_job: bool = True) -> None:
         del session
         if self.refusal is not None:
             raise self.refusal
         self.admitted.append((user_id, amount))
+        self.as_job.append(counts_as_job)
 
 
 @dataclass
@@ -401,7 +469,7 @@ class FakeScreen:
     async def screen(self, user_id: UUID, text: str) -> None:
         del user_id
         self.seen.append(text)
-        if text in self.blocked:
+        if any(blocked in text for blocked in self.blocked):
             raise AppError("blocked", code="content_blocked")
 
 
@@ -427,9 +495,9 @@ class StudioHarness:
     service: StudioService
 
 
-def build_studio_harness() -> StudioHarness:
+def build_studio_harness(storage_for: Callable[[StudioWorld], InMemoryStorage] | None = None) -> StudioHarness:
     world = StudioWorld()
-    storage = InMemoryStorage()
+    storage = storage_for(world) if storage_for is not None else InMemoryStorage()
     ledger = FakeCredits()
     admission = FakeAdmission()
     settlement = FakeSettlement()

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from motionile.core.pagination import Cursor
 from motionile.engine.studio import TimelineDocument, referenced_assets
 from motionile.engine.studio.compile import export_canvas
+from motionile.modules.studio.charges import charge_export, release_export
 from motionile.modules.studio.domain import (
     ACTIVE_EXPORT_STATUSES,
     EXPORT_PROGRESS,
@@ -18,6 +19,7 @@ from motionile.modules.studio.domain import (
     ExportResolution,
     ExportSource,
     ExportStatus,
+    can_cancel,
 )
 from motionile.modules.studio.events import StudioEvents
 from motionile.modules.studio.exceptions import (
@@ -37,6 +39,7 @@ from motionile.modules.studio.service import Listing, StudioService
 from motionile.modules.studio.views import document_of, export_view
 
 EXPORT_RESERVATION_TTL: Final = timedelta(days=2)
+EXPORT_ADMISSION_COUNTS_AS_JOB: Final = True
 CANCELLED_MESSAGE: Final = "The export was cancelled."
 
 logger = structlog.get_logger(__name__)
@@ -103,7 +106,7 @@ class StudioExportService:
             amount = charging.export_credits(document.duration_ms, request.resolution)
             if options.max_credits is not None and amount > options.max_credits:
                 raise StudioMaxCreditsExceededError(extensions={"estimate": amount, "maxCredits": options.max_credits})
-            await deps.admission.admit(session, user_id, amount)
+            await deps.admission.admit(session, user_id, amount, counts_as_job=EXPORT_ADMISSION_COUNTS_AS_JOB)
             canvas = export_canvas(document, request.resolution.value)
             export = StudioExport(
                 id=UUID(deps.new_id()),
@@ -155,7 +158,7 @@ class StudioExportService:
             store = self._studio.store(session)
             export = await self._owned(store, user_id, export_id, lock=True)
             status = ExportStatus(export.status)
-            if status not in ACTIVE_EXPORT_STATUSES:
+            if not can_cancel(status, export.checkpoint):
                 raise StudioExportNotCancellableError
             if status is ExportStatus.QUEUED:
                 finished = await finish_export(
@@ -211,16 +214,10 @@ async def finish_export(  # noqa: PLR0913
     if moved is None:
         return None
     if target is ExportStatus.COMPLETED:
-        charging = await deps.settings.charging(session)
-        amount = min(
-            charging.export_credits(moved.duration_ms, ExportResolution(moved.resolution)), moved.credits_reserved
-        )
-        charged = await deps.credits.commit(session, moved.user_id, EXPORT_REFERENCE, moved.id, amount)
+        charged = await charge_export(deps, session, moved)
         moved = await store.save_export(moved.id, {"credits_charged": charged}) or moved
-        await deps.settlement.settle(session, EXPORT_REFERENCE, moved.id, charged=charged, released=False)
     else:
-        await deps.credits.release(session, moved.user_id, EXPORT_REFERENCE, moved.id)
+        await release_export(deps, session, moved)
         moved = await store.save_export(moved.id, {"credits_charged": 0}) or moved
-        await deps.settlement.settle(session, EXPORT_REFERENCE, moved.id, charged=None, released=True)
     logger.info("studio.export_finished", export_id=str(moved.id), status=moved.status, error_code=error_code)
     return moved

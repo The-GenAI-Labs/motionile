@@ -676,6 +676,27 @@ def apply_batch(
     return current
 
 
+def op_texts(ops: Sequence[AnyOp]) -> list[str]:
+    texts: list[str] = []
+    for op in ops:
+        match op:
+            case AddClipOp() if op.clip.text is not None:
+                texts.append(op.clip.text.content)
+            case SetClipPropertiesOp() if op.text is not None:
+                texts.append(op.text.content)
+            case SetProjectOp() if op.name is not None:
+                texts.append(op.name)
+            case AddTrackOp():
+                texts.append(op.track.name)
+            case UpdateTrackOp() if op.name is not None:
+                texts.append(op.name)
+            case AddCaptionsFromTranscriptOp() if op.cues is not None:
+                texts.extend(cue.content for cue in op.cues)
+            case _:
+                pass
+    return texts
+
+
 def apply(document: TimelineDocument, op: AnyOp, assets: AssetCatalog) -> TimelineDocument:
     return apply_batch(document, [op], assets)
 

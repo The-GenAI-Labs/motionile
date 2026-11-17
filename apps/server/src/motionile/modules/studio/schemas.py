@@ -183,12 +183,15 @@ class ExportView(ResponseModel):
     credits_charged: int | None = None
     ai_disclosure: Literal["ai_assisted", "realistic_synthetic"] | None = None
     content_credentials: ExportCredentialsView
-    video_url: str | None = Field(default=None, description="Signed URL of the signed MP4 once completed")
+    video_url: str | None = Field(default=None, description="Signed URL of the signed MP4 once delivered")
     error_code: str | None = None
     error_message: str | None = None
     created_at: datetime
     updated_at: datetime
     completed_at: datetime | None = None
+    delivered_at: datetime | None = Field(
+        default=None, description="When the signed MP4 became available; videoUrl is set only after this"
+    )
 
 
 class ExportPage(CursorPage[ExportView]):

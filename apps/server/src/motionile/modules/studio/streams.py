@@ -1,11 +1,14 @@
 import asyncio
+import contextlib
 import json
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Any, Final
 from uuid import UUID
 
+import anyio
+
 from motionile.modules.media import StreamLease
-from motionile.modules.studio.domain import is_terminal
+from motionile.modules.studio.domain import ExportStatus, is_terminal
 from motionile.modules.studio.events import StudioEvents
 from motionile.modules.studio.schemas import AssetView, ExportView
 
@@ -28,6 +31,10 @@ def export_payload(view: ExportView) -> dict[str, Any]:
     return view.model_dump(mode="json", by_alias=True)
 
 
+def settled(view: ExportView) -> bool:
+    return is_terminal(view.status) and (view.status is not ExportStatus.COMPLETED or view.delivered_at is not None)
+
+
 def assets_frame(assets: list[AssetView]) -> bytes:
     return sse_frame("snapshot", {"assets": [asset.model_dump(mode="json", by_alias=True) for asset in assets]})
 
@@ -47,7 +54,7 @@ async def stream_export(  # noqa: PLR0913
         async with events.subscribe(events.export_channel(export_id)) as subscription:
             view = await snapshot()
             yield sse_frame("snapshot", export_payload(view))
-            if is_terminal(view.status):
+            if settled(view):
                 return
             loop = asyncio.get_running_loop()
             last_sent = last_checked = loop.time()
@@ -60,11 +67,12 @@ async def stream_export(  # noqa: PLR0913
                     view = await snapshot()
                     yield sse_frame("progress", export_payload(view))
                     last_sent = now
-                    if is_terminal(view.status):
+                    if settled(view):
                         return
                     continue
                 if now - last_sent >= heartbeat_seconds:
                     last_sent = now
+                    await lease.renew()
                     yield HEARTBEAT_FRAME
     finally:
         await lease.release()
@@ -105,14 +113,23 @@ async def stream_assets(  # noqa: PLR0913
                     continue
                 if now - last_sent >= heartbeat_seconds:
                     last_sent = now
+                    await lease.renew()
                     yield HEARTBEAT_FRAME
     finally:
         await lease.release()
 
 
+async def keep_leased(lease: StreamLease, interval_seconds: float) -> None:
+    while True:
+        await asyncio.sleep(interval_seconds)
+        await lease.renew()
+
+
 async def stream_turn(
     run: Callable[[Callable[[str, dict[str, Any]], Awaitable[None]]], Awaitable[None]],
     lease: StreamLease,
+    *,
+    heartbeat_seconds: float = HEARTBEAT_SECONDS,
 ) -> AsyncGenerator[bytes]:
     queue: asyncio.Queue[bytes | None] = asyncio.Queue()
 
@@ -120,24 +137,27 @@ async def stream_turn(
         await queue.put(sse_frame(event, payload))
 
     async def drive() -> None:
+        renewal = asyncio.create_task(keep_leased(lease, heartbeat_seconds))
         try:
             await run(emit)
         finally:
-            await queue.put(None)
+            with anyio.CancelScope(shield=True):
+                renewal.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await renewal
+                await queue.put(None)
+                await lease.release()
 
     task = asyncio.create_task(drive())
     RUNNING_TURNS.add(task)
     task.add_done_callback(RUNNING_TURNS.discard)
-    try:
-        while True:
-            try:
-                frame = await asyncio.wait_for(queue.get(), timeout=HEARTBEAT_SECONDS)
-            except TimeoutError:
-                yield HEARTBEAT_FRAME
-                continue
-            if frame is None:
-                break
-            yield frame
-        await task
-    finally:
-        await lease.release()
+    while True:
+        try:
+            frame = await asyncio.wait_for(queue.get(), timeout=heartbeat_seconds)
+        except TimeoutError:
+            yield HEARTBEAT_FRAME
+            continue
+        if frame is None:
+            break
+        yield frame
+    await task

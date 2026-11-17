@@ -19,7 +19,7 @@ from motionile.engine.ai.studio import (
     AgentTurnResult,
     TranscriptState,
 )
-from motionile.engine.studio import AssetCatalog, StudioOpError, apply_batch
+from motionile.engine.studio import AssetCatalog, StudioOpError, apply_batch, op_texts
 from motionile.modules.studio.domain import AGENT_TURN_REFERENCE, AssetStatus, RevisionAuthor, RevisionKind
 from motionile.modules.studio.exceptions import (
     StudioAgentDisabledError,
@@ -89,7 +89,7 @@ class StudioAgentService:
                     raise StudioVersionConflictError(project.version)
                 limits = await deps.settings.limits(session)
                 amount = (await deps.settings.charging(session)).agent_turn_credits
-                await deps.admission.admit(session, user_id, amount)
+                await deps.admission.admit(session, user_id, amount, counts_as_job=False)
                 await deps.credits.reserve(
                     session, user_id, amount, AGENT_TURN_REFERENCE, turn_id, TURN_RESERVATION_TTL
                 )
@@ -121,6 +121,7 @@ class StudioAgentService:
                 token_budget=limits.agent_token_budget,
             )
             result = await self._runner.run(agent_request, catalog_of(rows))
+            await self._studio.screen_texts(user_id, op_texts(result.ops))
             payload = await self._commit(user_id, project_id, request.base_version, turn_id, amount, result)
             reserved = False
             await emit("turn.completed", payload)

@@ -14,6 +14,8 @@ from motionile.modules.generation import (
     CapsAdmission,
     DailyCreditLimitReachedError,
     DailyJobLimitReachedError,
+    DailyUsageSource,
+    DailyUsageSources,
     GenerationPausedError,
     RuntimeSettings,
 )
@@ -85,6 +87,7 @@ class Harness:
     limiter: FakeLimiter
     alerts: list[tuple[str, int, int]]
     admission: CapsAdmission
+    sources: DailyUsageSources
 
 
 def build() -> Harness:
@@ -94,6 +97,7 @@ def build() -> Harness:
     cache = Cache()
     limiter = FakeLimiter(clock)
     alerts: list[tuple[str, int, int]] = []
+    sources = DailyUsageSources()
     admission = CapsAdmission(
         settings=RuntimeSettings(reader),
         limits=limiter,
@@ -101,8 +105,52 @@ def build() -> Harness:
         clock=clock,
         store_factory=lambda _session: store,
         alert=lambda day, spent, cap: alerts.append((day, spent, cap)),
+        sources=sources,
     )
-    return Harness(clock, reader, store, cache, limiter, alerts, admission)
+    return Harness(clock, reader, store, cache, limiter, alerts, admission, sources)
+
+
+def studio_source(usage: DailyUsage, seen: list[datetime]) -> DailyUsageSource:
+    async def source(session: AsyncSession, user_id: UUID, since: datetime) -> DailyUsage:
+        del session, user_id
+        seen.append(since)
+        return usage
+
+    return source
+
+
+async def test_registered_sources_count_toward_the_daily_credit_cap() -> None:
+    harness = build()
+    harness.store.usage = DailyUsage(jobs=0, credits=40)
+    seen: list[datetime] = []
+    harness.sources.register("studio", studio_source(DailyUsage(jobs=0, credits=50), seen))
+
+    with pytest.raises(DailyCreditLimitReachedError) as raised:
+        await harness.admission.admit(AsyncSession(), USER, 11)
+
+    assert raised.value.extensions["remaining"] == 10
+    assert seen == [datetime(2026, 11, 4, tzinfo=UTC)]
+
+
+async def test_registered_jobs_count_but_a_spend_that_is_no_job_skips_the_job_cap() -> None:
+    harness = build()
+    harness.store.usage = DailyUsage(jobs=2, credits=0)
+    harness.sources.register("studio", studio_source(DailyUsage(jobs=1, credits=0), []))
+
+    with pytest.raises(DailyJobLimitReachedError):
+        await harness.admission.admit(AsyncSession(), USER, 1)
+    await harness.admission.admit(AsyncSession(), USER, 1, counts_as_job=False)
+
+    status = await harness.admission.status(AsyncSession(), USER)
+    assert status.daily_jobs_used == 3
+
+
+def test_a_source_name_registers_once() -> None:
+    sources = DailyUsageSources()
+    sources.register("studio", studio_source(DailyUsage(jobs=0, credits=0), []))
+
+    with pytest.raises(ValueError, match="already exists"):
+        sources.register("studio", studio_source(DailyUsage(jobs=0, credits=0), []))
 
 
 async def test_a_job_within_every_cap_is_admitted_and_counted_from_utc_midnight() -> None:

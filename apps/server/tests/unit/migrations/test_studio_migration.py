@@ -7,6 +7,7 @@ import pytest
 import sqlalchemy as sa
 
 from motionile.models import metadata
+from motionile.modules.credits import UsageRecord
 from motionile.modules.integrations import INTEGRATION_SCOPES, ApiKey, IntegrationUsage, McpClient, McpGrant
 from motionile.scripts.database_roles import APPEND_ONLY_FLOOR
 
@@ -18,6 +19,7 @@ SCOPE_MODELS: dict[str, Any] = {
     "mcp_grants": McpGrant,
     "mcp_clients": McpClient,
     "integration_usage": IntegrationUsage,
+    "usage_records": UsageRecord,
 }
 
 
@@ -35,6 +37,7 @@ class RecordingOp:
         self.schema = sa.MetaData()
         self.indexes: dict[str, tuple[str, tuple[str, ...], dict[str, object]]] = {}
         self.checks: dict[str, tuple[str, str]] = {}
+        self.columns: dict[str, list[str]] = {}
         self.calls: list[tuple[str, tuple[object, ...]]] = []
 
     @staticmethod
@@ -57,6 +60,13 @@ class RecordingOp:
 
     def drop_table(self, name: str) -> None:
         self.calls.append(("drop_table", (name,)))
+
+    def add_column(self, table: str, column: sa.Column[Any]) -> None:
+        self.columns.setdefault(table, []).append(column.name)
+        self.calls.append(("add_column", (table, column.name)))
+
+    def drop_column(self, table: str, column: str) -> None:
+        self.calls.append(("drop_column", (table, column)))
 
     def execute(self, statement: str) -> None:
         self.calls.append(("execute", (statement,)))
@@ -154,10 +164,13 @@ def test_scope_and_reference_checks_match_the_models(migration: ModuleType, monk
         "ck_mcp_grants_scopes_valid",
         "ck_mcp_clients_allowed_scopes_valid",
         "ck_integration_usage_reference_type",
+        "ck_usage_records_counters_non_negative",
     }
     for name, (_, condition) in upgraded.checks.items():
         assert condition == modeled[name], name
     assert INTEGRATION_SCOPES[-2:] == ("studio:read", "studio:write")
+    assert upgraded.columns == {"usage_records": ["audio_ms"]}
+    assert "audio_ms" in cast("sa.Table", UsageRecord.__table__).columns
 
 
 def test_the_downgrade_refuses_studio_values_then_reverses(
@@ -177,3 +190,6 @@ def test_the_downgrade_refuses_studio_values_then_reverses(
     for name in ("ck_api_keys_scopes_valid", "ck_mcp_grants_scopes_valid", "ck_mcp_clients_allowed_scopes_valid"):
         _, condition = downgraded.checks[name]
         assert "studio:" not in condition
+    _, counters = downgraded.checks["ck_usage_records_counters_non_negative"]
+    assert "audio_ms" not in counters
+    assert ("drop_column", ("usage_records", "audio_ms")) in downgraded.calls

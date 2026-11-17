@@ -11701,6 +11701,19 @@
             "title": "Creditsreserved",
             "type": "integer"
           },
+          "deliveredAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the signed MP4 became available; videoUrl is set only after this",
+            "title": "Deliveredat"
+          },
           "durationMs": {
             "title": "Durationms",
             "type": "integer"
@@ -11769,7 +11782,7 @@
                 "type": "null"
               }
             ],
-            "description": "Signed URL of the signed MP4 once completed",
+            "description": "Signed URL of the signed MP4 once delivered",
             "title": "Videourl"
           },
           "width": {
@@ -26846,7 +26859,8 @@
           "none",
           "pending",
           "ready",
-          "unavailable"
+          "unavailable",
+          "limit_reached"
         ],
         "title": "TranscriptStatus",
         "type": "string"

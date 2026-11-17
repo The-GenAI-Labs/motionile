@@ -64,7 +64,7 @@ async def test_a_successful_turn_saves_an_agent_revision_and_commits_the_turn_cr
     reservation = next(iter(harness.credits.reservations.values()))
     assert reservation.ref_type == AGENT_TURN_REFERENCE
     assert reservation.status == "committed"
-    assert harness.screen.seen == ["make it 9:16"]
+    assert harness.screen.seen == ["Launch film", "make it 9:16"]
 
 
 async def test_a_turn_without_edits_still_costs_the_turn_and_saves_nothing() -> None:

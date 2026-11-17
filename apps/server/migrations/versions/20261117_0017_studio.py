@@ -28,6 +28,14 @@ STUDIO_SCOPES: Final = ("studio:read", "studio:write")
 EARLIER_REFERENCE_TYPES: Final = "reference_type IN ('job', 'publication', 'publication_target')"
 STUDIO_REFERENCE_TYPES: Final = "reference_type IN ('job', 'publication', 'publication_target', 'studio_export')"
 ASPECTS: Final = "aspect IN ('16:9', '9:16', '1:1')"
+EARLIER_USAGE_COUNTERS: Final = (
+    "input_tokens >= 0 AND output_tokens >= 0 AND audio_characters >= 0 AND render_ms >= 0 "
+    "AND cost_micros_usd >= 0 AND credits >= 0"
+)
+USAGE_COUNTERS_WITH_AUDIO: Final = (
+    "input_tokens >= 0 AND output_tokens >= 0 AND audio_characters >= 0 AND render_ms >= 0 "
+    "AND audio_ms >= 0 AND cost_micros_usd >= 0 AND credits >= 0"
+)
 ERROR_CODE_FORMAT: Final = "error_code IS NULL OR error_code ~ '^[a-z][a-z0-9_]{1,59}$'"
 REVISIONS_APPEND_ONLY: Final = """
 CREATE TRIGGER trg_studio_revisions_append_only
@@ -194,6 +202,8 @@ def create_assets() -> None:
         sa.Column("transcript_status", sa.Text(), server_default=sa.text("'none'"), nullable=False),
         sa.Column("ai_disclosure", sa.Text(), nullable=True),
         sa.Column("error_code", sa.Text(), nullable=True),
+        sa.Column("screened_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("dispatch_attempts", sa.SmallInteger(), server_default="0", nullable=False),
         sa.Column("processed_at", sa.DateTime(timezone=True), nullable=True),
         *timestamps(),
         sa.CheckConstraint("source IN ('upload', 'motionile_job')", name=op.f("ck_studio_assets_source")),
@@ -202,7 +212,7 @@ def create_assets() -> None:
             "status IN ('pending', 'processing', 'ready', 'failed')", name=op.f("ck_studio_assets_status")
         ),
         sa.CheckConstraint(
-            "transcript_status IN ('none', 'pending', 'ready', 'unavailable')",
+            "transcript_status IN ('none', 'pending', 'ready', 'unavailable', 'limit_reached')",
             name=op.f("ck_studio_assets_transcript_status"),
         ),
         sa.CheckConstraint("char_length(label) BETWEEN 1 AND 120", name=op.f("ck_studio_assets_label_length")),
@@ -236,6 +246,11 @@ def create_assets() -> None:
             name=op.f("ck_studio_assets_ready_has_duration"),
         ),
         sa.CheckConstraint("thumbnail_count BETWEEN 0 AND 20", name=op.f("ck_studio_assets_thumbnail_count_range")),
+        sa.CheckConstraint("dispatch_attempts BETWEEN 0 AND 20", name=op.f("ck_studio_assets_dispatch_attempts_range")),
+        sa.CheckConstraint(
+            "status NOT IN ('processing', 'ready') OR screened_at IS NOT NULL",
+            name=op.f("ck_studio_assets_screened_before_processing"),
+        ),
         sa.CheckConstraint(
             "status <> 'failed' OR error_code IS NOT NULL", name=op.f("ck_studio_assets_failed_has_error")
         ),
@@ -300,6 +315,8 @@ def create_exports() -> None:
         sa.Column("cancel_requested_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("delivered_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("dispatch_attempts", sa.SmallInteger(), server_default="0", nullable=False),
         *timestamps(),
         sa.CheckConstraint(
             "status IN ('queued', 'preparing', 'encoding', 'signing', 'storing', 'completed', 'failed', 'cancelled')",
@@ -361,6 +378,12 @@ def create_exports() -> None:
             "size_bytes IS NULL OR size_bytes >= 0", name=op.f("ck_studio_exports_size_bytes_non_negative")
         ),
         sa.CheckConstraint("sha256 IS NULL OR octet_length(sha256) = 32", name=op.f("ck_studio_exports_sha256_length")),
+        sa.CheckConstraint(
+            "dispatch_attempts BETWEEN 0 AND 20", name=op.f("ck_studio_exports_dispatch_attempts_range")
+        ),
+        sa.CheckConstraint(
+            "delivered_at IS NULL OR status = 'completed'", name=op.f("ck_studio_exports_delivered_only_when_completed")
+        ),
         sa.ForeignKeyConstraint(
             ["project_id"],
             ["studio_projects.id"],
@@ -386,6 +409,13 @@ def create_exports() -> None:
         unique=False,
         postgresql_where=sa.text("status NOT IN ('completed', 'failed', 'cancelled')"),
     )
+    op.create_index(
+        "ix_studio_exports_undelivered_updated_at",
+        "studio_exports",
+        ["updated_at"],
+        unique=False,
+        postgresql_where=sa.text("status = 'completed' AND delivered_at IS NULL"),
+    )
 
 
 def upgrade() -> None:
@@ -396,10 +426,14 @@ def upgrade() -> None:
     for (table, name), condition in scope_rules((*EARLIER_SCOPES, *STUDIO_SCOPES)).items():
         replace_check(table, name, condition)
     replace_check("integration_usage", "ck_integration_usage_reference_type", STUDIO_REFERENCE_TYPES)
+    op.add_column("usage_records", sa.Column("audio_ms", sa.BigInteger(), server_default="0", nullable=False))
+    replace_check("usage_records", "ck_usage_records_counters_non_negative", USAGE_COUNTERS_WITH_AUDIO)
 
 
 def downgrade() -> None:
     op.execute(REFUSE_DOWNGRADE_WITH_STUDIO_VALUES)
+    replace_check("usage_records", "ck_usage_records_counters_non_negative", EARLIER_USAGE_COUNTERS)
+    op.drop_column("usage_records", "audio_ms")
     replace_check("integration_usage", "ck_integration_usage_reference_type", EARLIER_REFERENCE_TYPES)
     for (table, name), condition in scope_rules(EARLIER_SCOPES).items():
         replace_check(table, name, condition)

@@ -22,11 +22,11 @@ from motionile.engine.studio import (
     empty_document,
     inverse_ops,
 )
-from motionile.engine.studio.ops import AddCaptionsFromTranscriptOp, AddClipOp, SetClipPropertiesOp
+from motionile.engine.studio.ops import AddCaptionsFromTranscriptOp, op_texts
 from motionile.engine.studio.prepare import prepare_edit
 from motionile.modules.media import studio_export_work_prefix, studio_media_prefix, studio_private_prefix
+from motionile.modules.studio.charges import settle_removed_export
 from motionile.modules.studio.domain import (
-    EXPORT_REFERENCE,
     MAX_HISTORY,
     SNAPSHOT_EVERY,
     RevisionAuthor,
@@ -65,6 +65,7 @@ from motionile.modules.studio.views import (
 )
 
 STORED_OPS: Final = TypeAdapter(list[StoredOp])
+SCREEN_CHUNK_CHARS: Final = 2000
 DEFAULT_SUMMARIES: Final = {
     RevisionKind.CREATE: "Created the project",
     RevisionKind.UNDO: "Undid an edit",
@@ -119,14 +120,32 @@ def revision_view(revision: StudioRevision) -> StudioRevisionView:
     )
 
 
-def screened_texts(ops: Sequence[PublicOp]) -> list[str]:
-    texts: list[str] = []
-    for op in ops:
-        if isinstance(op, AddClipOp) and op.clip.text is not None:
-            texts.append(op.clip.text.content)
-        elif isinstance(op, SetClipPropertiesOp) and op.text is not None:
-            texts.append(op.text.content)
-    return texts
+def screening_chunks(texts: Sequence[str]) -> list[str]:
+    chunks: list[str] = []
+    current: list[str] = []
+    size = 0
+    for text in (item.strip() for item in texts):
+        if not text:
+            continue
+        if current and size + len(text) + 1 > SCREEN_CHUNK_CHARS:
+            chunks.append("\n".join(current))
+            current, size = [], 0
+        current.append(text)
+        size += len(text) + 1
+    if current:
+        chunks.append("\n".join(current))
+    return chunks
+
+
+def expanded_caption_texts(requested: Sequence[PublicOp], applied: Sequence[PublicOp]) -> list[str]:
+    supplied = set(op_texts(requested))
+    return [
+        text
+        for op in applied
+        if isinstance(op, AddCaptionsFromTranscriptOp)
+        for text in op_texts([op])
+        if text not in supplied
+    ]
 
 
 def pushed(stack: list[int], number: int) -> list[int]:
@@ -182,7 +201,12 @@ class StudioService:
             expires_at=self._deps.clock.now() + self._deps.url_ttl,
         )
 
+    async def screen_texts(self, user_id: UUID, texts: Sequence[str]) -> None:
+        for chunk in screening_chunks(texts):
+            await self._deps.screen.screen(user_id, chunk)
+
     async def create_project(self, user_id: UUID, request: ProjectCreateRequest) -> ProjectView:
+        await self.screen_texts(user_id, [request.name])
         async with self._deps.transaction() as session:
             await self.require_enabled(session)
             store = self.store(session)
@@ -236,8 +260,7 @@ class StudioService:
             await self.owned_project(store, user_id, project_id, lock=True)
             exports = await store.active_exports(user_id, project_id)
             for export in exports:
-                await self._deps.credits.release(session, user_id, EXPORT_REFERENCE, export.id)
-                await self._deps.settlement.settle(session, EXPORT_REFERENCE, export.id, charged=None, released=True)
+                await settle_removed_export(self._deps, session, export)
             await store.delete_project(user_id, project_id)
             work = [studio_export_work_prefix(export.id) for export in exports]
             storage = self._deps.storage
@@ -270,18 +293,26 @@ class StudioService:
         *,
         author: RevisionAuthor = RevisionAuthor.USER,
     ) -> RevisionResultView:
-        for text in screened_texts(request.ops):
-            await self._deps.screen.screen(user_id, text)
+        await self.screen_texts(user_id, op_texts(request.ops))
         transcripts = await self._transcripts_for(user_id, project_id, request.ops)
         async with self._deps.transaction() as session:
             await self.require_enabled(session)
+            store = self.store(session)
+            project = await self.owned_project(store, user_id, project_id)
+            self._require_version(project, request.base_version)
+            assets = catalog_of(await store.assets(user_id, project_id))
+            try:
+                edit = prepare_edit(document_of(project), request.ops, assets, transcripts, self._deps.new_id)
+            except StudioOpError as error:
+                raise operation_problem(error) from None
+        await self.screen_texts(user_id, expanded_caption_texts(request.ops, edit.ops))
+        async with self._deps.transaction() as session:
             store = self.store(session)
             project = await self.owned_project(store, user_id, project_id, lock=True)
             self._require_version(project, request.base_version)
             assets = catalog_of(await store.assets(user_id, project_id))
             before = document_of(project)
             try:
-                edit = prepare_edit(before, request.ops, assets, transcripts, self._deps.new_id)
                 inverse = checked_inverse(before, edit.document, assets)
             except StudioOpError as error:
                 raise operation_problem(error) from None

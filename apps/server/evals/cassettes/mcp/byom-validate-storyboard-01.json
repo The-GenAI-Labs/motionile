@@ -1,3 +1,3 @@
 {"version":1,"namespace":"mcp","case":"byom-validate-storyboard-01","entries":[
-{"request_hash":"1e3a3133cbd017ca3025fb068047649d0b63b5ba0a82cc314a5f4700cf143947","task":"route","output":{"calls":[{"tool":"validate_storyboard","arguments":["storyboard"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":33438,"output_tokens":61,"cached_input_tokens":0,"cost_micros_usd":0}}
+{"request_hash":"f1f2522ed8a6ce0a35b6d7a2975876c6483552e7f50cf5788cd4c9e25c7bc4a3","task":"route","output":{"calls":[{"tool":"validate_storyboard","arguments":["storyboard"],"reason":"The tool description says to use it for this step."}],"next":"answer","message":"Here is what I found."},"usage":{"provider":"fake","model":"fake/route","input_tokens":33467,"output_tokens":61,"cached_input_tokens":0,"cost_micros_usd":0}}
 ]}

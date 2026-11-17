@@ -1500,6 +1500,7 @@ export const zExportView = z.object({
     creditsCharged: z.int().nullish(),
     creditsEstimated: z.int(),
     creditsReserved: z.int(),
+    deliveredAt: z.iso.datetime().nullish(),
     durationMs: z.int(),
     errorCode: z.string().nullish(),
     errorMessage: z.string().nullish(),
@@ -5978,7 +5979,8 @@ export const zTranscriptStatus = z.enum([
     'none',
     'pending',
     'ready',
-    'unavailable'
+    'unavailable',
+    'limit_reached'
 ]);
 
 /**

@@ -1,19 +1,47 @@
 from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final, Protocol
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import case, delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.pagination import Cursor, keyset_page
 from motionile.core.tasks.aggregate_lock import Aggregate, aggregate_is_idle
-from motionile.modules.studio.domain import ACTIVE_EXPORT_STATUSES, AssetStatus, ExportStatus
+from motionile.modules.credits import CreditReservation, UsageRecord
+from motionile.modules.studio.domain import (
+    ACTIVE_EXPORT_STATUSES,
+    AGENT_TURN_REFERENCE,
+    EXPORT_REFERENCE,
+    TRANSCRIPT_USAGE_STAGE,
+    AssetStatus,
+    ExportStatus,
+)
 from motionile.modules.studio.models import StudioAsset, StudioExport, StudioProject, StudioRevision
 
 PROJECT_QUOTA_NAMESPACE: Final = "studio.projects"
 FRESH: Final = {"populate_existing": True}
+PENDING_TASK: Final = text(
+    """
+    SELECT EXISTS (
+        SELECT 1 FROM procrastinate_jobs
+        WHERE task_name = :task_name
+          AND status IN ('todo', 'doing')
+          AND args ->> :argument = :value
+    )
+    """
+)
+SPEND_REFERENCES: Final = (EXPORT_REFERENCE, AGENT_TURN_REFERENCE)
+WAITING_ASSET_STATUSES: Final = (AssetStatus.PENDING.value, AssetStatus.PROCESSING.value)
+
+
+@dataclass(frozen=True, slots=True)
+class DailySpend:
+    exports: int
+    credits: int
+
 
 type Transaction = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 type StoreFactory = Callable[[AsyncSession], "StudioStore"]
@@ -85,6 +113,22 @@ class StudioStore(Protocol):
     async def asset_idle(self, asset_id: UUID) -> bool: ...
 
     async def renew_asset(self, asset_id: UUID, quiet_before: datetime, now: datetime) -> bool: ...
+
+    async def mark_delivered(self, export_id: UUID, now: datetime) -> StudioExport | None: ...
+
+    async def stale_exports(self, before: datetime, limit: int) -> list[UUID]: ...
+
+    async def undelivered_exports(self, before: datetime, limit: int) -> list[UUID]: ...
+
+    async def stale_assets(self, before: datetime, limit: int) -> list[UUID]: ...
+
+    async def has_pending_task(self, task_name: str, argument: str, value: UUID) -> bool: ...
+
+    async def ready_import(self, user_id: UUID, job_id: UUID, aspect: str) -> StudioAsset | None: ...
+
+    async def daily_spend(self, user_id: UUID, since: datetime) -> DailySpend: ...
+
+    async def transcribed_ms_since(self, user_id: UUID, since: datetime) -> int: ...
 
 
 class SqlStudioRepository:
@@ -316,3 +360,103 @@ class SqlStudioRepository:
             .returning(StudioAsset.id)
         )
         return await self.session.scalar(statement) is not None
+
+    async def mark_delivered(self, export_id: UUID, now: datetime) -> StudioExport | None:
+        statement = (
+            update(StudioExport)
+            .where(
+                StudioExport.id == export_id,
+                StudioExport.status == ExportStatus.COMPLETED.value,
+                StudioExport.delivered_at.is_(None),
+            )
+            .values(delivered_at=now, updated_at=func.now())
+            .returning(StudioExport)
+            .execution_options(**FRESH)
+        )
+        return await self.session.scalar(statement)
+
+    async def stale_exports(self, before: datetime, limit: int) -> list[UUID]:
+        statement = (
+            select(StudioExport.id)
+            .where(
+                StudioExport.status.in_([status.value for status in ACTIVE_EXPORT_STATUSES]),
+                StudioExport.updated_at < before,
+            )
+            .order_by(StudioExport.updated_at)
+            .limit(limit)
+        )
+        return list(await self.session.scalars(statement))
+
+    async def undelivered_exports(self, before: datetime, limit: int) -> list[UUID]:
+        statement = (
+            select(StudioExport.id)
+            .where(
+                StudioExport.status == ExportStatus.COMPLETED.value,
+                StudioExport.delivered_at.is_(None),
+                StudioExport.updated_at < before,
+            )
+            .order_by(StudioExport.updated_at)
+            .limit(limit)
+        )
+        return list(await self.session.scalars(statement))
+
+    async def stale_assets(self, before: datetime, limit: int) -> list[UUID]:
+        statement = (
+            select(StudioAsset.id)
+            .where(StudioAsset.status.in_(WAITING_ASSET_STATUSES), StudioAsset.updated_at < before)
+            .order_by(StudioAsset.updated_at)
+            .limit(limit)
+        )
+        return list(await self.session.scalars(statement))
+
+    async def has_pending_task(self, task_name: str, argument: str, value: UUID) -> bool:
+        parameters = {"task_name": task_name, "argument": argument, "value": str(value)}
+        return bool(await self.session.scalar(PENDING_TASK, parameters))
+
+    async def ready_import(self, user_id: UUID, job_id: UUID, aspect: str) -> StudioAsset | None:
+        statement = (
+            select(StudioAsset)
+            .where(
+                StudioAsset.user_id == user_id,
+                StudioAsset.source_job_id == job_id,
+                StudioAsset.source_aspect == aspect,
+                StudioAsset.status == AssetStatus.READY.value,
+            )
+            .order_by(StudioAsset.processed_at.desc())
+            .limit(1)
+            .execution_options(**FRESH)
+        )
+        return await self.session.scalar(statement)
+
+    async def daily_spend(self, user_id: UUID, since: datetime) -> DailySpend:
+        exports = (
+            select(func.count())
+            .select_from(StudioExport)
+            .where(StudioExport.user_id == user_id, StudioExport.created_at >= since)
+        )
+        held = func.coalesce(
+            func.sum(
+                case(
+                    (CreditReservation.status == "active", CreditReservation.amount),
+                    (CreditReservation.status == "committed", CreditReservation.committed_amount),
+                    else_=0,
+                )
+            ),
+            0,
+        )
+        reserved = select(held).where(
+            CreditReservation.user_id == user_id,
+            CreditReservation.ref_type.in_(SPEND_REFERENCES),
+            CreditReservation.created_at >= since,
+        )
+        return DailySpend(
+            exports=int(await self.session.scalar(exports) or 0), credits=int(await self.session.scalar(reserved) or 0)
+        )
+
+    async def transcribed_ms_since(self, user_id: UUID, since: datetime) -> int:
+        statement = select(func.coalesce(func.sum(UsageRecord.audio_ms), 0)).where(
+            UsageRecord.user_id == user_id,
+            UsageRecord.stage == TRANSCRIPT_USAGE_STAGE,
+            UsageRecord.created_at >= since,
+        )
+        return int(await self.session.scalar(statement) or 0)

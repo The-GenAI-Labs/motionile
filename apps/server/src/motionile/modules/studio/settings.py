@@ -1,4 +1,3 @@
-import math
 from dataclasses import dataclass
 from typing import Final, Protocol
 
@@ -22,6 +21,9 @@ class StudioLimits:
     transcript_max_seconds: int
     agent_max_steps: int
     agent_token_budget: int
+    max_assets_per_user_per_day: int
+    transcript_daily_seconds_per_user: int
+    transcript_cost_micros_per_minute: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,7 +39,11 @@ class StudioCharging:
             if resolution is ExportResolution.FULL_HD
             else self.export_millicredits_per_second_720p
         )
-        return self.export_base_credits + math.ceil(duration_ms * rate / (MILLI * MILLI))
+        return self.export_base_credits + ceil_div(duration_ms * rate, MILLI * MILLI)
+
+
+def ceil_div(numerator: int, denominator: int) -> int:
+    return -(-numerator // denominator)
 
 
 class StudioSettings(Protocol):
@@ -81,6 +87,9 @@ class PlatformStudioSettings:
             transcript_max_seconds=await integer("studio.transcript_max_seconds"),
             agent_max_steps=await integer("studio.agent_max_steps"),
             agent_token_budget=await integer("studio.agent_token_budget"),
+            max_assets_per_user_per_day=await integer("studio.max_assets_per_user_per_day"),
+            transcript_daily_seconds_per_user=await integer("studio.transcript_daily_seconds_per_user"),
+            transcript_cost_micros_per_minute=await integer("studio.transcript_cost_micros_per_minute"),
         )
 
     async def charging(self, session: AsyncSession) -> StudioCharging:

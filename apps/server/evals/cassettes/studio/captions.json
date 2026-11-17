@@ -1,0 +1,4 @@
+{"version":1,"namespace":"studio","case":"captions","entries":[
+{"request_hash":"95f7680a58e7ec30e98a174b3ad1153454063226cda00c0a3a9d37a758611cf4","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4433,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}},
+{"request_hash":"9a494e05093593874081ea26f16f88b1916c4093904489ff96aa3bed903937c7","task":"studio_agent","output":{"reply":"I added captions from the transcript.","summary":"Added captions","ops":[{"op":"add_captions_from_transcript","sourceClipId":"018f0000-0000-7000-8000-0000000000e4","trackId":null,"newTrackId":null,"style":{"font":"sans","size":48,"weight":600,"color":"text","background":"box","y":0.85},"cues":null}]},"usage":{"provider":"fake","model":"fake/studio_agent","input_tokens":3971,"output_tokens":59,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

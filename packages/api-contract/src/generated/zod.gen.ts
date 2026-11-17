@@ -276,6 +276,21 @@ export const zAspectName = z.enum([
 
 export const zAspectChoice = z.array(zAspectName).min(1).max(3);
 
+/**
+ * AssetSource
+ */
+export const zAssetSource = z.enum(['upload', 'motionile_job']);
+
+/**
+ * AssetStatus
+ */
+export const zAssetStatus = z.enum([
+    'pending',
+    'processing',
+    'ready',
+    'failed'
+]);
+
 export const zAttributionText = z.string().min(1).max(500);
 
 export const zAudience = z.string().min(1).max(200);
@@ -429,6 +444,13 @@ export const zBodySkillsImportSkill = z.object({
  * Body_skills_validate_skill_archive
  */
 export const zBodySkillsValidateSkillArchive = z.object({
+    file: z.string()
+});
+
+/**
+ * Body_studio_upload_asset
+ */
+export const zBodyStudioUploadAsset = z.object({
     file: z.string()
 });
 
@@ -810,6 +832,16 @@ export const zClientRegistrationResponse = z.object({
     token_endpoint_auth_method: z.string()
 });
 
+export const zClipDuration = z.int().gte(50).lte(1800000);
+
+export const zClipKind = z.enum([
+    'video',
+    'image',
+    'audio',
+    'text',
+    'caption'
+]);
+
 /**
  * CloneLimitsView
  */
@@ -850,6 +882,20 @@ export const zCloneStartView = z.object({
 export const zCodeRequest = z.object({
     code: z.string().regex(/^[0-9]{6}$/)
 });
+
+export const zColorToken = z.enum([
+    'text',
+    'muted',
+    'accent',
+    'ink',
+    'paper',
+    'brand',
+    'lime',
+    'lilac',
+    'sky',
+    'peach',
+    'sun'
+]);
 
 export const zColumnName = z.string().min(1).max(40);
 
@@ -1388,13 +1434,99 @@ export const zExistingGrantView = z.object({
 });
 
 /**
+ * ExportCredentialsView
+ */
+export const zExportCredentialsView = z.object({
+    status: z.enum([
+        'unsigned',
+        'verified',
+        'failed'
+    ]),
+    trust: z.enum(['trusted', 'untrusted']).nullish()
+});
+
+/**
+ * ExportResolution
+ */
+export const zExportResolution = z.enum(['720p', '1080p']);
+
+/**
+ * ExportEstimateRequest
+ */
+export const zExportEstimateRequest = z.object({
+    resolution: zExportResolution.optional().default('1080p')
+});
+
+/**
+ * ExportEstimateView
+ */
+export const zExportEstimateView = z.object({
+    credits: z.int(),
+    durationMs: z.int(),
+    height: z.int(),
+    resolution: zExportResolution,
+    width: z.int()
+});
+
+/**
  * ExportResponse
  */
 export const zExportResponse = z.object({
     status: z.literal('queued').optional().default('queued')
 });
 
+/**
+ * ExportStatus
+ */
+export const zExportStatus = z.enum([
+    'queued',
+    'preparing',
+    'encoding',
+    'signing',
+    'storing',
+    'completed',
+    'failed',
+    'cancelled'
+]);
+
+/**
+ * ExportView
+ */
+export const zExportView = z.object({
+    aiDisclosure: z.enum(['ai_assisted', 'realistic_synthetic']).nullish(),
+    completedAt: z.iso.datetime().nullish(),
+    contentCredentials: zExportCredentialsView,
+    createdAt: z.iso.datetime(),
+    creditsCharged: z.int().nullish(),
+    creditsEstimated: z.int(),
+    creditsReserved: z.int(),
+    deliveredAt: z.iso.datetime().nullish(),
+    durationMs: z.int(),
+    errorCode: z.string().nullish(),
+    errorMessage: z.string().nullish(),
+    height: z.int(),
+    id: z.uuid(),
+    progress: z.int(),
+    projectId: z.uuid(),
+    projectVersion: z.int(),
+    resolution: zExportResolution,
+    status: zExportStatus,
+    updatedAt: z.iso.datetime(),
+    videoUrl: z.string().nullish(),
+    width: z.int()
+});
+
+/**
+ * ExportPage
+ */
+export const zExportPage = z.object({
+    items: z.array(zExportView),
+    nextCursor: z.string().nullish()
+});
+
 export const zExternalAccountId = z.string().min(1).max(255);
+
+export const zFadeDuration = z.int().gte(0).lte(10000);
 
 /**
  * FailClosedView
@@ -1505,6 +1637,15 @@ export const zFileView = z.object({
 });
 
 /**
+ * Filters
+ */
+export const zFilters = z.object({
+    brightness: z.number().gte(-1).lte(1).optional().default(0),
+    contrast: z.number().gte(0).lte(2).optional().default(1),
+    saturation: z.number().gte(0).lte(3).optional().default(1)
+});
+
+/**
  * FindingView
  */
 export const zFindingView = z.object({
@@ -1570,6 +1711,12 @@ export const zFontCategory = z.enum([
 ]);
 
 export const zFontFamily = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 ]{0,79}$/);
+
+export const zFontName = z.enum([
+    'sans',
+    'mono',
+    'display'
+]);
 
 export const zFontScript = z.enum(['latin', 'devanagari']);
 
@@ -1865,6 +2012,14 @@ export const zJobHoldView = z.object({
     expiresAt: z.iso.datetime().nullable(),
     heldAt: z.iso.datetime(),
     reason: z.literal('safety_review')
+});
+
+/**
+ * JobImportRequest
+ */
+export const zJobImportRequest = z.object({
+    aspect: zAspectName.nullish(),
+    jobId: z.uuid()
 });
 
 export const zJobSource = z.enum([
@@ -2368,6 +2523,8 @@ export const zMfaVerifyRequest = z.object({
 });
 
 export const zMilli = z.int().gte(0).lte(1000);
+
+export const zMilliseconds = z.int().gte(0).lte(1800000);
 
 export const zModelName = z.string().min(1).max(100);
 
@@ -3031,6 +3188,30 @@ export const zProfileName = z.string().min(1).max(80);
 
 export const zProfileNotice = z.enum(['email_suppressed', 'consent_required']);
 
+export const zProjectName = z.string().min(1).max(120);
+
+/**
+ * ProjectSummaryView
+ */
+export const zProjectSummaryView = z.object({
+    aspect: zAspectName,
+    createdAt: z.iso.datetime(),
+    durationMs: z.int(),
+    fps: z.int(),
+    id: z.uuid(),
+    name: z.string(),
+    updatedAt: z.iso.datetime(),
+    version: z.int()
+});
+
+/**
+ * ProjectPage
+ */
+export const zProjectPage = z.object({
+    items: z.array(zProjectSummaryView),
+    nextCursor: z.string().nullish()
+});
+
 export const zPronouncedTerm = z.string().min(1).max(64);
 
 /**
@@ -3643,6 +3824,22 @@ export const zReviewStatus = z.enum([
 ]);
 
 /**
+ * RevisionAuthor
+ */
+export const zRevisionAuthor = z.enum(['user', 'agent']);
+
+/**
+ * RevisionKind
+ */
+export const zRevisionKind = z.enum([
+    'create',
+    'edit',
+    'undo',
+    'redo',
+    'restore'
+]);
+
+/**
  * RevisionView
  */
 export const zRevisionView = z.object({
@@ -4016,10 +4213,12 @@ export const zScopeName = z.enum([
     'memory:read',
     'memory:write',
     'publishing:read',
-    'publishing:write'
+    'publishing:write',
+    'studio:read',
+    'studio:write'
 ]);
 
-export const zScopeList = z.array(zScopeName).min(1).max(12);
+export const zScopeList = z.array(zScopeName).min(1).max(14);
 
 /**
  * ApiKeyCreateRequest
@@ -4431,6 +4630,8 @@ export const zCaptionStyleOutput = z.object({
 
 export const zSourceIdList = z.array(z.uuid()).max(10);
 
+export const zSourceMilliseconds = z.int().gte(0).lte(21600000);
+
 export const zSourceNote = z.string().min(1).max(200);
 
 /**
@@ -4512,6 +4713,8 @@ export const zQuoteFields = z.object({
     kind: z.literal('quotes'),
     quotes: z.array(zQuote).min(1).max(6)
 });
+
+export const zSpeed = z.number().gte(0.25).lte(4);
 
 export const zSpokenForm = z.string().min(1).max(128);
 
@@ -4765,6 +4968,99 @@ export const zStoryboardVersion = z.int().gte(1).lte(1000000);
  */
 export const zApproveRequest = z.object({
     expectedVersion: zStoryboardVersion
+});
+
+export const zStudioId = z.string().length(36).regex(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+
+export const zClipIds = z.array(zStudioId).min(1).max(500);
+
+/**
+ * DeleteClipsOp
+ */
+export const zDeleteClipsOp = z.object({
+    clipIds: zClipIds,
+    op: z.literal('delete_clips')
+});
+
+/**
+ * DeleteTrackOp
+ */
+export const zDeleteTrackOp = z.object({
+    op: z.literal('delete_track'),
+    trackId: zStudioId
+});
+
+/**
+ * DropClipsOp
+ */
+export const zDropClipsOp = z.object({
+    clipIds: zClipIds,
+    op: z.literal('drop_clips')
+});
+
+/**
+ * DropTrackOp
+ */
+export const zDropTrackOp = z.object({
+    op: z.literal('drop_track'),
+    trackId: zStudioId
+});
+
+/**
+ * MoveClipOp
+ */
+export const zMoveClipOp = z.object({
+    clipId: zStudioId,
+    op: z.literal('move_clip'),
+    startMs: zMilliseconds,
+    trackId: zStudioId.nullish()
+});
+
+/**
+ * ReorderTracksOp
+ */
+export const zReorderTracksOp = z.object({
+    op: z.literal('reorder_tracks'),
+    trackIds: z.array(zStudioId).min(1).max(20)
+});
+
+/**
+ * RippleDeleteOp
+ */
+export const zRippleDeleteOp = z.object({
+    clipIds: zClipIds,
+    op: z.literal('ripple_delete')
+});
+
+/**
+ * SplitClipOp
+ */
+export const zSplitClipOp = z.object({
+    atMs: zMilliseconds,
+    clipId: zStudioId,
+    newClipId: zStudioId.nullish(),
+    op: z.literal('split_clip')
+});
+
+/**
+ * StudioRevisionView
+ */
+export const zStudioRevisionView = z.object({
+    author: zRevisionAuthor,
+    createdAt: z.iso.datetime(),
+    kind: zRevisionKind,
+    number: z.int(),
+    opCount: z.int(),
+    summary: z.string(),
+    targetNumber: z.int().nullish()
+});
+
+/**
+ * RevisionPage
+ */
+export const zRevisionPage = z.object({
+    items: z.array(zStudioRevisionView),
+    nextCursor: z.string().nullish()
 });
 
 /**
@@ -5023,6 +5319,8 @@ export const zEvalRunRequest = z.object({
     suite: zSuiteName,
     versionIds: z.array(z.uuid()).min(1).max(20)
 });
+
+export const zSummary = z.string().max(200);
 
 /**
  * SuppressionCreateRequest
@@ -5314,6 +5612,67 @@ export const zTemplateList = z.object({
     items: z.array(zTemplateView)
 });
 
+export const zTextAlign = z.enum([
+    'left',
+    'center',
+    'right'
+]);
+
+export const zTextBackground = z.enum([
+    'none',
+    'box',
+    'outline'
+]);
+
+/**
+ * CaptionTrackStyle
+ */
+export const zCaptionTrackStyle = z.object({
+    background: zTextBackground.optional().default('box'),
+    color: zColorToken.optional().default('text'),
+    font: zFontName.optional().default('sans'),
+    size: z.int().gte(8).lte(400).optional().default(48),
+    weight: z.int().gte(100).lte(900).optional().default(600),
+    y: z.number().gte(0).lte(1).optional().default(0.85)
+});
+
+export const zTextContent = z.string().min(1).max(500);
+
+/**
+ * CaptionCue
+ */
+export const zCaptionCue = z.object({
+    clipId: zStudioId.nullish(),
+    content: zTextContent,
+    durationMs: zClipDuration,
+    startMs: zMilliseconds
+});
+
+/**
+ * AddCaptionsFromTranscriptOp
+ */
+export const zAddCaptionsFromTranscriptOp = z.object({
+    cues: z.array(zCaptionCue).max(500).nullish(),
+    newTrackId: zStudioId.nullish(),
+    op: z.literal('add_captions_from_transcript'),
+    sourceClipId: zStudioId,
+    style: zCaptionTrackStyle.optional(),
+    trackId: zStudioId.nullish()
+});
+
+/**
+ * TextStyle
+ */
+export const zTextStyle = z.object({
+    align: zTextAlign.optional().default('center'),
+    background: zTextBackground.optional().default('none'),
+    color: zColorToken.optional().default('text'),
+    content: zTextContent,
+    font: zFontName.optional().default('sans'),
+    size: z.int().gte(8).lte(400).optional().default(64),
+    weight: z.int().gte(100).lte(900).optional().default(600)
+});
+
 /**
  * ThresholdPair
  */
@@ -5404,6 +5763,32 @@ export const zFormatFields = z.discriminatedUnion('kind', [
     zDataTableFields,
     zQuoteFields
 ]);
+
+export const zTimelineFps = z.union([
+    z.literal(24),
+    z.literal(25),
+    z.literal(30),
+    z.literal(60)
+]);
+
+/**
+ * ProjectCreateRequest
+ */
+export const zProjectCreateRequest = z.object({
+    aspect: zAspectName.optional().default('16:9'),
+    fps: zTimelineFps.optional().default(30),
+    name: zProjectName
+});
+
+/**
+ * SetProjectOp
+ */
+export const zSetProjectOp = z.object({
+    aspect: zAspectName.nullish(),
+    fps: zTimelineFps.nullish(),
+    name: zProjectName.nullish(),
+    op: z.literal('set_project')
+});
 
 export const zTitle = z.string().min(1).max(120);
 
@@ -5560,6 +5945,125 @@ export const zTotpSetupResponse = z.object({
     secret: z.string()
 });
 
+export const zTrackKind = z.enum([
+    'video',
+    'overlay',
+    'audio',
+    'caption'
+]);
+
+export const zTrackName = z.string().min(1).max(60);
+
+/**
+ * NewTrack
+ */
+export const zNewTrack = z.object({
+    id: zStudioId.nullish(),
+    kind: zTrackKind,
+    name: zTrackName
+});
+
+/**
+ * AddTrackOp
+ */
+export const zAddTrackOp = z.object({
+    index: z.int().gte(0).lte(20).nullish(),
+    op: z.literal('add_track'),
+    track: zNewTrack
+});
+
+/**
+ * TranscriptStatus
+ */
+export const zTranscriptStatus = z.enum([
+    'none',
+    'pending',
+    'ready',
+    'unavailable',
+    'limit_reached'
+]);
+
+/**
+ * AssetView
+ */
+export const zAssetView = z.object({
+    createdAt: z.iso.datetime(),
+    durationMs: z.int().nullable(),
+    errorCode: z.string().nullish(),
+    hasAudio: z.boolean(),
+    height: z.int().nullable(),
+    id: z.uuid(),
+    kind: z.enum([
+        'video',
+        'audio',
+        'image'
+    ]),
+    label: z.string(),
+    posterUrl: z.string().nullish(),
+    proxyUrl: z.string().nullish(),
+    source: zAssetSource,
+    status: zAssetStatus,
+    thumbnailCount: z.int(),
+    thumbnailsUrl: z.string().nullish(),
+    transcript: zTranscriptStatus,
+    updatedAt: z.iso.datetime(),
+    waveformUrl: z.string().nullish(),
+    width: z.int().nullable()
+});
+
+/**
+ * AssetList
+ */
+export const zAssetList = z.object({
+    items: z.array(zAssetView)
+});
+
+/**
+ * Transform
+ */
+export const zTransform = z.object({
+    opacity: z.number().gte(0).lte(1).optional().default(1),
+    rotation: z.number().gte(-360).lte(360).optional().default(0),
+    scale: z.number().gte(0.05).lte(4).optional().default(1),
+    x: z.number().gte(-1).lte(2).optional().default(0.5),
+    y: z.number().gte(-1).lte(2).optional().default(0.5)
+});
+
+export const zTransitionKind = z.enum([
+    'cut',
+    'crossfade',
+    'fade_black',
+    'slide_left',
+    'zoom'
+]);
+
+/**
+ * Transition
+ */
+export const zTransition = z.object({
+    durationMs: z.int().gte(0).lte(5000),
+    kind: zTransitionKind
+});
+
+/**
+ * SetTransitionOp
+ */
+export const zSetTransitionOp = z.object({
+    clipId: zStudioId,
+    op: z.literal('set_transition'),
+    transition: zTransition.nullable()
+});
+
+/**
+ * TrimClipOp
+ */
+export const zTrimClipOp = z.object({
+    clipId: zStudioId,
+    edge: z.enum(['start', 'end']),
+    op: z.literal('trim_clip'),
+    toMs: zMilliseconds
+});
+
 /**
  * UpdateProductRequest
  */
@@ -5575,6 +6079,18 @@ export const zUpdateProductRequest = z.object({
     pricePaise: z.int().gte(1).lte(10000000000).nullish(),
     sortOrder: z.int().gte(0).lte(100000).nullish(),
     version: z.int().gte(1)
+});
+
+/**
+ * UpdateTrackOp
+ */
+export const zUpdateTrackOp = z.object({
+    hidden: z.boolean().nullish(),
+    locked: z.boolean().nullish(),
+    muted: z.boolean().nullish(),
+    name: zTrackName.nullish(),
+    op: z.literal('update_track'),
+    trackId: zStudioId
 });
 
 /**
@@ -5919,6 +6435,47 @@ export const zVerifySubscriptionRequest = z.object({
     razorpaySubscriptionId: z.string().min(1).max(64).regex(/^[A-Za-z0-9_]+$/)
 });
 
+export const zVersion = z.int().gte(1).lte(2147483647);
+
+/**
+ * AgentTurnCreateRequest
+ */
+export const zAgentTurnCreateRequest = z.object({
+    baseVersion: zVersion,
+    message: z.string().min(1).max(2000)
+});
+
+/**
+ * ExportCreateRequest
+ */
+export const zExportCreateRequest = z.object({
+    baseVersion: zVersion.nullish(),
+    resolution: zExportResolution.optional().default('1080p')
+});
+
+/**
+ * HistoryRequest
+ */
+export const zHistoryRequest = z.object({
+    baseVersion: zVersion
+});
+
+/**
+ * ProjectRenameRequest
+ */
+export const zProjectRenameRequest = z.object({
+    baseVersion: zVersion,
+    name: zProjectName
+});
+
+/**
+ * RestoreRequest
+ */
+export const zRestoreRequest = z.object({
+    baseVersion: zVersion,
+    number: zVersion
+});
+
 export const zVersionNumber = z.int().gte(1).lte(2147483647);
 
 /**
@@ -6144,6 +6701,215 @@ export const zVoiceView = z.object({
 export const zVoicePage = z.object({
     items: z.array(zVoiceView),
     nextCursor: z.string().nullish()
+});
+
+export const zVolume = z.number().gte(0).lte(2);
+
+/**
+ * Clip
+ */
+export const zClip = z.object({
+    assetId: zStudioId.nullish(),
+    durationMs: zClipDuration,
+    fadeInMs: zFadeDuration.optional().default(0),
+    fadeOutMs: zFadeDuration.optional().default(0),
+    filters: zFilters.nullish(),
+    id: zStudioId,
+    inMs: zSourceMilliseconds.optional().default(0),
+    kind: zClipKind,
+    speed: zSpeed.optional().default(1),
+    startMs: zMilliseconds,
+    text: zTextStyle.nullish(),
+    transform: zTransform.nullish(),
+    transitionIn: zTransition.nullish(),
+    volume: zVolume.optional().default(1)
+});
+
+/**
+ * ClipDraft
+ */
+export const zClipDraft = z.object({
+    assetId: zStudioId.nullish(),
+    durationMs: zClipDuration,
+    fadeInMs: zFadeDuration.optional().default(0),
+    fadeOutMs: zFadeDuration.optional().default(0),
+    filters: zFilters.nullish(),
+    id: zStudioId.nullish(),
+    inMs: zSourceMilliseconds.optional().default(0),
+    kind: zClipKind,
+    speed: zSpeed.optional().default(1),
+    startMs: zMilliseconds,
+    text: zTextStyle.nullish(),
+    transform: zTransform.nullish(),
+    transitionIn: zTransition.nullish(),
+    volume: zVolume.optional().default(1)
+});
+
+/**
+ * AddClipOp
+ */
+export const zAddClipOp = z.object({
+    clip: zClipDraft,
+    op: z.literal('add_clip'),
+    trackId: zStudioId
+});
+
+/**
+ * PutClipOp
+ */
+export const zPutClipOp = z.object({
+    clip: zClip,
+    op: z.literal('put_clip'),
+    trackId: zStudioId
+});
+
+/**
+ * SetClipPropertiesOp
+ */
+export const zSetClipPropertiesOp = z.object({
+    clipId: zStudioId,
+    fadeInMs: zFadeDuration.nullish(),
+    fadeOutMs: zFadeDuration.nullish(),
+    filters: zFilters.nullish(),
+    op: z.literal('set_clip_properties'),
+    speed: zSpeed.nullish(),
+    text: zTextStyle.nullish(),
+    transform: zTransform.nullish(),
+    volume: zVolume.nullish()
+});
+
+export const zPublicOp = z.union([
+    zAddClipOp,
+    zMoveClipOp,
+    zTrimClipOp,
+    zSplitClipOp,
+    zDeleteClipsOp,
+    zRippleDeleteOp,
+    zSetClipPropertiesOp,
+    zSetTransitionOp,
+    zAddTrackOp,
+    zUpdateTrackOp,
+    zDeleteTrackOp,
+    zReorderTracksOp,
+    zAddCaptionsFromTranscriptOp,
+    zSetProjectOp
+]);
+
+export const zStudioOp = z.discriminatedUnion('op', [
+    zAddClipOp,
+    zMoveClipOp,
+    zTrimClipOp,
+    zSplitClipOp,
+    zDeleteClipsOp,
+    zRippleDeleteOp,
+    zSetClipPropertiesOp,
+    zSetTransitionOp,
+    zAddTrackOp,
+    zUpdateTrackOp,
+    zDeleteTrackOp,
+    zReorderTracksOp,
+    zAddCaptionsFromTranscriptOp,
+    zSetProjectOp
+]);
+
+/**
+ * RevisionCreateRequest
+ */
+export const zRevisionCreateRequest = z.object({
+    baseVersion: zVersion,
+    ops: z.array(zStudioOp).min(1).max(200),
+    summary: zSummary.optional().default('')
+});
+
+/**
+ * Track
+ */
+export const zTrack = z.object({
+    clips: z.array(zClip).max(500).optional(),
+    hidden: z.boolean().optional().default(false),
+    id: zStudioId,
+    kind: zTrackKind,
+    locked: z.boolean().optional().default(false),
+    muted: z.boolean().optional().default(false),
+    name: zTrackName
+});
+
+/**
+ * PutTrackOp
+ */
+export const zPutTrackOp = z.object({
+    index: z.int().gte(0).lte(20),
+    op: z.literal('put_track'),
+    track: zTrack
+});
+
+export const zInternalOp = z.union([
+    zPutClipOp,
+    zDropClipsOp,
+    zPutTrackOp,
+    zDropTrackOp
+]);
+
+export const zStoredOp = z.union([
+    zPublicOp,
+    zInternalOp
+]);
+
+/**
+ * RevisionDetailView
+ */
+export const zRevisionDetailView = z.object({
+    author: zRevisionAuthor,
+    createdAt: z.iso.datetime(),
+    kind: zRevisionKind,
+    number: z.int(),
+    opCount: z.int(),
+    ops: z.array(zStoredOp),
+    summary: z.string(),
+    targetNumber: z.int().nullish()
+});
+
+/**
+ * TimelineDocument
+ */
+export const zTimelineDocument = z.object({
+    aspect: zAspectName.optional().default('16:9'),
+    fps: zTimelineFps.optional().default(30),
+    height: z.int().gte(1).lte(4096).optional().default(1080),
+    name: zProjectName,
+    schema: z.literal('studio-timeline@1').optional().default('studio-timeline@1'),
+    tracks: z.array(zTrack).max(20).optional(),
+    width: z.int().gte(1).lte(4096).optional().default(1920)
+});
+
+/**
+ * ProjectView
+ */
+export const zProjectView = z.object({
+    aspect: zAspectName,
+    assets: z.array(zAssetView),
+    canRedo: z.boolean(),
+    canUndo: z.boolean(),
+    createdAt: z.iso.datetime(),
+    document: zTimelineDocument,
+    durationMs: z.int(),
+    fps: z.int(),
+    height: z.int(),
+    id: z.uuid(),
+    mediaExpiresAt: z.iso.datetime(),
+    name: z.string(),
+    updatedAt: z.iso.datetime(),
+    version: z.int(),
+    width: z.int()
+});
+
+/**
+ * RevisionResultView
+ */
+export const zRevisionResultView = z.object({
+    ops: z.array(zStoredOp),
+    project: zProjectView,
+    revision: zStudioRevisionView
 });
 
 /**
@@ -7046,6 +7812,8 @@ export const zAspectChoiceWritable = z.array(zAspectName).min(1).max(3);
 
 export const zBannedWordListWritable = z.array(zBannedWord).max(200);
 
+export const zClipIdsWritable = z.array(zStudioId).min(1).max(500);
+
 export const zHashtagInputWritable = zMotionileEngineBrandTypesHashtag;
 
 export const zHashtagListWritable = z.array(zMotionileEngineBrandTypesHashtag).max(30);
@@ -7131,7 +7899,7 @@ export const zRevocationResponseWritable = z.record(z.string(), z.unknown());
 
 export const zRuntimeAssetTagsWritable = z.array(zRuntimeAssetTag).max(12);
 
-export const zScopeListWritable = z.array(zScopeName).min(1).max(12);
+export const zScopeListWritable = z.array(zScopeName).min(1).max(14);
 
 export const zTargetSettingsWritable = z.record(z.string(), zJsonValue);
 
@@ -10087,6 +10855,254 @@ export const zSkillsGetSkillVersionPath = z.object({
  * Successful Response
  */
 export const zSkillsGetSkillVersionResponse = zUserSkillVersionDetailView;
+
+export const zStudioGetExportPath = z.object({
+    export_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioGetExportResponse = zExportView;
+
+export const zStudioCancelExportPath = z.object({
+    export_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioCancelExportResponse = zExportView;
+
+export const zStudioFollowExportPath = z.object({
+    export_id: z.uuid()
+});
+
+/**
+ * Server-sent events
+ */
+export const zStudioFollowExportResponse = z.string();
+
+export const zStudioListProjectsQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20)
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioListProjectsResponse = zProjectPage;
+
+export const zStudioCreateProjectBody = zProjectCreateRequest;
+
+/**
+ * Successful Response
+ */
+export const zStudioCreateProjectResponse = zProjectView;
+
+export const zStudioDeleteProjectPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioDeleteProjectResponse = z.void();
+
+export const zStudioGetProjectPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioGetProjectResponse = zProjectView;
+
+export const zStudioRenameProjectBody = zProjectRenameRequest;
+
+export const zStudioRenameProjectPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioRenameProjectResponse = zRevisionResultView;
+
+export const zStudioRunAgentTurnBody = zAgentTurnCreateRequest;
+
+export const zStudioRunAgentTurnPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Server-sent events
+ */
+export const zStudioRunAgentTurnResponse = z.string();
+
+export const zStudioListAssetsPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioListAssetsResponse = zAssetList;
+
+export const zStudioFollowAssetsPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Server-sent events
+ */
+export const zStudioFollowAssetsResponse = z.string();
+
+export const zStudioImportJobBody = zJobImportRequest;
+
+export const zStudioImportJobPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioImportJobResponse = zAssetView;
+
+export const zStudioUploadAssetBody = zBodyStudioUploadAsset;
+
+export const zStudioUploadAssetPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioUploadAssetResponse = zAssetView;
+
+export const zStudioDeleteAssetPath = z.object({
+    project_id: z.uuid(),
+    asset_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioDeleteAssetResponse = z.void();
+
+export const zStudioGetAssetPath = z.object({
+    project_id: z.uuid(),
+    asset_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioGetAssetResponse = zAssetView;
+
+export const zStudioListExportsPath = z.object({
+    project_id: z.uuid()
+});
+
+export const zStudioListExportsQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20)
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioListExportsResponse = zExportPage;
+
+export const zStudioCreateExportBody = zExportCreateRequest;
+
+export const zStudioCreateExportPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioCreateExportResponse = zExportView;
+
+export const zStudioEstimateExportBody = zExportEstimateRequest;
+
+export const zStudioEstimateExportPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioEstimateExportResponse = zExportEstimateView;
+
+export const zStudioRedoRevisionBody = zHistoryRequest;
+
+export const zStudioRedoRevisionPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioRedoRevisionResponse = zRevisionResultView;
+
+export const zStudioRestoreRevisionBody = zRestoreRequest;
+
+export const zStudioRestoreRevisionPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioRestoreRevisionResponse = zRevisionResultView;
+
+export const zStudioListRevisionsPath = z.object({
+    project_id: z.uuid()
+});
+
+export const zStudioListRevisionsQuery = z.object({
+    cursor: z.string().max(512).nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(20)
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioListRevisionsResponse = zRevisionPage;
+
+export const zStudioCreateRevisionBody = zRevisionCreateRequest;
+
+export const zStudioCreateRevisionPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioCreateRevisionResponse = zRevisionResultView;
+
+export const zStudioGetRevisionPath = z.object({
+    project_id: z.uuid(),
+    number: z.int().gte(1).lte(2147483647)
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioGetRevisionResponse = zRevisionDetailView;
+
+export const zStudioUndoRevisionBody = zHistoryRequest;
+
+export const zStudioUndoRevisionPath = z.object({
+    project_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStudioUndoRevisionResponse = zRevisionResultView;
 
 /**
  * Successful Response

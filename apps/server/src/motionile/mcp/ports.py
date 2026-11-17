@@ -35,6 +35,14 @@ from motionile.mcp.models.publishing import (
     PublishResult,
 )
 from motionile.mcp.models.skills import AuthoringGuide, FormatList, SkillDocument, SkillList, StyleItem
+from motionile.mcp.models.studio import (
+    EditStudioProjectInput,
+    EditStudioProjectResult,
+    ExportStudioProjectInput,
+    StudioExportResult,
+    StudioProjectDetail,
+    StudioProjectList,
+)
 from motionile.mcp.models.videos import ShareLink, VideoBrief, VideoDetail, VideoList, VideoState
 from motionile.mcp.principal import McpPrincipal
 
@@ -248,6 +256,20 @@ class PublishingPort(Protocol):
     async def owns(self, user_id: UUID, publication_id: UUID) -> bool: ...
 
 
+class StudioPort(Protocol):
+    async def projects(self, user_id: UUID, cursor: str | None, limit: int) -> StudioProjectList: ...
+
+    async def project(self, user_id: UUID, project_id: UUID) -> StudioProjectDetail: ...
+
+    async def edit(self, user_id: UUID, args: EditStudioProjectInput) -> EditStudioProjectResult: ...
+
+    async def estimate(self, user_id: UUID, project_id: UUID, resolution: str) -> int: ...
+
+    async def export(
+        self, user_id: UUID, args: ExportStudioProjectInput, *, on_reserved: ReservationHook
+    ) -> StudioExportResult: ...
+
+
 @dataclass(frozen=True)
 class Backends:
     catalog: CatalogPort
@@ -259,3 +281,4 @@ class Backends:
     knowledge: KnowledgePort
     memory: MemoryPort
     publishing: PublishingPort
+    studio: StudioPort

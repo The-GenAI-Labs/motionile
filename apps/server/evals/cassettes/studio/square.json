@@ -1,0 +1,4 @@
+{"version":1,"namespace":"studio","case":"square","entries":[
+{"request_hash":"f009a7ea0146c103775444a755cb43e0d0c7a1d74c73f35df9287807884d48c1","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4434,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}},
+{"request_hash":"5992163c54e468004d6be9e2bbc31fd8f5f5c353c92cc71193e3fed5b2407f97","task":"studio_agent","output":{"reply":"The project is now 1:1.","summary":"Changed aspect to 1:1","ops":[{"op":"set_project","name":null,"aspect":"1:1","fps":null}]},"usage":{"provider":"fake","model":"fake/studio_agent","input_tokens":3972,"output_tokens":38,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

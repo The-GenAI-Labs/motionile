@@ -333,6 +333,7 @@ class UsageEntry:
     output_tokens: int = 0
     audio_characters: int = 0
     render_ms: int = 0
+    audio_ms: int = 0
     cost_micros_usd: int = 0
     credits: int = 0
     job_id: UUID | None = None
@@ -346,6 +347,7 @@ class UsageEntry:
             self.render_ms,
             self.cost_micros_usd,
             self.credits,
+            self.audio_ms,
         )
         valid_shape = (
             STAGE_PATTERN.fullmatch(self.stage) is not None

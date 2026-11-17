@@ -17,6 +17,7 @@ import {
 } from "../../support/generation-ui.js";
 import { PublishingApi } from "../../support/publishing.js";
 import { accountLabelOf, seedLabelled } from "../../support/publishing-ui.js";
+import { createStudioProject } from "../../support/studio.js";
 
 const SIGNED_IN_PAGES = [
   "/dashboard",
@@ -26,6 +27,7 @@ const SIGNED_IN_PAGES = [
   "/skills",
   "/skills/new",
   "/publications",
+  "/studio",
   "/billing",
   "/billing/credits",
   "/billing/history",
@@ -86,6 +88,19 @@ test.describe("signed-in pages", () => {
       await expectAccessible(page, path);
     });
   }
+
+  test("the Studio editor has no WCAG 2.2 AA violations", async ({ page }) => {
+    const project = await createStudioProject(workspace.creator, "Accessibility check");
+    await signInCreator(page);
+    await page.goto(`/studio/${project.id}`);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Accessibility check" }),
+    ).toBeVisible();
+    await expect(page.getByRole("region", { name: "Timeline" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Preview" })).toBeVisible();
+    await settle(page);
+    expect(await wcagViolations(page)).toEqual([]);
+  });
 
   test("the storyboard review on a job page has no WCAG 2.2 AA violations", async ({ page }) => {
     await signInCreator(page);

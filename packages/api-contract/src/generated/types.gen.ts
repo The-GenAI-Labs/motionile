@@ -188,6 +188,51 @@ export type AccountView = {
 };
 
 /**
+ * AddCaptionsFromTranscriptOp
+ */
+export type AddCaptionsFromTranscriptOp = {
+    /**
+     * Cues
+     */
+    cues?: Array<CaptionCue> | null;
+    newTrackId?: StudioId | null;
+    /**
+     * Op
+     */
+    op: 'add_captions_from_transcript';
+    sourceClipId: StudioId;
+    style?: CaptionTrackStyle;
+    trackId?: StudioId | null;
+};
+
+/**
+ * AddClipOp
+ */
+export type AddClipOp = {
+    clip: ClipDraft;
+    /**
+     * Op
+     */
+    op: 'add_clip';
+    trackId: StudioId;
+};
+
+/**
+ * AddTrackOp
+ */
+export type AddTrackOp = {
+    /**
+     * Index
+     */
+    index?: number | null;
+    /**
+     * Op
+     */
+    op: 'add_track';
+    track: NewTrack;
+};
+
+/**
  * AddUrlRequest
  */
 export type AddUrlRequest = {
@@ -2291,6 +2336,20 @@ export type AdminWebhookEventResponse = {
 };
 
 /**
+ * AgentTurnCreateRequest
+ */
+export type AgentTurnCreateRequest = {
+    /**
+     * The project version the user was looking at
+     */
+    baseVersion: Version;
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
  * AiDisclosure
  */
 export type AiDisclosure = 'ai_assisted' | 'realistic_synthetic';
@@ -2526,6 +2585,101 @@ export type Aspect = '16:9' | '9:16' | '1:1';
 export type AspectChoice = Array<AspectName>;
 
 export type AspectName = '16:9' | '9:16' | '1:1';
+
+/**
+ * AssetList
+ */
+export type AssetList = {
+    /**
+     * Items
+     */
+    items: Array<AssetView>;
+};
+
+/**
+ * AssetSource
+ */
+export type AssetSource = 'upload' | 'motionile_job';
+
+/**
+ * AssetStatus
+ */
+export type AssetStatus = 'pending' | 'processing' | 'ready' | 'failed';
+
+/**
+ * AssetView
+ */
+export type AssetView = {
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Durationms
+     */
+    durationMs: number | null;
+    /**
+     * Errorcode
+     */
+    errorCode?: string | null;
+    /**
+     * Hasaudio
+     */
+    hasAudio: boolean;
+    /**
+     * Height
+     */
+    height: number | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: 'video' | 'audio' | 'image';
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Posterurl
+     */
+    posterUrl?: string | null;
+    /**
+     * Proxyurl
+     *
+     * Signed edit proxy, 720p H.264 and AAC with 1 s keyframes
+     */
+    proxyUrl?: string | null;
+    source: AssetSource;
+    status: AssetStatus;
+    /**
+     * Thumbnailcount
+     */
+    thumbnailCount: number;
+    /**
+     * Thumbnailsurl
+     *
+     * Signed strip of thumbnailCount frames side by side
+     */
+    thumbnailsUrl?: string | null;
+    transcript: TranscriptStatus;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Waveformurl
+     *
+     * Signed waveform peaks JSON
+     */
+    waveformUrl?: string | null;
+    /**
+     * Width
+     */
+    width: number | null;
+};
 
 /**
  * AttributionLinkView
@@ -2878,6 +3032,16 @@ export type BodySkillsImportSkill = {
  * Body_skills_validate_skill_archive
  */
 export type BodySkillsValidateSkillArchive = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
+ * Body_studio_upload_asset
+ */
+export type BodyStudioUploadAsset = {
     /**
      * File
      */
@@ -3247,6 +3411,16 @@ export type CallToAction = string;
 export type CaptionBackground = 'box' | 'outline' | 'none';
 
 /**
+ * CaptionCue
+ */
+export type CaptionCue = {
+    clipId?: StudioId | null;
+    content: TextContent;
+    durationMs: ClipDuration;
+    startMs: Milliseconds;
+};
+
+/**
  * CaptionDraftView
  */
 export type CaptionDraftView = {
@@ -3336,6 +3510,27 @@ export type CaptionStyleOutput = {
      */
     sizePercent?: number;
     textColor: HexColorOutput;
+};
+
+/**
+ * CaptionTrackStyle
+ */
+export type CaptionTrackStyle = {
+    background?: TextBackground;
+    color?: ColorToken;
+    font?: FontName;
+    /**
+     * Size
+     */
+    size?: number;
+    /**
+     * Weight
+     */
+    weight?: number;
+    /**
+     * Y
+     */
+    y?: number;
 };
 
 /**
@@ -4073,6 +4268,52 @@ export type ClientScopesView = {
 };
 
 /**
+ * Clip
+ */
+export type Clip = {
+    assetId?: StudioId | null;
+    durationMs: ClipDuration;
+    fadeInMs?: FadeDuration;
+    fadeOutMs?: FadeDuration;
+    filters?: Filters | null;
+    id: StudioId;
+    inMs?: SourceMilliseconds;
+    kind: ClipKind;
+    speed?: Speed;
+    startMs: Milliseconds;
+    text?: TextStyle | null;
+    transform?: Transform | null;
+    transitionIn?: Transition | null;
+    volume?: Volume;
+};
+
+/**
+ * ClipDraft
+ */
+export type ClipDraft = {
+    assetId?: StudioId | null;
+    durationMs: ClipDuration;
+    fadeInMs?: FadeDuration;
+    fadeOutMs?: FadeDuration;
+    filters?: Filters | null;
+    id?: StudioId | null;
+    inMs?: SourceMilliseconds;
+    kind: ClipKind;
+    speed?: Speed;
+    startMs: Milliseconds;
+    text?: TextStyle | null;
+    transform?: Transform | null;
+    transitionIn?: Transition | null;
+    volume?: Volume;
+};
+
+export type ClipDuration = number;
+
+export type ClipIds = Array<StudioId>;
+
+export type ClipKind = 'video' | 'image' | 'audio' | 'text' | 'caption';
+
+/**
  * CloneAttemptView
  */
 export type CloneAttemptView = {
@@ -4215,6 +4456,8 @@ export type CodeRequest = {
      */
     code: string;
 };
+
+export type ColorToken = 'text' | 'muted' | 'accent' | 'ink' | 'paper' | 'brand' | 'lime' | 'lilac' | 'sky' | 'peach' | 'sun';
 
 export type ColumnName = string;
 
@@ -5166,6 +5409,28 @@ export type DeauthorizationReceipt = {
 export type Decision = 'allow' | 'review' | 'block';
 
 /**
+ * DeleteClipsOp
+ */
+export type DeleteClipsOp = {
+    clipIds: ClipIds;
+    /**
+     * Op
+     */
+    op: 'delete_clips';
+};
+
+/**
+ * DeleteTrackOp
+ */
+export type DeleteTrackOp = {
+    /**
+     * Op
+     */
+    op: 'delete_track';
+    trackId: StudioId;
+};
+
+/**
  * DeletionReceiptView
  */
 export type DeletionReceiptView = {
@@ -5284,6 +5549,28 @@ export type DraftRequest = {
      * Variables
      */
     variables?: Array<VariableName>;
+};
+
+/**
+ * DropClipsOp
+ */
+export type DropClipsOp = {
+    clipIds: ClipIds;
+    /**
+     * Op
+     */
+    op: 'drop_clips';
+};
+
+/**
+ * DropTrackOp
+ */
+export type DropTrackOp = {
+    /**
+     * Op
+     */
+    op: 'drop_track';
+    trackId: StudioId;
 };
 
 /**
@@ -5578,6 +5865,85 @@ export type ExpiringLotResponse = {
 };
 
 /**
+ * ExportCreateRequest
+ */
+export type ExportCreateRequest = {
+    /**
+     * When set, the export is refused if the project moved past this version
+     */
+    baseVersion?: Version | null;
+    /**
+     * Shorter side of the export, 720p or 1080p
+     */
+    resolution?: ExportResolution;
+};
+
+/**
+ * ExportCredentialsView
+ */
+export type ExportCredentialsView = {
+    /**
+     * Status
+     */
+    status: 'unsigned' | 'verified' | 'failed';
+    /**
+     * Trust
+     */
+    trust?: 'trusted' | 'untrusted' | null;
+};
+
+/**
+ * ExportEstimateRequest
+ */
+export type ExportEstimateRequest = {
+    resolution?: ExportResolution;
+};
+
+/**
+ * ExportEstimateView
+ */
+export type ExportEstimateView = {
+    /**
+     * Credits
+     */
+    credits: number;
+    /**
+     * Durationms
+     */
+    durationMs: number;
+    /**
+     * Height
+     */
+    height: number;
+    resolution: ExportResolution;
+    /**
+     * Width
+     */
+    width: number;
+};
+
+/**
+ * ExportPage
+ */
+export type ExportPage = {
+    /**
+     * Items
+     */
+    items: Array<ExportView>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * ExportResolution
+ */
+export type ExportResolution = '720p' | '1080p';
+
+/**
  * ExportResponse
  */
 export type ExportResponse = {
@@ -5587,7 +5953,99 @@ export type ExportResponse = {
     status?: 'queued';
 };
 
+/**
+ * ExportStatus
+ */
+export type ExportStatus = 'queued' | 'preparing' | 'encoding' | 'signing' | 'storing' | 'completed' | 'failed' | 'cancelled';
+
+/**
+ * ExportView
+ */
+export type ExportView = {
+    /**
+     * Aidisclosure
+     */
+    aiDisclosure?: 'ai_assisted' | 'realistic_synthetic' | null;
+    /**
+     * Completedat
+     */
+    completedAt?: string | null;
+    contentCredentials: ExportCredentialsView;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Creditscharged
+     */
+    creditsCharged?: number | null;
+    /**
+     * Creditsestimated
+     */
+    creditsEstimated: number;
+    /**
+     * Creditsreserved
+     */
+    creditsReserved: number;
+    /**
+     * Deliveredat
+     *
+     * When the signed MP4 became available; videoUrl is set only after this
+     */
+    deliveredAt?: string | null;
+    /**
+     * Durationms
+     */
+    durationMs: number;
+    /**
+     * Errorcode
+     */
+    errorCode?: string | null;
+    /**
+     * Errormessage
+     */
+    errorMessage?: string | null;
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Progress
+     */
+    progress: number;
+    /**
+     * Projectid
+     */
+    projectId: string;
+    /**
+     * Projectversion
+     */
+    projectVersion: number;
+    resolution: ExportResolution;
+    status: ExportStatus;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Videourl
+     *
+     * Signed URL of the signed MP4 once delivered
+     */
+    videoUrl?: string | null;
+    /**
+     * Width
+     */
+    width: number;
+};
+
 export type ExternalAccountId = string;
+
+export type FadeDuration = number;
 
 /**
  * FailClosedUpdate
@@ -5870,6 +6328,24 @@ export type FileView = {
 };
 
 /**
+ * Filters
+ */
+export type Filters = {
+    /**
+     * Brightness
+     */
+    brightness?: number;
+    /**
+     * Contrast
+     */
+    contrast?: number;
+    /**
+     * Saturation
+     */
+    saturation?: number;
+};
+
+/**
  * FindingView
  */
 export type FindingView = {
@@ -5965,6 +6441,8 @@ export type FlaggedVersionView = {
 export type FontCategory = 'sans' | 'serif' | 'display' | 'mono';
 
 export type FontFamily = string;
+
+export type FontName = 'sans' | 'mono' | 'display';
 
 export type FontScript = 'latin' | 'devanagari';
 
@@ -6306,6 +6784,13 @@ export type HistoryPageResponse = {
     nextCursor?: string | null;
 };
 
+/**
+ * HistoryRequest
+ */
+export type HistoryRequest = {
+    baseVersion: Version;
+};
+
 export type HistoryTypeName = 'order' | 'payment' | 'refund';
 
 /**
@@ -6379,6 +6864,8 @@ export type InstagramQuotaView = {
      */
     usage: number;
 };
+
+export type InternalOp = PutClipOp | DropClipsOp | PutTrackOp | DropTrackOp;
 
 export type IntervalName = 'month' | 'year';
 
@@ -6588,6 +7075,22 @@ export type JobHoldView = {
      * Reason
      */
     reason: 'safety_review';
+};
+
+/**
+ * JobImportRequest
+ */
+export type JobImportRequest = {
+    /**
+     * Rendition to import; defaults to the project aspect
+     */
+    aspect?: AspectName | null;
+    /**
+     * Jobid
+     *
+     * A completed video of yours
+     */
+    jobId: string;
 };
 
 /**
@@ -7673,6 +8176,8 @@ export type MfaVerifyRequest = {
 
 export type Milli = number;
 
+export type Milliseconds = number;
+
 export type ModelName = string;
 
 export type ModerationCategory = 'harassment' | 'harassment/threatening' | 'hate' | 'hate/threatening' | 'illicit' | 'illicit/violent' | 'self-harm' | 'self-harm/intent' | 'self-harm/instructions' | 'sexual' | 'sexual/minors' | 'violence' | 'violence/graphic';
@@ -7712,6 +8217,19 @@ export type ModerationThresholdsOutput = {
 };
 
 export type Mood = string;
+
+/**
+ * MoveClipOp
+ */
+export type MoveClipOp = {
+    clipId: StudioId;
+    /**
+     * Op
+     */
+    op: 'move_clip';
+    startMs: Milliseconds;
+    trackId?: StudioId | null;
+};
 
 /**
  * MusicAttributionView
@@ -7832,6 +8350,15 @@ export type MusicUpdateRequest = {
 export type Name = string;
 
 export type Narration = string;
+
+/**
+ * NewTrack
+ */
+export type NewTrack = {
+    id?: StudioId | null;
+    kind: TrackKind;
+    name: TrackName;
+};
 
 export type Niche = string;
 
@@ -8661,6 +9188,150 @@ export type ProfileName = string;
 
 export type ProfileNotice = 'email_suppressed' | 'consent_required';
 
+/**
+ * ProjectCreateRequest
+ */
+export type ProjectCreateRequest = {
+    /**
+     * Canvas aspect ratio
+     */
+    aspect?: AspectName;
+    /**
+     * Frames per second of the timeline and the export
+     */
+    fps?: TimelineFps;
+    /**
+     * Project name shown in the Studio list
+     */
+    name: ProjectName;
+};
+
+export type ProjectName = string;
+
+/**
+ * ProjectPage
+ */
+export type ProjectPage = {
+    /**
+     * Items
+     */
+    items: Array<ProjectSummaryView>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * ProjectRenameRequest
+ */
+export type ProjectRenameRequest = {
+    /**
+     * The project version the change is based on
+     */
+    baseVersion: Version;
+    name: ProjectName;
+};
+
+/**
+ * ProjectSummaryView
+ */
+export type ProjectSummaryView = {
+    aspect: AspectName;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Durationms
+     */
+    durationMs: number;
+    /**
+     * Fps
+     */
+    fps: number;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * ProjectView
+ */
+export type ProjectView = {
+    aspect: AspectName;
+    /**
+     * Assets
+     */
+    assets: Array<AssetView>;
+    /**
+     * Canredo
+     */
+    canRedo: boolean;
+    /**
+     * Canundo
+     */
+    canUndo: boolean;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    document: TimelineDocument;
+    /**
+     * Durationms
+     */
+    durationMs: number;
+    /**
+     * Fps
+     */
+    fps: number;
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Mediaexpiresat
+     *
+     * When the signed media URLs in this response stop working
+     */
+    mediaExpiresAt: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Width
+     */
+    width: number;
+};
+
 export type PronouncedTerm = string;
 
 /**
@@ -8742,6 +9413,8 @@ export type PronunciationSyncView = {
 };
 
 export type ProviderIdentifier = string;
+
+export type PublicOp = AddClipOp | MoveClipOp | TrimClipOp | SplitClipOp | DeleteClipsOp | RippleDeleteOp | SetClipPropertiesOp | SetTransitionOp | AddTrackOp | UpdateTrackOp | DeleteTrackOp | ReorderTracksOp | AddCaptionsFromTranscriptOp | SetProjectOp;
 
 /**
  * PublicSettingsResponse
@@ -9016,6 +9689,33 @@ export type PublicationView = {
      * Updatedat
      */
     updatedAt: string;
+};
+
+/**
+ * PutClipOp
+ */
+export type PutClipOp = {
+    clip: Clip;
+    /**
+     * Op
+     */
+    op: 'put_clip';
+    trackId: StudioId;
+};
+
+/**
+ * PutTrackOp
+ */
+export type PutTrackOp = {
+    /**
+     * Index
+     */
+    index: number;
+    /**
+     * Op
+     */
+    op: 'put_track';
+    track: Track;
 };
 
 /**
@@ -9523,6 +10223,20 @@ export type ReorderItem = {
     version: number;
 };
 
+/**
+ * ReorderTracksOp
+ */
+export type ReorderTracksOp = {
+    /**
+     * Op
+     */
+    op: 'reorder_tracks';
+    /**
+     * Trackids
+     */
+    trackIds: Array<StudioId>;
+};
+
 export type ReportAction = 'share_link_disabled' | 'owner_suspended' | 'voice_disabled' | 'limits_applied';
 
 /**
@@ -9599,6 +10313,17 @@ export type ResetPasswordRequest = {
 };
 
 export type Resolution = string;
+
+/**
+ * RestoreRequest
+ */
+export type RestoreRequest = {
+    baseVersion: Version;
+    /**
+     * The revision number whose timeline is restored
+     */
+    number: Version;
+};
 
 /**
  * RevenueAnalyticsResponse
@@ -9704,6 +10429,98 @@ export type ReviseRequest = {
 };
 
 /**
+ * RevisionAuthor
+ */
+export type RevisionAuthor = 'user' | 'agent';
+
+/**
+ * RevisionCreateRequest
+ */
+export type RevisionCreateRequest = {
+    /**
+     * The project version the operations were computed against
+     */
+    baseVersion: Version;
+    /**
+     * Ops
+     *
+     * Timeline operations, applied in order as one all-or-nothing revision
+     */
+    ops: Array<StudioOp>;
+    /**
+     * Short label for the version history
+     */
+    summary?: Summary;
+};
+
+/**
+ * RevisionDetailView
+ */
+export type RevisionDetailView = {
+    author: RevisionAuthor;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    kind: RevisionKind;
+    /**
+     * Number
+     */
+    number: number;
+    /**
+     * Opcount
+     */
+    opCount: number;
+    /**
+     * Ops
+     */
+    ops: Array<StoredOp>;
+    /**
+     * Summary
+     */
+    summary: string;
+    /**
+     * Targetnumber
+     */
+    targetNumber?: number | null;
+};
+
+/**
+ * RevisionKind
+ */
+export type RevisionKind = 'create' | 'edit' | 'undo' | 'redo' | 'restore';
+
+/**
+ * RevisionPage
+ */
+export type RevisionPage = {
+    /**
+     * Items
+     */
+    items: Array<StudioRevisionView>;
+    /**
+     * Nextcursor
+     *
+     * Opaque cursor for the next page; null on the last page
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * RevisionResultView
+ */
+export type RevisionResultView = {
+    /**
+     * Ops
+     *
+     * The operations as applied, with server-assigned ids and captions
+     */
+    ops: Array<StoredOp>;
+    project: ProjectView;
+    revision: StudioRevisionView;
+};
+
+/**
  * RevisionView
  */
 export type RevisionView = {
@@ -9722,6 +10539,17 @@ export type RevisionView = {
  */
 export type RevocationResponse = {
     [key: string]: unknown;
+};
+
+/**
+ * RippleDeleteOp
+ */
+export type RippleDeleteOp = {
+    clipIds: ClipIds;
+    /**
+     * Op
+     */
+    op: 'ripple_delete';
 };
 
 /**
@@ -10485,7 +11313,7 @@ export type SceneV3 = {
 
 export type ScopeList = Array<ScopeName>;
 
-export type ScopeName = 'catalog:read' | 'skills:read' | 'videos:read' | 'videos:create' | 'videos:manage' | 'credits:read' | 'knowledge:read' | 'knowledge:write' | 'memory:read' | 'memory:write' | 'publishing:read' | 'publishing:write';
+export type ScopeName = 'catalog:read' | 'skills:read' | 'videos:read' | 'videos:create' | 'videos:manage' | 'credits:read' | 'knowledge:read' | 'knowledge:write' | 'memory:read' | 'memory:write' | 'publishing:read' | 'publishing:write' | 'studio:read' | 'studio:write';
 
 /**
  * ScopeView
@@ -10676,6 +11504,49 @@ export type SessionsResponse = {
      * Nextcursor
      */
     nextCursor?: string | null;
+};
+
+/**
+ * SetClipPropertiesOp
+ */
+export type SetClipPropertiesOp = {
+    clipId: StudioId;
+    fadeInMs?: FadeDuration | null;
+    fadeOutMs?: FadeDuration | null;
+    filters?: Filters | null;
+    /**
+     * Op
+     */
+    op: 'set_clip_properties';
+    speed?: Speed | null;
+    text?: TextStyle | null;
+    transform?: Transform | null;
+    volume?: Volume | null;
+};
+
+/**
+ * SetProjectOp
+ */
+export type SetProjectOp = {
+    aspect?: AspectName | null;
+    fps?: TimelineFps | null;
+    name?: ProjectName | null;
+    /**
+     * Op
+     */
+    op: 'set_project';
+};
+
+/**
+ * SetTransitionOp
+ */
+export type SetTransitionOp = {
+    clipId: StudioId;
+    /**
+     * Op
+     */
+    op: 'set_transition';
+    transition: Transition | null;
 };
 
 export type SettingName = string;
@@ -11092,6 +11963,8 @@ export type SlugOutput = string;
 
 export type SourceIdList = Array<string>;
 
+export type SourceMilliseconds = number;
+
 export type SourceNote = string;
 
 /**
@@ -11220,6 +12093,21 @@ export type SpecMetadata = {
      * Verifiedon
      */
     verifiedOn: string;
+};
+
+export type Speed = number;
+
+/**
+ * SplitClipOp
+ */
+export type SplitClipOp = {
+    atMs: Milliseconds;
+    clipId: StudioId;
+    newClipId?: StudioId | null;
+    /**
+     * Op
+     */
+    op: 'split_clip';
 };
 
 export type SpokenForm = string;
@@ -11370,6 +12258,8 @@ export type StockSearchResult = {
 };
 
 export type StockSearchText = string;
+
+export type StoredOp = PublicOp | InternalOp;
 
 /**
  * Storyboard
@@ -11591,6 +12481,66 @@ export type StoryboardView = {
     version: number;
 };
 
+export type StudioId = string;
+
+export type StudioOp = ({
+    op: 'add_clip';
+} & AddClipOp) | ({
+    op: 'move_clip';
+} & MoveClipOp) | ({
+    op: 'trim_clip';
+} & TrimClipOp) | ({
+    op: 'split_clip';
+} & SplitClipOp) | ({
+    op: 'delete_clips';
+} & DeleteClipsOp) | ({
+    op: 'ripple_delete';
+} & RippleDeleteOp) | ({
+    op: 'set_clip_properties';
+} & SetClipPropertiesOp) | ({
+    op: 'set_transition';
+} & SetTransitionOp) | ({
+    op: 'add_track';
+} & AddTrackOp) | ({
+    op: 'update_track';
+} & UpdateTrackOp) | ({
+    op: 'delete_track';
+} & DeleteTrackOp) | ({
+    op: 'reorder_tracks';
+} & ReorderTracksOp) | ({
+    op: 'add_captions_from_transcript';
+} & AddCaptionsFromTranscriptOp) | ({
+    op: 'set_project';
+} & SetProjectOp);
+
+/**
+ * StudioRevisionView
+ */
+export type StudioRevisionView = {
+    author: RevisionAuthor;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    kind: RevisionKind;
+    /**
+     * Number
+     */
+    number: number;
+    /**
+     * Opcount
+     */
+    opCount: number;
+    /**
+     * Summary
+     */
+    summary: string;
+    /**
+     * Targetnumber
+     */
+    targetNumber?: number | null;
+};
+
 /**
  * StyleListView
  */
@@ -11777,6 +12727,8 @@ export type SubscriptionResponse = {
 export type SubscriptionStatusName = 'created' | 'authenticated' | 'active' | 'pending' | 'halted' | 'paused' | 'cancelled' | 'completed' | 'expired';
 
 export type SuiteName = string;
+
+export type Summary = string;
 
 /**
  * SuppressionCreateRequest
@@ -12158,6 +13110,31 @@ export type TemplateView = {
     versionCount: number;
 };
 
+export type TextAlign = 'left' | 'center' | 'right';
+
+export type TextBackground = 'none' | 'box' | 'outline';
+
+export type TextContent = string;
+
+/**
+ * TextStyle
+ */
+export type TextStyle = {
+    align?: TextAlign;
+    background?: TextBackground;
+    color?: ColorToken;
+    content: TextContent;
+    font?: FontName;
+    /**
+     * Size
+     */
+    size?: number;
+    /**
+     * Weight
+     */
+    weight?: number;
+};
+
 /**
  * ThresholdPair
  */
@@ -12213,6 +13190,33 @@ export type TikTokCreatorView = {
 };
 
 export type TimeZoneName = string;
+
+/**
+ * TimelineDocument
+ */
+export type TimelineDocument = {
+    aspect?: AspectName;
+    fps?: TimelineFps;
+    /**
+     * Height
+     */
+    height?: number;
+    name: ProjectName;
+    /**
+     * Schema
+     */
+    schema?: 'studio-timeline@1';
+    /**
+     * Tracks
+     */
+    tracks?: Array<Track>;
+    /**
+     * Width
+     */
+    width?: number;
+};
+
+export type TimelineFps = 24 | 25 | 30 | 60;
 
 export type Title = string;
 
@@ -12480,6 +13484,95 @@ export type TotpSetupResponse = {
 };
 
 /**
+ * Track
+ */
+export type Track = {
+    /**
+     * Clips
+     */
+    clips?: Array<Clip>;
+    /**
+     * Hidden
+     */
+    hidden?: boolean;
+    id: StudioId;
+    kind: TrackKind;
+    /**
+     * Locked
+     */
+    locked?: boolean;
+    /**
+     * Muted
+     */
+    muted?: boolean;
+    name: TrackName;
+};
+
+export type TrackKind = 'video' | 'overlay' | 'audio' | 'caption';
+
+export type TrackName = string;
+
+/**
+ * TranscriptStatus
+ */
+export type TranscriptStatus = 'none' | 'pending' | 'ready' | 'unavailable' | 'limit_reached';
+
+/**
+ * Transform
+ */
+export type Transform = {
+    /**
+     * Opacity
+     */
+    opacity?: number;
+    /**
+     * Rotation
+     */
+    rotation?: number;
+    /**
+     * Scale
+     */
+    scale?: number;
+    /**
+     * X
+     */
+    x?: number;
+    /**
+     * Y
+     */
+    y?: number;
+};
+
+/**
+ * Transition
+ */
+export type Transition = {
+    /**
+     * Durationms
+     */
+    durationMs: number;
+    kind: TransitionKind;
+};
+
+export type TransitionKind = 'cut' | 'crossfade' | 'fade_black' | 'slide_left' | 'zoom';
+
+/**
+ * TrimClipOp
+ */
+export type TrimClipOp = {
+    clipId: StudioId;
+    /**
+     * Edge
+     */
+    edge: 'start' | 'end';
+    /**
+     * Op
+     */
+    op: 'trim_clip';
+    toMs: Milliseconds;
+};
+
+/**
  * UpdateProductRequest
  */
 export type UpdateProductRequest = {
@@ -12521,6 +13614,30 @@ export type UpdateProductRequest = {
      * Version
      */
     version: number;
+};
+
+/**
+ * UpdateTrackOp
+ */
+export type UpdateTrackOp = {
+    /**
+     * Hidden
+     */
+    hidden?: boolean | null;
+    /**
+     * Locked
+     */
+    locked?: boolean | null;
+    /**
+     * Muted
+     */
+    muted?: boolean | null;
+    name?: TrackName | null;
+    /**
+     * Op
+     */
+    op: 'update_track';
+    trackId: StudioId;
 };
 
 /**
@@ -13226,6 +14343,8 @@ export type VerifySubscriptionRequest = {
     razorpaySubscriptionId: string;
 };
 
+export type Version = number;
+
 export type VersionNumber = number;
 
 /**
@@ -13398,6 +14517,8 @@ export type VoiceView = {
      */
     updatedAt: string;
 };
+
+export type Volume = number;
 
 /**
  * WalletResponse
@@ -13573,6 +14694,8 @@ export type ArticleBodyWritable = {
 export type AspectChoiceWritable = Array<AspectName>;
 
 export type BannedWordListWritable = Array<BannedWord>;
+
+export type ClipIdsWritable = Array<StudioId>;
 
 export type HashtagInputWritable = MotionileEngineBrandTypesHashtag;
 
@@ -31221,6 +32344,1295 @@ export type SkillsGetSkillVersionResponses = {
 };
 
 export type SkillsGetSkillVersionResponse = SkillsGetSkillVersionResponses[keyof SkillsGetSkillVersionResponses];
+
+export type StudioGetExportData = {
+    body?: never;
+    path: {
+        /**
+         * Export Id
+         */
+        export_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/exports/{export_id}';
+};
+
+export type StudioGetExportErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioGetExportError = StudioGetExportErrors[keyof StudioGetExportErrors];
+
+export type StudioGetExportResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExportView;
+};
+
+export type StudioGetExportResponse = StudioGetExportResponses[keyof StudioGetExportResponses];
+
+export type StudioCancelExportData = {
+    body?: never;
+    path: {
+        /**
+         * Export Id
+         */
+        export_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/exports/{export_id}/cancel';
+};
+
+export type StudioCancelExportErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioCancelExportError = StudioCancelExportErrors[keyof StudioCancelExportErrors];
+
+export type StudioCancelExportResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExportView;
+};
+
+export type StudioCancelExportResponse = StudioCancelExportResponses[keyof StudioCancelExportResponses];
+
+export type StudioFollowExportData = {
+    body?: never;
+    path: {
+        /**
+         * Export Id
+         */
+        export_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/exports/{export_id}/events';
+};
+
+export type StudioFollowExportErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioFollowExportError = StudioFollowExportErrors[keyof StudioFollowExportErrors];
+
+export type StudioFollowExportResponses = {
+    /**
+     * Server-sent events
+     */
+    200: string;
+};
+
+export type StudioFollowExportResponse = StudioFollowExportResponses[keyof StudioFollowExportResponses];
+
+export type StudioListProjectsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/v1/studio/projects';
+};
+
+export type StudioListProjectsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioListProjectsError = StudioListProjectsErrors[keyof StudioListProjectsErrors];
+
+export type StudioListProjectsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProjectPage;
+};
+
+export type StudioListProjectsResponse = StudioListProjectsResponses[keyof StudioListProjectsResponses];
+
+export type StudioCreateProjectData = {
+    body: ProjectCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/studio/projects';
+};
+
+export type StudioCreateProjectErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioCreateProjectError = StudioCreateProjectErrors[keyof StudioCreateProjectErrors];
+
+export type StudioCreateProjectResponses = {
+    /**
+     * Successful Response
+     */
+    201: ProjectView;
+};
+
+export type StudioCreateProjectResponse = StudioCreateProjectResponses[keyof StudioCreateProjectResponses];
+
+export type StudioDeleteProjectData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}';
+};
+
+export type StudioDeleteProjectErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioDeleteProjectError = StudioDeleteProjectErrors[keyof StudioDeleteProjectErrors];
+
+export type StudioDeleteProjectResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type StudioDeleteProjectResponse = StudioDeleteProjectResponses[keyof StudioDeleteProjectResponses];
+
+export type StudioGetProjectData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}';
+};
+
+export type StudioGetProjectErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioGetProjectError = StudioGetProjectErrors[keyof StudioGetProjectErrors];
+
+export type StudioGetProjectResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProjectView;
+};
+
+export type StudioGetProjectResponse = StudioGetProjectResponses[keyof StudioGetProjectResponses];
+
+export type StudioRenameProjectData = {
+    body: ProjectRenameRequest;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}';
+};
+
+export type StudioRenameProjectErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioRenameProjectError = StudioRenameProjectErrors[keyof StudioRenameProjectErrors];
+
+export type StudioRenameProjectResponses = {
+    /**
+     * Successful Response
+     */
+    200: RevisionResultView;
+};
+
+export type StudioRenameProjectResponse = StudioRenameProjectResponses[keyof StudioRenameProjectResponses];
+
+export type StudioRunAgentTurnData = {
+    body: AgentTurnCreateRequest;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/agent';
+};
+
+export type StudioRunAgentTurnErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioRunAgentTurnError = StudioRunAgentTurnErrors[keyof StudioRunAgentTurnErrors];
+
+export type StudioRunAgentTurnResponses = {
+    /**
+     * Server-sent events
+     */
+    200: string;
+};
+
+export type StudioRunAgentTurnResponse = StudioRunAgentTurnResponses[keyof StudioRunAgentTurnResponses];
+
+export type StudioListAssetsData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/assets';
+};
+
+export type StudioListAssetsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioListAssetsError = StudioListAssetsErrors[keyof StudioListAssetsErrors];
+
+export type StudioListAssetsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AssetList;
+};
+
+export type StudioListAssetsResponse = StudioListAssetsResponses[keyof StudioListAssetsResponses];
+
+export type StudioFollowAssetsData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/assets/events';
+};
+
+export type StudioFollowAssetsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioFollowAssetsError = StudioFollowAssetsErrors[keyof StudioFollowAssetsErrors];
+
+export type StudioFollowAssetsResponses = {
+    /**
+     * Server-sent events
+     */
+    200: string;
+};
+
+export type StudioFollowAssetsResponse = StudioFollowAssetsResponses[keyof StudioFollowAssetsResponses];
+
+export type StudioImportJobData = {
+    body: JobImportRequest;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/assets/imports';
+};
+
+export type StudioImportJobErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioImportJobError = StudioImportJobErrors[keyof StudioImportJobErrors];
+
+export type StudioImportJobResponses = {
+    /**
+     * Successful Response
+     */
+    202: AssetView;
+};
+
+export type StudioImportJobResponse = StudioImportJobResponses[keyof StudioImportJobResponses];
+
+export type StudioUploadAssetData = {
+    body: BodyStudioUploadAsset;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/assets/uploads';
+};
+
+export type StudioUploadAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Content Too Large
+     */
+    413: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioUploadAssetError = StudioUploadAssetErrors[keyof StudioUploadAssetErrors];
+
+export type StudioUploadAssetResponses = {
+    /**
+     * Successful Response
+     */
+    201: AssetView;
+};
+
+export type StudioUploadAssetResponse = StudioUploadAssetResponses[keyof StudioUploadAssetResponses];
+
+export type StudioDeleteAssetData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Asset Id
+         */
+        asset_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/assets/{asset_id}';
+};
+
+export type StudioDeleteAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioDeleteAssetError = StudioDeleteAssetErrors[keyof StudioDeleteAssetErrors];
+
+export type StudioDeleteAssetResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type StudioDeleteAssetResponse = StudioDeleteAssetResponses[keyof StudioDeleteAssetResponses];
+
+export type StudioGetAssetData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Asset Id
+         */
+        asset_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/assets/{asset_id}';
+};
+
+export type StudioGetAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioGetAssetError = StudioGetAssetErrors[keyof StudioGetAssetErrors];
+
+export type StudioGetAssetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AssetView;
+};
+
+export type StudioGetAssetResponse = StudioGetAssetResponses[keyof StudioGetAssetResponses];
+
+export type StudioListExportsData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/v1/studio/projects/{project_id}/exports';
+};
+
+export type StudioListExportsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioListExportsError = StudioListExportsErrors[keyof StudioListExportsErrors];
+
+export type StudioListExportsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExportPage;
+};
+
+export type StudioListExportsResponse = StudioListExportsResponses[keyof StudioListExportsResponses];
+
+export type StudioCreateExportData = {
+    body: ExportCreateRequest;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/exports';
+};
+
+export type StudioCreateExportErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Payment Required
+     */
+    402: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioCreateExportError = StudioCreateExportErrors[keyof StudioCreateExportErrors];
+
+export type StudioCreateExportResponses = {
+    /**
+     * Successful Response
+     */
+    202: ExportView;
+};
+
+export type StudioCreateExportResponse = StudioCreateExportResponses[keyof StudioCreateExportResponses];
+
+export type StudioEstimateExportData = {
+    body: ExportEstimateRequest;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/exports/estimate';
+};
+
+export type StudioEstimateExportErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioEstimateExportError = StudioEstimateExportErrors[keyof StudioEstimateExportErrors];
+
+export type StudioEstimateExportResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExportEstimateView;
+};
+
+export type StudioEstimateExportResponse = StudioEstimateExportResponses[keyof StudioEstimateExportResponses];
+
+export type StudioRedoRevisionData = {
+    body: HistoryRequest;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/redo';
+};
+
+export type StudioRedoRevisionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioRedoRevisionError = StudioRedoRevisionErrors[keyof StudioRedoRevisionErrors];
+
+export type StudioRedoRevisionResponses = {
+    /**
+     * Successful Response
+     */
+    201: RevisionResultView;
+};
+
+export type StudioRedoRevisionResponse = StudioRedoRevisionResponses[keyof StudioRedoRevisionResponses];
+
+export type StudioRestoreRevisionData = {
+    body: RestoreRequest;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/restore';
+};
+
+export type StudioRestoreRevisionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioRestoreRevisionError = StudioRestoreRevisionErrors[keyof StudioRestoreRevisionErrors];
+
+export type StudioRestoreRevisionResponses = {
+    /**
+     * Successful Response
+     */
+    201: RevisionResultView;
+};
+
+export type StudioRestoreRevisionResponse = StudioRestoreRevisionResponses[keyof StudioRestoreRevisionResponses];
+
+export type StudioListRevisionsData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/v1/studio/projects/{project_id}/revisions';
+};
+
+export type StudioListRevisionsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioListRevisionsError = StudioListRevisionsErrors[keyof StudioListRevisionsErrors];
+
+export type StudioListRevisionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: RevisionPage;
+};
+
+export type StudioListRevisionsResponse = StudioListRevisionsResponses[keyof StudioListRevisionsResponses];
+
+export type StudioCreateRevisionData = {
+    body: RevisionCreateRequest;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/revisions';
+};
+
+export type StudioCreateRevisionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioCreateRevisionError = StudioCreateRevisionErrors[keyof StudioCreateRevisionErrors];
+
+export type StudioCreateRevisionResponses = {
+    /**
+     * Successful Response
+     */
+    201: RevisionResultView;
+};
+
+export type StudioCreateRevisionResponse = StudioCreateRevisionResponses[keyof StudioCreateRevisionResponses];
+
+export type StudioGetRevisionData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Number
+         */
+        number: number;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/revisions/{number}';
+};
+
+export type StudioGetRevisionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioGetRevisionError = StudioGetRevisionErrors[keyof StudioGetRevisionErrors];
+
+export type StudioGetRevisionResponses = {
+    /**
+     * Successful Response
+     */
+    200: RevisionDetailView;
+};
+
+export type StudioGetRevisionResponse = StudioGetRevisionResponses[keyof StudioGetRevisionResponses];
+
+export type StudioUndoRevisionData = {
+    body: HistoryRequest;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/studio/projects/{project_id}/undo';
+};
+
+export type StudioUndoRevisionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type StudioUndoRevisionError = StudioUndoRevisionErrors[keyof StudioUndoRevisionErrors];
+
+export type StudioUndoRevisionResponses = {
+    /**
+     * Successful Response
+     */
+    201: RevisionResultView;
+};
+
+export type StudioUndoRevisionResponse = StudioUndoRevisionResponses[keyof StudioUndoRevisionResponses];
 
 export type StylesListStylesData = {
     body?: never;

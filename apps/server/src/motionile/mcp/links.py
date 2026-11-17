@@ -59,6 +59,9 @@ class WebLinks:
     def publication(self, publication_id: UUID | str) -> str:
         return self._url(f"/publications/{publication_id}")
 
+    def studio_project(self, project_id: UUID | str) -> str:
+        return self._url(f"/studio/{project_id}")
+
     def composer(self, video_id: UUID | str, publication_id: UUID | str) -> str:
         return self._url(f"/publish/{video_id}?publication={publication_id}")
 

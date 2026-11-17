@@ -35,6 +35,9 @@ DEFAULT_ROUTING = RoutingConfig(
         LlmTask.ARTICLE: RouteConfig(
             primary=SONNET, fallbacks=[OPUS], temperature=0.5, max_output_tokens=8_000, timeout_seconds=120
         ),
+        LlmTask.STUDIO_AGENT: RouteConfig(
+            primary=SONNET, fallbacks=[OPUS], temperature=0.2, max_output_tokens=6_000, timeout_seconds=90
+        ),
     }
 )
 

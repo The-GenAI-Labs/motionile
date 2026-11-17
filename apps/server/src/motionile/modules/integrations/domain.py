@@ -14,7 +14,7 @@ LAST_USED_THROTTLE: Final = timedelta(minutes=1)
 REFRESH_GRACE: Final = timedelta(seconds=10)
 SPEND_WINDOW: Final = timedelta(hours=24)
 MAX_API_KEY_LIFETIME: Final = timedelta(days=366)
-REFERENCE_TYPES: Final = frozenset({"job", "publication", "publication_target"})
+REFERENCE_TYPES: Final = frozenset({"job", "publication", "publication_target", "studio_export"})
 
 
 class UsageStatus(StrEnum):

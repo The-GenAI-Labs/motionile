@@ -30,6 +30,8 @@ logger = structlog.get_logger(__name__)
 class Aggregate(StrEnum):
     JOB = "job"
     RENDER = "render"
+    STUDIO_ASSET = "studio_asset"
+    STUDIO_EXPORT = "studio_export"
 
 
 type AggregateLease = Callable[[Aggregate, UUID], AbstractAsyncContextManager[bool]]

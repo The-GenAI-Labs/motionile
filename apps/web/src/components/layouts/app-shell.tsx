@@ -16,7 +16,7 @@ interface AppShellProps {
 export function AppShell({ area, children }: AppShellProps) {
   const navigation = appNavigation[area];
   return (
-    <div className="flex min-h-dvh">
+    <div className="app-shell flex min-h-dvh">
       <SkipLink />
       <aside
         aria-label={`${navigation.label} sidebar`}

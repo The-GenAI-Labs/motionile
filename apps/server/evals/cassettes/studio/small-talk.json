@@ -1,0 +1,4 @@
+{"version":1,"namespace":"studio","case":"small-talk","entries":[
+{"request_hash":"004970c6bfcc27943728a51e42fdd33d70b12fe35a5b4ccd7f6bcf157f35bdc7","task":"guard","output":{"verdict":"allow","code":null,"reason":"The request asks for an educational explanation.","detected":[]},"usage":{"provider":"fake","model":"fake/guard","input_tokens":4431,"output_tokens":35,"cached_input_tokens":0,"cost_micros_usd":0}},
+{"request_hash":"9cfe79d6c74e206199c6e6dfe66b8967ae516f928d051fe7b238073b421aa767","task":"studio_agent","output":{"reply":"I can add captions, cut silences, change the aspect ratio or add a title.","summary":"","ops":[]},"usage":{"provider":"fake","model":"fake/studio_agent","input_tokens":3970,"output_tokens":36,"cached_input_tokens":0,"cost_micros_usd":0}}
+]}

@@ -11,6 +11,7 @@ from motionile.modules.integrations import IntegrationUsage, McpClient, McpGrant
 VERSIONS = Path(__file__).resolve().parents[3] / "migrations" / "versions"
 MIGRATION = VERSIONS / "20261116_0015_mcp_hardening.py"
 MODELS: dict[str, Any] = {"mcp_clients": McpClient, "mcp_grants": McpGrant, "integration_usage": IntegrationUsage}
+SUPERSEDED_BY_STUDIO = frozenset({"ck_mcp_clients_allowed_scopes_valid", "ck_integration_usage_reference_type"})
 
 
 def load(path: Path, name: str) -> ModuleType:
@@ -92,7 +93,13 @@ def test_every_new_or_replaced_check_matches_the_models(migration: ModuleType, m
         "ck_integration_usage_reference_type",
     }
     for name, condition in upgraded.checks.items():
+        if name in SUPERSEDED_BY_STUDIO:
+            continue
         assert condition == expected[name], name
+    assert upgraded.checks["ck_integration_usage_reference_type"] == (
+        "reference_type IN ('job', 'publication', 'publication_target')"
+    )
+    assert upgraded.checks["ck_mcp_clients_allowed_scopes_valid"] == migration.ALLOWED_SCOPES_RULE
 
 
 def test_the_new_columns_are_nullable_expand_steps_matching_the_model(

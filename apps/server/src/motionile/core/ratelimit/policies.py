@@ -159,6 +159,10 @@ DEFAULT_POLICIES: tuple[RateLimitPolicy, ...] = (
     RateLimitPolicy("safety.review", (RateLimitRule(600, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("fonts.manage", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("runtime_assets.manage", (RateLimitRule(60, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("studio.write", (RateLimitRule(600, MINUTE, RateLimitScope.USER),)),
+    RateLimitPolicy("studio.upload", (RateLimitRule(30, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("studio.agent", (RateLimitRule(30, HOUR, RateLimitScope.USER),)),
+    RateLimitPolicy("studio.export", (RateLimitRule(10, HOUR, RateLimitScope.USER),)),
     RateLimitPolicy("test.limited", (RateLimitRule(3, 10, RateLimitScope.IP),)),
 )
 

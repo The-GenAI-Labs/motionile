@@ -21,6 +21,8 @@ DATA_TAGS: tuple[str, ...] = (
     "media_request",
     "format_fields",
     "brand_profile",
+    "studio_document",
+    "transcript",
 )
 CONTEXT_TAG: Final = "context"
 

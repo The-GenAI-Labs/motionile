@@ -76,14 +76,15 @@ What the simulated mobile metrics are made of (Lantern charges every request and
 
 `pnpm --filter @motionile/web run size` runs `size-limit` 14.2.0 with `@size-limit/file` (Brotli) over the build output, configured in `apps/web/.size-limit.js`. Next.js 16 no longer prints route sizes and Turbopack chunk names are content hashes, so the per-route budgets live in Lighthouse and `size-limit` guards the totals:
 
-| Entry                                  | What it measures                                                 |
-| -------------------------------------- | ---------------------------------------------------------------- |
-| Shared JavaScript loaded by every page | `rootMainFiles` from `.next/build-manifest.json`                 |
-| Polyfills for legacy browsers          | `polyfillFiles` (loaded only by browsers without module support) |
-| Every client JavaScript chunk          | everything under `.next/static/chunks`, including lazy chunks    |
-| Every stylesheet                       | every CSS file the build emits                                   |
+| Entry                                                          | What it measures                                                                                                                                                                                                                        |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared JavaScript loaded by every page                         | `rootMainFiles` from `.next/build-manifest.json`                                                                                                                                                                                        |
+| Polyfills for legacy browsers                                  | `polyfillFiles` (loaded only by browsers without module support)                                                                                                                                                                        |
+| Every client JavaScript chunk                                  | everything under `.next/static/chunks`, including lazy chunks                                                                                                                                                                           |
+| Every stylesheet                                               | every CSS file the build emits                                                                                                                                                                                                          |
+| Studio editor beyond the signed-in layout, lazy parts included | the chunks `/studio/[projectId]` loads on top of the `(user)` layout (from its `page_client-reference-manifest.js`) plus its `next/dynamic` chunks (`react-loadable-manifest.json`): timeline, preview, export dialog and shortcut help |
 
-Each limit sits about 10 percent above the size measured when it was set. Raise a limit only with the change that needs it and say why in the pull request; never raise it to make an unrelated change pass.
+Each limit sits about 10 percent above the size measured when it was set. The Studio editor entry was set at 95 kB from 86.35 kB measured on the Phase 21 build; the editor is a signed-in page, so Lighthouse CI cannot reach it and this entry is its per-route budget. Raise a limit only with the change that needs it and say why in the pull request; never raise it to make an unrelated change pass.
 
 ## Database
 

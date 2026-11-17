@@ -16,6 +16,7 @@ export const NONCE_CSP_ROUTE_PREFIXES = [
   "/publish",
   "/skills",
   "/brand",
+  "/studio",
   "/settings",
   "/billing",
   "/confirm",

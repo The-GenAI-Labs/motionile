@@ -98,6 +98,20 @@ def test_contracts_fail_on_forbidden_phase_13_imports(
     assert broken_contract in result.stdout
 
 
+@pytest.mark.parametrize("importer", ["media", "generation", "publishing"])
+def test_contracts_fail_when_any_module_imports_studio(tmp_path: Path, importer: str) -> None:
+    source_root = tmp_path / "tree"
+    shutil.copytree(FIXTURES / "passing", source_root)
+    (source_root / "motionile" / "modules" / importer / "service.py").write_text(
+        "from motionile.modules.studio.service import PROJECTS\n\nUSED = PROJECTS\n", encoding="utf-8"
+    )
+
+    result = lint_imports(source_root, tmp_path / "cache")
+
+    assert result.returncode == 1
+    assert "no other module imports studio BROKEN" in result.stdout
+
+
 def test_contracts_pass_on_real_code(tmp_path: Path) -> None:
     result = lint_imports(SERVER_ROOT / "src", tmp_path)
 

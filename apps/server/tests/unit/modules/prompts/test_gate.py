@@ -43,6 +43,7 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
         "media.query": ("media",),
         "media.rank": ("media", "safety"),
         "safety.likeness": ("safety", "media"),
+        "studio.agent": ("studio", "safety"),
     }
     assert {
         "planner",
@@ -63,6 +64,7 @@ def test_every_prompt_key_has_the_required_suites_of_the_adr() -> None:
         "media",
         "mcp",
         "libraries",
+        "studio",
     } == KNOWN_SUITES
 
 

@@ -398,6 +398,118 @@
         "title": "AccountView",
         "type": "object"
       },
+      "AddCaptionsFromTranscriptOp": {
+        "additionalProperties": false,
+        "properties": {
+          "cues": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CaptionCue"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cues"
+          },
+          "newTrackId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudioId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "op": {
+            "const": "add_captions_from_transcript",
+            "title": "Op",
+            "type": "string"
+          },
+          "sourceClipId": {
+            "$ref": "#/components/schemas/StudioId"
+          },
+          "style": {
+            "$ref": "#/components/schemas/CaptionTrackStyle"
+          },
+          "trackId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudioId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "sourceClipId"
+        ],
+        "title": "AddCaptionsFromTranscriptOp",
+        "type": "object"
+      },
+      "AddClipOp": {
+        "additionalProperties": false,
+        "properties": {
+          "clip": {
+            "$ref": "#/components/schemas/ClipDraft"
+          },
+          "op": {
+            "const": "add_clip",
+            "title": "Op",
+            "type": "string"
+          },
+          "trackId": {
+            "$ref": "#/components/schemas/StudioId"
+          }
+        },
+        "required": [
+          "op",
+          "trackId",
+          "clip"
+        ],
+        "title": "AddClipOp",
+        "type": "object"
+      },
+      "AddTrackOp": {
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "op": {
+            "const": "add_track",
+            "title": "Op",
+            "type": "string"
+          },
+          "track": {
+            "$ref": "#/components/schemas/NewTrack"
+          }
+        },
+        "required": [
+          "op",
+          "track"
+        ],
+        "title": "AddTrackOp",
+        "type": "object"
+      },
       "AddUrlRequest": {
         "additionalProperties": false,
         "properties": {
@@ -4566,6 +4678,27 @@
         "title": "AdminWebhookEventResponse",
         "type": "object"
       },
+      "AgentTurnCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "baseVersion": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The project version the user was looking at"
+          },
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "baseVersion"
+        ],
+        "title": "AgentTurnCreateRequest",
+        "type": "object"
+      },
       "AiDisclosure": {
         "enum": [
           "ai_assisted",
@@ -5023,6 +5156,197 @@
           "1:1"
         ],
         "type": "string"
+      },
+      "AssetList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AssetList",
+        "type": "object"
+      },
+      "AssetSource": {
+        "enum": [
+          "upload",
+          "motionile_job"
+        ],
+        "title": "AssetSource",
+        "type": "string"
+      },
+      "AssetStatus": {
+        "enum": [
+          "pending",
+          "processing",
+          "ready",
+          "failed"
+        ],
+        "title": "AssetStatus",
+        "type": "string"
+      },
+      "AssetView": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "durationMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durationms"
+          },
+          "errorCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errorcode"
+          },
+          "hasAudio": {
+            "title": "Hasaudio",
+            "type": "boolean"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "video",
+              "audio",
+              "image"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "posterUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posterurl"
+          },
+          "proxyUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Signed edit proxy, 720p H.264 and AAC with 1 s keyframes",
+            "title": "Proxyurl"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AssetSource"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssetStatus"
+          },
+          "thumbnailCount": {
+            "title": "Thumbnailcount",
+            "type": "integer"
+          },
+          "thumbnailsUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Signed strip of thumbnailCount frames side by side",
+            "title": "Thumbnailsurl"
+          },
+          "transcript": {
+            "$ref": "#/components/schemas/TranscriptStatus"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "waveformUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Signed waveform peaks JSON",
+            "title": "Waveformurl"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "source",
+          "status",
+          "label",
+          "durationMs",
+          "width",
+          "height",
+          "hasAudio",
+          "transcript",
+          "thumbnailCount",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "AssetView",
+        "type": "object"
       },
       "AttributionLinkView": {
         "properties": {
@@ -5658,6 +5982,20 @@
           "file"
         ],
         "title": "Body_skills_validate_skill_archive",
+        "type": "object"
+      },
+      "Body_studio_upload_asset": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_studio_upload_asset",
         "type": "object"
       },
       "Body_users_upload_avatar": {
@@ -6597,6 +6935,37 @@
         ],
         "type": "string"
       },
+      "CaptionCue": {
+        "additionalProperties": false,
+        "properties": {
+          "clipId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudioId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content": {
+            "$ref": "#/components/schemas/TextContent"
+          },
+          "durationMs": {
+            "$ref": "#/components/schemas/ClipDuration"
+          },
+          "startMs": {
+            "$ref": "#/components/schemas/Milliseconds"
+          }
+        },
+        "required": [
+          "startMs",
+          "durationMs",
+          "content"
+        ],
+        "title": "CaptionCue",
+        "type": "object"
+      },
       "CaptionDraftView": {
         "properties": {
           "adjustments": {
@@ -6800,6 +7169,47 @@
           "backgroundColor"
         ],
         "title": "CaptionStyle",
+        "type": "object"
+      },
+      "CaptionTrackStyle": {
+        "additionalProperties": false,
+        "properties": {
+          "background": {
+            "$ref": "#/components/schemas/TextBackground",
+            "default": "box"
+          },
+          "color": {
+            "$ref": "#/components/schemas/ColorToken",
+            "default": "text"
+          },
+          "font": {
+            "$ref": "#/components/schemas/FontName",
+            "default": "sans"
+          },
+          "size": {
+            "default": 48,
+            "maximum": 400.0,
+            "minimum": 8.0,
+            "title": "Size",
+            "type": "integer"
+          },
+          "weight": {
+            "default": 600,
+            "maximum": 900.0,
+            "minimum": 100.0,
+            "multipleOf": 100.0,
+            "title": "Weight",
+            "type": "integer"
+          },
+          "y": {
+            "default": 0.85,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "title": "CaptionTrackStyle",
         "type": "object"
       },
       "CatalogCategoryResponse": {
@@ -8157,6 +8567,225 @@
         "title": "ClientScopesView",
         "type": "object"
       },
+      "Clip": {
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudioId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "durationMs": {
+            "$ref": "#/components/schemas/ClipDuration"
+          },
+          "fadeInMs": {
+            "$ref": "#/components/schemas/FadeDuration",
+            "default": 0
+          },
+          "fadeOutMs": {
+            "$ref": "#/components/schemas/FadeDuration",
+            "default": 0
+          },
+          "filters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Filters"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/StudioId"
+          },
+          "inMs": {
+            "$ref": "#/components/schemas/SourceMilliseconds",
+            "default": 0
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ClipKind"
+          },
+          "speed": {
+            "$ref": "#/components/schemas/Speed",
+            "default": 1.0
+          },
+          "startMs": {
+            "$ref": "#/components/schemas/Milliseconds"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transform": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Transform"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transitionIn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Transition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume": {
+            "$ref": "#/components/schemas/Volume",
+            "default": 1.0
+          }
+        },
+        "required": [
+          "kind",
+          "startMs",
+          "durationMs",
+          "id"
+        ],
+        "title": "Clip",
+        "type": "object"
+      },
+      "ClipDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudioId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "durationMs": {
+            "$ref": "#/components/schemas/ClipDuration"
+          },
+          "fadeInMs": {
+            "$ref": "#/components/schemas/FadeDuration",
+            "default": 0
+          },
+          "fadeOutMs": {
+            "$ref": "#/components/schemas/FadeDuration",
+            "default": 0
+          },
+          "filters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Filters"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudioId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inMs": {
+            "$ref": "#/components/schemas/SourceMilliseconds",
+            "default": 0
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ClipKind"
+          },
+          "speed": {
+            "$ref": "#/components/schemas/Speed",
+            "default": 1.0
+          },
+          "startMs": {
+            "$ref": "#/components/schemas/Milliseconds"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transform": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Transform"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transitionIn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Transition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume": {
+            "$ref": "#/components/schemas/Volume",
+            "default": 1.0
+          }
+        },
+        "required": [
+          "kind",
+          "startMs",
+          "durationMs"
+        ],
+        "title": "ClipDraft",
+        "type": "object"
+      },
+      "ClipDuration": {
+        "maximum": 1800000.0,
+        "minimum": 50.0,
+        "type": "integer"
+      },
+      "ClipIds": {
+        "items": {
+          "$ref": "#/components/schemas/StudioId"
+        },
+        "maxItems": 500,
+        "minItems": 1,
+        "type": "array"
+      },
+      "ClipKind": {
+        "enum": [
+          "video",
+          "image",
+          "audio",
+          "text",
+          "caption"
+        ],
+        "type": "string"
+      },
       "CloneAttemptView": {
         "properties": {
           "attemptId": {
@@ -8377,6 +9006,22 @@
         ],
         "title": "CodeRequest",
         "type": "object"
+      },
+      "ColorToken": {
+        "enum": [
+          "text",
+          "muted",
+          "accent",
+          "ink",
+          "paper",
+          "brand",
+          "lime",
+          "lilac",
+          "sky",
+          "peach",
+          "sun"
+        ],
+        "type": "string"
       },
       "ColumnName": {
         "maxLength": 40,
@@ -9988,6 +10633,44 @@
         "title": "Decision",
         "type": "string"
       },
+      "DeleteClipsOp": {
+        "additionalProperties": false,
+        "properties": {
+          "clipIds": {
+            "$ref": "#/components/schemas/ClipIds"
+          },
+          "op": {
+            "const": "delete_clips",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "clipIds"
+        ],
+        "title": "DeleteClipsOp",
+        "type": "object"
+      },
+      "DeleteTrackOp": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "delete_track",
+            "title": "Op",
+            "type": "string"
+          },
+          "trackId": {
+            "$ref": "#/components/schemas/StudioId"
+          }
+        },
+        "required": [
+          "op",
+          "trackId"
+        ],
+        "title": "DeleteTrackOp",
+        "type": "object"
+      },
       "DeletionReceiptView": {
         "properties": {
           "confirmation_code": {
@@ -10183,6 +10866,44 @@
           "body"
         ],
         "title": "DraftRequest",
+        "type": "object"
+      },
+      "DropClipsOp": {
+        "additionalProperties": false,
+        "properties": {
+          "clipIds": {
+            "$ref": "#/components/schemas/ClipIds"
+          },
+          "op": {
+            "const": "drop_clips",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "clipIds"
+        ],
+        "title": "DropClipsOp",
+        "type": "object"
+      },
+      "DropTrackOp": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "drop_track",
+            "title": "Op",
+            "type": "string"
+          },
+          "trackId": {
+            "$ref": "#/components/schemas/StudioId"
+          }
+        },
+        "required": [
+          "op",
+          "trackId"
+        ],
+        "title": "DropTrackOp",
         "type": "object"
       },
       "DuplicateProductRequest": {
@@ -10763,6 +11484,141 @@
         "title": "ExpiringLotResponse",
         "type": "object"
       },
+      "ExportCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "baseVersion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When set, the export is refused if the project moved past this version"
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/ExportResolution",
+            "default": "1080p",
+            "description": "Shorter side of the export, 720p or 1080p"
+          }
+        },
+        "title": "ExportCreateRequest",
+        "type": "object"
+      },
+      "ExportCredentialsView": {
+        "properties": {
+          "status": {
+            "enum": [
+              "unsigned",
+              "verified",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trust": {
+            "anyOf": [
+              {
+                "enum": [
+                  "trusted",
+                  "untrusted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trust"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ExportCredentialsView",
+        "type": "object"
+      },
+      "ExportEstimateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "resolution": {
+            "$ref": "#/components/schemas/ExportResolution",
+            "default": "1080p"
+          }
+        },
+        "title": "ExportEstimateRequest",
+        "type": "object"
+      },
+      "ExportEstimateView": {
+        "properties": {
+          "credits": {
+            "title": "Credits",
+            "type": "integer"
+          },
+          "durationMs": {
+            "title": "Durationms",
+            "type": "integer"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/ExportResolution"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "resolution",
+          "durationMs",
+          "width",
+          "height",
+          "credits"
+        ],
+        "title": "ExportEstimateView",
+        "type": "object"
+      },
+      "ExportPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExportView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque cursor for the next page; null on the last page",
+            "title": "Nextcursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ExportPage",
+        "type": "object"
+      },
+      "ExportResolution": {
+        "enum": [
+          "720p",
+          "1080p"
+        ],
+        "title": "ExportResolution",
+        "type": "string"
+      },
       "ExportResponse": {
         "properties": {
           "status": {
@@ -10775,10 +11631,193 @@
         "title": "ExportResponse",
         "type": "object"
       },
+      "ExportStatus": {
+        "enum": [
+          "queued",
+          "preparing",
+          "encoding",
+          "signing",
+          "storing",
+          "completed",
+          "failed",
+          "cancelled"
+        ],
+        "title": "ExportStatus",
+        "type": "string"
+      },
+      "ExportView": {
+        "properties": {
+          "aiDisclosure": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ai_assisted",
+                  "realistic_synthetic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aidisclosure"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "contentCredentials": {
+            "$ref": "#/components/schemas/ExportCredentialsView"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "creditsCharged": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creditscharged"
+          },
+          "creditsEstimated": {
+            "title": "Creditsestimated",
+            "type": "integer"
+          },
+          "creditsReserved": {
+            "title": "Creditsreserved",
+            "type": "integer"
+          },
+          "deliveredAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the signed MP4 became available; videoUrl is set only after this",
+            "title": "Deliveredat"
+          },
+          "durationMs": {
+            "title": "Durationms",
+            "type": "integer"
+          },
+          "errorCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errorcode"
+          },
+          "errorMessage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errormessage"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "integer"
+          },
+          "projectId": {
+            "format": "uuid",
+            "title": "Projectid",
+            "type": "string"
+          },
+          "projectVersion": {
+            "title": "Projectversion",
+            "type": "integer"
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/ExportResolution"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExportStatus"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "videoUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Signed URL of the signed MP4 once delivered",
+            "title": "Videourl"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "projectVersion",
+          "status",
+          "progress",
+          "resolution",
+          "width",
+          "height",
+          "durationMs",
+          "creditsEstimated",
+          "creditsReserved",
+          "contentCredentials",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ExportView",
+        "type": "object"
+      },
       "ExternalAccountId": {
         "maxLength": 255,
         "minLength": 1,
         "type": "string"
+      },
+      "FadeDuration": {
+        "maximum": 10000.0,
+        "minimum": 0.0,
+        "type": "integer"
       },
       "FailClosedUpdate": {
         "additionalProperties": false,
@@ -11270,6 +12309,34 @@
         "title": "FileView",
         "type": "object"
       },
+      "Filters": {
+        "additionalProperties": false,
+        "properties": {
+          "brightness": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Brightness",
+            "type": "number"
+          },
+          "contrast": {
+            "default": 1.0,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Contrast",
+            "type": "number"
+          },
+          "saturation": {
+            "default": 1.0,
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Saturation",
+            "type": "number"
+          }
+        },
+        "title": "Filters",
+        "type": "object"
+      },
       "FindingView": {
         "properties": {
           "code": {
@@ -11446,6 +12513,14 @@
       },
       "FontFamily": {
         "pattern": "^[A-Za-z0-9][A-Za-z0-9 ]{0,79}$",
+        "type": "string"
+      },
+      "FontName": {
+        "enum": [
+          "sans",
+          "mono",
+          "display"
+        ],
         "type": "string"
       },
       "FontScript": {
@@ -12031,6 +13106,19 @@
         "title": "HistoryPageResponse",
         "type": "object"
       },
+      "HistoryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "baseVersion": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "baseVersion"
+        ],
+        "title": "HistoryRequest",
+        "type": "object"
+      },
       "HistoryTypeName": {
         "enum": [
           "order",
@@ -12163,6 +13251,22 @@
         ],
         "title": "InstagramQuotaView",
         "type": "object"
+      },
+      "InternalOp": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/PutClipOp"
+          },
+          {
+            "$ref": "#/components/schemas/DropClipsOp"
+          },
+          {
+            "$ref": "#/components/schemas/PutTrackOp"
+          },
+          {
+            "$ref": "#/components/schemas/DropTrackOp"
+          }
+        ]
       },
       "IntervalName": {
         "enum": [
@@ -12682,6 +13786,33 @@
           "expiresAt"
         ],
         "title": "JobHoldView",
+        "type": "object"
+      },
+      "JobImportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AspectName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rendition to import; defaults to the project aspect"
+          },
+          "jobId": {
+            "description": "A completed video of yours",
+            "format": "uuid",
+            "title": "Jobid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "title": "JobImportRequest",
         "type": "object"
       },
       "JobMediaSummaryView": {
@@ -15008,6 +16139,11 @@
         "minimum": 0.0,
         "type": "integer"
       },
+      "Milliseconds": {
+        "maximum": 1800000.0,
+        "minimum": 0.0,
+        "type": "integer"
+      },
       "ModelName": {
         "maxLength": 100,
         "minLength": 1,
@@ -15092,6 +16228,39 @@
       "Mood": {
         "pattern": "^[a-z][a-z0-9-]{1,39}$",
         "type": "string"
+      },
+      "MoveClipOp": {
+        "additionalProperties": false,
+        "properties": {
+          "clipId": {
+            "$ref": "#/components/schemas/StudioId"
+          },
+          "op": {
+            "const": "move_clip",
+            "title": "Op",
+            "type": "string"
+          },
+          "startMs": {
+            "$ref": "#/components/schemas/Milliseconds"
+          },
+          "trackId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudioId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "clipId",
+          "startMs"
+        ],
+        "title": "MoveClipOp",
+        "type": "object"
       },
       "MusicAttributionView": {
         "properties": {
@@ -15344,6 +16513,33 @@
         "maxLength": 2000,
         "minLength": 1,
         "type": "string"
+      },
+      "NewTrack": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudioId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TrackKind"
+          },
+          "name": {
+            "$ref": "#/components/schemas/TrackName"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "NewTrack",
+        "type": "object"
       },
       "Niche": {
         "maxLength": 120,
@@ -17001,6 +18197,220 @@
         ],
         "type": "string"
       },
+      "ProjectCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect": {
+            "$ref": "#/components/schemas/AspectName",
+            "default": "16:9",
+            "description": "Canvas aspect ratio"
+          },
+          "fps": {
+            "$ref": "#/components/schemas/TimelineFps",
+            "default": 30,
+            "description": "Frames per second of the timeline and the export"
+          },
+          "name": {
+            "$ref": "#/components/schemas/ProjectName",
+            "description": "Project name shown in the Studio list"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProjectCreateRequest",
+        "type": "object"
+      },
+      "ProjectName": {
+        "maxLength": 120,
+        "minLength": 1,
+        "type": "string"
+      },
+      "ProjectPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectSummaryView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque cursor for the next page; null on the last page",
+            "title": "Nextcursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ProjectPage",
+        "type": "object"
+      },
+      "ProjectRenameRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "baseVersion": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The project version the change is based on"
+          },
+          "name": {
+            "$ref": "#/components/schemas/ProjectName"
+          }
+        },
+        "required": [
+          "name",
+          "baseVersion"
+        ],
+        "title": "ProjectRenameRequest",
+        "type": "object"
+      },
+      "ProjectSummaryView": {
+        "properties": {
+          "aspect": {
+            "$ref": "#/components/schemas/AspectName"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "durationMs": {
+            "title": "Durationms",
+            "type": "integer"
+          },
+          "fps": {
+            "title": "Fps",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "aspect",
+          "fps",
+          "durationMs",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ProjectSummaryView",
+        "type": "object"
+      },
+      "ProjectView": {
+        "properties": {
+          "aspect": {
+            "$ref": "#/components/schemas/AspectName"
+          },
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/AssetView"
+            },
+            "title": "Assets",
+            "type": "array"
+          },
+          "canRedo": {
+            "title": "Canredo",
+            "type": "boolean"
+          },
+          "canUndo": {
+            "title": "Canundo",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "document": {
+            "$ref": "#/components/schemas/TimelineDocument"
+          },
+          "durationMs": {
+            "title": "Durationms",
+            "type": "integer"
+          },
+          "fps": {
+            "title": "Fps",
+            "type": "integer"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mediaExpiresAt": {
+            "description": "When the signed media URLs in this response stop working",
+            "format": "date-time",
+            "title": "Mediaexpiresat",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "aspect",
+          "fps",
+          "width",
+          "height",
+          "durationMs",
+          "version",
+          "document",
+          "assets",
+          "canUndo",
+          "canRedo",
+          "mediaExpiresAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ProjectView",
+        "type": "object"
+      },
       "PronouncedTerm": {
         "maxLength": 64,
         "minLength": 1,
@@ -17196,6 +18606,52 @@
       "ProviderIdentifier": {
         "pattern": "^[A-Za-z0-9_-]{1,128}$",
         "type": "string"
+      },
+      "PublicOp": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AddClipOp"
+          },
+          {
+            "$ref": "#/components/schemas/MoveClipOp"
+          },
+          {
+            "$ref": "#/components/schemas/TrimClipOp"
+          },
+          {
+            "$ref": "#/components/schemas/SplitClipOp"
+          },
+          {
+            "$ref": "#/components/schemas/DeleteClipsOp"
+          },
+          {
+            "$ref": "#/components/schemas/RippleDeleteOp"
+          },
+          {
+            "$ref": "#/components/schemas/SetClipPropertiesOp"
+          },
+          {
+            "$ref": "#/components/schemas/SetTransitionOp"
+          },
+          {
+            "$ref": "#/components/schemas/AddTrackOp"
+          },
+          {
+            "$ref": "#/components/schemas/UpdateTrackOp"
+          },
+          {
+            "$ref": "#/components/schemas/DeleteTrackOp"
+          },
+          {
+            "$ref": "#/components/schemas/ReorderTracksOp"
+          },
+          {
+            "$ref": "#/components/schemas/AddCaptionsFromTranscriptOp"
+          },
+          {
+            "$ref": "#/components/schemas/SetProjectOp"
+          }
+        ]
       },
       "PublicSettingsResponse": {
         "properties": {
@@ -17720,6 +19176,55 @@
           "targets"
         ],
         "title": "PublicationView",
+        "type": "object"
+      },
+      "PutClipOp": {
+        "additionalProperties": false,
+        "properties": {
+          "clip": {
+            "$ref": "#/components/schemas/Clip"
+          },
+          "op": {
+            "const": "put_clip",
+            "title": "Op",
+            "type": "string"
+          },
+          "trackId": {
+            "$ref": "#/components/schemas/StudioId"
+          }
+        },
+        "required": [
+          "op",
+          "trackId",
+          "clip"
+        ],
+        "title": "PutClipOp",
+        "type": "object"
+      },
+      "PutTrackOp": {
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "op": {
+            "const": "put_track",
+            "title": "Op",
+            "type": "string"
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
+          }
+        },
+        "required": [
+          "op",
+          "track",
+          "index"
+        ],
+        "title": "PutTrackOp",
         "type": "object"
       },
       "Quote": {
@@ -18727,6 +20232,31 @@
         "title": "ReorderItem",
         "type": "object"
       },
+      "ReorderTracksOp": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "reorder_tracks",
+            "title": "Op",
+            "type": "string"
+          },
+          "trackIds": {
+            "items": {
+              "$ref": "#/components/schemas/StudioId"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Trackids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "trackIds"
+        ],
+        "title": "ReorderTracksOp",
+        "type": "object"
+      },
       "ReportAction": {
         "enum": [
           "share_link_disabled",
@@ -18887,6 +20417,24 @@
         "maxLength": 2000,
         "minLength": 1,
         "type": "string"
+      },
+      "RestoreRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "baseVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "number": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The revision number whose timeline is restored"
+          }
+        },
+        "required": [
+          "baseVersion",
+          "number"
+        ],
+        "title": "RestoreRequest",
+        "type": "object"
       },
       "RevenueAnalyticsResponse": {
         "properties": {
@@ -19063,6 +20611,164 @@
         "title": "ReviseRequest",
         "type": "object"
       },
+      "RevisionAuthor": {
+        "enum": [
+          "user",
+          "agent"
+        ],
+        "title": "RevisionAuthor",
+        "type": "string"
+      },
+      "RevisionCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "baseVersion": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The project version the operations were computed against"
+          },
+          "ops": {
+            "description": "Timeline operations, applied in order as one all-or-nothing revision",
+            "items": {
+              "$ref": "#/components/schemas/StudioOp"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ops",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary",
+            "default": "",
+            "description": "Short label for the version history"
+          }
+        },
+        "required": [
+          "baseVersion",
+          "ops"
+        ],
+        "title": "RevisionCreateRequest",
+        "type": "object"
+      },
+      "RevisionDetailView": {
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/RevisionAuthor"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RevisionKind"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "opCount": {
+            "title": "Opcount",
+            "type": "integer"
+          },
+          "ops": {
+            "items": {
+              "$ref": "#/components/schemas/StoredOp"
+            },
+            "title": "Ops",
+            "type": "array"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "targetNumber": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetnumber"
+          }
+        },
+        "required": [
+          "number",
+          "author",
+          "kind",
+          "summary",
+          "opCount",
+          "createdAt",
+          "ops"
+        ],
+        "title": "RevisionDetailView",
+        "type": "object"
+      },
+      "RevisionKind": {
+        "enum": [
+          "create",
+          "edit",
+          "undo",
+          "redo",
+          "restore"
+        ],
+        "title": "RevisionKind",
+        "type": "string"
+      },
+      "RevisionPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StudioRevisionView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque cursor for the next page; null on the last page",
+            "title": "Nextcursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RevisionPage",
+        "type": "object"
+      },
+      "RevisionResultView": {
+        "properties": {
+          "ops": {
+            "description": "The operations as applied, with server-assigned ids and captions",
+            "items": {
+              "$ref": "#/components/schemas/StoredOp"
+            },
+            "title": "Ops",
+            "type": "array"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectView"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/StudioRevisionView"
+          }
+        },
+        "required": [
+          "revision",
+          "ops",
+          "project"
+        ],
+        "title": "RevisionResultView",
+        "type": "object"
+      },
       "RevisionView": {
         "properties": {
           "instructions": {
@@ -19087,6 +20793,25 @@
       "RevocationResponse": {
         "properties": {},
         "title": "RevocationResponse",
+        "type": "object"
+      },
+      "RippleDeleteOp": {
+        "additionalProperties": false,
+        "properties": {
+          "clipIds": {
+            "$ref": "#/components/schemas/ClipIds"
+          },
+          "op": {
+            "const": "ripple_delete",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "clipIds"
+        ],
+        "title": "RippleDeleteOp",
         "type": "object"
       },
       "RoleCreateRequest": {
@@ -20720,7 +22445,7 @@
         "items": {
           "$ref": "#/components/schemas/ScopeName"
         },
-        "maxItems": 12,
+        "maxItems": 14,
         "minItems": 1,
         "type": "array"
       },
@@ -20737,7 +22462,9 @@
           "memory:read",
           "memory:write",
           "publishing:read",
-          "publishing:write"
+          "publishing:write",
+          "studio:read",
+          "studio:write"
         ],
         "type": "string"
       },
@@ -21074,6 +22801,170 @@
           "items"
         ],
         "title": "SessionsResponse",
+        "type": "object"
+      },
+      "SetClipPropertiesOp": {
+        "additionalProperties": false,
+        "properties": {
+          "clipId": {
+            "$ref": "#/components/schemas/StudioId"
+          },
+          "fadeInMs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FadeDuration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fadeOutMs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FadeDuration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Filters"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "op": {
+            "const": "set_clip_properties",
+            "title": "Op",
+            "type": "string"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Speed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transform": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Transform"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Volume"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "clipId"
+        ],
+        "title": "SetClipPropertiesOp",
+        "type": "object"
+      },
+      "SetProjectOp": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AspectName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fps": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineFps"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "op": {
+            "const": "set_project",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "title": "SetProjectOp",
+        "type": "object"
+      },
+      "SetTransitionOp": {
+        "additionalProperties": false,
+        "properties": {
+          "clipId": {
+            "$ref": "#/components/schemas/StudioId"
+          },
+          "op": {
+            "const": "set_transition",
+            "title": "Op",
+            "type": "string"
+          },
+          "transition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Transition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "clipId",
+          "transition"
+        ],
+        "title": "SetTransitionOp",
         "type": "object"
       },
       "SettingName": {
@@ -21854,6 +23745,11 @@
         "maxItems": 10,
         "type": "array"
       },
+      "SourceMilliseconds": {
+        "maximum": 21600000.0,
+        "minimum": 0.0,
+        "type": "integer"
+      },
       "SourceNote": {
         "maxLength": 200,
         "minLength": 1,
@@ -22120,6 +24016,44 @@
         "title": "SpecMetadata",
         "type": "object"
       },
+      "Speed": {
+        "maximum": 4.0,
+        "minimum": 0.25,
+        "type": "number"
+      },
+      "SplitClipOp": {
+        "additionalProperties": false,
+        "properties": {
+          "atMs": {
+            "$ref": "#/components/schemas/Milliseconds"
+          },
+          "clipId": {
+            "$ref": "#/components/schemas/StudioId"
+          },
+          "newClipId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudioId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "op": {
+            "const": "split_clip",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "clipId",
+          "atMs"
+        ],
+        "title": "SplitClipOp",
+        "type": "object"
+      },
       "SpokenForm": {
         "maxLength": 128,
         "minLength": 1,
@@ -22371,6 +24305,39 @@
         "maxLength": 100,
         "minLength": 2,
         "type": "string"
+      },
+      "StoredOp": {
+        "discriminator": {
+          "mapping": {
+            "add_captions_from_transcript": "#/components/schemas/PublicOp",
+            "add_clip": "#/components/schemas/PublicOp",
+            "add_track": "#/components/schemas/PublicOp",
+            "delete_clips": "#/components/schemas/PublicOp",
+            "delete_track": "#/components/schemas/PublicOp",
+            "drop_clips": "#/components/schemas/InternalOp",
+            "drop_track": "#/components/schemas/InternalOp",
+            "move_clip": "#/components/schemas/PublicOp",
+            "put_clip": "#/components/schemas/InternalOp",
+            "put_track": "#/components/schemas/InternalOp",
+            "reorder_tracks": "#/components/schemas/PublicOp",
+            "ripple_delete": "#/components/schemas/PublicOp",
+            "set_clip_properties": "#/components/schemas/PublicOp",
+            "set_project": "#/components/schemas/PublicOp",
+            "set_transition": "#/components/schemas/PublicOp",
+            "split_clip": "#/components/schemas/PublicOp",
+            "trim_clip": "#/components/schemas/PublicOp",
+            "update_track": "#/components/schemas/PublicOp"
+          },
+          "propertyName": "op"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PublicOp"
+          },
+          {
+            "$ref": "#/components/schemas/InternalOp"
+          }
+        ]
       },
       "Storyboard": {
         "additionalProperties": false,
@@ -22831,6 +24798,125 @@
         "title": "StoryboardView",
         "type": "object"
       },
+      "StudioId": {
+        "maxLength": 36,
+        "minLength": 36,
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+        "type": "string"
+      },
+      "StudioOp": {
+        "discriminator": {
+          "mapping": {
+            "add_captions_from_transcript": "#/components/schemas/AddCaptionsFromTranscriptOp",
+            "add_clip": "#/components/schemas/AddClipOp",
+            "add_track": "#/components/schemas/AddTrackOp",
+            "delete_clips": "#/components/schemas/DeleteClipsOp",
+            "delete_track": "#/components/schemas/DeleteTrackOp",
+            "move_clip": "#/components/schemas/MoveClipOp",
+            "reorder_tracks": "#/components/schemas/ReorderTracksOp",
+            "ripple_delete": "#/components/schemas/RippleDeleteOp",
+            "set_clip_properties": "#/components/schemas/SetClipPropertiesOp",
+            "set_project": "#/components/schemas/SetProjectOp",
+            "set_transition": "#/components/schemas/SetTransitionOp",
+            "split_clip": "#/components/schemas/SplitClipOp",
+            "trim_clip": "#/components/schemas/TrimClipOp",
+            "update_track": "#/components/schemas/UpdateTrackOp"
+          },
+          "propertyName": "op"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AddClipOp"
+          },
+          {
+            "$ref": "#/components/schemas/MoveClipOp"
+          },
+          {
+            "$ref": "#/components/schemas/TrimClipOp"
+          },
+          {
+            "$ref": "#/components/schemas/SplitClipOp"
+          },
+          {
+            "$ref": "#/components/schemas/DeleteClipsOp"
+          },
+          {
+            "$ref": "#/components/schemas/RippleDeleteOp"
+          },
+          {
+            "$ref": "#/components/schemas/SetClipPropertiesOp"
+          },
+          {
+            "$ref": "#/components/schemas/SetTransitionOp"
+          },
+          {
+            "$ref": "#/components/schemas/AddTrackOp"
+          },
+          {
+            "$ref": "#/components/schemas/UpdateTrackOp"
+          },
+          {
+            "$ref": "#/components/schemas/DeleteTrackOp"
+          },
+          {
+            "$ref": "#/components/schemas/ReorderTracksOp"
+          },
+          {
+            "$ref": "#/components/schemas/AddCaptionsFromTranscriptOp"
+          },
+          {
+            "$ref": "#/components/schemas/SetProjectOp"
+          }
+        ]
+      },
+      "StudioRevisionView": {
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/RevisionAuthor"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RevisionKind"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "opCount": {
+            "title": "Opcount",
+            "type": "integer"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "targetNumber": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetnumber"
+          }
+        },
+        "required": [
+          "number",
+          "author",
+          "kind",
+          "summary",
+          "opCount",
+          "createdAt"
+        ],
+        "title": "StudioRevisionView",
+        "type": "object"
+      },
       "StyleListView": {
         "properties": {
           "items": {
@@ -23207,6 +25293,10 @@
       "SuiteName": {
         "maxLength": 60,
         "pattern": "^[a-z][a-z0-9_.-]{0,59}$",
+        "type": "string"
+      },
+      "Summary": {
+        "maxLength": 200,
         "type": "string"
       },
       "SuppressionCreateRequest": {
@@ -23985,6 +26075,71 @@
         "title": "TemplateView",
         "type": "object"
       },
+      "TextAlign": {
+        "enum": [
+          "left",
+          "center",
+          "right"
+        ],
+        "type": "string"
+      },
+      "TextBackground": {
+        "enum": [
+          "none",
+          "box",
+          "outline"
+        ],
+        "type": "string"
+      },
+      "TextContent": {
+        "maxLength": 500,
+        "minLength": 1,
+        "type": "string"
+      },
+      "TextStyle": {
+        "additionalProperties": false,
+        "properties": {
+          "align": {
+            "$ref": "#/components/schemas/TextAlign",
+            "default": "center"
+          },
+          "background": {
+            "$ref": "#/components/schemas/TextBackground",
+            "default": "none"
+          },
+          "color": {
+            "$ref": "#/components/schemas/ColorToken",
+            "default": "text"
+          },
+          "content": {
+            "$ref": "#/components/schemas/TextContent"
+          },
+          "font": {
+            "$ref": "#/components/schemas/FontName",
+            "default": "sans"
+          },
+          "size": {
+            "default": 64,
+            "maximum": 400.0,
+            "minimum": 8.0,
+            "title": "Size",
+            "type": "integer"
+          },
+          "weight": {
+            "default": 600,
+            "maximum": 900.0,
+            "minimum": 100.0,
+            "multipleOf": 100.0,
+            "title": "Weight",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "TextStyle",
+        "type": "object"
+      },
       "ThresholdPair": {
         "additionalProperties": false,
         "properties": {
@@ -24098,6 +26253,64 @@
         "maxLength": 64,
         "minLength": 1,
         "type": "string"
+      },
+      "TimelineDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect": {
+            "$ref": "#/components/schemas/AspectName",
+            "default": "16:9"
+          },
+          "fps": {
+            "$ref": "#/components/schemas/TimelineFps",
+            "default": 30
+          },
+          "height": {
+            "default": 1080,
+            "maximum": 4096.0,
+            "minimum": 1.0,
+            "title": "Height",
+            "type": "integer"
+          },
+          "name": {
+            "$ref": "#/components/schemas/ProjectName"
+          },
+          "schema": {
+            "const": "studio-timeline@1",
+            "default": "studio-timeline@1",
+            "title": "Schema",
+            "type": "string"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            },
+            "maxItems": 20,
+            "title": "Tracks",
+            "type": "array"
+          },
+          "width": {
+            "default": 1920,
+            "maximum": 4096.0,
+            "minimum": 1.0,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TimelineDocument",
+        "type": "object"
+      },
+      "TimelineFps": {
+        "enum": [
+          24,
+          25,
+          30,
+          60
+        ],
+        "type": "integer"
       },
       "Title": {
         "maxLength": 120,
@@ -24583,6 +26796,179 @@
         "title": "TotpSetupResponse",
         "type": "object"
       },
+      "Track": {
+        "additionalProperties": false,
+        "properties": {
+          "clips": {
+            "items": {
+              "$ref": "#/components/schemas/Clip"
+            },
+            "maxItems": 500,
+            "title": "Clips",
+            "type": "array"
+          },
+          "hidden": {
+            "default": false,
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/components/schemas/StudioId"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TrackKind"
+          },
+          "locked": {
+            "default": false,
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "muted": {
+            "default": false,
+            "title": "Muted",
+            "type": "boolean"
+          },
+          "name": {
+            "$ref": "#/components/schemas/TrackName"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name"
+        ],
+        "title": "Track",
+        "type": "object"
+      },
+      "TrackKind": {
+        "enum": [
+          "video",
+          "overlay",
+          "audio",
+          "caption"
+        ],
+        "type": "string"
+      },
+      "TrackName": {
+        "maxLength": 60,
+        "minLength": 1,
+        "type": "string"
+      },
+      "TranscriptStatus": {
+        "enum": [
+          "none",
+          "pending",
+          "ready",
+          "unavailable",
+          "limit_reached"
+        ],
+        "title": "TranscriptStatus",
+        "type": "string"
+      },
+      "Transform": {
+        "additionalProperties": false,
+        "properties": {
+          "opacity": {
+            "default": 1.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Opacity",
+            "type": "number"
+          },
+          "rotation": {
+            "default": 0.0,
+            "maximum": 360.0,
+            "minimum": -360.0,
+            "title": "Rotation",
+            "type": "number"
+          },
+          "scale": {
+            "default": 1.0,
+            "maximum": 4.0,
+            "minimum": 0.05,
+            "title": "Scale",
+            "type": "number"
+          },
+          "x": {
+            "default": 0.5,
+            "maximum": 2.0,
+            "minimum": -1.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "default": 0.5,
+            "maximum": 2.0,
+            "minimum": -1.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "title": "Transform",
+        "type": "object"
+      },
+      "Transition": {
+        "additionalProperties": false,
+        "properties": {
+          "durationMs": {
+            "maximum": 5000.0,
+            "minimum": 0.0,
+            "title": "Durationms",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransitionKind"
+          }
+        },
+        "required": [
+          "kind",
+          "durationMs"
+        ],
+        "title": "Transition",
+        "type": "object"
+      },
+      "TransitionKind": {
+        "enum": [
+          "cut",
+          "crossfade",
+          "fade_black",
+          "slide_left",
+          "zoom"
+        ],
+        "type": "string"
+      },
+      "TrimClipOp": {
+        "additionalProperties": false,
+        "properties": {
+          "clipId": {
+            "$ref": "#/components/schemas/StudioId"
+          },
+          "edge": {
+            "enum": [
+              "start",
+              "end"
+            ],
+            "title": "Edge",
+            "type": "string"
+          },
+          "op": {
+            "const": "trim_clip",
+            "title": "Op",
+            "type": "string"
+          },
+          "toMs": {
+            "$ref": "#/components/schemas/Milliseconds"
+          }
+        },
+        "required": [
+          "op",
+          "clipId",
+          "edge",
+          "toMs"
+        ],
+        "title": "TrimClipOp",
+        "type": "object"
+      },
       "UpdateProductRequest": {
         "additionalProperties": false,
         "properties": {
@@ -24724,6 +27110,68 @@
           "version"
         ],
         "title": "UpdateProductRequest",
+        "type": "object"
+      },
+      "UpdateTrackOp": {
+        "additionalProperties": false,
+        "properties": {
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "locked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked"
+          },
+          "muted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muted"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "op": {
+            "const": "update_track",
+            "title": "Op",
+            "type": "string"
+          },
+          "trackId": {
+            "$ref": "#/components/schemas/StudioId"
+          }
+        },
+        "required": [
+          "op",
+          "trackId"
+        ],
+        "title": "UpdateTrackOp",
         "type": "object"
       },
       "UsageEntryResponse": {
@@ -25999,6 +28447,11 @@
         "title": "VerifySubscriptionRequest",
         "type": "object"
       },
+      "Version": {
+        "maximum": 2147483647.0,
+        "minimum": 1.0,
+        "type": "integer"
+      },
       "VersionNumber": {
         "maximum": 2147483647.0,
         "minimum": 1.0,
@@ -26318,6 +28771,11 @@
         ],
         "title": "VoiceView",
         "type": "object"
+      },
+      "Volume": {
+        "maximum": 2.0,
+        "minimum": 0.0,
+        "type": "number"
       },
       "WalletResponse": {
         "properties": {
@@ -63750,6 +66208,2688 @@
         "summary": "Get one version of a skill with its text, files, scan status and reasons",
         "tags": [
           "skills"
+        ]
+      }
+    },
+    "/v1/studio/exports/{export_id}": {
+      "get": {
+        "operationId": "studio_get_export",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Get one export with the signed video URL once completed",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/exports/{export_id}/cancel": {
+      "post": {
+        "operationId": "studio_cancel_export",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Cancel a queued or running export; its credits are released",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/exports/{export_id}/events": {
+      "get": {
+        "operationId": "studio_follow_export",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-sent events"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Stream the progress of an export as server-sent events",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects": {
+      "get": {
+        "operationId": "studio_list_projects",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "List your Studio projects, newest first",
+        "tags": [
+          "studio"
+        ]
+      },
+      "post": {
+        "operationId": "studio_create_project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Create an empty Studio project with one video and one audio track",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}": {
+      "delete": {
+        "operationId": "studio_delete_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Delete a project, its media and its exports; running exports are cancelled and released",
+        "tags": [
+          "studio"
+        ]
+      },
+      "get": {
+        "operationId": "studio_get_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Get a project with its timeline document and signed media URLs",
+        "tags": [
+          "studio"
+        ]
+      },
+      "patch": {
+        "operationId": "studio_rename_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectRenameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionResultView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Rename a project; saved as a revision",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}/agent": {
+      "post": {
+        "operationId": "studio_run_agent_turn",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentTurnCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-sent events"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Ask the Studio agent for an edit; streams turn.started, turn.completed or turn.failed events",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}/assets": {
+      "get": {
+        "operationId": "studio_list_assets",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "List the media of a project with signed proxy, poster, thumbnail and waveform URLs",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}/assets/events": {
+      "get": {
+        "operationId": "studio_follow_assets",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-sent events"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Stream media processing changes of a project as server-sent events",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}/assets/imports": {
+      "post": {
+        "operationId": "studio_import_job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Import a completed Motionile video of yours; the edit proxy is prepared in the background",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}/assets/uploads": {
+      "put": {
+        "operationId": "studio_upload_asset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_studio_upload_asset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Upload footage (MP4, MOV, WebM, MP3 or WAV); it is scanned, probed and prepared in the background",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}/assets/{asset_id}": {
+      "delete": {
+        "operationId": "studio_delete_asset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Delete a media item that no clip uses",
+        "tags": [
+          "studio"
+        ]
+      },
+      "get": {
+        "operationId": "studio_get_asset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Get one media item of a project",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}/exports": {
+      "get": {
+        "operationId": "studio_list_exports",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "List the exports of a project, newest first",
+        "tags": [
+          "studio"
+        ]
+      },
+      "post": {
+        "operationId": "studio_create_export",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Export the timeline to a signed MP4; needs an Idempotency-Key and reserves the estimate",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}/exports/estimate": {
+      "post": {
+        "operationId": "studio_estimate_export",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportEstimateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportEstimateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Price an export of the current timeline without reserving anything",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}/redo": {
+      "post": {
+        "operationId": "studio_redo_revision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionResultView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Redo the latest undone edit as a new revision",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}/restore": {
+      "post": {
+        "operationId": "studio_restore_revision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionResultView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Restore the timeline of an earlier revision as a new revision",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}/revisions": {
+      "get": {
+        "operationId": "studio_list_revisions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "List the revisions of a project, newest first",
+        "tags": [
+          "studio"
+        ]
+      },
+      "post": {
+        "operationId": "studio_create_revision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionResultView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Apply timeline operations as one revision; 409 studio_version_conflict on a stale baseVersion",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}/revisions/{number}": {
+      "get": {
+        "operationId": "studio_get_revision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionDetailView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Get one revision with the operations it applied",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/v1/studio/projects/{project_id}/undo": {
+      "post": {
+        "operationId": "studio_undo_revision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionResultView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Undo the latest edit by applying its inverse as a new revision",
+        "tags": [
+          "studio"
         ]
       }
     },

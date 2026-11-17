@@ -81,6 +81,7 @@ from motionile.modules.skills import (
     skills_router,
     styles_router,
 )
+from motionile.modules.studio import studio_router
 from motionile.modules.support import contact_router, support_admin_router
 from motionile.modules.users.router import users_admin_router, users_router
 from motionile.modules.voices import VoiceLookupImpl, voices_admin_router, voices_router
@@ -115,6 +116,7 @@ V1_ROUTERS: tuple[APIRouter, ...] = (
     voices_router,
     voices_admin_router,
     memory_router,
+    studio_router,
     publishing_router,
     publishing_admin_router,
     publishing_callbacks_router,

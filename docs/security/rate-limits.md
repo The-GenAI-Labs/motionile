@@ -109,6 +109,17 @@ Reviewed on 2026-11-05 (the `brand.render_preview` row on 2026-11-15) against `a
 - **`private_key_jwt`** adds no policy: assertions arrive on `oauth.token` and `oauth.revoke`, every key set fetch (the first one and a refresh for an unknown `kid`) holds a per-`jwks_uri` one-minute lock, failures are cached for a minute, assertions with wrong claims are refused before any fetch, and replayed `jti`s are refused from Redis without a fetch, so unauthenticated token requests cause at most one outbound fetch per key set URI a minute.
 - **The scope ceiling** uses `integrations.write` like the other admin client actions.
 
+### Phase 21 additions
+
+| Policy          | Limit            | Reason                                                                                                                          |
+| --------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `studio.write`  | 600/min per user | Studio edits are small operation batches sent while the user drags and trims; every write is a bounded, validated revision.     |
+| `studio.upload` | 30/hour per user | Each upload or import is scanned and transcoded on the `render` queue.                                                          |
+| `studio.agent`  | 30/hour per user | Each turn is up to three model calls and is charged; admission caps still apply.                                                |
+| `studio.export` | 10/hour per user | Each export is a full encode on the `render` queue; one active export per project. MCP exports also count against `mcp.submit`. |
+
+Studio event streams (assets, exports and agent turns) hold one of five per-user slots (`studio.streams`), a Redis lease like the render event streams.
+
 ## What the review did not change, and why
 
 - **Per-principal MCP limits** stay per grant or API key. A user with several keys gets several budgets, but the per-user `jobs.create`, the two-active-jobs cap and the daily job and credit caps (`limits.user_daily_jobs`, `limits.user_daily_credits`) bound the total.

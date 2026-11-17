@@ -41,6 +41,7 @@ PROMPT_KEYS: tuple[str, ...] = (
     "media.query",
     "media.rank",
     "safety.likeness",
+    "studio.agent",
 )
 
 FRONTMATTER = re.compile(r"\A---\n(?P<frontmatter>.*?)\n---\n(?P<body>.*)\Z", re.DOTALL)

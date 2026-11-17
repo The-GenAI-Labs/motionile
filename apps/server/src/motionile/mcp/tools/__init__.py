@@ -9,6 +9,7 @@ from motionile.mcp.tools.knowledge import knowledge_tools
 from motionile.mcp.tools.memory import memory_tools
 from motionile.mcp.tools.publishing import publishing_tools
 from motionile.mcp.tools.skills import skills_tools
+from motionile.mcp.tools.studio import studio_tools
 from motionile.mcp.tools.videos import videos_tools
 
 
@@ -24,6 +25,7 @@ def core_registry() -> ToolRegistry:
             *knowledge_tools(),
             *memory_tools(),
             *publishing_tools(),
+            *studio_tools(),
         ]
     )
 

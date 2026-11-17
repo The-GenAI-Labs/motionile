@@ -27,6 +27,7 @@ SECURITY_NAMESPACES: Final = (
     "integrations.api_key_denied",
     "integrations.assertion_jti",
     "users.limit",
+    "studio.asset_starts",
     "ratelimit",
 )
 DEFAULT_SOURCE_URL: Final = "redis://redis:6379/0"

@@ -220,3 +220,12 @@ type = "forbidden"
 source_modules = ["motionile.modules.media"]
 forbidden_modules = ["motionile.modules.runtime_assets"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "nothing-imports-studio"
+name = "no other module imports studio"
+type = "forbidden"
+source_modules = ["motionile.modules.*"]
+forbidden_modules = ["motionile.modules.studio"]
+ignore_imports = ["motionile.modules.studio.** -> motionile.modules.studio.**"]
+allow_indirect_imports = true

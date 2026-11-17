@@ -31,6 +31,7 @@ DESCRIPTIONS: Final[Mapping[str, str]] = {
     "media.query": "Turns a scene media request into a stock search query and an image generation prompt",
     "media.rank": "Orders stock photo candidates for a scene media request from their thumbnails, best first",
     "safety.likeness": "Refuses media requests that would show real people, public figures, brands or readable text",
+    "studio.agent": "Turns an edit request in the Studio chat into typed timeline operations",
 }
 
 

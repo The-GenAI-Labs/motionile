@@ -225,32 +225,7 @@ allow_indirect_imports = true
 id = "nothing-imports-studio"
 name = "no other module imports studio"
 type = "forbidden"
-source_modules = [
-    "motionile.modules.access",
-    "motionile.modules.admin",
-    "motionile.modules.audit",
-    "motionile.modules.auth",
-    "motionile.modules.billing",
-    "motionile.modules.brand",
-    "motionile.modules.catalog",
-    "motionile.modules.credits",
-    "motionile.modules.generation",
-    "motionile.modules.integrations",
-    "motionile.modules.knowledge",
-    "motionile.modules.media",
-    "motionile.modules.memory",
-    "motionile.modules.moderation",
-    "motionile.modules.notifications",
-    "motionile.modules.platform",
-    "motionile.modules.prompts",
-    "motionile.modules.publishing",
-    "motionile.modules.retention",
-    "motionile.modules.runtime_assets",
-    "motionile.modules.safety",
-    "motionile.modules.skills",
-    "motionile.modules.support",
-    "motionile.modules.users",
-    "motionile.modules.voices",
-]
+source_modules = ["motionile.modules.*"]
 forbidden_modules = ["motionile.modules.studio"]
+ignore_imports = ["motionile.modules.studio.** -> motionile.modules.studio.**"]
 allow_indirect_imports = true

@@ -276,9 +276,7 @@ export function EditorWorkspace({ project, startIntent }: EditorWorkspaceProps) 
               onRestore={(number) => {
                 history.run({ kind: "restore", number });
               }}
-              onRename={(name) => {
-                history.run({ kind: "rename", name });
-              }}
+              onRename={history.rename}
               onShortcuts={() => {
                 store.setShortcutsOpen(true);
               }}

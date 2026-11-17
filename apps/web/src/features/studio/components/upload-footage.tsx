@@ -23,10 +23,17 @@ interface UploadFootageProps {
   projectId: string;
   maxBytes: number;
   maxSeconds: number;
+  maxPerDay: number | null;
   autoFocus: boolean;
 }
 
-export function UploadFootage({ projectId, maxBytes, maxSeconds, autoFocus }: UploadFootageProps) {
+export function UploadFootage({
+  projectId,
+  maxBytes,
+  maxSeconds,
+  maxPerDay,
+  autoFocus,
+}: UploadFootageProps) {
   const { mutation, progress } = useUploadAsset(projectId);
   const [failure, setFailure] = useState<string | null>(null);
   const [inputKey, setInputKey] = useState(0);
@@ -93,6 +100,9 @@ export function UploadFootage({ projectId, maxBytes, maxSeconds, autoFocus }: Up
       </label>
       <p id="studio-upload-limits" className="text-xs text-muted-foreground">
         {`${UPLOAD_FORMAT_LABEL}. Up to ${formatMegabytes(maxBytes)} and ${formatMinutes(maxSeconds)} per file.`}
+        {maxPerDay === null
+          ? null
+          : ` You can add ${maxPerDay.toString()} media items a day, uploads and imports together.`}
       </p>
       {percent === null ? null : (
         <div className="space-y-1">

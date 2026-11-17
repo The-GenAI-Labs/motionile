@@ -109,7 +109,11 @@ export const useExportLive = (exportId: string | null) => {
     };
   }, [active, client, exportId]);
 
-  return { view: query.data, connection: active ? connection : null };
+  const refresh = (): void => {
+    void query.refetch();
+  };
+
+  return { view: query.data, connection: active ? connection : null, refresh };
 };
 
 export const useCancelExport = () => {

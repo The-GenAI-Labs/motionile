@@ -7,16 +7,18 @@ import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { studioErrorMessage } from "@/features/studio/errors";
 import { renameFormSchema, type RenameFormValues } from "@/features/studio/schemas/studio.schema";
 
 interface ProjectTitleProps {
   name: string;
   disabled: boolean;
-  onRename: (name: string) => void;
+  onRename: (name: string) => Promise<void>;
 }
 
 export function ProjectTitle({ name, disabled, onRename }: ProjectTitleProps) {
   const [editing, setEditing] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const form = useForm<RenameFormValues>({
     resolver: zodResolver(renameFormSchema),
     defaultValues: { name },
@@ -24,15 +26,23 @@ export function ProjectTitle({ name, disabled, onRename }: ProjectTitleProps) {
 
   const stop = () => {
     setEditing(false);
+    setRefusal(null);
     form.clearErrors();
   };
 
-  const submit = form.handleSubmit((values) => {
+  const submit = form.handleSubmit(async (values) => {
     const next = values.name.trim();
-    if (next !== name) {
-      onRename(next);
+    if (next === name) {
+      stop();
+      return;
     }
-    stop();
+    setRefusal(null);
+    try {
+      await onRename(next);
+      stop();
+    } catch (error) {
+      setRefusal(studioErrorMessage(error));
+    }
   });
 
   if (!editing) {
@@ -55,7 +65,7 @@ export function ProjectTitle({ name, disabled, onRename }: ProjectTitleProps) {
     );
   }
 
-  const problem = form.formState.errors.name?.message;
+  const problem = form.formState.errors.name?.message ?? refusal ?? undefined;
   return (
     <form
       noValidate

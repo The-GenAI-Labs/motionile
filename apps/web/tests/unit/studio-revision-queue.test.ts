@@ -224,6 +224,23 @@ describe("the Studio revision queue", () => {
     expect(queue.getSnapshot().status).toBe("idle");
   });
 
+  it.each([
+    [422, "content_blocked"],
+    [409, "content_held"],
+    [422, "policy_harassment"],
+  ])("rolls back a %i %s safety refusal of clip text instead of retrying", async (status, code) => {
+    const start = withClips(1, []);
+    const { queue, send, notices } = setup(start);
+    send.mockRejectedValueOnce(problem(status, code));
+
+    queue.edit([addClip(CLIP_ID, 0)], "Added a clip");
+    await queue.flush();
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(notices).toEqual([expect.objectContaining({ kind: "rejected", code, local: false })]);
+    expect(queue.getSnapshot().document).toEqual(normalizeDocument(start.document));
+  });
+
   it("refuses an invalid edit locally without sending anything", () => {
     const { queue, send, notices } = setup(withClips(1, [videoClip(CLIP_ID, 0, 3_000)]));
 

@@ -30,7 +30,7 @@ interface TopBarProps {
   onUndo: () => void;
   onRedo: () => void;
   onRestore: (number: number) => void;
-  onRename: (name: string) => void;
+  onRename: (name: string) => Promise<void>;
   onShortcuts: () => void;
   onExport: () => void;
 }

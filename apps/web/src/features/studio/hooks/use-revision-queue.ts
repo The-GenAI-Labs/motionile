@@ -5,16 +5,13 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { createRevision, getProject } from "@/features/studio/api/studio.api";
-import { operationErrorMessage, studioErrorMessages } from "@/features/studio/errors";
+import { refusalMessage } from "@/features/studio/errors";
 import type { AssetCatalog } from "@/features/studio/lib/document";
 import type { PublicOp } from "@/features/studio/lib/ops";
 import { type QueueNotice, RevisionQueue } from "@/features/studio/lib/revision-queue";
 import { studioKeys } from "@/features/studio/query-keys";
 import { useStudioEditorStore } from "@/features/studio/store/studio-editor.store";
 import type { StudioProject } from "@/features/studio/types/studio.types";
-
-const refusalMessage = (code: string): string =>
-  studioErrorMessages[code] ?? operationErrorMessage(code);
 
 export const noticeMessage = (notice: QueueNotice): string => {
   switch (notice.kind) {

@@ -10,14 +10,18 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ImportVideoDialog } from "@/features/studio/components/import-video-dialog";
 import { UploadFootage } from "@/features/studio/components/upload-footage";
-import { studioErrorMessage, studioErrorMessages } from "@/features/studio/errors";
+import { failureCodeMessage, studioErrorMessage } from "@/features/studio/errors";
 import { useEditorSession } from "@/features/studio/hooks/use-editor-session";
 import { useDeleteAsset } from "@/features/studio/hooks/use-studio-assets";
 import { useStudioSettings } from "@/features/studio/hooks/use-studio-settings";
 import { isMissing } from "@/features/studio/lib/document";
 import { addAssetEdit } from "@/features/studio/lib/edits";
 import { formatDuration, spokenDuration } from "@/features/studio/lib/timecode";
-import { ASSET_DRAG_TYPE, assetStatusLabels } from "@/features/studio/schemas/studio.schema";
+import {
+  ASSET_DRAG_TYPE,
+  assetStatusLabels,
+  formatMinutes,
+} from "@/features/studio/schemas/studio.schema";
 import { useStudioEditorStore } from "@/features/studio/store/studio-editor.store";
 import type { StudioAsset } from "@/features/studio/types/studio.types";
 
@@ -30,12 +34,20 @@ const statusVariant = (asset: StudioAsset): "outline" | "secondary" | "destructi
   return asset.status === "ready" ? "secondary" : "outline";
 };
 
-function AssetItem({ asset }: { asset: StudioAsset }) {
+function AssetItem({
+  asset,
+  transcriptDailySeconds,
+}: {
+  asset: StudioAsset;
+  transcriptDailySeconds: number | null;
+}) {
   const session = useEditorSession();
   const remove = useDeleteAsset(session.projectId);
   const [failure, setFailure] = useState<string | null>(null);
   const Icon = kindIcons[asset.kind];
   const ready = asset.status === "ready";
+  const transcriptAllowance =
+    transcriptDailySeconds === null ? "" : ` of ${formatMinutes(transcriptDailySeconds)}`;
 
   const addToTimeline = () => {
     const edit = addAssetEdit(session.document, asset, useStudioEditorStore.getState().playheadMs);
@@ -82,8 +94,15 @@ function AssetItem({ asset }: { asset: StudioAsset }) {
         </div>
         {asset.status === "failed" ? (
           <p className="text-xs text-destructive">
-            {(isMissing(asset.errorCode) ? undefined : studioErrorMessages[asset.errorCode]) ??
-              "This media could not be prepared. Delete it and try another file."}
+            {failureCodeMessage(
+              asset.errorCode,
+              "This media could not be prepared. Delete it and try another file.",
+            )}
+          </p>
+        ) : null}
+        {asset.transcript === "limit_reached" ? (
+          <p className="text-xs text-muted-foreground">
+            {`No transcript: today's speech-to-text allowance${transcriptAllowance} is used up, so captions and silence cuts are not available for this media. Everything else works.`}
           </p>
         ) : null}
         {failure === null ? null : (
@@ -157,6 +176,7 @@ export function MediaBin({ startIntent }: MediaBinProps) {
           projectId={session.projectId}
           maxBytes={settings.uploadMaxBytes}
           maxSeconds={settings.uploadMaxSeconds}
+          maxPerDay={settings.maxAssetsPerDay}
           autoFocus={startIntent === "upload"}
         />
       </div>
@@ -167,7 +187,11 @@ export function MediaBin({ startIntent }: MediaBinProps) {
       ) : (
         <ul aria-label="Project media" className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
           {session.assets.map((asset) => (
-            <AssetItem key={asset.id} asset={asset} />
+            <AssetItem
+              key={asset.id}
+              asset={asset}
+              transcriptDailySeconds={settings.transcriptDailySeconds}
+            />
           ))}
         </ul>
       )}

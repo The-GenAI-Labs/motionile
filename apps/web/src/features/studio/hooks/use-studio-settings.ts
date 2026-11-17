@@ -21,6 +21,8 @@ export interface StudioSettings {
   agentTurnCredits: number | null;
   uploadMaxBytes: number;
   uploadMaxSeconds: number;
+  maxAssetsPerDay: number | null;
+  transcriptDailySeconds: number | null;
 }
 
 export const useStudioSettings = (): StudioSettings => {
@@ -35,5 +37,7 @@ export const useStudioSettings = (): StudioSettings => {
       positiveInteger(values["studio.upload_max_bytes"]) ?? DEFAULT_UPLOAD_LIMIT_BYTES,
     uploadMaxSeconds:
       positiveInteger(values["studio.upload_max_seconds"]) ?? DEFAULT_UPLOAD_LIMIT_SECONDS,
+    maxAssetsPerDay: positiveInteger(values["studio.max_assets_per_user_per_day"]),
+    transcriptDailySeconds: positiveInteger(values["studio.transcript_daily_seconds_per_user"]),
   };
 };

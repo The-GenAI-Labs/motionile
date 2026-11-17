@@ -43,7 +43,16 @@ export const studioErrorMessages: Readonly<Record<string, string>> = {
     "This media is used by clips on the timeline. Delete those clips first, then delete the media.",
   studio_asset_not_ready: "This media is still being prepared. Try again when it is ready.",
   studio_job_not_importable:
-    "Only your own finished videos can be imported. Wait until the video is complete.",
+    "This video cannot be imported yet. Wait until it is complete in the shape of this project.",
+  studio_job_not_found: "That video is no longer in your library.",
+  studio_daily_asset_limit_reached:
+    "You have added as much media as you can today. You can upload or import more tomorrow.",
+  studio_asset_failed: "This media could not be prepared. Delete it and try again.",
+  studio_asset_stalled:
+    "Preparing this media took too long and was stopped. Delete it and add it again.",
+  studio_export_failed: "The export failed. Your credits were returned. Try again.",
+  studio_export_stalled:
+    "The export stopped making progress and was stopped. Your credits were returned. Try again.",
   studio_upload_too_large: "This file is larger than the upload limit. Upload a smaller file.",
   studio_upload_rejected: "This file cannot be used. Upload a different file.",
   studio_upload_unreadable: "This file could not be read. It may be damaged; export it again.",
@@ -59,7 +68,8 @@ export const studioErrorMessages: Readonly<Record<string, string>> = {
     "That version uses media that is no longer in the project, so it cannot be restored.",
   studio_project_empty: "Add at least one clip to the timeline before you export.",
   studio_export_in_progress: "An export of this project is already running.",
-  studio_export_not_cancellable: "This export has already finished.",
+  studio_export_not_cancellable:
+    "The export is already being saved, so it can no longer be cancelled. It will be ready in a moment.",
   studio_export_not_found: "That export no longer exists.",
   studio_agent_budget_exceeded:
     "That request needs more work than one turn allows. Ask for one change at a time.",
@@ -74,8 +84,30 @@ export const studioErrorMessages: Readonly<Record<string, string>> = {
 const POLICY_MESSAGE =
   "The assistant cannot carry out that request because it is against Motionile's content rules. Nothing was changed or charged.";
 
+const SAFETY_REFUSAL_CODES: ReadonlySet<string> = new Set(["content_blocked", "content_held"]);
+
+const SAFETY_REFUSAL_MESSAGE =
+  "Motionile's safety checks refused this text, so the change was not saved. Change the wording and try again.";
+
+export const isSafetyRefusal = (code: string): boolean =>
+  code.startsWith("policy_") || SAFETY_REFUSAL_CODES.has(code);
+
 export const operationErrorMessage = (code: string): string =>
   operationErrorMessages[code] ?? "That change cannot be applied.";
+
+export const refusalMessage = (code: string): string => {
+  if (isSafetyRefusal(code)) {
+    return generationErrorMessages[code] ?? SAFETY_REFUSAL_MESSAGE;
+  }
+  return studioErrorMessages[code] ?? operationErrorMessage(code);
+};
+
+const dailyAssetLimitMessage = (error: ApiError): string | null => {
+  const limit = error.extensions["limit"];
+  return typeof limit === "number"
+    ? `You can add up to ${limit.toString()} media items a day, uploads and imports together, and today's are used up. You can add more tomorrow.`
+    : null;
+};
 
 export const studioErrorMessage = (error: unknown): string => {
   const normalized = ApiError.from(error);
@@ -85,8 +117,16 @@ export const studioErrorMessage = (error: unknown): string => {
   if (normalized.code === "insufficient_credits") {
     return generationErrorMessage(error);
   }
+  if (normalized.code === "studio_daily_asset_limit_reached") {
+    return dailyAssetLimitMessage(normalized) ?? studioErrorMessages[normalized.code] ?? "";
+  }
   return studioErrorMessages[normalized.code] ?? generationErrorMessage(error);
 };
+
+export const failureCodeMessage = (code: string | null | undefined, fallback: string): string =>
+  (code === null || code === undefined ? undefined : studioErrorMessages[code]) ??
+  (code === null || code === undefined ? undefined : generationErrorMessages[code]) ??
+  fallback;
 
 export const agentFailureMessage = (code: string, message: string): string => {
   if (code.startsWith("policy_")) {

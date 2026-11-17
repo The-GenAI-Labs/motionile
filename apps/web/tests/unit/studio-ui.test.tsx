@@ -130,6 +130,21 @@ describe("the Studio project list", () => {
     });
   });
 
+  it("shows a safety refusal of the project name inside the dialog", async () => {
+    const user = userEvent.setup();
+    studioApi.listProjects.mockResolvedValue({ items: [summary()], nextCursor: null });
+    studioApi.createProject.mockRejectedValue(problem(422, "content_blocked"));
+    renderWithQuery(<ProjectList />);
+
+    await user.click(await screen.findByRole("button", { name: "New project" }));
+    const dialog = screen.getByRole("dialog", { name: "New Studio project" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Project name" }), "Bad name");
+    await user.click(within(dialog).getByRole("button", { name: "Create project" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("safety checks refused");
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it("lists projects and deletes one after confirmation", async () => {
     const user = userEvent.setup();
     studioApi.listProjects.mockResolvedValue({ items: [summary()], nextCursor: null });
@@ -399,6 +414,7 @@ describe("the Studio export dialog", () => {
             creditsCharged: 5,
             contentCredentials: { status: "verified", trust: "trusted" },
             videoUrl: "https://media.motionile.test/export.mp4?sig=1",
+            deliveredAt: "2026-11-17T10:05:00Z",
           }),
         });
         return Promise.resolve("finished");
@@ -429,5 +445,147 @@ describe("the Studio export dialog", () => {
     );
     expect(screen.getByText(/Signed with Content Credentials/)).toBeInTheDocument();
     expect(studioEvents.followExport).toHaveBeenCalledWith(EXPORT_ID, expect.anything());
+  });
+
+  it("shows a completed export as finishing until it is delivered and hides cancel while saving", async () => {
+    const user = userEvent.setup();
+    studioApi.estimateExport.mockResolvedValue({
+      credits: 5,
+      durationMs: 4_000,
+      resolution: "1080p",
+      width: 1920,
+      height: 1080,
+    });
+    studioApi.listExports.mockResolvedValue({ items: [], nextCursor: null });
+    studioApi.createExport.mockResolvedValue(exportView());
+    studioApi.getExport.mockResolvedValue(exportView());
+    const emit: { current: ((event: ExportStreamEvent) => void) | null } = { current: null };
+    studioEvents.followExport.mockImplementation(
+      (_: string, handlers: { onEvent: (event: ExportStreamEvent) => void }) => {
+        emit.current = handlers.onEvent;
+        return new Promise(() => undefined);
+      },
+    );
+    renderWithQuery(
+      <EditorSessionContext value={exportSession()}>
+        <ExportDialog open onOpenChange={vi.fn()} />
+      </EditorSessionContext>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Export for 5 credits" }));
+    await waitFor(() => {
+      expect(emit.current).not.toBeNull();
+    });
+    expect(screen.getByRole("button", { name: "Cancel export" })).toBeInTheDocument();
+    act(() => {
+      emit.current?.({ type: "progress", view: exportView({ status: "storing", progress: 95 }) });
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Cancel export" })).not.toBeInTheDocument();
+    });
+    act(() => {
+      emit.current?.({
+        type: "progress",
+        view: exportView({ status: "completed", progress: 100, creditsCharged: 5 }),
+      });
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("progressbar", { name: "Export progress" })).toHaveAttribute(
+        "aria-valuetext",
+        "Finishing, 100 percent",
+      );
+    });
+    expect(screen.getByText(/download appears in a moment/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Download the video" })).not.toBeInTheDocument();
+    act(() => {
+      emit.current?.({
+        type: "progress",
+        view: exportView({
+          status: "completed",
+          progress: 100,
+          creditsCharged: 5,
+          deliveredAt: "2026-11-17T10:05:00Z",
+          videoUrl: "https://media.motionile.test/export.mp4?sig=2",
+        }),
+      });
+    });
+    expect(await screen.findByRole("link", { name: "Download the video" })).toBeInTheDocument();
+  });
+
+  it("stops offering cancel once the server says the export can no longer be cancelled", async () => {
+    const user = userEvent.setup();
+    studioApi.estimateExport.mockResolvedValue({
+      credits: 5,
+      durationMs: 4_000,
+      resolution: "1080p",
+      width: 1920,
+      height: 1080,
+    });
+    studioApi.listExports.mockResolvedValue({ items: [], nextCursor: null });
+    studioApi.createExport.mockResolvedValue(exportView({ status: "signing", progress: 80 }));
+    studioApi.getExport.mockResolvedValue(exportView({ status: "signing", progress: 80 }));
+    studioApi.cancelExport.mockRejectedValue(problem(409, "studio_export_not_cancellable"));
+    studioEvents.followExport.mockImplementation(() => new Promise(() => undefined));
+    renderWithQuery(
+      <EditorSessionContext value={exportSession()}>
+        <ExportDialog open onOpenChange={vi.fn()} />
+      </EditorSessionContext>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Export for 5 credits" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel export" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("can no longer be cancelled");
+    expect(screen.queryByRole("button", { name: "Cancel export" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the Studio media bin", () => {
+  it("explains a used-up transcription allowance and the daily media limit without an error", async () => {
+    platformApi.publicSettings.mockResolvedValue(
+      publicSettings({
+        "studio.max_assets_per_user_per_day": 100,
+        "studio.transcript_daily_seconds_per_user": 3_600,
+      }),
+    );
+    studioApi.getProject.mockResolvedValue(
+      project({ assets: [asset({ transcript: "limit_reached" })] }),
+    );
+    renderWithQuery(<StudioEditor projectId={PROJECT_ID} startIntent={null} />);
+
+    const media = await screen.findByRole("list", { name: "Project media" });
+    expect(
+      await within(media).findByText(/allowance of 60 minutes is used up/),
+    ).toBeInTheDocument();
+    expect(within(media).queryByRole("alert")).not.toBeInTheDocument();
+    expect(
+      await screen.findByText(/You can add 100 media items a day, uploads and imports together/),
+    ).toBeInTheDocument();
+  });
+
+  it("names the daily media limit when an upload is refused", async () => {
+    const user = userEvent.setup();
+    studioApi.getProject.mockResolvedValue(project());
+    studioApi.uploadAsset.mockRejectedValue(
+      new ApiError({
+        kind: "http",
+        status: 409,
+        code: "studio_daily_asset_limit_reached",
+        title: "Limit",
+        detail: null,
+        extensions: { limit: 100 },
+      }),
+    );
+    renderWithQuery(<StudioEditor projectId={PROJECT_ID} startIntent={null} />);
+
+    const form = await screen.findByRole("form", { name: "Upload footage" });
+    await user.upload(
+      within(form).getByLabelText("Upload footage"),
+      new File(["video"], "clip.mp4", { type: "video/mp4" }),
+    );
+
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "You can add up to 100 media items a day",
+    );
   });
 });

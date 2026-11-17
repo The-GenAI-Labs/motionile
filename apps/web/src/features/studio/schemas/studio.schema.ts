@@ -140,7 +140,7 @@ export const parseAgentEvent = (frame: SseFrame): AgentTurnEvent | null => {
   return null;
 };
 
-export const ACTIVE_EXPORT_STATUSES: ReadonlySet<StudioExport["status"]> = new Set([
+const ACTIVE_EXPORT_STATUSES: ReadonlySet<StudioExport["status"]> = new Set([
   "queued",
   "preparing",
   "encoding",
@@ -148,8 +148,19 @@ export const ACTIVE_EXPORT_STATUSES: ReadonlySet<StudioExport["status"]> = new S
   "storing",
 ]);
 
-export const isExportActive = (view: Pick<StudioExport, "status">): boolean =>
-  ACTIVE_EXPORT_STATUSES.has(view.status);
+type ExportState = Pick<StudioExport, "status" | "deliveredAt">;
+
+export const isExportFinishing = (view: ExportState): boolean =>
+  view.status === "completed" && (view.deliveredAt === null || view.deliveredAt === undefined);
+
+export const isExportActive = (view: ExportState): boolean =>
+  ACTIVE_EXPORT_STATUSES.has(view.status) || isExportFinishing(view);
+
+export const isExportCancellable = (view: ExportState): boolean =>
+  ACTIVE_EXPORT_STATUSES.has(view.status) && view.status !== "storing";
+
+export const exportStatusLabel = (view: ExportState): string =>
+  isExportFinishing(view) ? "Finishing" : exportStatusLabels[view.status];
 
 export const exportStatusLabels = {
   queued: "Queued",

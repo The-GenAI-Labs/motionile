@@ -71,16 +71,21 @@ export const useHistoryActions = (
         toast.success(actionLabels[action.kind]);
       }
     },
-    onError: (error) => {
+    onError: (error, action) => {
       const normalized = ApiError.from(error);
       if (isVersionConflict(normalized)) {
         void client.invalidateQueries({ queryKey: studioKeys.project(session.projectId) });
       }
-      toast.error(studioErrorMessage(normalized));
+      if (action.kind !== "rename") {
+        toast.error(studioErrorMessage(normalized));
+      }
     },
   });
   const run = (action: HistoryAction): void => {
     mutation.mutate(action);
   };
-  return { run, pending: mutation.isPending };
+  const rename = async (name: string): Promise<void> => {
+    await mutation.mutateAsync({ kind: "rename", name });
+  };
+  return { run, rename, pending: mutation.isPending };
 };

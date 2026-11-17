@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { studioErrorMessage } from "@/features/studio/errors";
+import { failureCodeMessage, studioErrorMessage } from "@/features/studio/errors";
 import { useEditorSession } from "@/features/studio/hooks/use-editor-session";
 import {
   useCancelExport,
@@ -29,8 +29,10 @@ import { formatDuration } from "@/features/studio/lib/timecode";
 import {
   exportFormSchema,
   type ExportFormValues,
-  exportStatusLabels,
+  exportStatusLabel,
   isExportActive,
+  isExportCancellable,
+  isExportFinishing,
   RESOLUTION_OPTIONS,
 } from "@/features/studio/schemas/studio.schema";
 import type { StudioExport } from "@/features/studio/types/studio.types";
@@ -57,16 +59,19 @@ function ExportProgress({ exportId, onDone }: { exportId: string; onDone: () => 
   const live = useExportLive(exportId);
   const cancel = useCancelExport();
   const [failure, setFailure] = useState<string | null>(null);
+  const [cancelRefused, setCancelRefused] = useState(false);
   const view = live.view;
   if (view === undefined) {
     return <p className="text-sm text-muted-foreground">Starting the export</p>;
   }
   const active = isExportActive(view);
+  const cancellable = isExportCancellable(view) && !cancelRefused;
+  const label = exportStatusLabel(view);
   return (
     <div className="space-y-3">
       <div className="space-y-1">
         <div className="flex items-center justify-between text-sm">
-          <span>{exportStatusLabels[view.status]}</span>
+          <span>{label}</span>
           <span className="font-mono text-xs">{`${view.progress.toString()}%`}</span>
         </div>
         <div
@@ -75,7 +80,7 @@ function ExportProgress({ exportId, onDone }: { exportId: string; onDone: () => 
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={view.progress}
-          aria-valuetext={`${exportStatusLabels[view.status]}, ${view.progress.toString()} percent`}
+          aria-valuetext={`${label}, ${view.progress.toString()} percent`}
           className="h-2 overflow-hidden rounded-full bg-elevated"
         >
           <div
@@ -84,12 +89,17 @@ function ExportProgress({ exportId, onDone }: { exportId: string; onDone: () => 
           />
         </div>
         <p aria-live="polite" className="sr-only">
-          {`${exportStatusLabels[view.status]}, ${view.progress.toString()} percent`}
+          {`${label}, ${view.progress.toString()} percent`}
         </p>
       </div>
       {live.connection === "polling" ? (
         <p role="status" className="text-xs text-muted-foreground">
           Live updates are unavailable, so the progress is checked every few seconds.
+        </p>
+      ) : null}
+      {isExportFinishing(view) || (view.status === "completed" && isMissing(view.videoUrl)) ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          The video is encoded and signed. Motionile is saving it; the download appears in a moment.
         </p>
       ) : null}
       {view.status === "completed" && !isMissing(view.videoUrl) ? (
@@ -111,7 +121,10 @@ function ExportProgress({ exportId, onDone }: { exportId: string; onDone: () => 
       ) : null}
       {view.status === "failed" ? (
         <p role="alert" className="text-sm text-destructive">
-          {`${view.errorMessage ?? "The export failed."} Your credits were returned.`}
+          {failureCodeMessage(
+            view.errorCode,
+            `${view.errorMessage ?? "The export failed."} Your credits were returned.`,
+          )}
         </p>
       ) : null}
       {view.status === "cancelled" ? (
@@ -125,7 +138,7 @@ function ExportProgress({ exportId, onDone }: { exportId: string; onDone: () => 
         </p>
       )}
       <div className="flex justify-end gap-2">
-        {active ? (
+        {active && cancellable ? (
           <Button
             variant="outline"
             disabled={cancel.isPending}
@@ -133,7 +146,12 @@ function ExportProgress({ exportId, onDone }: { exportId: string; onDone: () => 
               setFailure(null);
               cancel.mutate(view.id, {
                 onError: (error) => {
-                  setFailure(studioErrorMessage(error));
+                  const normalized = ApiError.from(error);
+                  if (normalized.code === "studio_export_not_cancellable") {
+                    setCancelRefused(true);
+                    live.refresh();
+                  }
+                  setFailure(studioErrorMessage(normalized));
                 },
               });
             }}
@@ -141,7 +159,8 @@ function ExportProgress({ exportId, onDone }: { exportId: string; onDone: () => 
             <X aria-hidden="true" />
             Cancel export
           </Button>
-        ) : (
+        ) : null}
+        {active ? null : (
           <Button variant="outline" onClick={onDone}>
             Start another export
           </Button>
@@ -171,7 +190,7 @@ function PastExports({ projectId, enabled }: { projectId: string; enabled: boole
             </span>
             <span className="flex items-center gap-2">
               <Badge variant={item.status === "failed" ? "destructive" : "outline"}>
-                {exportStatusLabels[item.status]}
+                {exportStatusLabel(item)}
               </Badge>
               {item.status === "completed" && !isMissing(item.videoUrl) ? (
                 <a

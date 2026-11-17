@@ -1,3 +1,4 @@
+import { isSafetyRefusal } from "@/features/studio/errors";
 import {
   type AssetCatalog,
   normalizeDocument,
@@ -58,7 +59,9 @@ export const isVersionConflict = (error: ApiError): boolean =>
   error.status === 409 && error.code === "studio_version_conflict";
 
 const isOperationRefusal = (error: ApiError): boolean =>
-  error.status === 422 || (error.status === 409 && OPERATION_CONFLICT_CODES.has(error.code));
+  error.status === 422 ||
+  isSafetyRefusal(error.code) ||
+  (error.status === 409 && OPERATION_CONFLICT_CODES.has(error.code));
 
 const combinedSummary = (edits: readonly Edit[]): string => {
   const summaries = [...new Set(edits.map((edit) => edit.summary).filter((text) => text !== ""))];

@@ -173,7 +173,7 @@ const chatProps = {
 };
 
 describe("the Studio assistant panel", () => {
-  it("counts characters, sends with Enter and offers suggestions", async () => {
+  it("counts characters, sends with Enter and fills in suggestions", async () => {
     const user = userEvent.setup();
     const onSend = vi.fn().mockResolvedValue(undefined);
     renderWithQuery(<ChatPanel {...chatProps} onSend={onSend} />);
@@ -186,8 +186,14 @@ describe("the Studio assistant panel", () => {
     await waitFor(() => {
       expect(onSend).toHaveBeenCalledWith("Add a title");
     });
-    await user.click(screen.getByRole("button", { name: "Make it 9:16" }));
-    expect(onSend).toHaveBeenLastCalledWith("Make it 9:16");
+    await user.click(screen.getByRole("button", { name: "Add a title" }));
+    expect(input).toHaveValue("Add a title: ");
+    expect(input).toHaveFocus();
+    await user.type(input, "Launch day{Enter}");
+    await waitFor(() => {
+      expect(onSend).toHaveBeenLastCalledWith("Add a title: Launch day");
+    });
+    expect(onSend).toHaveBeenCalledTimes(2);
   });
 
   it("shows the reply, the changes, the credits and undo only for the latest change", async () => {

@@ -23,7 +23,12 @@ import {
 import type { ChatMessage } from "@/features/studio/types/studio.types";
 import { cn } from "@/lib/utils/cn";
 
-export const SUGGESTIONS = ["Add captions", "Cut silences", "Make it 9:16", "Add a title"] as const;
+export const SUGGESTIONS = [
+  { label: "Add captions", message: "Add captions" },
+  { label: "Cut silences", message: "Cut silences" },
+  { label: "Make it 9:16", message: "Make it 9:16" },
+  { label: "Add a title", message: "Add a title: " },
+] as const;
 
 interface ChatPanelProps {
   messages: readonly ChatMessage[];
@@ -133,7 +138,9 @@ export function ChatPanel({
   };
 
   const submit = form.handleSubmit(async (values) => {
-    await send(values.message.trim());
+    if (!disabled) {
+      await send(values.message.trim());
+    }
   });
 
   return (
@@ -184,19 +191,27 @@ export function ChatPanel({
             The assistant is switched off for now. You can still edit by hand.
           </p>
         )}
-        <ul aria-label="Suggestions" className="flex flex-wrap gap-2">
+        <p id="chat-suggestions-note" className="sr-only">
+          A suggestion fills in the message. Check it and send it.
+        </p>
+        <ul
+          aria-label="Suggestions"
+          aria-describedby="chat-suggestions-note"
+          className="flex flex-wrap gap-2"
+        >
           {SUGGESTIONS.map((suggestion) => (
-            <li key={suggestion}>
+            <li key={suggestion.label}>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={disabled}
                 onClick={() => {
-                  void send(suggestion);
+                  form.setValue("message", suggestion.message, { shouldDirty: true });
+                  form.setFocus("message");
                 }}
               >
-                {suggestion}
+                {suggestion.label}
               </Button>
             </li>
           ))}

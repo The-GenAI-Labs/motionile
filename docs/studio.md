@@ -1,6 +1,6 @@
 # Motionile Studio
 
-Motionile Studio is the browser video editor of Phase 21: the Studio agent in a chat panel beside a multi-track timeline. The design and its reasons are in [ADR 0092](adr/0092-studio-timeline-document-operations-and-export-compiler.md). This document is the reference for the timeline document, the operations, the API, the events, the settings and the storage layout.
+Motionile Studio is the browser video editor of Phase 21: the Studio agent in a chat panel beside a multi-track timeline. The design and its reasons are in [ADR 0092](adr/0092-studio-timeline-document-operations-and-export-compiler.md). This document is the reference for the timeline document, the operations, the API, the events, the settings, the storage layout and the web editor.
 
 ## 1. Ownership
 
@@ -165,9 +165,64 @@ Deleting a project or the account removes its rows (revisions with their project
 | `edit_studio_project`   | `studio:write` | Free; the operations of section 3 as one revision; clip text is screened as `mcp_input`                                    |
 | `export_studio_project` | `studio:write` | Spends credits; needs `maxCredits` and `idempotencyKey`, checks the daily limit and records the spend with `reserve_spend` |
 
-## 13. Not yet done
+## 13. Web editor
+
+`apps/web/src/features/studio` backs `/studio` and `/studio/[projectId]` in the signed-in `(user)` group (entry "Studio" in `userNavigation`; `/studio` is in `NONCE_CSP_ROUTE_PREFIXES` and the proxy matcher).
+
+### 13.1 Layout
+
+- **`/studio`** lists your projects as cursor pages with create (name, shape and frame rate), rename (sent with the summary's `version` as `baseVersion`) and a confirmed delete. An empty list offers "Import a Motionile video" and "Upload footage": both create a project and open it with `?start=import` (the import dialog opens) or `?start=upload` (the upload control takes the focus).
+- **`/studio/[projectId]`** fills the viewport without page scroll: the page marks itself `data-workspace="full"`, which hides the app sidebar and header (`globals.css`). The assistant is on the left at 25 % of the width, resizable from 20 % to 40 % with a focusable `role="separator"` (arrow keys by 1 %, Shift by 5 %, Home and End); the width is remembered per user in `localStorage` (`mo-studio-layout:<userId>`). Below 1024 px the assistant moves into a drawer opened from the top bar. The editor takes the rest: the top bar (back link, project name with inline rename, shape, save status, undo, redo, version history with restore, shortcut help and Export), then the media bin, the preview and the inspector, and the timeline across the full width. The timeline and the preview load with `next/dynamic`.
+- **Media bin.** Lists the project media with poster, length and status, kept live by the assets stream (`snapshot`, `asset`, `asset_removed`; four failed reconnects fall back to polling the list every three seconds). "Import a Motionile video" lists your finished videos from the library. "Upload footage" sends `PUT .../assets/uploads` with one `file` part, shows a progress bar and states the limits (`studio.upload_max_bytes`, `studio.upload_max_seconds`) before anything is sent; `413` and the `422` reasons map to plain messages. A ready item is added at the playhead with "Add", or dragged onto a track. Deleting an item that clips use explains `studio_asset_in_use`.
+- **Inspector.** With one clip selected: start, length, source in point, speed, fades, volume, position, scale, rotation, opacity, colour filters, text (words, font, size, weight, colour, alignment, background) and the incoming transition, each only where the clip kind has it. A change is committed when the field loses focus or Enter is pressed. With a track selected: name, muted, locked, hidden. With nothing selected: the project shape and frame rate.
+- **Timeline.** Video, overlay, audio and caption tracks with mute, lock, hide and delete; a ruler that scrubs the playhead; zoom with Ctrl or Cmd and the mouse wheel, the slider or `=` and `-`; clips with thumbnail strips; drag to move (also onto another track), drag an edge to trim, snapping to the playhead and clip edges (`S` turns it off); split, delete, ripple delete, crossfade and add a track. Only the clips inside the visible window, plus 400 px on each side, are rendered.
+- **Assistant.** The conversation is a `role="log"` live region. A message (at most 2,000 characters, with a counter) is sent as `POST .../agent` with the current `baseVersion` after pending edits are saved. The reply shows the summary of the changes, the credits charged and the number of model steps, with "Undo this change" while the agent revision is still the newest. The price per turn is the public setting `charging.studio_agent_turn_credits`; nothing is hardcoded. Suggestions fill in the message ("Add captions", "Cut silences", "Make it 9:16", "Add a title: ") so that nothing is spent without a send. Failure codes map to plain text (`policy_*`, `studio_agent_budget_exceeded`, `insufficient_credits`, `llm_*`), and `studio.agent_enabled` off disables the panel.
+- **Export.** 720p or 1080p, priced by `POST .../exports/estimate`; the export is created with an `Idempotency-Key` that one submission keeps across retries of transient failures and with the current `baseVersion`, followed by `GET /v1/studio/exports/{id}/events` (progress bar and a live region), cancellable, and offers the signed download with its Content Credentials status. Past exports are listed. Publishing a Studio export is not offered (section 14).
+
+### 13.2 Keyboard
+
+| Keys                                       | Action                                                                  |
+| ------------------------------------------ | ----------------------------------------------------------------------- |
+| Space                                      | Play or pause (not while a button, link or other control has the focus) |
+| J, K, L                                    | Play backwards, stop, play forwards; J or L again goes 2× then 4×       |
+| Left arrow, Right arrow                    | Step one frame; with Shift, one second                                  |
+| Home, End                                  | Go to the start or the end                                              |
+| Ctrl or Cmd + K                            | Split the selected clips, or every clip, at the playhead                |
+| Backspace or Delete; Shift + Backspace     | Delete the selected clips; ripple delete                                |
+| Ctrl or Cmd + Z; Shift + Ctrl or Cmd + Z   | Undo; redo                                                              |
+| T                                          | Add a title at the playhead                                             |
+| S                                          | Turn snapping on or off                                                 |
+| `=`, `-`; Ctrl or Cmd + wheel              | Zoom in or out                                                          |
+| Alt + Left arrow, Alt + Right arrow        | Select the previous or next clip                                        |
+| Escape                                     | Clear the selection                                                     |
+| Enter, Shift + Enter (on a clip)           | Select the clip; add it to the selection                                |
+| Arrow keys, Shift + arrow keys (on a clip) | Nudge the selected clips by 100 ms or one second                        |
+| `[`, `]` (on a clip)                       | Trim the start or the end to the playhead                               |
+| ?                                          | Show the shortcuts                                                      |
+
+Shortcuts are ignored while the focus is in a text field, a select, the inspector or a dialog. Split is Ctrl or Cmd + K only, because `S` toggles snapping.
+
+### 13.3 Edit model
+
+- `lib/ops.ts` and `lib/document.ts` port `engine/studio/ops.py` and `document.py`: every public and internal operation, the settle step, the schema bounds and invariants with the same codes, and `inverseOps`. `tests/unit/studio-ops-parity.test.ts` runs every case of `tests/fixtures/studio/ops-parity.json` and checks the result, the refusal code and `opIndex`, and that the inverse restores the document exactly.
+- An edit is applied locally at once; an edit the port refuses is never sent and is explained. New tracks and clips get placeholder IDs (`00000000-0000-7000-8000-…`). `lib/revision-queue.ts` debounces edits by 400 ms and sends them as one `POST .../revisions` of at most 200 operations; one request is in flight at a time. On `201` it adopts the returned project and version and rewrites pending edits and the selection to the IDs the server assigned (matched position by position against the returned `ops`). On `409 studio_version_conflict` it reloads the project and replays the sent and pending edits on top; if they no longer apply they are discarded with a message. On `422` (or a `409` operation code such as `studio_track_locked`) the batch is rolled back with the code in plain words and later edits are replayed. Network failures are retried twice, three seconds apart.
+- Undo, redo, restore and rename save pending edits first and then call the server, so agent and MCP revisions are part of the same history. The editor warns before the page is closed while edits are unsaved.
+- Selection, playhead, zoom, snapping, the panel width, dialogs and drag previews live in the Zustand store `studio-editor.store.ts`; the project, media, revisions and exports live in TanStack Query. The project is fetched again a minute before `mediaExpiresAt`.
+
+### 13.4 Preview limitations
+
+The preview composes the timeline in the browser from the 720p proxies: one `<video>` or `<audio>` element per track, re-synchronised with the playhead when it drifts more than 150 ms, so it is close to the export but not frame-exact; the export is the reference.
+
+- Volumes above 100 % play at 100 % (media elements cannot amplify).
+- Transitions preview as a fade-in of the incoming clip over the transition length; slide and zoom are not animated and the outgoing clip is not blended.
+- Text uses the web fonts: `display` is shown in Geist Sans, while the export uses Space Grotesk, so line breaks can differ. Outline and box backgrounds approximate the libass styles.
+- Brightness is approximated with CSS `brightness(1 + value)`; ffmpeg's `eq` adds to the luma.
+- Playing backwards (J) seeks frame by frame instead of playing, and is choppy.
+- Audio clips have no waveform on the timeline: `waveformUrl` is on the media origin, which the web `connect-src` (ADR 0010) does not allow to be fetched.
+
+## 14. Not yet done
 
 - Publishing a Studio export through the publish composer: `publications.job_id` is required today, so a Studio export cannot be a publication source yet.
-- The web editor at `/studio` and its TypeScript port of the operations.
 - Uploads above 64 MiB, which need a streaming malware scan.
 - Usage rows for speech-to-text of Studio media, stock, music and image assets in the media bin, and C2PA ingredients for the imported videos.
+- Waveforms on the timeline: the peaks need to reach the browser through the API (for example inline in `AssetView`) or an ADR 0010 change that lets `connect-src` read them.

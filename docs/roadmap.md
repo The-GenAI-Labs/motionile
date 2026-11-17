@@ -298,7 +298,7 @@ Annotations: `render_on_ecs` (module `render-cluster`), `edge_load_balancer` (mo
 
 ## Phase 21 — Motionile Studio
 
-**Status:** backend complete in code; the web editor follows. The design is [ADR 0092](adr/0092-studio-timeline-document-operations-and-export-compiler.md) and [`studio.md`](studio.md), with migration `0017` (`studio_projects`, `studio_revisions`, `studio_assets`, `studio_exports`) and the module `modules/studio`. Owner steps: review the `charging.studio_*` prices and the `studio.*` limits before launch; `studio.enabled` and `studio.agent_enabled` default on and switch the editor or the agent off without a deploy.
+**Status:** backend and web editor complete in code; the Studio Playwright and axe runs on the CI stack are open. The design is [ADR 0092](adr/0092-studio-timeline-document-operations-and-export-compiler.md) and [`studio.md`](studio.md), with migration `0017` (`studio_projects`, `studio_revisions`, `studio_assets`, `studio_exports`) and the module `modules/studio`. Owner steps: review the `charging.studio_*` prices and the `studio.*` limits before launch; `studio.enabled` and `studio.agent_enabled` default on and switch the editor or the agent off without a deploy.
 
 **Scope:** a browser video editor at `/studio` and `/studio/[projectId]` with the Studio agent in a chat panel beside a multi-track timeline. The server owns a `studio-timeline@1` document that the editor, the agent and MCP change only through typed operations, stored as append-only revisions with optimistic concurrency, undo, redo and restore; media is imported from completed Motionile videos or uploaded, scanned and turned into edit proxies, posters, thumbnail strips, waveforms and transcripts on the `render` queue; exports are compiled into one ffmpeg graph, signed with content credentials and charged by duration and resolution; the MCP tools `list_studio_projects`, `get_studio_project`, `edit_studio_project` and `export_studio_project` with the scopes `studio:read` and `studio:write`.
 
@@ -311,7 +311,8 @@ Annotations: `render_on_ecs` (module `render-cluster`), `edge_load_balancer` (mo
 - [x] The MCP tools check scopes, `maxCredits`, the daily limit and idempotency, and the `mcp` cassettes are re-recorded.
 - [x] Migration `0017` upgrades and downgrades, the revision table is append-only and the runtime role gets only `SELECT, INSERT` on it; the OpenAPI file and contract are regenerated.
 - [ ] A Studio export publishes through the publish composer (needs `publications` to accept a source other than a job; follow-up pull request with the billing and security reviews).
-- [ ] The web editor ships with unit, Playwright e2e and axe tests, and `pnpm verify` passes with it.
+- [x] The web editor ships at `/studio` and `/studio/[projectId]` ([`studio.md`](studio.md#13-web-editor)): assistant chat, media bin with imports and uploads, preview, inspector, multi-track timeline, version history and export, with the TypeScript port of the operations checked against `ops-parity.json`, unit and Testing Library tests, and `pnpm verify` passing with it.
+- [ ] The Studio Playwright journeys (`tests/e2e/studio`, project `studio-browser`) and the axe checks of `/studio` and `/studio/[projectId]` (`a11y-browser`) pass against the CI stack.
 
 ## Next
 

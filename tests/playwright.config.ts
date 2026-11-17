@@ -29,6 +29,7 @@ export default defineConfig({
         "brand/**/*.spec.ts",
         "formats/**/*.spec.ts",
         "trust/**/*.spec.ts",
+        "studio/**/*.spec.ts",
       ],
     },
     {
@@ -166,6 +167,18 @@ export default defineConfig({
     {
       name: "trust-browser",
       testDir: "./e2e/trust",
+      timeout: 900000,
+      workers: 1,
+      expect: { timeout: 15000 },
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: process.env["AUTH_WEB_BASE_URL"] ?? "https://localhost:3443",
+        ignoreHTTPSErrors: true,
+      },
+    },
+    {
+      name: "studio-browser",
+      testDir: "./e2e/studio",
       timeout: 900000,
       workers: 1,
       expect: { timeout: 15000 },

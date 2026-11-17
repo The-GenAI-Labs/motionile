@@ -220,22 +220,6 @@ export const trimEdit = (clip: Clip, edge: "start" | "end", toMs: number): Edit 
   summary: edge === "start" ? "Trimmed the start of a clip" : "Trimmed the end of a clip",
 });
 
-export const sourceInEdit = (clip: Clip, inMs: number): Edit | null => {
-  const deltaTimeline = Math.round((inMs - clip.inMs) / clip.speed);
-  if (deltaTimeline === 0) {
-    return null;
-  }
-  const toMs = clip.startMs + deltaTimeline;
-  const ops: PublicOp[] =
-    toMs < 0
-      ? []
-      : [
-          { op: "trim_clip", clipId: clip.id, edge: "start", toMs },
-          { op: "move_clip", clipId: clip.id, startMs: clip.startMs },
-        ];
-  return ops.length === 0 ? null : { ops, summary: "Changed the source in point" };
-};
-
 export const transitionEdit = (
   clip: Clip,
   kind: TransitionKind,

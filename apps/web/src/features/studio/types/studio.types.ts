@@ -1,6 +1,5 @@
 import type {
   zAssetView,
-  zExportEstimateView,
   zExportResolution,
   zExportView,
   zProjectSummaryView,
@@ -16,7 +15,6 @@ export type StudioProject = z.output<typeof zProjectView>;
 export type StudioProjectSummary = z.output<typeof zProjectSummaryView>;
 export type StudioAsset = z.output<typeof zAssetView>;
 export type StudioExport = z.output<typeof zExportView>;
-export type ExportEstimate = z.output<typeof zExportEstimateView>;
 export type ExportResolution = z.output<typeof zExportResolution>;
 export type RevisionResult = z.output<typeof zRevisionResultView>;
 export type StudioRevision = z.output<typeof zStudioRevisionView>;

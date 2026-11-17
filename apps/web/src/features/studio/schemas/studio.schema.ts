@@ -23,7 +23,6 @@ export const PROJECTS_PAGE_SIZE = 24;
 export const REVISIONS_PAGE_SIZE = 20;
 export const EXPORTS_PAGE_SIZE = 10;
 export const MAX_MESSAGE_CHARS = 2_000;
-export const SCANNER_UPLOAD_LIMIT_BYTES = 64 * 1024 * 1024;
 export const DEFAULT_UPLOAD_LIMIT_BYTES = 60 * 1024 * 1024;
 export const DEFAULT_UPLOAD_LIMIT_SECONDS = 1_800;
 export const UPLOAD_ACCEPT =
@@ -151,9 +150,6 @@ export const ACTIVE_EXPORT_STATUSES: ReadonlySet<StudioExport["status"]> = new S
 
 export const isExportActive = (view: Pick<StudioExport, "status">): boolean =>
   ACTIVE_EXPORT_STATUSES.has(view.status);
-
-export const isAssetProcessing = (asset: Pick<StudioAsset, "status">): boolean =>
-  asset.status === "pending" || asset.status === "processing";
 
 export const exportStatusLabels = {
   queued: "Queued",

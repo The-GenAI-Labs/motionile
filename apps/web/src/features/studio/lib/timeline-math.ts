@@ -169,9 +169,6 @@ export const rulerTicks = (fromMs: number, toMs: number, pxPerSecond: number): R
   return ticks;
 };
 
-export const clipAt = (clips: readonly Clip[], ms: number): Clip | undefined =>
-  clips.find((clip) => clip.startMs <= ms && ms < clipEndMs(clip));
-
 export const neighbourOf = (
   document: TimelineDocument,
   clipId: string,

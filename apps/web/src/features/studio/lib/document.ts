@@ -187,8 +187,6 @@ export const isMissing = (value: unknown): value is null | undefined =>
 
 export const assetClipKind = (kind: ClipKind): AssetKind | null => ASSET_CLIP_KINDS[kind];
 
-export const roundHalfUp = (value: number): number => Math.floor(value + 0.5);
-
 export const clipEndMs = (clip: Clip): number => clip.startMs + clip.durationMs;
 
 export const sourceEndMs = (clip: Clip): number => clip.inMs + clip.durationMs * clip.speed;
@@ -663,6 +661,3 @@ export const checkDocument = (
   }
   return document;
 };
-
-export const loadDocument = (input: DocumentInput, assets: AssetCatalog): TimelineDocument =>
-  checkDocument(validatedDocument(normalizeDocument(input)), assets);

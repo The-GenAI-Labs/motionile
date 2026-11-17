@@ -3,7 +3,6 @@
 import { useSyncExternalStore } from "react";
 
 export const WIDE_EDITOR_QUERY = "(min-width: 1024px)";
-export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 const subscribeTo = (query: string) => (listener: () => void) => {
   if (typeof window.matchMedia !== "function") {

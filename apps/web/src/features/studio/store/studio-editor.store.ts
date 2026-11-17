@@ -5,7 +5,6 @@ import { clamp, clampZoom, DEFAULT_PX_PER_SECOND } from "@/features/studio/lib/t
 export const CHAT_MIN_PERCENT = 20;
 export const CHAT_MAX_PERCENT = 40;
 export const CHAT_DEFAULT_PERCENT = 25;
-export const SHUTTLE_RATES = [1, 2, 4] as const;
 
 export type DragKind = "move" | "trim-start" | "trim-end";
 

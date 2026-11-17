@@ -1022,8 +1022,14 @@ def test_the_instance_role_explicitly_denies_the_deploy_and_other_environment_pa
     assert 'effect = "Deny"' in compute
     assert '"ssm:GetParametersByPath"' in compute
     assert 'actions   = ["ssm:DescribeParameters"]' in compute
-    assert '["/${var.project}-deploy", "/${var.project}"]' in environment
-    assert "setsubtract(local.known_environments, [var.environment])" in environment
+    assert '["/${var.project}-deploy"],' in environment
+    assert '["/${var.project}-deploy", "/${var.project}"]' not in environment
+    other_environment_paths = (
+        "[for environment in setsubtract(local.known_environments, [var.environment]) : "
+        '"/${var.project}/${environment}"]'
+    )
+    assert other_environment_paths in environment
+    assert '!startswith(var.parameter_path, "${path}/")' in compute
     assert "denied_parameter_paths          = local.denied_parameter_paths" in environment
     assert "resources = [var.deploy_parameter_key]" in github
     assert '"kms:*"' not in key

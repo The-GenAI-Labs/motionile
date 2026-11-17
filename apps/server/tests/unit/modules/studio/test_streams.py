@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -211,4 +212,74 @@ async def test_a_turn_stream_relays_the_events_the_turn_emits() -> None:
     chunks = await collect(stream_turn(run, cast("StreamLease", lease)))
 
     assert [name for name, _ in frames(chunks)] == ["turn.started", "turn.completed"]
+    assert lease.released
+
+
+async def test_a_heartbeat_renews_the_export_stream_slot() -> None:
+    lease = FakeLease()
+
+    async def snapshot() -> ExportView:
+        return export_view("encoding", 40)
+
+    chunks = await collect(
+        stream_export(
+            cast("StudioEvents", FakeEvents([None, None])),
+            EXPORT_ID,
+            snapshot,
+            cast("StreamLease", lease),
+            is_disconnected=Disconnects(2),
+            poll_seconds=0,
+            recheck_seconds=3600,
+            heartbeat_seconds=0,
+        )
+    )
+
+    assert frames(chunks)[1:] == [("heartbeat", None), ("heartbeat", None)]
+    assert lease.renewed == 2
+
+
+async def test_a_completed_but_undelivered_export_keeps_the_stream_open() -> None:
+    lease = FakeLease()
+    delivered = export_view("completed", 100).model_copy(update={"delivered_at": STAMP})
+    views = [export_view("completed", 100), delivered]
+
+    async def snapshot() -> ExportView:
+        return views.pop(0)
+
+    chunks = await collect(
+        stream_export(
+            cast("StudioEvents", FakeEvents([{"exportId": str(EXPORT_ID)}])),
+            EXPORT_ID,
+            snapshot,
+            cast("StreamLease", lease),
+            is_disconnected=Disconnects(5),
+            poll_seconds=0,
+            recheck_seconds=3600,
+            heartbeat_seconds=3600,
+        )
+    )
+
+    assert [name for name, _ in frames(chunks)] == ["snapshot", "progress"]
+    assert frames(chunks)[1][1]["deliveredAt"] is not None
+
+
+async def test_a_turn_keeps_its_slot_until_the_turn_finishes_even_after_the_client_leaves() -> None:
+    lease = FakeLease()
+    finish = asyncio.Event()
+
+    async def run(emit: Any) -> None:
+        await emit("turn.started", {"turnId": "t"})
+        await finish.wait()
+        await emit("turn.completed", {"turnId": "t"})
+
+    stream = stream_turn(run, cast("StreamLease", lease), heartbeat_seconds=0.01)
+    first = await anext(stream)
+    await stream.aclose()
+    await asyncio.sleep(0.05)
+
+    assert frames([first])[0][0] == "turn.started"
+    assert not lease.released
+    assert lease.renewed >= 1
+    finish.set()
+    await asyncio.sleep(0.02)
     assert lease.released

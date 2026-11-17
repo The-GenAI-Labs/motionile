@@ -95,19 +95,19 @@ Every route needs a signed-in session, answers RFC 9457 problems and uses the `a
 Views:
 
 - `ProjectView`: `id`, `name`, `aspect`, `fps`, `width`, `height`, `durationMs`, `version`, `document`, `assets` (`AssetView[]`), `canUndo`, `canRedo`, `mediaExpiresAt` (when the signed URLs in the response stop working; read the project again before then), `createdAt`, `updatedAt`.
-- `AssetView`: `id`, `kind` (`video`, `audio`, `image`), `source` (`upload`, `motionile_job`), `status` (`pending`, `processing`, `ready`, `failed`), `label`, `durationMs`, `width`, `height`, `hasAudio`, `transcript` (`none`, `pending`, `ready`, `unavailable`), `thumbnailCount`, `errorCode`, and once ready the signed `proxyUrl` (720p H.264 and AAC, a keyframe every second), `posterUrl`, `thumbnailsUrl` (a strip of `thumbnailCount` frames side by side) and `waveformUrl` (JSON peaks).
+- `AssetView`: `id`, `kind` (`video`, `audio`, `image`), `source` (`upload`, `motionile_job`), `status` (`pending`, `processing`, `ready`, `failed`), `label`, `durationMs`, `width`, `height`, `hasAudio`, `transcript` (`none`, `pending`, `ready`, `unavailable`, `limit_reached` when the daily transcription allowance is spent), `thumbnailCount`, `errorCode`, and once ready the signed `proxyUrl` (720p H.264 and AAC, a keyframe every second), `posterUrl`, `thumbnailsUrl` (a strip of `thumbnailCount` frames side by side) and `waveformUrl` (JSON peaks).
 - `RevisionResultView`: `revision` (`StudioRevisionView`), `ops` (as applied, with server IDs) and `project` (`ProjectView`).
-- `ExportView`: `id`, `projectId`, `projectVersion`, `status` (`queued`, `preparing`, `encoding`, `signing`, `storing`, `completed`, `failed`, `cancelled`), `progress` (0 to 100), `resolution`, `width`, `height`, `durationMs`, `creditsEstimated`, `creditsReserved`, `creditsCharged`, `aiDisclosure`, `contentCredentials` (`status` `unsigned`, `verified` or `failed`, `trust`), `videoUrl` (signed, once completed), `errorCode`, `errorMessage`, `createdAt`, `updatedAt`, `completedAt`.
+- `ExportView`: `id`, `projectId`, `projectVersion`, `status` (`queued`, `preparing`, `encoding`, `signing`, `storing`, `completed`, `failed`, `cancelled`), `progress` (0 to 100), `resolution`, `width`, `height`, `durationMs`, `creditsEstimated`, `creditsReserved`, `creditsCharged`, `aiDisclosure`, `contentCredentials` (`status` `unsigned`, `verified` or `failed`, `trust`), `videoUrl` (signed, only once delivered), `errorCode`, `errorMessage`, `createdAt`, `updatedAt`, `completedAt`, `deliveredAt` (when the signed MP4 reached `media/`; a `completed` export may briefly have no `deliveredAt` and no `videoUrl`).
 
-Other problem codes: `409 studio_project_limit_reached` (`studio.max_projects_per_user`), `409 studio_asset_limit_reached` (`studio.max_assets_per_project`), `409 studio_asset_in_use` (deleting an asset that clips use), `409 studio_asset_not_ready`, `409 studio_job_not_importable` (not your completed video with that rendition), `413 studio_upload_too_large`, `422 studio_upload_rejected` with the reasons `studio_upload_unreadable`, `studio_upload_format_unsupported`, `studio_upload_too_long` and `studio_upload_resolution_too_large`, the safety codes of [`safety.md`](safety.md) for malware, child-safety and moderation refusals, `422 studio_project_empty` (exporting an empty timeline), `409 studio_export_in_progress` (one active export per project), `409 studio_export_not_cancellable`, `402 insufficient_credits`, the admission codes of the generation caps, and `429 too_many_streams` when a user already follows five Studio event streams.
+Other problem codes: `409 studio_project_limit_reached` (`studio.max_projects_per_user`), `409 studio_asset_limit_reached` (`studio.max_assets_per_project`), `409 studio_asset_in_use` (deleting an asset that clips use), `409 studio_asset_not_ready`, `404 studio_job_not_found` (no such video of yours), `409 studio_job_not_importable` (your video is not completed or has no such rendition), `409 studio_daily_asset_limit_reached` (`studio.max_assets_per_user_per_day` uploads and imports since UTC midnight, deleted media included), `413 studio_upload_too_large`, `422 studio_upload_rejected` with the reasons `studio_upload_unreadable`, `studio_upload_format_unsupported`, `studio_upload_too_long` and `studio_upload_resolution_too_large`, the safety codes of [`safety.md`](safety.md) for malware, child-safety and moderation refusals, `422 studio_project_empty` (exporting an empty timeline), `409 studio_export_in_progress` (one active export per project), `409 studio_export_not_cancellable` (the export finished, or its signed file already exists: status `storing` or checkpoint `signed`), `402 insufficient_credits`, the admission codes of the generation caps, and `429 too_many_streams` when a user already follows five Studio event streams.
 
 ## 6. Events
 
 Every stream sends `: heartbeat` comments every 15 seconds and counts towards the five Studio streams a user may hold.
 
 - **Assets** (`studio_follow_assets`): `snapshot` `{assets: AssetView[]}` first and every 10 seconds, `asset` (one `AssetView`) when an item changes and `asset_removed` `{assetId}` when it is deleted.
-- **Export** (`studio_follow_export`): `snapshot` (`ExportView`), then `progress` (`ExportView`) on every change; the stream ends after a terminal status.
-- **Agent turn** (`studio_run_agent_turn`): `turn.started` `{turnId, creditsReserved}`, then either `turn.completed` `{turnId, reply, summary, creditsCharged, steps, result}` where `result` is a `RevisionResultView` or null when the agent changed nothing, or `turn.failed` `{turnId, code, message}`. A failed turn changes and charges nothing. Failure codes are `studio_version_conflict`, `insufficient_credits`, the admission codes, the safety codes, the `policy_*` codes of the input guard (for example `policy_prompt_injection`), `studio_agent_budget_exceeded`, the operation codes of section 3 or `studio_agent_failed` (the model's last proposal was still invalid after `studio.agent_max_steps` attempts), the LLM codes (`llm_unavailable`, `llm_timeout`) and `internal_error`.
+- **Export** (`studio_follow_export`): `snapshot` (`ExportView`), then `progress` (`ExportView`) on every change; the stream ends after `failed` or `cancelled`, or after `completed` once `deliveredAt` is set.
+- **Agent turn** (`studio_run_agent_turn`): `turn.started` `{turnId, creditsReserved}`, then either `turn.completed` `{turnId, reply, summary, creditsCharged, steps, result}` where `result` is a `RevisionResultView` or null when the agent changed nothing, or `turn.failed` `{turnId, code, message}`. A failed turn changes and charges nothing. Every text the agent writes (titles, captions, track and project names) is moderated as on-screen text before it is saved. Failure codes are `studio_version_conflict`, `insufficient_credits`, the admission codes, the safety codes, the `policy_*` codes of the input guard (for example `policy_prompt_injection`), `studio_agent_budget_exceeded`, the operation codes of section 3 or `studio_agent_failed` (the model's last proposal was still invalid after `studio.agent_max_steps` attempts), the LLM codes (`llm_unavailable`, `llm_timeout`) and `internal_error`.
 
 ## 7. Agent
 
@@ -116,32 +116,40 @@ The agent is the LLM task `studio.agent` (prompt `studio.agent`, eval suite `stu
 ## 8. Media
 
 - **Uploads** are video or audio files (MP4, MOV, Matroska, WebM, 3GP, M4A, MP3 or WAV containers with H.264, HEVC, VP8, VP9, AV1, MPEG-4 or ProRes video) up to `studio.upload_max_bytes` (default 60 MiB, at most 64 MiB, the ClamAV stream limit) and `studio.upload_max_seconds`. The body is read as a counted stream, scanned for malware before anything parses it, probed with ffprobe and, for video, three sampled frames go through the child-safety scanner and then moderation.
-- **Imports** reference the rendition of one of your completed videos; nothing is copied until processing.
-- **Processing** (`studio.process_asset`, `render` queue) writes the edit proxy, poster, thumbnail strip, waveform peaks and, for sounding media up to `studio.transcript_max_seconds`, a word-timed transcript from the speech-to-text adapter (otherwise `transcript` is `unavailable` and `add_captions_from_transcript` answers `studio_transcript_unavailable`).
+- **Imports** reference the rendition of one of your completed videos. When the same rendition was already processed for one of your projects, its source copy, proxy, poster, strip, waveform and transcript are copied and the new item is `ready` at once, without processing or transcription.
+- **Allowance.** Uploads and imports count toward `studio.max_assets_per_user_per_day` per UTC day (a Redis counter, `studio.asset_starts`), so deleting media does not restore the allowance.
+- **Screening** (`studio.screen_asset`, `default` queue, `worker-default`) copies an imported rendition, probes the file with the container allowlist, sends three sampled frames of an uploaded video through the child-safety scanner and then moderation (a refusal fails the item with the safety code and deletes both its `private/` and `media/` objects; child-safety evidence goes only to the legal-hold vault of `safety`), and transcribes sounding media up to `studio.transcript_max_seconds` within `studio.transcript_daily_seconds_per_user` per UTC day (past it, `transcript` is `limit_reached` and the item still becomes ready). Every real transcription writes a `usage_records` row. A screened item moves to `processing` with `screened_at` set.
+- **Processing** (`studio.process_asset`, `render` queue) refuses an item that was not screened, then writes the edit proxy, poster, thumbnail strip and waveform peaks. Without a transcript, `add_captions_from_transcript` answers `studio_transcript_unavailable`.
+- **Stalls.** `studio.fail_stalled_assets` defers a stuck item again up to three times and then fails it with `studio_asset_stalled`; an unexpected error on the last attempt fails it with `studio_asset_failed`. Every terminal failure deletes the item's objects.
 
 ## 9. Export
 
 `studio.run_export` (`render` queue) compiles the document with `engine/studio/compile.py`, encodes H.264 and AAC at the chosen resolution through `engine/ffmpeg.py`, signs the MP4 with content credentials, verifies the manifest and stores it. Text and captions are drawn with libass from the bundled runtime fonts. The disclosure is `realistic_synthetic` when any used Motionile video is, otherwise `ai_assisted`.
 
-Price: `charging.studio_export_base_credits + ceil(durationMs × rate / 1,000,000)`, with `rate` = `charging.studio_export_millicredits_per_second_720p` (100) or `charging.studio_export_millicredits_per_second_1080p` (200). The estimate is reserved at creation (after the generation admission caps), `min(formula, reservation)` is committed on completion and everything is released on failure or cancellation. A repeated `Idempotency-Key` returns the first export.
+The signed MP4 and its signed poster stay under `work/studio-exports/<exportId>/` until the transaction that completes the export and commits its credits has committed; only then are they copied to `media/` and `deliveredAt` set. A cancellation is accepted only until the signed file exists. Stuck exports are handled by `studio.fail_stalled_exports` ([`billing.md`](billing.md#charging-motionile-studio)); an unexpected error on the last attempt fails the export with `studio_export_failed`.
+
+Price: `charging.studio_export_base_credits + ceil(durationMs × rate / 1,000,000)` in integer arithmetic, with `rate` = `charging.studio_export_millicredits_per_second_720p` (100) or `charging.studio_export_millicredits_per_second_1080p` (200). The estimate is reserved at creation (after the generation admission caps), `min(formula, reservation)` is committed on completion and everything is released on failure or cancellation. A repeated `Idempotency-Key` returns the first export.
 
 ## 10. Settings
 
-| Key                                                    | Default    | Purpose                                              |
-| ------------------------------------------------------ | ---------- | ---------------------------------------------------- |
-| `studio.enabled`                                       | `true`     | Accept new projects, edits, agent turns and exports  |
-| `studio.agent_enabled`                                 | `true`     | Accept new agent turns                               |
-| `studio.max_projects_per_user`                         | 50         | Projects per user                                    |
-| `studio.max_assets_per_project`                        | 50         | Media items per project                              |
-| `studio.upload_max_bytes`                              | 62,914,560 | Largest upload, at most 67,108,864                   |
-| `studio.upload_max_seconds`                            | 1,800      | Longest upload                                       |
-| `studio.transcript_max_seconds`                        | 600        | Longest transcribed audio; 0 turns transcription off |
-| `studio.agent_max_steps`                               | 3          | Model calls per turn                                 |
-| `studio.agent_token_budget`                            | 40,000     | Tokens per turn                                      |
-| `charging.studio_agent_turn_credits`                   | 2          | Credits per successful turn                          |
-| `charging.studio_export_base_credits`                  | 2          | Base credits per export                              |
-| `charging.studio_export_millicredits_per_second_720p`  | 100        | Per-second rate at 720p                              |
-| `charging.studio_export_millicredits_per_second_1080p` | 200        | Per-second rate at 1080p                             |
+| Key                                                    | Default    | Purpose                                                    |
+| ------------------------------------------------------ | ---------- | ---------------------------------------------------------- |
+| `studio.enabled`                                       | `true`     | Accept new projects, edits, agent turns and exports        |
+| `studio.agent_enabled`                                 | `true`     | Accept new agent turns                                     |
+| `studio.max_projects_per_user`                         | 50         | Projects per user                                          |
+| `studio.max_assets_per_project`                        | 50         | Media items per project                                    |
+| `studio.upload_max_bytes`                              | 62,914,560 | Largest upload, at most 67,108,864                         |
+| `studio.upload_max_seconds`                            | 1,800      | Longest upload                                             |
+| `studio.transcript_max_seconds`                        | 600        | Longest transcribed audio; 0 turns transcription off       |
+| `studio.agent_max_steps`                               | 3          | Model calls per turn                                       |
+| `studio.agent_token_budget`                            | 40,000     | Tokens per turn                                            |
+| `charging.studio_agent_turn_credits`                   | 2          | Credits per successful turn                                |
+| `charging.studio_export_base_credits`                  | 2          | Base credits per export                                    |
+| `charging.studio_export_millicredits_per_second_720p`  | 100        | Per-second rate at 720p                                    |
+| `studio.max_assets_per_user_per_day`                   | 100        | Uploads and imports per user per UTC day, 1 to 1,000       |
+| `studio.transcript_daily_seconds_per_user`             | 3,600      | Transcribed seconds per user per UTC day, 60 to 86,400     |
+| `studio.transcript_cost_micros_per_minute`             | 6,000      | Recorded provider cost per transcribed minute (not public) |
+| `charging.studio_export_millicredits_per_second_1080p` | 200        | Per-second rate at 1080p                                   |
 
 Rate-limit policies: `studio.write` (600 a minute per user), `studio.upload` (30 an hour), `studio.agent` (30 an hour) and `studio.export` (10 an hour) ([`security/rate-limits.md`](security/rate-limits.md)).
 
@@ -152,9 +160,9 @@ Rate-limit policies: `studio.write` (600 a minute per user), `studio.upload` (30
 | `private/u/<userId>/studio/<projectId>/assets/<assetId>/` | `original.<ext>`, the scanned upload, written by the API; private, never on the CDN, only read by the render worker                                                                                                                                        |
 | `media/u/<userId>/studio/<projectId>/assets/<assetId>/`   | `source.mp4` (the copy of an imported rendition), `proxy.mp4` or `proxy.m4a`, `poster.jpg`, `thumbnails.jpg`, `waveform.json` and `transcript.json`, all written by the render worker; delivered only as signed URLs or through the owner's signed cookies |
 | `media/u/<userId>/studio/<projectId>/exports/<exportId>/` | `video.mp4` (signed) and `poster.jpg`                                                                                                                                                                                                                      |
-| `work/studio-exports/<exportId>/`                         | Checkpointed encoded and signed files; the 7-day `work/` lifecycle rule removes them                                                                                                                                                                       |
+| `work/studio-exports/<exportId>/`                         | Checkpointed `encoded.mp4`, `signed.mp4` and the signed `poster.jpg` until delivery; the 7-day `work/` lifecycle rule removes leftovers                                                                                                                    |
 
-Deleting a project or the account removes its rows (revisions with their project) and these prefixes and releases the reservations of active exports. The data export of an account includes each project's document, media list and exports.
+Deleting a project or the account removes its rows (revisions with their project) and these prefixes, releases the reservations of active exports and commits the charge of an export whose signed file already exists. The data export of an account includes each project's document, media list and exports.
 
 ## 12. MCP
 
@@ -224,5 +232,5 @@ The preview composes the timeline in the browser from the 720p proxies: one `<vi
 
 - Publishing a Studio export through the publish composer: `publications.job_id` is required today, so a Studio export cannot be a publication source yet.
 - Uploads above 64 MiB, which need a streaming malware scan.
-- Usage rows for speech-to-text of Studio media, stock, music and image assets in the media bin, and C2PA ingredients for the imported videos.
+- Stock, music and image assets in the media bin, and C2PA ingredients for the imported videos.
 - Waveforms on the timeline: the peaks need to reach the browser through the API (for example inline in `AssetView`) or an ADR 0010 change that lets `connect-src` read them.

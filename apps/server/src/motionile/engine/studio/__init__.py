@@ -37,6 +37,7 @@ from motionile.engine.studio.ops import (
     apply_batch,
     assign_ids,
     inverse_ops,
+    op_texts,
 )
 
 __all__ = [
@@ -76,5 +77,6 @@ __all__ = [
     "empty_document",
     "inverse_ops",
     "load_document",
+    "op_texts",
     "referenced_assets",
 ]

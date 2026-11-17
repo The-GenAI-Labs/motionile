@@ -88,7 +88,10 @@ class StudioAsset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("source IN ('upload', 'motionile_job')", name="source"),
         CheckConstraint("kind IN ('video', 'audio', 'image')", name="kind"),
         CheckConstraint("status IN ('pending', 'processing', 'ready', 'failed')", name="status"),
-        CheckConstraint("transcript_status IN ('none', 'pending', 'ready', 'unavailable')", name="transcript_status"),
+        CheckConstraint(
+            "transcript_status IN ('none', 'pending', 'ready', 'unavailable', 'limit_reached')",
+            name="transcript_status",
+        ),
         CheckConstraint("char_length(label) BETWEEN 1 AND 120", name="label_length"),
         CheckConstraint("(source = 'motionile_job') = (source_aspect IS NOT NULL)", name="job_source_consistent"),
         CheckConstraint("source_aspect IS NULL OR source_aspect IN ('16:9', '9:16', '1:1')", name="source_aspect"),
@@ -105,6 +108,10 @@ class StudioAsset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ),
         CheckConstraint("status <> 'ready' OR duration_ms IS NOT NULL OR kind = 'image'", name="ready_has_duration"),
         CheckConstraint("thumbnail_count BETWEEN 0 AND 20", name="thumbnail_count_range"),
+        CheckConstraint("dispatch_attempts BETWEEN 0 AND 20", name="dispatch_attempts_range"),
+        CheckConstraint(
+            "status NOT IN ('processing', 'ready') OR screened_at IS NOT NULL", name="screened_before_processing"
+        ),
         CheckConstraint("status <> 'failed' OR error_code IS NOT NULL", name="failed_has_error"),
         CheckConstraint(ERROR_CODE_CHECK, name="error_code_format"),
         Index("ix_studio_assets_project_id_created_at", "project_id", "created_at"),
@@ -137,6 +144,8 @@ class StudioAsset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     transcript_status: Mapped[str] = mapped_column(server_default=text("'none'"))
     ai_disclosure: Mapped[str | None]
     error_code: Mapped[str | None]
+    screened_at: Mapped[datetime | None]
+    dispatch_attempts: Mapped[int] = mapped_column(SmallInteger, server_default="0")
     processed_at: Mapped[datetime | None]
 
 
@@ -185,6 +194,8 @@ class StudioExport(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ),
         CheckConstraint("size_bytes IS NULL OR size_bytes >= 0", name="size_bytes_non_negative"),
         CheckConstraint("sha256 IS NULL OR octet_length(sha256) = 32", name="sha256_length"),
+        CheckConstraint("dispatch_attempts BETWEEN 0 AND 20", name="dispatch_attempts_range"),
+        CheckConstraint("delivered_at IS NULL OR status = 'completed'", name="delivered_only_when_completed"),
         Index("ix_studio_exports_project_id_created_at", "project_id", "created_at"),
         Index("ix_studio_exports_user_id_created_at_id", "user_id", "created_at", "id"),
         Index(
@@ -192,6 +203,11 @@ class StudioExport(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "status",
             "updated_at",
             postgresql_where=text("status NOT IN ('completed', 'failed', 'cancelled')"),
+        ),
+        Index(
+            "ix_studio_exports_undelivered_updated_at",
+            "updated_at",
+            postgresql_where=text("status = 'completed' AND delivered_at IS NULL"),
         ),
     )
 
@@ -223,3 +239,5 @@ class StudioExport(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     cancel_requested_at: Mapped[datetime | None]
     started_at: Mapped[datetime | None]
     completed_at: Mapped[datetime | None]
+    delivered_at: Mapped[datetime | None]
+    dispatch_attempts: Mapped[int] = mapped_column(SmallInteger, server_default="0")

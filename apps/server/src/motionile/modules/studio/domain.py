@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Final
 
@@ -35,6 +36,7 @@ class TranscriptStatus(StrEnum):
     PENDING = "pending"
     READY = "ready"
     UNAVAILABLE = "unavailable"
+    LIMIT_REACHED = "limit_reached"
 
 
 class ExportStatus(StrEnum):
@@ -74,7 +76,7 @@ EXPORT_TRANSITIONS: Final[Mapping[ExportStatus, frozenset[ExportStatus]]] = {
     ),
     ExportStatus.ENCODING: frozenset({ExportStatus.SIGNING, ExportStatus.FAILED, ExportStatus.CANCELLED}),
     ExportStatus.SIGNING: frozenset({ExportStatus.STORING, ExportStatus.FAILED, ExportStatus.CANCELLED}),
-    ExportStatus.STORING: frozenset({ExportStatus.COMPLETED, ExportStatus.FAILED, ExportStatus.CANCELLED}),
+    ExportStatus.STORING: frozenset({ExportStatus.COMPLETED, ExportStatus.FAILED}),
     ExportStatus.COMPLETED: frozenset(),
     ExportStatus.FAILED: frozenset(),
     ExportStatus.CANCELLED: frozenset(),
@@ -95,8 +97,10 @@ ASSET_TRANSITIONS: Final[Mapping[AssetStatus, frozenset[AssetStatus]]] = {
     AssetStatus.READY: frozenset(),
     AssetStatus.FAILED: frozenset(),
 }
+CHARGEABLE_CHECKPOINTS: Final = frozenset({ExportCheckpoint.SIGNED.value, ExportCheckpoint.STORED.value})
 EXPORT_REFERENCE: Final = "studio_export"
 AGENT_TURN_REFERENCE: Final = "studio_agent_turn"
+TRANSCRIPT_USAGE_STAGE: Final = "studio_transcript"
 MAX_HISTORY: Final = 100
 SNAPSHOT_EVERY: Final = 20
 
@@ -115,5 +119,17 @@ def require_move(current: ExportStatus, target: ExportStatus) -> None:
         raise InvalidExportTransitionError(f"An export cannot move from {current.value} to {target.value}.")
 
 
+def utc_day_start(at: datetime) -> datetime:
+    return at.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 def is_terminal(status: ExportStatus) -> bool:
     return status in TERMINAL_EXPORT_STATUSES
+
+
+def output_exists(status: ExportStatus, checkpoint: str | None) -> bool:
+    return status is ExportStatus.STORING or checkpoint in CHARGEABLE_CHECKPOINTS
+
+
+def can_cancel(status: ExportStatus, checkpoint: str | None) -> bool:
+    return status in ACTIVE_EXPORT_STATUSES and not output_exists(status, checkpoint)

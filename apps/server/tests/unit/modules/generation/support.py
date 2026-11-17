@@ -97,8 +97,8 @@ class RecordingAdmission:
         self.calls: list[tuple[UUID, int]] = []
         self.refusal: AppError | None = None
 
-    async def admit(self, session: AsyncSession, user_id: UUID, amount: int) -> None:
-        del session
+    async def admit(self, session: AsyncSession, user_id: UUID, amount: int, *, counts_as_job: bool = True) -> None:
+        del session, counts_as_job
         self.calls.append((user_id, amount))
         if self.refusal is not None:
             raise self.refusal

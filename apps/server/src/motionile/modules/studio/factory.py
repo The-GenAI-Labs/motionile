@@ -33,11 +33,13 @@ from motionile.modules.media import (
     named_stream_slots_for,
 )
 from motionile.modules.studio.adapters import (
+    CreditsUsageRecorder,
     FfprobeProber,
     GenerationJobVideos,
     IntegrationsSettlement,
     LedgerCredits,
     MediaUrls,
+    RedisAssetQuota,
     SafetyFrameScreen,
     SafetyInstructionScreen,
     SafetyTextScreen,
@@ -51,6 +53,7 @@ from motionile.modules.studio.pipeline import (
     EXPORT_TITLE,
     POSTER_TITLE,
     AssetProcessor,
+    AssetScreener,
     ExportRunner,
     SignedVideo,
     WorkerConfig,
@@ -59,7 +62,16 @@ from motionile.modules.studio.ports import StudioDeps
 from motionile.modules.studio.repository import SqlStudioRepository
 from motionile.modules.studio.service import StudioService
 from motionile.modules.studio.settings import PlatformStudioSettings
-from motionile.modules.studio.tasks import AssetTaskQueue, ExportTaskQueue
+from motionile.modules.studio.sweeper import Queues, StudioSweeper, SweepTasks
+from motionile.modules.studio.tasks import (
+    MAX_ATTEMPTS,
+    PROCESS_ASSET_TASK,
+    RUN_EXPORT_TASK,
+    SCREEN_ASSET_TASK,
+    AssetProcessingQueue,
+    AssetScreeningQueue,
+    ExportTaskQueue,
+)
 
 SERVICE_KEY: Final = "studio.service"
 EVENTS_KEY: Final = "studio.events"
@@ -102,7 +114,8 @@ def studio_asset_service_for(resources: Resources) -> StudioAssetService:
         scanner=SafetyUploadScanner(resources),
         prober=FfprobeProber(ffmpeg_tools(resources.settings)),
         videos=GenerationJobVideos(resources),
-        queue=AssetTaskQueue(),
+        queue=AssetScreeningQueue(),
+        quota=RedisAssetQuota(resources.redis_store, resources.clock),
     )
 
 
@@ -195,17 +208,35 @@ def worker_config(resources: Resources) -> WorkerConfig:
         work_root=render.work_directory or Path(tempfile.gettempdir()),
         stage_timeout_seconds=float(render.stage_timeout_seconds),
         export_timeout_seconds=float(render.stage_timeout_seconds) * 4,
+        max_attempts=MAX_ATTEMPTS,
     )
 
 
-def asset_processor_for(resources: Resources) -> AssetProcessor:
-    return AssetProcessor(
+def asset_screener_for(resources: Resources) -> AssetScreener:
+    return AssetScreener(
         studio_service_for(resources),
         studio_events_for(resources),
         worker_config(resources),
         transcriber=build_transcriber(resources),
         frames=SafetyFrameScreen(resources),
         renditions=GenerationJobVideos(resources),
+        usage=CreditsUsageRecorder(),
+        processing=AssetProcessingQueue(),
+    )
+
+
+def asset_processor_for(resources: Resources) -> AssetProcessor:
+    return AssetProcessor(studio_service_for(resources), studio_events_for(resources), worker_config(resources))
+
+
+def studio_sweeper_for(resources: Resources) -> StudioSweeper:
+    return StudioSweeper(
+        studio_service_for(resources),
+        studio_events_for(resources),
+        Queues(export=ExportTaskQueue(), screen=AssetScreeningQueue(), process=AssetProcessingQueue()),
+        SweepTasks(export=RUN_EXPORT_TASK, screen=SCREEN_ASSET_TASK, process=PROCESS_ASSET_TASK),
+        stall=timedelta(seconds=resources.settings.render.stall_seconds),
+        max_attempts=MAX_ATTEMPTS,
     )
 
 

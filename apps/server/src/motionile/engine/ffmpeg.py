@@ -193,13 +193,16 @@ async def run_ffmpeg(
     return result
 
 
-def probe_arguments(tools: FfmpegTools, source: str, *, protocols: str, count_frames: bool) -> list[str]:
+def probe_arguments(
+    tools: FfmpegTools, source: str, *, protocols: str, count_frames: bool, formats: str | None = None
+) -> list[str]:
     arguments = [
         tools.ffprobe,
         "-v",
         "error",
         "-protocol_whitelist",
         protocols,
+        *(("-format_whitelist", formats) if formats else ()),
         "-print_format",
         "json",
         "-show_format",
@@ -231,8 +234,9 @@ async def probe_file(
     *,
     count_frames: bool = False,
     timeout_seconds: float = PROBE_TIMEOUT_SECONDS,
+    formats: str | None = None,
 ) -> MediaProbe:
-    arguments = probe_arguments(tools, str(path), protocols=FILE_PROTOCOLS, count_frames=count_frames)
+    arguments = probe_arguments(tools, str(path), protocols=FILE_PROTOCOLS, count_frames=count_frames, formats=formats)
     return await probe_result(arguments, stdin=None, timeout_seconds=timeout_seconds)
 
 

@@ -472,6 +472,27 @@ def studio_definitions() -> tuple[SettingDefinition, ...]:
             "Thousandths of a credit per second of a 1080p Studio export",
             True,
         ),
+        SettingDefinition(
+            "studio.max_assets_per_user_per_day",
+            {"type": "integer", "minimum": 1, "maximum": 1000},
+            100,
+            "Uploads and imports one user may start per UTC day, deleted media included",
+            True,
+        ),
+        SettingDefinition(
+            "studio.transcript_daily_seconds_per_user",
+            {"type": "integer", "minimum": 60, "maximum": 86400},
+            3600,
+            "Seconds of Studio audio one user may have transcribed per UTC day",
+            True,
+        ),
+        SettingDefinition(
+            "studio.transcript_cost_micros_per_minute",
+            {"type": "integer", "minimum": 0, "maximum": 10000000},
+            6000,
+            "Provider cost in micro-USD per minute of Studio transcription, recorded in usage records",
+            False,
+        ),
     )
 
 

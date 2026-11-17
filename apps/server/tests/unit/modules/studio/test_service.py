@@ -112,7 +112,7 @@ async def test_text_entering_the_timeline_is_screened() -> None:
         await harness.service.apply_revision(USER, project.id, revision(1, op))
 
     assert raised.value.code == "content_blocked"
-    assert harness.screen.seen == ["Forbidden words"]
+    assert harness.screen.seen == ["Launch film", "Forbidden words"]
 
 
 async def test_undo_and_redo_walk_the_history_as_new_revisions() -> None:

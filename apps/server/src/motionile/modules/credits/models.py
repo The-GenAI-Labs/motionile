@@ -153,7 +153,7 @@ class UsageRecord(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
         UniqueConstraint("idempotency_key", name="uq_usage_records_idempotency_key"),
         CheckConstraint(
             "input_tokens >= 0 AND output_tokens >= 0 AND audio_characters >= 0 AND render_ms >= 0 "
-            "AND cost_micros_usd >= 0 AND credits >= 0",
+            "AND audio_ms >= 0 AND cost_micros_usd >= 0 AND credits >= 0",
             name="counters_non_negative",
         ),
         CheckConstraint("stage ~ '^[a-z][a-z0-9_]{1,39}$'", name="stage_format"),
@@ -176,6 +176,7 @@ class UsageRecord(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     output_tokens: Mapped[int] = mapped_column(server_default="0")
     audio_characters: Mapped[int] = mapped_column(server_default="0")
     render_ms: Mapped[int] = mapped_column(server_default="0")
+    audio_ms: Mapped[int] = mapped_column(BigInteger, server_default="0")
     cost_micros_usd: Mapped[int] = mapped_column(BigInteger, server_default="0")
     credits: Mapped[int] = mapped_column(BigInteger, server_default="0")
     idempotency_key: Mapped[str]

@@ -5988,6 +5988,12 @@ export type ExportView = {
      */
     creditsReserved: number;
     /**
+     * Deliveredat
+     *
+     * When the signed MP4 became available; videoUrl is set only after this
+     */
+    deliveredAt?: string | null;
+    /**
      * Durationms
      */
     durationMs: number;
@@ -6028,7 +6034,7 @@ export type ExportView = {
     /**
      * Videourl
      *
-     * Signed URL of the signed MP4 once completed
+     * Signed URL of the signed MP4 once delivered
      */
     videoUrl?: string | null;
     /**
@@ -13509,7 +13515,7 @@ export type TrackName = string;
 /**
  * TranscriptStatus
  */
-export type TranscriptStatus = 'none' | 'pending' | 'ready' | 'unavailable';
+export type TranscriptStatus = 'none' | 'pending' | 'ready' | 'unavailable' | 'limit_reached';
 
 /**
  * Transform

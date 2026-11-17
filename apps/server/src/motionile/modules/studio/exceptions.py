@@ -36,6 +36,11 @@ class StudioRevisionNotFoundError(NotFoundError):
     title = "Studio revision not found"
 
 
+class StudioJobNotFoundError(NotFoundError):
+    default_code = "studio_job_not_found"
+    title = "That video does not exist"
+
+
 class StudioVersionConflictError(ConflictError):
     default_code = "studio_version_conflict"
     title = "The project changed since you loaded it"
@@ -65,6 +70,11 @@ class StudioProjectLimitError(ConflictError):
 class StudioAssetLimitError(ConflictError):
     default_code = "studio_asset_limit_reached"
     title = "Studio media limit reached"
+
+
+class StudioDailyAssetLimitError(ConflictError):
+    default_code = "studio_daily_asset_limit_reached"
+    title = "You added the most media allowed today"
 
 
 class StudioNothingToUndoError(ConflictError):

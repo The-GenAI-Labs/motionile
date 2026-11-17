@@ -13,7 +13,7 @@ MAX_DESCRIPTION_CHARS: Final = 1200
 MAX_TOOL_NAME_CHARS: Final = 64
 TOOL_NAME: Final = re.compile(rf"^[A-Za-z0-9_.-]{{1,{MAX_TOOL_NAME_CHARS}}}$")
 READ_VERBS: Final = frozenset({"list", "get", "search", "validate", "estimate"})
-DESTRUCTIVE_VERBS: Final = frozenset({"cancel", "delete", "revoke"})
+DESTRUCTIVE_VERBS: Final = frozenset({"cancel", "delete", "revoke", "edit"})
 TOOL_VERBS: Final = (
     "list",
     "get",

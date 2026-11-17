@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Final, Protocol
@@ -35,7 +35,7 @@ logger = structlog.get_logger(__name__)
 
 
 class JobAdmission(Protocol):
-    async def admit(self, session: AsyncSession, user_id: UUID, amount: int) -> None: ...
+    async def admit(self, session: AsyncSession, user_id: UUID, amount: int, *, counts_as_job: bool = True) -> None: ...
 
 
 class AdmissionStore(Protocol):
@@ -54,6 +54,31 @@ class SpendCache(Protocol):
 
 type AdmissionStoreFactory = Callable[[AsyncSession], AdmissionStore]
 type AlertSink = Callable[[str, int, int], None]
+type DailyUsageSource = Callable[[AsyncSession, UUID, datetime], Awaitable[DailyUsage]]
+
+
+class DailyUsageSources:
+    def __init__(self) -> None:
+        self._sources: dict[str, DailyUsageSource] = {}
+
+    def register(self, name: str, source: DailyUsageSource) -> None:
+        if name in self._sources:
+            raise ValueError(f"daily usage source {name!r} already exists")
+        self._sources[name] = source
+
+    def names(self) -> tuple[str, ...]:
+        return tuple(self._sources)
+
+    async def total(self, session: AsyncSession, user_id: UUID, since: datetime) -> DailyUsage:
+        jobs = spent = 0
+        for source in self._sources.values():
+            usage = await source(session, user_id, since)
+            jobs += usage.jobs
+            spent += usage.credits
+        return DailyUsage(jobs=jobs, credits=spent)
+
+
+daily_usage_sources = DailyUsageSources()
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,7 +139,9 @@ class CapsAdmission:
         clock: Clock,
         store_factory: AdmissionStoreFactory = SqlAdmissionRepository,
         alert: AlertSink = alert_spend_cap,
+        sources: DailyUsageSources = daily_usage_sources,
     ) -> None:
+        self._sources = sources
         self._settings = settings
         self._limits = limits
         self._spend = spend
@@ -122,7 +149,7 @@ class CapsAdmission:
         self._store_factory = store_factory
         self._alert = alert
 
-    async def admit(self, session: AsyncSession, user_id: UUID, amount: int) -> None:
+    async def admit(self, session: AsyncSession, user_id: UUID, amount: int, *, counts_as_job: bool = True) -> None:
         now = self._clock.now()
         limit = await self._limits.active(user_id)
         if limit is not None:
@@ -135,13 +162,18 @@ class CapsAdmission:
         credits_limit = await self._settings.integer(session, DAILY_CREDITS_SETTING)
         if jobs_limit <= 0 and credits_limit <= 0:
             return
-        usage = await self._store_factory(session).daily_usage(user_id, start)
-        if 0 < jobs_limit <= usage.jobs:
+        usage = await self._usage(session, user_id, start)
+        if counts_as_job and 0 < jobs_limit <= usage.jobs:
             raise DailyJobLimitReachedError(limit=jobs_limit, resets_at=resets_at, now=now)
         if credits_limit > 0 and usage.credits + amount > credits_limit:
             raise DailyCreditLimitReachedError(
                 limit=credits_limit, used=usage.credits, requested=amount, resets_at=resets_at, now=now
             )
+
+    async def _usage(self, session: AsyncSession, user_id: UUID, since: datetime) -> DailyUsage:
+        jobs = await self._store_factory(session).daily_usage(user_id, since)
+        others = await self._sources.total(session, user_id, since)
+        return DailyUsage(jobs=jobs.jobs + others.jobs, credits=jobs.credits + others.credits)
 
     async def paused(self, session: AsyncSession) -> bool:
         cap = await self._settings.integer(session, SPEND_CAP_SETTING)
@@ -164,7 +196,7 @@ class CapsAdmission:
         now = self._clock.now()
         start = utc_day_start(now)
         limit = await self._limits.active(user_id)
-        usage = await self._store_factory(session).daily_usage(user_id, start)
+        usage = await self._usage(session, user_id, start)
         return AdmissionStatus(
             paused=await self.paused(session),
             resets_at=start + ONE_DAY,

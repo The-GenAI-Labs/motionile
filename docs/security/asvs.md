@@ -38,6 +38,8 @@ Statuses: **Met** (the code, configuration or documentation does what the requir
 
 - **V2.3.3** A Studio edit is a batch of typed operations applied completely or not at all in one transaction, with optimistic concurrency on `baseVersion` (`409 studio_version_conflict`) and append-only revisions ([ADR 0092](../adr/0092-studio-timeline-document-operations-and-export-compiler.md)).
 - **V5.1.1, V5.2.1** Studio uploads are video or audio files up to `studio.upload_max_bytes` (60 MiB by default, at most the 64 MiB ClamAV stream limit) and `studio.upload_max_seconds`, read as a counted stream, scanned before any parsing and allowlisted by container and codec ([`studio.md`](../studio.md#8-media)).
+- **V2.3.2** Studio uploads and imports are limited per user per day, transcription by a daily allowance recorded in `usage_records`, and Studio exports and agent turns count toward the per-user daily credit and job caps.
+- **V5.4.3** Studio media is screened for child safety and moderation on `worker-default` before the render worker processes it; a refused upload loses its stored original and every derived object.
 - **V1.2.5** ffmpeg runs with an argument list, never a shell; user text reaches it only inside ASS subtitle files with override characters replaced, and the filter graph, written to a script file, carries no user text.
 
 ### Phase 19 changes

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from motionile.core.clock import Clock
 from motionile.core.storage.base import Storage
+from motionile.modules.credits import UsageEntry
 from motionile.modules.studio.repository import StoreFactory, Transaction
 from motionile.modules.studio.settings import StudioSettings
 
@@ -34,13 +35,25 @@ class StudioCredits(Protocol):
 
 
 class SpendAdmission(Protocol):
-    async def admit(self, session: AsyncSession, user_id: UUID, amount: int) -> None: ...
+    async def admit(self, session: AsyncSession, user_id: UUID, amount: int, *, counts_as_job: bool = True) -> None: ...
 
 
 class SpendSettlement(Protocol):
     async def settle(
         self, session: AsyncSession, reference_type: str, reference_id: UUID, *, charged: int | None, released: bool
     ) -> None: ...
+
+
+class UsageRecorder(Protocol):
+    async def record(self, session: AsyncSession, entry: UsageEntry) -> None: ...
+
+
+class AssetQueue(Protocol):
+    def defer(self, session: AsyncSession, asset_id: UUID) -> None: ...
+
+
+class AssetQuota(Protocol):
+    async def take(self, user_id: UUID, limit: int) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)

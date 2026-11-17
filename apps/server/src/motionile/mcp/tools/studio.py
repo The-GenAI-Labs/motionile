@@ -1,6 +1,6 @@
 from typing import Final
 
-from motionile.engine.studio.ops import AddClipOp, SetClipPropertiesOp
+from motionile.engine.studio import op_texts
 from motionile.mcp.context import ToolContext
 from motionile.mcp.models.studio import (
     EditStudioProjectInput,
@@ -50,13 +50,7 @@ async def export_studio_project(ctx: ToolContext, args: ExportStudioProjectInput
 
 
 def edited_texts(args: EditStudioProjectInput) -> list[str]:
-    texts = [args.summary] if args.summary else []
-    for op in args.ops:
-        if isinstance(op, AddClipOp) and op.clip.text is not None:
-            texts.append(op.clip.text.content)
-        elif isinstance(op, SetClipPropertiesOp) and op.text is not None:
-            texts.append(op.text.content)
-    return texts
+    return [*([args.summary] if args.summary else []), *op_texts(args.ops)]
 
 
 def project_target(args: GetStudioProjectInput | EditStudioProjectInput | ExportStudioProjectInput) -> tuple[str, str]:
@@ -120,8 +114,9 @@ def studio_tools() -> list[AnyTool]:
                 "Applies timeline operations to a Studio project as one revision that is applied completely or not "
                 "at all: clip operations (add, move, trim, split, delete, ripple delete, properties, transitions), "
                 "track operations, captions from the transcript and project settings, as listed in the ops schema. "
-                "The user can undo the revision in Motionile. Send the version from get_studio_project as "
-                "baseVersion; a stale version is refused. Do not use it to make new videos. Free. "
+                "Use it only when the user asks for a change; operations can delete clips and tracks, and the user "
+                "can undo the revision in Motionile. Send the version from get_studio_project as baseVersion; a "
+                "stale version is refused. Do not use it to make new videos. Free. "
                 'Example: {"projectId": "0190b5b2-8c1e-7d6a-9f3e-2b1c4d5e6f70", "baseVersion": 4, '
                 '"ops": [{"op": "set_project", "aspect": "9:16"}], "summary": "Vertical"}.'
             ),
@@ -134,7 +129,7 @@ def studio_tools() -> list[AnyTool]:
             rate_policies=(READ_POLICY, STUDIO_WRITE_POLICY),
             screened_texts=edited_texts,
             read_only=False,
-            destructive=False,
+            destructive=True,
             idempotent=False,
             open_world=False,
         ),

@@ -6,7 +6,7 @@ import re
 import shutil
 import stat
 import subprocess
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
@@ -27,16 +27,40 @@ GENERATE_KEYS = INFRA_SCRIPTS / "generate-keys.sh"
 INSTALL_OPENTOFU = INFRA_SCRIPTS / "install-opentofu.sh"
 PUT_PARAMETERS = INFRA_SCRIPTS / "put-parameters.sh"
 SWEEPER = REPOSITORY_ROOT / "infra" / "aws" / "modules" / "pipeline" / "files" / "ssh_rule_sweeper.py"
+SMOKE_SCRIPT = DEPLOY_DIR / "scripts" / "codebuild-smoke.sh"
 BUILDSPEC_DIR = DEPLOY_DIR / "codebuild"
-BUILDSPECS = tuple(sorted(BUILDSPEC_DIR.glob("*.yml")))
-GATED_BUILDSPECS = (BUILDSPEC_DIR / "release.yml", BUILDSPEC_DIR / "infra-plan.yml", BUILDSPEC_DIR / "infra-apply.yml")
-CODEBUILD_SCRIPTS = (RELEASE_SCRIPT, CI_SCRIPT, INSTALL_BUILD_TOOLS, INFRA_SCRIPT, GENERATE_KEYS, INSTALL_OPENTOFU)
+BUILDSPECS = tuple(sorted([*BUILDSPEC_DIR.glob("*.yml"), *BUILDSPEC_DIR.glob("*.yml.tftpl")]))
+GATED_BUILDSPECS = tuple(
+    BUILDSPEC_DIR / f"{name}.yml.tftpl" for name in ("release", "infra-plan", "infra-apply", "smoke")
+)
+CODEBUILD_SCRIPTS = (
+    RELEASE_SCRIPT,
+    CI_SCRIPT,
+    SMOKE_SCRIPT,
+    INSTALL_BUILD_TOOLS,
+    INFRA_SCRIPT,
+    GENERATE_KEYS,
+    INSTALL_OPENTOFU,
+)
+BASELINE_MARKER = "deploy/codebuild/release.yml.tftpl"
+TEMPLATE_VALUES = {
+    "pipeline_name": "motionile-test-pipeline",
+    "source_branch": "prod",
+    "baseline_marker": BASELINE_MARKER,
+    "variables": '    STATE_BUCKET: "motionile-tofu-state-123456789012"\n    WEB_URL: "https://example.com"',
+}
+INITIATOR_CHECK = 'test "$CODEBUILD_INITIATOR" = "codepipeline/motionile-test-pipeline"'
+COMMIT_CHECK = 'test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"'
+DIGEST = "find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1"
 ANCESTRY_COMMANDS = (
     'if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; '
     "then git fetch --quiet --no-tags --unshallow origin; fi",
-    'git fetch --quiet --no-tags origin "+refs/heads/${SOURCE_BRANCH}:refs/remotes/origin/${SOURCE_BRANCH}" '
-    '|| git rev-parse --verify --quiet "refs/remotes/origin/${SOURCE_BRANCH}"',
-    'git merge-base --is-ancestor HEAD "refs/remotes/origin/${SOURCE_BRANCH}"',
+    'git fetch --quiet --no-tags origin "+refs/heads/prod:refs/remotes/origin/prod" '
+    '|| git rev-parse --verify --quiet "refs/remotes/origin/prod"',
+    'git merge-base --is-ancestor HEAD "refs/remotes/origin/prod" '
+    '|| (echo "refused - HEAD is not on origin/prod" >&2; false)',
+    f'test -f "{BASELINE_MARKER}" || (echo "refused - this commit predates the CodePipeline delivery, '
+    f'{BASELINE_MARKER} is missing" >&2; false)',
 )
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 OTHER_COMMIT = "fedcba9876543210fedcba9876543210fedcba98"
@@ -155,6 +179,9 @@ case "$service $operation" in
   "ec2 authorize-security-group-ingress") [[ -z "${FAIL_AUTHORIZE:-}" ]] || exit 254 ;;
   "ec2 describe-security-group-rules")
     if [[ -f "$STUB_DIR/rules.json" ]]; then cat "$STUB_DIR/rules.json"; else echo '{"SecurityGroupRules": []}'; fi
+    ;;
+  "codebuild batch-get-projects")
+    cat "$STUB_DIR/ci-project.json"
     ;;
   "codebuild list-builds-for-project")
     builds="$STUB_DIR/ci-builds.json"
@@ -427,8 +454,9 @@ def release_env(sandbox: Sandbox, environment: str = "staging") -> dict[str, str
         "ARTIFACT_BUCKET": f"motionile-{environment}-123456789012-release-artifacts",
         "SOURCE_BRANCH": "prod",
         "CI_PROJECT_NAME": CI_PROJECT,
+        "SOURCE_COMMIT": COMMIT,
         "CODEBUILD_RESOLVED_SOURCE_VERSION": COMMIT,
-        "CODEBUILD_BUILD_NUMBER": "42",
+        "CODEBUILD_BUILD_ID": f"motionile-{environment}-release:4b0c5f7e-0000-4000-8000-000000000042",
         "RELEASE_WORK_DIR": str(sandbox.stub_dir / "work"),
         "RELEASE_SSH_ATTEMPTS": "2",
         "RELEASE_SSH_DELAY_SECONDS": "0",
@@ -453,12 +481,27 @@ def trust_record_of(environment: str = "staging") -> str:
     )
 
 
-def record_ci_builds(sandbox: Sandbox, builds: Iterable[tuple[str, str]]) -> None:
+CI_BUILDSPEC = "version: 0.2\nphases:\n  build:\n    commands:\n      - bash deploy/scripts/codebuild-ci.sh\n"
+CI_LOCATION = "https://github.com/The-GenAI-Labs/motionile.git"
+WEBHOOK = "GitHub-Hookshot/7f3a9c1"
+
+
+def record_ci_builds(
+    sandbox: Sandbox, builds: Iterable[tuple[str, str] | tuple[str, str, str, str]], location: str = CI_LOCATION
+) -> None:
     documents = [
-        {"id": f"{CI_PROJECT}:{index}", "resolvedSourceVersion": commit, "buildStatus": status}
-        for index, (commit, status) in enumerate(builds)
+        {
+            "id": f"{CI_PROJECT}:{index}",
+            "resolvedSourceVersion": build[0],
+            "buildStatus": build[1],
+            "initiator": build[2] if len(build) > 2 else WEBHOOK,
+            "source": {"location": location, "buildspec": build[3] if len(build) > 3 else CI_BUILDSPEC},
+        }
+        for index, build in enumerate(builds)
     ]
     (sandbox.stub_dir / "ci-builds.json").write_text(json.dumps(documents), encoding="utf-8")
+    project = {"projects": [{"name": CI_PROJECT, "source": {"location": CI_LOCATION, "buildspec": CI_BUILDSPEC}}]}
+    (sandbox.stub_dir / "ci-project.json").write_text(json.dumps(project), encoding="utf-8")
 
 
 def seed_release_parameters(
@@ -515,10 +558,22 @@ def test_the_release_pipes_the_tag_the_release_and_the_owner_url_to_deploy_sh_on
     assert f"released {COMMIT} to staging as {RELEASE}" in result.stdout
 
 
-def test_the_smoke_test_runs_without_aws_credentials(sandbox: Sandbox) -> None:
-    seed_release_parameters(sandbox)
+def run_smoke(sandbox: Sandbox, extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    stub_installer(sandbox)
+    env = {
+        "WEB_URL": "https://example.com",
+        "SMOKE_TOOLS_DIR": str(sandbox.stub_dir / "smoke-tools"),
+        "AWS_ACCESS_KEY_ID": "stub-access-key",
+        "AWS_SECRET_ACCESS_KEY": "stub-secret-key",
+        "AWS_SESSION_TOKEN": "stub-session-token",
+        "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "/v2/credentials/stub",
+        **(extra_env or {}),
+    }
+    return sandbox.run(sandbox.root / "deploy" / "scripts" / "codebuild-smoke.sh", extra_env=env)
 
-    result = run_release(sandbox)
+
+def test_the_smoke_test_runs_in_its_own_project_without_aws_credentials(sandbox: Sandbox) -> None:
+    result = run_smoke(sandbox)
 
     pnpm_calls = [call for call in sandbox.log if call.startswith("pnpm ")]
     smoke = [call for call in pnpm_calls if " run smoke " in call]
@@ -526,10 +581,27 @@ def test_the_smoke_test_runs_without_aws_credentials(sandbox: Sandbox) -> None:
     assert smoke == ["pnpm --filter @motionile/tests run smoke WEB_BASE_URL=https://example.com CI=true AWS="]
     assert "pnpm install --frozen-lockfile --filter @motionile/tests... WEB_BASE_URL= CI=true AWS=" in pnpm_calls
     assert all(call.endswith(" AWS=") for call in pnpm_calls)
-    assert f"install-build-tools {sandbox.stub_dir}/work/tools node pnpm" in sandbox.log
-    release = RELEASE_SCRIPT.read_text(encoding="utf-8")
-    assert "readonly AWS_CREDENTIAL_VARIABLES=(" + " ".join(CREDENTIAL_VARIABLES) + ")" in release
-    assert 'env "${unset_arguments[@]}" "$@"' in release
+    assert f"install-build-tools {sandbox.stub_dir}/smoke-tools node pnpm" in sandbox.log
+    smoke_script = SMOKE_SCRIPT.read_text(encoding="utf-8")
+    assert "readonly AWS_CREDENTIAL_VARIABLES=(" + " ".join(CREDENTIAL_VARIABLES) + ")" in smoke_script
+    assert 'env "${unset_arguments[@]}" "$@"' in smoke_script
+
+
+def test_the_smoke_test_refuses_a_web_url_that_is_not_https(sandbox: Sandbox) -> None:
+    result = run_smoke(sandbox, {"WEB_URL": "http://example.com"})
+
+    assert result.returncode != 0
+    assert not any(call.startswith("pnpm ") for call in sandbox.log)
+
+
+def test_the_release_no_longer_runs_the_smoke_test_next_to_its_credentials(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox)
+
+    result = run_release(sandbox)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not any(call.startswith(("pnpm ", "node ")) for call in sandbox.log)
+    assert "run smoke" not in RELEASE_SCRIPT.read_text(encoding="utf-8")
 
 
 def test_a_failed_version_check_fails_the_release(sandbox: Sandbox) -> None:
@@ -550,9 +622,16 @@ def test_the_release_opens_port_22_only_for_its_own_ip_and_revokes_it_after_the_
     authorized = ingress_calls(sandbox, "authorize")
     revoked = ingress_calls(sandbox, "revoke")
     assert len(authorized) == 1
-    assert re.search(rf"CidrIp={BUILD_IP}/32,Description=codebuild-[0-9]{{10}}-42\}}", authorized[0])
+    permissions = json.loads(authorized[0].split("--ip-permissions ", 1)[1])
+    assert permissions[0]["IpProtocol"] == "tcp"
+    assert permissions[0]["FromPort"] == permissions[0]["ToPort"] == 22
+    assert permissions[0]["IpRanges"][0]["CidrIp"] == f"{BUILD_IP}/32"
+    assert re.fullmatch(
+        r"codebuild-[0-9]{10}-motionile-staging-release:4b0c5f7e-0000-4000-8000-000000000042",
+        permissions[0]["IpRanges"][0]["Description"],
+    )
     assert len(revoked) == 1
-    assert f"CidrIp={BUILD_IP}/32" in revoked[0]
+    assert f'"CidrIp":"{BUILD_IP}/32"' in revoked[0]
     deploy_index = first_index(sandbox, lambda call: "deploy.sh" in call)
     revoke_index = sandbox.log.index(revoked[0])
     health_index = first_index(sandbox, lambda call: "/health/" in call)
@@ -560,9 +639,7 @@ def test_the_release_opens_port_22_only_for_its_own_ip_and_revokes_it_after_the_
     assert not (sandbox.stub_dir / "work" / "ssh").exists()
 
 
-@pytest.mark.parametrize(
-    "failure", ["FAIL_SSH", "FAIL_RSYNC", "FAIL_DEPLOY", "FAIL_AUTHORIZE", "FAIL_HEALTH", "FAIL_SMOKE"]
-)
+@pytest.mark.parametrize("failure", ["FAIL_SSH", "FAIL_RSYNC", "FAIL_DEPLOY", "FAIL_AUTHORIZE", "FAIL_HEALTH"])
 def test_the_release_always_revokes_port_22_and_deletes_the_key(sandbox: Sandbox, failure: str) -> None:
     seed_release_parameters(sandbox)
 
@@ -570,7 +647,7 @@ def test_the_release_always_revokes_port_22_and_deletes_the_key(sandbox: Sandbox
 
     assert result.returncode != 0
     assert len(ingress_calls(sandbox, "revoke")) == 1
-    assert f"CidrIp={BUILD_IP}/32" in ingress_calls(sandbox, "revoke")[0]
+    assert f'"CidrIp":"{BUILD_IP}/32"' in ingress_calls(sandbox, "revoke")[0]
     assert not (sandbox.stub_dir / "work" / "ssh").exists()
     assert not (sandbox.stub_dir / "work" / "build-ip").exists()
 
@@ -594,11 +671,13 @@ def test_every_release_first_sweeps_codebuild_port_22_rules_left_behind(sandbox:
     seed_release_parameters(sandbox)
     rules = {
         "SecurityGroupRules": [
-            {"IsEgress": False, "FromPort": 22, "CidrIpv4": "192.0.2.5/32", "Description": "codebuild-1700000000-7"},
-            {"IsEgress": False, "FromPort": 22, "CidrIpv4": "192.0.2.6/32", "Description": "codebuild-41"},
-            {"IsEgress": False, "FromPort": 22, "CidrIpv4": "192.0.2.7/32", "Description": "github-run-99"},
-            {"IsEgress": False, "FromPort": 443, "CidrIpv4": "0.0.0.0/0", "Description": "codebuild-not-ssh"},
-            {"IsEgress": True, "FromPort": 22, "CidrIpv4": "0.0.0.0/0", "Description": "codebuild-egress"},
+            ssh_rule("sgr-1", "192.0.2.5/32", "codebuild-1700000000-motionile-staging-release:old"),
+            ssh_rule("sgr-2", "192.0.2.6/32", "codebuild-41"),
+            ssh_rule("sgr-3", "192.0.2.7/32", "github-run-99"),
+            {**ssh_rule("sgr-4", "0.0.0.0/0", "codebuild-not-ssh"), "FromPort": 443, "ToPort": 443},
+            {**ssh_rule("sgr-5", "0.0.0.0/0", "codebuild-udp"), "IpProtocol": "udp"},
+            {**ssh_rule("sgr-6", "0.0.0.0/0", "codebuild-range"), "FromPort": 20},
+            ssh_rule("sgr-7", "0.0.0.0/0", "codebuild-egress", egress=True),
         ]
     }
     (sandbox.stub_dir / "rules.json").write_text(json.dumps(rules), encoding="utf-8")
@@ -607,12 +686,13 @@ def test_every_release_first_sweeps_codebuild_port_22_rules_left_behind(sandbox:
 
     revoked = ingress_calls(sandbox, "revoke")
     assert result.returncode == 0, result.stdout + result.stderr
-    assert [call for call in revoked if "192.0.2." in call] == [
-        call for call in revoked if "CidrIp=192.0.2.5/32" in call or "CidrIp=192.0.2.6/32" in call
-    ]
-    assert len([call for call in revoked if "192.0.2." in call]) == 2
+    swept = [call for call in revoked if "192.0.2." in call]
+    assert len(swept) == 2
+    assert '"CidrIp":"192.0.2.5/32"' in swept[0]
+    assert '"CidrIp":"192.0.2.6/32"' in swept[1]
+    assert all('"IpProtocol":"tcp","FromPort":22,"ToPort":22' in call for call in revoked)
     assert not any("0.0.0.0/0" in call for call in revoked)
-    sweep_index = first_index(sandbox, lambda call: "CidrIp=192.0.2.6/32" in call)
+    sweep_index = first_index(sandbox, lambda call: '"CidrIp":"192.0.2.6/32"' in call)
     assert sweep_index < first_index(sandbox, lambda call: call.startswith("ec2 authorize-security-group-ingress"))
     assert "revoked the stale port 22 rule codebuild-41 for 192.0.2.6/32" in result.stdout
 
@@ -651,13 +731,38 @@ def test_the_release_refuses_a_checkout_other_than_the_resolved_commit(sandbox: 
     assert f"the checkout is {OTHER_COMMIT} but CodeBuild resolved {COMMIT}" in result.stderr
 
 
+def test_the_release_refuses_a_commit_other_than_the_approved_one(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox)
+
+    result = run_release(sandbox, {"SOURCE_COMMIT": OTHER_COMMIT, "STUB_IMAGES_EXIST": ""})
+
+    assert result.returncode != 0
+    assert f"the checkout is {COMMIT} but the pipeline approved {OTHER_COMMIT}" in result.stderr
+    assert not any(call.startswith(("build ", "push ", "ssm put-parameter")) for call in sandbox.log)
+
+
+@pytest.mark.parametrize("missing", ["SOURCE_COMMIT", "CODEBUILD_RESOLVED_SOURCE_VERSION"])
+def test_the_release_needs_the_approved_and_the_resolved_commit(sandbox: Sandbox, missing: str) -> None:
+    seed_release_parameters(sandbox)
+
+    result = run_release(sandbox, {missing: ""})
+
+    assert result.returncode != 0
+    assert f"{missing} is not set" in result.stderr
+
+
 @pytest.mark.parametrize(
     "builds",
-    [[], [(COMMIT, "FAILED"), (COMMIT, "IN_PROGRESS")], [(OTHER_COMMIT, "SUCCEEDED")]],
-    ids=["no-build", "no-success", "other-commit"],
+    [
+        [],
+        [(COMMIT, "FAILED"), (COMMIT, "IN_PROGRESS")],
+        [(OTHER_COMMIT, "SUCCEEDED")],
+        [(COMMIT, "SUCCEEDED", "someone@example.com", "version: 0.2\nphases: {}\n")],
+    ],
+    ids=["no-build", "no-success", "other-commit", "overridden-buildspec"],
 )
 def test_the_release_refuses_a_commit_without_a_succeeded_ci_build(
-    sandbox: Sandbox, builds: list[tuple[str, str]]
+    sandbox: Sandbox, builds: list[tuple[str, str] | tuple[str, str, str, str]]
 ) -> None:
     seed_release_parameters(sandbox)
     record_ci_builds(sandbox, builds)
@@ -672,6 +777,27 @@ def test_the_release_refuses_a_commit_without_a_succeeded_ci_build(
     )
     assert not any(call.startswith(("build ", "push ")) for call in sandbox.log)
     assert ingress_calls(sandbox, "authorize") == []
+
+
+def test_the_release_accepts_a_manual_ci_build_that_ran_the_project_buildspec(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox)
+    record_ci_builds(sandbox, [(COMMIT, "SUCCEEDED", "administrator", CI_BUILDSPEC)])
+
+    result = run_release(sandbox)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f"{CI_PROJECT} succeeded for {COMMIT}" in result.stdout
+    assert f"codebuild batch-get-projects --region ap-south-1 --names {CI_PROJECT} --output json" in sandbox.log
+
+
+def test_the_release_refuses_a_ci_build_of_another_repository(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox)
+    record_ci_builds(sandbox, [(COMMIT, "SUCCEEDED")], location="https://github.com/someone/fork.git")
+
+    result = run_release(sandbox)
+
+    assert result.returncode != 0
+    assert "has no SUCCEEDED build" in result.stderr
 
 
 def test_the_release_builds_missing_images_with_the_host_engine_and_hf_token_only_as_a_buildkit_secret(
@@ -933,8 +1059,22 @@ def test_the_release_checks_the_host_key_strictly() -> None:
     assert "trap on_exit EXIT" in release
 
 
+def render(path: Path) -> str:
+    content = path.read_text(encoding="utf-8")
+    if not path.name.endswith(".tftpl"):
+        return content
+    assert "%{" not in content
+    rendered = re.sub(r"\$\{([a-z_]+)\}", lambda match: TEMPLATE_VALUES[match.group(1)], content)
+    assert "${" not in rendered, path.name
+    return rendered
+
+
+def load_buildspec(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], yaml.safe_load(render(path)))
+
+
 def buildspec_commands(path: Path) -> list[str]:
-    buildspec = yaml.safe_load(path.read_text(encoding="utf-8"))
+    buildspec = load_buildspec(path)
     return [
         command
         for phase in buildspec["phases"].values()
@@ -943,9 +1083,13 @@ def buildspec_commands(path: Path) -> list[str]:
     ]
 
 
+def is_guard(command: str) -> bool:
+    return command in ANCESTRY_COMMANDS or command.startswith(("test ", "export PLAN_SHA256="))
+
+
 @pytest.mark.parametrize("path", BUILDSPECS, ids=lambda path: path.name)
 def test_the_buildspecs_only_call_checked_scripts(path: Path) -> None:
-    buildspec = yaml.safe_load(path.read_text(encoding="utf-8"))
+    buildspec = load_buildspec(path)
 
     assert buildspec["version"] == 0.2
     assert buildspec["env"]["shell"] == "bash"
@@ -955,7 +1099,7 @@ def test_the_buildspecs_only_call_checked_scripts(path: Path) -> None:
     commands = buildspec_commands(path)
     assert commands
     for command in commands:
-        if command in ANCESTRY_COMMANDS:
+        if is_guard(command):
             continue
         match = re.fullmatch(r"bash ((?:deploy|infra)/scripts/[a-z-]+\.sh)( [a-z/]+)?", command)
         assert match is not None, command
@@ -965,26 +1109,169 @@ def test_the_buildspecs_only_call_checked_scripts(path: Path) -> None:
 
 
 @pytest.mark.parametrize("path", GATED_BUILDSPECS, ids=lambda path: path.name)
-def test_the_gated_buildspecs_check_the_commit_is_on_the_source_branch_before_running_it(path: Path) -> None:
+def test_the_gated_buildspecs_refuse_other_initiators_and_commits_before_running_anything(path: Path) -> None:
     commands = buildspec_commands(path)
+    first_script = next(index for index, command in enumerate(commands) if command.startswith("bash "))
+    guards = commands[:first_script]
 
-    assert tuple(commands[: len(ANCESTRY_COMMANDS)]) == ANCESTRY_COMMANDS
-    assert not any(command in ANCESTRY_COMMANDS for command in commands[len(ANCESTRY_COMMANDS) :])
+    assert guards[0].startswith(INITIATOR_CHECK + " || ")
+    assert guards[1].startswith(COMMIT_CHECK + " || ")
+    if path.name != "smoke.yml.tftpl":
+        assert tuple(guard for guard in guards if guard in ANCESTRY_COMMANDS) == ANCESTRY_COMMANDS
+    assert all(is_guard(command) for command in guards)
+    assert not any(command.startswith(("test ", "git ", "if ")) for command in commands[first_script:])
+
+
+@pytest.mark.parametrize("path", GATED_BUILDSPECS, ids=lambda path: path.name)
+def test_the_gated_buildspecs_carry_their_routing_values_instead_of_project_variables(path: Path) -> None:
+    content = path.read_text(encoding="utf-8")
+    placeholders = set(re.findall(r"\$\{([a-z_]+)\}", content))
+
+    assert "${variables}" in content
+    assert placeholders <= set(TEMPLATE_VALUES)
+    assert "SOURCE_BRANCH" not in content
+    assert load_buildspec(path)["env"]["variables"]["WEB_URL"] == "https://example.com"
+
+
+def run_guards(commands: list[str], workdir: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603
+        ["bash", "-c", "set -e\n" + "\n".join(commands)],  # noqa: S607
+        cwd=workdir,
+        env={"PATH": "/usr/bin:/bin", **env},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def make_plan_output(directory: Path) -> None:
+    (directory / "build").mkdir(parents=True)
+    (directory / "plan.tfplan").write_bytes(b"saved plan")
+    (directory / "plan.env").write_text("STACK=production\nACTION=apply\n", encoding="utf-8")
+    (directory / "build" / "sweeper.zip").write_bytes(b"lambda package")
+
+
+def published_digest(tmp_path: Path) -> str:
+    export = next(
+        command
+        for command in buildspec_commands(BUILDSPEC_DIR / "infra-plan.yml.tftpl")
+        if command.startswith("export ")
+    )
+    make_plan_output(tmp_path / "plan-output")
+    result = run_guards([export, 'printf "%s" "$PLAN_SHA256" > digest'], tmp_path, {})
+    assert result.returncode == 0, result.stderr
+    assert "PLAN_SHA256=" in result.stdout
+    return (tmp_path / "digest").read_text(encoding="utf-8")
+
+
+def apply_digest_guards() -> list[str]:
+    return [
+        command for command in buildspec_commands(BUILDSPEC_DIR / "infra-apply.yml.tftpl") if "PLAN_SHA256" in command
+    ]
+
+
+def test_the_apply_accepts_exactly_the_plan_artifact_the_plan_stage_published(tmp_path: Path) -> None:
+    digest_value = published_digest(tmp_path)
+    artifact = tmp_path / "artifact"
+    shutil.copytree(tmp_path / "plan-output", artifact)
+
+    result = run_guards(
+        apply_digest_guards(), tmp_path, {"PLAN_SHA256": digest_value, "CODEBUILD_SRC_DIR_PlanOutput": str(artifact)}
+    )
+
+    assert re.fullmatch(r"[0-9a-f]{64}", digest_value)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("tamper", ["plan", "env", "build", "extra", "digest", "missing"])
+def test_the_apply_refuses_a_plan_artifact_that_differs_from_the_approved_digest(tmp_path: Path, tamper: str) -> None:
+    digest_value = published_digest(tmp_path)
+    artifact = tmp_path / "artifact"
+    shutil.copytree(tmp_path / "plan-output", artifact)
+    if tamper == "plan":
+        (artifact / "plan.tfplan").write_bytes(b"another plan")
+    elif tamper == "env":
+        (artifact / "plan.env").write_text("STACK=production\nACTION=keys\n", encoding="utf-8")
+    elif tamper == "build":
+        (artifact / "build" / "sweeper.zip").write_bytes(b"another package")
+    elif tamper == "extra":
+        (artifact / "build" / "other.zip").write_bytes(b"extra")
+    elif tamper == "digest":
+        digest_value = "0" * 64
+    else:
+        digest_value = ""
+
+    result = run_guards(
+        apply_digest_guards(), tmp_path, {"PLAN_SHA256": digest_value, "CODEBUILD_SRC_DIR_PlanOutput": str(artifact)}
+    )
+
+    assert result.returncode != 0
+    assert "refused - " in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("env", "message"),
+    [
+        ({"CODEBUILD_INITIATOR": "someone@example.com"}, "only the motionile-test-pipeline pipeline starts this build"),
+        (
+            {"CODEBUILD_INITIATOR": "codepipeline/another"},
+            "only the motionile-test-pipeline pipeline starts this build",
+        ),
+    ],
+)
+def test_the_gated_buildspecs_refuse_a_build_the_pipeline_did_not_start(
+    tmp_path: Path, env: dict[str, str], message: str
+) -> None:
+    for path in GATED_BUILDSPECS:
+        result = run_guards(buildspec_commands(path)[:1], tmp_path, env)
+
+        assert result.returncode != 0, path.name
+        assert message in result.stderr, path.name
+
+
+def test_the_gated_buildspecs_accept_their_own_pipeline(tmp_path: Path) -> None:
+    for path in GATED_BUILDSPECS:
+        result = run_guards(
+            buildspec_commands(path)[:1], tmp_path, {"CODEBUILD_INITIATOR": "codepipeline/motionile-test-pipeline"}
+        )
+
+        assert result.returncode == 0, (path.name, result.stderr)
+
+
+def test_the_gated_buildspecs_refuse_a_commit_that_predates_the_delivery(tmp_path: Path) -> None:
+    baseline = next(command for command in ANCESTRY_COMMANDS if command.startswith("test -f"))
+
+    refused = run_guards([baseline], tmp_path, {})
+    (tmp_path / "deploy" / "codebuild").mkdir(parents=True)
+    (tmp_path / BASELINE_MARKER).write_text("marker", encoding="utf-8")
+    accepted = run_guards([baseline], tmp_path, {})
+
+    assert refused.returncode != 0
+    assert "predates the CodePipeline delivery" in refused.stderr
+    assert accepted.returncode == 0
+    assert (REPOSITORY_ROOT / BASELINE_MARKER).is_file()
 
 
 def test_the_release_buildspec_cleans_up_in_a_finally_block() -> None:
-    buildspec = yaml.safe_load((BUILDSPEC_DIR / "release.yml").read_text(encoding="utf-8"))
+    buildspec = load_buildspec(BUILDSPEC_DIR / "release.yml.tftpl")
 
     assert buildspec["phases"]["build"]["finally"] == ["bash deploy/scripts/codebuild-release.sh cleanup"]
 
 
-def test_the_plan_buildspec_hands_only_the_plan_output_to_the_apply_stage() -> None:
-    plan = yaml.safe_load((BUILDSPEC_DIR / "infra-plan.yml").read_text(encoding="utf-8"))
-    apply = yaml.safe_load((BUILDSPEC_DIR / "infra-apply.yml").read_text(encoding="utf-8"))
+def test_the_plan_buildspec_hands_only_the_plan_output_and_its_digest_to_the_apply_stage() -> None:
+    plan = load_buildspec(BUILDSPEC_DIR / "infra-plan.yml.tftpl")
+    apply = load_buildspec(BUILDSPEC_DIR / "infra-apply.yml.tftpl")
+    plan_commands = buildspec_commands(BUILDSPEC_DIR / "infra-plan.yml.tftpl")
+    apply_commands = buildspec_commands(BUILDSPEC_DIR / "infra-apply.yml.tftpl")
 
     assert plan["artifacts"] == {"base-directory": "plan-output", "files": ["**/*"]}
-    assert buildspec_commands(BUILDSPEC_DIR / "infra-plan.yml")[-1] == "bash infra/scripts/codebuild-infra.sh plan"
-    assert buildspec_commands(BUILDSPEC_DIR / "infra-apply.yml")[-1] == "bash infra/scripts/codebuild-infra.sh apply"
+    assert plan["env"]["exported-variables"] == ["PLAN_SHA256"]
+    assert plan_commands[-2] == "bash infra/scripts/codebuild-infra.sh plan"
+    assert DIGEST in plan_commands[-1]
+    assert apply_commands[-1] == "bash infra/scripts/codebuild-infra.sh apply"
+    digest_check = next(index for index, command in enumerate(apply_commands) if DIGEST in command)
+    first_script = next(index for index, command in enumerate(apply_commands) if command.startswith("bash "))
+    assert digest_check < first_script
     assert "artifacts" not in apply
 
 
@@ -1184,8 +1471,6 @@ def run_infra(sandbox: Sandbox, mode: str, stack: str, action: str, **extra: str
             "ACTION": action,
             "STATE_BUCKET": STATE_BUCKET,
             "SOURCE_COMMIT": COMMIT,
-            "PIPELINE_NAME": "motionile-infra",
-            "PIPELINE_EXECUTION_ID": "execution-1",
             "PLAN_OUTPUT_DIRECTORY": str(sandbox.stub_dir / "plan-output"),
             "PLAN_DIRECTORY": str(sandbox.stub_dir / "plan-output"),
             "STATE_UPLOAD_DELAY_SECONDS": "0",
@@ -1237,16 +1522,15 @@ def test_the_plan_stage_saves_the_plan_its_lambda_packages_and_what_it_was_made_
     assert not any(call.startswith("ssm ") for call in sandbox.log)
 
 
-def test_a_plan_only_execution_stops_after_the_plan_stage(sandbox: Sandbox) -> None:
+def test_a_plan_only_execution_only_plans_and_never_touches_the_pipeline(sandbox: Sandbox) -> None:
     write_tfvars(sandbox)
 
     result = run_infra(sandbox, "plan", "production", "plan")
 
     assert result.returncode == 0, result.stderr
-    assert (
-        "codepipeline stop-pipeline-execution --pipeline-name motionile-infra --pipeline-execution-id execution-1 "
-        "--reason ACTION=plan ends after the Plan stage; nothing is applied --output text"
-    ) in sandbox.log
+    assert "the Approve stage condition ends the execution after this stage" in result.stdout
+    assert not any(call.startswith("codepipeline") for call in sandbox.log)
+    assert "codepipeline" not in INFRA_SCRIPT.read_text(encoding="utf-8").replace("CodePipeline", "")
     assert not any(" apply " in call for call in tofu_calls(sandbox))
 
 
@@ -1574,8 +1858,27 @@ class FakeSns:
         self.published.append(arguments)
 
 
+class FakeCodeBuild:
+    def __init__(self, statuses: dict[str, str]) -> None:
+        self.statuses = statuses
+        self.requested: list[list[str]] = []
+
+    def batch_get_builds(self, ids: list[str]) -> dict[str, Any]:
+        self.requested.append(ids)
+        return {
+            "builds": [
+                {"id": build_id, "buildStatus": self.statuses[build_id]}
+                for build_id in ids
+                if build_id in self.statuses
+            ]
+        }
+
+
 NOW = 1_800_000_000
 MAX_AGE = 10_800
+RELEASE_PROJECT = "motionile-staging-release"
+RUNNING = f"{RELEASE_PROJECT}:11111111-1111-4111-8111-111111111111"
+FINISHED = f"{RELEASE_PROJECT}:22222222-2222-4222-8222-222222222222"
 
 
 def ssh_rule(rule_id: str, cidr: str, description: str, *, egress: bool = False) -> dict[str, Any]:
@@ -1590,55 +1893,96 @@ def ssh_rule(rule_id: str, cidr: str, description: str, *, egress: bool = False)
     }
 
 
-def test_the_sweeper_revokes_only_codebuild_rules_older_than_the_release_timeout() -> None:
+def run_sweeper(
+    rules: list[dict[str, Any]], statuses: dict[str, str]
+) -> tuple[list[str], FakeEc2, FakeSns, FakeCodeBuild]:
     sweeper = load_sweeper()
     sweep = cast(Callable[..., list[str]], sweeper.sweep)
-    target = sweeper.SweepTarget("sg-0123456789abcdef0", "arn:aws:sns:ap-south-1:123456789012:alerts", MAX_AGE)
-    rules = [
-        ssh_rule("sgr-old", "192.0.2.1/32", f"codebuild-{NOW - MAX_AGE - 1}-7"),
-        ssh_rule("sgr-fresh", "192.0.2.2/32", f"codebuild-{NOW - 60}-8"),
-        ssh_rule("sgr-legacy", "192.0.2.3/32", "codebuild-41"),
-        ssh_rule("sgr-github", "192.0.2.4/32", f"github-run-{NOW - MAX_AGE - 1}"),
-        ssh_rule("sgr-egress", "0.0.0.0/0", "codebuild-1-1", egress=True),
-    ]
+    target = sweeper.SweepTarget(
+        "sg-0123456789abcdef0", "arn:aws:sns:ap-south-1:123456789012:alerts", MAX_AGE, RELEASE_PROJECT
+    )
     ec2 = FakeEc2(rules)
     sns = FakeSns()
+    codebuild = FakeCodeBuild(statuses)
+    revoked = sweep({"ec2": ec2, "sns": sns, "codebuild": codebuild}, target, NOW)
+    return revoked, ec2, sns, codebuild
 
-    revoked = sweep(ec2, sns, target, NOW)
 
-    assert ec2.paginator.filters == [[{"Name": "group-id", "Values": ["sg-0123456789abcdef0"]}]]
-    assert [call["IpPermissions"][0]["IpRanges"] for call in ec2.revoked] == [
-        [{"CidrIp": "192.0.2.1/32"}],
-        [{"CidrIp": "192.0.2.3/32"}],
+def revoked_cidrs(ec2: FakeEc2) -> list[str]:
+    return [call["IpPermissions"][0]["IpRanges"][0]["CidrIp"] for call in ec2.revoked]
+
+
+def test_the_sweeper_keeps_the_rule_of_a_running_release_and_revokes_finished_ones() -> None:
+    rules = [
+        ssh_rule("sgr-running", "192.0.2.1/32", f"codebuild-{NOW - 60}-{RUNNING}"),
+        ssh_rule("sgr-finished", "192.0.2.2/32", f"codebuild-{NOW - 60}-{FINISHED}"),
+        ssh_rule("sgr-unknown", "192.0.2.3/32", f"codebuild-{NOW - 60}-{RELEASE_PROJECT}:gone"),
+        ssh_rule("sgr-foreign", "192.0.2.4/32", f"codebuild-{NOW - 60}-motionile-ci:33333333"),
     ]
-    assert all(call["GroupId"] == "sg-0123456789abcdef0" for call in ec2.revoked)
-    assert all(call["IpPermissions"][0]["FromPort"] == 22 for call in ec2.revoked)
-    assert [entry.split()[0] for entry in revoked] == ["sgr-old", "sgr-legacy"]
+
+    revoked, ec2, sns, codebuild = run_sweeper(rules, {RUNNING: "IN_PROGRESS", FINISHED: "SUCCEEDED"})
+
+    assert codebuild.requested == [sorted([RUNNING, FINISHED, f"{RELEASE_PROJECT}:gone"])]
+    assert revoked_cidrs(ec2) == ["192.0.2.2/32", "192.0.2.3/32", "192.0.2.4/32"]
+    assert [entry.split()[0] for entry in revoked] == ["sgr-finished", "sgr-unknown", "sgr-foreign"]
     assert len(sns.published) == 1
-    assert sns.published[0]["TopicArn"] == "arn:aws:sns:ap-south-1:123456789012:alerts"
     assert json.loads(sns.published[0]["Message"])["revoked"] == revoked
+    assert all(call["GroupId"] == "sg-0123456789abcdef0" for call in ec2.revoked)
 
 
-def test_the_sweeper_reports_nothing_when_no_rule_is_stale() -> None:
-    sweeper = load_sweeper()
-    sweep = cast(Callable[..., list[str]], sweeper.sweep)
-    target = sweeper.SweepTarget("sg-0123456789abcdef0", "arn:aws:sns:ap-south-1:123456789012:alerts", MAX_AGE)
-    ec2 = FakeEc2([ssh_rule("sgr-fresh", "192.0.2.2/32", f"codebuild-{NOW - 60}-8")])
-    sns = FakeSns()
+def test_the_sweeper_revokes_a_running_release_rule_past_the_age_limit_or_with_a_bad_time() -> None:
+    rules = [
+        ssh_rule("sgr-old", "192.0.2.1/32", f"codebuild-{NOW - MAX_AGE - 1}-{RUNNING}"),
+        ssh_rule("sgr-future", "192.0.2.2/32", f"codebuild-{NOW + 1}-{RUNNING}"),
+        ssh_rule("sgr-legacy", "192.0.2.3/32", "codebuild-41"),
+        ssh_rule("sgr-garbage", "192.0.2.4/32", f"codebuild-soon-{RUNNING}"),
+        ssh_rule("sgr-fresh", "192.0.2.5/32", f"codebuild-{NOW}-{RUNNING}"),
+    ]
 
-    revoked = sweep(ec2, sns, target, NOW)
+    revoked, ec2, _, _ = run_sweeper(rules, {RUNNING: "IN_PROGRESS"})
+
+    assert revoked_cidrs(ec2) == ["192.0.2.1/32", "192.0.2.2/32", "192.0.2.3/32", "192.0.2.4/32"]
+    assert "sgr-fresh" not in " ".join(revoked)
+
+
+def test_the_sweeper_touches_only_tcp_port_22_ingress_rules_named_codebuild() -> None:
+    rules = [
+        ssh_rule("sgr-github", "192.0.2.1/32", f"github-run-{NOW - MAX_AGE - 1}"),
+        {**ssh_rule("sgr-https", "0.0.0.0/0", "codebuild-1-x"), "FromPort": 443, "ToPort": 443},
+        {**ssh_rule("sgr-udp", "0.0.0.0/0", "codebuild-1-x"), "IpProtocol": "udp"},
+        {**ssh_rule("sgr-all", "0.0.0.0/0", "codebuild-1-x"), "IpProtocol": "-1", "FromPort": -1, "ToPort": -1},
+        {**ssh_rule("sgr-range", "0.0.0.0/0", "codebuild-1-x"), "FromPort": 20, "ToPort": 25},
+        ssh_rule("sgr-egress", "0.0.0.0/0", "codebuild-1-x", egress=True),
+        {**ssh_rule("sgr-ipv6", "", "codebuild-1-x"), "CidrIpv4": None},
+    ]
+
+    revoked, ec2, sns, codebuild = run_sweeper(rules, {})
 
     assert revoked == []
     assert ec2.revoked == []
     assert sns.published == []
+    assert codebuild.requested == []
+    assert ec2.paginator.filters == [[{"Name": "group-id", "Values": ["sg-0123456789abcdef0"]}]]
+
+
+def test_the_sweeper_revokes_only_tcp_port_22_for_the_rule_cidr() -> None:
+    _, ec2, _, _ = run_sweeper([ssh_rule("sgr-old", "192.0.2.1/32", "codebuild-1-x")], {})
+
+    assert ec2.revoked == [
+        {
+            "GroupId": "sg-0123456789abcdef0",
+            "IpPermissions": [
+                {"IpProtocol": "tcp", "FromPort": 22, "ToPort": 22, "IpRanges": [{"CidrIp": "192.0.2.1/32"}]}
+            ],
+        }
+    ]
 
 
 def test_the_sweeper_and_the_release_agree_on_the_rule_description() -> None:
-    stale_rules = cast(
-        Callable[[Iterable[Mapping[str, Any]], int, int], list[Mapping[str, Any]]], load_sweeper().stale_rules
-    )
     release = RELEASE_SCRIPT.read_text(encoding="utf-8")
 
-    assert "Description=codebuild-$(date -u +%s)-${CODEBUILD_BUILD_NUMBER:-manual}" in release
-    assert stale_rules([ssh_rule("sgr-new", "192.0.2.9/32", f"codebuild-{NOW}-manual")], NOW + MAX_AGE + 1, MAX_AGE)
-    assert not stale_rules([ssh_rule("sgr-new", "192.0.2.9/32", f"codebuild-{NOW}-manual")], NOW + MAX_AGE, MAX_AGE)
+    assert '"codebuild-$(date -u +%s)-${CODEBUILD_BUILD_ID:-manual}"' in release
+    revoked, _, _, _ = run_sweeper(
+        [ssh_rule("sgr-new", "192.0.2.9/32", f"codebuild-{NOW}-{RUNNING}")], {RUNNING: "IN_PROGRESS"}
+    )
+    assert revoked == []

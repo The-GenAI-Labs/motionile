@@ -11,8 +11,8 @@ misconfigurations:
   - id: AWS-0132
     paths:
       - "**/aws/bootstrap/main.tf"
-      - "**/aws/bootstrap/codebuild.tf"
-      - "**/aws/bootstrap/detection.tf"
+      - "**/aws/modules/delivery/main.tf"
+      - "**/aws/modules/delivery/detection.tf"
       - "**/aws/modules/storage/main.tf"
       - "**/aws/modules/pipeline/main.tf"
     statement: >-

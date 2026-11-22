@@ -144,14 +144,9 @@ variable "image" {
   default     = "aws/codebuild/standard:7.0"
 }
 
-variable "release_buildspec" {
-  description = "Buildspec of the release project, the content of deploy/codebuild/release.yml read by OpenTofu, so the commit being released cannot replace the ancestry check that runs before its own scripts."
+variable "buildspec_directory" {
+  description = "Path of deploy/codebuild; OpenTofu renders release.yml.tftpl and smoke.yml.tftpl into the projects, so the commit being released cannot change them or their routing values."
   type        = string
-
-  validation {
-    condition     = strcontains(var.release_buildspec, "merge-base --is-ancestor HEAD")
-    error_message = "The release buildspec must check that the commit is on the source branch before running anything from it."
-  }
 }
 
 variable "ci_project_name" {

@@ -4,10 +4,9 @@ set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repository_root="$(cd "$script_dir/../.." && pwd)"
 readonly IMAGES=(motionile-api motionile-worker)
-readonly REQUIRED_VARIABLES=(TARGET_ENVIRONMENT AWS_REGION ECR_REGISTRY SECURITY_GROUP_ID INSTANCE_ID DEPLOY_HOST API_URL MCP_URL WEB_URL ARTIFACT_BUCKET SOURCE_BRANCH CI_PROJECT_NAME)
+readonly REQUIRED_VARIABLES=(TARGET_ENVIRONMENT AWS_REGION ECR_REGISTRY SECURITY_GROUP_ID INSTANCE_ID DEPLOY_HOST API_URL MCP_URL WEB_URL ARTIFACT_BUCKET SOURCE_BRANCH CI_PROJECT_NAME SOURCE_COMMIT CODEBUILD_RESOLVED_SOURCE_VERSION)
 readonly PROMPT_GUARD_PARITY_CHECK='import sys; from pathlib import Path; from motionile.core.config import injection_model_problems; problems = injection_model_problems(Path("/opt/models/prompt-guard-2")); print(*problems, sep=chr(10)); sys.exit(1 if problems else 0)'
 readonly TRIVY_SCAN_ARGUMENTS=(--scanners vuln --severity "HIGH,CRITICAL" --ignore-unfixed --exit-code 1)
-readonly AWS_CREDENTIAL_VARIABLES=(AWS_CONTAINER_CREDENTIALS_RELATIVE_URI AWS_CONTAINER_CREDENTIALS_FULL_URI AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN)
 release_work_dir="${RELEASE_WORK_DIR:-/tmp/motionile-release}"
 ssh_attempts="${RELEASE_SSH_ATTEMPTS:-12}"
 ssh_delay_seconds="${RELEASE_SSH_DELAY_SECONDS:-5}"
@@ -23,9 +22,12 @@ Builds and deploys one commit to TARGET_ENVIRONMENT from the motionile-<env>-rel
 CodeBuild project, which only the motionile-<env>-release pipeline starts after a manual
 approval (ADR 0093), as deploy-staging.yml and _deploy.yml do on GitHub Actions:
 
-  1. Revokes every port 22 rule whose description starts with codebuild- left by an earlier
-     release, then refuses a commit that is not on origin/SOURCE_BRANCH or has no SUCCEEDED
-     build of CI_PROJECT_NAME. IMAGE_TAG is the commit SHA, RELEASE_VERSION sha-<12 characters>.
+  1. Revokes every tcp port 22 rule whose description starts with codebuild- left by an
+     earlier release, then refuses a checkout other than the approved SOURCE_COMMIT and the
+     CODEBUILD_RESOLVED_SOURCE_VERSION, a commit that is not on origin/SOURCE_BRANCH, and a
+     commit without a SUCCEEDED build of CI_PROJECT_NAME that GitHub started or that ran the
+     project's own buildspec. IMAGE_TAG is the commit SHA, RELEASE_VERSION sha-<12 characters>,
+     and the only trust record this run may write is the one of IMAGE_TAG.
   2. When neither image tag exists, builds motionile-api (PROMPTGUARD_SOURCE=export, HF_TOKEN
      from SSM as a BuildKit secret) and motionile-worker with the host Docker engine, checks
      the Prompt Guard parity gate, scans both saved images with Trivy, pushes them and writes
@@ -35,9 +37,9 @@ approval (ADR 0093), as deploy-staging.yml and _deploy.yml do on GitHub Actions:
   4. Pins the host key from DEPLOY_SSH_KNOWN_HOSTS, storing it first from the instance console
      output when it is missing, opens port 22 for this build only, uploads deploy/ and pipes the
      tag, the release and DATABASE_MIGRATION_URL to deploy.sh on the instance.
-  5. Rolls out the ECS render service when RENDER_ECS_SERVICE is set, checks health and the
-     reported version over HTTPS and runs the Playwright smoke test against WEB_URL without
-     AWS credentials.
+  5. Rolls out the ECS render service when RENDER_ECS_SERVICE is set and checks health and the
+     reported version over HTTPS. The Playwright smoke test runs afterwards in its own
+     pipeline stage, motionile-<env>-smoke, whose role can only write logs.
 
 Port 22 is revoked and the SSH key deleted on every exit. "cleanup" does only that, for the
 buildspec finally block. Secrets are never printed.
@@ -84,9 +86,10 @@ validate_inputs() {
   [[ "$SOURCE_BRANCH" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || fail "SOURCE_BRANCH must be a branch name"
   image_tag=$(git -C "$repository_root" rev-parse HEAD)
   [[ "$image_tag" =~ ^[0-9a-f]{40}$ ]] || fail "the checkout must be a full commit"
-  if [[ -n "${CODEBUILD_RESOLVED_SOURCE_VERSION:-}" && "$CODEBUILD_RESOLVED_SOURCE_VERSION" != "$image_tag" ]]; then
-    fail "the checkout is $image_tag but CodeBuild resolved $CODEBUILD_RESOLVED_SOURCE_VERSION"
-  fi
+  [[ "$CODEBUILD_RESOLVED_SOURCE_VERSION" == "$image_tag" ]] \
+    || fail "the checkout is $image_tag but CodeBuild resolved $CODEBUILD_RESOLVED_SOURCE_VERSION"
+  [[ "$SOURCE_COMMIT" == "$image_tag" ]] \
+    || fail "the checkout is $image_tag but the pipeline approved $SOURCE_COMMIT"
   release_version="sha-${image_tag:0:12}"
 }
 
@@ -108,6 +111,11 @@ require_commit_on_release_branch() {
 }
 
 require_ci_success() {
+  local project
+  project=$(aws codebuild batch-get-projects --region "$AWS_REGION" --names "$CI_PROJECT_NAME" --output json) \
+    || fail "could not read the $CI_PROJECT_NAME project"
+  jq -e '.projects[0].source | (.buildspec // "") != "" and (.location // "") != ""' <<<"$project" >/dev/null \
+    || fail "$CI_PROJECT_NAME has no buildspec or source location"
   local ids
   mapfile -t ids < <(aws codebuild list-builds-for-project \
     --region "$AWS_REGION" \
@@ -121,13 +129,15 @@ require_ci_success() {
       --region "$AWS_REGION" \
       --ids "${ids[@]:start:100}" \
       --output json \
-      | jq --arg commit "$image_tag" '[.builds[] | select(.resolvedSourceVersion == $commit and .buildStatus == "SUCCEEDED")] | length')
+      | jq --arg commit "$image_tag" --argjson project "$project" '$project.projects[0].source as $expected | [.builds[]
+        | select(.resolvedSourceVersion == $commit and .buildStatus == "SUCCEEDED" and .source.location == $expected.location)
+        | select(((.initiator // "") | startswith("GitHub-Hookshot/")) or .source.buildspec == $expected.buildspec)] | length')
     if ((succeeded > 0)); then
       log "$CI_PROJECT_NAME succeeded for $image_tag"
       return 0
     fi
   done
-  fail "$CI_PROJECT_NAME has no SUCCEEDED build of $image_tag among its last $ci_build_window builds; run CI for it first"
+  fail "$CI_PROJECT_NAME has no SUCCEEDED build of $image_tag among its last $ci_build_window builds that GitHub started or that ran its own buildspec; run CI for it first"
 }
 
 read_secure_parameter() {
@@ -311,8 +321,13 @@ revoke_ssh_rule() {
   aws ec2 revoke-security-group-ingress \
     --region "$AWS_REGION" \
     --group-id "$SECURITY_GROUP_ID" \
-    --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=$1}]" \
+    --ip-permissions "$(ssh_rule_permissions "$1" "")" \
     >/dev/null
+}
+
+ssh_rule_permissions() {
+  jq -cn --arg cidr "$1" --arg description "$2" \
+    '[{IpProtocol: "tcp", FromPort: 22, ToPort: 22, IpRanges: [{CidrIp: $cidr} + (if $description == "" then {} else {Description: $description} end)]}]'
 }
 
 sweep_stale_ssh_rules() {
@@ -326,7 +341,7 @@ sweep_stale_ssh_rules() {
     revoke_ssh_rule "$cidr" || fail "could not revoke the stale port 22 rule $description for $cidr"
     log "revoked the stale port 22 rule $description for $cidr"
   done < <(jq -r '.SecurityGroupRules[]
-    | select((.IsEgress | not) and .FromPort == 22 and ((.Description // "") | startswith("codebuild-")) and .CidrIpv4 != null)
+    | select((.IsEgress | not) and .IpProtocol == "tcp" and .FromPort == 22 and .ToPort == 22 and ((.Description // "") | startswith("codebuild-")) and .CidrIpv4 != null)
     | [.CidrIpv4, .Description] | @tsv' <<<"$rules")
 }
 
@@ -338,7 +353,7 @@ allow_ssh_from_this_build() {
   aws ec2 authorize-security-group-ingress \
     --region "$AWS_REGION" \
     --group-id "$SECURITY_GROUP_ID" \
-    --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=${build_ip}/32,Description=codebuild-$(date -u +%s)-${CODEBUILD_BUILD_NUMBER:-manual}}]" \
+    --ip-permissions "$(ssh_rule_permissions "${build_ip}/32" "codebuild-$(date -u +%s)-${CODEBUILD_BUILD_ID:-manual}")" \
     >/dev/null
   log "allowed port 22 for $build_ip"
 }
@@ -484,29 +499,6 @@ check_health() {
   done
 }
 
-without_aws_credentials() {
-  local unset_arguments=()
-  local name
-  for name in "${AWS_CREDENTIAL_VARIABLES[@]}"; do
-    unset_arguments+=(-u "$name")
-  done
-  env "${unset_arguments[@]}" "$@"
-}
-
-run_smoke_test() {
-  local directory="$release_work_dir/tools"
-  without_aws_credentials "$script_dir/install-build-tools.sh" "$directory" node pnpm
-  export PATH="$directory/bin:$PATH"
-  log "using Node.js $(without_aws_credentials node --version) and pnpm $(without_aws_credentials pnpm --version)"
-  (
-    cd "$repository_root"
-    export HUSKY=0 CI=true
-    without_aws_credentials pnpm install --frozen-lockfile --filter "@motionile/tests..."
-    without_aws_credentials pnpm --filter @motionile/tests exec playwright install --with-deps chromium
-    without_aws_credentials WEB_BASE_URL="$WEB_URL" pnpm --filter @motionile/tests run smoke
-  )
-}
-
 main() {
   case "${1:-}" in
     "") ;;
@@ -546,7 +538,6 @@ main() {
   remove_credentials
   roll_out_render_service
   check_health
-  run_smoke_test
   log "released $image_tag to $TARGET_ENVIRONMENT as $release_version"
 }
 

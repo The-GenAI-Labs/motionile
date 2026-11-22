@@ -203,6 +203,7 @@ output "release_pipeline" {
     trust_record_path     = module.pipeline[0].trust_record_path
     log_group_name        = module.pipeline[0].log_group_name
     sweeper_function_name = module.pipeline[0].sweeper_function_name
+    smoke_project_name    = module.pipeline[0].smoke_project_name
     build_variables       = module.pipeline[0].build_variables
   } : null
 }

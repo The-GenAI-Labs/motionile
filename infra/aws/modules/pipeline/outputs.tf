@@ -8,6 +8,11 @@ output "project_name" {
   value       = aws_codebuild_project.release.name
 }
 
+output "smoke_project_name" {
+  description = "CodeBuild project of the Smoke stage, whose role can only write logs and read the source."
+  value       = aws_codebuild_project.smoke.name
+}
+
 output "pipeline_role_arn" {
   description = "Service role of the release pipeline."
   value       = aws_iam_role.pipeline.arn

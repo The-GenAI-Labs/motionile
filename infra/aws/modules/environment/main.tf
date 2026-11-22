@@ -335,7 +335,7 @@ module "pipeline" {
   pipeline_artifact_bucket_name  = "${local.bucket_prefix}-pipeline-artifacts"
   log_retention_days             = var.log_retention_days
   deployment_variables           = local.release_variables
-  release_buildspec              = file("${var.codebuild_buildspec_directory}/release.yml")
+  buildspec_directory            = var.codebuild_buildspec_directory
   ci_project_name                = "${var.project}-ci"
   alert_topic_arn                = module.observability.alert_topic_arn
   alert_key_arn                  = module.observability.kms_key_arn

@@ -6,29 +6,30 @@ Everything runs in `ap-south-1`. Every command below is an AWS CLI v2 call that 
 
 ## What runs where
 
-| Pipeline or project                         | Created by                               | Started by                                                    | Service role (rights)                                                                                                                                      |
-| ------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `motionile-seed` (project)                  | you, once, by hand (section 1)           | you, once, from `prod`                                        | `motionile-seed-codebuild` (`AdministratorAccess`), deleted with the project                                                                               |
-| `motionile-infra` (pipeline)                | `infra/aws/bootstrap`                    | `start-pipeline-execution` with `STACK` and `ACTION`          | `motionile-infra-pipeline`: the connection for this repository, its artifact bucket, start the two projects below                                          |
-| `motionile-infra-plan`                      | `infra/aws/bootstrap`                    | the Plan stage of `motionile-infra` only                      | `motionile-infra-plan-codebuild`: `ReadOnlyAccess`, the state lock files, the pipeline artifacts, the full clone, stopping a plan-only execution           |
-| `motionile-infra-apply`                     | `infra/aws/bootstrap`                    | the Apply stage of `motionile-infra` only, after the approval | `motionile-infra-apply-codebuild` (`AdministratorAccess`); applies only the saved plan                                                                     |
-| `motionile-ci`                              | `infra/aws/bootstrap`                    | a webhook: pull requests, pushes to `develop` and `prod`      | `motionile-ci-codebuild`: its log group and the connection; no secrets                                                                                     |
-| `motionile-<env>-release` (pipeline)        | `modules/pipeline`, `codebuild_pipeline` | `start-pipeline-execution`                                    | `motionile-<env>-release-pipeline`: the connection for this repository, its artifact bucket, start the release project                                     |
-| `motionile-<env>-release`                   | `modules/pipeline`, `codebuild_pipeline` | the Release stage of its pipeline only, after the approval    | `motionile-<env>-release-codebuild`: the GitHub deploy role's statements plus its release parameters, the trust records, the CI lookup and the SBOM prefix |
-| `motionile-<env>-ssh-rule-sweeper` (Lambda) | `modules/pipeline`, `codebuild_pipeline` | EventBridge Scheduler, every 15 minutes                       | `motionile-<env>-ssh-rule-sweeper`: list the security group rules, revoke on the application security group, publish to the alert topic, its own log group |
+| Pipeline or project                         | Created by                                          | Started by                                                    | Service role (rights)                                                                                                                                                           |
+| ------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `motionile-seed` (project)                  | you, once, by hand (section 1)                      | you, once, from `prod`                                        | `motionile-seed-codebuild` (`AdministratorAccess`), deleted with the project                                                                                                    |
+| `motionile-infra` (pipeline)                | `modules/delivery`, called by `infra/aws/bootstrap` | `start-pipeline-execution` with `STACK` and `ACTION`          | `motionile-infra-pipeline`: the connection for this repository, its artifact bucket, start the two projects below                                                               |
+| `motionile-infra-plan`                      | `modules/delivery`                                  | the Plan stage of `motionile-infra` only                      | `motionile-infra-plan-codebuild`: `ReadOnlyAccess` minus the denies of section 10, the state lock files, the pipeline artifacts, the full clone; no CodePipeline permission     |
+| `motionile-infra-apply`                     | `modules/delivery`                                  | the Apply stage of `motionile-infra` only, after the approval | `motionile-infra-apply-codebuild` (`AdministratorAccess`); applies only the saved plan whose digest was approved                                                                |
+| `motionile-ci`                              | `modules/delivery`                                  | a webhook: pull requests, pushes to `develop` and `prod`      | `motionile-ci-codebuild`: its log group and the connection; no secrets                                                                                                          |
+| `motionile-<env>-release` (pipeline)        | `modules/pipeline`, `codebuild_pipeline`            | `start-pipeline-execution`                                    | `motionile-<env>-release-pipeline`: the connection for this repository, its artifact bucket, start the release and smoke projects                                               |
+| `motionile-<env>-release`                   | `modules/pipeline`, `codebuild_pipeline`            | the Release stage of its pipeline only, after the approval    | `motionile-<env>-release-codebuild`: the GitHub deploy role's statements plus its release parameters, the trust records, the CI lookup and the SBOM prefix                      |
+| `motionile-<env>-smoke`                     | `modules/pipeline`, `codebuild_pipeline`            | the Smoke stage of its pipeline only, after the release       | `motionile-<env>-smoke-codebuild`: its log group and the approved commit, nothing else                                                                                          |
+| `motionile-<env>-ssh-rule-sweeper` (Lambda) | `modules/pipeline`, `codebuild_pipeline`            | EventBridge Scheduler, every 15 minutes                       | `motionile-<env>-ssh-rule-sweeper`: list the security group rules, read release builds, revoke on the application security group, publish to the alert topic, its own log group |
 
-Every CodeBuild call on the infra and release projects that CodePipeline did not make (`StartBuild`, `RetryBuild`, `StartBuildBatch`, `RetryBuildBatch`, `UpdateProject`) sends an alert: to `motionile-delivery-alerts` for the infra projects and to `motionile-<env>-alerts` for the release project. An apply that changes those projects alerts too.
+Every CodeBuild call on the plan, apply, CI, release and smoke projects that CodePipeline did not make (`StartBuild`, `RetryBuild`, `StartBuildBatch`, `RetryBuildBatch`, `UpdateProject`) sends an alert: to `motionile-delivery-alerts` for the plan, apply and CI projects and to `motionile-<env>-alerts` for the release and smoke projects. Every `CreatePipeline`, `UpdatePipeline`, `DeletePipeline`, `CreateProject`, `DeleteProject`, `CreateWebhook`, `UpdateWebhook`, `DeleteWebhook` and `ImportSourceCredentials` in the account alerts `motionile-delivery-alerts` too. An apply that changes those projects or pipelines alerts as well. The plan, apply, release and smoke buildspecs refuse to run unless `CODEBUILD_INITIATOR` is `codepipeline/<their pipeline>`.
 
 Pipeline variables of `motionile-infra`:
 
-| Variable | Values                                                                                                                | Default      |
-| -------- | --------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `STACK`  | `bootstrap`, `staging`, `production`                                                                                  | `production` |
-| `ACTION` | `plan` (stops after Plan), `apply` (applies the saved plan after the approval), `keys` (environments only; section 4) | `plan`       |
+| Variable | Values                                                                                                                                                          | Default      |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `STACK`  | `bootstrap`, `staging`, `production`                                                                                                                            | `production` |
+| `ACTION` | `plan` (the Approve entry condition fails the execution after Plan), `apply` (applies the saved plan after the approval), `keys` (environments only; section 4) | `plan`       |
 
-The infra projects also get, from OpenTofu, `STATE_BUCKET`, `SOURCE_BRANCH` (`prod`), `PIPELINE_NAME`, `TF_VAR_codeconnections_connection_arn` and `TF_VAR_alert_email`, and from each pipeline action `STACK`, `ACTION`, `SOURCE_COMMIT` and `PIPELINE_EXECUTION_ID`.
+The plan and apply projects have no project environment variables: OpenTofu renders `STATE_BUCKET`, `SOURCE_BRANCH` (`prod`), `TF_VAR_codeconnections_connection_arn` and `TF_VAR_alert_email` into their buildspecs. Each pipeline action passes `STACK`, `ACTION` and `SOURCE_COMMIT`, and the Apply action also `PLAN_SHA256`, the digest the Plan stage exported as `PlanVariables.PLAN_SHA256`.
 
-`motionile-<env>-release` has no pipeline variables. Its project gets these plain variables from OpenTofu and never a secret: `TARGET_ENVIRONMENT`, `AWS_REGION`, `ECR_REGISTRY`, `SECURITY_GROUP_ID`, `INSTANCE_ID`, `DEPLOY_HOST` (the Elastic IP), `API_URL`, `MCP_URL`, `WEB_URL`, `IMAGE_REPOSITORY_WORKER`, `ARTIFACT_BUCKET`, `SOURCE_BRANCH`, `CI_PROJECT_NAME` (`motionile-ci`), and `RENDER_ECS_CLUSTER`, `RENDER_ECS_SERVICE` and `RENDER_TASK_FAMILY` only while `render_on_ecs` is on. It reads `DATABASE_MIGRATION_URL`, `HF_TOKEN`, `DEPLOY_SSH_PRIVATE_KEY`, `DEPLOY_SSH_KNOWN_HOSTS` and `images/<sha>` from `/motionile-deploy/<env>/` at run time.
+`motionile-<env>-release` has no pipeline variables, and its projects have no environment variables. OpenTofu renders these plain values into the release buildspec and never a secret: `TARGET_ENVIRONMENT`, `AWS_REGION`, `ECR_REGISTRY`, `SECURITY_GROUP_ID`, `INSTANCE_ID`, `DEPLOY_HOST` (the Elastic IP), `API_URL`, `MCP_URL`, `WEB_URL`, `IMAGE_REPOSITORY_WORKER`, `ARTIFACT_BUCKET`, `SOURCE_BRANCH`, `CI_PROJECT_NAME` (`motionile-ci`), and `RENDER_ECS_CLUSTER`, `RENDER_ECS_SERVICE` and `RENDER_TASK_FAMILY` only while `render_on_ecs` is on; the smoke buildspec gets `WEB_URL`. The Release and Smoke actions pass `SOURCE_COMMIT`. The release reads `DATABASE_MIGRATION_URL`, `HF_TOKEN`, `DEPLOY_SSH_PRIVATE_KEY`, `DEPLOY_SSH_KNOWN_HOSTS` and `images/<sha>` from `/motionile-deploy/<env>/` at run time.
 
 Where the state and the variables live:
 
@@ -149,7 +150,7 @@ The bootstrap stack creates `motionile-infra`, so something has to apply it the 
 
 4. Confirm the email subscription of `motionile-delivery-alerts` from the message AWS sent to `<ALERT_EMAIL>`.
 
-5. Prove the pipeline reproduces the seed: start `motionile-infra` with `STACK=bootstrap ACTION=plan` (section 2). Expected result: the Plan log ends with `No changes.` and `ACTION=plan: stopped execution ... after the Plan stage`, and the execution is `Stopped`.
+5. Prove the pipeline reproduces the seed: start `motionile-infra` with `STACK=bootstrap ACTION=plan` (section 2). Expected result: the Plan log ends with `No changes.`, `ACTION=plan: the Approve stage condition ends the execution after this stage` and `PLAN_SHA256=<64 hex characters>`, and the execution is `Failed` at the entry condition `OnlyApplyOrKeysGoesOn` of the Approve stage; that failure is how a plan-only execution ends.
 
 6. Delete the seed project, its role and its log group:
 
@@ -181,7 +182,15 @@ aws logs tail /aws/codebuild/motionile-infra-plan --region ap-south-1 --follow
 
 A release has no variables: `aws codepipeline start-pipeline-execution --region ap-south-1 --name motionile-production-release --query pipelineExecutionId --output text`, and its log group is `/aws/codebuild/motionile-production-release`.
 
-When the Plan stage succeeded (for a release, as soon as the source is read), read the plan in the log and the commit of the execution, then take the approval token and approve or reject:
+When the Plan stage succeeded (for a release, as soon as the source is read), read the plan in the log, the commit of the execution and, for `motionile-infra`, the plan digest. The approval message names `ACTION`, `STACK`, the commit and `PLAN_SHA256`; the same digest is the Plan action's output variable, and the Apply stage refuses any `PlanOutput` whose files do not hash to it:
+
+```bash
+aws codepipeline list-action-executions --region ap-south-1 --pipeline-name motionile-infra \
+  --filter pipelineExecutionId="$execution_id" \
+  --query 'actionExecutionDetails[?actionName==`Plan`].output.outputVariables.PLAN_SHA256' --output text
+```
+
+Then take the approval token and approve or reject:
 
 ```bash
 aws codepipeline get-pipeline-state --region ap-south-1 --name motionile-infra \
@@ -283,7 +292,7 @@ DATABASE_MIGRATION_URL=postgresql://motionile:<OWNER_PASSWORD>@<RDS_ENDPOINT>:54
 
 `motionile-ci` runs on every pull request and on every push to `develop` and `prod`: `pnpm verify`, gitleaks over the full history and the Trivy configuration scan of `infra/` and `deploy/`. It reports the commit status `motionile-ci` to GitHub. While Actions is unavailable, require that status context instead of `ci-ok` on `develop` and `prod`: **GitHub → Settings → Branches → the rule of `develop` (then `prod`) → Require status checks to pass → add `motionile-ci`, remove `ci-ok`**. Put `ci-ok` back when Actions returns.
 
-Pull requests from forks build only after a maintainer comments on them. Follow a build with `aws logs tail /aws/codebuild/motionile-ci --region ap-south-1 --follow`. To run CI for a commit that has no build among the last 300 (for example an old rollback target), start one; the project holds no secrets:
+Pull requests from forks build only after a maintainer comments on them. Follow a build with `aws logs tail /aws/codebuild/motionile-ci --region ap-south-1 --follow`. A release accepts a `SUCCEEDED` build of its commit only when GitHub started it (`initiator` `GitHub-Hookshot/...`) or when it ran exactly the project's buildspec; a build with a `--buildspec-override` never counts. To run CI for a commit that has no build among the last 300 (for example an old rollback target), start one without any override; the project holds no secrets, and the start raises the direct-build alert, which is expected here:
 
 ```bash
 aws codebuild start-build --region ap-south-1 --project-name motionile-ci --source-version <COMMIT_SHA>
@@ -293,14 +302,16 @@ aws codebuild start-build --region ap-south-1 --project-name motionile-ci --sour
 
 Start `motionile-production-release` and approve it (section 2). Before the approval, check that the commit of the execution is the `prod` commit you mean to release. The build:
 
-1. revokes every port 22 rule whose description starts with `codebuild-` (`revoked the stale port 22 rule ...`), then refuses a commit that is not on `origin/prod` (`is not on origin/prod`) or has no `SUCCEEDED` build of `motionile-ci` (`has no SUCCEEDED build`), and uses the commit as the image tag and `sha-<12 characters>` as the release;
+1. refuses, in its embedded buildspec, a build that the pipeline did not start, a checkout other than the approved commit, a commit that is not on `origin/prod` and a commit that predates the hardened pipeline (`refused - ...`); revokes every tcp port 22 rule whose description starts with `codebuild-` (`revoked the stale port 22 rule ...`); refuses a commit without a `SUCCEEDED` build of `motionile-ci` that GitHub started or that ran the project's own buildspec (`has no SUCCEEDED build`); and uses the commit as the image tag and `sha-<12 characters>` as the release;
 2. when neither tag exists, builds `production/motionile-api` with the Prompt Guard export (`HF_TOKEN` as a BuildKit secret) and `production/motionile-worker` with the host Docker engine, checks the parity gate, scans both saved images with Trivy (`HIGH`, `CRITICAL`, fixed only), pushes both and writes the trust record `/motionile-deploy/production/images/<SHA>` (`wrote the trust record`); when both tags exist, deploys them only if the record exists and both digests match (`both images of <SHA> match the trust record`);
 3. writes CycloneDX SBOMs of both images to `s3://motionile-production-<ACCOUNT_ID>-release-artifacts/sbom/<release>/`;
 4. on the first release, reads the `ssh-ed25519` host key from the console output of the instance and stores `<ELASTIC_IP> ssh-ed25519 <KEY>` as `/motionile-deploy/production/DEPLOY_SSH_KNOWN_HOSTS` (`pinned the host key of ...`);
-5. opens port 22 for its own IP only (rule description `codebuild-<epoch seconds>-<build number>`), connects with `StrictHostKeyChecking yes`, uploads `deploy/`, runs `deploy.sh <tag> <release>` with the owner URL on its standard input, and revokes port 22 and deletes the key as soon as `deploy.sh` returns;
-6. rolls out the ECS render service when `render_on_ecs` is on, checks `/health/ready` and the version of both `/health/live`, and runs the Playwright smoke project against `WEB_URL` with every AWS credential variable unset.
+5. opens tcp port 22 for its own IP only (rule description `codebuild-<epoch seconds>-<build ID>`), connects with `StrictHostKeyChecking yes`, uploads `deploy/`, runs `deploy.sh <tag> <release>` with the owner URL on its standard input, and revokes port 22 and deletes the key as soon as `deploy.sh` returns;
+6. rolls out the ECS render service when `render_on_ecs` is on and checks `/health/ready` and the version of both `/health/live`.
 
-Expected result: the execution `Succeeded` and the log ends with `released <SHA> to production as sha-<12 characters>`. `curl -fsS https://api.<PRODUCTION_DOMAIN>/health/live` reports the same version. A second release of the same commit rebuilds nothing.
+The Smoke stage then runs `motionile-production-smoke`, whose role can only write logs, which installs Node.js and pnpm pinned by digest and runs the Playwright smoke project against `WEB_URL` with every AWS credential variable unset (`the smoke test passed against ...`).
+
+Expected result: the execution `Succeeded`, the release log ends with `released <SHA> to production as sha-<12 characters>` and the smoke log with `the smoke test passed`. `curl -fsS https://api.<PRODUCTION_DOMAIN>/health/live` reports the same version. A second release of the same commit rebuilds nothing.
 
 If the build fails after `deploy.sh` started, read its lines in the same log ([deploy-and-rollback.md](deploy-and-rollback.md#what-deploysh-does)): a failed migration or seed changes no running service, and a failed health check inside `deploy.sh` already rolled back to the previous tag. A failed HTTPS check or smoke test after `deploy.sh` succeeded rolls back nothing; decide as in [deploy-and-rollback.md](deploy-and-rollback.md#roll-back-by-hand).
 
@@ -323,8 +334,9 @@ If the build fails after `deploy.sh` started, read its lines in the same log ([d
 
 - **Infrastructure changes:** merge the change to `prod` or upload the changed `config/production.tfvars`, start `motionile-infra` with `ACTION=apply`, read the plan and approve. `ACTION=plan` only plans. The S3 backend holds a lock file during a plan and an apply.
 - **Bootstrap changes:** `STACK=bootstrap ACTION=apply`; the apply saves the state back to the bucket. Changes to the infra or release projects raise the direct-build alert, because the apply role updates them.
+- **A configuration-change alert** ([alarms.md](alarms.md#delivery-config-change)): a pipeline, project, webhook or source credential was created, changed or deleted. Expected after an approved apply of the bootstrap stack or of an environment with `codebuild_pipeline`; anything else is an incident.
 - **A direct-build alert** ([alarms.md](alarms.md#direct-codebuild-call)): someone called CodeBuild on a pipeline project outside CodePipeline. Read the event (`userIdentity.arn`, `eventName`, `requestParameters`) in the message and the build's log, and treat an unexplained call as an incident ([incident-response.md](incident-response.md)).
-- **A stale port 22 rule:** the next release revokes every `codebuild-*` rule first, and the sweeper revokes rules older than the release timeout every 15 minutes and reports them to the alert topic. To remove one at once:
+- **A stale port 22 rule:** the next release revokes every tcp port 22 `codebuild-*` rule first, and every 15 minutes the sweeper revokes each such rule whose release build is no longer `IN_PROGRESS`, whose time is in the future or older than the release timeout, or whose description does not name a release build, and reports it to the alert topic. To remove one at once:
 
   ```bash
   aws ec2 describe-security-group-rules --region ap-south-1 \
@@ -349,7 +361,7 @@ If the build fails after `deploy.sh` started, read its lines in the same log ([d
 - **A trust record without its images** (`exists but the images of`): the tags expired. Delete the record and release again: `aws ssm delete-parameter --region ap-south-1 --name /motionile-deploy/production/images/<SHA>`.
 - **A new deploy SSH key:** delete both `/motionile-deploy/production/DEPLOY_SSH_PRIVATE_KEY` and `DEPLOY_SSH_PUBLIC_KEY`, run `ACTION=keys`, put the new public key in `ci_ssh_public_key` and add it to `/home/deploy/.ssh/authorized_keys` on the instance through Session Manager before the next release; cloud-init only installs the key at first boot.
 - **Docker Hub rate limits** (`toomanyrequests` while pulling `python`) or a failed Trivy database download: start the release again later.
-- **A plan fails with `AccessDenied`:** the plan role's `ReadOnlyAccess` lacks a read action a new resource needs; add that one action to `data.aws_iam_policy_document.infra_plan` in `infra/aws/bootstrap/codebuild.tf` and apply the bootstrap stack.
+- **A plan fails with `AccessDenied`:** the plan role's `ReadOnlyAccess` lacks a read action a new resource needs, or the inline `deny-secrets-and-data` policy blocks it. That policy denies `kms:Decrypt` except through S3, every `ssm:GetParameter*` on `/motionile-deploy/*` and on any parameter except the `infra` rows, the AWS public parameters and `AmazonCloudWatch-motionile-*`, `s3:GetObject*` outside the state and pipeline artifact buckets, log reads, `secretsmanager:GetSecretValue`, ECR layer downloads, console output and passwords, and `lambda:GetFunction` except on the sweepers. Add a missing read action to `data.aws_iam_policy_document.infra_plan` in `infra/aws/modules/delivery/main.tf`; widen a deny only for a value that holds no secret, and say why in the pull request.
 - **When GitHub Actions returns:** fill the GitHub environments as in [github-setup.md](github-setup.md), require `ci-ok` again and deploy from Actions; set `codebuild_pipeline = false` and apply once the buckets are emptied to remove the release pipeline. Only the account root can empty the SBOM bucket, or an administrator removes its bucket policy first.
 - **When staging is added:** apply staging, then set `promotion_source_repository_arns` of production to staging's repositories again; production deploys only commits that staging deployed, by promotion ([ADR 0093](../adr/0093-codebuild-delivery-and-production-first-launch.md)).
 

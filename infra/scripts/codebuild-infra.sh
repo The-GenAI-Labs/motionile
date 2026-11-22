@@ -23,11 +23,13 @@ Runs one infra/aws stack inside the motionile-infra pipeline (ADR 0093), driven 
 plan   runs in motionile-infra-plan (ReadOnlyAccess). It plans the stack into
        \$PLAN_OUTPUT_DIRECTORY (default plan-output/), the artifact the Apply stage receives,
        together with the Lambda packages OpenTofu built and the stack, action and commit.
-       ACTION=keys plans only $deploy_key_target. ACTION=plan stops the pipeline
-       execution after this stage, so nothing is applied.
+       ACTION=keys plans only $deploy_key_target. With ACTION=plan the stage condition
+       of the Approve stage fails the execution after this stage, so nothing is applied. The
+       buildspec then publishes the SHA-256 of the artifact as PlanVariables.PLAN_SHA256.
 apply  runs in motionile-infra-apply (AdministratorAccess) after the manual approval. It
-       applies exactly the saved plan of \$PLAN_DIRECTORY (default \$CODEBUILD_SRC_DIR_PlanOutput)
-       and refuses a plan made for another stack, action or commit. After an environment
+       applies exactly the saved plan of \$PLAN_DIRECTORY (default \$CODEBUILD_SRC_DIR_PlanOutput),
+       whose digest the buildspec has already compared with the approved PLAN_SHA256, and
+       refuses a plan made for another stack, action or commit. After an environment
        apply it re-encrypts any deploy-only SecureString still on the default SSM key by
        deleting it and storing it again under alias/motionile-<env>-deploy-parameters;
        ACTION=keys then runs generate-keys.sh.
@@ -241,17 +243,6 @@ plan_value() {
   awk -F= -v key="$2" '$1 == key { print substr($0, length(key) + 2); exit }' "$1/plan.env"
 }
 
-stop_after_plan() {
-  [[ -n "${PIPELINE_NAME:-}" && -n "${PIPELINE_EXECUTION_ID:-}" ]] \
-    || fail "ACTION=plan needs PIPELINE_NAME and PIPELINE_EXECUTION_ID to stop the pipeline after the Plan stage"
-  aws codepipeline stop-pipeline-execution \
-    --pipeline-name "$PIPELINE_NAME" \
-    --pipeline-execution-id "$PIPELINE_EXECUTION_ID" \
-    --reason "ACTION=plan ends after the Plan stage; nothing is applied" \
-    --output text >/dev/null
-  log "ACTION=plan: stopped execution $PIPELINE_EXECUTION_ID of $PIPELINE_NAME after the Plan stage"
-}
-
 run_plan() {
   local bucket="$1"
   local commit="$2"
@@ -268,7 +259,7 @@ run_plan() {
   printf 'STACK=%s\nACTION=%s\nCOMMIT=%s\n' "$stack" "$action" "$commit" >"$output/plan.env"
   log "saved the $action plan of $stack at $commit"
   if [[ "$action" == "plan" ]]; then
-    stop_after_plan
+    log "ACTION=plan: the Approve stage condition ends the execution after this stage; nothing is applied"
   fi
 }
 

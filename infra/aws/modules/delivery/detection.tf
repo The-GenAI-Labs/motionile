@@ -1,9 +1,15 @@
 locals {
-  watched_project_names  = [local.infra_plan_project_name, local.infra_apply_name]
+  watched_project_names  = [local.infra_plan_project_name, local.infra_apply_name, local.ci_project_name]
   direct_build_rule_name = "${var.project}-infra-direct-codebuild-call"
-  delivery_topic_name    = "${var.project}-delivery-alerts"
-  trail_name             = "${var.project}-management-events"
-  trail_arn              = "arn:${local.partition}:cloudtrail:${var.aws_region}:${local.account_id}:trail/${local.trail_name}"
+  config_change_rule     = "${var.project}-delivery-config-change"
+  delivery_rule_arns     = [for name in [local.direct_build_rule_name, local.config_change_rule] : "arn:${local.partition}:events:${local.region}:${local.account_id}:rule/${name}"]
+  watched_config_events = {
+    "codepipeline.amazonaws.com" = ["CreatePipeline", "UpdatePipeline", "DeletePipeline"]
+    "codebuild.amazonaws.com"    = ["CreateProject", "DeleteProject", "CreateWebhook", "UpdateWebhook", "DeleteWebhook", "ImportSourceCredentials"]
+  }
+  delivery_topic_name = "${var.project}-delivery-alerts"
+  trail_name          = "${var.project}-management-events"
+  trail_arn           = "arn:${local.partition}:cloudtrail:${local.region}:${local.account_id}:trail/${local.trail_name}"
 
   direct_build_pattern = {
     source        = ["aws.codebuild"]
@@ -22,6 +28,15 @@ locals {
         { requestParameters = { name = local.watched_project_names } },
         { requestParameters = { id = [for name in local.watched_project_names : { prefix = "${name}:" }] } },
       ]
+    }
+  }
+
+  config_change_pattern = {
+    source        = ["aws.codebuild", "aws.codepipeline"]
+    "detail-type" = ["AWS API Call via CloudTrail"]
+    detail = {
+      eventSource = keys(local.watched_config_events)
+      eventName   = flatten(values(local.watched_config_events))
     }
   }
 }
@@ -127,7 +142,7 @@ data "aws_iam_policy_document" "delivery_alerts" {
     condition {
       test     = "ArnEquals"
       variable = "aws:SourceArn"
-      values   = [aws_cloudwatch_event_rule.direct_build.arn]
+      values   = local.delivery_rule_arns
     }
   }
 }
@@ -153,6 +168,20 @@ resource "aws_cloudwatch_event_rule" "direct_build" {
 
 resource "aws_cloudwatch_event_target" "direct_build" {
   rule      = aws_cloudwatch_event_rule.direct_build.name
+  target_id = "delivery-alerts"
+  arn       = aws_sns_topic.delivery_alerts.arn
+
+  depends_on = [aws_sns_topic_policy.delivery_alerts]
+}
+
+resource "aws_cloudwatch_event_rule" "config_change" {
+  name          = local.config_change_rule
+  description   = "A CodePipeline pipeline or a CodeBuild project, webhook or source credential was created, changed or deleted anywhere in the account (ADR 0093)"
+  event_pattern = jsonencode(local.config_change_pattern)
+}
+
+resource "aws_cloudwatch_event_target" "config_change" {
+  rule      = aws_cloudwatch_event_rule.config_change.name
   target_id = "delivery-alerts"
   arn       = aws_sns_topic.delivery_alerts.arn
 

@@ -1,0 +1,11 @@
+version: 0.2
+
+env:
+  shell: bash
+  variables:
+${variables}
+
+phases:
+  build:
+    commands:
+      - bash deploy/scripts/codebuild-smoke.sh

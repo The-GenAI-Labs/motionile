@@ -1,4 +1,6 @@
 locals {
+  watched_project_names = [local.project_name, local.smoke_project_name]
+
   direct_build_pattern = {
     source        = ["aws.codebuild"]
     "detail-type" = ["AWS API Call via CloudTrail"]
@@ -12,9 +14,9 @@ locals {
         ]
       }
       "$or" = [
-        { requestParameters = { projectName = [local.project_name] } },
-        { requestParameters = { name = [local.project_name] } },
-        { requestParameters = { id = [{ prefix = "${local.project_name}:" }] } },
+        { requestParameters = { projectName = local.watched_project_names } },
+        { requestParameters = { name = local.watched_project_names } },
+        { requestParameters = { id = [for name in local.watched_project_names : { prefix = "${name}:" }] } },
       ]
     }
   }
@@ -22,7 +24,7 @@ locals {
 
 resource "aws_cloudwatch_event_rule" "direct_build" {
   name          = "${var.name}-release-direct-codebuild-call"
-  description   = "A build of ${local.project_name} was started, retried or its project changed outside the ${local.pipeline_name} pipeline (ADR 0093)"
+  description   = "A build of ${join(" or ", local.watched_project_names)} was started, retried or its project changed outside the ${local.pipeline_name} pipeline (ADR 0093)"
   event_pattern = jsonencode(local.direct_build_pattern)
 }
 

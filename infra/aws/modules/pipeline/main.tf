@@ -25,10 +25,26 @@ locals {
   write_once_parameters  = [local.known_hosts_arn, local.trust_record_arns]
   release_timeout_second = var.build_timeout_minutes * 60
 
+  baseline_marker    = "deploy/codebuild/release.yml.tftpl"
+  smoke_project_name = "${var.name}-smoke"
+  smoke_project_arn  = "arn:${local.partition}:codebuild:${local.region}:${local.account_id}:project/${local.smoke_project_name}"
+
   build_variables = merge(var.deployment_variables, {
     ARTIFACT_BUCKET = aws_s3_bucket.artifacts.bucket
     SOURCE_BRANCH   = var.source_branch
     CI_PROJECT_NAME = var.ci_project_name
+  })
+
+  release_buildspec = templatefile("${var.buildspec_directory}/release.yml.tftpl", {
+    pipeline_name   = local.pipeline_name
+    source_branch   = var.source_branch
+    baseline_marker = local.baseline_marker
+    variables       = join("\n", [for name in sort(keys(local.build_variables)) : "    ${name}: ${jsonencode(local.build_variables[name])}"])
+  })
+
+  smoke_buildspec = templatefile("${var.buildspec_directory}/smoke.yml.tftpl", {
+    pipeline_name = local.pipeline_name
+    variables     = "    WEB_URL: ${jsonencode(var.deployment_variables["WEB_URL"])}"
   })
 }
 
@@ -266,6 +282,24 @@ data "aws_iam_policy_document" "pipeline_bucket" {
       values   = ["1.2"]
     }
   }
+
+  statement {
+    sid       = "OnlyThePipelineWritesOrDeletesArtifacts"
+    effect    = "Deny"
+    actions   = ["s3:PutObject", "s3:DeleteObject*"]
+    resources = ["${aws_s3_bucket.pipeline.arn}/*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "ArnNotEquals"
+      variable = "aws:PrincipalArn"
+      values   = [aws_iam_role.pipeline.arn, local.account_root]
+    }
+  }
 }
 
 resource "aws_s3_bucket_policy" "pipeline" {
@@ -420,7 +454,7 @@ data "aws_iam_policy_document" "release" {
 
   statement {
     sid       = "RequireASucceededCiBuild"
-    actions   = ["codebuild:ListBuildsForProject", "codebuild:BatchGetBuilds"]
+    actions   = ["codebuild:ListBuildsForProject", "codebuild:BatchGetBuilds", "codebuild:BatchGetProjects"]
     resources = [local.ci_project_arn]
   }
 
@@ -455,16 +489,6 @@ resource "aws_codebuild_project" "release" {
     type                        = "LINUX_CONTAINER"
     image_pull_credentials_type = "CODEBUILD"
     privileged_mode             = true
-
-    dynamic "environment_variable" {
-      for_each = local.build_variables
-
-      content {
-        name  = environment_variable.key
-        value = environment_variable.value
-        type  = "PLAINTEXT"
-      }
-    }
   }
 
   logs_config {
@@ -480,7 +504,17 @@ resource "aws_codebuild_project" "release" {
 
   source {
     type      = "CODEPIPELINE"
-    buildspec = var.release_buildspec
+    buildspec = local.release_buildspec
+  }
+
+  lifecycle {
+    precondition {
+      condition = alltrue([
+        for check in ["codepipeline/${local.pipeline_name}", "merge-base --is-ancestor HEAD", "= \"$SOURCE_COMMIT\"", local.baseline_marker] :
+        strcontains(local.release_buildspec, check)
+      ])
+      error_message = "The release buildspec must check the initiator, the approved commit, the source branch and the baseline before running anything from the checkout."
+    }
   }
 
   depends_on = [aws_iam_role_policy.release]
@@ -545,7 +579,7 @@ data "aws_iam_policy_document" "pipeline" {
   statement {
     sid       = "RunTheReleaseProject"
     actions   = ["codebuild:StartBuild", "codebuild:BatchGetBuilds", "codebuild:StopBuild"]
-    resources = [aws_codebuild_project.release.arn]
+    resources = [aws_codebuild_project.release.arn, aws_codebuild_project.smoke.arn]
   }
 }
 
@@ -635,6 +669,29 @@ resource "aws_codepipeline" "release" {
 
       configuration = {
         ProjectName = aws_codebuild_project.release.name
+        EnvironmentVariables = jsonencode([
+          { name = "SOURCE_COMMIT", value = "#{SourceVariables.CommitId}", type = "PLAINTEXT" },
+        ])
+      }
+    }
+  }
+
+  stage {
+    name = "Smoke"
+
+    action {
+      name            = "Smoke"
+      category        = "Test"
+      owner           = "AWS"
+      provider        = "CodeBuild"
+      version         = "1"
+      input_artifacts = ["SourceOutput"]
+
+      configuration = {
+        ProjectName = aws_codebuild_project.smoke.name
+        EnvironmentVariables = jsonencode([
+          { name = "SOURCE_COMMIT", value = "#{SourceVariables.CommitId}", type = "PLAINTEXT" },
+        ])
       }
     }
   }

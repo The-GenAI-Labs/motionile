@@ -42,6 +42,21 @@ override_resource {
 }
 
 override_resource {
+  target = aws_iam_role.smoke
+  values = { arn = "arn:aws:iam::123456789012:role/motionile-test-smoke-codebuild" }
+}
+
+override_resource {
+  target = aws_codebuild_project.smoke
+  values = { arn = "arn:aws:codebuild:ap-south-1:123456789012:project/motionile-test-smoke" }
+}
+
+override_resource {
+  target = aws_cloudwatch_log_group.smoke
+  values = { arn = "arn:aws:logs:ap-south-1:123456789012:log-group:/aws/codebuild/motionile-test-smoke" }
+}
+
+override_resource {
   target = aws_iam_role.sweeper
   values = { arn = "arn:aws:iam::123456789012:role/motionile-test-ssh-rule-sweeper" }
 }
@@ -86,7 +101,7 @@ variables {
   ci_project_name                = "motionile-ci"
   alert_topic_arn                = "arn:aws:sns:ap-south-1:123456789012:motionile-test-alerts"
   alert_key_arn                  = "arn:aws:kms:ap-south-1:123456789012:key/66666666-7777-8888-9999-000000000000"
-  release_buildspec              = "version: 0.2\nphases:\n  pre_build:\n    commands:\n      - git merge-base --is-ancestor HEAD \"refs/remotes/origin/$${SOURCE_BRANCH}\"\n"
+  buildspec_directory            = "../../../../deploy/codebuild"
   deploy_parameter_arns = {
     DATABASE_MIGRATION_URL    = "arn:aws:ssm:ap-south-1:123456789012:parameter/motionile-deploy/staging/DATABASE_MIGRATION_URL"
     HF_TOKEN                  = "arn:aws:ssm:ap-south-1:123456789012:parameter/motionile-deploy/staging/HF_TOKEN"
@@ -145,8 +160,18 @@ run "the_release_runs_only_from_the_pipeline_after_a_manual_approval" {
   command = plan
 
   assert {
-    condition     = [for stage in aws_codepipeline.release.stage : stage.name] == ["Source", "Approve", "Release"]
-    error_message = "The release pipeline must be Source, then a manual approval, then the release."
+    condition     = [for stage in aws_codepipeline.release.stage : stage.name] == ["Source", "Approve", "Release", "Smoke"]
+    error_message = "The release pipeline must be Source, then a manual approval, then the release, then the smoke test."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for stage in aws_codepipeline.release.stage : [
+        for action in stage.action :
+        jsondecode(action.configuration["EnvironmentVariables"]) == [{ name = "SOURCE_COMMIT", value = "#{SourceVariables.CommitId}", type = "PLAINTEXT" }]
+      ] if contains(["Release", "Smoke"], stage.name)
+    ]))
+    error_message = "The release and the smoke test receive the approved commit, which their buildspecs compare with HEAD."
   }
 
   assert {
@@ -176,9 +201,25 @@ run "the_release_runs_only_from_the_pipeline_after_a_manual_approval" {
   assert {
     condition = alltrue([
       for source in aws_codebuild_project.release.source :
-      source.type == "CODEPIPELINE" && source.buildspec == var.release_buildspec
+      source.type == "CODEPIPELINE" && alltrue([
+        for check in [
+          "test \"$CODEBUILD_INITIATOR\" = \"codepipeline/motionile-test-release\"",
+          "test \"$(git rev-parse HEAD)\" = \"$SOURCE_COMMIT\"",
+          "git merge-base --is-ancestor HEAD \"refs/remotes/origin/prod\"",
+          "test -f \"deploy/codebuild/release.yml.tftpl\"",
+          "    SOURCE_BRANCH: \"prod\"",
+          "    CI_PROJECT_NAME: \"motionile-ci\"",
+          "    WEB_URL: \"https://example.com\"",
+          "    ARTIFACT_BUCKET: \"motionile-test-123456789012-release-artifacts\"",
+        ] : strcontains(source.buildspec, check)
+      ])
     ])
-    error_message = "The release project takes its source only from the pipeline and runs the buildspec OpenTofu embedded."
+    error_message = "The release project takes its source only from the pipeline and runs the buildspec OpenTofu rendered, with its checks and routing values."
+  }
+
+  assert {
+    condition     = !strcontains(aws_codebuild_project.release.source[0].buildspec, join("", ["$", "{"])) && !strcontains(aws_codebuild_project.release.source[0].buildspec, join("", ["%", "{"]))
+    error_message = "Every template value must be rendered."
   }
 
   assert {
@@ -187,23 +228,55 @@ run "the_release_runs_only_from_the_pipeline_after_a_manual_approval" {
   }
 
   assert {
-    condition = toset([for variable in aws_codebuild_project.release.environment[0].environment_variable : variable.name]) == toset([
-      "TARGET_ENVIRONMENT", "AWS_REGION", "ECR_REGISTRY", "SECURITY_GROUP_ID", "INSTANCE_ID", "DEPLOY_HOST", "API_URL", "MCP_URL", "WEB_URL", "ARTIFACT_BUCKET", "SOURCE_BRANCH", "CI_PROJECT_NAME",
-    ])
-    error_message = "The release build gets exactly the deployment variables plus the SBOM bucket, the source branch and the CI project."
-  }
-
-  assert {
-    condition     = alltrue([for variable in aws_codebuild_project.release.environment[0].environment_variable : variable.type == "PLAINTEXT"])
-    error_message = "Secrets never enter the project as environment variables; the build reads them from SSM."
+    condition     = length(aws_codebuild_project.release.environment[0].environment_variable) == 0 && length(aws_codebuild_project.smoke.environment[0].environment_variable) == 0
+    error_message = "Routing values live in the rendered buildspecs, not in project variables a StartBuild could override, and no secret is ever a variable."
   }
 
   assert {
     condition = alltrue([
       for statement in data.aws_iam_policy_document.pipeline.statement :
-      !contains(statement.actions, "codebuild:StartBuild") || statement.resources == toset(["arn:aws:codebuild:ap-south-1:123456789012:project/motionile-test-release"])
+      !contains(statement.actions, "codebuild:StartBuild") || statement.resources == toset(["arn:aws:codebuild:ap-south-1:123456789012:project/motionile-test-release", "arn:aws:codebuild:ap-south-1:123456789012:project/motionile-test-smoke"])
     ])
-    error_message = "The pipeline role may start only the release project."
+    error_message = "The pipeline role may start only the release and smoke projects."
+  }
+}
+
+run "the_smoke_test_runs_in_its_own_project_whose_role_only_writes_logs" {
+  command = plan
+
+  assert {
+    condition = toset(flatten([for statement in data.aws_iam_policy_document.smoke.statement : statement.actions])) == toset([
+      "logs:CreateLogStream", "logs:PutLogEvents", "codeconnections:UseConnection", "codestar-connections:UseConnection", "s3:GetObject", "s3:GetObjectVersion",
+    ])
+    error_message = "The smoke role may only write its logs and read the approved commit."
+  }
+
+  assert {
+    condition     = !aws_codebuild_project.smoke.environment[0].privileged_mode && strcontains(aws_codebuild_project.smoke.source[0].buildspec, "    WEB_URL: \"https://example.com\"") && strcontains(aws_codebuild_project.smoke.source[0].buildspec, "codepipeline/motionile-test-release")
+    error_message = "The smoke project runs without Docker, against WEB_URL, only from the release pipeline."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in data.aws_iam_policy_document.release.statement :
+      !contains(statement.actions, "codebuild:BatchGetProjects") || statement.resources == toset(["arn:aws:codebuild:ap-south-1:123456789012:project/motionile-ci"])
+    ])
+    error_message = "The release role reads only the CI project, to compare a build's buildspec with it."
+  }
+}
+
+run "only_the_pipeline_role_and_the_root_write_or_delete_pipeline_artifacts" {
+  command = plan
+
+  assert {
+    condition = length([for statement in data.aws_iam_policy_document.pipeline_bucket.statement : statement if statement.sid == "OnlyThePipelineWritesOrDeletesArtifacts"]) == 1 && alltrue(flatten([
+      for statement in data.aws_iam_policy_document.pipeline_bucket.statement : [
+        statement.effect == "Deny",
+        toset(statement.actions) == toset(["s3:PutObject", "s3:DeleteObject*"]),
+        [for condition in statement.condition : condition.test == "ArnNotEquals" && condition.variable == "aws:PrincipalArn" && toset(condition.values) == toset(["arn:aws:iam::123456789012:role/motionile-test-release-pipeline", "arn:aws:iam::123456789012:root"])],
+      ] if statement.sid == "OnlyThePipelineWritesOrDeletesArtifacts"
+    ]))
+    error_message = "The pipeline artifact bucket must deny writes and deletes to every principal but the pipeline role and the account root."
   }
 }
 
@@ -226,7 +299,7 @@ run "build_on_push_adds_a_trigger_that_still_waits_for_the_approval" {
   }
 
   assert {
-    condition     = [for stage in aws_codepipeline.release.stage : stage.name] == ["Source", "Approve", "Release"]
+    condition     = [for stage in aws_codepipeline.release.stage : stage.name] == ["Source", "Approve", "Release", "Smoke"]
     error_message = "A push-started execution must still wait for the approval."
   }
 }
@@ -350,14 +423,15 @@ run "the_sweeper_revokes_only_on_the_security_group_and_reports_to_the_alert_top
       (!contains(statement.actions, "ec2:RevokeSecurityGroupIngress") || statement.resources == toset([var.security_group_arn])) &&
       (!contains(statement.actions, "sns:Publish") || statement.resources == toset([var.alert_topic_arn])) &&
       (!contains(statement.actions, "kms:GenerateDataKey") || statement.resources == toset([var.alert_key_arn])) &&
-      (!contains(statement.actions, "logs:PutLogEvents") || statement.resources == toset(["arn:aws:logs:ap-south-1:123456789012:log-group:/aws/lambda/motionile-test-ssh-rule-sweeper:*"]))
+      (!contains(statement.actions, "logs:PutLogEvents") || statement.resources == toset(["arn:aws:logs:ap-south-1:123456789012:log-group:/aws/lambda/motionile-test-ssh-rule-sweeper:*"])) &&
+      (!contains(statement.actions, "codebuild:BatchGetBuilds") || statement.resources == toset(["arn:aws:codebuild:ap-south-1:123456789012:project/motionile-test-release"]))
     ])
     error_message = "The sweeper may revoke only on the application security group, publish only to the alert topic and log only to its own group."
   }
 
   assert {
     condition = toset(flatten([for statement in data.aws_iam_policy_document.sweeper.statement : statement.actions])) == toset([
-      "logs:CreateLogStream", "logs:PutLogEvents", "ec2:DescribeSecurityGroupRules", "ec2:RevokeSecurityGroupIngress", "sns:Publish", "kms:GenerateDataKey", "kms:Decrypt",
+      "logs:CreateLogStream", "logs:PutLogEvents", "ec2:DescribeSecurityGroupRules", "ec2:RevokeSecurityGroupIngress", "codebuild:BatchGetBuilds", "sns:Publish", "kms:GenerateDataKey", "kms:Decrypt",
     ])
     error_message = "The sweeper role gets exactly its logs, the rule lookup, the revoke and the report."
   }
@@ -371,7 +445,7 @@ run "the_sweeper_revokes_only_on_the_security_group_and_reports_to_the_alert_top
   }
 
   assert {
-    condition     = aws_lambda_function.sweeper.environment[0].variables["MAX_AGE_SECONDS"] == "10800" && aws_lambda_function.sweeper.environment[0].variables["SECURITY_GROUP_ID"] == "sg-0123456789abcdef0" && aws_lambda_function.sweeper.handler == "ssh_rule_sweeper.handler"
+    condition     = aws_lambda_function.sweeper.environment[0].variables["MAX_AGE_SECONDS"] == "10800" && aws_lambda_function.sweeper.environment[0].variables["SECURITY_GROUP_ID"] == "sg-0123456789abcdef0" && aws_lambda_function.sweeper.environment[0].variables["RELEASE_PROJECT_NAME"] == "motionile-test-release" && aws_lambda_function.sweeper.handler == "ssh_rule_sweeper.handler"
     error_message = "The sweeper revokes rules older than the release timeout on the application security group."
   }
 
@@ -414,8 +488,8 @@ run "direct_codebuild_calls_outside_the_pipeline_alert" {
   }
 
   assert {
-    condition     = contains(jsondecode(aws_cloudwatch_event_rule.direct_build.event_pattern).detail["$or"], { requestParameters = { projectName = ["motionile-test-release"] } })
-    error_message = "The rule must watch the release project."
+    condition     = contains(jsondecode(aws_cloudwatch_event_rule.direct_build.event_pattern).detail["$or"], { requestParameters = { projectName = ["motionile-test-release", "motionile-test-smoke"] } })
+    error_message = "The rule must watch the release and smoke projects."
   }
 
   assert {
@@ -424,14 +498,14 @@ run "direct_codebuild_calls_outside_the_pipeline_alert" {
   }
 }
 
-run "a_release_buildspec_without_the_ancestry_check_is_refused" {
+run "a_release_buildspec_without_its_checks_is_refused" {
   command = plan
 
   variables {
-    release_buildspec = "version: 0.2\nphases:\n  build:\n    commands:\n      - bash deploy/scripts/codebuild-release.sh\n"
+    buildspec_directory = "tests/fixtures/unchecked"
   }
 
-  expect_failures = [var.release_buildspec]
+  expect_failures = [aws_codebuild_project.release, aws_codebuild_project.smoke]
 }
 
 run "a_missing_deployment_variable_is_refused" {

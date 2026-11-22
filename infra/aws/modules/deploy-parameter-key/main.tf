@@ -14,7 +14,7 @@ data "aws_iam_policy_document" "key" {
     sid = "AccountAdministrationWithoutDecrypt"
     actions = [
       "kms:CancelKeyDeletion",
-      "kms:Create*",
+      "kms:CreateAlias",
       "kms:Delete*",
       "kms:Describe*",
       "kms:Disable*",

@@ -433,6 +433,6 @@ variable "pipeline_build_on_push" {
 }
 
 variable "codebuild_buildspec_directory" {
-  description = "Path of deploy/codebuild; OpenTofu embeds release.yml in the release project, so the released commit cannot change it."
+  description = "Path of deploy/codebuild; OpenTofu renders release.yml.tftpl and smoke.yml.tftpl into the projects, so the released commit cannot change them."
   type        = string
 }

@@ -74,6 +74,12 @@ data "aws_iam_policy_document" "sweeper" {
   }
 
   statement {
+    sid       = "SeeWhetherTheReleaseThatOpenedARuleStillRuns"
+    actions   = ["codebuild:BatchGetBuilds"]
+    resources = [local.project_arn]
+  }
+
+  statement {
     sid       = "ReportRevokedRules"
     actions   = ["sns:Publish"]
     resources = [var.alert_topic_arn]
@@ -111,9 +117,10 @@ resource "aws_lambda_function" "sweeper" {
 
   environment {
     variables = {
-      SECURITY_GROUP_ID = local.security_group_id
-      ALERT_TOPIC_ARN   = var.alert_topic_arn
-      MAX_AGE_SECONDS   = tostring(local.release_timeout_second)
+      SECURITY_GROUP_ID    = local.security_group_id
+      ALERT_TOPIC_ARN      = var.alert_topic_arn
+      MAX_AGE_SECONDS      = tostring(local.release_timeout_second)
+      RELEASE_PROJECT_NAME = local.project_name
     }
   }
 

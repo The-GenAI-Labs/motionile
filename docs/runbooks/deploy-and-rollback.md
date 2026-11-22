@@ -4,6 +4,8 @@ This runbook explains how Motionile deployments run, how to watch them, and how 
 
 It assumes [bootstrap-aws.md](bootstrap-aws.md) and [github-setup.md](github-setup.md) are done. Commands on your machine run from the repository root with `export AWS_PROFILE=<AWS_PROFILE>` and `repo=<GITHUB_OWNER>/<GITHUB_REPOSITORY>` set.
 
+While GitHub Actions is unavailable, the CodeBuild project `motionile-<env>-release` runs the same steps as `deploy-staging.yml` and `_deploy.yml` for one environment, started only by the `motionile-<env>-release` pipeline after a manual approval; [codebuild-pipeline.md](codebuild-pipeline.md#8-release) describes it and [its rollback](codebuild-pipeline.md#9-roll-back) ([ADR 0093](../adr/0093-codebuild-delivery-and-production-first-launch.md)). Everything below about `deploy.sh`, the logs on the instance, manual rollbacks and the migration checklist applies unchanged.
+
 ## How a deployment works
 
 ### Triggers
@@ -221,7 +223,7 @@ IFS= read -rs owner_url
 printf '%s\n' "$owner_url" | /srv/motionile/bundle/scripts/deploy.sh <TAG> <RELEASE_VERSION_OF_TAG>; unset owner_url
 ```
 
-`read -rs` waits for the owner `DATABASE_MIGRATION_URL`: paste it from the password manager (`motionile-<ENV> ... motionile owner`); neither the instance nor your own AWS credentials can decrypt `/motionile-deploy/<ENV>/DATABASE_MIGRATION_URL`, whose KMS key lets only the GitHub deploy role decrypt. It is not echoed and never lands on a command line or in the shell history. Re-running the deploy workflow for `<TAG>` does the same without a shell.
+`read -rs` waits for the owner `DATABASE_MIGRATION_URL`: paste it from the password manager (`motionile-<ENV> ... motionile owner`); neither the instance nor your own AWS credentials can decrypt `/motionile-deploy/<ENV>/DATABASE_MIGRATION_URL`, whose KMS key lets only the deploy roles (the GitHub deploy role and the CodeBuild release role) decrypt. It is not echoed and never lands on a command line or in the shell history. Re-running the deploy workflow for `<TAG>`, or starting the CodeBuild release with `--source-version <TAG>`, does the same without a shell.
 
 Expected result: the log ends with `deployed <TAG> as release <RELEASE_VERSION_OF_TAG>`, the exit status is 0, `cat /srv/motionile/state/current-tag` prints `<TAG>`, and `curl -fsS https://api.<DOMAIN>/health/live` reports `<RELEASE_VERSION_OF_TAG>`. `<RELEASE_VERSION_OF_TAG>` is the `v*` tag of that commit (`git tag --points-at <TAG>`); leave it out on staging.
 

@@ -1,3 +1,6 @@
-project           = "motionile"
-aws_region        = "ap-south-1"
-state_bucket_name = ""
+project                        = "motionile"
+aws_region                     = "ap-south-1"
+state_bucket_name              = ""
+codeconnections_connection_arn = "<CODECONNECTIONS_CONNECTION_ARN>"
+alert_email                    = "<ALERT_EMAIL>"
+management_trail_enabled       = true

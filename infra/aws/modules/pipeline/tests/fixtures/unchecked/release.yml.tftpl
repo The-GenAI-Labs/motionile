@@ -1,0 +1,11 @@
+version: 0.2
+
+env:
+  shell: bash
+  variables:
+${variables}
+
+phases:
+  build:
+    commands:
+      - bash deploy/scripts/codebuild-release.sh ${pipeline_name} ${source_branch} ${baseline_marker}

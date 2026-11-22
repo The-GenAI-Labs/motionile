@@ -60,7 +60,12 @@ module "environment" {
   edge_rate_limit_per_5_minutes          = var.edge_rate_limit_per_5_minutes
   edge_rate_limit_exempt_cidrs           = var.edge_rate_limit_exempt_cidrs
   edge_deletion_protection               = var.edge_deletion_protection
+  codebuild_pipeline                     = var.codebuild_pipeline
+  codeconnections_connection_arn         = var.codeconnections_connection_arn
+  pipeline_source_branch                 = var.pipeline_source_branch
+  pipeline_build_on_push                 = var.pipeline_build_on_push
   render_seccomp_profile_path            = "${path.root}/../../../../deploy/seccomp/playwright.json"
   parameter_catalog_path                 = "${path.root}/../../../../deploy/parameters.csv"
+  codebuild_buildspec_directory          = "${path.root}/../../../../deploy/codebuild"
   systemd_unit_directory                 = "${path.root}/../../../../deploy/systemd"
 }

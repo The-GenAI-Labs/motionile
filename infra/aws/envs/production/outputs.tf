@@ -167,3 +167,8 @@ output "load_balancer_log_bucket_name" {
   description = "Private bucket of the load balancer access logs."
   value       = module.environment.load_balancer_log_bucket_name
 }
+
+output "release_pipeline" {
+  description = "See modules/environment/outputs.tf."
+  value       = module.environment.release_pipeline
+}

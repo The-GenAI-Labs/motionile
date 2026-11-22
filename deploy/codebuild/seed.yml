@@ -1,0 +1,17 @@
+version: 0.2
+
+env:
+  shell: bash
+  variables:
+    TF_IN_AUTOMATION: "true"
+    TF_INPUT: "false"
+
+phases:
+  install:
+    on-failure: ABORT
+    commands:
+      - bash infra/scripts/install-opentofu.sh /usr/local/bin
+  build:
+    on-failure: ABORT
+    commands:
+      - bash infra/scripts/codebuild-infra.sh seed

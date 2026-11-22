@@ -19,13 +19,18 @@ output "infra_parameter_names" {
 }
 
 output "deploy_parameter_names" {
-  description = "SecureString parameters encrypted with the deploy-parameter key, which only the GitHub deploy role may decrypt; the instance role is also denied their path explicitly."
+  description = "Parameters under /motionile-deploy/<env>/; the SecureString ones are encrypted with the deploy-parameter key, which only the deploy roles may decrypt, and the instance role is denied their path explicitly."
   value       = [for name in local.deploy_names : "${local.deploy_path}/${name}"]
 }
 
 output "deploy_parameter_arns" {
-  description = "ARNs of the deploy-only parameters, for the deploy role policy."
+  description = "ARNs of the deploy-only parameters, the encryption context of the deploy-parameter key."
   value       = local.deploy_arns
+}
+
+output "deploy_parameter_arns_by_name" {
+  description = "ARNs of the deploy-only parameters keyed by name, so each deploy role reads only the ones it needs."
+  value       = { for name in local.deploy_names : name => "${local.arn_prefix}${local.deploy_path}/${name}" }
 }
 
 output "required_parameter_names" {

@@ -114,6 +114,27 @@ locals {
   } : {}
   validation_records = merge(module.cdn.certificate_validation_records, module.edge.certificate_validation_records, module.email.dns_records)
   dns_records        = merge(local.host_records, local.cdn_records, local.validation_records)
+
+  pipeline_read_parameter_names = ["DATABASE_MIGRATION_URL", "HF_TOKEN", "DEPLOY_SSH_PRIVATE_KEY", "DEPLOY_SSH_KNOWN_HOSTS"]
+  release_variables = merge(
+    {
+      TARGET_ENVIRONMENT      = var.environment
+      AWS_REGION              = local.region
+      ECR_REGISTRY            = module.registry.registry
+      SECURITY_GROUP_ID       = module.compute.security_group_id
+      INSTANCE_ID             = module.compute.instance_id
+      DEPLOY_HOST             = module.compute.elastic_ip
+      API_URL                 = "https://${local.api_domain}"
+      MCP_URL                 = "https://${local.mcp_domain}"
+      WEB_URL                 = var.web_origin
+      IMAGE_REPOSITORY_WORKER = module.registry.repository_urls["motionile-worker"]
+    },
+    var.render_on_ecs ? {
+      RENDER_ECS_CLUSTER = module.render_cluster[0].cluster_name
+      RENDER_ECS_SERVICE = module.render_cluster[0].service_name
+      RENDER_TASK_FAMILY = module.render_cluster[0].task_family
+    } : {},
+  )
 }
 
 module "network" {
@@ -273,7 +294,7 @@ module "iam_github" {
   push_repository_arns  = values(module.registry.repository_arns)
   pull_repository_arns  = var.promotion_source_repository_arns
   security_group_arn    = module.compute.security_group_arn
-  deploy_parameter_arns = module.secrets.deploy_parameter_arns
+  deploy_parameter_arns = [module.secrets.deploy_parameter_arns_by_name["DATABASE_MIGRATION_URL"]]
   deploy_parameter_key  = module.deploy_parameter_key.key_arn
 
   render_deploy_enabled              = var.render_on_ecs
@@ -285,9 +306,39 @@ module "iam_github" {
 module "deploy_parameter_key" {
   source = "../deploy-parameter-key"
 
-  name            = local.name
-  deploy_role_arn = module.iam_github.deploy_role_arn
-  parameter_arns  = module.secrets.deploy_parameter_arns
+  name                       = local.name
+  deploy_role_arn            = module.iam_github.deploy_role_arn
+  parameter_arns             = module.secrets.deploy_parameter_arns
+  deploy_role_parameter_arns = [module.secrets.deploy_parameter_arns_by_name["DATABASE_MIGRATION_URL"]]
+
+  pipeline_role_arn               = var.codebuild_pipeline ? module.pipeline[0].role_arn : null
+  pipeline_decrypt_parameter_arns = var.codebuild_pipeline ? [for name in local.pipeline_read_parameter_names : module.secrets.deploy_parameter_arns_by_name[name]] : []
+  pipeline_encrypt_parameter_arns = var.codebuild_pipeline ? [module.secrets.deploy_parameter_arns_by_name["DEPLOY_SSH_KNOWN_HOSTS"]] : []
+}
+
+module "pipeline" {
+  source = "../pipeline"
+  count  = var.codebuild_pipeline ? 1 : 0
+
+  name                           = local.name
+  environment                    = var.environment
+  repository_url                 = "https://github.com/${var.github_repository}.git"
+  source_branch                  = var.pipeline_source_branch
+  build_on_push                  = var.pipeline_build_on_push
+  codeconnections_connection_arn = var.codeconnections_connection_arn
+  shared_deploy_policy_json      = module.iam_github.shared_policy_json
+  deploy_parameter_arns          = module.secrets.deploy_parameter_arns_by_name
+  deploy_parameter_key_arn       = module.deploy_parameter_key.key_arn
+  instance_arn                   = module.compute.instance_arn
+  security_group_arn             = module.compute.security_group_arn
+  artifact_bucket_name           = "${local.bucket_prefix}-release-artifacts"
+  pipeline_artifact_bucket_name  = "${local.bucket_prefix}-pipeline-artifacts"
+  log_retention_days             = var.log_retention_days
+  deployment_variables           = local.release_variables
+  buildspec_directory            = var.codebuild_buildspec_directory
+  ci_project_name                = "${var.project}-ci"
+  alert_topic_arn                = module.observability.alert_topic_arn
+  alert_key_arn                  = module.observability.kms_key_arn
 }
 
 module "dns" {

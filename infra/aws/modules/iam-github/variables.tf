@@ -47,7 +47,7 @@ variable "security_group_arn" {
 }
 
 variable "deploy_parameter_arns" {
-  description = "SecureString parameters only this role reads, such as /motionile-deploy/<env>/DATABASE_MIGRATION_URL."
+  description = "Deploy-only SecureString parameters this role reads: /motionile-deploy/<env>/DATABASE_MIGRATION_URL, the only one the deploy workflow needs."
   type        = list(string)
   default     = []
 }

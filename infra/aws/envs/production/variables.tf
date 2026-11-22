@@ -322,3 +322,27 @@ variable "edge_deletion_protection" {
   type        = bool
   default     = false
 }
+
+variable "codebuild_pipeline" {
+  description = "Create the release pipeline that builds and deploys production after a manual approval while GitHub Actions is unavailable (ADR 0093)."
+  type        = bool
+  default     = false
+}
+
+variable "codeconnections_connection_arn" {
+  description = "ARN of the CodeConnections GitHub connection, the codeconnections_connection_arn output of infra/aws/bootstrap; the motionile-infra project passes it as TF_VAR_codeconnections_connection_arn."
+  type        = string
+  default     = null
+}
+
+variable "pipeline_source_branch" {
+  description = "Branch the release pipeline reads; the release refuses any commit that is not on it."
+  type        = string
+  default     = "prod"
+}
+
+variable "pipeline_build_on_push" {
+  description = "Start a release pipeline execution on every push to pipeline_source_branch; it still waits for the manual approval."
+  type        = bool
+  default     = false
+}

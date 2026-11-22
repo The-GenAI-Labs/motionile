@@ -6,12 +6,14 @@ The branch `develop` deploys to the `staging` environment and the branch `prod` 
 
 When you finish this runbook, continue with [github-setup.md](github-setup.md), then [deploy-and-rollback.md](deploy-and-rollback.md).
 
+While GitHub Actions is unavailable, or when you cannot run OpenTofu from a workstation, follow [codebuild-pipeline.md](codebuild-pipeline.md) instead: a one-time CodeBuild seed applies the bootstrap stack from `prod`, and the `motionile-infra` pipeline then plans every stack read-only, waits for a manual approval, applies the saved plan and generates the keys of steps 8, 9 and 22 inside AWS; production may launch before staging ([ADR 0093](../adr/0093-codebuild-delivery-and-production-first-launch.md)). The DNS, certificate, SES and secrets steps below are the same either way.
+
 ## What this creates
 
-| Stack                                          | Resources                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `infra/aws/bootstrap`                          | One S3 bucket for OpenTofu state (versioned, encrypted, TLS only, public access blocked). Its own state stays on your machine.                                                                                                                                                                                                                                                                                                                                                      |
-| `infra/aws/envs/staging` and `envs/production` | A VPC with public and private subnets (no NAT gateway); one EC2 instance with an Elastic IP, an encrypted root volume and a separate encrypted data volume with daily snapshots; ECR repositories `<env>/motionile-api` and `<env>/motionile-worker`; media and backup buckets; CloudFront and WAF for `cdn.<domain>`; an SES domain identity; SSM parameters under `/motionile/<env>`; a CloudWatch log group, alarms and an encrypted SNS alert topic; a GitHub OIDC deploy role. |
+| Stack                                          | Resources                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `infra/aws/bootstrap`                          | One S3 bucket for OpenTofu state (versioned, encrypted, TLS only, public access blocked); the CodeConnections GitHub connection, imported from `codeconnections_connection_arn`; the `motionile-infra` pipeline with its read-only plan and administrator apply projects, the `motionile-ci` project, the delivery alert topic and the management event trail ([codebuild-pipeline.md](codebuild-pipeline.md)). Its own state is a local file, kept in the state bucket under `bootstrap/terraform.tfstate`. |
+| `infra/aws/envs/staging` and `envs/production` | A VPC with public and private subnets (no NAT gateway); one EC2 instance with an Elastic IP, an encrypted root volume and a separate encrypted data volume with daily snapshots; ECR repositories `<env>/motionile-api` and `<env>/motionile-worker`; media and backup buckets; CloudFront and WAF for `cdn.<domain>`; an SES domain identity; SSM parameters under `/motionile/<env>`; a CloudWatch log group, alarms and an encrypted SNS alert topic; a GitHub OIDC deploy role.                          |
 
 Each environment uses three host names under its domain: `api.<domain>` and `mcp.<domain>` (served by Caddy on the instance) and `cdn.<domain>` (CloudFront). The web app itself runs on Vercel at the domain apex and is not created here.
 
@@ -160,14 +162,16 @@ tofu -chdir=infra/aws/bootstrap init -lockfile=readonly
 tofu -chdir=infra/aws/bootstrap plan -out=bootstrap.tfplan
 ```
 
-Expected result: `OpenTofu has been successfully initialized!`, then `Plan: 7 to add, 0 to change, 0 to destroy.` With `state_bucket_name = ""`, the bucket is named `motionile-tofu-state-<ACCOUNT_ID>`.
+Set `codeconnections_connection_arn` in `terraform.tfvars` to the ARN of the authorized CodeConnections GitHub connection first; the stack imports it.
+
+Expected result: `OpenTofu has been successfully initialized!`, then `Plan: 1 to import, 11 to add, 1 to change, 0 to destroy.` (the change adds the default tags to the imported connection). With `state_bucket_name = ""`, the bucket is named `motionile-tofu-state-<ACCOUNT_ID>`.
 
 ```bash
 tofu -chdir=infra/aws/bootstrap apply bootstrap.tfplan
 tofu -chdir=infra/aws/bootstrap output -raw state_bucket_name
 ```
 
-Expected result: `Apply complete! Resources: 7 added, 0 changed, 0 destroyed.` and the bucket name. This value is `<STATE_BUCKET_NAME>` from now on.
+Expected result: `Apply complete! Resources: 1 imported, 11 added, 1 changed, 0 destroyed.` and the bucket name. This value is `<STATE_BUCKET_NAME>` from now on.
 
 Verify:
 

@@ -1,0 +1,32 @@
+version: 0.2
+
+env:
+  shell: bash
+  exported-variables:
+    - PLAN_SHA256
+  variables:
+    TF_IN_AUTOMATION: "true"
+    TF_INPUT: "false"
+${variables}
+
+phases:
+  install:
+    on-failure: ABORT
+    commands:
+      - test "$CODEBUILD_INITIATOR" = "codepipeline/${pipeline_name}" || (echo "refused - only the ${pipeline_name} pipeline starts this build, not $CODEBUILD_INITIATOR" >&2; false)
+      - test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT" || (echo "refused - the checkout is not the pipeline source $SOURCE_COMMIT" >&2; false)
+      - if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then git fetch --quiet --no-tags --unshallow origin; fi
+      - git fetch --quiet --no-tags origin "+refs/heads/${source_branch}:refs/remotes/origin/${source_branch}" || git rev-parse --verify --quiet "refs/remotes/origin/${source_branch}"
+      - git merge-base --is-ancestor HEAD "refs/remotes/origin/${source_branch}" || (echo "refused - HEAD is not on origin/${source_branch}" >&2; false)
+      - test -f "${baseline_marker}" || (echo "refused - this commit predates the CodePipeline delivery, ${baseline_marker} is missing" >&2; false)
+      - bash infra/scripts/install-opentofu.sh /usr/local/bin
+  build:
+    on-failure: ABORT
+    commands:
+      - bash infra/scripts/codebuild-infra.sh plan
+      - export PLAN_SHA256="$(cd plan-output && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1)" && echo "PLAN_SHA256=$PLAN_SHA256"
+
+artifacts:
+  base-directory: plan-output
+  files:
+    - "**/*"

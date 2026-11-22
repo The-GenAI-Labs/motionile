@@ -1,0 +1,23 @@
+version: 0.2
+
+env:
+  shell: bash
+  variables:
+${variables}
+
+phases:
+  pre_build:
+    on-failure: ABORT
+    commands:
+      - test "$CODEBUILD_INITIATOR" = "codepipeline/${pipeline_name}" || (echo "refused - only the ${pipeline_name} pipeline starts this build, not $CODEBUILD_INITIATOR" >&2; false)
+      - test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT" || (echo "refused - the checkout is not the approved commit $SOURCE_COMMIT" >&2; false)
+      - if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then git fetch --quiet --no-tags --unshallow origin; fi
+      - git fetch --quiet --no-tags origin "+refs/heads/${source_branch}:refs/remotes/origin/${source_branch}" || git rev-parse --verify --quiet "refs/remotes/origin/${source_branch}"
+      - git merge-base --is-ancestor HEAD "refs/remotes/origin/${source_branch}" || (echo "refused - HEAD is not on origin/${source_branch}" >&2; false)
+      - test -f "${baseline_marker}" || (echo "refused - this commit predates the CodePipeline delivery, ${baseline_marker} is missing" >&2; false)
+  build:
+    on-failure: ABORT
+    commands:
+      - bash deploy/scripts/codebuild-release.sh
+    finally:
+      - bash deploy/scripts/codebuild-release.sh cleanup

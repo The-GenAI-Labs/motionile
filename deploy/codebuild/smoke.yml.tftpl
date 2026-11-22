@@ -1,0 +1,14 @@
+version: 0.2
+
+env:
+  shell: bash
+  variables:
+${variables}
+
+phases:
+  build:
+    on-failure: ABORT
+    commands:
+      - test "$CODEBUILD_INITIATOR" = "codepipeline/${pipeline_name}" || (echo "refused - only the ${pipeline_name} pipeline starts this build, not $CODEBUILD_INITIATOR" >&2; false)
+      - test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT" || (echo "refused - the checkout is not the approved commit $SOURCE_COMMIT" >&2; false)
+      - bash deploy/scripts/codebuild-smoke.sh

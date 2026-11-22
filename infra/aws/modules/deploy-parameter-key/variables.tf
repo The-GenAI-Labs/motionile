@@ -18,6 +18,16 @@ variable "parameter_arns" {
   }
 }
 
+variable "deploy_role_parameter_arns" {
+  description = "Deploy-only parameters the GitHub deploy role may decrypt, a subset of parameter_arns: only DATABASE_MIGRATION_URL, the one _deploy.yml reads."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.deploy_role_parameter_arns) > 0
+    error_message = "Name the parameters the GitHub deploy role decrypts."
+  }
+}
+
 variable "pipeline_role_arn" {
   description = "ARN of the CodeBuild release role of modules/pipeline, which also decrypts its deploy parameters and stores the pinned host key; null while codebuild_pipeline is off (ADR 0093)."
   type        = string

@@ -4,7 +4,7 @@ This runbook explains how Motionile deployments run, how to watch them, and how 
 
 It assumes [bootstrap-aws.md](bootstrap-aws.md) and [github-setup.md](github-setup.md) are done. Commands on your machine run from the repository root with `export AWS_PROFILE=<AWS_PROFILE>` and `repo=<GITHUB_OWNER>/<GITHUB_REPOSITORY>` set.
 
-While GitHub Actions is unavailable, the CodeBuild project `motionile-<env>-release` runs the same steps as `deploy-staging.yml` and `_deploy.yml` for one environment, started with `aws codebuild start-build`; [codebuild-pipeline.md](codebuild-pipeline.md#6-release) describes it and [its rollback](codebuild-pipeline.md#7-roll-back) ([ADR 0093](../adr/0093-codebuild-delivery-and-production-first-launch.md)). Everything below about `deploy.sh`, the logs on the instance, manual rollbacks and the migration checklist applies unchanged.
+While GitHub Actions is unavailable, the CodeBuild project `motionile-<env>-release` runs the same steps as `deploy-staging.yml` and `_deploy.yml` for one environment, started only by the `motionile-<env>-release` pipeline after a manual approval; [codebuild-pipeline.md](codebuild-pipeline.md#8-release) describes it and [its rollback](codebuild-pipeline.md#9-roll-back) ([ADR 0093](../adr/0093-codebuild-delivery-and-production-first-launch.md)). Everything below about `deploy.sh`, the logs on the instance, manual rollbacks and the migration checklist applies unchanged.
 
 ## How a deployment works
 

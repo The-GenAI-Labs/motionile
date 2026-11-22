@@ -1,6 +1,21 @@
+output "pipeline_name" {
+  description = "CodePipeline that releases the environment: Source, manual approval, Release; start it with aws codepipeline start-pipeline-execution --name <value>."
+  value       = aws_codepipeline.release.name
+}
+
 output "project_name" {
-  description = "CodeBuild project that releases the environment; start it with aws codebuild start-build --project-name <value>."
+  description = "CodeBuild project of the Release stage; only the pipeline starts it."
   value       = aws_codebuild_project.release.name
+}
+
+output "pipeline_role_arn" {
+  description = "Service role of the release pipeline."
+  value       = aws_iam_role.pipeline.arn
+}
+
+output "sweeper_function_name" {
+  description = "Lambda function that revokes stale codebuild-* port 22 rules."
+  value       = aws_lambda_function.sweeper.function_name
 }
 
 output "role_arn" {
@@ -13,9 +28,9 @@ output "artifact_bucket_name" {
   value       = aws_s3_bucket.artifacts.bucket
 }
 
-output "buildcache_repository_url" {
-  description = "ECR repository of the BuildKit registry cache, tagged per image."
-  value       = aws_ecr_repository.buildcache.repository_url
+output "trust_record_path" {
+  description = "SSM path of the image trust records, one String parameter per released commit holding both image digests."
+  value       = "/motionile-deploy/${var.environment}/images"
 }
 
 output "log_group_name" {

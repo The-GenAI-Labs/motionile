@@ -306,9 +306,10 @@ module "iam_github" {
 module "deploy_parameter_key" {
   source = "../deploy-parameter-key"
 
-  name            = local.name
-  deploy_role_arn = module.iam_github.deploy_role_arn
-  parameter_arns  = module.secrets.deploy_parameter_arns
+  name                       = local.name
+  deploy_role_arn            = module.iam_github.deploy_role_arn
+  parameter_arns             = module.secrets.deploy_parameter_arns
+  deploy_role_parameter_arns = [module.secrets.deploy_parameter_arns_by_name["DATABASE_MIGRATION_URL"]]
 
   pipeline_role_arn               = var.codebuild_pipeline ? module.pipeline[0].role_arn : null
   pipeline_decrypt_parameter_arns = var.codebuild_pipeline ? [for name in local.pipeline_read_parameter_names : module.secrets.deploy_parameter_arns_by_name[name]] : []
@@ -329,9 +330,15 @@ module "pipeline" {
   deploy_parameter_arns          = module.secrets.deploy_parameter_arns_by_name
   deploy_parameter_key_arn       = module.deploy_parameter_key.key_arn
   instance_arn                   = module.compute.instance_arn
+  security_group_arn             = module.compute.security_group_arn
   artifact_bucket_name           = "${local.bucket_prefix}-release-artifacts"
+  pipeline_artifact_bucket_name  = "${local.bucket_prefix}-pipeline-artifacts"
   log_retention_days             = var.log_retention_days
   deployment_variables           = local.release_variables
+  release_buildspec              = file("${var.codebuild_buildspec_directory}/release.yml")
+  ci_project_name                = "${var.project}-ci"
+  alert_topic_arn                = module.observability.alert_topic_arn
+  alert_key_arn                  = module.observability.kms_key_arn
 }
 
 module "dns" {

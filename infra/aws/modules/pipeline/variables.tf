@@ -24,7 +24,7 @@ variable "repository_url" {
 }
 
 variable "source_branch" {
-  description = "Branch the release project builds when StartBuild does not override the source version."
+  description = "Branch the release pipeline reads; the release refuses any commit that is not on it (prod, or develop for staging)."
   type        = string
 
   validation {
@@ -34,7 +34,7 @@ variable "source_branch" {
 }
 
 variable "build_on_push" {
-  description = "Add a CodeBuild webhook that starts a release on every push to source_branch; off by default, so releases start only through StartBuild."
+  description = "Start a pipeline execution on every push to source_branch; it still waits for the manual approval. Off by default, so executions start only through StartPipelineExecution."
   type        = bool
   default     = false
 }
@@ -102,11 +102,11 @@ variable "artifact_bucket_name" {
 variable "artifact_retention_days" {
   description = "Days the release SBOMs are kept."
   type        = number
-  default     = 365
+  default     = 1095
 
   validation {
-    condition     = var.artifact_retention_days >= 30
-    error_message = "Keep release SBOMs for at least 30 days."
+    condition     = var.artifact_retention_days >= 1095
+    error_message = "Keep release SBOMs for at least 1095 days."
   }
 }
 
@@ -142,4 +142,50 @@ variable "image" {
   description = "CodeBuild curated image of the release project: Ubuntu, for Playwright's system dependencies, with Docker and buildx."
   type        = string
   default     = "aws/codebuild/standard:7.0"
+}
+
+variable "release_buildspec" {
+  description = "Buildspec of the release project, the content of deploy/codebuild/release.yml read by OpenTofu, so the commit being released cannot replace the ancestry check that runs before its own scripts."
+  type        = string
+
+  validation {
+    condition     = strcontains(var.release_buildspec, "merge-base --is-ancestor HEAD")
+    error_message = "The release buildspec must check that the commit is on the source branch before running anything from it."
+  }
+}
+
+variable "ci_project_name" {
+  description = "CodeBuild project of infra/aws/bootstrap whose SUCCEEDED build of a commit every release requires."
+  type        = string
+}
+
+variable "security_group_arn" {
+  description = "ARN of the application security group whose codebuild-* port 22 rules the sweeper revokes."
+  type        = string
+}
+
+variable "alert_topic_arn" {
+  description = "SNS alert topic of the environment, for direct CodeBuild calls and revoked SSH rules."
+  type        = string
+}
+
+variable "alert_key_arn" {
+  description = "KMS key that encrypts the alert topic; the sweeper role encrypts its reports with it through SNS."
+  type        = string
+}
+
+variable "pipeline_artifact_bucket_name" {
+  description = "Globally unique name of the private bucket of the release pipeline artifacts."
+  type        = string
+}
+
+variable "sweeper_interval_minutes" {
+  description = "Minutes between two runs of the SSH rule sweeper."
+  type        = number
+  default     = 15
+
+  validation {
+    condition     = var.sweeper_interval_minutes >= 5 && var.sweeper_interval_minutes <= 60
+    error_message = "sweeper_interval_minutes must be between 5 and 60."
+  }
 }

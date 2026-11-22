@@ -4,7 +4,7 @@ The owner's order of operations for taking Motionile live on `<PRODUCTION_DOMAIN
 
 Conventions: run commands from the repository root with `export AWS_PROFILE=<AWS_PROFILE>` and `repo=<GITHUB_OWNER>/<GITHUB_REPOSITORY>`. Never commit `terraform.tfvars`, `infra/parameters/*.env` or plans.
 
-**While GitHub Actions is unavailable** ([ADR 0093](../adr/0093-codebuild-delivery-and-production-first-launch.md)), production may launch before staging exists, and AWS CodeBuild replaces the workstation applies and the deploy workflows. Follow [codebuild-pipeline.md](codebuild-pipeline.md) for steps 1, 2 and 12: it seeds the account, generates the keys, keeps the variables in `s3://<STATE_BUCKET_NAME>/config/production.tfvars` instead of `terraform.tfvars`, applies through `motionile-infra` and deploys through `motionile-production-release`. Wherever a step below runs `tofu ... apply`, edit and upload that file and start `motionile-infra` with `ACTION=apply` instead; wherever it mentions a GitHub environment, the CodeBuild project replaces it ([codebuild-pipeline.md](codebuild-pipeline.md#what-replaces-the-github-variables-and-secrets)). Every other step is the same.
+**While GitHub Actions is unavailable** ([ADR 0093](../adr/0093-codebuild-delivery-and-production-first-launch.md)), production may launch before staging exists, and AWS CodeBuild replaces the workstation applies and the deploy workflows. Follow [codebuild-pipeline.md](codebuild-pipeline.md) for steps 1, 2 and 12: it seeds the account from `prod`, generates the keys, keeps the variables in `s3://<STATE_BUCKET_NAME>/config/production.tfvars` instead of `terraform.tfvars`, applies through the `motionile-infra` pipeline after a manual approval and deploys through the `motionile-production-release` pipeline. Wherever a step below runs `tofu ... apply`, edit and upload that file and start `motionile-infra` with `ACTION=apply` instead; wherever it mentions a GitHub environment or its required reviewers, the pipeline and its approval replace it ([codebuild-pipeline.md](codebuild-pipeline.md#what-replaces-the-github-variables-and-secrets)). Every other step is the same.
 
 ## 1. Apply production infrastructure
 
@@ -121,7 +121,7 @@ After step 12 has deployed the API, register the owner account on `https://<PROD
 
 Expected result: every job green, a tag `v1.0.0` on `prod` and a GitHub Release with notes.
 
-Without GitHub Actions, start `motionile-production-release` instead ([codebuild-pipeline.md](codebuild-pipeline.md#6-release)). Expected result: the build `SUCCEEDED` and `/health/live` reports `sha-<12 characters>`; no tag or GitHub Release is created until a release runs on Actions again.
+Without GitHub Actions, start the `motionile-production-release` pipeline and approve it instead ([codebuild-pipeline.md](codebuild-pipeline.md#8-release)). Expected result: the execution `Succeeded` and `/health/live` reports `sha-<12 characters>`; no tag or GitHub Release is created until a release runs on Actions again.
 
 ## 13. Smoke checks
 

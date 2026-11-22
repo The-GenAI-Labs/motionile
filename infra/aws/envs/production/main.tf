@@ -66,5 +66,6 @@ module "environment" {
   pipeline_build_on_push                 = var.pipeline_build_on_push
   render_seccomp_profile_path            = "${path.root}/../../../../deploy/seccomp/playwright.json"
   parameter_catalog_path                 = "${path.root}/../../../../deploy/parameters.csv"
+  codebuild_buildspec_directory          = "${path.root}/../../../../deploy/codebuild"
   systemd_unit_directory                 = "${path.root}/../../../../deploy/systemd"
 }

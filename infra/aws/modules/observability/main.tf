@@ -109,6 +109,23 @@ data "aws_iam_policy_document" "alerts_key" {
       values   = ["arn:${data.aws_partition.current.partition}:budgets::${local.account_id}:*"]
     }
   }
+
+  statement {
+    sid       = "AllowEnvironmentEventRules"
+    actions   = ["kms:GenerateDataKey*", "kms:Decrypt"]
+    resources = ["*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["events.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+  }
 }
 
 resource "aws_kms_key" "alerts" {
@@ -194,6 +211,23 @@ data "aws_iam_policy_document" "alerts_topic" {
       test     = "ArnLike"
       variable = "aws:SourceArn"
       values   = ["arn:${data.aws_partition.current.partition}:budgets::${local.account_id}:*"]
+    }
+  }
+
+  statement {
+    sid       = "AllowEnvironmentEventRules"
+    actions   = ["sns:Publish"]
+    resources = [aws_sns_topic.alerts.arn]
+
+    principals {
+      type        = "Service"
+      identifiers = ["events.amazonaws.com"]
+    }
+
+    condition {
+      test     = "ArnLike"
+      variable = "aws:SourceArn"
+      values   = ["arn:${data.aws_partition.current.partition}:events:${data.aws_region.current.region}:${local.account_id}:rule/${var.name}-*"]
     }
   }
 }

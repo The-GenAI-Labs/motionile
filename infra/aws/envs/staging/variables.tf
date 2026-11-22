@@ -324,7 +324,7 @@ variable "edge_deletion_protection" {
 }
 
 variable "codebuild_pipeline" {
-  description = "Create the CodeBuild release project that builds and deploys staging while GitHub Actions is unavailable (ADR 0093)."
+  description = "Create the release pipeline that builds and deploys staging after a manual approval while GitHub Actions is unavailable (ADR 0093)."
   type        = bool
   default     = false
 }
@@ -336,13 +336,13 @@ variable "codeconnections_connection_arn" {
 }
 
 variable "pipeline_source_branch" {
-  description = "Branch the release project builds unless StartBuild overrides the source version."
+  description = "Branch the release pipeline reads; the release refuses any commit that is not on it."
   type        = string
   default     = "develop"
 }
 
 variable "pipeline_build_on_push" {
-  description = "Start a release on every push to pipeline_source_branch through a CodeBuild webhook."
+  description = "Start a release pipeline execution on every push to pipeline_source_branch; it still waits for the manual approval."
   type        = bool
   default     = false
 }

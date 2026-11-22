@@ -1,14 +1,16 @@
 import base64
 import hashlib
-import io
+import importlib.util
 import json
 import re
 import shutil
 import stat
 import subprocess
-import tarfile
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
+from types import ModuleType
+from typing import Any, cast
 
 import pytest
 import yaml
@@ -18,13 +20,26 @@ DEPLOY_DIR = REPOSITORY_ROOT / "deploy"
 INFRA_SCRIPTS = REPOSITORY_ROOT / "infra" / "scripts"
 WORKFLOWS = REPOSITORY_ROOT / ".github" / "workflows"
 RELEASE_SCRIPT = DEPLOY_DIR / "scripts" / "codebuild-release.sh"
+CI_SCRIPT = DEPLOY_DIR / "scripts" / "codebuild-ci.sh"
+INSTALL_BUILD_TOOLS = DEPLOY_DIR / "scripts" / "install-build-tools.sh"
 INFRA_SCRIPT = INFRA_SCRIPTS / "codebuild-infra.sh"
 GENERATE_KEYS = INFRA_SCRIPTS / "generate-keys.sh"
 INSTALL_OPENTOFU = INFRA_SCRIPTS / "install-opentofu.sh"
 PUT_PARAMETERS = INFRA_SCRIPTS / "put-parameters.sh"
-BUILDSPECS = (DEPLOY_DIR / "codebuild" / "infra.yml", DEPLOY_DIR / "codebuild" / "release.yml")
-CODEBUILD_SCRIPTS = (RELEASE_SCRIPT, INFRA_SCRIPT, GENERATE_KEYS, INSTALL_OPENTOFU)
+SWEEPER = REPOSITORY_ROOT / "infra" / "aws" / "modules" / "pipeline" / "files" / "ssh_rule_sweeper.py"
+BUILDSPEC_DIR = DEPLOY_DIR / "codebuild"
+BUILDSPECS = tuple(sorted(BUILDSPEC_DIR.glob("*.yml")))
+GATED_BUILDSPECS = (BUILDSPEC_DIR / "release.yml", BUILDSPEC_DIR / "infra-plan.yml", BUILDSPEC_DIR / "infra-apply.yml")
+CODEBUILD_SCRIPTS = (RELEASE_SCRIPT, CI_SCRIPT, INSTALL_BUILD_TOOLS, INFRA_SCRIPT, GENERATE_KEYS, INSTALL_OPENTOFU)
+ANCESTRY_COMMANDS = (
+    'if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; '
+    "then git fetch --quiet --no-tags --unshallow origin; fi",
+    'git fetch --quiet --no-tags origin "+refs/heads/${SOURCE_BRANCH}:refs/remotes/origin/${SOURCE_BRANCH}" '
+    '|| git rev-parse --verify --quiet "refs/remotes/origin/${SOURCE_BRANCH}"',
+    'git merge-base --is-ancestor HEAD "refs/remotes/origin/${SOURCE_BRANCH}"',
+)
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
+OTHER_COMMIT = "fedcba9876543210fedcba9876543210fedcba98"
 RELEASE = "sha-0123456789ab"
 REGISTRY = "123456789012.dkr.ecr.ap-south-1.amazonaws.com"
 DEPLOY_HOST = "203.0.113.10"
@@ -34,6 +49,16 @@ MIGRATION_URL = "postgresql://motionile:owner-secret@db.example/motionile?sslmod
 PRIVATE_KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\nprivate-key-material\n-----END OPENSSH PRIVATE KEY-----\n"
 HUGGING_FACE_VALUE = "hf_value-for-tests"
 STATE_BUCKET = "motionile-tofu-state-123456789012"
+CI_PROJECT = "motionile-ci"
+TRUST_RECORD = f"/motionile-deploy/staging/images/{COMMIT}"
+SCAN_FLAGS = "--scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1"
+CREDENTIAL_VARIABLES = (
+    "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI",
+    "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN",
+)
 
 AWS_STUB = r"""#!/usr/bin/env bash
 printf '%s\n' "$*" >> "$STUB_LOG"
@@ -50,6 +75,7 @@ while (($#)); do
     --key-id) key_id="$2"; shift ;;
     --query) query="$2"; shift ;;
     --overwrite) overwrite=yes ;;
+    --no-overwrite) overwrite=no ;;
     --parameter-filters) filters="$2"; shift ;;
     --bucket) bucket="$2"; shift ;;
     --key) object_key="$2"; shift ;;
@@ -59,6 +85,11 @@ while (($#)); do
 done
 stored() { printf '%s/%s' "$STUB_STORE" "$(printf '%s' "$1" | tr '/' '%')"; }
 s3_path() { local location="${1#s3://}"; printf '%s/%s' "$STUB_S3" "$location"; }
+flat() { printf '%s' "$1" | tr '/' '_'; }
+digest_of() {
+  if [[ -f "$STUB_DIR/digest-$(flat "$1")" ]]; then cat "$STUB_DIR/digest-$(flat "$1")"; return; fi
+  printf 'sha256:%s' "$(printf '%s' "$1" | sha256sum | cut -c1-64)"
+}
 case "$service $operation" in
   "ssm get-parameter")
     path=$(stored "$name")
@@ -77,6 +108,7 @@ case "$service $operation" in
     ;;
   "ssm put-parameter")
     path=$(stored "$name")
+    [[ -z "${FAIL_PUT:-}" ]] || exit 254
     if [[ -f "$path.value" && "$overwrite" != "yes" ]]; then
       echo "An error occurred (ParameterAlreadyExists) when calling the PutParameter operation" >&2
       exit 254
@@ -85,6 +117,10 @@ case "$service $operation" in
     printf '%s' "$type" > "$path.type"
     : > "$path.key"
     [[ "$type" == "SecureString" ]] && printf '%s' "${key_id:-alias/aws/ssm}" > "$path.key"
+    ;;
+  "ssm delete-parameter")
+    path=$(stored "$name")
+    rm -f "$path.value" "$path.type" "$path.key"
     ;;
   "ssm describe-parameters")
     path=$(stored "${filters##*Values=}")
@@ -102,6 +138,7 @@ case "$service $operation" in
     destination="${arguments[$((count - 1))]}"
     [[ "$source" == s3://* ]] && source=$(s3_path "$source")
     if [[ "$destination" == s3://* ]]; then
+      [[ -z "${FAIL_S3_UPLOAD:-}" ]] || exit 1
       destination=$(s3_path "$destination")
       bucket_directory="${destination#"$STUB_S3"/}"
       [[ -d "$STUB_S3/${bucket_directory%%/*}" ]] || exit 1
@@ -111,10 +148,21 @@ case "$service $operation" in
     ;;
   "ecr get-login-password") echo token ;;
   "ecr describe-images")
-    [[ -n "${STUB_IMAGES_EXIST:-}" || -f "$STUB_DIR/pushed-$(printf '%s' "$repository" | tr '/' '_')" ]] || exit 254
+    [[ -n "${STUB_IMAGES_EXIST:-}" || -f "$STUB_DIR/pushed-$(flat "$repository")" ]] || exit 254
+    [[ "$query" == "imageDetails[0].imageDigest" ]] && digest_of "$repository" && printf '\n'
     ;;
   "ec2 get-console-output") cat "$STUB_CONSOLE" ;;
   "ec2 authorize-security-group-ingress") [[ -z "${FAIL_AUTHORIZE:-}" ]] || exit 254 ;;
+  "ec2 describe-security-group-rules")
+    if [[ -f "$STUB_DIR/rules.json" ]]; then cat "$STUB_DIR/rules.json"; else echo '{"SecurityGroupRules": []}'; fi
+    ;;
+  "codebuild list-builds-for-project")
+    builds="$STUB_DIR/ci-builds.json"
+    if [[ -f "$builds" ]]; then jq '{ids: [.[].id]}' "$builds"; else echo '{"ids": []}'; fi
+    ;;
+  "codebuild batch-get-builds")
+    jq '{builds: .}' "$STUB_DIR/ci-builds.json"
+    ;;
 esac
 exit 0
 """
@@ -124,18 +172,36 @@ printf '%s\n' "$*" >> "$STUB_LOG"
 case "$1" in
   login) cat >/dev/null ;;
   push)
-    reference="${2##* }"
+    reference="${3:-$2}"
     repository="${reference#*/}"
     repository="${repository%%:*}"
     touch "$STUB_DIR/pushed-$(printf '%s' "$repository" | tr '/' '_')"
     ;;
-  buildx)
-    if [[ "$2" == "build" ]]; then
-      for argument in "$@"; do
-        case "$argument" in id=HF_TOKEN,src=*) cp "${argument#id=HF_TOKEN,src=}" "$STUB_DIR/secret-seen" ;; esac
-      done
-    fi
+  build)
+    for argument in "$@"; do
+      case "$argument" in id=HF_TOKEN,src=*) cp "${argument#id=HF_TOKEN,src=}" "$STUB_DIR/secret-seen" ;; esac
+    done
     ;;
+  save)
+    printf 'image archive of %s\n' "${*: -1}" > "$3"
+    ;;
+esac
+exit 0
+"""
+
+GIT_STUB = r"""#!/usr/bin/env bash
+printf 'git %s\n' "$*" >> "$STUB_LOG"
+[[ "$1" == "-C" ]] && shift 2
+case "$1" in
+  rev-parse)
+    case "$2" in
+      HEAD) echo "${STUB_HEAD}" ;;
+      --is-shallow-repository) echo "${STUB_SHALLOW:-false}" ;;
+      --verify) [[ -z "${STUB_NO_REMOTE_REF:-}" ]] || exit 1 ;;
+    esac
+    ;;
+  fetch) [[ -z "${FAIL_FETCH:-}" ]] || exit 1 ;;
+  merge-base) [[ -z "${STUB_NOT_ANCESTOR:-}" ]] || exit 1 ;;
 esac
 exit 0
 """
@@ -190,6 +256,15 @@ state="absent"
 [[ -n "$directory" && -f "$directory/terraform.tfstate" ]] && state="present"
 printf 'tofu %s state=%s\n' "$*" "$state" >> "$STUB_LOG"
 case " $* " in
+  *" plan "*)
+    for argument in "$@"; do
+      case "$argument" in -out=*) printf 'saved plan\n' > "${argument#-out=}" ;; esac
+    done
+    if [[ -n "${STUB_BUILD_PACKAGE:-}" ]]; then
+      mkdir -p "$directory/.terraform/build"
+      printf 'lambda package\n' > "$directory/.terraform/build/$STUB_BUILD_PACKAGE"
+    fi
+    ;;
   *" apply "*)
     [[ -z "${FAIL_APPLY:-}" ]] || exit 1
     [[ -n "${STUB_CREATE_BUCKET:-}" ]] && mkdir -p "$STUB_S3/$STUB_CREATE_BUCKET"
@@ -202,12 +277,40 @@ esac
 exit 0
 """
 
+TOOL_STUB = r"""#!/usr/bin/env bash
+credentials="${AWS_ACCESS_KEY_ID:-}${AWS_SECRET_ACCESS_KEY:-}${AWS_SESSION_TOKEN:-}"
+credentials="$credentials${AWS_CONTAINER_CREDENTIALS_RELATIVE_URI:-}${AWS_CONTAINER_CREDENTIALS_FULL_URI:-}"
+tool="$(basename "$0")"
+printf '%s %s WEB_BASE_URL=%s CI=%s AWS=%s\n' "$tool" "$*" "${WEB_BASE_URL:-}" "${CI:-}" "$credentials" >> "$STUB_LOG"
+[[ "$(basename "$0")" == "pnpm" && "$*" == *"run smoke"* && -n "${FAIL_SMOKE:-}" ]] && exit 1
+[[ "$(basename "$0")" == "trivy" && "$*" == *"--exit-code 1"* && -n "${FAIL_SCAN:-}" ]] && exit 1
+if [[ "$(basename "$0")" == "trivy" && "$*" == *"--format cyclonedx"* ]]; then
+  previous=""
+  for argument in "$@"; do
+    [[ "$previous" == "--output" ]] && printf '{"bomFormat":"CycloneDX","components":[{}]}' > "$argument"
+    previous="$argument"
+  done
+fi
+[[ "$1" == "--version" ]] && echo 0.0.0
+exit 0
+"""
+
+INSTALLER_STUB = r"""#!/usr/bin/env bash
+printf 'install-build-tools %s\n' "$*" >> "$STUB_LOG"
+directory="$1"
+shift
+mkdir -p "$directory/bin"
+for tool in "$@"; do
+  cp "$STUB_DIR/tool" "$directory/bin/$tool"
+done
+"""
+
 
 @dataclass
 class Sandbox:
     root: Path
     stub_dir: Path
-    env: dict[str, str]
+    env: dict[str, str] = field(default_factory=dict[str, str])
 
     @property
     def store(self) -> Path:
@@ -272,12 +375,14 @@ def make_sandbox(tmp_path: Path) -> Sandbox:
     for name, content in (
         ("aws", AWS_STUB),
         ("docker", DOCKER_STUB),
+        ("git", GIT_STUB),
         ("ssh", SSH_STUB),
         ("rsync", RSYNC_STUB),
         ("curl", CURL_STUB),
         ("tofu", TOFU_STUB),
     ):
         write_stub(bin_dir / name, content)
+    write_stub(stub_dir / "tool", TOOL_STUB)
     for directory in ("store", "s3", "downloads"):
         (stub_dir / directory).mkdir()
     console = stub_dir / "console.txt"
@@ -298,6 +403,7 @@ def make_sandbox(tmp_path: Path) -> Sandbox:
         "STUB_CONSOLE": str(console),
         "STUB_BUILD_IP": BUILD_IP,
         "STUB_VERSION": RELEASE,
+        "STUB_HEAD": COMMIT,
         "AWS_REGION": "ap-south-1",
     }
     return Sandbox(root=root, stub_dir=stub_dir, env=env)
@@ -318,18 +424,46 @@ def release_env(sandbox: Sandbox, environment: str = "staging") -> dict[str, str
         "API_URL": "https://api.example.com",
         "MCP_URL": "https://mcp.example.com",
         "WEB_URL": "https://example.com",
-        "ARTIFACT_BUCKET": "motionile-staging-123456789012-release-artifacts",
-        "BUILDCACHE_REPOSITORY": f"{environment}/buildcache",
+        "ARTIFACT_BUCKET": f"motionile-{environment}-123456789012-release-artifacts",
+        "SOURCE_BRANCH": "prod",
+        "CI_PROJECT_NAME": CI_PROJECT,
         "CODEBUILD_RESOLVED_SOURCE_VERSION": COMMIT,
         "CODEBUILD_BUILD_NUMBER": "42",
         "RELEASE_WORK_DIR": str(sandbox.stub_dir / "work"),
         "RELEASE_SSH_ATTEMPTS": "2",
         "RELEASE_SSH_DELAY_SECONDS": "0",
         "STUB_IMAGES_EXIST": "1",
+        "AWS_ACCESS_KEY_ID": "stub-access-key",
+        "AWS_SECRET_ACCESS_KEY": "stub-secret-key",
+        "AWS_SESSION_TOKEN": "stub-session-token",
+        "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "/v2/credentials/stub",
     }
 
 
-def seed_release_parameters(sandbox: Sandbox, environment: str = "staging", known_hosts: bool = True) -> None:
+def digest(text: str) -> str:
+    return "sha256:" + hashlib.sha256(text.encode()).hexdigest()
+
+
+def trust_record_of(environment: str = "staging") -> str:
+    return json.dumps(
+        {
+            "motionile-api": digest(f"{environment}/motionile-api"),
+            "motionile-worker": digest(f"{environment}/motionile-worker"),
+        }
+    )
+
+
+def record_ci_builds(sandbox: Sandbox, builds: Iterable[tuple[str, str]]) -> None:
+    documents = [
+        {"id": f"{CI_PROJECT}:{index}", "resolvedSourceVersion": commit, "buildStatus": status}
+        for index, (commit, status) in enumerate(builds)
+    ]
+    (sandbox.stub_dir / "ci-builds.json").write_text(json.dumps(documents), encoding="utf-8")
+
+
+def seed_release_parameters(
+    sandbox: Sandbox, environment: str = "staging", known_hosts: bool = True, trust_record: bool = True
+) -> None:
     deploy_key = f"alias/motionile-{environment}-deploy-parameters"
     sandbox.put(f"/motionile-deploy/{environment}/DATABASE_MIGRATION_URL", MIGRATION_URL, key=deploy_key)
     sandbox.put(f"/motionile-deploy/{environment}/DEPLOY_SSH_PRIVATE_KEY", PRIVATE_KEY, key=deploy_key)
@@ -338,35 +472,19 @@ def seed_release_parameters(sandbox: Sandbox, environment: str = "staging", know
         sandbox.put(
             f"/motionile-deploy/{environment}/DEPLOY_SSH_KNOWN_HOSTS", f"{DEPLOY_HOST} {HOST_KEY}", key=deploy_key
         )
+    if trust_record:
+        sandbox.put(
+            f"/motionile-deploy/{environment}/images/{COMMIT}", trust_record_of(environment), parameter_type="String"
+        )
+    record_ci_builds(sandbox, [(OTHER_COMMIT, "SUCCEEDED"), (COMMIT, "FAILED"), (COMMIT, "SUCCEEDED")])
 
 
-NODE_TOOL_STUB = """#!/usr/bin/env bash
-printf '%s %s WEB_BASE_URL=%s CI=%s\\n' "$(basename "$0")" "$*" "${WEB_BASE_URL:-}" "${CI:-}" >> "$STUB_LOG"
-[[ "$(basename "$0")" == "pnpm" && "$*" == *"run smoke"* && -n "${FAIL_SMOKE:-}" ]] && exit 1
-[[ "$1" == "--version" ]] && echo 0.0.0
-exit 0
-"""
-
-
-def provide_node(sandbox: Sandbox) -> None:
-    version = (REPOSITORY_ROOT / ".node-version").read_text(encoding="utf-8").strip()
-    archive_name = f"node-v{version}-linux-x64.tar.xz"
-    buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w:xz") as archive:
-        for tool in ("node", "npm", "pnpm"):
-            data = NODE_TOOL_STUB.encode()
-            member = tarfile.TarInfo(f"node-v{version}-linux-x64/bin/{tool}")
-            member.size = len(data)
-            member.mode = 0o755
-            archive.addfile(member, io.BytesIO(data))
-    downloads = sandbox.stub_dir / "downloads"
-    (downloads / archive_name).write_bytes(buffer.getvalue())
-    digest = hashlib.sha256(buffer.getvalue()).hexdigest()
-    (downloads / "SHASUMS256.txt").write_text(f"{'0' * 64}  other.tar.xz\n{digest}  {archive_name}\n", encoding="utf-8")
+def stub_installer(sandbox: Sandbox) -> None:
+    write_stub(sandbox.root / "deploy" / "scripts" / "install-build-tools.sh", INSTALLER_STUB)
 
 
 def run_release(sandbox: Sandbox, extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    provide_node(sandbox)
+    stub_installer(sandbox)
     script = sandbox.root / "deploy" / "scripts" / "codebuild-release.sh"
     return sandbox.run(script, extra_env={**release_env(sandbox), **(extra_env or {})})
 
@@ -375,12 +493,17 @@ def ingress_calls(sandbox: Sandbox, operation: str) -> list[str]:
     return [call for call in sandbox.log if call.startswith(f"ec2 {operation}-security-group-ingress")]
 
 
+def first_index(sandbox: Sandbox, predicate: Callable[[str], bool]) -> int:
+    return next(index for index, call in enumerate(sandbox.log) if predicate(call))
+
+
 def test_the_release_pipes_the_tag_the_release_and_the_owner_url_to_deploy_sh_on_stdin(sandbox: Sandbox) -> None:
     seed_release_parameters(sandbox)
 
     result = run_release(sandbox)
 
     ssh_calls = [call for call in sandbox.log if call.startswith("ssh ") and not call.endswith(" true")]
+    assert result.returncode == 0, result.stdout + result.stderr
     assert (sandbox.stub_dir / "ssh-stdin").read_text(encoding="utf-8") == f"{COMMIT} {RELEASE}\n{MIGRATION_URL}\n"
     assert len(ssh_calls) == 1
     assert ssh_calls[0].endswith(
@@ -389,20 +512,24 @@ def test_the_release_pipes_the_tag_the_release_and_the_owner_url_to_deploy_sh_on
     assert "owner-secret" not in result.stdout + result.stderr
     assert all("owner-secret" not in call and "private-key-material" not in call for call in sandbox.log)
     assert "private-key-material" not in result.stdout + result.stderr
-    assert result.returncode == 0, result.stdout + result.stderr
     assert f"released {COMMIT} to staging as {RELEASE}" in result.stdout
 
 
-def test_the_release_ends_with_the_smoke_test_against_the_web_app(sandbox: Sandbox) -> None:
+def test_the_smoke_test_runs_without_aws_credentials(sandbox: Sandbox) -> None:
     seed_release_parameters(sandbox)
 
     result = run_release(sandbox)
 
-    smoke = [call for call in sandbox.log if call.startswith("pnpm --filter @motionile/tests run smoke")]
+    pnpm_calls = [call for call in sandbox.log if call.startswith("pnpm ")]
+    smoke = [call for call in pnpm_calls if " run smoke " in call]
     assert result.returncode == 0, result.stdout + result.stderr
-    assert smoke == ["pnpm --filter @motionile/tests run smoke WEB_BASE_URL=https://example.com CI=true"]
-    assert "pnpm install --frozen-lockfile --filter @motionile/tests... WEB_BASE_URL= CI=true" in sandbox.log
-    assert any(call.startswith("npm install --global") and "pnpm@" in call for call in sandbox.log)
+    assert smoke == ["pnpm --filter @motionile/tests run smoke WEB_BASE_URL=https://example.com CI=true AWS="]
+    assert "pnpm install --frozen-lockfile --filter @motionile/tests... WEB_BASE_URL= CI=true AWS=" in pnpm_calls
+    assert all(call.endswith(" AWS=") for call in pnpm_calls)
+    assert f"install-build-tools {sandbox.stub_dir}/work/tools node pnpm" in sandbox.log
+    release = RELEASE_SCRIPT.read_text(encoding="utf-8")
+    assert "readonly AWS_CREDENTIAL_VARIABLES=(" + " ".join(CREDENTIAL_VARIABLES) + ")" in release
+    assert 'env "${unset_arguments[@]}" "$@"' in release
 
 
 def test_a_failed_version_check_fails_the_release(sandbox: Sandbox) -> None:
@@ -423,12 +550,12 @@ def test_the_release_opens_port_22_only_for_its_own_ip_and_revokes_it_after_the_
     authorized = ingress_calls(sandbox, "authorize")
     revoked = ingress_calls(sandbox, "revoke")
     assert len(authorized) == 1
-    assert f"CidrIp={BUILD_IP}/32,Description=codebuild-42" in authorized[0]
+    assert re.search(rf"CidrIp={BUILD_IP}/32,Description=codebuild-[0-9]{{10}}-42\}}", authorized[0])
     assert len(revoked) == 1
     assert f"CidrIp={BUILD_IP}/32" in revoked[0]
-    deploy_index = next(index for index, call in enumerate(sandbox.log) if "deploy.sh" in call)
+    deploy_index = first_index(sandbox, lambda call: "deploy.sh" in call)
     revoke_index = sandbox.log.index(revoked[0])
-    health_index = next(index for index, call in enumerate(sandbox.log) if "/health/" in call)
+    health_index = first_index(sandbox, lambda call: "/health/" in call)
     assert deploy_index < revoke_index < health_index
     assert not (sandbox.stub_dir / "work" / "ssh").exists()
 
@@ -463,16 +590,229 @@ def test_the_cleanup_step_revokes_port_22_left_by_a_killed_release(sandbox: Sand
     assert not (work / "build-ip").exists()
 
 
-def test_the_first_release_pins_the_host_key_from_the_console_output(sandbox: Sandbox) -> None:
+def test_every_release_first_sweeps_codebuild_port_22_rules_left_behind(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox)
+    rules = {
+        "SecurityGroupRules": [
+            {"IsEgress": False, "FromPort": 22, "CidrIpv4": "192.0.2.5/32", "Description": "codebuild-1700000000-7"},
+            {"IsEgress": False, "FromPort": 22, "CidrIpv4": "192.0.2.6/32", "Description": "codebuild-41"},
+            {"IsEgress": False, "FromPort": 22, "CidrIpv4": "192.0.2.7/32", "Description": "github-run-99"},
+            {"IsEgress": False, "FromPort": 443, "CidrIpv4": "0.0.0.0/0", "Description": "codebuild-not-ssh"},
+            {"IsEgress": True, "FromPort": 22, "CidrIpv4": "0.0.0.0/0", "Description": "codebuild-egress"},
+        ]
+    }
+    (sandbox.stub_dir / "rules.json").write_text(json.dumps(rules), encoding="utf-8")
+
+    result = run_release(sandbox)
+
+    revoked = ingress_calls(sandbox, "revoke")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert [call for call in revoked if "192.0.2." in call] == [
+        call for call in revoked if "CidrIp=192.0.2.5/32" in call or "CidrIp=192.0.2.6/32" in call
+    ]
+    assert len([call for call in revoked if "192.0.2." in call]) == 2
+    assert not any("0.0.0.0/0" in call for call in revoked)
+    sweep_index = first_index(sandbox, lambda call: "CidrIp=192.0.2.6/32" in call)
+    assert sweep_index < first_index(sandbox, lambda call: call.startswith("ec2 authorize-security-group-ingress"))
+    assert "revoked the stale port 22 rule codebuild-41 for 192.0.2.6/32" in result.stdout
+
+
+def test_the_release_refuses_a_commit_that_is_not_on_the_source_branch(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox)
+
+    result = run_release(sandbox, {"STUB_NOT_ANCESTOR": "1", "STUB_IMAGES_EXIST": ""})
+
+    assert result.returncode != 0
+    assert f"{COMMIT} is not on origin/prod" in result.stderr
+    assert any(
+        call.startswith("git -C") and "fetch --quiet --no-tags origin +refs/heads/prod:refs/remotes/origin/prod" in call
+        for call in sandbox.log
+    )
+    assert not any(call.startswith(("build ", "push ")) for call in sandbox.log)
+    assert ingress_calls(sandbox, "authorize") == []
+
+
+def test_the_release_unshallows_the_clone_before_the_ancestry_check(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox)
+
+    result = run_release(sandbox, {"STUB_SHALLOW": "true"})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    unshallow = first_index(sandbox, lambda call: "--unshallow" in call)
+    assert unshallow < first_index(sandbox, lambda call: "merge-base --is-ancestor" in call)
+
+
+def test_the_release_refuses_a_checkout_other_than_the_resolved_commit(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox)
+
+    result = run_release(sandbox, {"STUB_HEAD": OTHER_COMMIT})
+
+    assert result.returncode != 0
+    assert f"the checkout is {OTHER_COMMIT} but CodeBuild resolved {COMMIT}" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "builds",
+    [[], [(COMMIT, "FAILED"), (COMMIT, "IN_PROGRESS")], [(OTHER_COMMIT, "SUCCEEDED")]],
+    ids=["no-build", "no-success", "other-commit"],
+)
+def test_the_release_refuses_a_commit_without_a_succeeded_ci_build(
+    sandbox: Sandbox, builds: list[tuple[str, str]]
+) -> None:
+    seed_release_parameters(sandbox)
+    record_ci_builds(sandbox, builds)
+
+    result = run_release(sandbox, {"STUB_IMAGES_EXIST": ""})
+
+    assert result.returncode != 0
+    assert f"{CI_PROJECT} has no SUCCEEDED build of {COMMIT}" in result.stderr
+    assert any(
+        f"codebuild list-builds-for-project --region ap-south-1 --project-name {CI_PROJECT}" in call
+        for call in sandbox.log
+    )
+    assert not any(call.startswith(("build ", "push ")) for call in sandbox.log)
+    assert ingress_calls(sandbox, "authorize") == []
+
+
+def test_the_release_builds_missing_images_with_the_host_engine_and_hf_token_only_as_a_buildkit_secret(
+    sandbox: Sandbox,
+) -> None:
+    seed_release_parameters(sandbox, trust_record=False)
+
+    result = run_release(sandbox, {"STUB_IMAGES_EXIST": ""})
+
+    builds = [call for call in sandbox.log if call.startswith("build ")]
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert len(builds) == 2
+    api, worker = builds
+    assert "--target api" in api
+    assert "--build-arg PROMPTGUARD_SOURCE=export" in api
+    assert "--secret id=HF_TOKEN,src=" in api
+    assert "--target worker" in worker
+    assert "--build-arg PROMPTGUARD_SOURCE=empty" in worker
+    assert "--secret" not in worker
+    for build in builds:
+        assert "HF_TOKEN=" not in build.replace("id=HF_TOKEN,src=", "")
+        assert "--cache-from" not in build
+        assert "--cache-to" not in build
+        assert "--builder" not in build
+    assert not any(call.startswith("buildx") for call in sandbox.log)
+    assert (sandbox.stub_dir / "secret-seen").read_text(encoding="utf-8") == HUGGING_FACE_VALUE
+    assert HUGGING_FACE_VALUE not in result.stdout + result.stderr
+    assert all(HUGGING_FACE_VALUE not in call for call in sandbox.log)
+    assert not (sandbox.stub_dir / "work" / "hf-token").exists()
+
+
+def test_the_release_scans_both_saved_images_before_pushing_and_records_their_digests(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox, trust_record=False)
+
+    result = run_release(sandbox, {"STUB_IMAGES_EXIST": ""})
+
+    work = sandbox.stub_dir / "work"
+    assert result.returncode == 0, result.stdout + result.stderr
+    for image in ("motionile-api", "motionile-worker"):
+        reference = f"{REGISTRY}/staging/{image}:{COMMIT}"
+        save = sandbox.log.index(f"save --output {work}/images/{image}.tar {reference}")
+        scan = first_index(
+            sandbox,
+            lambda call, image=image: (
+                call.startswith("trivy image") and f"--input {work}/images/{image}.tar {SCAN_FLAGS}" in call
+            ),
+        )
+        push = sandbox.log.index(f"push --quiet {reference}")
+        assert save < scan < push
+    last_scan = max(index for index, call in enumerate(sandbox.log) if call.startswith("trivy image"))
+    first_push = first_index(sandbox, lambda call: call.startswith("push "))
+    assert last_scan < first_push
+    assert not any("docker.sock" in call for call in sandbox.log)
+    assert json.loads(sandbox.value(TRUST_RECORD) or "null") == json.loads(trust_record_of())
+    assert not (sandbox.value(TRUST_RECORD) or "").endswith("\n")
+    assert sandbox.type_of(TRUST_RECORD) == "String"
+    record_put = next(call for call in sandbox.log if call.startswith("ssm put-parameter") and TRUST_RECORD in call)
+    assert "--no-overwrite" in record_put
+    assert "--overwrite" not in record_put.replace("--no-overwrite", "")
+
+
+def test_a_failed_scan_pushes_nothing_and_records_nothing(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox, trust_record=False)
+
+    result = run_release(sandbox, {"STUB_IMAGES_EXIST": "", "FAIL_SCAN": "1"})
+
+    assert result.returncode != 0
+    assert not any(call.startswith("push ") for call in sandbox.log)
+    assert sandbox.value(TRUST_RECORD) is None
+    assert ingress_calls(sandbox, "authorize") == []
+
+
+def test_existing_tags_deploy_only_with_a_matching_trust_record(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox)
+
+    result = run_release(sandbox)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not any(call.startswith(("build ", "push ")) for call in sandbox.log)
+    assert f"both images of {COMMIT} match the trust record {TRUST_RECORD}" in result.stdout
+
+
+def test_existing_tags_without_a_trust_record_are_never_deployed(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox, trust_record=False)
+
+    result = run_release(sandbox)
+
+    assert result.returncode != 0
+    assert "exist without the trust record" in result.stderr
+    assert not any(call.startswith(("build ", "push ")) for call in sandbox.log)
+    assert ingress_calls(sandbox, "authorize") == []
+    assert not (sandbox.stub_dir / "ssh-stdin").exists()
+
+
+def test_an_existing_tag_with_another_digest_is_never_deployed(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox)
+    (sandbox.stub_dir / "digest-staging_motionile-worker").write_text(
+        digest("pushed by someone else"), encoding="utf-8"
+    )
+
+    result = run_release(sandbox)
+
+    assert result.returncode != 0
+    assert "but the trust record names" in result.stderr
+    assert ingress_calls(sandbox, "authorize") == []
+
+
+def test_a_single_existing_tag_stops_the_release(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox, trust_record=False)
+    (sandbox.stub_dir / "pushed-staging_motionile-api").touch()
+
+    result = run_release(sandbox, {"STUB_IMAGES_EXIST": ""})
+
+    assert result.returncode != 0
+    assert f"only staging/motionile-api:{COMMIT} exists" in result.stderr
+    assert not any(call.startswith(("build ", "push ")) for call in sandbox.log)
+
+
+def test_a_trust_record_without_its_images_stops_the_release_before_building(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox)
+
+    result = run_release(sandbox, {"STUB_IMAGES_EXIST": ""})
+
+    assert result.returncode != 0
+    assert "exists but the images of" in result.stderr
+    assert not any(call.startswith(("build ", "push ")) for call in sandbox.log)
+
+
+def test_the_first_release_pins_the_host_key_from_the_console_output_once(sandbox: Sandbox) -> None:
     seed_release_parameters(sandbox, known_hosts=False)
 
-    run_release(sandbox)
+    result = run_release(sandbox)
 
     name = "/motionile-deploy/staging/DEPLOY_SSH_KNOWN_HOSTS"
+    assert result.returncode == 0, result.stdout + result.stderr
     assert sandbox.value(name) == f"{DEPLOY_HOST} {HOST_KEY}"
     assert sandbox.type_of(name) == "SecureString"
     assert sandbox.key_of(name) == "alias/motionile-staging-deploy-parameters"
     assert any(call.startswith("ec2 get-console-output") and "--latest" in call for call in sandbox.log)
+    pin = next(call for call in sandbox.log if call.startswith("ssm put-parameter") and name in call)
+    assert "--no-overwrite" in pin
     assert (sandbox.stub_dir / "ssh-stdin").exists()
 
 
@@ -496,64 +836,27 @@ def test_the_release_refuses_a_pinned_key_for_another_host(sandbox: Sandbox) -> 
     result = run_release(sandbox)
 
     assert result.returncode != 0
-    assert "delete it so the next release pins the key again" in result.stderr
+    assert "an administrator deletes it so the next release pins the key again" in result.stderr
     assert not (sandbox.stub_dir / "ssh-stdin").exists()
 
 
-def test_the_release_builds_missing_images_with_hf_token_only_as_a_buildkit_secret(sandbox: Sandbox) -> None:
-    seed_release_parameters(sandbox)
-
-    result = run_release(sandbox, {"STUB_IMAGES_EXIST": ""})
-
-    builds = [call for call in sandbox.log if call.startswith("buildx build ")]
-    assert len(builds) == 2
-    api, worker = builds
-    assert "--target api" in api
-    assert "--build-arg PROMPTGUARD_SOURCE=export" in api
-    assert "--secret id=HF_TOKEN,src=" in api
-    assert "--target worker" in worker
-    assert "--build-arg PROMPTGUARD_SOURCE=empty" in worker
-    assert "--secret" not in worker
-    for build in builds:
-        assert "HF_TOKEN=" not in build.replace("id=HF_TOKEN,src=", "")
-        assert f"--cache-from type=registry,ref={REGISTRY}/staging/buildcache:" in build
-        assert "image-manifest=true,oci-mediatypes=true" in build
-    assert (sandbox.stub_dir / "secret-seen").read_text(encoding="utf-8") == HUGGING_FACE_VALUE
-    assert HUGGING_FACE_VALUE not in result.stdout + result.stderr
-    assert all(HUGGING_FACE_VALUE not in call for call in sandbox.log)
-    assert not (sandbox.stub_dir / "work" / "hf-token").exists()
-    assert f"push --quiet {REGISTRY}/staging/motionile-api:{COMMIT}" in sandbox.log
-    assert f"push --quiet {REGISTRY}/staging/motionile-worker:{COMMIT}" in sandbox.log
-
-
-def test_the_release_never_rebuilds_an_existing_tag(sandbox: Sandbox) -> None:
-    seed_release_parameters(sandbox)
-
-    run_release(sandbox)
-
-    assert not any(call.startswith(("buildx build", "push ")) for call in sandbox.log)
-
-
-def test_a_production_release_uploads_both_sboms(sandbox: Sandbox) -> None:
+def test_a_production_release_uploads_both_sboms_from_saved_images(sandbox: Sandbox) -> None:
     seed_release_parameters(sandbox, environment="production")
     bucket = "motionile-production-123456789012-release-artifacts"
     (sandbox.s3 / bucket).mkdir()
-    docker = sandbox.stub_dir / "bin" / "docker"
-    write_stub(
-        docker,
-        DOCKER_STUB.replace(
-            "esac\nexit 0",
-            '  run)\n    for argument in "$@"; do\n      case "$argument" in /sbom/*) '
-            'name="${argument#/sbom/}" ;; *:/sbom) directory="${argument%:/sbom}" ;; esac\n    done\n'
-            '    [[ -n "${name:-}" ]] && printf \'{"bomFormat":"CycloneDX","components":[{}]}\' > "$directory/$name"\n'
-            "    ;;\nesac\nexit 0",
-        ),
-    )
 
-    run_release(sandbox, {**release_env(sandbox, "production"), "ARTIFACT_BUCKET": bucket})
+    result = run_release(sandbox, release_env(sandbox, "production"))
 
+    work = sandbox.stub_dir / "work"
+    assert result.returncode == 0, result.stdout + result.stderr
     for image in ("motionile-api", "motionile-worker"):
         assert (sandbox.s3 / bucket / "sbom" / RELEASE / f"{image}-{RELEASE}.cdx.json").exists()
+        pinned = f"{REGISTRY}/production/{image}@{digest(f'production/{image}')}"
+        assert f"pull --quiet {pinned}" in sandbox.log
+        assert any(
+            call.startswith("trivy image") and f"--input {work}/images/{image}.tar --format cyclonedx" in call
+            for call in sandbox.log
+        )
 
 
 def workflow_step(workflow: str, name: str) -> str:
@@ -565,6 +868,12 @@ def workflow_step(workflow: str, name: str) -> str:
     raise AssertionError(name)
 
 
+def install_pin(name: str) -> str:
+    match = re.search(rf'^readonly {name}="([^"]+)"$', INSTALL_BUILD_TOOLS.read_text(encoding="utf-8"), re.MULTILINE)
+    assert match is not None, name
+    return match.group(1)
+
+
 def test_the_parity_check_and_the_trivy_scan_match_deploy_staging() -> None:
     release = RELEASE_SCRIPT.read_text(encoding="utf-8")
     parity = workflow_step("deploy-staging.yml", "Check the prompt-injection model passed its parity gate")
@@ -574,11 +883,14 @@ def test_the_parity_check_and_the_trivy_scan_match_deploy_staging() -> None:
     assert snippet is not None
     assert f"readonly PROMPT_GUARD_PARITY_CHECK='{snippet.group(1)}'" in release
     assert 'docker run --rm --entrypoint python "$1" -c "$PROMPT_GUARD_PARITY_CHECK"' in release
-    trivy_image = re.search(r"aquasec/trivy:[0-9.]+", scan)
+    trivy_image = re.search(r"aquasec/trivy:([0-9.]+)", scan)
     assert trivy_image is not None
-    assert f'readonly TRIVY_IMAGE="{trivy_image.group(0)}"' in release
-    assert scan.split(trivy_image.group(0))[1].replace('"$IMAGE_REFERENCE"', '"$1"').strip() in " ".join(
-        release.split()
+    assert install_pin("TRIVY_VERSION") == trivy_image.group(1)
+    flags = scan.split('"$IMAGE_REFERENCE"')[1].split()
+    assert flags == ["--scanners", "vuln", "--severity", "HIGH,CRITICAL", "--ignore-unfixed", "--exit-code", "1"]
+    assert (
+        'readonly TRIVY_SCAN_ARGUMENTS=(--scanners vuln --severity "HIGH,CRITICAL" --ignore-unfixed --exit-code 1)'
+        in release
     )
 
 
@@ -606,6 +918,11 @@ def test_codebuild_files_never_skip_verification_or_trace_secrets(path: Path) ->
     assert "set -o xtrace" not in content
     assert "insecure" not in content.lower()
     assert "--build-arg HF_TOKEN" not in content
+    assert "docker.sock" not in content
+    assert "--cache-from" not in content
+    assert "--cache-to" not in content
+    assert "moby/buildkit" not in content
+    assert "aquasec/trivy" not in content
 
 
 def test_the_release_checks_the_host_key_strictly() -> None:
@@ -616,6 +933,16 @@ def test_the_release_checks_the_host_key_strictly() -> None:
     assert "trap on_exit EXIT" in release
 
 
+def buildspec_commands(path: Path) -> list[str]:
+    buildspec = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return [
+        command
+        for phase in buildspec["phases"].values()
+        for block in ("commands", "finally")
+        for command in phase.get(block, [])
+    ]
+
+
 @pytest.mark.parametrize("path", BUILDSPECS, ids=lambda path: path.name)
 def test_the_buildspecs_only_call_checked_scripts(path: Path) -> None:
     buildspec = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -624,14 +951,12 @@ def test_the_buildspecs_only_call_checked_scripts(path: Path) -> None:
     assert buildspec["env"]["shell"] == "bash"
     assert "secrets-manager" not in buildspec["env"]
     assert "parameter-store" not in buildspec["env"]
-    commands = [
-        command
-        for phase in buildspec["phases"].values()
-        for block in ("commands", "finally")
-        for command in phase.get(block, [])
-    ]
+    assert all(phase.get("on-failure") == "ABORT" for phase in buildspec["phases"].values())
+    commands = buildspec_commands(path)
     assert commands
     for command in commands:
+        if command in ANCESTRY_COMMANDS:
+            continue
         match = re.fullmatch(r"bash ((?:deploy|infra)/scripts/[a-z-]+\.sh)( [a-z/]+)?", command)
         assert match is not None, command
         script = REPOSITORY_ROOT / match.group(1)
@@ -639,10 +964,101 @@ def test_the_buildspecs_only_call_checked_scripts(path: Path) -> None:
         assert script.stat().st_mode & stat.S_IXUSR, command
 
 
+@pytest.mark.parametrize("path", GATED_BUILDSPECS, ids=lambda path: path.name)
+def test_the_gated_buildspecs_check_the_commit_is_on_the_source_branch_before_running_it(path: Path) -> None:
+    commands = buildspec_commands(path)
+
+    assert tuple(commands[: len(ANCESTRY_COMMANDS)]) == ANCESTRY_COMMANDS
+    assert not any(command in ANCESTRY_COMMANDS for command in commands[len(ANCESTRY_COMMANDS) :])
+
+
 def test_the_release_buildspec_cleans_up_in_a_finally_block() -> None:
-    buildspec = yaml.safe_load(BUILDSPECS[1].read_text(encoding="utf-8"))
+    buildspec = yaml.safe_load((BUILDSPEC_DIR / "release.yml").read_text(encoding="utf-8"))
 
     assert buildspec["phases"]["build"]["finally"] == ["bash deploy/scripts/codebuild-release.sh cleanup"]
+
+
+def test_the_plan_buildspec_hands_only_the_plan_output_to_the_apply_stage() -> None:
+    plan = yaml.safe_load((BUILDSPEC_DIR / "infra-plan.yml").read_text(encoding="utf-8"))
+    apply = yaml.safe_load((BUILDSPEC_DIR / "infra-apply.yml").read_text(encoding="utf-8"))
+
+    assert plan["artifacts"] == {"base-directory": "plan-output", "files": ["**/*"]}
+    assert buildspec_commands(BUILDSPEC_DIR / "infra-plan.yml")[-1] == "bash infra/scripts/codebuild-infra.sh plan"
+    assert buildspec_commands(BUILDSPEC_DIR / "infra-apply.yml")[-1] == "bash infra/scripts/codebuild-infra.sh apply"
+    assert "artifacts" not in apply
+
+
+def test_the_infra_buildspec_of_the_first_run_is_the_seed() -> None:
+    assert not (BUILDSPEC_DIR / "infra.yml").exists()
+    assert buildspec_commands(BUILDSPEC_DIR / "seed.yml")[-1] == "bash infra/scripts/codebuild-infra.sh seed"
+
+
+def test_the_ci_buildspec_runs_verify_gitleaks_and_the_configuration_scan() -> None:
+    ci = CI_SCRIPT.read_text(encoding="utf-8")
+
+    assert buildspec_commands(BUILDSPEC_DIR / "ci.yml") == ["bash deploy/scripts/codebuild-ci.sh"]
+    assert '"$script_dir/install-build-tools.sh" "$tools_directory" node pnpm uv gitleaks trivy' in ci
+    assert "\npnpm verify\n" in ci
+    assert 'gitleaks git "$repository_root" --redact --verbose --exit-code 1 --log-opts=--all' in ci
+    assert "readonly TRIVY_CONFIG_TARGETS=(infra deploy)" in ci
+    assert "--severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml" in ci
+    assert "aws " not in ci
+
+
+def test_the_tool_pins_follow_the_versions_the_repository_uses() -> None:
+    node_version = (REPOSITORY_ROOT / ".node-version").read_text(encoding="utf-8").strip()
+    gitleaks = (REPOSITORY_ROOT / "scripts" / "run-gitleaks.sh").read_text(encoding="utf-8")
+    dockerfile = (REPOSITORY_ROOT / "apps" / "server" / "Dockerfile").read_text(encoding="utf-8")
+
+    assert install_pin("NODE_VERSION") == node_version
+    assert f"zricethezav/gitleaks:v{install_pin('GITLEAKS_VERSION')}" in gitleaks
+    assert f"ghcr.io/astral-sh/uv:{install_pin('UV_VERSION')} " in dockerfile
+    for name in (
+        "NODE_LINUX_X64_SHA256",
+        "TRIVY_LINUX_64BIT_SHA256",
+        "GITLEAKS_LINUX_X64_SHA256",
+        "UV_LINUX_X64_SHA256",
+    ):
+        assert re.fullmatch(r"[0-9a-f]{64}", install_pin(name)), name
+
+
+def test_package_json_pins_pnpm_by_digest_for_corepack() -> None:
+    package = json.loads((REPOSITORY_ROOT / "package.json").read_text(encoding="utf-8"))
+    installer = INSTALL_BUILD_TOOLS.read_text(encoding="utf-8")
+
+    assert re.fullmatch(r"pnpm@[0-9]+\.[0-9]+\.[0-9]+\+sha512\.[0-9a-f]{128}", package["packageManager"])
+    assert 'corepack" enable --install-directory "$install_directory/bin" pnpm' in installer
+    assert "npm install --global" not in installer + RELEASE_SCRIPT.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("tampered", ["archive", "sums"])
+def test_install_build_tools_refuses_an_archive_that_does_not_match_the_pin(sandbox: Sandbox, tampered: str) -> None:
+    version = install_pin("TRIVY_VERSION")
+    archive = sandbox.stub_dir / "downloads" / f"trivy_{version}_Linux-64bit.tar.gz"
+    archive.write_bytes(b"not the release")
+    listed = install_pin("TRIVY_LINUX_64BIT_SHA256") if tampered == "archive" else hashlib.sha256(b"x").hexdigest()
+    (sandbox.stub_dir / "downloads" / f"trivy_{version}_checksums.txt").write_text(
+        f"{listed}  {archive.name}\n", encoding="utf-8"
+    )
+    install_directory = sandbox.stub_dir / "installed"
+
+    result = sandbox.run(
+        sandbox.root / "deploy" / "scripts" / "install-build-tools.sh", str(install_directory), "trivy"
+    )
+
+    assert result.returncode != 0
+    assert "pinned digest" in result.stderr
+    assert not (install_directory / "bin" / "trivy").exists()
+
+
+def test_install_build_tools_refuses_an_unknown_tool(sandbox: Sandbox) -> None:
+    result = sandbox.run(
+        sandbox.root / "deploy" / "scripts" / "install-build-tools.sh", str(sandbox.stub_dir / "installed"), "docker"
+    )
+
+    assert result.returncode != 0
+    assert "unknown tool 'docker'" in result.stderr
+    assert not any(call.startswith("curl ") for call in sandbox.log)
 
 
 def ssh_keygen_available() -> bool:
@@ -650,7 +1066,11 @@ def ssh_keygen_available() -> bool:
 
 
 def run_generate_keys(sandbox: Sandbox, extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    return sandbox.run(sandbox.root / "infra" / "scripts" / "generate-keys.sh", "production", extra_env=extra_env)
+    return sandbox.run(
+        sandbox.root / "infra" / "scripts" / "generate-keys.sh",
+        "production",
+        extra_env={"STUB_DEPLOY_KEY": "1", **(extra_env or {})},
+    )
 
 
 def public_pem_of(private_pem: bytes) -> str:
@@ -708,8 +1128,8 @@ def test_generate_keys_stores_usable_keys_and_prints_only_public_values(sandbox:
         assert all(private.strip() not in call for call in sandbox.log)
 
 
-def test_generate_keys_uses_the_deploy_key_for_the_ssh_key_only_once_it_exists(sandbox: Sandbox) -> None:
-    result = run_generate_keys(sandbox, {"STUB_DEPLOY_KEY": "1"})
+def test_generate_keys_stores_the_ssh_key_only_under_the_deploy_key(sandbox: Sandbox) -> None:
+    result = run_generate_keys(sandbox)
 
     assert result.returncode == 0, result.stderr
     assert (
@@ -719,11 +1139,13 @@ def test_generate_keys_uses_the_deploy_key_for_the_ssh_key_only_once_it_exists(s
     assert sandbox.key_of("/motionile/production/CLOUDFRONT_PRIVATE_KEY") == "alias/aws/ssm"
 
 
-def test_generate_keys_without_the_deploy_key_uses_the_default_ssm_key(sandbox: Sandbox) -> None:
-    result = run_generate_keys(sandbox)
+def test_generate_keys_refuses_to_run_without_the_deploy_key(sandbox: Sandbox) -> None:
+    result = run_generate_keys(sandbox, {"STUB_DEPLOY_KEY": ""})
 
-    assert result.returncode == 0, result.stderr
-    assert sandbox.key_of("/motionile-deploy/production/DEPLOY_SSH_PRIVATE_KEY") == "alias/aws/ssm"
+    assert result.returncode != 0
+    assert "alias/motionile-production-deploy-parameters does not exist" in result.stderr
+    assert not any(call.startswith("ssm put-parameter") for call in sandbox.log)
+    assert list(sandbox.store.iterdir()) == []
 
 
 def test_generate_keys_derives_a_missing_public_half_from_its_private_key(sandbox: Sandbox) -> None:
@@ -753,25 +1175,27 @@ def test_generate_keys_refuses_a_public_key_without_its_private_key(sandbox: San
     assert not any(call.startswith("ssm put-parameter") for call in sandbox.log)
 
 
-def run_infra(sandbox: Sandbox, stack: str, action: str, **extra: str) -> subprocess.CompletedProcess[str]:
+def run_infra(sandbox: Sandbox, mode: str, stack: str, action: str, **extra: str) -> subprocess.CompletedProcess[str]:
     return sandbox.run(
         sandbox.root / "infra" / "scripts" / "codebuild-infra.sh",
-        extra_env={"STACK": stack, "ACTION": action, "STATE_BUCKET": STATE_BUCKET, **extra},
+        mode,
+        extra_env={
+            "STACK": stack,
+            "ACTION": action,
+            "STATE_BUCKET": STATE_BUCKET,
+            "SOURCE_COMMIT": COMMIT,
+            "PIPELINE_NAME": "motionile-infra",
+            "PIPELINE_EXECUTION_ID": "execution-1",
+            "PLAN_OUTPUT_DIRECTORY": str(sandbox.stub_dir / "plan-output"),
+            "PLAN_DIRECTORY": str(sandbox.stub_dir / "plan-output"),
+            "STATE_UPLOAD_DELAY_SECONDS": "0",
+            **extra,
+        },
     )
 
 
 def tofu_calls(sandbox: Sandbox) -> list[str]:
     return [call for call in sandbox.log if call.startswith("tofu ")]
-
-
-def test_an_environment_without_its_tfvars_fails_before_opentofu_runs(sandbox: Sandbox) -> None:
-    (sandbox.s3 / STATE_BUCKET).mkdir()
-
-    result = run_infra(sandbox, "production", "plan")
-
-    assert result.returncode != 0
-    assert f"s3://{STATE_BUCKET}/config/production.tfvars is missing" in result.stderr
-    assert tofu_calls(sandbox) == []
 
 
 def write_tfvars(sandbox: Sandbox) -> None:
@@ -780,80 +1204,197 @@ def write_tfvars(sandbox: Sandbox) -> None:
     (config / "production.tfvars").write_text('domain = "example.com"\n', encoding="utf-8")
 
 
-def test_an_environment_plan_reads_the_tfvars_from_the_state_bucket_and_applies_nothing(sandbox: Sandbox) -> None:
+def plan_output(sandbox: Sandbox) -> Path:
+    return sandbox.stub_dir / "plan-output"
+
+
+def test_an_environment_without_its_tfvars_fails_before_opentofu_runs(sandbox: Sandbox) -> None:
+    (sandbox.s3 / STATE_BUCKET).mkdir()
+
+    result = run_infra(sandbox, "plan", "production", "apply")
+
+    assert result.returncode != 0
+    assert f"s3://{STATE_BUCKET}/config/production.tfvars is missing" in result.stderr
+    assert tofu_calls(sandbox) == []
+
+
+def test_the_plan_stage_saves_the_plan_its_lambda_packages_and_what_it_was_made_for(sandbox: Sandbox) -> None:
     write_tfvars(sandbox)
 
-    result = run_infra(sandbox, "production", "plan")
+    result = run_infra(sandbox, "plan", "production", "apply", STUB_BUILD_PACKAGE="sweeper.zip")
 
     calls = tofu_calls(sandbox)
+    output = plan_output(sandbox)
     assert result.returncode == 0, result.stderr
     assert len(calls) == 2
     assert "init -input=false -lockfile=readonly" in calls[0]
     assert f"-backend-config=bucket={STATE_BUCKET}" in calls[0]
-    assert re.search(r"plan -input=false -var-file=\S+/production\.tfvars -out=\S+/production\.tfplan", calls[1])
-    assert not any(call.startswith("ssm put-parameter") for call in sandbox.log)
+    assert re.search(rf"plan -input=false -var-file=\S+/production\.tfvars -out={output}/plan\.tfplan", calls[1])
+    assert "-target" not in calls[1]
+    assert (output / "plan.env").read_text(encoding="utf-8") == f"STACK=production\nACTION=apply\nCOMMIT={COMMIT}\n"
+    assert (output / "build" / "sweeper.zip").read_text(encoding="utf-8") == "lambda package\n"
+    assert not any(call.startswith("codepipeline") for call in sandbox.log)
+    assert not any(call.startswith("ssm ") for call in sandbox.log)
 
 
-def test_an_environment_apply_applies_the_saved_plan_and_moves_deploy_secrets_to_the_deploy_key(
+def test_a_plan_only_execution_stops_after_the_plan_stage(sandbox: Sandbox) -> None:
+    write_tfvars(sandbox)
+
+    result = run_infra(sandbox, "plan", "production", "plan")
+
+    assert result.returncode == 0, result.stderr
+    assert (
+        "codepipeline stop-pipeline-execution --pipeline-name motionile-infra --pipeline-execution-id execution-1 "
+        "--reason ACTION=plan ends after the Plan stage; nothing is applied --output text"
+    ) in sandbox.log
+    assert not any(" apply " in call for call in tofu_calls(sandbox))
+
+
+def test_the_keys_plan_targets_only_the_deploy_parameter_key(sandbox: Sandbox) -> None:
+    write_tfvars(sandbox)
+
+    result = run_infra(sandbox, "plan", "production", "keys")
+
+    plan = tofu_calls(sandbox)[1]
+    assert result.returncode == 0, result.stderr
+    assert "-target=module.environment.module.deploy_parameter_key" in plan
+    assert not any(call.startswith(("ssm put-parameter", "codepipeline")) for call in sandbox.log)
+
+
+def test_the_plan_stage_refuses_a_checkout_other_than_the_pipeline_source(sandbox: Sandbox) -> None:
+    write_tfvars(sandbox)
+
+    result = run_infra(sandbox, "plan", "production", "apply", SOURCE_COMMIT=OTHER_COMMIT)
+
+    assert result.returncode != 0
+    assert f"the checkout is {COMMIT} but the pipeline source is {OTHER_COMMIT}" in result.stderr
+    assert tofu_calls(sandbox) == []
+
+
+def make_plan(sandbox: Sandbox, stack: str = "production", action: str = "apply", commit: str = COMMIT) -> None:
+    output = plan_output(sandbox)
+    (output / "build").mkdir(parents=True)
+    (output / "plan.tfplan").write_text("saved plan\n", encoding="utf-8")
+    (output / "build" / "sweeper.zip").write_text("lambda package\n", encoding="utf-8")
+    (output / "plan.env").write_text(f"STACK={stack}\nACTION={action}\nCOMMIT={commit}\n", encoding="utf-8")
+
+
+def test_the_apply_stage_applies_exactly_the_saved_plan_and_moves_deploy_secrets_off_the_default_key(
     sandbox: Sandbox,
 ) -> None:
-    write_tfvars(sandbox)
+    make_plan(sandbox)
     deploy_key = "alias/motionile-production-deploy-parameters"
     sandbox.put("/motionile-deploy/production/DEPLOY_SSH_PRIVATE_KEY", PRIVATE_KEY)
     sandbox.put("/motionile-deploy/production/DATABASE_MIGRATION_URL", MIGRATION_URL, key=deploy_key)
     sandbox.put("/motionile-deploy/production/DEPLOY_SSH_PUBLIC_KEY", "ssh-ed25519 AAAA", parameter_type="String")
 
-    result = run_infra(sandbox, "production", "apply", STUB_DEPLOY_KEY="1")
+    result = run_infra(sandbox, "apply", "production", "apply", STUB_DEPLOY_KEY="1")
 
     calls = tofu_calls(sandbox)
-    plan_file = re.search(r"-out=(\S+)", calls[1])
+    directory = sandbox.root / "infra" / "aws" / "envs" / "production"
     assert result.returncode == 0, result.stderr
-    assert plan_file is not None
-    assert calls[2].startswith(f"tofu -chdir={sandbox.root}/infra/aws/envs/production apply -input=false")
-    assert plan_file.group(1) in calls[2]
+    assert not any(" plan " in call for call in calls)
+    assert calls[1].startswith(f"tofu -chdir={directory} apply -input=false {plan_output(sandbox)}/plan.tfplan")
+    assert (directory / ".terraform" / "build" / "sweeper.zip").read_text(encoding="utf-8") == "lambda package\n"
     assert sandbox.key_of("/motionile-deploy/production/DEPLOY_SSH_PRIVATE_KEY") == deploy_key
     assert sandbox.value("/motionile-deploy/production/DEPLOY_SSH_PRIVATE_KEY") == PRIVATE_KEY
     assert sandbox.type_of("/motionile-deploy/production/DEPLOY_SSH_PUBLIC_KEY") == "String"
-    puts = [call for call in sandbox.log if call.startswith("ssm put-parameter")]
-    assert len(puts) == 1
-    assert "DEPLOY_SSH_PRIVATE_KEY" in puts[0]
-    assert f"--key-id {deploy_key}" in puts[0]
-    assert "re-encrypted /motionile-deploy/production/DEPLOY_SSH_PRIVATE_KEY" in result.stdout
+    ssm_writes = [call for call in sandbox.log if call.startswith(("ssm put-parameter", "ssm delete-parameter"))]
+    assert len(ssm_writes) == 2
+    assert ssm_writes[0].startswith("ssm delete-parameter --name /motionile-deploy/production/DEPLOY_SSH_PRIVATE_KEY")
+    assert ssm_writes[1].startswith("ssm put-parameter --name /motionile-deploy/production/DEPLOY_SSH_PRIVATE_KEY")
+    assert f"--key-id {deploy_key}" in ssm_writes[1]
+    assert "--overwrite" not in ssm_writes[1]
+    assert "leaving no version under alias/aws/ssm" in result.stdout
     assert "private-key-material" not in result.stdout + result.stderr
     assert "owner-secret" not in result.stdout + result.stderr
 
 
+@pytest.mark.parametrize(
+    ("planned", "message"),
+    [
+        ({"stack": "staging"}, "STACK=staging, not production"),
+        ({"action": "keys"}, "ACTION=keys, not apply"),
+        ({"commit": OTHER_COMMIT}, f"COMMIT={OTHER_COMMIT}, not {COMMIT}"),
+    ],
+    ids=["stack", "action", "commit"],
+)
+def test_the_apply_stage_refuses_a_plan_made_for_something_else(
+    sandbox: Sandbox, planned: dict[str, str], message: str
+) -> None:
+    make_plan(sandbox, **planned)
+
+    result = run_infra(sandbox, "apply", "production", "apply")
+
+    assert result.returncode != 0
+    assert message in result.stderr
+    assert tofu_calls(sandbox) == []
+
+
+def test_the_apply_stage_never_applies_a_plan_only_execution(sandbox: Sandbox) -> None:
+    make_plan(sandbox, action="plan")
+
+    result = run_infra(sandbox, "apply", "production", "plan")
+
+    assert result.returncode != 0
+    assert "ACTION=plan never applies" in result.stderr
+    assert tofu_calls(sandbox) == []
+
+
+def test_the_apply_stage_without_a_saved_plan_applies_nothing(sandbox: Sandbox) -> None:
+    result = run_infra(sandbox, "apply", "production", "apply")
+
+    assert result.returncode != 0
+    assert "applies only the PlanOutput artifact" in result.stderr
+    assert tofu_calls(sandbox) == []
+
+
 def test_a_failed_environment_apply_reencrypts_nothing(sandbox: Sandbox) -> None:
-    write_tfvars(sandbox)
+    make_plan(sandbox)
     sandbox.put("/motionile-deploy/production/DEPLOY_SSH_PRIVATE_KEY", PRIVATE_KEY)
 
-    result = run_infra(sandbox, "production", "apply", STUB_DEPLOY_KEY="1", FAIL_APPLY="1")
+    result = run_infra(sandbox, "apply", "production", "apply", STUB_DEPLOY_KEY="1", FAIL_APPLY="1")
 
     assert result.returncode != 0
     assert sandbox.key_of("/motionile-deploy/production/DEPLOY_SSH_PRIVATE_KEY") == "alias/aws/ssm"
+    assert not any(call.startswith("ssm delete-parameter") for call in sandbox.log)
 
 
-def test_the_first_bootstrap_apply_starts_empty_and_saves_its_state_in_the_new_bucket(sandbox: Sandbox) -> None:
-    result = run_infra(sandbox, "bootstrap", "apply", STUB_CREATE_BUCKET=STATE_BUCKET)
+def test_the_keys_apply_creates_the_deploy_key_first_and_then_generates_the_keys(sandbox: Sandbox) -> None:
+    make_plan(sandbox, action="keys")
+
+    result = run_infra(sandbox, "apply", "production", "keys", STUB_DEPLOY_KEY="1")
+
+    apply_index = first_index(sandbox, lambda call: call.startswith("tofu ") and " apply " in call)
+    first_put = first_index(sandbox, lambda call: call.startswith("ssm put-parameter"))
+    assert result.returncode == 0, result.stderr
+    assert apply_index < first_put
+    assert sandbox.value("/motionile-deploy/production/DEPLOY_SSH_PUBLIC_KEY") is not None
+    assert (
+        sandbox.key_of("/motionile-deploy/production/DEPLOY_SSH_PRIVATE_KEY")
+        == "alias/motionile-production-deploy-parameters"
+    )
+
+
+def test_the_seed_starts_empty_and_saves_its_state_in_the_new_bucket(sandbox: Sandbox) -> None:
+    result = run_infra(sandbox, "seed", "bootstrap", "", STUB_CREATE_BUCKET=STATE_BUCKET)
 
     calls = tofu_calls(sandbox)
     assert result.returncode == 0, result.stderr
     assert "init -input=false -lockfile=readonly state=absent" in calls[0]
     assert "-backend-config" not in calls[0]
+    assert " plan " in calls[1]
+    assert " apply " in calls[2]
     saved = sandbox.s3 / STATE_BUCKET / "bootstrap" / "terraform.tfstate"
     assert json.loads(saved.read_text(encoding="utf-8")) == {"serial": 1}
 
 
-def test_a_bootstrap_run_starts_from_the_saved_state_and_saves_the_new_one(sandbox: Sandbox) -> None:
-    saved = sandbox.s3 / STATE_BUCKET / "bootstrap" / "terraform.tfstate"
-    saved.parent.mkdir(parents=True)
-    saved.write_text('{"serial": 1}\n', encoding="utf-8")
+def test_the_seed_refuses_an_environment(sandbox: Sandbox) -> None:
+    result = run_infra(sandbox, "seed", "production", "")
 
-    result = run_infra(sandbox, "bootstrap", "apply", STUB_STATE_SERIAL="2")
-
-    assert result.returncode == 0, result.stderr
-    assert all(call.endswith("state=present") for call in tofu_calls(sandbox))
-    assert json.loads(saved.read_text(encoding="utf-8")) == {"serial": 2}
+    assert result.returncode != 0
+    assert "seed applies only STACK=bootstrap" in result.stderr
+    assert tofu_calls(sandbox) == []
 
 
 def test_a_bootstrap_plan_never_writes_the_saved_state(sandbox: Sandbox) -> None:
@@ -861,18 +1402,44 @@ def test_a_bootstrap_plan_never_writes_the_saved_state(sandbox: Sandbox) -> None
     saved.parent.mkdir(parents=True)
     saved.write_text('{"serial": 1}\n', encoding="utf-8")
 
-    result = run_infra(sandbox, "bootstrap", "plan", STUB_STATE_SERIAL="2")
+    result = run_infra(sandbox, "plan", "bootstrap", "apply", STUB_STATE_SERIAL="2")
 
     assert result.returncode == 0, result.stderr
+    assert all(call.endswith("state=present") for call in tofu_calls(sandbox))
     assert not any(" apply " in call for call in tofu_calls(sandbox))
     assert json.loads(saved.read_text(encoding="utf-8")) == {"serial": 1}
 
 
-def test_a_bootstrap_apply_that_cannot_save_its_state_prints_it_and_fails(sandbox: Sandbox) -> None:
-    result = run_infra(sandbox, "bootstrap", "apply")
+def test_a_bootstrap_apply_starts_from_the_saved_state_and_saves_the_new_one(sandbox: Sandbox) -> None:
+    saved = sandbox.s3 / STATE_BUCKET / "bootstrap" / "terraform.tfstate"
+    saved.parent.mkdir(parents=True)
+    saved.write_text('{"serial": 1}\n', encoding="utf-8")
+    make_plan(sandbox, stack="bootstrap")
 
+    result = run_infra(sandbox, "apply", "bootstrap", "apply", STUB_STATE_SERIAL="2")
+
+    assert result.returncode == 0, result.stderr
+    assert all(call.endswith("state=present") for call in tofu_calls(sandbox))
+    assert json.loads(saved.read_text(encoding="utf-8")) == {"serial": 2}
+
+
+def test_a_bootstrap_apply_that_cannot_save_its_state_retries_and_never_prints_it(sandbox: Sandbox) -> None:
+    saved = sandbox.s3 / STATE_BUCKET / "bootstrap" / "terraform.tfstate"
+    saved.parent.mkdir(parents=True)
+    saved.write_text('{"serial": 1}\n', encoding="utf-8")
+    make_plan(sandbox, stack="bootstrap")
+
+    result = run_infra(
+        sandbox, "apply", "bootstrap", "apply", STUB_STATE_SERIAL="7", FAIL_S3_UPLOAD="1", STATE_UPLOAD_ATTEMPTS="3"
+    )
+
+    uploads = [call for call in sandbox.log if call.startswith("s3 cp") and "s3://" in call.split()[-1]]
     assert result.returncode != 0
-    assert '----- BEGIN BOOTSTRAP STATE -----\n{"serial": 1}' in result.stdout
+    assert len(uploads) == 3
+    assert '"serial": 7' not in result.stdout + result.stderr
+    assert "BEGIN BOOTSTRAP STATE" not in result.stdout
+    assert "the bootstrap state was not saved" in result.stdout
+    assert json.loads(saved.read_text(encoding="utf-8")) == {"serial": 1}
 
 
 @pytest.mark.parametrize(
@@ -882,28 +1449,27 @@ def test_a_bootstrap_apply_that_cannot_save_its_state_prints_it_and_fails(sandbo
 def test_the_infra_script_refuses_unknown_stacks_and_actions(
     sandbox: Sandbox, stack: str, action: str, message: str
 ) -> None:
-    result = run_infra(sandbox, stack, action)
+    result = run_infra(sandbox, "plan", stack, action)
 
     assert result.returncode != 0
     assert message in result.stderr
     assert tofu_calls(sandbox) == []
 
 
-def test_the_infra_keys_action_runs_generate_keys_for_the_environment(sandbox: Sandbox) -> None:
-    result = run_infra(sandbox, "production", "keys")
+def test_the_infra_script_refuses_an_unknown_mode(sandbox: Sandbox) -> None:
+    result = run_infra(sandbox, "destroy", "production", "apply")
 
-    assert result.returncode == 0, result.stderr
-    assert sandbox.value("/motionile-deploy/production/DEPLOY_SSH_PUBLIC_KEY") is not None
+    assert result.returncode == 2
     assert tofu_calls(sandbox) == []
 
 
 def opentofu_pin() -> tuple[str, str]:
     script = INSTALL_OPENTOFU.read_text(encoding="utf-8")
     version = re.search(r'^readonly TOFU_VERSION="([0-9.]+)"$', script, re.MULTILINE)
-    digest = re.search(r'^readonly TOFU_LINUX_AMD64_SHA256="([0-9a-f]{64})"$', script, re.MULTILINE)
+    digest_match = re.search(r'^readonly TOFU_LINUX_AMD64_SHA256="([0-9a-f]{64})"$', script, re.MULTILINE)
     assert version is not None
-    assert digest is not None
-    return version.group(1), digest.group(1)
+    assert digest_match is not None
+    return version.group(1), digest_match.group(1)
 
 
 def test_the_opentofu_pin_matches_the_version_infra_aws_requires() -> None:
@@ -916,10 +1482,10 @@ def test_the_opentofu_pin_matches_the_version_infra_aws_requires() -> None:
 
 @pytest.mark.parametrize("tampered", ["archive", "sums"])
 def test_install_opentofu_refuses_an_archive_that_does_not_match_the_pin(sandbox: Sandbox, tampered: str) -> None:
-    version, digest = opentofu_pin()
+    version, pinned = opentofu_pin()
     archive = sandbox.stub_dir / "downloads" / f"tofu_{version}_linux_amd64.zip"
     archive.write_bytes(b"not the release")
-    listed = digest if tampered == "archive" else hashlib.sha256(b"not the release").hexdigest()
+    listed = pinned if tampered == "archive" else hashlib.sha256(b"not the release").hexdigest()
     (sandbox.stub_dir / "downloads" / f"tofu_{version}_SHA256SUMS").write_text(
         f"{listed}  {archive.name}\n", encoding="utf-8"
     )
@@ -966,3 +1532,113 @@ def test_put_parameters_accepts_a_pinned_host_key_line_with_the_deploy_key(sandb
     assert sandbox.key_of("/motionile-deploy/production/DEPLOY_SSH_KNOWN_HOSTS") == (
         "alias/motionile-production-deploy-parameters"
     )
+
+
+def load_sweeper() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("ssh_rule_sweeper", SWEEPER)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class FakePaginator:
+    def __init__(self, rules: list[dict[str, Any]]) -> None:
+        self.rules = rules
+        self.filters: list[Any] = []
+
+    def paginate(self, **arguments: Any) -> list[dict[str, Any]]:
+        self.filters.append(arguments["Filters"])
+        return [{"SecurityGroupRules": self.rules[:1]}, {"SecurityGroupRules": self.rules[1:]}]
+
+
+class FakeEc2:
+    def __init__(self, rules: list[dict[str, Any]]) -> None:
+        self.paginator = FakePaginator(rules)
+        self.revoked: list[dict[str, Any]] = []
+
+    def get_paginator(self, name: str) -> FakePaginator:
+        assert name == "describe_security_group_rules"
+        return self.paginator
+
+    def revoke_security_group_ingress(self, **arguments: Any) -> None:
+        self.revoked.append(arguments)
+
+
+class FakeSns:
+    def __init__(self) -> None:
+        self.published: list[dict[str, Any]] = []
+
+    def publish(self, **arguments: Any) -> None:
+        self.published.append(arguments)
+
+
+NOW = 1_800_000_000
+MAX_AGE = 10_800
+
+
+def ssh_rule(rule_id: str, cidr: str, description: str, *, egress: bool = False) -> dict[str, Any]:
+    return {
+        "SecurityGroupRuleId": rule_id,
+        "IsEgress": egress,
+        "IpProtocol": "tcp",
+        "FromPort": 22,
+        "ToPort": 22,
+        "CidrIpv4": cidr,
+        "Description": description,
+    }
+
+
+def test_the_sweeper_revokes_only_codebuild_rules_older_than_the_release_timeout() -> None:
+    sweeper = load_sweeper()
+    sweep = cast(Callable[..., list[str]], sweeper.sweep)
+    target = sweeper.SweepTarget("sg-0123456789abcdef0", "arn:aws:sns:ap-south-1:123456789012:alerts", MAX_AGE)
+    rules = [
+        ssh_rule("sgr-old", "192.0.2.1/32", f"codebuild-{NOW - MAX_AGE - 1}-7"),
+        ssh_rule("sgr-fresh", "192.0.2.2/32", f"codebuild-{NOW - 60}-8"),
+        ssh_rule("sgr-legacy", "192.0.2.3/32", "codebuild-41"),
+        ssh_rule("sgr-github", "192.0.2.4/32", f"github-run-{NOW - MAX_AGE - 1}"),
+        ssh_rule("sgr-egress", "0.0.0.0/0", "codebuild-1-1", egress=True),
+    ]
+    ec2 = FakeEc2(rules)
+    sns = FakeSns()
+
+    revoked = sweep(ec2, sns, target, NOW)
+
+    assert ec2.paginator.filters == [[{"Name": "group-id", "Values": ["sg-0123456789abcdef0"]}]]
+    assert [call["IpPermissions"][0]["IpRanges"] for call in ec2.revoked] == [
+        [{"CidrIp": "192.0.2.1/32"}],
+        [{"CidrIp": "192.0.2.3/32"}],
+    ]
+    assert all(call["GroupId"] == "sg-0123456789abcdef0" for call in ec2.revoked)
+    assert all(call["IpPermissions"][0]["FromPort"] == 22 for call in ec2.revoked)
+    assert [entry.split()[0] for entry in revoked] == ["sgr-old", "sgr-legacy"]
+    assert len(sns.published) == 1
+    assert sns.published[0]["TopicArn"] == "arn:aws:sns:ap-south-1:123456789012:alerts"
+    assert json.loads(sns.published[0]["Message"])["revoked"] == revoked
+
+
+def test_the_sweeper_reports_nothing_when_no_rule_is_stale() -> None:
+    sweeper = load_sweeper()
+    sweep = cast(Callable[..., list[str]], sweeper.sweep)
+    target = sweeper.SweepTarget("sg-0123456789abcdef0", "arn:aws:sns:ap-south-1:123456789012:alerts", MAX_AGE)
+    ec2 = FakeEc2([ssh_rule("sgr-fresh", "192.0.2.2/32", f"codebuild-{NOW - 60}-8")])
+    sns = FakeSns()
+
+    revoked = sweep(ec2, sns, target, NOW)
+
+    assert revoked == []
+    assert ec2.revoked == []
+    assert sns.published == []
+
+
+def test_the_sweeper_and_the_release_agree_on_the_rule_description() -> None:
+    stale_rules = cast(
+        Callable[[Iterable[Mapping[str, Any]], int, int], list[Mapping[str, Any]]], load_sweeper().stale_rules
+    )
+    release = RELEASE_SCRIPT.read_text(encoding="utf-8")
+
+    assert "Description=codebuild-$(date -u +%s)-${CODEBUILD_BUILD_NUMBER:-manual}" in release
+    assert stale_rules([ssh_rule("sgr-new", "192.0.2.9/32", f"codebuild-{NOW}-manual")], NOW + MAX_AGE + 1, MAX_AGE)
+    assert not stale_rules([ssh_rule("sgr-new", "192.0.2.9/32", f"codebuild-{NOW}-manual")], NOW + MAX_AGE, MAX_AGE)

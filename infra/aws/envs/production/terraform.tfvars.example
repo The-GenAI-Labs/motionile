@@ -1,34 +1,32 @@
 domain                  = "<PRODUCTION_DOMAIN>"
 web_origin              = "https://<PRODUCTION_DOMAIN>"
 additional_cors_origins = []
-instance_type           = "c7i.2xlarge"
+instance_type           = "c7i.xlarge"
 alert_email             = "<ALERT_EMAIL>"
 acme_email              = "<ACME_EMAIL>"
 github_repository       = "<GITHUB_OWNER>/<GITHUB_REPOSITORY>"
-ci_ssh_public_key       = "<CONTENTS_OF_PRODUCTION_DEPLOY_KEY_PUB>"
+ci_ssh_public_key       = "<DEPLOY_SSH_PUBLIC_KEY>"
 enable_cdn              = false
 manage_dns              = false
 route53_zone_id         = null
 enable_rds              = true
+rds_instance_class      = "db.t4g.medium"
 monthly_budget_usd      = 600
 budget_email            = "<BUDGET_EMAIL>"
 llm_daily_spend_alarm_usd    = 0
 ses_feedback_webhook_enabled = false
 legal_hold_custodian_arns    = []
 create_oidc_provider = false
-oidc_provider_arn    = "<OIDC_PROVIDER_ARN_FROM_STAGING_OUTPUT>"
-codebuild_pipeline             = false
+oidc_provider_arn    = "arn:aws:iam::<ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com"
+codebuild_pipeline             = true
 codeconnections_connection_arn = "<CODECONNECTIONS_CONNECTION_ARN_FROM_BOOTSTRAP_OUTPUT>"
 pipeline_source_branch         = "prod"
 pipeline_build_on_push         = false
-promotion_source_repository_arns = [
-  "<STAGING_MOTIONILE_API_REPOSITORY_ARN>",
-  "<STAGING_MOTIONILE_WORKER_REPOSITORY_ARN>",
-]
+promotion_source_repository_arns = []
 
 cloudfront_active_key = "initial"
 cloudfront_public_keys = {
   initial = <<-EOT
-  <CONTENTS_OF_CLOUDFRONT_PRODUCTION_PUBLIC_PEM>
+  <CLOUDFRONT_PUBLIC_KEY_PEM>
   EOT
 }

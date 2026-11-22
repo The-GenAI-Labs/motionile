@@ -15,10 +15,11 @@ overwrites one that exists:
   /motionile/<env>/CLOUDFRONT_PRIVATE_KEY            SecureString, RSA 2048, base64 on one line
   /motionile-deploy/<env>/CLOUDFRONT_PUBLIC_KEY_PEM  String, its PEM public key
 
-The deploy private key is encrypted with alias/motionile-<env>-deploy-parameters when that
-key exists, otherwise with the default SSM key; the motionile-infra apply re-encrypts it with
-the deploy key afterwards. CLOUDFRONT_PRIVATE_KEY is an owner parameter the instance reads,
-so it keeps the default SSM key. A public half that is missing is derived again from its
+The deploy private key is encrypted with alias/motionile-<env>-deploy-parameters, and the
+script refuses to run until that key exists, so a deploy key never has a version under the
+default SSM key; ACTION=keys of the motionile-infra pipeline creates it with a targeted apply
+first. CLOUDFRONT_PRIVATE_KEY is an owner parameter the instance reads, so it keeps the
+default SSM key. A public half that is missing is derived again from its
 private key when that key can still be read. Private values are never printed; the public
 values are printed at the end for config/<env>.tfvars.
 
@@ -71,10 +72,9 @@ parameter_state() {
   printf 'unknown'
 }
 
-deploy_key_arguments=()
-if aws kms describe-key --region "$region" --key-id "$deploy_key_alias" >/dev/null 2>&1; then
-  deploy_key_arguments=(--key-id "$deploy_key_alias")
-fi
+aws kms describe-key --region "$region" --key-id "$deploy_key_alias" >/dev/null 2>&1 \
+  || fail "$deploy_key_alias does not exist; run ACTION=keys of the motionile-infra pipeline, which creates it before generating keys"
+readonly deploy_key_arguments=(--key-id "$deploy_key_alias")
 
 store() {
   local name="$1"

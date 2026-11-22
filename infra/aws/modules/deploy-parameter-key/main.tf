@@ -78,7 +78,7 @@ data "aws_iam_policy_document" "key" {
     condition {
       test     = "StringEquals"
       variable = "kms:EncryptionContext:PARAMETER_ARN"
-      values   = var.parameter_arns
+      values   = var.deploy_role_parameter_arns
     }
   }
 
@@ -149,6 +149,11 @@ resource "aws_kms_key" "deploy_parameters" {
         for arn in concat(var.pipeline_decrypt_parameter_arns, var.pipeline_encrypt_parameter_arns) : contains(var.parameter_arns, arn)
       ])
       error_message = "The pipeline role may use the key only for deploy-only parameters listed in parameter_arns."
+    }
+
+    precondition {
+      condition     = alltrue([for arn in var.deploy_role_parameter_arns : contains(var.parameter_arns, arn)])
+      error_message = "The GitHub deploy role may decrypt only deploy-only parameters listed in parameter_arns."
     }
 
     precondition {

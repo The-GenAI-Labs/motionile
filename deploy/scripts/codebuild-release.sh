@@ -3,14 +3,15 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repository_root="$(cd "$script_dir/../.." && pwd)"
-readonly TRIVY_IMAGE="aquasec/trivy:0.75.0"
-readonly BUILDKIT_IMAGE="moby/buildkit:v0.34.2"
-readonly BUILDER_NAME="motionile-release"
-readonly REQUIRED_VARIABLES=(TARGET_ENVIRONMENT AWS_REGION ECR_REGISTRY SECURITY_GROUP_ID INSTANCE_ID DEPLOY_HOST API_URL MCP_URL WEB_URL ARTIFACT_BUCKET BUILDCACHE_REPOSITORY)
+readonly IMAGES=(motionile-api motionile-worker)
+readonly REQUIRED_VARIABLES=(TARGET_ENVIRONMENT AWS_REGION ECR_REGISTRY SECURITY_GROUP_ID INSTANCE_ID DEPLOY_HOST API_URL MCP_URL WEB_URL ARTIFACT_BUCKET SOURCE_BRANCH CI_PROJECT_NAME)
 readonly PROMPT_GUARD_PARITY_CHECK='import sys; from pathlib import Path; from motionile.core.config import injection_model_problems; problems = injection_model_problems(Path("/opt/models/prompt-guard-2")); print(*problems, sep=chr(10)); sys.exit(1 if problems else 0)'
+readonly TRIVY_SCAN_ARGUMENTS=(--scanners vuln --severity "HIGH,CRITICAL" --ignore-unfixed --exit-code 1)
+readonly AWS_CREDENTIAL_VARIABLES=(AWS_CONTAINER_CREDENTIALS_RELATIVE_URI AWS_CONTAINER_CREDENTIALS_FULL_URI AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN)
 release_work_dir="${RELEASE_WORK_DIR:-/tmp/motionile-release}"
 ssh_attempts="${RELEASE_SSH_ATTEMPTS:-12}"
 ssh_delay_seconds="${RELEASE_SSH_DELAY_SECONDS:-5}"
+ci_build_window="${RELEASE_CI_BUILD_WINDOW:-300}"
 image_tag=""
 release_version=""
 
@@ -18,19 +19,25 @@ usage() {
   cat <<USAGE
 Usage: codebuild-release.sh [cleanup]
 
-Builds and deploys one commit to TARGET_ENVIRONMENT from the CodeBuild release project
-(ADR 0093), as deploy-staging.yml and _deploy.yml do on GitHub Actions:
+Builds and deploys one commit to TARGET_ENVIRONMENT from the motionile-<env>-release
+CodeBuild project, which only the motionile-<env>-release pipeline starts after a manual
+approval (ADR 0093), as deploy-staging.yml and _deploy.yml do on GitHub Actions:
 
-  1. IMAGE_TAG is the resolved commit SHA and RELEASE_VERSION is sha-<first 12 characters>.
-  2. Builds motionile-api (PROMPTGUARD_SOURCE=export, HF_TOKEN from SSM as a BuildKit secret)
-     and motionile-worker (PROMPTGUARD_SOURCE=empty) only when the tag is missing in ECR, with
-     the registry cache in BUILDCACHE_REPOSITORY, checks the Prompt Guard parity gate, scans
-     with Trivy and pushes; on production it uploads CycloneDX SBOMs to ARTIFACT_BUCKET.
-  3. Pins the host key from DEPLOY_SSH_KNOWN_HOSTS, storing it first from the instance console
+  1. Revokes every port 22 rule whose description starts with codebuild- left by an earlier
+     release, then refuses a commit that is not on origin/SOURCE_BRANCH or has no SUCCEEDED
+     build of CI_PROJECT_NAME. IMAGE_TAG is the commit SHA, RELEASE_VERSION sha-<12 characters>.
+  2. When neither image tag exists, builds motionile-api (PROMPTGUARD_SOURCE=export, HF_TOKEN
+     from SSM as a BuildKit secret) and motionile-worker with the host Docker engine, checks
+     the Prompt Guard parity gate, scans both saved images with Trivy, pushes them and writes
+     the trust record /motionile-deploy/<env>/images/<sha> with both digests. When both tags
+     exist, deploys them only if that record exists and both digests match.
+  3. On production, uploads CycloneDX SBOMs of both images to ARTIFACT_BUCKET.
+  4. Pins the host key from DEPLOY_SSH_KNOWN_HOSTS, storing it first from the instance console
      output when it is missing, opens port 22 for this build only, uploads deploy/ and pipes the
      tag, the release and DATABASE_MIGRATION_URL to deploy.sh on the instance.
-  4. Rolls out the ECS render service when RENDER_ECS_SERVICE is set, checks health and the
-     reported version over HTTPS and runs the Playwright smoke test against WEB_URL.
+  5. Rolls out the ECS render service when RENDER_ECS_SERVICE is set, checks health and the
+     reported version over HTTPS and runs the Playwright smoke test against WEB_URL without
+     AWS credentials.
 
 Port 22 is revoked and the SSH key deleted on every exit. "cleanup" does only that, for the
 buildspec finally block. Secrets are never printed.
@@ -50,8 +57,20 @@ deploy_parameter() {
   printf '/motionile-deploy/%s/%s' "$TARGET_ENVIRONMENT" "$1"
 }
 
+trust_record_parameter() {
+  deploy_parameter "images/$image_tag"
+}
+
 ssh_config() {
   printf '%s/ssh/config' "$release_work_dir"
+}
+
+image_reference() {
+  printf '%s/%s/%s:%s' "$ECR_REGISTRY" "$TARGET_ENVIRONMENT" "$1" "$image_tag"
+}
+
+image_archive() {
+  printf '%s/images/%s.tar' "$release_work_dir" "$1"
 }
 
 validate_inputs() {
@@ -62,16 +81,53 @@ validate_inputs() {
   [[ "$TARGET_ENVIRONMENT" == "staging" || "$TARGET_ENVIRONMENT" == "production" ]] \
     || fail "TARGET_ENVIRONMENT must be staging or production"
   [[ "$DEPLOY_HOST" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || fail "DEPLOY_HOST must be the Elastic IP"
-  image_tag="${CODEBUILD_RESOLVED_SOURCE_VERSION:-}"
-  if [[ -z "$image_tag" ]]; then
-    image_tag=$(git -C "$repository_root" rev-parse HEAD)
+  [[ "$SOURCE_BRANCH" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || fail "SOURCE_BRANCH must be a branch name"
+  image_tag=$(git -C "$repository_root" rev-parse HEAD)
+  [[ "$image_tag" =~ ^[0-9a-f]{40}$ ]] || fail "the checkout must be a full commit"
+  if [[ -n "${CODEBUILD_RESOLVED_SOURCE_VERSION:-}" && "$CODEBUILD_RESOLVED_SOURCE_VERSION" != "$image_tag" ]]; then
+    fail "the checkout is $image_tag but CodeBuild resolved $CODEBUILD_RESOLVED_SOURCE_VERSION"
   fi
-  [[ "$image_tag" =~ ^[0-9a-f]{40}$ ]] || fail "the source version must resolve to a full commit SHA"
   release_version="sha-${image_tag:0:12}"
 }
 
 prepare_work_dir() {
   install -d -m 700 "$release_work_dir"
+}
+
+require_commit_on_release_branch() {
+  local reference="refs/remotes/origin/$SOURCE_BRANCH"
+  if [[ "$(git -C "$repository_root" rev-parse --is-shallow-repository)" == "true" ]]; then
+    git -C "$repository_root" fetch --quiet --no-tags --unshallow origin || fail "could not fetch the history of the checkout"
+  fi
+  git -C "$repository_root" fetch --quiet --no-tags origin "+refs/heads/$SOURCE_BRANCH:$reference" \
+    || git -C "$repository_root" rev-parse --verify --quiet "$reference" >/dev/null \
+    || fail "could not fetch origin/$SOURCE_BRANCH"
+  git -C "$repository_root" merge-base --is-ancestor "$image_tag" "$reference" \
+    || fail "$image_tag is not on origin/$SOURCE_BRANCH; only reviewed $SOURCE_BRANCH commits are released"
+  log "$image_tag is on origin/$SOURCE_BRANCH"
+}
+
+require_ci_success() {
+  local ids
+  mapfile -t ids < <(aws codebuild list-builds-for-project \
+    --region "$AWS_REGION" \
+    --project-name "$CI_PROJECT_NAME" \
+    --sort-order DESCENDING \
+    --max-items "$ci_build_window" \
+    --output json | jq -r '.ids[]')
+  local start succeeded
+  for ((start = 0; start < ${#ids[@]}; start += 100)); do
+    succeeded=$(aws codebuild batch-get-builds \
+      --region "$AWS_REGION" \
+      --ids "${ids[@]:start:100}" \
+      --output json \
+      | jq --arg commit "$image_tag" '[.builds[] | select(.resolvedSourceVersion == $commit and .buildStatus == "SUCCEEDED")] | length')
+    if ((succeeded > 0)); then
+      log "$CI_PROJECT_NAME succeeded for $image_tag"
+      return 0
+    fi
+  done
+  fail "$CI_PROJECT_NAME has no SUCCEEDED build of $image_tag among its last $ci_build_window builds; run CI for it first"
 }
 
 read_secure_parameter() {
@@ -88,19 +144,75 @@ read_secure_parameter() {
   )
 }
 
+install_tools() {
+  local directory="$release_work_dir/tools"
+  "$script_dir/install-build-tools.sh" "$directory" "$@"
+  export PATH="$directory/bin:$PATH"
+}
+
 ecr_login() {
   aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY" >/dev/null
 }
 
 image_exists() {
-  aws ecr describe-images --region "$AWS_REGION" --repository-name "$1" --image-ids "imageTag=$image_tag" >/dev/null 2>&1
+  aws ecr describe-images --region "$AWS_REGION" --repository-name "$TARGET_ENVIRONMENT/$1" --image-ids "imageTag=$image_tag" >/dev/null 2>&1
 }
 
-prepare_builder() {
-  if ! docker buildx inspect "$BUILDER_NAME" >/dev/null 2>&1; then
-    docker buildx create --name "$BUILDER_NAME" --driver docker-container --driver-opt "image=$BUILDKIT_IMAGE" >/dev/null
+image_digest() {
+  aws ecr describe-images \
+    --region "$AWS_REGION" \
+    --repository-name "$TARGET_ENVIRONMENT/$1" \
+    --image-ids "imageTag=$image_tag" \
+    --query 'imageDetails[0].imageDigest' \
+    --output text
+}
+
+read_trust_record() {
+  aws ssm get-parameter \
+    --region "$AWS_REGION" \
+    --name "$(trust_record_parameter)" \
+    --query Parameter.Value \
+    --output text 2>"$release_work_dir/trust-record-error"
+}
+
+trust_record_exists() {
+  if read_trust_record >/dev/null; then
+    return 0
   fi
-  docker buildx inspect --bootstrap "$BUILDER_NAME" >/dev/null
+  grep -q ParameterNotFound "$release_work_dir/trust-record-error" || fail "could not read $(trust_record_parameter)"
+  return 1
+}
+
+verify_trust_record() {
+  local record image recorded current
+  record=$(read_trust_record) \
+    || fail "$TARGET_ENVIRONMENT images for $image_tag exist without the trust record $(trust_record_parameter); a tag that was not built, gated and scanned by a release is never deployed (docs/runbooks/codebuild-pipeline.md)"
+  for image in "${IMAGES[@]}"; do
+    recorded=$(jq -r --arg image "$image" '.[$image] // empty' <<<"$record")
+    current=$(image_digest "$image")
+    [[ "$recorded" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "$(trust_record_parameter) holds no digest for $image"
+    [[ "$current" == "$recorded" ]] || fail "$TARGET_ENVIRONMENT/$image:$image_tag is $current but the trust record names $recorded"
+  done
+  log "both images of $image_tag match the trust record $(trust_record_parameter)"
+}
+
+write_trust_record() {
+  local api_digest worker_digest
+  api_digest=$(image_digest motionile-api)
+  worker_digest=$(image_digest motionile-worker)
+  [[ "$api_digest" =~ ^sha256:[0-9a-f]{64}$ && "$worker_digest" =~ ^sha256:[0-9a-f]{64}$ ]] \
+    || fail "could not read the digests of the pushed images"
+  jq -cjn --arg api "$api_digest" --arg worker "$worker_digest" \
+    '{"motionile-api": $api, "motionile-worker": $worker}' >"$release_work_dir/trust-record.json"
+  aws ssm put-parameter \
+    --region "$AWS_REGION" \
+    --name "$(trust_record_parameter)" \
+    --type String \
+    --tier Standard \
+    --no-overwrite \
+    --value "file://$release_work_dir/trust-record.json" \
+    --output text >/dev/null
+  log "wrote the trust record $(trust_record_parameter)"
 }
 
 check_prompt_guard_parity() {
@@ -108,21 +220,15 @@ check_prompt_guard_parity() {
 }
 
 scan_image() {
-  docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
-    image "$1" --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+  trivy image --cache-dir "$release_work_dir/trivy-cache" --input "$(image_archive "$1")" "${TRIVY_SCAN_ARGUMENTS[@]}"
 }
 
 build_image() {
   local image="$1"
   local target="$2"
   local promptguard="$3"
-  local repository="$TARGET_ENVIRONMENT/$image"
-  local reference="$ECR_REGISTRY/$repository:$image_tag"
-  local cache="$ECR_REGISTRY/$BUILDCACHE_REPOSITORY:$image"
-  if image_exists "$repository"; then
-    log "$repository:$image_tag already exists; it is not rebuilt"
-    return 0
-  fi
+  local reference
+  reference=$(image_reference "$image")
   local secret_arguments=()
   if [[ "$promptguard" == "export" ]]; then
     read_secure_parameter HF_TOKEN "$release_work_dir/hf-token" \
@@ -131,53 +237,97 @@ build_image() {
       || fail "$(deploy_parameter HF_TOKEN) is empty; deployed services refuse to start without the Prompt Guard model"
     secret_arguments=(--secret "id=HF_TOKEN,src=$release_work_dir/hf-token")
   fi
-  prepare_builder
   log "building $reference"
-  docker buildx build \
-    --builder "$BUILDER_NAME" \
+  DOCKER_BUILDKIT=1 docker build \
     --file "$repository_root/apps/server/Dockerfile" \
     --target "$target" \
     --build-arg "PROMPTGUARD_SOURCE=$promptguard" \
     "${secret_arguments[@]}" \
-    --cache-from "type=registry,ref=$cache" \
-    --cache-to "type=registry,ref=$cache,mode=max,image-manifest=true,oci-mediatypes=true" \
-    --provenance=false \
-    --load \
     --tag "$reference" \
     "$repository_root/apps/server"
   rm -f "$release_work_dir/hf-token"
   if [[ "$promptguard" == "export" ]]; then
     check_prompt_guard_parity "$reference"
   fi
-  scan_image "$reference"
-  docker push --quiet "$reference" >/dev/null
-  log "pushed $reference"
+  install -d -m 700 "$release_work_dir/images"
+  docker save --output "$(image_archive "$image")" "$reference"
 }
 
-check_images_exist() {
+build_gate_and_push() {
+  trust_record_exists \
+    && fail "$(trust_record_parameter) exists but the images of $image_tag do not; an administrator deletes the record before they are rebuilt (docs/runbooks/codebuild-pipeline.md)"
+  build_image motionile-api api export
+  build_image motionile-worker worker empty
   local image
-  for image in motionile-api motionile-worker; do
-    image_exists "$TARGET_ENVIRONMENT/$image" || fail "$TARGET_ENVIRONMENT/$image:$image_tag does not exist"
+  for image in "${IMAGES[@]}"; do
+    scan_image "$image"
   done
+  for image in "${IMAGES[@]}"; do
+    docker push --quiet "$(image_reference "$image")" >/dev/null
+    log "pushed $(image_reference "$image")"
+  done
+  write_trust_record
+}
+
+ensure_trusted_images() {
+  local present=()
+  local image
+  for image in "${IMAGES[@]}"; do
+    if image_exists "$image"; then
+      present+=("$image")
+    fi
+  done
+  case "${#present[@]}" in
+    2) verify_trust_record ;;
+    0) build_gate_and_push ;;
+    *)
+      fail "only $TARGET_ENVIRONMENT/${present[0]}:$image_tag exists; an administrator deletes that tag before the release builds both again (docs/runbooks/codebuild-pipeline.md)"
+      ;;
+  esac
 }
 
 generate_sboms() {
   local directory="$release_work_dir/sbom"
-  local image reference file
+  local image file archive digest
   install -d -m 755 "$directory"
-  for image in motionile-api motionile-worker; do
-    reference="$ECR_REGISTRY/$TARGET_ENVIRONMENT/$image:$image_tag"
+  for image in "${IMAGES[@]}"; do
+    archive=$(image_archive "$image")
+    if [[ ! -f "$archive" ]]; then
+      digest=$(image_digest "$image")
+      docker pull --quiet "$ECR_REGISTRY/$TARGET_ENVIRONMENT/$image@$digest" >/dev/null
+      install -d -m 700 "$release_work_dir/images"
+      docker save --output "$archive" "$ECR_REGISTRY/$TARGET_ENVIRONMENT/$image@$digest"
+    fi
     file="$image-$release_version.cdx.json"
-    docker pull --quiet "$reference" >/dev/null
-    docker run --rm \
-      --volume /var/run/docker.sock:/var/run/docker.sock \
-      --volume "$directory:/sbom" \
-      "$TRIVY_IMAGE" image --format cyclonedx --output "/sbom/$file" "$reference"
+    trivy image --cache-dir "$release_work_dir/trivy-cache" --input "$archive" --format cyclonedx --output "$directory/$file"
     jq -e '.bomFormat == "CycloneDX" and (.components | length) > 0' "$directory/$file" >/dev/null \
       || fail "the SBOM for $image is empty or not CycloneDX"
     aws s3 cp --only-show-errors "$directory/$file" "s3://$ARTIFACT_BUCKET/sbom/$release_version/$file"
     log "stored s3://$ARTIFACT_BUCKET/sbom/$release_version/$file"
   done
+}
+
+revoke_ssh_rule() {
+  aws ec2 revoke-security-group-ingress \
+    --region "$AWS_REGION" \
+    --group-id "$SECURITY_GROUP_ID" \
+    --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=$1}]" \
+    >/dev/null
+}
+
+sweep_stale_ssh_rules() {
+  local rules cidr description
+  rules=$(aws ec2 describe-security-group-rules \
+    --region "$AWS_REGION" \
+    --filters "Name=group-id,Values=$SECURITY_GROUP_ID" \
+    --output json) || fail "could not list the rules of $SECURITY_GROUP_ID"
+  while IFS=$'\t' read -r cidr description; do
+    [[ -n "$cidr" ]] || continue
+    revoke_ssh_rule "$cidr" || fail "could not revoke the stale port 22 rule $description for $cidr"
+    log "revoked the stale port 22 rule $description for $cidr"
+  done < <(jq -r '.SecurityGroupRules[]
+    | select((.IsEgress | not) and .FromPort == 22 and ((.Description // "") | startswith("codebuild-")) and .CidrIpv4 != null)
+    | [.CidrIpv4, .Description] | @tsv' <<<"$rules")
 }
 
 allow_ssh_from_this_build() {
@@ -188,7 +338,7 @@ allow_ssh_from_this_build() {
   aws ec2 authorize-security-group-ingress \
     --region "$AWS_REGION" \
     --group-id "$SECURITY_GROUP_ID" \
-    --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=${build_ip}/32,Description=codebuild-${CODEBUILD_BUILD_NUMBER:-manual}}]" \
+    --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=${build_ip}/32,Description=codebuild-$(date -u +%s)-${CODEBUILD_BUILD_NUMBER:-manual}}]" \
     >/dev/null
   log "allowed port 22 for $build_ip"
 }
@@ -197,16 +347,12 @@ revoke_ssh_ingress() {
   [[ -f "$release_work_dir/build-ip" ]] || return 0
   local build_ip
   build_ip=$(<"$release_work_dir/build-ip")
-  if aws ec2 revoke-security-group-ingress \
-    --region "$AWS_REGION" \
-    --group-id "$SECURITY_GROUP_ID" \
-    --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=${build_ip}/32}]" \
-    >/dev/null; then
+  if revoke_ssh_rule "${build_ip}/32"; then
     rm -f "$release_work_dir/build-ip"
     log "revoked port 22 for $build_ip"
     return 0
   fi
-  log "could not revoke port 22 for $build_ip; remove the rule by hand (docs/runbooks/codebuild-pipeline.md)"
+  log "could not revoke port 22 for $build_ip; the next release and the SSH rule sweeper remove it (docs/runbooks/codebuild-pipeline.md)"
   return 1
 }
 
@@ -253,6 +399,7 @@ pin_host_key() {
       --type SecureString \
       --key-id "alias/motionile-${TARGET_ENVIRONMENT}-deploy-parameters" \
       --tier Standard \
+      --no-overwrite \
       --value "file://$release_work_dir/known-hosts-value" \
       --output text >/dev/null
     rm -f "$release_work_dir/known-hosts-value"
@@ -262,7 +409,7 @@ pin_host_key() {
   fi
   local pattern="^${DEPLOY_HOST//./\\.} ssh-ed25519 AAAA[A-Za-z0-9+/]+=*$"
   [[ "$line" =~ $pattern ]] \
-    || fail "$parameter does not hold a '$DEPLOY_HOST ssh-ed25519 <key>' line; delete it so the next release pins the key again"
+    || fail "$parameter does not hold a '$DEPLOY_HOST ssh-ed25519 <key>' line; an administrator deletes it so the next release pins the key again"
   printf '%s\n' "$line" >"$release_work_dir/ssh/known_hosts"
 }
 
@@ -337,34 +484,26 @@ check_health() {
   done
 }
 
-install_node() {
-  local version pnpm_package archive base directory
-  version=$(tr -d '[:space:]' <"$repository_root/.node-version")
-  [[ "$version" =~ ^24\.[0-9]+\.[0-9]+$ ]] || fail ".node-version must pin a Node.js 24 release"
-  pnpm_package=$(jq -r '.packageManager' "$repository_root/package.json")
-  [[ "$pnpm_package" =~ ^pnpm@[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "package.json must pin packageManager to pnpm@<version>"
-  archive="node-v$version-linux-x64.tar.xz"
-  base="https://nodejs.org/dist/v$version"
-  directory="$release_work_dir/node"
-  install -d -m 755 "$directory"
-  curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 --output "$directory/$archive" "$base/$archive"
-  curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 --output "$directory/SHASUMS256.txt" "$base/SHASUMS256.txt"
-  (cd "$directory" && awk -v name="$archive" '$2 == name' SHASUMS256.txt | sha256sum --check --status) \
-    || fail "$archive does not match SHASUMS256.txt of Node.js v$version"
-  tar -xJf "$directory/$archive" -C "$directory"
-  export PATH="$directory/node-v$version-linux-x64/bin:$PATH"
-  npm install --global --no-fund --no-audit "$pnpm_package" >/dev/null
-  log "using Node.js $(node --version) and pnpm $(pnpm --version)"
+without_aws_credentials() {
+  local unset_arguments=()
+  local name
+  for name in "${AWS_CREDENTIAL_VARIABLES[@]}"; do
+    unset_arguments+=(-u "$name")
+  done
+  env "${unset_arguments[@]}" "$@"
 }
 
 run_smoke_test() {
-  install_node
+  local directory="$release_work_dir/tools"
+  without_aws_credentials "$script_dir/install-build-tools.sh" "$directory" node pnpm
+  export PATH="$directory/bin:$PATH"
+  log "using Node.js $(without_aws_credentials node --version) and pnpm $(without_aws_credentials pnpm --version)"
   (
     cd "$repository_root"
     export HUSKY=0 CI=true
-    pnpm install --frozen-lockfile --filter "@motionile/tests..."
-    pnpm --filter @motionile/tests exec playwright install --with-deps chromium
-    WEB_BASE_URL="$WEB_URL" pnpm --filter @motionile/tests run smoke
+    without_aws_credentials pnpm install --frozen-lockfile --filter "@motionile/tests..."
+    without_aws_credentials pnpm --filter @motionile/tests exec playwright install --with-deps chromium
+    without_aws_credentials WEB_BASE_URL="$WEB_URL" pnpm --filter @motionile/tests run smoke
   )
 }
 
@@ -390,10 +529,12 @@ main() {
   trap 'exit 143' TERM
   trap 'exit 130' INT
   log "releasing $image_tag to $TARGET_ENVIRONMENT as $release_version"
+  sweep_stale_ssh_rules
+  require_commit_on_release_branch
+  require_ci_success
+  install_tools trivy
   ecr_login
-  build_image motionile-api api export
-  build_image motionile-worker worker empty
-  check_images_exist
+  ensure_trusted_images
   if [[ "$TARGET_ENVIRONMENT" == "production" ]]; then
     generate_sboms
   fi

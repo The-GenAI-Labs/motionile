@@ -179,3 +179,14 @@ All alarms notify `motionile-<ENV>-alerts`, which emails `alert_email`. Treat a 
 ## budget
 
 The budget `motionile-<ENV>-monthly` emails `budget_email` and notifies the alert topic at 50, 80 and 100 percent of `monthly_budget_usd` actual spend and when the forecast passes 100 percent. It filters on the `Environment` cost allocation tag, which must be activated once in **Billing → Cost allocation tags** (see [production-launch.md](production-launch.md)). Open **Cost Explorer**, group by service and tag `Environment`, and compare with [bootstrap-aws.md](bootstrap-aws.md#approximate-monthly-cost-drivers).
+
+## direct-codebuild-call
+
+The EventBridge rules `motionile-<ENV>-release-direct-codebuild-call` (to `motionile-<ENV>-alerts`) and `motionile-infra-direct-codebuild-call` (bootstrap, to `motionile-delivery-alerts`) send the CloudTrail event of every `StartBuild`, `RetryBuild`, `StartBuildBatch`, `RetryBuildBatch` or `UpdateProject` on a release, plan or apply project that CodePipeline did not make ([ADR 0093](../adr/0093-codebuild-delivery-and-production-first-launch.md)). Those projects hold deploy or administrator credentials and may run only from their pipelines after an approval.
+
+1. Read `detail.userIdentity.arn`, `detail.eventName`, `detail.sourceIPAddress` and `detail.requestParameters` in the message. An `UpdateProject` from `motionile-infra-apply-codebuild` during an approved apply of the bootstrap stack or of the environment is expected.
+2. Anything else is an incident ([incident-response.md](incident-response.md)): stop the build (`aws codebuild stop-build --id <BUILD_ID>`), read its log group, check what it changed in CloudTrail, and rotate whatever its role could read (the deploy SSH key, `DATABASE_MIGRATION_URL`, `HF_TOKEN`) when it was a release project.
+
+## stale-ssh-rule-revoked
+
+The Lambda function `motionile-<ENV>-ssh-rule-sweeper` publishes `Motionile: stale CodeBuild SSH rules revoked` to `motionile-<ENV>-alerts` when it revoked a `codebuild-*` port 22 rule older than the release timeout, or one without a readable time. A release normally revokes its own rule on every exit, so this means a release was killed or timed out. Read the release log of that time in `/aws/codebuild/motionile-<ENV>-release` and the sweeper log in `/aws/lambda/motionile-<ENV>-ssh-rule-sweeper`, and check that no SSH session to the instance came from the revoked address ([codebuild-pipeline.md](codebuild-pipeline.md#10-operations)).

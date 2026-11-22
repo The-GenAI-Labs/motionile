@@ -404,7 +404,7 @@ variable "edge_deletion_protection" {
 }
 
 variable "codebuild_pipeline" {
-  description = "Create the CodeBuild release project, its role, its SBOM bucket and its build cache repository, which build and deploy the environment while GitHub Actions is unavailable (ADR 0093)."
+  description = "Create the release pipeline, its CodeBuild project and roles, the SBOM and pipeline artifact buckets, the SSH rule sweeper and the direct-build alarm, which build and deploy the environment while GitHub Actions is unavailable (ADR 0093)."
   type        = bool
   default     = false
 }
@@ -421,13 +421,18 @@ variable "codeconnections_connection_arn" {
 }
 
 variable "pipeline_source_branch" {
-  description = "Branch the CodeBuild release project builds unless StartBuild overrides the source version."
+  description = "Branch the release pipeline reads; the release refuses any commit that is not on it."
   type        = string
   default     = "prod"
 }
 
 variable "pipeline_build_on_push" {
-  description = "Start a CodeBuild release on every push to pipeline_source_branch through a webhook; off, releases start only through StartBuild."
+  description = "Start a release pipeline execution on every push to pipeline_source_branch; it still waits for the manual approval. Off, executions start only through StartPipelineExecution."
   type        = bool
   default     = false
+}
+
+variable "codebuild_buildspec_directory" {
+  description = "Path of deploy/codebuild; OpenTofu embeds release.yml in the release project, so the released commit cannot change it."
+  type        = string
 }

@@ -193,13 +193,16 @@ output "load_balancer_log_bucket_name" {
 }
 
 output "release_pipeline" {
-  description = "CodeBuild release project, role, SBOM bucket, build cache and log group, null while codebuild_pipeline is false."
+  description = "Release pipeline, its CodeBuild project, roles, SBOM bucket, log group and SSH rule sweeper, null while codebuild_pipeline is false."
   value = var.codebuild_pipeline ? {
-    project_name              = module.pipeline[0].project_name
-    role_arn                  = module.pipeline[0].role_arn
-    artifact_bucket_name      = module.pipeline[0].artifact_bucket_name
-    buildcache_repository_url = module.pipeline[0].buildcache_repository_url
-    log_group_name            = module.pipeline[0].log_group_name
-    build_variables           = module.pipeline[0].build_variables
+    pipeline_name         = module.pipeline[0].pipeline_name
+    project_name          = module.pipeline[0].project_name
+    role_arn              = module.pipeline[0].role_arn
+    pipeline_role_arn     = module.pipeline[0].pipeline_role_arn
+    artifact_bucket_name  = module.pipeline[0].artifact_bucket_name
+    trust_record_path     = module.pipeline[0].trust_record_path
+    log_group_name        = module.pipeline[0].log_group_name
+    sweeper_function_name = module.pipeline[0].sweeper_function_name
+    build_variables       = module.pipeline[0].build_variables
   } : null
 }

@@ -22,6 +22,9 @@ variables {
     "arn:aws:ssm:ap-south-1:123456789012:parameter/motionile-deploy/test/DEPLOY_SSH_PRIVATE_KEY",
     "arn:aws:ssm:ap-south-1:123456789012:parameter/motionile-deploy/test/DEPLOY_SSH_KNOWN_HOSTS",
   ]
+  deploy_role_parameter_arns = [
+    "arn:aws:ssm:ap-south-1:123456789012:parameter/motionile-deploy/test/DATABASE_MIGRATION_URL",
+  ]
 }
 
 run "only_the_deploy_role_may_decrypt_and_only_through_ssm_for_the_deploy_parameters" {
@@ -48,10 +51,10 @@ run "only_the_deploy_role_may_decrypt_and_only_through_ssm_for_the_deploy_parame
     condition = alltrue(flatten([
       for statement in data.aws_iam_policy_document.key.statement : [
         for condition in statement.condition :
-        condition.variable != "kms:EncryptionContext:PARAMETER_ARN" || toset(condition.values) == toset(var.parameter_arns)
+        condition.variable != "kms:EncryptionContext:PARAMETER_ARN" || toset(condition.values) == toset(["arn:aws:ssm:ap-south-1:123456789012:parameter/motionile-deploy/test/DATABASE_MIGRATION_URL"])
       ] if statement.sid == "OnlyTheDeployRoleDecryptsThroughSsm"
     ]))
-    error_message = "Decrypt must be bound to the deploy parameters' encryption context."
+    error_message = "The GitHub deploy role may decrypt only DATABASE_MIGRATION_URL."
   }
 
   assert {
@@ -127,6 +130,16 @@ run "the_pipeline_role_may_not_use_the_key_for_other_parameters" {
     pipeline_role_arn               = "arn:aws:iam::123456789012:role/motionile-test-release-codebuild"
     pipeline_decrypt_parameter_arns = ["arn:aws:ssm:ap-south-1:123456789012:parameter/motionile/test/ENCRYPTION_KEYS"]
     pipeline_encrypt_parameter_arns = ["arn:aws:ssm:ap-south-1:123456789012:parameter/motionile-deploy/test/DEPLOY_SSH_KNOWN_HOSTS"]
+  }
+
+  expect_failures = [aws_kms_key.deploy_parameters]
+}
+
+run "the_deploy_role_may_not_decrypt_other_parameters" {
+  command = plan
+
+  variables {
+    deploy_role_parameter_arns = ["arn:aws:ssm:ap-south-1:123456789012:parameter/motionile/test/ENCRYPTION_KEYS"]
   }
 
   expect_failures = [aws_kms_key.deploy_parameters]

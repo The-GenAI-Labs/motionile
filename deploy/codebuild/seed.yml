@@ -8,8 +8,10 @@ env:
 
 phases:
   install:
+    on-failure: ABORT
     commands:
       - bash infra/scripts/install-opentofu.sh /usr/local/bin
   build:
+    on-failure: ABORT
     commands:
-      - bash infra/scripts/codebuild-infra.sh
+      - bash infra/scripts/codebuild-infra.sh seed

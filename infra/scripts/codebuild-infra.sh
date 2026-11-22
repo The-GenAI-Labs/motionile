@@ -27,7 +27,8 @@ plan   runs in motionile-infra-plan (ReadOnlyAccess). It plans the stack into
        of the Approve stage fails the execution after this stage, so nothing is applied. The
        buildspec then publishes the SHA-256 of the artifact as PlanVariables.PLAN_SHA256.
 apply  runs in motionile-infra-apply (AdministratorAccess) after the manual approval. It
-       applies exactly the saved plan of \$PLAN_DIRECTORY (default \$CODEBUILD_SRC_DIR_PlanOutput),
+       applies exactly the saved plan of \$CODEBUILD_SRC_DIR_PlanOutput (PLAN_DIRECTORY may only
+       name the same directory),
        whose digest the buildspec has already compared with the approved PLAN_SHA256, and
        refuses a plan made for another stack, action or commit. After an environment
        apply it re-encrypts any deploy-only SecureString still on the default SSM key by
@@ -279,7 +280,9 @@ apply_saved_plan() {
 run_apply() {
   local bucket="$1"
   local commit="$2"
-  local plan_directory="${PLAN_DIRECTORY:-${CODEBUILD_SRC_DIR_PlanOutput:-}}"
+  local plan_directory="${CODEBUILD_SRC_DIR_PlanOutput:-}"
+  [[ -z "${PLAN_DIRECTORY:-}" || "$PLAN_DIRECTORY" == "$plan_directory" ]] \
+    || fail "PLAN_DIRECTORY must be the PlanOutput artifact \$CODEBUILD_SRC_DIR_PlanOutput, not '$PLAN_DIRECTORY'"
   [[ -n "$plan_directory" && -f "$plan_directory/plan.env" && -f "$plan_directory/plan.tfplan" ]] \
     || fail "no saved plan in '${plan_directory}'; the Apply stage applies only the PlanOutput artifact"
   [[ "$action" != "plan" ]] || fail "ACTION=plan never applies"

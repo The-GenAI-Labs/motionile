@@ -40,6 +40,11 @@ variable "engine_version" {
   description = "PostgreSQL major version."
   type        = string
   default     = "17"
+
+  validation {
+    condition     = can(tonumber(var.engine_version)) && tonumber(var.engine_version) >= 13
+    error_message = "engine_version must be PostgreSQL 13 or later, which has log_parameter_max_length and log_parameter_max_length_on_error to keep bound parameters out of the logs."
+  }
 }
 
 variable "multi_az" {

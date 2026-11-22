@@ -14,7 +14,7 @@ output "infra_apply_project_name" {
 }
 
 output "infra_plan_role_arn" {
-  description = "Service role of the plan project: ReadOnlyAccess plus the state lock, the pipeline artifacts and stopping a plan-only execution."
+  description = "Service role of the plan project: ReadOnlyAccess with explicit denies on secrets and data, plus the state lock, reading the pipeline artifacts and writing only its PlanOutput."
   value       = aws_iam_role.infra_plan.arn
 }
 

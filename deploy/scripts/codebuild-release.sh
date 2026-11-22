@@ -26,7 +26,7 @@ approval (ADR 0093), as deploy-staging.yml and _deploy.yml do on GitHub Actions:
      earlier release, then refuses a checkout other than the approved SOURCE_COMMIT and the
      CODEBUILD_RESOLVED_SOURCE_VERSION, a commit that is not on origin/SOURCE_BRANCH, and a
      commit without a SUCCEEDED build of CI_PROJECT_NAME that GitHub started or that ran the
-     project's own buildspec. IMAGE_TAG is the commit SHA, RELEASE_VERSION sha-<12 characters>,
+     project's own buildspec, image, compute type, privileged mode, variables and role. IMAGE_TAG is the commit SHA, RELEASE_VERSION sha-<12 characters>,
      and the only trust record this run may write is the one of IMAGE_TAG.
   2. When neither image tag exists, builds motionile-api (PROMPTGUARD_SOURCE=export, HF_TOKEN
      from SSM as a BuildKit secret) and motionile-worker with the host Docker engine, checks
@@ -131,13 +131,19 @@ require_ci_success() {
       --output json \
       | jq --arg commit "$image_tag" --argjson project "$project" '$project.projects[0].source as $expected | [.builds[]
         | select(.resolvedSourceVersion == $commit and .buildStatus == "SUCCEEDED" and .source.location == $expected.location)
-        | select(((.initiator // "") | startswith("GitHub-Hookshot/")) or .source.buildspec == $expected.buildspec)] | length')
+        | select(((.initiator // "") | startswith("GitHub-Hookshot/")) or (
+            .source.buildspec == $expected.buildspec
+            and .environment.image == $project.projects[0].environment.image
+            and .environment.computeType == $project.projects[0].environment.computeType
+            and .environment.privilegedMode == $project.projects[0].environment.privilegedMode
+            and (.environment.environmentVariables // []) == ($project.projects[0].environment.environmentVariables // [])
+            and .serviceRole == $project.projects[0].serviceRole))] | length')
     if ((succeeded > 0)); then
       log "$CI_PROJECT_NAME succeeded for $image_tag"
       return 0
     fi
   done
-  fail "$CI_PROJECT_NAME has no SUCCEEDED build of $image_tag among its last $ci_build_window builds that GitHub started or that ran its own buildspec; run CI for it first"
+  fail "$CI_PROJECT_NAME has no SUCCEEDED build of $image_tag among its last $ci_build_window builds that GitHub started or that ran its own buildspec and environment; run CI for it first"
 }
 
 read_secure_parameter() {

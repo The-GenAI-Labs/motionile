@@ -2,6 +2,7 @@ import base64
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import shutil
 import stat
@@ -486,8 +487,21 @@ CI_LOCATION = "https://github.com/The-GenAI-Labs/motionile.git"
 WEBHOOK = "GitHub-Hookshot/7f3a9c1"
 
 
+CI_ENVIRONMENT: dict[str, Any] = {
+    "image": "aws/codebuild/standard:7.0",
+    "computeType": "BUILD_GENERAL1_LARGE",
+    "privilegedMode": False,
+    "environmentVariables": [],
+}
+CI_ROLE = "arn:aws:iam::123456789012:role/motionile-ci-codebuild"
+
+
 def record_ci_builds(
-    sandbox: Sandbox, builds: Iterable[tuple[str, str] | tuple[str, str, str, str]], location: str = CI_LOCATION
+    sandbox: Sandbox,
+    builds: Iterable[tuple[str, str] | tuple[str, str, str, str]],
+    location: str = CI_LOCATION,
+    environment: dict[str, Any] | None = None,
+    service_role: str = CI_ROLE,
 ) -> None:
     documents = [
         {
@@ -496,11 +510,22 @@ def record_ci_builds(
             "buildStatus": build[1],
             "initiator": build[2] if len(build) > 2 else WEBHOOK,
             "source": {"location": location, "buildspec": build[3] if len(build) > 3 else CI_BUILDSPEC},
+            "environment": {**CI_ENVIRONMENT, **(environment or {})},
+            "serviceRole": service_role,
         }
         for index, build in enumerate(builds)
     ]
     (sandbox.stub_dir / "ci-builds.json").write_text(json.dumps(documents), encoding="utf-8")
-    project = {"projects": [{"name": CI_PROJECT, "source": {"location": CI_LOCATION, "buildspec": CI_BUILDSPEC}}]}
+    project = {
+        "projects": [
+            {
+                "name": CI_PROJECT,
+                "source": {"location": CI_LOCATION, "buildspec": CI_BUILDSPEC},
+                "environment": CI_ENVIRONMENT,
+                "serviceRole": CI_ROLE,
+            }
+        ]
+    }
     (sandbox.stub_dir / "ci-project.json").write_text(json.dumps(project), encoding="utf-8")
 
 
@@ -788,6 +813,43 @@ def test_the_release_accepts_a_manual_ci_build_that_ran_the_project_buildspec(sa
     assert result.returncode == 0, result.stdout + result.stderr
     assert f"{CI_PROJECT} succeeded for {COMMIT}" in result.stdout
     assert f"codebuild batch-get-projects --region ap-south-1 --names {CI_PROJECT} --output json" in sandbox.log
+
+
+@pytest.mark.parametrize(
+    ("environment", "service_role"),
+    [
+        ({"image": "attacker/image:latest"}, CI_ROLE),
+        ({"computeType": "BUILD_GENERAL1_SMALL"}, CI_ROLE),
+        ({"privilegedMode": True}, CI_ROLE),
+        ({"environmentVariables": [{"name": "SKIP", "value": "1", "type": "PLAINTEXT"}]}, CI_ROLE),
+        ({}, "arn:aws:iam::123456789012:role/another"),
+    ],
+    ids=["image", "compute-type", "privileged-mode", "variables", "service-role"],
+)
+def test_the_release_refuses_a_manual_ci_build_with_overridden_settings(
+    sandbox: Sandbox, environment: dict[str, Any], service_role: str
+) -> None:
+    seed_release_parameters(sandbox)
+    record_ci_builds(
+        sandbox,
+        [(COMMIT, "SUCCEEDED", "administrator", CI_BUILDSPEC)],
+        environment=environment,
+        service_role=service_role,
+    )
+
+    result = run_release(sandbox)
+
+    assert result.returncode != 0
+    assert "has no SUCCEEDED build" in result.stderr
+
+
+def test_the_release_accepts_a_webhook_ci_build_whatever_its_settings(sandbox: Sandbox) -> None:
+    seed_release_parameters(sandbox)
+    record_ci_builds(sandbox, [(COMMIT, "SUCCEEDED")], environment={"computeType": "BUILD_GENERAL1_XLARGE"})
+
+    result = run_release(sandbox)
+
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_the_release_refuses_a_ci_build_of_another_repository(sandbox: Sandbox) -> None:
@@ -1166,8 +1228,38 @@ def published_digest(tmp_path: Path) -> str:
 
 def apply_digest_guards() -> list[str]:
     return [
-        command for command in buildspec_commands(BUILDSPEC_DIR / "infra-apply.yml.tftpl") if "PLAN_SHA256" in command
+        command
+        for command in buildspec_commands(BUILDSPEC_DIR / "infra-apply.yml.tftpl")
+        if "PLAN_SHA256" in command or "CODEBUILD_SRC_DIR_PlanOutput" in command
     ]
+
+
+@pytest.mark.parametrize("special", ["symlink", "fifo"])
+def test_the_apply_refuses_a_plan_artifact_with_anything_but_files_and_directories(
+    tmp_path: Path, special: str
+) -> None:
+    digest_value = published_digest(tmp_path)
+    artifact = tmp_path / "artifact"
+    shutil.copytree(tmp_path / "plan-output", artifact)
+    if special == "symlink":
+        (artifact / "build" / "link").symlink_to("/etc/passwd")
+    else:
+        os.mkfifo(artifact / "build" / "pipe")
+
+    result = run_guards(
+        apply_digest_guards(), tmp_path, {"PLAN_SHA256": digest_value, "CODEBUILD_SRC_DIR_PlanOutput": str(artifact)}
+    )
+
+    assert result.returncode != 0
+    assert "holds something other than files and directories" in result.stderr
+
+
+def test_the_apply_checks_the_artifact_kinds_before_hashing_it() -> None:
+    guards = apply_digest_guards()
+    kinds = next(index for index, command in enumerate(guards) if "! -type f ! -type d" in command)
+    digest_check = next(index for index, command in enumerate(guards) if DIGEST in command)
+
+    assert kinds < digest_check
 
 
 def test_the_apply_accepts_exactly_the_plan_artifact_the_plan_stage_published(tmp_path: Path) -> None:
@@ -1472,7 +1564,7 @@ def run_infra(sandbox: Sandbox, mode: str, stack: str, action: str, **extra: str
             "STATE_BUCKET": STATE_BUCKET,
             "SOURCE_COMMIT": COMMIT,
             "PLAN_OUTPUT_DIRECTORY": str(sandbox.stub_dir / "plan-output"),
-            "PLAN_DIRECTORY": str(sandbox.stub_dir / "plan-output"),
+            "CODEBUILD_SRC_DIR_PlanOutput": str(sandbox.stub_dir / "plan-output"),
             "STATE_UPLOAD_DELAY_SECONDS": "0",
             **extra,
         },
@@ -1623,6 +1715,26 @@ def test_the_apply_stage_never_applies_a_plan_only_execution(sandbox: Sandbox) -
     assert result.returncode != 0
     assert "ACTION=plan never applies" in result.stderr
     assert tofu_calls(sandbox) == []
+
+
+def test_the_apply_stage_refuses_a_plan_directory_other_than_the_artifact(sandbox: Sandbox, tmp_path: Path) -> None:
+    make_plan(sandbox)
+    elsewhere = tmp_path / "elsewhere"
+    shutil.copytree(plan_output(sandbox), elsewhere)
+
+    result = run_infra(sandbox, "apply", "production", "apply", PLAN_DIRECTORY=str(elsewhere))
+
+    assert result.returncode != 0
+    assert "PLAN_DIRECTORY must be the PlanOutput artifact" in result.stderr
+    assert tofu_calls(sandbox) == []
+
+
+def test_the_apply_stage_accepts_a_plan_directory_that_is_the_artifact(sandbox: Sandbox) -> None:
+    make_plan(sandbox)
+
+    result = run_infra(sandbox, "apply", "production", "apply", PLAN_DIRECTORY=str(plan_output(sandbox)))
+
+    assert result.returncode == 0, result.stderr
 
 
 def test_the_apply_stage_without_a_saved_plan_applies_nothing(sandbox: Sandbox) -> None:

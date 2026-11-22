@@ -109,8 +109,10 @@ run "the_plan_role_cannot_read_secrets_or_data_before_the_approval" {
   assert {
     condition = toset(flatten([for statement in data.aws_iam_policy_document.infra_plan_deny.statement : statement.actions])) == toset([
       "kms:Decrypt", "ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath", "ssm:GetParameterHistory", "s3:GetObject*",
-      "logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartQuery", "logs:GetQueryResults", "secretsmanager:GetSecretValue",
-      "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ec2:GetConsoleOutput", "ec2:GetPasswordData", "lambda:GetFunction",
+      "logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartQuery", "logs:GetQueryResults", "logs:StartLiveTail", "logs:GetLogRecord", "logs:Unmask",
+      "rds:DownloadDBLogFilePortion", "rds:DownloadCompleteDBLogFile", "secretsmanager:GetSecretValue",
+      "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ec2:GetConsoleOutput", "ec2:GetConsoleScreenshot", "ec2:GetPasswordData",
+      "ssm:GetCommandInvocation", "lambda:GetFunction",
     ])
     error_message = "The plan deny policy covers decrypt, parameters, objects, logs, secrets, image layers, consoles and function code."
   }
@@ -121,6 +123,25 @@ run "the_plan_role_cannot_read_secrets_or_data_before_the_approval" {
       statement.not_resources == toset(["arn:aws:lambda:ap-south-1:123456789012:function:motionile-*-ssh-rule-sweeper", "arn:aws:lambda:ap-south-1:123456789012:function:motionile-*-ssh-rule-sweeper:*"]) if statement.sid == "ReadFunctionCodeOnlyOfTheSweepers"
     ])
     error_message = "The plan refreshes only the sweeper functions, whose code is in the repository."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in data.aws_iam_policy_document.infra_plan_deny.statement :
+      statement.resources == toset(["*"]) && length(setsubtract(toset([
+        "rds:DownloadDBLogFilePortion", "rds:DownloadCompleteDBLogFile", "logs:StartLiveTail", "logs:GetLogRecord", "logs:Unmask",
+        "ec2:GetConsoleScreenshot", "ssm:GetCommandInvocation",
+      ]), statement.actions)) == 0 if statement.sid == "NeverReadLogsSecretsImagesOrConsoles"
+    ]) && length([for statement in data.aws_iam_policy_document.infra_plan_deny.statement : statement if statement.sid == "NeverReadLogsSecretsImagesOrConsoles"]) == 1
+    error_message = "The plan never reads database logs, live tails, log records, unmasked logs, console screenshots or command output."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in data.aws_iam_policy_document.infra_plan.statement :
+      !contains(statement.actions, "s3:PutObject") || statement.resources == toset(["arn:aws:s3:::motionile-pipeline-artifacts-123456789012/motionile-infra/PlanOutput/*"]) || statement.sid == "HoldTheStateLockWhilePlanning"
+    ])
+    error_message = "The plan role writes only the PlanOutput prefix of the artifact bucket."
   }
 
   assert {
@@ -216,6 +237,17 @@ run "only_the_pipeline_and_the_plan_write_pipeline_artifacts" {
       ] if statement.sid == "OnlyThePipelineAndThePlanWriteOrDeleteArtifacts"
     ]))
     error_message = "Only the pipeline role, the plan role and the account root may write or delete pipeline artifacts; the apply role may not."
+  }
+
+  assert {
+    condition = length([for statement in data.aws_iam_policy_document.pipeline_artifacts.statement : statement if statement.sid == "ThePlanWritesOnlyItsPlanOutput"]) == 1 && alltrue(flatten([
+      for statement in data.aws_iam_policy_document.pipeline_artifacts.statement : [
+        statement.effect == "Deny",
+        statement.not_resources == toset(["arn:aws:s3:::motionile-pipeline-artifacts-123456789012/motionile-infra/PlanOutput/*"]),
+        [for condition in statement.condition : condition.test == "ArnEquals" && toset(condition.values) == toset(["arn:aws:iam::123456789012:role/motionile-infra-plan-codebuild"])],
+      ] if statement.sid == "ThePlanWritesOnlyItsPlanOutput"
+    ]))
+    error_message = "The bucket policy confines the plan role's writes to the PlanOutput prefix."
   }
 }
 

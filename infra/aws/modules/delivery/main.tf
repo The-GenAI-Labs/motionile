@@ -41,6 +41,8 @@ locals {
       variables       = local.infra_buildspec_variables
     })
   }
+  plan_output_prefix     = "${substr(local.infra_pipeline_name, 0, 20)}/${substr("PlanOutput", 0, 10)}"
+  plan_output_objects    = "${aws_s3_bucket.pipeline_artifacts.arn}/${local.plan_output_prefix}/*"
   gated_buildspec_checks = ["codepipeline/${local.infra_pipeline_name}", "merge-base --is-ancestor HEAD", "= \"$SOURCE_COMMIT\"", local.baseline_marker]
 
   parameter_catalog    = csvdecode(file(var.parameter_catalog_path))
@@ -186,6 +188,24 @@ data "aws_iam_policy_document" "pipeline_artifacts" {
       values   = [aws_iam_role.infra_pipeline.arn, aws_iam_role.infra_plan.arn, "arn:${local.partition}:iam::${local.account_id}:root"]
     }
   }
+
+  statement {
+    sid           = "ThePlanWritesOnlyItsPlanOutput"
+    effect        = "Deny"
+    actions       = ["s3:PutObject", "s3:DeleteObject*"]
+    not_resources = [local.plan_output_objects]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = [aws_iam_role.infra_plan.arn]
+    }
+  }
 }
 
 resource "aws_s3_bucket_policy" "pipeline_artifacts" {
@@ -275,9 +295,15 @@ data "aws_iam_policy_document" "infra_plan" {
   }
 
   statement {
-    sid       = "ExchangePipelineArtifacts"
-    actions   = ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject"]
+    sid       = "ReadPipelineArtifacts"
+    actions   = ["s3:GetObject", "s3:GetObjectVersion"]
     resources = ["${aws_s3_bucket.pipeline_artifacts.arn}/*"]
+  }
+
+  statement {
+    sid       = "WriteOnlyThePlanOutput"
+    actions   = ["s3:PutObject"]
+    resources = [local.plan_output_objects]
   }
 
   statement {
@@ -335,9 +361,13 @@ data "aws_iam_policy_document" "infra_plan_deny" {
   }
 
   statement {
-    sid       = "NeverReadLogsSecretsImagesOrConsoles"
-    effect    = "Deny"
-    actions   = ["logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartQuery", "logs:GetQueryResults", "secretsmanager:GetSecretValue", "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ec2:GetConsoleOutput", "ec2:GetPasswordData"]
+    sid    = "NeverReadLogsSecretsImagesOrConsoles"
+    effect = "Deny"
+    actions = [
+      "logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartQuery", "logs:GetQueryResults", "logs:StartLiveTail", "logs:GetLogRecord", "logs:Unmask",
+      "rds:DownloadDBLogFilePortion", "rds:DownloadCompleteDBLogFile", "secretsmanager:GetSecretValue", "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer",
+      "ec2:GetConsoleOutput", "ec2:GetConsoleScreenshot", "ec2:GetPasswordData", "ssm:GetCommandInvocation",
+    ]
     resources = ["*"]
   }
 

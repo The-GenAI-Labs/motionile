@@ -17,6 +17,10 @@ ses_feedback_webhook_enabled = false
 legal_hold_custodian_arns    = []
 create_oidc_provider = false
 oidc_provider_arn    = "<OIDC_PROVIDER_ARN_FROM_STAGING_OUTPUT>"
+codebuild_pipeline             = false
+codeconnections_connection_arn = "<CODECONNECTIONS_CONNECTION_ARN_FROM_BOOTSTRAP_OUTPUT>"
+pipeline_source_branch         = "prod"
+pipeline_build_on_push         = false
 promotion_source_repository_arns = [
   "<STAGING_MOTIONILE_API_REPOSITORY_ARN>",
   "<STAGING_MOTIONILE_WORKER_REPOSITORY_ARN>",

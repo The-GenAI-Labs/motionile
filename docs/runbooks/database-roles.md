@@ -12,7 +12,7 @@ The RDS master user (`motionile_admin`, password in Secrets Manager, rotated by 
 
 `deploy.sh` runs `database_roles apply` after every migration, so new tables are granted (also through the default privileges), the append-only tables keep only `SELECT, INSERT`, and every deployment re-checks that `motionile_app` owns nothing, can change no schema and belongs to no other role. Local development and CI use one role: without `DATABASE_MIGRATION_URL` migrations use the direct runtime URL.
 
-The owner URL is a deploy-only parameter: only the GitHub OIDC deploy role can read `/motionile-deploy/<ENV>/`, the instance role cannot. The deploy workflow fetches it and pipes it into `deploy.sh`, which writes `/srv/motionile/.env.migrate` for the migrate runs and deletes it when the deployment ends.
+The owner URL is a deploy-only parameter: only the deploy roles, the GitHub OIDC deploy role and, while GitHub Actions is unavailable, the CodeBuild release role ([ADR 0093](../adr/0093-codebuild-delivery-and-production-first-launch.md)), can read `/motionile-deploy/<ENV>/`, the instance role cannot. The deploy workflow or the CodeBuild release fetches it and pipes it into `deploy.sh`, which writes `/srv/motionile/.env.migrate` for the migrate runs and deletes it when the deployment ends.
 
 ## 1. First setup (before the first deployment of Phase 19)
 

@@ -16,6 +16,10 @@ llm_daily_spend_alarm_usd    = 0
 ses_feedback_webhook_enabled = false
 legal_hold_custodian_arns    = []
 create_oidc_provider = true
+codebuild_pipeline             = false
+codeconnections_connection_arn = "<CODECONNECTIONS_CONNECTION_ARN_FROM_BOOTSTRAP_OUTPUT>"
+pipeline_source_branch         = "develop"
+pipeline_build_on_push         = false
 
 cloudfront_active_key = "initial"
 cloudfront_public_keys = {

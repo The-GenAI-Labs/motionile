@@ -1,3 +1,4 @@
 project           = "motionile"
 aws_region        = "ap-south-1"
 state_bucket_name = ""
+codeconnections_connection_arn = "<CODECONNECTIONS_CONNECTION_ARN>"

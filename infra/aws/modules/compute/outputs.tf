@@ -3,6 +3,11 @@ output "instance_id" {
   value       = aws_instance.this.id
 }
 
+output "instance_arn" {
+  description = "ARN of the application instance, which the CodeBuild release role reads the console output of to pin the host key."
+  value       = aws_instance.this.arn
+}
+
 output "elastic_ip" {
   description = "Public Elastic IP of the instance."
   value       = aws_eip.this.public_ip

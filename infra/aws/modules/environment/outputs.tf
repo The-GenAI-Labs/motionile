@@ -191,3 +191,15 @@ output "load_balancer_log_bucket_name" {
   description = "Private bucket of the load balancer access logs."
   value       = module.storage.load_balancer_log_bucket_name
 }
+
+output "release_pipeline" {
+  description = "CodeBuild release project, role, SBOM bucket, build cache and log group, null while codebuild_pipeline is false."
+  value = var.codebuild_pipeline ? {
+    project_name              = module.pipeline[0].project_name
+    role_arn                  = module.pipeline[0].role_arn
+    artifact_bucket_name      = module.pipeline[0].artifact_bucket_name
+    buildcache_repository_url = module.pipeline[0].buildcache_repository_url
+    log_group_name            = module.pipeline[0].log_group_name
+    build_variables           = module.pipeline[0].build_variables
+  } : null
+}

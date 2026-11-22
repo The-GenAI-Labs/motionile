@@ -402,3 +402,32 @@ variable "edge_deletion_protection" {
   type        = bool
   default     = false
 }
+
+variable "codebuild_pipeline" {
+  description = "Create the CodeBuild release project, its role, its SBOM bucket and its build cache repository, which build and deploy the environment while GitHub Actions is unavailable (ADR 0093)."
+  type        = bool
+  default     = false
+}
+
+variable "codeconnections_connection_arn" {
+  description = "ARN of the AWS CodeConnections GitHub connection managed by infra/aws/bootstrap; required with codebuild_pipeline."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.codebuild_pipeline || var.codeconnections_connection_arn != null
+    error_message = "codebuild_pipeline needs codeconnections_connection_arn, the bootstrap output of the same name."
+  }
+}
+
+variable "pipeline_source_branch" {
+  description = "Branch the CodeBuild release project builds unless StartBuild overrides the source version."
+  type        = string
+  default     = "prod"
+}
+
+variable "pipeline_build_on_push" {
+  description = "Start a CodeBuild release on every push to pipeline_source_branch through a webhook; off, releases start only through StartBuild."
+  type        = bool
+  default     = false
+}

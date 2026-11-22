@@ -12,12 +12,22 @@ misconfigurations:
     paths:
       - "**/aws/bootstrap/main.tf"
       - "**/aws/modules/storage/main.tf"
+      - "**/aws/modules/pipeline/main.tf"
     statement: >-
       Buckets use SSE-S3 by design: no secrets are stored in state, media is served through CloudFront
       origin access control, and SSE-KMS would add a per-request KMS cost and key policy coupling with
       CloudFront without changing who can read the objects, which bucket policies already restrict. The
       dedicated load balancer log bucket must use SSE-S3 because Elastic Load Balancing writes access logs
-      only to SSE-S3 buckets.
+      only to SSE-S3 buckets. The release artifact bucket holds only CycloneDX SBOMs, inventories of the
+      packages in the images, and only the CodeBuild release role may write to it (ADR 0093).
+  - id: AWS-0031
+    paths:
+      - "**/aws/modules/pipeline/main.tf"
+    statement: >-
+      The <env>/buildcache repository holds only BuildKit registry cache manifests, which every release
+      overwrites under one tag per image, so its tags must move. Nothing runs from it: the instance role,
+      the ECS render task and the GitHub deploy role cannot pull it, only the CodeBuild release role
+      pushes to it, and the motionile-api and motionile-worker repositories stay IMMUTABLE (ADR 0093).
   - id: AWS-0053
     paths:
       - "**/aws/modules/edge/main.tf"

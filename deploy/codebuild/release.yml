@@ -1,0 +1,11 @@
+version: 0.2
+
+env:
+  shell: bash
+
+phases:
+  build:
+    commands:
+      - bash deploy/scripts/codebuild-release.sh
+    finally:
+      - bash deploy/scripts/codebuild-release.sh cleanup

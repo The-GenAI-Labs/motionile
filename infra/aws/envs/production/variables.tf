@@ -322,3 +322,27 @@ variable "edge_deletion_protection" {
   type        = bool
   default     = false
 }
+
+variable "codebuild_pipeline" {
+  description = "Create the CodeBuild release project that builds and deploys production while GitHub Actions is unavailable (ADR 0093)."
+  type        = bool
+  default     = false
+}
+
+variable "codeconnections_connection_arn" {
+  description = "ARN of the CodeConnections GitHub connection, the codeconnections_connection_arn output of infra/aws/bootstrap; the motionile-infra project passes it as TF_VAR_codeconnections_connection_arn."
+  type        = string
+  default     = null
+}
+
+variable "pipeline_source_branch" {
+  description = "Branch the release project builds unless StartBuild overrides the source version."
+  type        = string
+  default     = "prod"
+}
+
+variable "pipeline_build_on_push" {
+  description = "Start a release on every push to pipeline_source_branch through a CodeBuild webhook."
+  type        = bool
+  default     = false
+}

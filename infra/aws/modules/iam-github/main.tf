@@ -48,7 +48,7 @@ resource "aws_iam_role" "deploy" {
   }
 }
 
-data "aws_iam_policy_document" "deploy" {
+data "aws_iam_policy_document" "shared" {
   statement {
     sid       = "EcrAuthorization"
     actions   = ["ecr:GetAuthorizationToken"]
@@ -82,38 +82,6 @@ data "aws_iam_policy_document" "deploy" {
         "ecr:GetDownloadUrlForLayer",
       ]
       resources = statement.value
-    }
-  }
-
-  dynamic "statement" {
-    for_each = length(var.deploy_parameter_arns) > 0 ? [var.deploy_parameter_arns] : []
-
-    content {
-      sid       = "ReadDeployOnlyParameters"
-      actions   = ["ssm:GetParameter"]
-      resources = statement.value
-    }
-  }
-
-  dynamic "statement" {
-    for_each = length(var.deploy_parameter_arns) > 0 && var.deploy_parameter_key != null ? [var.deploy_parameter_arns] : []
-
-    content {
-      sid       = "DecryptDeployOnlyParameters"
-      actions   = ["kms:Decrypt"]
-      resources = [var.deploy_parameter_key]
-
-      condition {
-        test     = "StringEquals"
-        variable = "kms:ViaService"
-        values   = ["ssm.${data.aws_region.current.region}.amazonaws.com"]
-      }
-
-      condition {
-        test     = "StringEquals"
-        variable = "kms:EncryptionContext:PARAMETER_ARN"
-        values   = statement.value
-      }
     }
   }
 
@@ -171,6 +139,42 @@ data "aws_iam_policy_document" "deploy" {
         test     = "StringEquals"
         variable = "iam:PassedToService"
         values   = ["ecs-tasks.amazonaws.com"]
+      }
+    }
+  }
+}
+
+data "aws_iam_policy_document" "deploy" {
+  source_policy_documents = [data.aws_iam_policy_document.shared.json]
+
+  dynamic "statement" {
+    for_each = length(var.deploy_parameter_arns) > 0 ? [var.deploy_parameter_arns] : []
+
+    content {
+      sid       = "ReadDeployOnlyParameters"
+      actions   = ["ssm:GetParameter"]
+      resources = statement.value
+    }
+  }
+
+  dynamic "statement" {
+    for_each = length(var.deploy_parameter_arns) > 0 && var.deploy_parameter_key != null ? [var.deploy_parameter_arns] : []
+
+    content {
+      sid       = "DecryptDeployOnlyParameters"
+      actions   = ["kms:Decrypt"]
+      resources = [var.deploy_parameter_key]
+
+      condition {
+        test     = "StringEquals"
+        variable = "kms:ViaService"
+        values   = ["ssm.${data.aws_region.current.region}.amazonaws.com"]
+      }
+
+      condition {
+        test     = "StringEquals"
+        variable = "kms:EncryptionContext:PARAMETER_ARN"
+        values   = statement.value
       }
     }
   }

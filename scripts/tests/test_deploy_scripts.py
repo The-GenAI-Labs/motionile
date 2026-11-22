@@ -233,6 +233,34 @@ def test_render_env_refuses_an_owner_database_url_the_instance_role_can_read(ser
     assert not (server.root / ".env").exists()
 
 
+def deploy_only_names() -> list[str]:
+    lines = (DEPLOY_DIR / "parameters.csv").read_text(encoding="utf-8").splitlines()[1:]
+    return [line.split(",")[0] for line in lines if line.split(",")[1] == "deploy"]
+
+
+def test_the_catalog_lists_the_codebuild_release_parameters_as_deploy_only() -> None:
+    assert set(deploy_only_names()) == {
+        "DATABASE_MIGRATION_URL",
+        "HF_TOKEN",
+        "DEPLOY_SSH_PRIVATE_KEY",
+        "DEPLOY_SSH_PUBLIC_KEY",
+        "DEPLOY_SSH_KNOWN_HOSTS",
+        "CLOUDFRONT_PUBLIC_KEY_PEM",
+    }
+
+
+@pytest.mark.parametrize("name", deploy_only_names())
+def test_render_env_refuses_every_deploy_only_parameter_under_the_instance_path(server: Server, name: str) -> None:
+    server.set_parameters({**required_values(), name: "deploy-only-value"})
+
+    result = server.run("render-env.sh")
+
+    assert result.returncode == 1
+    assert f"{name} is deploy-only and must live under /motionile-deploy/staging" in result.stderr
+    assert "deploy-only-value" not in result.stdout + result.stderr
+    assert not (server.root / ".env").exists()
+
+
 def test_deploy_hands_the_owner_url_only_to_the_migrate_runs_and_deletes_it_afterwards(server: Server) -> None:
     result = server.run("deploy.sh", "abc123")
 

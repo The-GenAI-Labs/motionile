@@ -12,10 +12,12 @@ Usage: put-parameters.sh <staging|production> <values-file>
 
 Uploads every NAME=value line of <values-file> as a SecureString parameter. Parameters
 whose source is "owner" in deploy/parameters.csv go to /motionile/<environment>/NAME,
-which the instance reads; parameters whose source is "deploy" (DATABASE_MIGRATION_URL)
-go to /motionile-deploy/<environment>/NAME, encrypted with the customer managed key
-alias/motionile-<environment>-deploy-parameters that only the GitHub deploy role may use to
-decrypt (apply OpenTofu first, so the key exists).
+which the instance reads; parameters whose source is "deploy" (DATABASE_MIGRATION_URL,
+HF_TOKEN, DEPLOY_SSH_KNOWN_HOSTS) go to /motionile-deploy/<environment>/NAME, encrypted
+with the customer managed key alias/motionile-<environment>-deploy-parameters that only
+the deploy roles may use to decrypt (apply OpenTofu first, so the key exists).
+The key pairs DEPLOY_SSH_PRIVATE_KEY, DEPLOY_SSH_PUBLIC_KEY and CLOUDFRONT_PUBLIC_KEY_PEM
+are created only by infra/scripts/generate-keys.sh, which never overwrites them.
 Every other name is refused. Values never appear on a command line or in output.
 Keep <values-file> outside git, for example infra/parameters/staging.env (ignored).
 
@@ -42,6 +44,7 @@ command -v aws >/dev/null || fail "the AWS CLI v2 is required"
 
 mapfile -t owner_names < <(tail -n +2 "$catalog" | awk -F, '$2 == "owner" { print $1 }')
 mapfile -t deploy_names < <(tail -n +2 "$catalog" | awk -F, '$2 == "deploy" { print $1 }')
+generated_names=(DEPLOY_SSH_PRIVATE_KEY DEPLOY_SSH_PUBLIC_KEY CLOUDFRONT_PUBLIC_KEY_PEM)
 mapfile -t required_owner_names < <(tail -n +2 "$catalog" | awk -F, '($2 == "owner" || $2 == "deploy") && $3 == "yes" { print $1 }')
 
 umask 077
@@ -56,6 +59,9 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   [[ "$line" == *=* ]] || fail "line $line_number is not NAME=value"
   name="${line%%=*}"
   value="${line#*=}"
+  if [[ " ${generated_names[*]} " == *" $name "* ]]; then
+    fail "line $line_number: $name is created by infra/scripts/generate-keys.sh, never uploaded"
+  fi
   if [[ " ${owner_names[*]} " == *" $name "* ]]; then
     parameter_name="/motionile/${environment}/${name}"
     key_arguments=()

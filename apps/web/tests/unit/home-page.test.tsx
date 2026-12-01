@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import HomePage, { metadata } from "@/app/(public)/page";
@@ -109,12 +109,12 @@ describe("home page", () => {
     );
     expect(chapters.map((chapter) => chapter.textContent)).toEqual([
       "Intro",
-      "Edit by asking",
+      "Ask",
+      "Storyboard",
       "Features",
-      "How it works",
-      "Gallery",
+      "Formats",
       "Who it is for",
-      "Topics",
+      "Gallery",
       "Start",
     ]);
     for (const chapter of chapters) {
@@ -123,7 +123,7 @@ describe("home page", () => {
     }
   });
 
-  it("presents the six features in a grid", () => {
+  it("presents the eight features as clips", () => {
     render(<HomePage />);
 
     const features = within(screen.getByRole("list", { name: "Features" }))
@@ -136,20 +136,75 @@ describe("home page", () => {
       "Every aspect ratio",
       "Publish everywhere",
       "Inside Claude and ChatGPT",
+      "Images and stock inside scenes",
+      "Made with AI, and labelled",
     ]);
   });
 
-  it("shows edits that start as one sentence", () => {
+  it("plans a storyboard from the request the visitor types", () => {
     render(<HomePage />);
 
-    const edits = within(screen.getByRole("list", { name: "Example edits" })).getAllByRole(
+    fireEvent.change(screen.getByRole("textbox", { name: "Ask for a video" }), {
+      target: { value: "How rainbows form, as a 20 second vertical Short" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Plan the storyboard" }));
+
+    expect(screen.getByText("How rainbows form")).toBeInTheDocument();
+    const details = within(screen.getByRole("list", { name: "Plan details" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(details).toEqual(["9:16", "0:20", "4 scenes"]);
+    const scenes = within(screen.getByRole("list", { name: "Planned scenes" })).getAllByRole(
       "listitem",
     );
-    expect(edits.map((edit) => edit.firstElementChild?.textContent)).toEqual([
-      "Shorten the intro to five seconds",
-      "Switch everything to my brand colours",
-      "Cut a vertical version for Shorts",
-    ]);
+    expect(scenes).toHaveLength(4);
+    expect(scenes.at(-1)).toHaveTextContent("0:20");
+  });
+
+  it("drops a scene from the cut when its narration is struck out", () => {
+    render(<HomePage />);
+
+    const narration = screen.getByRole("list", { name: "Narration by scene" });
+    const hook = within(narration).getByRole("button", { name: /Every sound you hear/ });
+    expect(screen.getByText(/every scene in the cut/)).toHaveTextContent("Runtime 0:24");
+
+    fireEvent.click(hook);
+
+    expect(hook).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/1 of 4 scenes dropped/)).toHaveTextContent("Runtime 0:18");
+    fireEvent.click(screen.getByRole("button", { name: "Restore all scenes" }));
+    expect(hook).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("switches the preview between the three aspect ratios", () => {
+    render(<HomePage />);
+
+    const group = screen.getByRole("group", { name: "Aspect ratio" });
+    const vertical = within(group).getByRole("button", { name: "9:16" });
+    fireEvent.click(vertical);
+
+    expect(vertical).toHaveAttribute("aria-pressed", "true");
+    expect(within(group).getByRole("button", { name: "16:9" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.getByText(/9:16 for Shorts, Reels and TikTok/)).toBeInTheDocument();
+  });
+
+  it("lists the eleven video types", () => {
+    render(<HomePage />);
+
+    expect(
+      within(screen.getByRole("list", { name: "Video types" })).getAllByRole("listitem"),
+    ).toHaveLength(11);
+  });
+
+  it("answers common questions", () => {
+    render(<HomePage />);
+
+    const faq = screen.getByRole("region", { name: "Questions, answered" });
+    expect(within(faq).getByText("How is it priced?")).toBeInTheDocument();
+    expect(within(faq).getByText("Can I use it from Claude or ChatGPT?")).toBeInTheDocument();
   });
 
   it("describes the editor mock-up for screen readers", () => {
@@ -181,15 +236,6 @@ describe("home page", () => {
       .getAllByRole("heading", { level: 3 })
       .map((heading) => heading.textContent);
     expect(steps).toEqual(["Topic", "Storyboard", "Narration", "Video"]);
-  });
-
-  it("showcases categories with sample topics", () => {
-    render(<HomePage />);
-
-    const categories = screen.getByRole("list", { name: "Categories" });
-    expect(within(categories).getByRole("heading", { name: "Education" })).toBeInTheDocument();
-    expect(within(categories).getByRole("heading", { name: "System Design" })).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Cybersecurity sample topics" })).toBeInTheDocument();
   });
 
   it("emits Organization, WebSite and SoftwareApplication JSON-LD", () => {

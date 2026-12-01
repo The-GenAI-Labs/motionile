@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-16
 - Amends: [ADR 0008](0008-single-dark-monochrome-theme.md), [ADR 0076](0076-orange-brand-accent-on-public-pages.md)
+- Amended by: [ADR 0094](0094-edit-bay-sections-below-the-editor-hero.md)
 - Supersedes: [ADR 0083](0083-cobalt-and-orange-landing-page.md), [ADR 0084](0084-timeline-landing-page-and-archivo.md)
 
 ## Context

@@ -42,7 +42,7 @@ Motionile turns a topic or a question into a short animated explainer video, 10 
 - Code identifiers: npm scope `@motionile/*`, Python package `motionile`, images `motionile-api` and `motionile-worker`, cookie prefix `mo_`, API key prefix `mtl_`.
 
 ### Theme
-Two sets of values for one set of tokens, and no theme toggle or theme provider. The signed-in workspace, the admin area, the MCP Apps views and generated videos are dark (`:root`, `.theme-night`). The public and auth pages are light: their layouts carry `.theme-paper`, which gives the same tokens light values and a black accent, and dark product surfaces inside them are `.theme-night` islands ([ADR 0085](adr/0085-paper-theme-and-editor-landing-page.md), [ADR 0087](adr/0087-paper-theme-on-auth-pages.md)).
+Two sets of values for one set of tokens, and no theme toggle or theme provider. The signed-in workspace, the admin area, the MCP Apps views and generated videos are dark (`:root`, `.theme-night`). The public and auth pages are light: their layouts carry `.theme-paper`, which gives the same tokens light values and a black accent, and dark product surfaces inside them are `.theme-night` islands ([ADR 0085](adr/0085-paper-theme-and-editor-landing-page.md), [ADR 0087](adr/0087-paper-theme-on-auth-pages.md)). Below its editor hero the home page is a run of edit bay sections built from real Motionile renders ([ADR 0094](adr/0094-edit-bay-sections-below-the-editor-hero.md)).
 
 | Token | Value | Use |
 |---|---|---|

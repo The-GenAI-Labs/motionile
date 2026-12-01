@@ -2,12 +2,12 @@ import { BrandMarkIcon } from "@/components/shared/brand-mark-icon";
 
 const chapters = [
   { title: "Intro", href: "#intro", timeline: "[--chapter-timeline:--mo-chapter-1]" },
-  { title: "Edit by asking", href: "#edits", timeline: "[--chapter-timeline:--mo-chapter-2]" },
-  { title: "Features", href: "#features", timeline: "[--chapter-timeline:--mo-chapter-3]" },
-  { title: "How it works", href: "#how-it-works", timeline: "[--chapter-timeline:--mo-chapter-4]" },
-  { title: "Gallery", href: "#gallery", timeline: "[--chapter-timeline:--mo-chapter-5]" },
+  { title: "Ask", href: "#ask", timeline: "[--chapter-timeline:--mo-chapter-2]" },
+  { title: "Storyboard", href: "#storyboard", timeline: "[--chapter-timeline:--mo-chapter-3]" },
+  { title: "Features", href: "#features", timeline: "[--chapter-timeline:--mo-chapter-4]" },
+  { title: "Formats", href: "#formats", timeline: "[--chapter-timeline:--mo-chapter-5]" },
   { title: "Who it is for", href: "#audiences", timeline: "[--chapter-timeline:--mo-chapter-6]" },
-  { title: "Topics", href: "#topics", timeline: "[--chapter-timeline:--mo-chapter-7]" },
+  { title: "Gallery", href: "#gallery", timeline: "[--chapter-timeline:--mo-chapter-7]" },
   { title: "Start", href: "#start", timeline: "[--chapter-timeline:--mo-chapter-8]" },
 ] as const;
 

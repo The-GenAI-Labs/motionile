@@ -31,7 +31,7 @@ export function GalleryTeaser() {
     <section
       id="gallery"
       aria-labelledby="gallery-teaser-title"
-      className="chapter-5 overflow-hidden py-20 sm:py-28"
+      className="chapter-7 overflow-hidden py-20 sm:py-28"
     >
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
         <ChapterHeading

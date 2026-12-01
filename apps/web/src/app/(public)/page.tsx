@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 
 import { siteConfig } from "@/config/site";
-import { AskEdits } from "@/features/marketing/components/ask-edits";
-import { AudienceGrid } from "@/features/marketing/components/audience-grid";
+import { AskSection } from "@/features/marketing/components/ask-section";
+import { AudienceClips } from "@/features/marketing/components/audience-clips";
 import { ChannelBoard } from "@/features/marketing/components/channel-board";
-import { FeatureBento } from "@/features/marketing/components/feature-bento";
-import { FinalCta } from "@/features/marketing/components/final-cta";
+import { FaqList } from "@/features/marketing/components/faq-list";
+import { FeatureClips } from "@/features/marketing/components/feature-clips";
+import { FormatsSection } from "@/features/marketing/components/formats-section";
 import { GalleryTeaser } from "@/features/marketing/components/gallery-teaser";
-import { HowItWorks } from "@/features/marketing/components/how-it-works";
 import { LandingHero } from "@/features/marketing/components/landing-hero";
 import { PageScrubber } from "@/features/marketing/components/page-scrubber";
-import { TopicShowcase } from "@/features/marketing/components/topic-showcase";
+import { RenderCta } from "@/features/marketing/components/render-cta";
+import { RenderPath } from "@/features/marketing/components/render-path";
+import { StoryboardSection } from "@/features/marketing/components/storyboard-section";
 import { headlineDisplay } from "@/lib/fonts/headline";
 import {
   buildOrganizationJsonLd,
@@ -32,14 +34,16 @@ export default function HomePage() {
         data={[buildOrganizationJsonLd(), buildWebSiteJsonLd(), buildSoftwareApplicationJsonLd()]}
       />
       <LandingHero />
-      <AskEdits />
-      <FeatureBento />
+      <AskSection />
+      <StoryboardSection />
+      <FeatureClips />
+      <FormatsSection />
+      <AudienceClips />
+      <RenderPath />
       <ChannelBoard title="Publish to every channel your audience uses" />
-      <HowItWorks />
       <GalleryTeaser />
-      <AudienceGrid />
-      <TopicShowcase />
-      <FinalCta />
+      <FaqList />
+      <RenderCta />
       <PageScrubber />
     </div>
   );

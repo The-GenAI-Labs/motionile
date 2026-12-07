@@ -176,7 +176,7 @@ x-api-image: &api-image ${MOTIONILE_API_IMAGE:-motionile-api:local}
 
 services:
   proxy:
-    image: caddy:2.11.7-alpine
+    image: caddy:2.11.9-alpine
     restart: unless-stopped
     ports:
       - "80:80"
@@ -349,7 +349,7 @@ services:
       - backend
 
   redis:
-    image: redis:8.10.2-alpine
+    image: redis:8.12.0-alpine
     restart: unless-stopped
     command:
       - redis-server
@@ -376,7 +376,7 @@ services:
       - backend
 
   clamav:
-    image: clamav/clamav:1.5.4-debian@sha256:c21aa18cc0a358678255a3dfb343a4555b58f71b97d7b869df8fdf7ea0a5b4b1
+    image: clamav/clamav:1.5.4-debian@sha256:6982509b9e1415bf23cb49d0c55872fdd57fd2b92be33fa26d487da42d322076
     restart: unless-stopped
     cap_drop:
       - ALL

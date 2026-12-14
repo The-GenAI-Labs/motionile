@@ -175,7 +175,7 @@ services:
       - scanning
 
   postgres:
-    image: pgvector/pgvector:0.8.7-pg17-trixie
+    image: pgvector/pgvector:1.0.0-pg17-trixie
     restart: unless-stopped
     command:
       - postgres
@@ -215,7 +215,7 @@ services:
       - backend
 
   mailpit:
-    image: axllent/mailpit:v1.31.5
+    image: axllent/mailpit:v1.35.0
     restart: unless-stopped
     ports:
       - "1025:1025"
